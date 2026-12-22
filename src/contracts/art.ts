@@ -9,12 +9,17 @@ export type PartName = (typeof PART_NAMES)[number];
 /** Parts every playable robot must have. */
 export const REQUIRED_PARTS: readonly PartName[] = ['glow', 'body', 'armBack', 'head', 'armFront', 'prop'];
 
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface ArtPart {
   readonly name: PartName;
   /** Inner SVG markup, drawn in the shared 200 x 240 space. No outer <svg> tag. */
   readonly svg: string;
   /** Joint the part rotates around, in the shared space. */
-  readonly pivot: { readonly x: number; readonly y: number };
+  readonly pivot: Point;
   /** Lower draws first. */
   readonly z: number;
   /** 'add' parts are light. They are left out of the silhouette. */
@@ -29,4 +34,6 @@ export interface CharacterArt {
   /** One sentence: the idea behind the silhouette. */
   readonly idea: string;
   readonly parts: readonly ArtPart[];
+  /** Where shots leave, in the shared space. The lead sets these after the drawing is final. */
+  readonly sockets?: { readonly muzzle: Point; readonly racks: readonly [Point, ...Point[]] };
 }
