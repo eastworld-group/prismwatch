@@ -20,13 +20,15 @@ export const ECONOMY = {
   comebackMax: 10,
   robot: { damage: 0.03, baseHp: 4 },
   weaponPower: 0.04,
+  robotCost: { first: 40, step: 5 },
+  weaponCost: { first: 20, step: 10 },
   slots: 5,
   modules: { firstRun: 5, everyRuns: 2, slotsAt: [1, 3, 6] },
 } as const;
 
-/** Cost to reach a level, by the level reached. */
-export const robotCost = (to: number): number => (to <= 4 ? 40 : to <= 7 ? 80 : 120);
-export const weaponCost = (to: number): number => (to <= 5 ? 20 : to <= 10 ? 40 : to <= 15 ? 60 : 80);
+/** Cost to reach a level, by the level reached. The first few come fast, the last ones are a goal. */
+export const robotCost = (to: number): number => ECONOMY.robotCost.first + ECONOMY.robotCost.step * (to - 2) * to;
+export const weaponCost = (to: number): number => ECONOMY.weaponCost.first + ECONOMY.weaponCost.step * (to - 2);
 export const ROBOT_MAX = 10, WEAPON_MAX = 20;
 
 /** The stage whose first win gives it. 0 is owned from the start. */

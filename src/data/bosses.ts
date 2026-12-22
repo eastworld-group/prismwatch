@@ -5,6 +5,8 @@ export const BOSS = {
   autoFill: 0.5, secondAt: 0.5, slowShare: 0.5,
   overtime: 2400, escortInterval: 360, escort: 'scout', escortCount: 2,
   escortPoints: 70,
+  /** This long into overtime the boss stops mending, and every escort interval costs the base more. No fight lasts forever. */
+  rage: 1200, rageDamage: 6,
 } as const;
 
 function mark(x: number, y: number, need = 30) {
@@ -22,7 +24,7 @@ const fans = [mark(-120, 12, 15), mark(120, 12, 15)];
 export const BOSSES: readonly BossDef[] = [
   {
     id: 'rivetmaw', name: 'Rivetmaw', text: 'Stop the pistons. Sweep both arms when the jaws open.',
-    hp: 2512, armour: 0, radius: 92, y: 210, sway: 28,
+    hp: 3010, armour: 0, radius: 92, y: 210, sway: 28,
     attacks: [
       attack('pile-driver', 'Pile-driver', 120, 120, [mark(-150, 50, 24)], { damage: 12 }),
       attack('cannon', 'Rivet cannon', 150, 90, [mark(150, 50, 36)], { damage: 18 }),
@@ -34,7 +36,7 @@ export const BOSSES: readonly BossDef[] = [
   },
   {
     id: 'spindle-nest', name: 'Spindle Nest', text: 'Seal the hatch and sweep the eggs before the swarm hatches.',
-    hp: 2450, armour: 0, radius: 88, y: 195, sway: 52,
+    hp: 2940, armour: 0, radius: 88, y: 195, sway: 52,
     attacks: [
       attack('brood', 'Brood hatch', 120, 120, [mark(-102, 24)], { spawn: { enemy: 'splitter', count: 2 } }),
       attack('swarm', 'Egg rack', 150, 120, mouths, { spawn: { enemy: 'swarmer', count: 8 } }),
@@ -46,7 +48,7 @@ export const BOSSES: readonly BossDef[] = [
   },
   {
     id: 'kilnback', name: 'Kilnback', text: 'Vent the furnace before it welds a fresh shell.',
-    hp: 2512, armour: 1, radius: 98, y: 220, sway: 36,
+    hp: 3010, armour: 1, radius: 98, y: 220, sway: 36,
     attacks: [
       attack('flame', 'Furnace jet', 120, 120, [mark(-112, 35)], { damage: 15 }),
       attack('mortar', 'Slag mortar', 180, 90, [mark(0, -75)], { damage: 20 }),
@@ -58,7 +60,7 @@ export const BOSSES: readonly BossDef[] = [
   },
   {
     id: 'splitjaw', name: 'Splitjaw', text: 'Cut the cable to stop the two heads sharing power.',
-    hp: 2640, armour: 0, radius: 95, y: 210, sway: 68,
+    hp: 3170, armour: 0, radius: 95, y: 210, sway: 68,
     attacks: [
       attack('crossfire', 'Crossfire', 120, 90, [mark(-128, 12)], { damage: 15 }),
       attack('transfer', 'Power transfer', 180, 120, [mark(0, 10)], { heal: 0.06, shield: 0.06 }),
@@ -70,7 +72,7 @@ export const BOSSES: readonly BossDef[] = [
   },
   {
     id: 'hail-cabinet', name: 'Hail Cabinet', text: 'Sweep the fans to keep your weapons from icing over.',
-    hp: 2550, armour: 0.5, radius: 86, y: 190, sway: 48,
+    hp: 3060, armour: 0.5, radius: 86, y: 190, sway: 48,
     attacks: [
       attack('spear', 'Ice spear', 120, 90, [mark(0, 95)], { damage: 15 }),
       attack('blizzard', 'Blizzard', 180, 120, fans, { damage: 20, jamTicks: 180 }),
@@ -82,7 +84,7 @@ export const BOSSES: readonly BossDef[] = [
   },
   {
     id: 'siege-parliament', name: 'Siege Parliament', text: 'Silence all three mouths. Hold the middle one for the final verdict.',
-    hp: 2800, armour: 1, radius: 108, y: 216, sway: 55,
+    hp: 3360, armour: 1, radius: 108, y: 216, sway: 55,
     attacks: [
       attack('bombardment', 'Bombardment', 180, 150, mouths, { damage: 15 }),
       attack('decree', 'Shield decree', 120, 120, [mark(-96, -64)], { shield: 0.12 }),

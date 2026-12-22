@@ -43,7 +43,7 @@ function appendWave(plan: Spawn[], rng: Rng, wave: Wave, start: number, growth: 
 
 export function schedule(stage: StageDef, rng: Rng, growth = 1): Spawn[] {
   const plan: Spawn[] = [];
-  for (let i = 1; i < stage.id; i++) growth *= TUNING.hpGrowthPerStage;
+  growth *= TUNING.stageHp[stage.id - 1]!;
   stage.waves.forEach((wave, index) => {
     appendWave(plan, rng, wave, index * TUNING.waveTicks, growth);
     growth *= TUNING.hpGrowthPerWave;

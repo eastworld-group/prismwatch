@@ -15,8 +15,9 @@ function fight(stage: number, damage = 0) {
   return run;
 }
 
-function play(stage: number) {
-  const run = fight(stage, 1.5);
+function play(stage: number, strength = 1.6) {
+  // A robot upgraded as far as this stage asks for, so the fight tests the boss and not the balance.
+  const run = fight(stage, strength * TUNING.stageHp[stage - 1]!);
   const s = run.state;
   const hashes = [];
   for (let n = 0; n < 8000 && s.phase === 'combat'; n++) {
@@ -46,10 +47,11 @@ it.each(BOSSES)('defeats $name with simple manual aim and real laser damage', de
 });
 
 it('replays the same hashes through phase two, overtime reinforcements and death', () => {
-  const first = play(6);
+  // Too weak to finish before overtime.
+  const first = play(6, 1.2);
   expect(first.run.state.waveTick).toBeGreaterThan(BOSS.overtime);
   expect(first.run.events.some(e => e.kind === 'spawn' && e.enemy === BOSS.escort)).toBe(true);
-  expect(play(6).hashes).toEqual(first.hashes);
+  expect(play(6, 1.2).hashes).toEqual(first.hashes);
 });
 
 it('tracks marks with Auto-Lock at half speed, refunds charge and exposes exactly 120 ticks', () => {

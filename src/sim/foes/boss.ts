@@ -17,9 +17,7 @@ export function startBoss(run: Battle) {
   if (s.config.endless) {
     // The first boss already includes 14 waves of growth.
     for (let n = TUNING.waves; n < s.wave; n++) hp *= WAVE.endlessGrowth;
-  } else {
-    for (let n = 1; n < s.config.stage; n++) hp *= TUNING.hpGrowthPerStage;
-  }
+  } else hp *= TUNING.stageHp[s.config.stage - 1]!;
   const i = spawnEnemy(run, kinds.get(def.id)!, hp, FIELD_W / 2);
   const id = s.enemies.id[i]!;
   s.boss = { id, boss: def.id, attack: null, stunned: 0, second: false };
@@ -108,8 +106,10 @@ function resolve(run: Battle, i: number, def: BossDef, stopped: boolean,
   } else {
     if (hit.damage) hitBase(run, hit.damage * run.rules.bossDamage, e.x[i]!);
     if (hit.spawn) escorts(run, i, hit.spawn.enemy, hit.spawn.count);
-    if (hit.heal) e.hp[i] = Math.min(e.maxHp[i]!, e.hp[i]! + e.maxHp[i]! * hit.heal);
-    if (hit.shield) e.shield[i]! += e.maxHp[i]! * hit.shield;
+    // A boss that out-heals the player would stall the run, so overtime ends all mending.
+    const mends = tick - clock.start < run.rules.overtime;
+    if (hit.heal && mends) e.hp[i] = Math.min(e.maxHp[i]!, e.hp[i]! + e.maxHp[i]! * hit.heal);
+    if (hit.shield && mends) e.shield[i]! += e.maxHp[i]! * hit.shield;
     if (hit.jamTicks) {
       clock.jamSlot = run.combatRng.int(s.weapons.length);
       clock.jamUntil = tick + 1 + hit.jamTicks;
@@ -143,6 +143,8 @@ export function tickBoss(run: Battle, hitBase: (run: Battle, amount: number, x: 
 
   const overtime = age - run.rules.overtime;
   if (overtime >= 0 && overtime % BOSS.escortInterval === 0) escorts(run, i, BOSS.escort, BOSS.escortCount);
+  const rage = overtime - BOSS.rage;
+  if (rage >= 0 && rage % BOSS.escortInterval === 0) hitBase(run, BOSS.rageDamage * (1 + rage / BOSS.escortInterval), e.x[i]!);
   if (boss.stunned) boss.stunned--;
   if (clock.rest > 0 && --clock.rest > 0) return;
   const attack = current(def, clock.next);

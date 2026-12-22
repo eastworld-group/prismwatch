@@ -4,9 +4,10 @@ export const TUNING = {
   /** Spawning stops this long before the wave ends. */
   spawnTicks: 960,
   waves: 15,
-  hpPerPoint: 9,
+  hpPerPoint: 10.5,
   hpGrowthPerWave: 1.13,
-  hpGrowthPerStage: 1.18,
+  /** Enemy and boss health on each stage. Steepest early, where upgrades are cheapest. */
+  stageHp: [1, 2, 3.2, 5, 5.8, 7.2, 10.5, 11.2, 15, 15.5],
   /** Waves with an elite. */
   eliteWaveHp: 1.35,
   /** A share of an armoured enemy's hit always gets through. */

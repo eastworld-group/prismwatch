@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MetaAction, RunResult, Save, StageId } from '../contracts';
-import { ACHIEVEMENTS, MODULES, ORDERS, STAGES, TREE, WEAPONS } from '../data';
+import { ACHIEVEMENTS, MODULES, ORDERS, STAGES, TREE, WEAPONS, weaponCost } from '../data';
 import { createBuild, weaponStats } from '../sim/build';
 import { apply, createMeta, finishRun, runConfig } from './index';
 import { clean, loadSave, newSave, pack, unpack, type Box } from './save';
@@ -78,7 +78,7 @@ describe('spending', () => {
     expect(s.weapons['lance-laser']?.traits).toEqual([0, 0, 0, 0]);
     s = act(s, { kind: 'trait', weapon: 'lance-laser', index: 3, option: 1 });
     expect(weaponStats(createBuild(runConfig(s, { stage: 1, endless: false, seed: 1 })), 'seeker-missiles', 1)['power']).toBe(1);
-    expect(s.scrap).toBe(100000 - 980);
+    expect(s.scrap).toBe(100000 - Array.from({ length: 19 }, (_, i) => weaponCost(i + 2)).reduce((a, b) => a + b));
     expect(act(s, { kind: 'refund', what: { weapon: 'lance-laser' } }).scrap).toBe(100000);
   });
   it('buys the whole base in order, refuses to skip, and refunds it', () => {
