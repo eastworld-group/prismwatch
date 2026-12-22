@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Battle view test</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #04090f; color: #cfe0e0; font: 13px/1.4 system-ui, sans-serif; }
+    #stage { width: min(100vw, 56.25vh); aspect-ratio: 9 / 16; margin: 0 auto; }
+    #read { position: fixed; left: 6px; top: 6px; margin: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <p id="read"></p>
+  <script type="module" src="/src/render/game/dev.ts"></script>
+</body>
+</html>
