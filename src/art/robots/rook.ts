@@ -1,4 +1,4 @@
-import type { CharacterArt } from '../../contracts/art';
+import { bolts, BONE, both, disc, flats, line, mass, plate, seam, SOCKETS, STEEL, tierId, type DrawRobot, type Energy, type Ramp } from '../kit';
 
 const ink = '#11242e';
 const rim = '#9ccdc7';
@@ -139,28 +139,58 @@ const cannon = `<g transform="${tilt}">
   <circle cx="164" cy="143" r="5" fill="#779197"/>
 </g>`;
 
-const art: CharacterArt = {
-  id: 'rook',
-  name: 'Rook',
-  author: 'codex',
-  idea: 'A squat fortress braces on flared boots, its low brow between a staggered rocket rack and a forked siege cannon.',
-  sockets: { muzzle: { x: 173, y: 22 }, racks: [{ x: 30, y: 12 }, { x: 14, y: 26 }, { x: 49, y: 19 }] },
-  parts: [
-    { name: 'back', pivot: { x: 47, y: 87 }, z: 0, svg: rack },
-    { name: 'armBack', pivot: { x: 57, y: 102 }, z: 1, svg: fist },
-    { name: 'body', pivot: { x: 96, y: 228 }, z: 2, svg: body },
-    { name: 'head', pivot: { x: 105, y: 89 }, z: 3, svg: head },
-    { name: 'armFront', pivot: { x: 137, y: 100 }, z: 4, svg: arm },
-    { name: 'prop', pivot: { x: 164, y: 137 }, z: 5, svg: cannon },
-    {
-      name: 'glow', pivot: { x: 164, y: 137 }, z: 6, blend: 'add',
-      svg: `<defs><radialGradient id="rook-flare">
+// What he gains. Tier 0 is the drawing above, untouched.
+const GOLD: Ramp = { lo: '#75523c', mid: '#ae7945', hi: '#d4a861', rim: '#ffe1a6' };
+const AMBER: Energy = { deep: '#925939', main: '#ffb14a', core: '#fff4c9' };
+const BLUE: Energy = { deep: '#2a5f8c', main: '#5ab8ff', core: '#dbfaff' };
+
+const boots = both((m) => plate(m('20 229 20 214 38 199 68 200 86 217 86 229'), STEEL, 5) + plate(m('38 188 42 168 58 156 76 168 76 188 58 198'), BONE, 5) + flats(m('50 172 58 167 66 172 66 182 58 187 50 182'), '#94835f') + bolts(m('30 220 42 220 70 222'), STEEL.rim, 4), 98);
+const skirt = both((m) => plate(m('60 142 92 152 86 178 66 180 48 168'), GOLD, 5) + flats(m('66 154 82 159 80 164 64 159'), ink), 98);
+const collar = both((m) => plate(m('56 90 66 62 82 72 86 96 72 96'), STEEL, 4), 102);
+const shoulderBack = plate('4 108 8 76 30 60 60 68 72 92 46 86 22 98', BONE, 6) + flats('26 74 34 70 28 84 20 88|38 70 46 70 40 82 32 82', '#77684e');
+const shoulderFront = plate('112 104 122 74 146 66 168 80 170 104 148 94 130 98', BONE, 6);
+const merlon = plate('94 52 95 34 112 34 114 50', GOLD, 4);
+
+const bigRocket = (x: number, y: number, tip: string) => `<g transform="translate(${x} ${y}) rotate(-13) scale(1.3)">${rocket(0, 0).replace('#ff5a47', tip)}</g>`;
+const bigRack = (tier: number) => `${bigRocket(41, 2, '#ffb14a')}${tier === 3 ? '' : bigRocket(65, 10, '#ffb14a')}${bigRocket(9, 44, '#ffb14a')}
+  ${mass('2 76 14 60 66 36 78 84 74 112 30 118 10 104', '#638a92')}${plate('4 78 14 62 26 58 34 100 20 108 10 100', STEEL)}${plate('54 42 66 38 76 80 72 100 62 100', STEEL)}`;
+const sideGun = (x: number, top: number, end: number, w: number) =>
+  mass(`${x} ${top} ${x + w} ${top} ${x + w} ${end} ${x} ${end}`, '#799da3') + flats(`${x + 2} ${top + 6} ${x + w - 2} ${top + 6} ${x + w - 2} ${top + 26} ${x + 2} ${top + 26}`, BLUE.main)
+  + flats(`${x + 2} ${top + 1} ${x + w - 2} ${top + 1} ${x + w - 2} ${top + 6} ${x + 2} ${top + 6}`, BLUE.core) + plate(`${x - 2} ${top + 30} ${x + w + 2} ${top + 30} ${x + w + 2} ${end} ${x - 2} ${end}`, BONE);
+// The crown needs room beside it, so the left barrel is shorter at the last tier.
+const sideGuns = (tier: number) => `<g transform="${tilt}">${sideGun(tier === 3 ? 132 : 129, tier === 3 ? 44 : 20, 116, tier === 3 ? 12 : 15)}${sideGun(182, 58, 128, 9)}</g>`;
+const bodySeams = seam('66 128 70 142 96 150 124 143 129 126', AMBER) + both((m) => seam(m('50 200 60 203 72 200|58 162 60 176'), AMBER), 98);
+
+const BRIGHT: Ramp = { lo: '#a06a2c', mid: '#e0a03f', hi: '#f5c469', rim: '#fff0bd' };
+const crown = `${plate('77 53 71 17 80 15 83 26 90 25 90 8 101 7 102 24 109 24 110 7 120 8 121 25 126 26 127 14 135 16 132 52 105 60', BRIGHT, 5)}
+  ${flats('86 34 91 33 91 45 86 46|102 33 108 33 108 47 102 47|117 34 122 35 121 46 116 45', ink)}${flats('87 36 89 36 89 44 87 44|103 35 106 35 106 45 103 45|118 36 120 36 120 44 118 44', AMBER.main)}`;
+const wall = (m: (p: string) => string) => plate(m('3 136 13 134 14 144 22 143 22 132 34 131 35 142 44 141 46 206 26 224 6 204'), BRIGHT, 4)
+  + plate(m('6 152 40 150 40 202 26 214 9 200'), STEEL, 4) + line(m('8 168 40 167|9 186 40 185|22 151 22 168|30 168 30 185|20 186 20 206'), ink, 2) + flats(m('12 172 18 172 18 182 12 182'), AMBER.main);
+const star = disc(99, 124, 21, ink, '#ffe1a6', 3) + disc(99, 124, 15, AMBER.main) + flats('99 104 104 119 119 124 104 129 99 144 94 129 79 124 94 119', AMBER.core);
+
+const rook: DrawRobot = (tier) => {
+  const id = tierId('rook', tier), up = (from: number, svg: string) => (tier >= from ? svg : '');
+  return {
+    id, name: 'Rook', author: 'codex',
+    idea: 'A squat fortress braces on flared boots, its low brow between a staggered rocket rack and a forked siege cannon.',
+    sockets: SOCKETS,
+    parts: [
+      { name: 'back', pivot: { x: 47, y: 87 }, z: 0, svg: up(3, both(wall)) + up(2, bigRack(tier)) + rack },
+      { name: 'armBack', pivot: { x: 57, y: 102 }, z: 1, svg: fist + up(1, shoulderBack) },
+      { name: 'body', pivot: { x: 96, y: 228 }, z: 2, svg: body + up(1, skirt + boots + collar) + up(2, bodySeams) + up(3, star) },
+      { name: 'head', pivot: { x: 105, y: 89 }, z: 3, svg: (tier === 1 || tier === 2 ? merlon : '') + head + up(3, crown) },
+      { name: 'armFront', pivot: { x: 137, y: 100 }, z: 4, svg: arm + up(1, shoulderFront) },
+      { name: 'prop', pivot: { x: 164, y: 137 }, z: 5, svg: up(2, sideGuns(tier)) + cannon },
+      {
+        name: 'glow', pivot: { x: 164, y: 137 }, z: 6, blend: 'add',
+        svg: `<defs><radialGradient id="${id}-flare">
         <stop stop-color="#5ab8ff" stop-opacity=".8"/>
         <stop offset="1" stop-color="#000000" stop-opacity="0"/>
       </radialGradient></defs>
-      <ellipse transform="${tilt}" cx="164" cy="31" rx="19" ry="21" fill="url(#rook-flare)"/>`,
-    },
-  ],
+      <ellipse transform="${tilt}" cx="164" cy="31" rx="${19 + tier * 2}" ry="${21 + tier * 2}" fill="url(#${id}-flare)"/>`,
+      },
+    ],
+  };
 };
 
-export default art;
+export default rook;

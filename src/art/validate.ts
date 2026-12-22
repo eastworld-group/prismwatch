@@ -1,6 +1,7 @@
 import { ART_H, ART_W, PART_NAMES, REQUIRED_PARTS, type CharacterArt } from '../contracts/art';
 
-const MAX_BYTES = 24_000;
+/** A robot at its last tier has about twice the plates of a new one. Only one is ever loaded. */
+const MAX_BYTES = 32_000;
 
 /** A broken tag would only show up as a texture that fails to load on the phone. */
 function firstUnbalancedTag(svg: string): string | null {

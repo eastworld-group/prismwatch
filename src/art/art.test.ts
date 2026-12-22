@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterArt } from '../contracts/art';
-import { robotArt } from './registry';
+import { ROBOTS } from '../data/robots';
+import { TIERS } from './kit';
+import { getRobotArt, robotArt } from './registry';
 import { toSvg } from './svg';
 import { validateArt } from './validate';
 
@@ -32,6 +34,28 @@ describe('art validation', () => {
 });
 
 describe('robot art', () => {
-  it('has unique ids', () => expect(new Set(robotArt.map((a) => a.id)).size).toBe(robotArt.length));
-  for (const art of robotArt) it(`${art.id} is valid`, () => expect(validateArt(art)).toEqual([]));
+  // Textures are cached by id, so two tiers with one id would show the wrong robot.
+  it('has every robot at every tier, each with its own id', () => {
+    expect(robotArt).toHaveLength(ROBOTS.length * TIERS.length);
+    expect(new Set(robotArt.map((a) => a.id)).size).toBe(robotArt.length);
+  });
+  for (const { id, name } of ROBOTS) {
+    describe(name, () => {
+      const tiers = TIERS.map((tier) => getRobotArt(id, tier));
+      it.each(tiers)('$id is valid', (art) => {
+        expect(validateArt(art)).toEqual([]);
+        expect(art.name).toBe(name);
+      });
+      it('fires from the same points and turns on the same joints at every tier', () => {
+        for (const art of tiers) {
+          expect(art.sockets).toEqual(getRobotArt('rook', 0).sockets);
+          expect(art.parts.map((p) => [p.name, p.pivot, p.z])).toEqual(tiers[0]!.parts.map((p) => [p.name, p.pivot, p.z]));
+        }
+      });
+      it('is a different drawing at every tier', () => {
+        const drawings = tiers.map((art) => toSvg({ ...art, id: 'x' }, { silhouette: true }));
+        expect(new Set(drawings).size).toBe(TIERS.length);
+      });
+    });
+  }
 });
