@@ -105,6 +105,8 @@ export interface Sim {
   /**
    * Advance exactly one tick. In 'draft' only draft commands apply and the tick does not move,
    * so a draft that opens at a wave's end in the middle of an x4 batch freezes the run at once.
+   * Opening a draft ends manual Focus and keeps the meter. Lighting it again needs a new 'focus-start',
+   * so a thumb lifted during the draft can never leave the lamp on.
    */
   step(): void;
   /** Events since the last drain, oldest first. Drain after every step so x4 loses none. */

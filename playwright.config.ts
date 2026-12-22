@@ -6,6 +6,7 @@ export default defineConfig({
   testDir: 'tests/shots',
   outputDir: 'test-results',
   fullyParallel: true,
+  workers: 4,
   timeout: 45_000,
   use: { baseURL: url, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   projects: [

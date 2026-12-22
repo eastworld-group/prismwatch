@@ -13,6 +13,13 @@ const good: CharacterArt = {
 
 describe('art validation', () => {
   it('accepts a complete character', () => expect(validateArt(good)).toEqual([]));
+  it('rejects quoted and outside references, and broken tags', () => {
+    const withHead = (svg: string) => validateArt({ ...good, parts: good.parts.map((p) => (p.name === 'head' ? { ...p, svg } : p)) });
+    expect(withHead(`<path fill="url('#gone')"/>`)).toEqual(['head: url(#gone) is not defined in this part']);
+    expect(withHead('<path fill="url(../other.svg#a)"/>')).toHaveLength(1);
+    expect(withHead('<g><path d="M0 0"/>')).toEqual(['head: <g> is not closed properly']);
+    expect(withHead('<g><path d="M0 0"/></g>')).toEqual([]);
+  });
   it('rejects missing parts, scripts and references to other parts', () => {
     expect(validateArt({ ...good, parts: good.parts.slice(1) })).toContain('missing part: glow');
     const bad = good.parts.map((p) => (p.name === 'head' ? { ...p, svg: '<script/><path fill="url(#x)"/>' } : p));

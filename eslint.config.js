@@ -13,23 +13,26 @@ export default tseslint.config(
   },
   {
     // The key rule of the project: the simulation is pure, seeded and identical in every JS engine.
+    // tests/unit/purity.test.ts proves each of these fires.
     files: ['src/sim/**/*.ts', 'src/data/**/*.ts', 'src/contracts/**/*.ts'],
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [
-          { group: ['phaser', 'phaser/*'], message: PURE + 'no Phaser.' },
-          { group: ['**/render/**', '**/ui/**', '**/meta/**', '**/audio/**', '**/art/**'], message: PURE + 'no imports from outer layers.' },
+          { group: ['phaser', 'phaser/*', 'node:*', 'fs', 'os', 'crypto', 'perf_hooks'], message: PURE + 'no Phaser and no Node.' },
+          { regex: '^(\\.\\./)+(render|ui|meta|audio|art)(/|$)', message: PURE + 'no imports from outer layers.' },
         ],
       }],
       'no-restricted-globals': ['error',
-        ...['window', 'document', 'navigator', 'localStorage', 'performance', 'Date', 'setTimeout', 'setInterval', 'requestAnimationFrame', 'crypto']
-          .map((name) => ({ name, message: PURE + 'no DOM and no clock.' }))],
-      'no-restricted-properties': ['error',
-        { object: 'Math', property: 'random', message: PURE + 'use the seeded generator.' },
-        // These may differ in the last bits between Node (bots) and Safari (phone).
-        ...['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log2', 'log10', 'pow', 'hypot', 'cbrt']
-          .map((property) => ({ object: 'Math', property, message: PURE + 'not bit-exact across JS engines; use src/sim/math helpers or a data table.' }))],
-      'no-restricted-syntax': ['error', { selector: "BinaryExpression[operator='**']", message: PURE + '** is not bit-exact across JS engines.' }],
+        ...['globalThis', 'window', 'self', 'document', 'navigator', 'localStorage', 'indexedDB', 'performance', 'Date', 'Intl', 'Image', 'fetch',
+          'setTimeout', 'setInterval', 'queueMicrotask', 'requestAnimationFrame', 'crypto', 'process']
+          .map((name) => ({ name, message: PURE + 'no DOM, clock or outside world.' }))],
+      'no-restricted-syntax': ['error',
+        // An allowlist, because most other Math functions may differ in the last bits between Node (bots) and Safari (phone).
+        { selector: "MemberExpression[object.name='Math'][computed=false][property.name!=/^(abs|min|max|floor|ceil|round|trunc|sign|sqrt|imul|fround|clz32|PI)$/]", message: PURE + 'this Math function is random or not bit-exact across engines. Use a data table or a sim helper.' },
+        { selector: "MemberExpression[object.name='Math'][computed=true]", message: PURE + 'name the Math function directly.' },
+        { selector: ":matches(VariableDeclarator[init.name='Math'], AssignmentExpression[right.name='Math'])", message: PURE + 'do not alias or unpack Math.' },
+        { selector: ":matches(BinaryExpression[operator='**'], AssignmentExpression[operator='**='])", message: PURE + '** is not bit-exact across JS engines.' },
+        { selector: 'ImportExpression', message: PURE + 'no dynamic imports.' }],
     },
   },
 );

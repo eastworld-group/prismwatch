@@ -9,7 +9,7 @@ const wicks = keeperArt.filter((a) => a.name === 'Wick');
 
 app.innerHTML = `
   <h1>Prismwatch</h1>
-  <p class="dim">Phase 1 preview. The game itself starts in Phase 2.</p>
+  <p class="dim">Phase 1 preview. The game comes next.</p>
 
   <h2>Pick your Wick</h2>
   <p>He is the stubborn old lamplighter you start with. The small pictures show him at game size, and as a plain black shape.</p>
@@ -41,6 +41,10 @@ app.querySelectorAll('.small span:first-child svg, .small span:last-child svg').
 
 const read = document.querySelector<HTMLElement>('#read')!;
 
+const failed = (error: unknown) => {
+  read.textContent = `The lamp could not start on this browser: ${error instanceof Error ? error.message : String(error)}`;
+};
+
 async function startLamp(): Promise<void> {
   const { startLampTest } = await import('./render/lampTest');
   const stage = document.querySelector<HTMLElement>('#stage')!;
@@ -61,12 +65,14 @@ async function startLamp(): Promise<void> {
 
   const meter = document.querySelector<HTMLElement>('#meter')!;
   const fill = meter.querySelector('i')!;
+  game.events.once('lamp-failed', failed);
   game.events.once('lamp-ready', () => {
     document.documentElement.dataset['ready'] = 'true';
     game.events.on('poststep', () => {
       const s = scene.status();
       fill.style.transform = `scaleX(${s.meter})`;
       meter.classList.toggle('empty', s.empty);
+      meter.dataset['aim'] = s.aim.toFixed(3);
     });
     window.setInterval(() => {
       const s = scene.status();
@@ -75,6 +81,4 @@ async function startLamp(): Promise<void> {
   });
 }
 
-startLamp().catch((error: unknown) => {
-  read.textContent = `The lamp could not start on this browser: ${error instanceof Error ? error.message : String(error)}`;
-});
+startLamp().catch(failed);

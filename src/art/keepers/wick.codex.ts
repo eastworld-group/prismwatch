@@ -24,7 +24,7 @@ const wick: CharacterArt = {
     },
     {
       name: 'body',
-      pivot: { x: 70, y: 166 },
+      pivot: { x: 70, y: 226 },
       z: 1,
       svg: `
         <!-- Wide stance, separate soles and turned-up toes -->

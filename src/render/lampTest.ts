@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { CharacterArt } from '../contracts/art';
 import { FIELD_H, FIELD_W, TICKS_PER_SECOND } from '../contracts/ids';
-import { loadArt, makePuppet, type Puppet } from './artTextures';
+import { loadArt, makePuppet, swingArm, type Puppet } from './artTextures';
 import { FixedClock } from './clock';
 
 const LAMP = { x: 270, y: 742 };
@@ -14,7 +14,7 @@ const BEAM_LENGTH = 1100;
 
 interface Shard { shape: Phaser.GameObjects.Polygon; y: number; prevY: number; speed: number; heat: number; spin: number }
 
-export interface LampStatus { fps: number; ticksPerSecond: number; dropped: number; lit: boolean; empty: boolean; meter: number }
+export interface LampStatus { fps: number; ticksPerSecond: number; dropped: number; lit: boolean; empty: boolean; meter: number; aim: number }
 
 /** A Phase 1 check of the engine, touch and clock on a real phone. It is not the game and will be replaced. */
 export class LampTest extends Phaser.Scene {
@@ -60,7 +60,7 @@ export class LampTest extends Phaser.Scene {
       this.showWick(this.shown);
       this.ready = true;
       this.game.events.emit('lamp-ready');
-    });
+    }).catch((error: unknown) => this.game.events.emit('lamp-failed', error));
   }
 
   showWick(index: number): void {
@@ -78,13 +78,14 @@ export class LampTest extends Phaser.Scene {
       lit: this.lit,
       empty: this.empty,
       meter: this.meter / FULL_LIGHT,
+      aim: this.aim,
     };
   }
 
   override update(now: number): void {
     if (!this.ready) return;
     // Raw delta: Phaser's smoothed one would make game time drift.
-    this.clock.advance(Math.min(this.game.loop.rawDelta, 1000) / 1000, () => { this.tick(); return true; });
+    this.clock.advance(this.game.loop.rawDelta / 1000, () => { this.tick(); return true; });
     this.tickWindow.push({ at: now, ticks: this.ticks });
     while (this.tickWindow.length > 2 && now - this.tickWindow[0]!.at > 1000) this.tickWindow.shift();
     this.draw(now);
@@ -139,7 +140,8 @@ export class LampTest extends Phaser.Scene {
     const lift = on ? 1 : 0;
     const ease = (name: string, to: number) => { const part = p.get(name); if (part) part.rotation += (to - part.rotation) * 0.18; };
     ease('head', on ? Phaser.Math.Clamp((this.aim + Math.PI / 2) * 0.12, -0.12, 0.12) : pulse * 0.02);
-    ease('armFront', -0.16 * lift + pulse * 0.025);
+    const arm = p.get('armFront');
+    if (arm) swingArm(wick, arm.rotation + (-0.16 * lift + pulse * 0.025 - arm.rotation) * 0.18);
     ease('armBack', 0.1 * lift - pulse * 0.02);
     ease('body', pulse * 0.006);
     p.get('glow')?.setAlpha(on ? 1 : 0.62 + pulse * 0.1);

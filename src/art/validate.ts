@@ -2,6 +2,18 @@ import { ART_H, ART_W, PART_NAMES, REQUIRED_PARTS, type CharacterArt } from '../
 
 const MAX_BYTES = 24_000;
 
+/** A broken tag would only show up as a texture that fails to load on the phone. */
+function firstUnbalancedTag(svg: string): string | null {
+  const stack: string[] = [];
+  for (const m of svg.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<(\/?)([a-zA-Z]+)(?:"[^"]*"|'[^']*'|[^>"'])*?(\/?)>/g)) {
+    const [, close, tag = '', self] = m;
+    if (close) {
+      if (stack.pop() !== tag) return tag;
+    } else if (!self) stack.push(tag);
+  }
+  return stack.pop() ?? null;
+}
+
 /** Returns every problem found. An empty list means the art can ship. */
 export function validateArt(art: CharacterArt): string[] {
   const problems: string[] = [];
@@ -21,7 +33,12 @@ export function validateArt(art: CharacterArt): string[] {
     const ids = [...p.svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1] ?? '');
     for (const id of ids) if (!id.startsWith(art.id)) problems.push(`${p.name}: id "${id}" must start with "${art.id}"`);
     // Parts become separate textures, so a reference must resolve inside its own part.
-    for (const m of p.svg.matchAll(/url\(#([^)]+)\)/g)) if (!ids.includes(m[1] ?? '')) problems.push(`${p.name}: url(#${m[1]}) is not defined in this part`);
+    for (const m of p.svg.matchAll(/url\(\s*['"]?([^'")]*)['"]?\s*\)/g)) {
+      const target = m[1] ?? '';
+      if (!target.startsWith('#') || !ids.includes(target.slice(1))) problems.push(`${p.name}: url(${target}) is not defined in this part`);
+    }
+    const open = firstUnbalancedTag(p.svg);
+    if (open) problems.push(`${p.name}: <${open}> is not closed properly`);
   }
   if (bytes > MAX_BYTES) problems.push(`too big: ${bytes} of ${MAX_BYTES} bytes`);
   if (art.parts.find((p) => p.name === 'glow')?.blend !== 'add') problems.push('glow must use blend "add"');

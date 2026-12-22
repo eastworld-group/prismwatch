@@ -9,6 +9,7 @@ export type CommandBody =
   /** Aim is rounded to whole world units before it is recorded. */
   | { readonly kind: 'focus-start'; readonly x: number; readonly y: number }
   | { readonly kind: 'focus-aim'; readonly x: number; readonly y: number }
+  /** Harmless when Focus is already off, for example because a draft ended it. */
   | { readonly kind: 'focus-end' }
   | { readonly kind: 'auto-focus'; readonly enabled: boolean }
   | { readonly kind: 'skill' }

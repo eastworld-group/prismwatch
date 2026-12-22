@@ -20,7 +20,11 @@ export async function loadArt(scene: Phaser.Scene, art: CharacterArt, scale: num
   );
 }
 
-export type Puppet = Phaser.GameObjects.Container & { parts: Map<string, Phaser.GameObjects.Image> };
+export type Puppet = Phaser.GameObjects.Container & {
+  parts: Map<string, Phaser.GameObjects.Image>;
+  /** Where the prop rests, measured from the shoulder that carries it. */
+  grip: { x: number; y: number };
+};
 
 /** Builds a character whose parts turn around their joints. The container's origin is the feet. */
 export function makePuppet(scene: Phaser.Scene, art: CharacterArt, height: number): Puppet {
@@ -34,7 +38,24 @@ export function makePuppet(scene: Phaser.Scene, art: CharacterArt, height: numbe
       .setDisplaySize(ART_W * k, height);
     if (part.blend === 'add') image.setBlendMode('ADD');
     puppet.add(image);
+    image.setData('rest', { x: image.x, y: image.y });
     puppet.parts.set(part.name, image);
   }
+  const arm = puppet.parts.get('armFront'), prop = puppet.parts.get('prop');
+  puppet.grip = arm && prop ? { x: prop.x - arm.x, y: prop.y - arm.y } : { x: 0, y: 0 };
   return puppet;
+}
+
+/** Turns the front arm and carries the prop and its light along, so the hand never slides on the handle. */
+export function swingArm(puppet: Puppet, angle: number): void {
+  const arm = puppet.parts.get('armFront');
+  if (!arm) return;
+  arm.rotation = angle;
+  const { x, y } = puppet.grip, c = Math.cos(angle), s = Math.sin(angle);
+  const dx = x * c - y * s - x, dy = x * s + y * c - y;
+  for (const name of ['prop', 'glow']) {
+    const part = puppet.parts.get(name);
+    const rest = part?.getData('rest') as { x: number; y: number } | undefined;
+    if (part && rest) part.setPosition(rest.x + dx, rest.y + dy);
+  }
 }
