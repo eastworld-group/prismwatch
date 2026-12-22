@@ -1,0 +1,97 @@
+import { FIELD_W } from '../../contracts';
+import { ENEMIES, FOES } from '../../data';
+import type { Battle } from '../core/battle';
+import { kinds, spawnEnemy } from '../core/spawning';
+import { shootBolt } from './bolts';
+
+export function triangle(t: number, period: number) {
+  return 1 - 4 * Math.abs(((t / period + 0.25) % 1) - 0.5);
+}
+
+// Called by the pool removal boundary after all secondary deaths have resolved.
+// A contact also removes its slot, but never counts as a kill.
+export function removeFoe(run: Battle, i: number, drop: (i: number) => void) {
+  const { state: s } = run;
+  const e = s.enemies;
+  if (e.hp[i]! > 0) return drop(i);
+  const x = e.x[i]!, y = e.y[i]!, tick = s.tick;
+  if (e.elite[i]) {
+    s.cores++;
+    s.picksOwed++;
+    run.emit({ tick, kind: 'core', x, y });
+  }
+  if (s.boss && s.boss.id === e.id[i]) {
+    const boss = s.boss.boss;
+    run.bosses.push(boss);
+    run.emit({ tick, kind: 'boss-death', boss, x, y });
+    s.boss = null;
+    run.bossClock.jamSlot = -1;
+  }
+  const split = ENEMIES[e.kind[i]!]!.id === 'splitter';
+  const hp = e.maxHp[i]! * FOES.childShare * run.rules.childHp;
+  drop(i);
+  if (!split) return;
+  const kind = kinds.get('swarmer')!;
+  const radius = ENEMIES[kind]!.radius;
+  for (let sign = -1; sign <= 1; sign += 2) {
+    const childX = Math.max(radius, Math.min(FIELD_W - radius, x + sign * FOES.childOffset));
+    if (spawnEnemy(run, kind, hp, childX, 0, false, y) < 0) {
+      run.plan.splice(run.cursor, 0, { tick, kind, hp, x: childX, y, points: 0, elite: false });
+    }
+  }
+}
+
+function mend(run: Battle, i: number) {
+  const { grid, state: { enemies: e } } = run;
+  const count = grid.circle(e.x[i]!, e.y[i]!, FOES.healRadius);
+  let best = -1;
+  for (let j = 0; j < count; j++) {
+    const k = grid.matches[j]!;
+    if (k === i || e.hp[k]! >= e.maxHp[k]!) continue;
+    const missing = e.maxHp[k]! - e.hp[k]!;
+    const most = best < 0 ? 0 : e.maxHp[best]! - e.hp[best]!;
+    if (missing > most || (missing === most && e.id[k]! < e.id[best]!)) best = k;
+  }
+  if (best >= 0) e.hp[best] = Math.min(e.maxHp[best]!, e.hp[best]! + FOES.healShare * e.maxHp[best]!);
+}
+
+export function support(run: Battle) {
+  const e = run.state.enemies;
+  for (let i = 0; i < e.count; i++) {
+    if (ENEMIES[e.kind[i]!]!.id !== 'mender' || e.y[i]! < 0 || !e.slow[i]) continue;
+    if (++e.timer[i]! >= run.rules.healTicks) {
+      e.timer[i] = 0;
+      mend(run, i);
+    }
+  }
+}
+
+export function moveFoes(run: Battle) {
+  const { rules, state: { enemies: e } } = run;
+  for (let i = 0; i < e.count; i++) {
+    if (e.elite[i]) e.y[i]! += (e.y[i]! - e.prevY[i]!) * (rules.eliteSpeed - 1);
+    const def = ENEMIES[e.kind[i]!]!;
+    switch (def.id) {
+      case 'warden': {
+        const total = e.hp[i]! + e.shield[i]!;
+        if (total < e.durability[i]!) e.timer[i] = 0;
+        else if (++e.timer[i]! >= rules.shieldTicks) e.shield[i] = e.maxHp[i]! * def.shieldShare / (1 - def.shieldShare);
+        e.durability[i] = e.hp[i]! + e.shield[i]!;
+        break;
+      }
+      case 'weaver': {
+        const before = triangle(e.timer[i]!, FOES.weaveTicks);
+        e.timer[i]! += e.slow[i]! * rules.weaveSpeed;
+        const dx = (triangle(e.timer[i]!, FOES.weaveTicks) - before) * FOES.weaveWidth;
+        e.x[i] = Math.max(def.radius, Math.min(FIELD_W - def.radius, e.x[i]! + dx));
+        break;
+      }
+      case 'bomber':
+        if (e.y[i]! >= FOES.bomberY) {
+          e.y[i] = FOES.bomberY;
+          if (e.slow[i] && ++e.timer[i]! >= rules.boltTicks && shootBolt(run, e.x[i]!, e.y[i]!)) e.timer[i] = 0;
+        }
+        break;
+    }
+  }
+}

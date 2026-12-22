@@ -86,7 +86,11 @@ it.each([true, false])('runs to a terminal result and stays there (win = %s)', w
   expect(sim.result()?.won).toBe(won);
   expect(events.filter(e => e.kind === 'run-end')).toHaveLength(1);
   if (won) {
-    expect(sim.result()?.ticks).toBe(TUNING.waveTicks * TUNING.waves);
+    const death = events.find(e => e.kind === 'boss-death')!;
+    expect(sim.result()?.ticks).toBe(death.tick + 1);
+    expect(sim.result()?.bosses).toEqual(['rivetmaw']);
+    expect(sim.result()?.elites).toBe(2);
+    expect(events.filter(e => e.kind === 'core')).toHaveLength(2);
     expect(sim.result()?.wavesCleared).toBe(TUNING.waves);
     expect(sim.result()?.damageByWeapon['lance-laser']).toBeGreaterThan(0);
     expect(sim.state.enemies.count).toBe(0);

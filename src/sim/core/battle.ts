@@ -1,10 +1,11 @@
 import { FIELD_W, type BossId, type Command, type RunConfig, type SimEvent, type SimState, type WeaponId } from '../../contracts';
-import { STAGES, TUNING } from '../../data';
+import { ascensionRules, STAGES, TUNING } from '../../data';
 import { Grid } from '../combat/grid';
 import { Rng } from '../rng';
 import { skillOf } from '../build';
 import type { Draft, Run } from '../run';
-import { groundPool, enemyPool, projectilePool, remover, type Enemies, type Fires, type Shots } from './pools';
+import { moveShots, groundPool, enemyPool, projectilePool, remover, type Enemies, type Fires, type Shots } from './pools';
+import { removeFoe } from '../foes/enemies';
 import { schedule } from './spawning';
 
 export interface Battle extends Run {
@@ -14,6 +15,11 @@ export interface Battle extends Run {
   commands: Command[];
   plan: ReturnType<typeof schedule>;
   cursor: number;
+  rules: ReturnType<typeof ascensionRules>;
+  growth: number;
+  bossClock: { start: number; next: number; rest: number; sway: number; jamSlot: number; jamUntil: number };
+  bolts: number;
+  moveShots: ReturnType<typeof moveShots>;
   nextId: number;
   fingerDown: boolean;
   depleted: boolean;
@@ -56,13 +62,17 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     focus: { active: false, auto: false, byAuto: false, x: FIELD_W / 2, y: 0, light: capacity, capacity },
     weapons: [{ weapon: config.loadout[0]!, rank: 1, cooldown: 0, targets: [], ramp: 0 }],
   };
+  const rules = ascensionRules(config.ascension);
+  const drop = remover(enemies);
   return {
     state, draft, build, combatRng, draftRng: new Rng(config.seed ^ 0x9e3779b9),
     events, emit(event) { events.push(event); }, commands: [],
-    plan: schedule(stage, combatRng), cursor: 0, nextId: 1,
+    plan: config.endless ? [] : schedule(stage, combatRng, rules.hp), cursor: 0, nextId: 1,
+    rules, growth: 1, bossClock: { start: 0, next: 0, rest: 0, sway: 0, jamSlot: -1, jamUntil: 0 },
+    bolts: 0, moveShots: moveShots(projectiles),
     fingerDown: false, depleted: false, shotCount: 0, repulseReady: 0, damage: {},
     skill, elites: 0, bosses: [], blocked: 0,
-    fires, removeFire: remover(fires), removeEnemy: remover(enemies), removeShot: remover(projectiles),
+    fires, removeFire: remover(fires), removeEnemy(i) { removeFoe(this, i, drop); }, removeShot: remover(projectiles),
     grid: new Grid(enemies), selected: new Uint8Array(enemies.capacity),
     visited: new Uint16Array(TUNING.fusion.magenta.jumps + 1),
     deaths: {

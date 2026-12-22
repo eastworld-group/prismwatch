@@ -1,0 +1,95 @@
+import { expect, it } from 'vitest';
+import { PROJECTILE_KINDS } from '../../contracts';
+import { FOES, TUNING } from '../../data';
+import { damage } from '../combat/damage';
+import { resolveDeaths } from '../combat/deaths';
+import { launchFromRack } from '../combat/launch';
+import { addEnemy, arena } from '../core/fixtures';
+import { kinds, spawnEnemy } from '../core/spawning';
+import { step } from '../core/step';
+
+it('regrows only the Warden shield after three continuous seconds without a hit', () => {
+  const run = arena();
+  run.build.stats.damage = 0;
+  const e = run.state.enemies;
+  spawnEnemy(run, kinds.get('warden')!, 100, 240, 5, false, 90);
+  expect([e.hp[0], e.shield[0]]).toEqual([50, 50]);
+  function hit(amount: number) {
+    run.build.stats.damage = 1;
+    damage(run, 0, 0, amount, false);
+    run.build.stats.damage = 0;
+  }
+  hit(12);
+  for (let i = 0; i < 170; i++) step(run);
+  hit(40);
+  for (let i = 0; i < 180; i++) step(run);
+  expect(e.shield[0]).toBe(0);
+  step(run);
+  expect([e.hp[0], e.shield[0]]).toEqual([48, 50]);
+});
+
+it('splits secondary kills once, without paying for the children or duplicating elite rewards', () => {
+  const run = arena();
+  const s = run.state;
+  spawnEnemy(run, kinds.get('splitter')!, 30, 100, 4, true, 300);
+  damage(run, 0, 0, 60, true);
+  resolveDeaths(run);
+  expect(s.enemies.count).toBe(2);
+  expect(s.cores).toBe(1);
+  expect(s.picksOwed).toBe(1);
+  for (let i = 0; i < 2; i++) damage(run, 0, i, 10, false);
+  resolveDeaths(run);
+  expect(s.enemies.count).toBe(0);
+  expect(s.light).toBe(4);
+  expect(run.elites).toBe(1);
+  expect(run.events.filter(e => e.kind === 'core')).toHaveLength(1);
+});
+
+it('mends the most damaged neighbour in range and leaves a more distant casualty alone', () => {
+  const run = arena();
+  run.build.stats.damage = 0;
+  const e = run.state.enemies;
+  addEnemy(run, 100, 100, 100, 'mender');
+  for (const x of [120, 240, 260]) addEnemy(run, x, 100);
+  e.hp.set([100, 80, 40, 10]);
+  for (let i = 0; i < FOES.healTicks; i++) step(run);
+  expect(e.hp[2]).toBeGreaterThan(40);
+  expect([e.hp[1], e.hp[3]]).toEqual([80, 10]);
+});
+
+it('reverses a Weaver twice and preserves hostile bolts through friendly missile flight', () => {
+  const run = arena('seeker-missiles', 4);
+  const { enemies: e, projectiles: p } = run.state;
+  addEnemy(run, 270, 0, 10000, 'weaver');
+  addEnemy(run, 180, 260, 10000, 'bomber');
+  const turns = [];
+  for (let n = 1; n <= 180; n++) {
+    step(run);
+    if (n % 45 === 0) turns.push(Math.round(e.x[0]!));
+  }
+  expect(turns).toEqual([342, 270, 198, 270]);
+  expect(e.y[1]).toBe(260);
+  expect(p.kind[p.count - 1]).toBe(PROJECTILE_KINDS.indexOf('bolt'));
+  for (let n = 0; n < 180; n++) step(run);
+  expect(run.state.hp).toBe(TUNING.baseHp - 5);
+  expect(run.bolts).toBe(1);
+  expect(p.capacity).toBe(TUNING.maxProjectiles);
+});
+
+it('merges excess bolts with each other while the last player projectile slot stays intact', () => {
+  const run = arena('seeker-missiles');
+  const { enemies: e, projectiles: p } = run.state;
+  for (let i = 0; i < 2; i++) {
+    addEnemy(run, 220, 260, 1000, 'bomber');
+    e.timer[i] = FOES.boltTicks - 1;
+  }
+  for (let n = 0; n < p.capacity - 1; n++) launchFromRack(run, 0, 0, 1, n);
+  run.state.weapons[0]!.cooldown = 10;
+  step(run);
+  expect(p.count).toBe(p.capacity);
+  expect(run.bolts).toBe(1);
+  expect(p.damage[p.count - 1]).toBe(10);
+  expect(p.damage[p.count - 2]).toBe(1);
+  step(run);
+  expect(p.y[p.count - 1]).toBe(FOES.bomberY + FOES.boltSpeed);
+});

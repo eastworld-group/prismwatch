@@ -1,6 +1,52 @@
-import type { StageDef } from '../contracts/content';
+import type { BossId, EnemyId, StageDef } from '../contracts';
+import { ENEMIES, FOES } from './enemies';
 
-/** Each wave spends 10 + 4 x wave points. src/data/data.test.ts checks the sums. */
+export const WAVE = { initial: 10, increment: 4, elitePoints: 12, eliteEvery: 5, endlessGrowth: 1.13 } as const;
+export const waveBudget = (wave: number) => WAVE.initial + WAVE.increment * wave;
+
+type Foe = Exclude<EnemyId, BossId>;
+type Mix = Partial<Record<Foe, number>>;
+
+// Two opening threats, two reinforcements and a late counter. Buy odd costs in pairs
+// so the last few points can always be spent on scouts.
+function district(id: number, name: string, look: StageDef['look'], boss: BossId,
+  [a, b, c, d, e]: [Foe, Foe, Foe, Foe, Foe], escort: Mix = {}): StageDef {
+  const waves: StageDef['waves'][number][] = [];
+  function wave(first: Foe, second?: Foe, third?: Foe, elite?: Foe) {
+    let left = waveBudget(waves.length + 1) - (elite ? WAVE.elitePoints : 0);
+    const enemies: Mix = {};
+    function spend(foe: Foe, share: number) {
+      const cost = ENEMIES.find(def => def.id === foe)!.points;
+      const pack = cost % 2 ? FOES.pack : 1;
+      const n = Math.floor(left * share / (cost * pack)) * pack;
+      if (n) enemies[foe] = (enemies[foe] ?? 0) + n;
+      left -= n * cost;
+    }
+    spend(first, second ? 0.6 : 1);
+    if (second) spend(second, third ? 0.55 : 1);
+    if (third) spend(third, 1);
+    if (left) spend('scout', 1);
+    waves.push({ enemies, elite: elite && { enemy: elite, points: WAVE.elitePoints } });
+  }
+  wave(a);
+  wave(b, a);
+  wave(a, b);
+  wave(c, b);
+  wave(b, a, undefined, c);
+  wave(c, a, b);
+  wave(d, a);
+  wave(b, d, c);
+  wave(c, d);
+  wave(a, c, undefined, d);
+  wave(e, b);
+  wave(e, c, a);
+  wave(d, e, b);
+  wave(c, e, d);
+  waves.push({ boss, enemies: escort });
+  return { id, name, look, waves };
+}
+
+/** Each non-boss wave spends 10 + 4 x wave points. src/data/data.test.ts checks the sums. */
 export const STAGES: readonly StageDef[] = [
   {
     id: 1, name: 'Last City', look: 'night',
@@ -19,7 +65,16 @@ export const STAGES: readonly StageDef[] = [
       { enemies: { swarmer: 34, hulk: 4 } },
       { enemies: { scout: 13, hulk: 6 } },
       { enemies: { scout: 12, swarmer: 18, hulk: 4 } },
-      { enemies: { scout: 11, swarmer: 12, hulk: 2 }, elite: { enemy: 'hulk', points: 24 } },
+      { enemies: {}, boss: 'rivetmaw' },
     ],
   },
+  district(2, 'Threadmill Quay', 'dusk', 'spindle-nest', ['swarmer', 'scout', 'splitter', 'hulk', 'weaver']),
+  district(3, 'Copper Flue', 'furnace', 'kilnback', ['scout', 'hulk', 'warden', 'splitter', 'mender']),
+  district(4, 'Forklight Bridge', 'night', 'splitjaw', ['weaver', 'swarmer', 'splitter', 'warden', 'bomber']),
+  district(5, 'Glacier Exchange', 'ice', 'hail-cabinet', ['hulk', 'mender', 'warden', 'bomber', 'weaver']),
+  district(6, 'Veto Spire', 'void', 'siege-parliament', ['warden', 'weaver', 'bomber', 'hulk', 'mender']),
+  district(7, 'Silkline Junction', 'night', 'spindle-nest', ['splitter', 'swarmer', 'weaver', 'mender', 'warden'], { swarmer: 8, splitter: 2 }),
+  district(8, 'Cinder Basin', 'furnace', 'kilnback', ['hulk', 'warden', 'mender', 'bomber', 'splitter'], { hulk: 2, bomber: 1 }),
+  district(9, 'Mirror Cut', 'ice', 'splitjaw', ['weaver', 'bomber', 'splitter', 'swarmer', 'hulk'], { weaver: 4, warden: 1 }),
+  district(10, 'Crownfall', 'void', 'siege-parliament', ['warden', 'mender', 'hulk', 'weaver', 'bomber'], { warden: 2, mender: 1, weaver: 2 }),
 ];
