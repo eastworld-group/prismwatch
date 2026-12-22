@@ -1,0 +1,202 @@
+import type { CharacterArt } from '../../contracts/art';
+
+const wick: CharacterArt = {
+  id: 'wick-codex',
+  name: 'Wick',
+  author: 'codex',
+  idea: 'A squat old keeper in a low sea cap plants his boots wide and holds a tall lantern clear of his windblown beard.',
+  parts: [
+    {
+      name: 'glow',
+      pivot: { x: 163, y: 121 },
+      z: 0,
+      blend: 'add',
+      svg: `
+        <defs>
+          <radialGradient id="wick-codex-halo">
+            <stop stop-color="#ffbc49" stop-opacity=".95"/>
+            <stop offset=".56" stop-color="#ff9125" stop-opacity=".37"/>
+            <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <ellipse cx="161" cy="64" rx="39" ry="63" fill="url(#wick-codex-halo)"/>
+      `,
+    },
+    {
+      name: 'body',
+      pivot: { x: 70, y: 166 },
+      z: 1,
+      svg: `
+        <!-- Wide stance, separate soles and turned-up toes -->
+        <path fill="#526567" d="M26 176L67 181L58 209L61 225L53 229H9L6 222L11 214L24 208Z
+          M78 181L114 172L119 209L134 215L138 224L135 228H85L81 224L84 211Z"/>
+        <path fill="#162c32" d="M27 183L66 184L57 209L59 225L9 226L8 221L14 215L28 211L23 207Z
+          M80 183L112 180L118 210L133 216L136 225H84L86 211Z"/>
+        <path fill="#0d2027" d="M25 200L59 195L56 209L40 206L48 211L29 215L34 209L22 209Z
+          M83 196L113 195L118 208L108 207L97 212L109 212L86 220Z
+          M8 222L39 222L57 219L59 226H46L44 224L40 227H9Z
+          M84 220L105 223H136V226H102L98 224L97 227H84Z"/>
+        <path fill="#42595c" d="M9 221L13 215L29 212L21 217ZM92 215L107 209L102 214ZM23 199L53 201L30 204ZM85 201L116 198L115 202L99 205Z"/>
+        <path fill="#9a8767" d="M115 209L133 215L136 222L130 218L118 216L124 215Z"/>
+
+        <!-- Oilskin, high collar and flared storm skirt -->
+        <path fill="#516c6b" d="M33 99L25 78L61 87L103 85L108 103L118 136L113 151L125 193
+          L91 199L75 197L72 187L63 199L22 197L30 193L2 186L18 168L26 138Z"/>
+        <path fill="#1e4044" d="M34 101L28 81L69 105L100 90L110 109L116 135L111 152L122 191
+          L91 196H77L72 182L62 196L31 195L36 192L7 185L29 146Z"/>
+        <path fill="#122c33" d="M29 122L77 120L90 150L69 158L47 191L55 165L28 187L8 185L23 163Z
+          M72 181L78 159L88 158L82 193L91 196L77 196Z"/>
+        <path fill="#305255" d="M75 118L100 101L110 132L107 146L90 151Z
+          M89 162L108 158L115 186L105 181L108 191L89 194Z"/>
+        <path fill="#607675" d="M82 146L88 130L109 114L99 132L94 130L90 141Z"/>
+        <path fill="#10252c" d="M27 144Q72 155 113 143L116 158Q79 171 24 160Z"/>
+        <path fill="#546761" d="M29 156L69 161L101 159L83 164L62 164Z"/>
+        <path fill="#ac9d79" fill-rule="evenodd" d="M69 148L91 147L92 163L69 165ZM73 151L73 161L88 160L87 151Z"/>
+        <path fill="#d8c79a" d="M81 154L92 153V156H81Z"/>
+        <path fill="#122a30" d="M96 135L109 133L107 139L95 141ZM95 171L111 168L112 174L96 177Z"/>
+        <path fill="#ae9871" d="M99 134L104 135L103 139L98 138ZM100 170L105 170L105 174L100 175Z"/>
+        <path fill="#ae865c" d="M110 151L114 151L125 193L105 196L120 190Z"/>
+      `,
+    },
+    {
+      name: 'armBack',
+      pivot: { x: 38, y: 113 },
+      z: 2,
+      svg: `
+        <!-- Crooked elbow, gloved fist hooked into the belt -->
+        <path fill="#607a79" d="M46 95L26 96L14 107L6 138L10 153L31 169L45 164L55 126Z"/>
+        <path fill="#203e44" d="M48 99L25 100L17 109L8 139L13 153L30 165L42 160L52 125Z"/>
+        <path fill="#31545a" d="M11 134L18 109L26 101L40 100L32 111L18 119L21 121Z"/>
+        <path fill="#102a33" d="M9 143L25 133L30 115L42 107L55 123L47 158L28 165L14 154L20 151Z"/>
+        <path fill="#416266" d="M13 149L34 125L47 133L30 162Z"/>
+        <path fill="#1b363d" d="M20 147L34 130L43 134L29 157Z"/>
+        <path fill="#11252c" d="M31 155L43 135L57 133L65 139L63 145L69 151L62 164L48 167Z"/>
+        <path fill="#425053" d="M35 152L45 137L57 135L63 139L55 142L47 141L51 145L44 154Z"/>
+        <path fill="#303d40" d="M43 156L54 143L61 143L67 151L61 163L49 165Z"/>
+        <path fill="#5d6059" d="M49 152L54 145L61 144L65 149L59 147ZM50 158L56 150L65 151L63 154L57 153ZM54 162L58 156L63 156L60 162Z"/>
+        <path fill="#baa481" d="M44 137L56 134L61 137L54 137ZM28 138L31 135L34 138L31 141Z"/>
+      `,
+    },
+    {
+      name: 'prop',
+      pivot: { x: 163, y: 121 },
+      z: 3,
+      svg: `
+        <defs>
+          <radialGradient id="wick-codex-glass" cx=".5" cy=".65" r=".66">
+            <stop stop-color="#fff7b0"/>
+            <stop offset=".53" stop-color="#ffb52d"/>
+            <stop offset="1" stop-color="#cb5519"/>
+          </radialGradient>
+        </defs>
+        <!-- Ring, pierced chimney, eaves -->
+        <path fill="#96866b" fill-rule="evenodd" d="M152 15A11 11 0 1 1 174 15A11 11 0 1 1 152 15ZM156 15A7 7 0 1 0 170 15A7 7 0 1 0 156 15Z"/>
+        <path fill="#677171" d="M133 39L149 29L148 20L178 20L177 29L193 39L193 44L133 44Z"/>
+        <path fill="#142932" d="M135 40L151 30L150 23L177 22L176 30L192 40L189 43H135Z"/>
+        <path fill="#3b5356" d="M142 38L153 30L169 30L163 32L160 37Z"/>
+        <path fill="#ffbf55" d="M154 25H157V29H154ZM161 25H164V29H161ZM168 25H171V29H168Z"/>
+        <path fill="#f2ca80" d="M133 39L149 29L138 39L153 40L133 41ZM152 20L174 20L159 22H149Z"/>
+
+        <!-- Lantern cage and a curling tongue of fire -->
+        <path fill="#a88b57" d="M137 42H189L184 84L178 91L168 95V146L172 149L170 156H156L154 149L158 146V95L148 91L142 84Z"/>
+        <path fill="#182f35" d="M139 42H187L182 84L177 89L167 94V147L170 150L168 154H157L156 150L160 147V94L149 89L144 84Z"/>
+        <path fill="url(#wick-codex-glass)" d="M141 44L185 44L180 81L163 84L146 81Z"/>
+        <path fill="#ffdc60" d="M162 84C147 78 148 70 151 62Q152 68 156 68C151 55 166 56 165 45
+          C178 58 165 64 174 67L176 60Q184 81 162 84Z"/>
+        <path fill="#fffbd1" d="M163 84C151 80 153 73 157 70L160 74Q158 65 167 55C164 70 180 77 163 84Z"/>
+        <path fill="#462f25" d="M141 44L145 44L149 82L145 82ZM181 44L185 44L181 82H177Z"/>
+        <path fill="#ffe28d" d="M145 44L148 44L150 80ZM176 80L178 44L181 44Z"/>
+        <path fill="#8f7750" d="M133 42H136L139 81H135ZM190 42H193L191 81H187Z"/>
+        <path fill="#172c32" d="M134 78L163 83L192 78L190 86L163 90L136 86Z"/>
+        <path fill="#f7b943" d="M133 77L163 82L193 77V80L163 85L133 80Z"/>
+        <path fill="#536264" d="M147 87L163 90L176 88L166 93H159ZM157 148L169 148L165 151H156Z"/>
+        <path fill="#e5b86a" d="M148 89L159 93L162 106L158 106L157 95Z"/>
+      `,
+    },
+    {
+      name: 'armFront',
+      pivot: { x: 100, y: 116 },
+      z: 4,
+      svg: `
+        <!-- Outstretched sleeve, folded cuff and gauntlet -->
+        <path fill="#102832" d="M84 110L98 97L122 111L156 105L154 133L125 146L110 143L94 131Z"/>
+        <path fill="#25464b" d="M90 111L101 99L121 112L140 107L146 128L125 137L114 136L102 124Z"/>
+        <path fill="#476369" d="M100 103L122 111L137 108L138 115L116 120L119 116Z"/>
+        <path fill="#bc925f" d="M108 102L122 110L130 108L131 111L120 112Z"/>
+        <path fill="#456267" d="M129 106L147 101L156 134L137 141Z"/>
+        <path fill="#193239" d="M131 110L145 105L153 132L139 137Z"/>
+        <path fill="#ca9963" d="M128 106L147 101L148 106L137 107L132 115Z"/>
+        <path fill="#876f58" d="M145 110L155 104L172 106L179 113L177 130L168 137L151 134Z"/>
+        <path fill="#192c31" d="M146 113L158 107L172 108L178 114L176 129L167 136L151 132Z"/>
+        <path fill="#465253" d="M163 110L172 108L177 113L175 117L165 116L175 120L175 124L165 123L174 127L170 132L160 127Z"/>
+        <path fill="#9d8869" d="M165 117L176 118L175 121L172 119ZM165 124L174 125L173 128Z"/>
+        <path fill="#5c5a50" d="M146 111L154 104L166 106L169 112L164 114L157 111L151 121Z"/>
+        <path fill="#ffd28a" d="M145 112L154 103L166 105L168 109L155 107ZM169 106L174 107L178 113L172 110Z"/>
+      `,
+    },
+    {
+      name: 'head',
+      pivot: { x: 67, y: 99 },
+      z: 5,
+      svg: `
+        <!-- Hair and the shadow under the beard -->
+        <path fill="#10252b" d="M33 55L100 50L101 93L108 110L93 126L73 137L77 132L42 141L48 131L24 127L39 111L21 106L35 94L21 91L32 78L24 76Z"/>
+        <path fill="#849693" d="M39 50L70 57L55 106L29 103L38 93L24 90L34 76L26 76Z"/>
+        <path fill="#4c676b" d="M36 66L58 69L40 92L43 81L28 89Z"/>
+
+        <!-- Weathered face, far cheek and blocky nose -->
+        <path fill="#815e50" d="M45 60L88 50L101 62L103 78L97 96L77 108L49 94L41 79Z"/>
+        <path fill="#ad7e62" d="M61 72L93 62L101 65L102 79L95 94L68 91L54 80Z"/>
+        <path fill="#442f30" d="M48 63L96 56L99 71L89 76L83 74L80 81L62 80L52 75Z"/>
+        <path fill="#e9b882" d="M92 78L103 73L100 91L90 93ZM59 84L72 80L78 85L68 90Z"/>
+        <path fill="#bc8563" d="M52 76L43 70L36 74L39 85L49 90L54 84Z"/>
+        <path fill="#684342" d="M49 78L43 75L40 77L45 84L45 79Z"/>
+
+        <!-- Beard swept back by the gale -->
+        <path fill="#829796" d="M47 66L57 64L59 83L69 92L91 92L99 87L106 108L94 119L95 116
+          L77 132L78 125L46 137L54 129L28 125L46 115L24 105L39 104L36 99L50 97Z"/>
+        <path fill="#b3c1b6" d="M50 68L56 66L60 84L76 98L94 95L100 91L105 108L86 120L89 116
+          L62 128L68 121L42 122L58 114L36 107L53 107L45 102L55 99L51 90Z"/>
+        <path fill="#e6dfc5" d="M74 111L98 98L103 107L90 115L94 110Q82 118 71 121L79 114L55 117Z"/>
+        <path fill="#fff1c6" d="M97 99L102 100L106 108L92 118L101 107L90 110Z"/>
+        <path fill="#526d70" d="M51 91L62 96L53 102L59 101L50 106L68 105L62 112L88 103L69 94Z"/>
+        <path fill="#392c2d" d="M69 100L87 93L99 97L100 102Q90 99 77 105L72 104L68 100Z"/>
+        <path fill="#d9a97b" d="M79 104Q90 99 98 102L91 102L86 104Z"/>
+
+        <!-- Deep-set eyes under two fierce white brows -->
+        <path fill="#18252a" d="M58 69L82 73L79 81L67 80ZM87 72L102 66L102 76L92 78Z"/>
+        <path fill="#f4dfb1" d="M65 73L79 75L77 79L70 78ZM91 73L101 70L99 75L93 76Z"/>
+        <path fill="#162328" d="M71 73H76V79H71ZM95 71H99V76H95Z"/>
+        <path fill="#fff6cd" d="M74 75H76V77H74ZM97 72H99V74H97Z"/>
+        <path fill="#d5d7c2" d="M51 62L66 62Q71 62 83 72L79 75L62 70L64 68L55 69L58 66ZM88 70L99 61L106 65L89 73Z"/>
+        <path fill="#fff0c7" d="M59 63L69 63L82 72L68 66ZM90 70L99 62L104 64Z"/>
+        <path fill="#77483e" d="M65 82L72 81L76 82L65 84ZM95 79L103 77L100 80ZM58 77L68 79L60 80ZM61 84L67 80L60 82Z"/>
+
+        <!-- A split moustache and a lit nose plane -->
+        <path fill="#e0dfc9" d="M85 87Q70 84 62 94L49 94L58 100L50 102Q68 109 86 96L91 91
+          Q105 104 113 94L108 94L102 87Z"/>
+        <path fill="#fff1c7" d="M59 96L72 88L85 88L81 92L70 93ZM95 89L102 88L108 95L100 93Z"/>
+        <path fill="#78413a" d="M82 69L87 69L109 84L102 92L88 94L78 89Z"/>
+        <path fill="#c6875f" d="M83 70L88 72L109 84L102 90L89 91L80 87Z"/>
+        <path fill="#ffce8e" d="M87 70L109 83L104 88L94 88L99 84Z"/>
+        <path fill="#633433" d="M82 88L87 86L91 90L86 89Z"/>
+
+        <!-- Sloping keeper's cap, visor and a brass four-point glint -->
+        <path fill="#657d7d" d="M12 54L19 36L37 31L45 26L78 24L94 33L97 45L92 56L39 67L19 62Z"/>
+        <path fill="#213f46" d="M14 54L21 38L41 32L46 28L76 26L92 34L95 45L83 54L36 65L19 61Z"/>
+        <path fill="#36595e" d="M15 52L22 39L60 31L40 46L48 42L38 54L20 58Z"/>
+        <path fill="#142e36" d="M13 54L29 56L59 44L95 39L94 57L38 68L19 62Z"/>
+        <path fill="#71827b" d="M31 56L56 46L92 41L91 44L57 49Z"/>
+        <path fill="#0e232b" d="M38 64L72 53L93 48L106 55L102 61L77 65L55 63L38 69Z"/>
+        <path fill="#405454" d="M51 60L80 51L93 49L103 55L72 58Z"/>
+        <path fill="#ffcc7d" d="M75 24L79 24L94 33L97 45L92 40L91 35ZM80 58L106 54L103 58L98 59Z"/>
+        <path fill="#89928a" d="M32 58L45 54L43 57L33 60ZM33 62L41 60L40 62L34 64Z"/>
+        <path fill="#ad9874" d="M67 40L77 35L86 39L84 50L76 55L68 51Z"/>
+        <path fill="#19313a" d="M69 41L77 37L84 40L82 49L76 53L70 50Z"/>
+        <path fill="#f8d797" d="M76 37L78 43L84 44L78 46L76 53L74 46L69 45L74 43Z"/>
+      `,
+    },
+  ],
+};
+
+export default wick;
