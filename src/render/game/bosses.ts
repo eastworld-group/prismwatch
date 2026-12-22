@@ -1,0 +1,287 @@
+import type { BossAttackDef, BossDef } from '../../contracts/content';
+import { FIELD_H, FIELD_W, type BossId, type EntityId } from '../../contracts/ids';
+import type { SimState } from '../../contracts/sim';
+import * as data from '../../data';
+import type { Arcs } from './arcs';
+import { STATIC, STRIKE } from './arcs';
+import type { Atlas } from './atlas';
+import type { Effects } from './effects';
+import type { Enemies } from './enemies';
+import { AMBER, clamp, extent, type Layers, lerp, RED, WHITE } from './paint';
+import { BOSS_TINT, ease, Rig, RIGS, type Pose } from './rigs';
+import type { Lettering } from './text';
+import { Shout, Warnings } from './warnings';
+
+// The bosses' numbers are written by another worker. Without them every attack lands as a blow on the city.
+export const bossDefs: BossDef[] = [...((data as unknown as { BOSSES?: readonly BossDef[] }).BOSSES ?? [])];
+const words = (id: string) => id.replace(/-/g, ' ').toUpperCase();
+const attackOf = (boss: BossId, id: string): BossAttackDef | undefined => {
+  const def = bossDefs.find((d) => d.id === boss);
+  return def && [...def.attacks, ...def.second.attacks].find((a) => a.id === id);
+};
+
+/** Seconds: the name card, the burning before the end, and the end itself. */
+const CARD = 1.5, BURN = 1.25, END = 3.4;
+
+/** What the boss asks of the rest of the picture. */
+export interface Stage {
+  jolt(force: number): void;
+  wash(tint: number, force: number): void;
+  hold(seconds: number): void;
+  alarm(force: number): void;
+}
+
+export class Bosses {
+  private readonly rig: Rig;
+  private readonly warnings: Warnings;
+  private readonly shout: Shout;
+  private readonly pose: Pose = { t: 0, attack: null, wind: 0, strike: 0, stun: 0, second: 0, flip: 1, health: 1, turn: 1 };
+  private boss: BossId | null = null;
+  private id: EntityId = 0;
+  private name = '';
+  private attack = '';
+  private attackId: string | null = null;
+  private card = 9;
+  private end = -1;
+  private bang = false;
+  private next = 0;
+  /** A knock from a stopped attack, in units, and the tilt that comes with it. */
+  private knock = 0;
+  private roll = 0;
+  private trail = 1;
+  private barIn = 0;
+  private radius = 90;
+  private smoke = 0;
+  private faces = 0;
+
+  constructor(private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects: Effects, private readonly arcs: Arcs, private readonly text: Lettering, private readonly stage: Stage) {
+    this.rig = new Rig(atlas, layers);
+    this.warnings = new Warnings(atlas, layers, effects, text);
+    this.shout = new Shout(atlas, layers, text);
+  }
+
+  clear(): void {
+    this.boss = null; this.id = 0; this.card = 9; this.end = -1; this.barIn = 0; this.attackId = null; this.knock = this.roll = 0;
+    this.warnings.clear(); this.shout.clear();
+  }
+
+  /** The enemy the usual enemy drawing must leave out. */
+  idOf(state: Readonly<SimState>): EntityId { return state.boss?.id ?? 0; }
+
+  /** True while a boss is dying, so nothing else steals the moment. */
+  get ending(): boolean { return this.end >= 0; }
+
+  private meet(boss: BossId, id: EntityId, y: number): void {
+    this.boss = boss; this.id = id; this.name = words(boss); this.end = -1; this.trail = 1; this.barIn = 0; this.knock = this.roll = 0; this.smoke = 0; this.attackId = null; this.faces = 0;
+    this.radius = bossDefs.find((d) => d.id === boss)?.radius ?? 90;
+    Object.assign(this.pose, { attack: null, wind: 0, strike: 0, stun: 0, second: 0, flip: 1, health: 1, turn: 1 });
+    this.rig.apart = this.rig.heat = this.rig.flash = this.rig.rotation = 0; this.rig.x = 270; this.rig.y = y; this.rig.shade = WHITE;
+  }
+
+  start(boss: BossId, id: EntityId): void {
+    this.meet(boss, id, -200);
+    this.card = 0;
+    this.stage.jolt(0.5);
+  }
+
+  warning(): void {
+    this.effects.pop(this.atlas.ring, this.rig.x, this.rig.y, 2.6, 1.2, 0.4, 0xff7a1e, 0.9, 0.2);
+  }
+
+  half(): void {
+    const { effects, atlas, rig } = this, tint = this.boss ? BOSS_TINT[this.boss] : RED;
+    this.stage.jolt(0.9); this.stage.wash(tint, 0.6); this.stage.hold(0.08);
+    this.roll = 1;
+    effects.scrap(rig.x, rig.y, 26, 420, 2.6); effects.burst(rig.x, rig.y, 50, 760, 0.9, 7, tint);
+    effects.pop(atlas.shock, rig.x, rig.y, 0.8, 5, 0.55, tint, 1, 0.2); effects.pop(atlas.glow, rig.x, rig.y, 3, 7, 0.5, 0xffe2b0, 1, 0.2);
+    for (let i = 0; i < 7; i++) effects.pop(atlas.smoke, rig.x + (Math.random() - 0.5) * 170, rig.y + (Math.random() - 0.5) * 120, 1.2, 3.4, 1.2, 0x2a2630, 0.8, 0.1, this.layers.bodies, i, 0, i * 0.05);
+  }
+
+  /** Stopped or not, this is the loudest moment of a fight. */
+  struck(id: string, stopped: boolean, x: number, y: number): void {
+    const { effects, atlas, rig, stage } = this, at = this.warnings.centre() ?? { x, y };
+    if (stopped) {
+      this.warnings.shatter();
+      this.shout.say('STOPPED!', clamp(rig.y + this.radius + 118, 330, 560), 0xffe07a);
+      this.knock = 1; this.roll = at.x > rig.x ? -1 : at.x < rig.x ? 1 : Math.random() < 0.5 ? 1 : -1;
+      stage.jolt(0.75); stage.hold(0.09); stage.wash(0x9fe2ff, 0.55);
+      effects.pop(atlas.shock, rig.x, rig.y, 0.6, 4.4, 0.5, 0xbfe9ff, 1, 0.2); effects.burst(rig.x, rig.y, 44, 720, 0.8, 6, 0xffe07a); effects.scrap(rig.x, rig.y, 12, 360, 1.9);
+      return;
+    }
+    const hit = (this.boss && attackOf(this.boss, id)?.hit) ?? { damage: 1 };
+    this.pose.strike = 1;
+    if (hit.damage) {
+      const to = clamp(lerp(at.x, 270, 0.35), 60, FIELD_W - 60);
+      this.arcs.add(STRIKE, at.x, at.y, to, 884, this.boss ? BOSS_TINT[this.boss] : RED);
+      effects.pop(atlas.shock, to, 880, 0.6, 4.6, 0.6, 0xff6a3a, 1, 0.2); effects.pop(atlas.glow, to, 880, 2, 6, 0.5, 0xff8a4a, 1, 0.2);
+      effects.jet(to, 876, 44, 900, 0.8, 7, 0xffa04a, -Math.PI / 2, 2.4); effects.scrap(to, 870, 16, 480, 1.6);
+      for (let i = 0; i < 5; i++) effects.pop(atlas.smoke, to + (i - 2) * 46, 880 - (i % 2) * 20, 1, 3.6, 1.3, 0x241c22, 0.85, 0.15, this.layers.bodies, i, 0, i * 0.04);
+      stage.jolt(1); stage.alarm(1); stage.hold(0.07);
+    }
+    // These do not hurt the city, so the picture has to say what they did.
+    const { foes, foeLight, bodies } = this.layers;
+    if (hit.heal) {
+      effects.pop(atlas.ring, rig.x, rig.y, 5, 1, 0.45, 0xff8acb, 1, 0.5, foeLight); effects.pop(atlas.ring, rig.x, rig.y, 7, 1.1, 0.7, 0xff8acb, 1, 0.5, foeLight); effects.pop(atlas.glow, rig.x, rig.y, 7, 3, 0.9, 0xff5ab0, 1, 0.4, foeLight);
+      for (let i = 0; i < 16; i++) effects.pop(atlas.plus, rig.x + (Math.random() - 0.5) * 230, rig.y + (Math.random() - 0.5) * 160, 0.8, 3.4, 0.9, 0xffc0e2, 1, 0.5, foes, 0, 0, i * 0.03);
+    }
+    if (hit.shield) {
+      const full = (this.radius + 24) / 80;
+      effects.pop(atlas.ring, rig.x, rig.y, 0.3, full, 1, 0x8fd0ff, 1, 0.5, foes); effects.pop(atlas.shock, rig.x, rig.y, 0.3, full * 1.3, 0.8, 0x6ab8ff, 1, 0.4, foeLight); effects.pop(atlas.glow, rig.x, rig.y, 1, 6, 0.8, 0x4a98ff, 1, 0.4, foeLight);
+      for (let i = 0; i < 14; i++) { const a = i * 0.449, d = this.radius + 12; effects.pop(atlas.cell, rig.x + Math.cos(a) * d, rig.y + Math.sin(a) * d, 0.2, 1.1, 0.8, 0xa8dcff, 1, 0.5, foeLight, 0, 0, i * 0.025); }
+    }
+    if (hit.spawn) {
+      const mouths = this.warnings.places();
+      for (const m of mouths.length ? mouths : [at]) {
+        effects.pop(atlas.glow, m.x, m.y, 1.5, 5, 0.7, 0xff8a3a, 1, 0.3, foeLight); effects.pop(atlas.shock, m.x, m.y, 0.2, 1.8, 0.6, 0xffb45a, 1, 0.3, foeLight); effects.pop(atlas.flare, m.x, m.y, 1, 2.4, 0.3, 0xffe2b0, 1, 0.3, foeLight);
+        effects.jet(m.x, m.y, 22, 620, 0.8, 7, 0xffb45a, Math.PI / 2, 2.2);
+        for (let i = 0; i < 4; i++) effects.pop(atlas.smoke, m.x + (i - 1.5) * 26, m.y + 10 + i * 9, 0.8, 2.6, 1.1, 0x6a5058, 0.8, 0.15, bodies, i, 0, i * 0.05);
+      }
+    }
+    if (hit.jamTicks) for (let i = 0; i < 5; i++) this.arcs.add(STATIC, at.x + (i - 2) * 30, at.y, 230 + i * 24, 800 + (i % 2) * 40, 0xb4e6ff, 1.2);
+    if (!hit.damage) {
+      stage.jolt(0.6); stage.wash(hit.heal ? 0xff5ab0 : hit.shield ? 0x4a98ff : 0xff5a2a, 0.6);
+      this.shout.say(hit.heal ? 'REPAIRED' : hit.shield ? 'SHIELDED' : hit.spawn ? 'REINFORCED' : 'JAMMED', clamp(rig.y + this.radius + 118, 330, 560), 0xff8a6a, 0.9);
+    }
+  }
+
+  /** The biggest explosion in the game. The run goes on underneath: only the picture takes its time. */
+  die(x: number, y: number): void {
+    this.end = 0; this.bang = false; this.next = 0;
+    this.rig.x = x; this.rig.y = y;
+    this.warnings.clear();
+    this.stage.jolt(0.8); this.stage.hold(0.14); this.stage.wash(WHITE, 0.6);
+  }
+
+  draw(state: Readonly<SimState>, enemies: Enemies, time: number, dt: number): void {
+    const { rig, pose, boss: known } = this, now = state.boss;
+    pose.t = time;
+    if (now && now.id !== this.id && this.end < 0) this.meet(now.boss, now.id, 0);
+    const seen = now && now.id === this.id ? enemies.find(now.id) : undefined;
+    if (now && seen && this.end < 0) {
+      const pool = state.enemies;
+      let slot = -1;
+      for (let i = 0; i < pool.count; i++) if (pool.id[i] === now.id) { slot = i; break; }
+      const share = slot < 0 ? 0 : clamp(pool.hp[slot]! / (pool.maxHp[slot]! || 1), 0, 1), cold = slot >= 0 && pool.slow[slot]! < 0.98, shield = slot < 0 ? 0 : pool.shield[slot]!;
+      const attack = now.attack, stunned = now.stunned > 0;
+      if (attack && attack.id !== this.attackId) { this.attack = (attackOf(now.boss, attack.id)?.name ?? words(attack.id)).toUpperCase(); this.faces = now.second ? 1 : 0; }
+      this.attackId = attack?.id ?? null;
+      pose.attack = this.attackId; pose.wind = attack ? clamp(attack.tick / attack.warnTicks, 0, 1) : ease(pose.wind, 0, dt, 9);
+      pose.strike = Math.max(0, pose.strike - dt * 2.2); pose.stun = ease(pose.stun, stunned ? 1 : 0, dt, 8); pose.health = share;
+      pose.second = now.second ? 1 : 0; pose.flip = clamp(pose.flip + (now.second ? -dt : dt) * 2.4, -1, 1);
+      this.faces = Math.max(0, this.faces - dt * 1.8); pose.turn = this.faces > 0 ? Math.cos(this.faces * Math.PI * 2) : 1;
+      this.knock = ease(this.knock, 0, dt, 5); this.roll = ease(this.roll, 0, dt, 3.4);
+      const tense = attack ? pose.wind * pose.wind : 0;
+      rig.x = seen.x + Math.sin(time * 83) * tense * 2.6; rig.y = seen.y + Math.sin(time * 1.7) * 4 - this.knock * 30 + pose.stun * 9 + Math.sin(time * 71) * tense * 1.6;
+      rig.rotation = this.roll * 0.24 + pose.stun * Math.sin(time * 2.6) * 0.05; rig.scale = 1 + this.knock * 0.05; rig.flash = seen.flash * (pose.stun > 0.5 ? 1.5 : 1);
+      rig.shade = pose.stun > 0.5 ? 0xb9c0da : cold ? 0xc4e6ff : WHITE;
+      const tint = BOSS_TINT[now.boss];
+      this.layers.under.sprite(this.atlas.glow, rig.x, rig.y, this.radius / 21, this.radius / 26, 0, pose.stun > 0.5 ? AMBER : tint, 0.4 + pose.second * 0.2 + pose.stun * 0.3);
+      rig.begin(); RIGS[now.boss](rig, pose);
+      if (shield > 0) { const k = (this.radius + 24) / 80; this.layers.foes.sprite(this.atlas.ring, rig.x, rig.y, k * 1.3, k, 0, 0x8fd0ff, 0.75 + 0.2 * Math.sin(time * 5)); }
+      this.wounds(share, time, dt);
+      if (pose.stun > 0.05) this.stars(time, pose.stun);
+      this.warnings.draw(now, rig.x, rig.y, this.radius, seen.x - (slot < 0 ? seen.x : pool.x[slot]!), seen.y - (slot < 0 ? seen.y : pool.y[slot]!), time, dt);
+      this.bar(share, stunned, attack !== null, time, dt);
+    } else if (this.end >= 0 && known) this.finale(known, dt);
+    else if (!now) { this.boss = null; this.id = 0; }
+    this.entrance(dt);
+    this.shout.draw(dt);
+  }
+
+  /** Smoke and fire where it has been hurt. */
+  private wounds(share: number, time: number, dt: number): void {
+    const { rig, effects, atlas, radius } = this, chimney = this.boss === 'kilnback';
+    this.smoke -= dt;
+    if (this.smoke > 0 || dt === 0) return;
+    this.smoke = share < 0.3 ? 0.07 : share < 0.78 ? 0.16 : 0.3;
+    if (chimney) effects.pop(atlas.smoke, rig.x + (Math.random() - 0.5) * 16, rig.y - 118, 0.5, 1.9, 1.3, 0x3a2e30, 0.75, 0.05, this.layers.bodies, time);
+    if (share > 0.78) return;
+    const a = Math.floor(Math.random() * (share < 0.3 ? 5 : 2)) * 2.4 + 0.6, x = rig.x + Math.cos(a) * radius * 0.55, y = rig.y + Math.sin(a) * radius * 0.4;
+    effects.pop(atlas.smoke, x, y, 0.3, 1.3, 0.9, 0x2c2830, 0.7, 0.05, this.layers.bodies, time);
+    effects.pop(atlas.flame, x, y - 6, 0.7, 0.3, 0.3, 0xff8a3a, 0.95, 0.2, this.layers.foeLight);
+    if (share < 0.3) effects.burst(x, y, 2, 240, 0.4, 4, 0xffb04a);
+  }
+
+  private stars(time: number, on: number): void {
+    for (let i = 0; i < 5; i++) {
+      const a = time * 3.4 + i * 1.2566, x = this.rig.x + Math.cos(a) * 74, y = this.rig.y - this.radius - 6 + Math.sin(a) * 15, near = 1 + Math.sin(a) * 0.3;
+      this.layers.foes.sprite(this.atlas.star, x, y, near * on * 1.15, near * on * 1.15, time * 4, 0xffe07a, on);
+    }
+  }
+
+  /** Its name and health, under the HUD on a short screen and in the open sky on a tall one. */
+  private bar(share: number, stunned: boolean, warned: boolean, time: number, dt: number): void {
+    const { warn } = this.layers, { solid } = this.atlas, width = 372;
+    this.barIn = Math.min(1, this.barIn + dt * 1.4);
+    this.trail = Math.max(share, this.trail - dt * 0.16);
+    // A short screen has no room between the HUD and the boss, so there the words lie on the bar.
+    const roomy = extent.sky > 120, y = roomy ? Math.max(31, 191 - extent.sky) : 121, high = roomy ? 8 : 15, a = this.barIn, fill = this.barIn * width;
+    const tint = stunned ? 0xffd24a : this.pose.second > 0.5 ? 0xe8283c : 0xe8632a;
+    warn.sprite(solid, 270, y, (width + 6) / 8, (high + 6) / 8, 0, 0x05070d, 0.92 * a); warn.sprite(solid, 270, y, width / 8, high / 8, 0, 0x3a2029, a);
+    const strip = (part: number, colour: number, alpha: number) => { const w = fill * part; if (w > 0.5) warn.sprite(solid, 270 - width / 2 + w / 2, y, w / 8, high / 8, 0, colour, alpha); };
+    strip(this.trail, 0xffe9c8, a); strip(share, stunned && Math.sin(time * 20) > 0 ? WHITE : tint, a);
+    warn.sprite(solid, 270, y, 2.4 / 8, (high + 6) / 8, 0, 0x05070d, a);
+    const note = warned ? this.attack : stunned ? 'STAGGERED' : '', colour = warned ? 0xffc08a : roomy ? 0xffe07a : WHITE;
+    if (roomy) { this.text.write(warn, this.name, 270, y - 16, 1, 0xf4ead2, a, true, 1.2); if (note) this.text.write(warn, note, 270, y + 18, 0.95, colour, a, true, 0.8); }
+    else this.text.write(warn, note || this.name, 270, y, 0.95, note ? colour : 0xf4ead2, a, true, 1.2);
+  }
+
+  /** Its name on a strip of hazard tape. The fight goes on behind it. */
+  private entrance(dt: number): void {
+    if (this.card >= CARD || !this.boss) return;
+    const { marks } = this.layers, { solid, soft } = this.atlas, t = this.card, come = clamp(t / 0.18, 0, 1), go = clamp((CARD - t) / 0.22, 0, 1), a = Math.min(come, go), y = 452, tall = 58 * a, tint = BOSS_TINT[this.boss];
+    this.card += dt;
+    marks.sprite(solid, 270, y, 70, (tall * 2) / 8, 0, 0x05070d, 0.86 * a);
+    for (const side of [-1, 1]) {
+      const edge = y + side * tall;
+      marks.sprite(solid, 270, edge, 70, 9 / 8, 0, 0x14100c, a);
+      for (let i = -1; i < 20; i++) { const x = i * 30 + ((side * t * 60) % 30); marks.quad(solid, x, edge + 4.5, x + 7, edge - 4.5, x + 21, edge - 4.5, x + 14, edge + 4.5, AMBER, a, a); }
+    }
+    this.layers.foeLight.line(soft, -20, y, 560, y, 150, 150, tint, 0.35 * a, 0.35 * a);
+    const fit = Math.min(1.25, 490 / this.text.width(this.name, 1)), size = fit * lerp(1.5, 1, come * (2 - come)) * (1 + t * 0.025);
+    this.text.write(marks, 'WARNING', 270, y - 34, 1, Math.sin(t * 20) > -0.3 ? 0xff6a4a : 0x7a2a22, a, true, 7);
+    this.text.write(marks, this.name, 270 + (1 - come) * 60, y + 8, size, 0xfff0d2, a);
+  }
+
+  private finale(boss: BossId, dt: number): void {
+    const { rig, pose, effects, atlas, layers, stage, radius } = this, tint = BOSS_TINT[boss];
+    this.end += dt; this.next -= dt; pose.attack = null; pose.wind = 0; pose.strike = 0;
+    const t = this.end;
+    if (t < BURN) {
+      const f = t / BURN;
+      // It shakes, burns from inside, and light breaks out of it.
+      rig.heat = f * f * 0.9; rig.flash = 0; rig.rotation = Math.sin(t * 40) * 0.03 * f + f * 0.08; rig.shade = WHITE;
+      const x = rig.x, y = rig.y;
+      rig.x += Math.sin(t * 97) * 5 * f; rig.y += Math.sin(t * 83) * 4 * f + f * 16;
+      pose.t += t * 2;
+      layers.under.sprite(atlas.glow, x, y, 4 + f * 5, 4 + f * 5, 0, tint, 0.5 + f * 0.5);
+      rig.begin(); RIGS[boss](rig, pose);
+      for (let i = 0; i < 9; i++) { const a = i * 0.698 + t * 0.5 + (i % 2) * 0.3, long = (90 + 520 * f) * clamp(f * 9 - i * 0.8, 0, 1); if (long > 90) layers.foeLight.line(atlas.soft, x, y, x + Math.cos(a) * long, y + Math.sin(a) * long, 12, 60 * f + 10, i % 3 ? 0xffd9a0 : tint, 0.95, 0); }
+      layers.foeLight.sprite(atlas.glow, x, y, 1 + f * 4, 1 + f * 4, 0, 0xffe6c0, f);
+      rig.x = x; rig.y = y;
+      if (this.next <= 0) {
+        this.next = lerp(0.13, 0.05, f);
+        const bx = x + (Math.random() - 0.5) * radius * 2.4, by = y + (Math.random() - 0.5) * radius * 1.5;
+        effects.pop(atlas.glow, bx, by, 0.8, 2.6, 0.3, 0xffa04a, 1, 0.2); effects.pop(atlas.glow, bx, by, 0.5, 1.2, 0.16, WHITE, 1, 0.3); effects.pop(atlas.smoke, bx, by, 0.8, 2.6, 0.9, 0x2a2630, 0.8, 0.1, layers.bodies, bx);
+        effects.burst(bx, by, 9, 420, 0.5, 5, 0xffb45a); effects.scrap(bx, by, 3, 300, 1.6); stage.jolt(0.16);
+      }
+      return;
+    }
+    if (!this.bang) {
+      this.bang = true; rig.heat = 0; rig.rotation = 0;
+      stage.wash(0xffc890, 0.8); stage.jolt(1); stage.hold(0.12);
+      const { x, y } = rig, { fx, bodies } = layers;
+      for (const [to, life, colour, wait] of [[11, 1.1, WHITE, 0], [8, 1.3, tint, 0.09], [6, 1.5, 0xffb45a, 0.2]] as const) effects.pop(atlas.shock, x, y, 0.6, to, life, colour, 1, 0.12, fx, 0, 0, wait);
+      effects.pop(atlas.ring, x, y, 0.5, 8, 1, WHITE, 1, 0.1); effects.pop(atlas.glow, x, y, 4, 11, 1.1, tint, 0.9, 0.12); effects.pop(atlas.glow, x, y, 3, 6, 0.6, 0xfff0d6, 0.9, 0.25); effects.pop(atlas.flare, x, y, 6, 14, 0.5, WHITE, 1, 0.2);
+      effects.burst(x, y, 110, 1150, 1.6, 8, tint); effects.burst(x, y, 70, 560, 2, 7, AMBER); effects.scrap(x, y, 46, 620, 2.8);
+      for (let i = 0; i < 16; i++) { const a = i * 0.785 + (i > 7 ? 0.4 : 0), d = radius * (i > 7 ? 1.7 : 0.8); effects.pop(atlas.smoke, x + Math.cos(a) * d, y + Math.sin(a) * d, 1.6, 5, 2, 0x2a2430, 0.85, 0.1, bodies, a, 0, i * 0.02); effects.pop(atlas.glow, x + Math.cos(a) * d, y + Math.sin(a) * d, 1, 3.4, 0.5, i % 2 ? 0xffa04a : tint, 1, 0.2, fx, 0, 0, 0.08 + i * 0.045); }
+      this.shout.say('DESTROYED', 430, 0xffe07a, 1.8);
+    }
+    const after = t - BURN;
+    rig.apart = after + 0.02; rig.begin(); RIGS[boss](rig, pose);
+    // Embers rain on the city.
+    if (this.next <= 0 && after < 1.6) { this.next = 0.045; effects.jet(rig.x + (Math.random() - 0.5) * 420, rig.y + Math.random() * 240, 2, 420, 1.2, 5, Math.random() < 0.5 ? AMBER : tint, Math.PI / 2, 0.8); }
+    layers.under.sprite(atlas.glow, 270, FIELD_H - 100, 9, 4, 0, 0xffa04a, 0.7 * clamp(1.4 - after, 0, 1));
+    if (t >= END) { this.end = -1; this.boss = null; this.id = 0; rig.apart = 0; }
+  }
+}

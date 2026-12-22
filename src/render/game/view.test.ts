@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EnemyPool, ProjectilePool } from '../../contracts/sim';
+import type { BossState, EnemyPool, ProjectilePool } from '../../contracts/sim';
 import { TUNING } from '../../data/tuning';
 import type { Atlas } from './atlas';
-import { Effects } from './effects';
+import { CHUNKS, Effects, POPS, SPARKS } from './effects';
 import { Enemies, type EnemyView } from './enemies';
 import { AIM_FLOOR, AimInput, toField } from './input';
 import { DamageNumbers, numberCap } from './numbers';
 import type { Layers, Painter } from './paint';
 import { Shots } from './shots';
+import { Lettering } from './text';
+import { Warnings } from './warnings';
 
 const atlas = new Proxy({}, { get: (_, name) => ({ name, uv: { u0: 0, v0: 0, u1: 1, v1: 1 }, w: 10, h: 10 }) }) as Atlas;
 interface Seen { pic: string; x: number; y: number }
@@ -18,7 +20,8 @@ function board() {
     const add = (pic: unknown, x: number, y: number) => list.push({ pic: (pic as { name: string }).name, x, y });
     return { sprite: add, line: add, quad: add };
   };
-  const layers: Layers = { under: painter('under'), bodies: painter('bodies'), trails: painter('trails'), shots: painter('shots'), fx: painter('fx'), marks: painter('marks'), screen: painter('screen') };
+  const names = ['ground', 'under', 'bodies', 'trails', 'shots', 'fx', 'foeLight', 'foes', 'marks', 'screen', 'warn'] as const;
+  const layers = Object.fromEntries(names.map((n) => [n, painter(n)])) as unknown as Layers;
   return { layers, seen, wipe: () => { for (const list of Object.values(seen)) list.length = 0; } };
 }
 const f = () => new Float64Array(8);
@@ -26,7 +29,30 @@ const base = () => ({ count: 0, capacity: 8, id: new Uint32Array(8), kind: new U
 const enemyPool = (): EnemyPool => ({ ...base(), hp: f().fill(10), maxHp: f().fill(10), shield: f(), slow: f().fill(1), lit: new Uint8Array(8), elite: new Uint8Array(8) });
 const shotPool = (): ProjectilePool => ({ ...base(), vx: f(), vy: f().fill(-5), target: new Uint32Array(8), damage: f() });
 
+describe('boss warnings', () => {
+  const warned = (lit: number): BossState => ({ boss: 'rivetmaw', id: 1, second: false, stunned: 0, attack: { id: 'cannon', warnTicks: 120, tick: 60, marks: [{ x: 120, y: 260, radius: 36, need: 30, lit }, { x: 420, y: 260, radius: 36, need: 30, lit: 30 }] } });
+
+  it('are drawn on the top layer only, and leave their places behind for the blow', () => {
+    const { layers, seen } = board(), effects = new Effects(atlas, layers.fx, layers.bodies), warnings = new Warnings(atlas, layers, effects, new Lettering(atlas));
+    warnings.draw(warned(10), 270, 210, 92, 5, 0, 1, 0.016);
+    expect(seen['warn']!.length).toBeGreaterThan(0);
+    for (const [name, list] of Object.entries(seen)) if (name !== 'warn') expect(list, name).toHaveLength(0);
+    expect(seen['warn']!.filter((q) => q.pic === 'tick').map((q) => q.x)).toEqual([425]);
+    expect(warnings.places().map((m) => m.x)).toEqual([125, 425]);
+    warnings.draw(null, 270, 210, 92, 0, 0, 1, 0.016);
+    expect(warnings.centre()).toBeNull();
+  });
+});
+
 describe('entities are followed by id', () => {
+  it('leaves the boss to its own painter, but still knows where it is', () => {
+    const { layers, seen } = board(), enemies = new Enemies(atlas, layers), pool = enemyPool();
+    pool.count = 1; pool.id[0] = 9; pool.x[0] = 270; pool.y[0] = 210;
+    enemies.draw(pool, 1, 0, 0.016, vi.fn(), 1, 9);
+    expect(seen['bodies']).toHaveLength(0);
+    expect(enemies.find(9)).toMatchObject({ boss: true, x: 270, y: 210 });
+  });
+
   it('draws a new enemy where it is, and a known one between its last two ticks', () => {
     const { layers, seen, wipe } = board(), enemies = new Enemies(atlas, layers), pool = enemyPool(), gone = vi.fn();
     pool.count = 1; pool.id[0] = 5; pool.x[0] = 100; pool.y[0] = 50; pool.prevX[0] = 90; pool.prevY[0] = 50;
@@ -96,7 +122,7 @@ describe('effects', () => {
     effects.beginFrame(1);
     for (let i = 0; i < 500; i++) { effects.death(100, 100, 40, true, atlas.hulk0, 1, 0, 1); effects.splash(1, 1, 50, 1); effects.hit(1, 1, 1, true); }
     effects.draw(0.016);
-    expect(seen['fx']!.length + seen['bodies']!.length).toBeLessThanOrEqual(260 + 70 + 120);
+    expect(seen['fx']!.length + seen['bodies']!.length).toBeLessThanOrEqual(SPARKS + CHUNKS + POPS);
   });
 });
 
@@ -117,6 +143,16 @@ describe('aiming', () => {
     expect(toField(145.3, 260.2, box)).toEqual({ x: 271, y: 480 });
     expect(toField(145, 499, box).y).toBe(AIM_FLOOR);
     expect(AIM_FLOOR).toBe(TUNING.gun.y - 60);
+  });
+
+  it('keeps the field at the bottom of a taller screen, and aims past the top along the same line', () => {
+    const tall = { left: 0, top: 0, width: 270, height: 600 };
+    expect(toField(135, 120, tall)).toEqual({ x: 270, y: 0 });
+    expect(toField(135, 360, tall)).toEqual({ x: 270, y: 480 });
+    const { x, y } = toField(40, 20, tall), { gun } = TUNING;
+    // The finger is at (80, -200) in field units.
+    expect(y).toBe(0);
+    expect((x - gun.x) / gun.y).toBeCloseTo((80 - gun.x) / (gun.y + 200), 2);
   });
 
   it('sends one start, the latest move of each frame, and one end', () => {

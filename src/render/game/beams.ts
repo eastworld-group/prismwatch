@@ -1,14 +1,19 @@
 import type { EntityId } from '../../contracts/ids';
 import type { FocusState, WeaponState } from '../../contracts/sim';
 import { TUNING } from '../../data/tuning';
+import { WEAPONS } from '../../data/weapons';
 import type { Atlas } from './atlas';
 import type { Effects } from './effects';
 import type { Enemies } from './enemies';
-import { BLUE, ICE, type Layers, lerp, RED, WHITE } from './paint';
+import { BLUE, clamp, ICE, type Layers, lerp, noise, RED, WHITE } from './paint';
 
 /** Half the opening of the lock beam, from the same number the rules use. */
 const HALF = Math.acos(TUNING.focus.halfAngleCos);
-const LENGTH = 1150;
+const LENGTH = 1400;
+/** Scorch Jet's reach, and its half angle at each rank, from the numbers the rules use. */
+const JET = WEAPONS.find((w) => w.id === 'scorch-jet'), JET_REACH = JET?.range ?? 330;
+const JET_HALF = [0, 1, 2, 3].map((rank) => Math.acos(JET?.ranks[rank]?.stats['cone'] ?? 0.92));
+const TONGUES = 76;
 
 interface Muzzle { readonly x: number; readonly y: number }
 
@@ -20,10 +25,14 @@ export class Beams {
   /** The enemy the hottest beam is on, for the robot to look at. */
   target: EntityId = 0;
   heat = 0;
+  /** The flame: 0 out, 1 burning, and where it points. */
+  private flame = 0;
+  private jet = -Math.PI / 2;
+  private jetHalf = 0.4;
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects: Effects) {}
 
-  clear(): void { this.open = 0; this.target = 0; this.heat = 0; }
+  clear(): void { this.open = this.flame = 0; this.target = 0; this.heat = 0; }
 
   /** The lock beam. Its shape is exactly what the rules test, so what looks lit is lit. */
   cone(focus: FocusState, time: number, dt: number): void {
@@ -53,9 +62,11 @@ export class Beams {
   draw(weapons: readonly WeaponState[], enemies: Enemies, gun: Muzzle, time: number, dt: number): void {
     this.target = 0; this.heat = 0;
     this.sparkIn -= dt;
+    let burning = false;
     const spark = this.sparkIn <= 0;
     if (spark) this.sparkIn = 0.05;
     for (const w of weapons) {
+      if (w.weapon === 'scorch-jet') { if (w.targets.length) burning = this.point(w, enemies, gun, dt) || burning; continue; }
       if (w.weapon !== 'lance-laser' && w.weapon !== 'cryo-beam') continue;
       for (const id of w.targets) {
         const e = enemies.find(id);
@@ -69,6 +80,47 @@ export class Beams {
         }
       }
     }
+    this.flame = clamp(this.flame + (burning ? dt * 7 : -dt * 4), 0, 1);
+    if (this.flame > 0) this.scorch(gun, time, spark);
+  }
+
+  /** Turns the flame to the nearest enemy it burns. */
+  private point(w: WeaponState, enemies: Enemies, gun: Muzzle, dt: number): boolean {
+    let near = Infinity, at = this.jet;
+    for (const id of w.targets) {
+      const e = enemies.find(id);
+      if (!e || e.dead) continue;
+      const dx = e.x - gun.x, dy = e.y - gun.y, d = dx * dx + dy * dy;
+      if (d < near) { near = d; at = Math.atan2(dy, dx); }
+    }
+    if (near === Infinity) return false;
+    this.jet += (at - this.jet) * (this.flame > 0.05 ? Math.min(1, dt * 14) : 1);
+    this.jetHalf = JET_HALF[clamp(w.rank - 1, 0, 3)]!;
+    if (!this.target) { this.target = w.targets[0]!; this.heat = 0.8; }
+    return true;
+  }
+
+  /** A roaring wedge: white at the muzzle, orange tongues, then red and smoke where its reach ends. */
+  private scorch(gun: Muzzle, time: number, spark: boolean): void {
+    const { fx, trails, shots } = this.layers, { soft, glow, flame, smoke } = this.atlas, reach = JET_REACH * (0.45 + 0.55 * this.flame), half = this.jetHalf;
+    const c = Math.cos(this.jet), s = Math.sin(this.jet);
+    trails.sprite(glow, gun.x + c * reach * 0.55, gun.y + s * reach * 0.55, reach / 62, reach / 62, 0, 0xff5a1e, 0.5 * this.flame);
+    // The body of the flame: a filled wedge under the tongues, so it reads as one jet.
+    const wedge = (k: number, to: number, tint: number, a0: number) => { const l = this.jet - half * k, r = this.jet + half * k, d = reach * to; fx.quad(this.atlas.solid, gun.x - s * -5, gun.y - c * 5, gun.x - s * 5, gun.y + c * 5, gun.x + Math.cos(r) * d, gun.y + Math.sin(r) * d, gun.x + Math.cos(l) * d, gun.y + Math.sin(l) * d, tint, a0 * this.flame, 0); };
+    const roar = 0.85 + 0.15 * Math.sin(time * 37);
+    wedge(0.95, 0.98, 0xff4a14, 0.75 * roar); wedge(0.62, 0.86, 0xff8a2a, 0.8 * roar); wedge(0.3, 0.62, 0xffe0a0, 0.95);
+    for (let i = 0; i < TONGUES; i++) {
+      const life = time * (1.5 + noise(i) * 0.7) + noise(i + 40), f = life % 1, turn = Math.floor(life);
+      const lean = (noise(i * 3 + turn * 7) - 0.5) * 2, a = this.jet + lean * half * (0.45 + 0.55 * f), far = (0.04 + 0.96 * f) * reach;
+      const x = gun.x + Math.cos(a) * far, y = gun.y + Math.sin(a) * far - f * f * 14, size = lerp(0.4, 2.1, f) * (0.75 + noise(i + 9) * 0.5);
+      const tint = f < 0.2 ? 0xffe8a0 : f < 0.42 ? 0xffa23a : f < 0.72 ? 0xff6420 : 0xc22a16, alpha = Math.min(1, f * 7) * (f < 0.6 ? 1 : (1 - f) / 0.4) * this.flame;
+      if (i % 5 === 0 && f > 0.5) shots.sprite(smoke, x, y - 12, size * 0.9, size * 0.9, i + time, 0x2a1a18, alpha * 0.6);
+      fx.sprite(flame, x, y, size * 0.95, size * 1.2, a + Math.PI / 2 + Math.sin(time * 17 + i) * 0.25, tint, alpha * 0.46);
+    }
+    fx.line(soft, gun.x, gun.y, gun.x + c * reach * 0.5, gun.y + s * reach * 0.5, 9, 46, 0xffa03c, 0.9 * this.flame, 0);
+    fx.line(soft, gun.x, gun.y, gun.x + c * reach * 0.3, gun.y + s * reach * 0.3, 6, 18, 0xfff3cf, this.flame, 0);
+    fx.sprite(glow, gun.x, gun.y, 0.6, 0.6, 0, 0xffc36a, this.flame);
+    if (spark && this.flame > 0.5) this.effects.jet(gun.x + c * 40, gun.y + s * 40, 2, 900, 0.42, 4, 0xffb04a, this.jet, half * 1.8);
   }
 
   private lance(gun: Muzzle, x: number, y: number, ramp: number, time: number, spark: boolean): void {

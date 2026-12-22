@@ -1,11 +1,31 @@
 import Phaser from 'phaser';
-import { robotArt } from '../../art/registry';
-import { FIELD_H, FIELD_W } from '../../contracts/ids';
+import * as registry from '../../art/registry';
+import type { CharacterArt } from '../../contracts/art';
+import { FIELD_H, FIELD_W, type RobotId } from '../../contracts/ids';
 import type { GameView } from '../../contracts/view';
+import { lookNamed } from './city';
 import { AimInput } from './input';
-import { BattleScene } from './scene';
+import { clamp, settings } from './paint';
+import { BattleScene, type Outfit } from './scene';
 
-/** Draws the battle inside `parent`, a 9:16 box. It asks for a frame through `onFrame` and reports the thumb through `onAim`. */
+type Tier = 0 | 1 | 2 | 3;
+// The six robots are drawn by another worker. Until they arrive everyone looks like the first drawing there is.
+const drawn = (registry as unknown as { getRobotArt?: (id: RobotId, tier: Tier) => CharacterArt }).getRobotArt;
+const tierOf = (level: number): Tier => (level >= 10 ? 3 : level >= 7 ? 2 : level >= 4 ? 1 : 0);
+
+function outfit(robot: RobotId, level: number, look: string): Outfit | null {
+  const tier = tierOf(level), art = drawn?.(robot, tier) ?? registry.robotArt[0];
+  return art ? { art, key: `${art.id}:${robot}:${tier}`, look: lookNamed(look) } : null;
+}
+
+/** What the player may turn down. It works at once, also in the middle of a battle. `effects` fades weapon light from 0.3 to 1, never enemies or warnings. */
+export function setViewSettings(next: { readonly shake?: boolean; readonly flashes?: boolean; readonly effects?: number }): void {
+  if (next.shake !== undefined) settings.shake = next.shake;
+  if (next.flashes !== undefined) settings.flashes = next.flashes;
+  if (next.effects !== undefined) settings.effects = clamp(next.effects, 0.3, 1);
+}
+
+/** Draws the battle inside `parent`, a box between 9:16 and 9:20. It asks for a frame through `onFrame` and reports the thumb through `onAim`. */
 export function createGameView(parent: HTMLElement): GameView {
   // Above 2 the extra pixels cost graphics memory and are hard to see.
   const ratio = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2);
@@ -18,8 +38,11 @@ export function createGameView(parent: HTMLElement): GameView {
     onFrame: null,
     onAim: null,
     get fps() { return game?.loop.actualFps ?? 0; },
-    // One robot for now.
-    prepare: () => ready,
+    async prepare(robot, robotLevel, look) {
+      await ready;
+      const next = outfit(robot, robotLevel, look);
+      if (next) await scene?.dress(next);
+    },
     reset() {
       input?.end();
       scene?.reset();
@@ -31,9 +54,9 @@ export function createGameView(parent: HTMLElement): GameView {
     },
   };
 
-  const art = robotArt[0];
-  if (!art) { failed(new Error('No robot drawing found')); return view; }
-  scene = new BattleScene(art, ratio, {
+  const first = outfit('rook', 1, 'night');
+  if (!first) { failed(new Error('No robot drawing found')); return view; }
+  scene = new BattleScene(first, ratio, {
     frame: (seconds) => {
       input?.flush();
       return view.onFrame?.(seconds) ?? null;
@@ -51,7 +74,8 @@ export function createGameView(parent: HTMLElement): GameView {
       type: Phaser.WEBGL,
       parent,
       backgroundColor: '#07161a',
-      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: FIELD_W * ratio, height: FIELD_H * ratio },
+      // The field always fits. A taller box gives more sky, which the scene puts above the field.
+      scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.NO_CENTER, width: FIELD_W * ratio, height: FIELD_H * ratio, expandParent: false },
       banner: false,
       audio: { noAudio: true },
       // The view listens for one pointer itself, on the canvas.

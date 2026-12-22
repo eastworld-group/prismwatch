@@ -7,9 +7,13 @@ interface Box { readonly left: number; readonly top: number; readonly width: num
 /** Lowest point that can be aimed at. Closer to the gun a small slip of the thumb would swing the beam wildly. */
 export const AIM_FLOOR = TUNING.gun.y - 60;
 
-/** From a place on the page to whole field units. */
+/** From a place on the page to whole field units. The field is the lowest 9:16 of the canvas; above it is only sky. */
 export function toField(clientX: number, clientY: number, box: Box): { x: number; y: number } {
-  const x = Math.round(((clientX - box.left) / (box.width || 1)) * FIELD_W), y = Math.round(((clientY - box.top) / (box.height || 1)) * FIELD_H);
+  const unit = (box.width || 1) / FIELD_W, { gun } = TUNING;
+  let x = (clientX - box.left) / unit, y = FIELD_H - (box.top + box.height - clientY) / unit;
+  // A finger in the sky points along the same line, so the beam still passes under it.
+  if (y < 0) { x = gun.x + ((x - gun.x) * gun.y) / (gun.y - y); y = 0; }
+  x = Math.round(x); y = Math.round(y);
   return { x: Math.min(FIELD_W, Math.max(0, x)), y: Math.min(AIM_FLOOR, Math.max(0, y)) };
 }
 

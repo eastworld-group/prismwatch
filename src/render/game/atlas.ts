@@ -1,120 +1,13 @@
 import type Phaser from 'phaser';
+import { box, disc, eye, gear, poly, radial, stroke, trace, white, whole, type Ctx, type Pts, type Spec } from './canvas';
+import { bossSpecs, type BossPic } from './drawBosses';
+import { enemySpecs, type EnemyPic } from './drawEnemies';
 import type { Pic } from './paint';
 
-/** Bodies are painted for the elite size, the largest they are shown at. */
-const BIG = 1.6;
 const PAD = 3;
 const FONT = '"SF Pro Rounded", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif';
-
-type Ctx = CanvasRenderingContext2D;
-type Pts = readonly (readonly [number, number])[];
-
-const trace = (c: Ctx, pts: Pts, r: number) => {
-  c.beginPath();
-  pts.forEach(([x, y], i) => (i ? c.lineTo(x * r, y * r) : c.moveTo(x * r, y * r)));
-  c.closePath();
-};
-const poly = (c: Ctx, pts: Pts, r: number, fill: string) => { trace(c, pts, r); c.fillStyle = fill; c.fill(); };
-const mirror = (pts: Pts): Pts => pts.map(([x, y]) => [-x, y] as const);
-const both = (c: Ctx, pts: Pts, r: number, left: string, right: string) => { poly(c, pts, r, left); poly(c, mirror(pts), r, right); };
-const radial = (c: Ctx, r: number, stops: readonly (readonly [number, string])[]) => {
-  const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
-  for (const [at, colour] of stops) g.addColorStop(at, colour);
-  c.fillStyle = g;
-  c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
-};
-const white = (a: number) => `rgba(255,255,255,${a})`;
-
-/** Silhouettes in units of the enemy's radius. Enemies face down, towards the city. */
-const OUTLINE: Readonly<Record<EnemyShape, Pts>> = {
-  // A swept dart.
-  scout: [[0, 1.2], [-0.34, 0.45], [-1.15, -0.35], [-1.02, -0.82], [-0.42, -0.5], [-0.26, -0.98], [0.26, -0.98], [0.42, -0.5], [1.02, -0.82], [1.15, -0.35], [0.34, 0.45]],
-  // An open claw. Its two forward prongs tell it apart at any size.
-  swarmer: [[-0.62, 1.2], [-1.12, 0.2], [-0.72, -0.72], [0, -1.05], [0.72, -0.72], [1.12, 0.2], [0.62, 1.2], [0.42, 0.25], [0, -0.05], [-0.42, 0.25]],
-  // A slab with shoulders.
-  hulk: [[-0.45, 1.05], [-0.72, 0.72], [-1.12, 0.6], [-1.18, -0.42], [-0.85, -0.82], [-0.42, -1.02], [0.42, -1.02], [0.85, -0.82], [1.18, -0.42], [1.12, 0.6], [0.72, 0.72], [0.45, 1.05]],
-};
-export type EnemyShape = 'scout' | 'swarmer' | 'hulk';
-const RADIUS: Readonly<Record<EnemyShape, number>> = { scout: 15, swarmer: 10, hulk: 27 };
-
-function eye(c: Ctx, x: number, y: number, rx: number, ry: number, colour: string, hot: string): void {
-  c.save();
-  c.shadowColor = colour; c.shadowBlur = rx * 3;
-  c.fillStyle = colour;
-  c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); c.fill();
-  c.restore();
-  c.fillStyle = hot;
-  c.beginPath(); c.ellipse(x, y, rx * 0.55, ry * 0.55, 0, 0, Math.PI * 2); c.fill();
-}
-
-function enemy(c: Ctx, kind: EnemyShape, damage: number): void {
-  const r = RADIUS[kind] * BIG;
-  c.lineJoin = 'round';
-  // A light edge keeps the shape readable against the night and against its neighbours.
-  trace(c, OUTLINE[kind], r);
-  c.lineWidth = 3.4; c.strokeStyle = '#0a0d16'; c.stroke();
-  c.fillStyle = kind === 'swarmer' ? '#5b3436' : kind === 'scout' ? '#40354f' : '#343a4e'; c.fill();
-
-  if (kind === 'scout') {
-    both(c, [[0, 1.12], [-0.3, 0.42], [-0.24, -0.9], [0, -0.9]], r, '#8d79a0', '#65547a');
-    both(c, [[-0.36, 0.36], [-1.08, -0.36], [-0.98, -0.72], [-0.4, -0.38]], r, '#74628a', '#54456a');
-    both(c, [[-1.08, -0.36], [-0.98, -0.72], [-0.82, -0.62], [-0.9, -0.24]], r, '#c4b1d6', '#97839f');
-    both(c, [[0, 1.12], [-0.1, 0.88], [0, 0.72]], r, '#e8dbf2', '#b9a6c8');
-    eye(c, 0, 0.12 * r, 0.17 * r, 0.27 * r, '#ff4a38', '#ffe3d2');
-  } else if (kind === 'swarmer') {
-    both(c, [[-0.62, 1.1], [-1.02, 0.18], [-0.66, -0.64], [0, -0.94], [0, -0.16], [-0.5, 0.2]], r, '#c07a55', '#8d5244');
-    both(c, [[-0.62, 1.1], [-0.92, 0.36], [-0.58, 0.34]], r, '#ffe0ae', '#e0b184');
-    both(c, [[-0.3, -0.72], [0, -0.86], [0, -0.42], [-0.34, -0.32]], r, '#e8a877', '#b3704f');
-    eye(c, 0, -0.16 * r, 0.27 * r, 0.23 * r, '#ff8a2e', '#fff2cf');
-  } else {
-    both(c, [[-0.06, -0.96], [-0.4, -0.96], [-0.78, -0.78], [-0.66, -0.2], [-0.06, -0.08]], r, '#7c86a2', '#5d6684');
-    both(c, [[-0.78, -0.74], [-1.1, -0.4], [-1.05, 0.52], [-0.72, 0.62], [-0.6, -0.14]], r, '#69728f', '#474f69');
-    both(c, [[-0.74, -0.72], [-1.06, -0.38], [-1.05, -0.2], [-0.66, -0.52]], r, '#b4bfd8', '#8790ab');
-    both(c, [[-0.06, 0.02], [-0.58, -0.08], [-0.64, 0.62], [-0.4, 0.94], [-0.06, 0.94]], r, '#525b77', '#3d4560');
-    both(c, [[-0.4, 0.94], [-0.64, 0.62], [-0.6, 0.5], [-0.06, 0.72], [-0.06, 0.94]], r, '#8d97b3', '#666f8b');
-    c.fillStyle = '#c9a15c';
-    for (const x of [-0.98, 0.86]) c.fillRect(x * r, 0.06 * r, 0.12 * r, 0.3 * r);
-    c.fillStyle = '#10131f';
-    trace(c, [[-0.46, 0.06], [0.46, 0.06], [0.34, 0.42], [-0.34, 0.42]], r); c.fill();
-    eye(c, -0.2 * r, 0.22 * r, 0.1 * r, 0.085 * r, '#ff4a38', '#ffe3d2');
-    eye(c, 0.2 * r, 0.22 * r, 0.1 * r, 0.085 * r, '#ff4a38', '#ffe3d2');
-  }
-
-  trace(c, OUTLINE[kind], r);
-  c.lineWidth = 1.5; c.strokeStyle = kind === 'swarmer' ? 'rgba(255,214,170,.75)' : kind === 'scout' ? 'rgba(214,196,232,.75)' : 'rgba(190,204,232,.75)'; c.stroke();
-
-  if (!damage) return;
-  // Broken plates and molten cracks. The second stage adds to the first.
-  c.save();
-  trace(c, OUTLINE[kind], r); c.clip();
-  const holes: Pts[] = [[[0.5, -1.1], [1.3, -0.7], [0.86, -0.3], [0.7, -0.56], [0.52, -0.42]], [[-1.3, 0.1], [-0.82, 0.2], [-0.94, 0.46], [-0.7, 0.8], [-1.3, 0.9]]];
-  const cracks: Pts[] = [[[0.6, -0.6], [0.28, -0.42], [0.38, -0.22], [0.02, -0.1]], [[-0.86, 0.3], [-0.5, 0.12], [-0.42, -0.32], [-0.14, -0.6]], [[0.5, 0.9], [0.24, 0.6], [0.5, 0.5]]];
-  for (const h of holes.slice(0, damage)) poly(c, h, r, '#0b0e18');
-  c.lineCap = 'round';
-  for (const [width, colour] of [[4.5, 'rgba(255,96,40,.55)'], [1.8, '#ffd48a']] as const) {
-    c.lineWidth = width; c.strokeStyle = colour;
-    for (const line of cracks.slice(0, damage === 1 ? 1 : 3)) {
-      c.beginPath(); line.forEach(([x, y], i) => (i ? c.lineTo(x * r, y * r) : c.moveTo(x * r, y * r))); c.stroke();
-    }
-  }
-  c.restore();
-}
-
-function halo(c: Ctx, kind: EnemyShape, scale: number): void {
-  const r = RADIUS[kind] * BIG;
-  // Drawn far off the picture, so only its blurred shadow lands inside.
-  c.shadowColor = '#fff'; c.shadowBlur = 15 * scale; c.shadowOffsetX = 4000;
-  c.translate(-4000 / scale, 0);
-  trace(c, OUTLINE[kind], r * 1.02);
-  c.lineWidth = 7; c.stroke(); c.fill(); c.fill();
-}
-
-function rim(c: Ctx, kind: EnemyShape): void {
-  const r = RADIUS[kind] * BIG;
-  c.lineJoin = 'round';
-  trace(c, OUTLINE[kind], r * 1.03);
-  c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke();
-}
+/** What boss names, warnings and shouts may be written with. */
+export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-!.';
 
 function rocketShape(c: Ctx, w: number, h: number, nose: string, band: string): void {
   const t = -h / 2, b = h / 2, x = w / 2;
@@ -132,16 +25,108 @@ function rocketShape(c: Ctx, w: number, h: number, nose: string, band: string): 
 
 export type PicName =
   | 'solid' | 'soft' | 'glow' | 'flare' | 'spark' | 'ring' | 'shock' | 'chunk' | 'smoke' | 'edge' | 'word'
-  | 'missile' | 'mini-missile' | 'rocket' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
-  | `${EnemyShape}${0 | 1 | 2}` | `halo-${EnemyShape}` | `rim-${EnemyShape}` | `n${number}` | `b${number}`;
+  | 'missile' | 'mini-missile' | 'rocket' | 'charge' | 'drone' | 'bolt' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
+  | 'flame' | 'swirl' | 'disc' | 'cell' | 'shard' | 'crystal' | 'mine' | 'frost' | 'corona' | 'shield' | 'star' | 'tick' | 'core' | 'plus'
+  | EnemyPic | BossPic | `n${number}` | `b${number}` | `big:${string}` | `small:${string}`;
 export type Atlas = Readonly<Record<PicName, Pic>>;
 /** Distance from an enemy's centre to its lock bracket, for lock0 to lock3. */
 export const LOCK_SIZE = [18, 24, 36, 53] as const;
 
-interface Spec { name: PicName; w: number; h: number; draw: (c: Ctx, scale: number) => void; scale?: number; inset?: number }
+function shotShapes(): Spec<PicName>[] {
+  return [
+    // A dark heart in a cage of light.
+    { name: 'charge', w: 34, h: 34, draw: (c) => {
+      disc(c, 0, 0, 15.5, '#06101f'); radial(c, 13, [[0, '#e6f6ff'], [0.3, '#5ab8ff'], [0.62, '#16407c'], [1, '#071428']]);
+      c.lineCap = 'round';
+      for (let i = 0; i < 3; i++) { const a = i * 2.094; c.beginPath(); c.arc(0, 0, 14, a, a + 1.35); c.lineWidth = 3; c.strokeStyle = '#bfe4ff'; c.stroke(); }
+    } },
+    { name: 'drone', w: 26, h: 24, draw: (c) => {
+      for (const x of [-8.5, 8.5]) { c.fillStyle = 'rgba(200,255,214,.4)'; c.beginPath(); c.ellipse(x, 0, 4.4, 8.5, 0, 0, 7); c.fill(); box(c, x - 1, -8, 2, 16, '#e6ddc8'); }
+      const hull = whole([[0, -11], [-4.5, -4], [-10, -1], [-10, 2.5], [-4.5, 4], [-3, 9], [0, 10]]);
+      trace(c, hull); c.lineWidth = 2.6; c.strokeStyle = '#08140e'; c.stroke(); c.fillStyle = '#d9d0b6'; c.fill();
+      poly(c, [[0, -10], [4, -4], [9, -1], [9, 2], [4, 3], [0, 9]], 1, '#8f9a86'); eye(c, 0, -2.5, 2.6, 2.6, '#57e07d', '#fff');
+    } },
+    // Hostile: spiked, ringed in black, with a hot heart. It points the way it flies.
+    { name: 'bolt', w: 26, h: 34, draw: (c) => {
+      const spike = whole([[0, -16], [-4, -5], [-11, 1], [-6, 5], [-7, 13], [0, 9]]);
+      c.lineJoin = 'round'; trace(c, spike); c.lineWidth = 5; c.strokeStyle = '#0a0308'; c.stroke(); c.fillStyle = '#ff2f2a'; c.fill();
+      trace(c, spike); c.lineWidth = 1.2; c.strokeStyle = '#ffb29a'; c.stroke();
+      poly(c, whole([[0, -11], [-3, -2], [-5, 2], [0, 6]]), 1, '#ffb347'); disc(c, 0, -0.5, 3, '#fff');
+    } },
+    { name: 'mine', w: 26, h: 26, draw: (c) => { gear(c, 12, 6, '#3c5a4a', '#0b1812', '#0b1812'); radial(c, 5.5, [[0, '#fff'], [0.4, '#8dffae'], [1, 'rgba(60,190,100,.2)']]); } },
+  ];
+}
 
-function specs(measure: (font: string, text: string) => number): Spec[] {
-  const list: Spec[] = [
+/** The machine lettering of names and shouts: square, heavy, outlined. */
+function lettering(measure: (font: string, text: string) => number): Spec<PicName>[] {
+  const list: Spec<PicName>[] = [];
+  for (const [prefix, size, outline] of [['big', 46, 4], ['small', 18, 2.2]] as const) for (const letter of LETTERS) {
+    const font = `900 ${size}px ${FONT}`;
+    list.push({ name: `${prefix}:${letter}`, w: Math.ceil(measure(font, letter)) + outline * 2, h: size * 1.1, draw: (c) => {
+      c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+      c.lineWidth = outline * 2; c.strokeStyle = 'rgba(4,8,14,.95)'; c.strokeText(letter, 0, size * 0.04);
+      c.fillStyle = '#fff'; c.fillText(letter, 0, size * 0.04);
+    } });
+  }
+  return list;
+}
+
+function lightShapes(): Spec<PicName>[] {
+  const spin = (c: Ctx, n: number, draw: (i: number) => void) => { for (let i = 0; i < n; i++) { c.save(); c.rotate((i / n) * Math.PI * 2); draw(i); c.restore(); } };
+  return [
+    { name: 'flame', w: 32, h: 52, draw: (c) => {
+      const body = (k: number, a: number) => { c.beginPath(); c.moveTo(0, -25 * k); c.bezierCurveTo(5 * k, -10 * k, 14 * k, -2 * k, 13 * k, 10 * k); c.bezierCurveTo(12 * k, 24 * k, -12 * k, 24 * k, -13 * k, 10 * k); c.bezierCurveTo(-13 * k, 2 * k, -3 * k, -6 * k, 0, -25 * k); c.closePath(); c.fillStyle = white(a); c.fill(); };
+      c.translate(0, 2); body(1, 0.35); body(0.8, 0.5); c.translate(0, 4); body(0.5, 1);
+    } },
+    { name: 'swirl', w: 160, h: 160, draw: (c) => {
+      c.lineCap = 'round';
+      spin(c, 4, () => { for (let k = 0; k < 26; k++) { const a = k * 0.115, r = 78 * (1 - k / 27) ** 0.8; c.beginPath(); c.arc(0, 0, r, a, a + 0.15); c.lineWidth = 1.5 + 11 * (k / 26) * (1 - k / 30); c.strokeStyle = white(0.14 + 0.72 * (k / 26)); c.stroke(); } });
+    } },
+    { name: 'disc', w: 160, h: 160, scale: 1, draw: (c) => radial(c, 80, [[0, white(1)], [0.72, white(0.92)], [0.9, white(0.5)], [1, white(0)]]) },
+    { name: 'cell', w: 64, h: 64, draw: (c) => {
+      const hex: Pts = Array.from({ length: 6 }, (_, i) => [Math.cos(i * 1.0472 + 0.5236) * 28, Math.sin(i * 1.0472 + 0.5236) * 28] as const);
+      trace(c, hex); c.fillStyle = white(0.16); c.fill(); c.lineJoin = 'round'; c.lineWidth = 6; c.strokeStyle = white(0.25); c.stroke(); c.lineWidth = 2; c.strokeStyle = white(1); c.stroke();
+    } },
+    { name: 'shard', w: 20, h: 28, draw: (c) => { poly(c, [[-2, -13], [8, 3], [1, 13], [-8, 5]], 1, white(0.55)); poly(c, [[-2, -13], [1, 13], [-8, 5]], 1, white(1)); } },
+    // Ice that grows from the edge of the screen. The root is at the bottom.
+    { name: 'crystal', w: 70, h: 190, draw: (c) => {
+      for (const [x, w, h, lean] of [[-14, 11, 96, -9], [15, 12, 118, 12], [0, 17, 184, 2]] as const) {
+        poly(c, [[x - w, 95], [x - w * 0.8 + lean * 0.5, 95 - h * 0.62], [x + lean, 95 - h], [x + w * 0.7 + lean * 0.5, 95 - h * 0.7], [x + w, 95]], 1, white(0.36));
+        poly(c, [[x - w, 95], [x - w * 0.8 + lean * 0.5, 95 - h * 0.62], [x + lean, 95 - h], [x + lean * 0.4, 95 - h * 0.4], [x, 95]], 1, white(0.5));
+        stroke(c, [[x - w * 0.8 + lean * 0.5, 95 - h * 0.62], [x + lean, 95 - h], [x + w * 0.7 + lean * 0.5, 95 - h * 0.7]], 1.8, white(0.95));
+      }
+    } },
+    { name: 'frost', w: 160, h: 160, draw: (c) => {
+      radial(c, 80, [[0, white(0.5)], [0.6, white(0.24)], [0.93, white(0.2)], [0.965, white(0.7)], [1, white(0)]]);
+      c.lineCap = 'round';
+      spin(c, 6, () => { stroke(c, [[0, 0], [70, 0]], 3, white(0.9)); for (const x of [26, 44, 58]) for (const s of [-1, 1]) stroke(c, [[x, 0], [x + 11, s * 11]], 2.2, white(0.75)); });
+    } },
+    // Light around something black.
+    { name: 'corona', w: 240, h: 240, scale: 1.2, draw: (c) => {
+      spin(c, 24, (i) => poly(c, [[58, -5], [i % 3 === 0 ? 118 : i % 2 ? 84 : 98, 0], [58, 5]], 1, white(0.2)));
+      radial(c, 118, [[0, white(0)], [0.44, white(0)], [0.485, white(1)], [0.56, white(0.6)], [0.74, white(0.16)], [1, white(0)]]);
+    } },
+    // The front of a warden's shield, an arc of plates. Its outer edge is 40 from the middle.
+    { name: 'shield', w: 88, h: 88, draw: (c) => {
+      radial(c, 40, [[0, white(0)], [0.7, white(0.05)], [0.94, white(0.2)], [1, white(0.05)]]);
+      c.beginPath(); c.arc(0, 0, 39, 0, 7); c.lineWidth = 1.4; c.strokeStyle = white(0.5); c.stroke();
+      for (let i = 0; i < 5; i++) { const a = 0.35 + i * 0.5; c.beginPath(); c.arc(0, 0, 38, a, a + 0.42); c.lineWidth = 7; c.strokeStyle = 'rgba(6,16,34,.8)'; c.stroke(); c.lineWidth = 4.4; c.strokeStyle = white(1); c.stroke(); }
+    } },
+    { name: 'star', w: 24, h: 24, draw: (c) => poly(c, Array.from({ length: 8 }, (_, i) => { const r = i % 2 ? 4 : 11, a = i * 0.7854; return [Math.cos(a) * r, Math.sin(a) * r] as const; }), 1, '#fff') },
+    { name: 'plus', w: 14, h: 14, draw: (c) => { c.fillStyle = 'rgba(40,6,26,.9)'; c.fillRect(-6.5, -3.2, 13, 6.4); c.fillRect(-3.2, -6.5, 6.4, 13); c.fillStyle = '#fff'; c.fillRect(-5, -1.7, 10, 3.4); c.fillRect(-1.7, -5, 3.4, 10); } },
+    { name: 'tick', w: 40, h: 34, draw: (c) => { c.lineCap = c.lineJoin = 'round'; for (const [w, colour] of [[11, 'rgba(4,14,24,.9)'], [6, '#fff']] as const) stroke(c, [[-12, 1], [-3, 10], [13, -9]], w, colour); } },
+    // What an elite leaves behind.
+    { name: 'core', w: 46, h: 52, draw: (c) => {
+      const gem = whole([[0, -21], [-13, -9], [-15, 5], [0, 21]]);
+      c.lineJoin = 'round'; trace(c, gem); c.lineWidth = 5; c.strokeStyle = '#1a0f05'; c.stroke(); c.fillStyle = '#ffc24a'; c.fill();
+      poly(c, [[0, -21], [-13, -9], [0, -4]], 1, '#fff6d8'); poly(c, [[-13, -9], [-15, 5], [0, 21], [0, -4]], 1, '#ffd97a'); poly(c, [[13, -9], [15, 5], [0, 21], [0, -4]], 1, '#e08a24');
+      trace(c, gem); c.lineWidth = 1.6; c.strokeStyle = '#fffbe8'; c.stroke();
+    } },
+  ];
+}
+
+function specs(measure: (font: string, text: string) => number, ratio: number): Spec<PicName>[] {
+  const list: Spec<PicName>[] = [
     { name: 'solid', w: 8, h: 8, inset: 2, draw: (c) => { c.fillStyle = '#fff'; c.fillRect(-4, -4, 8, 8); } },
     // A strip that is brightest along its middle: every beam, trail and spark.
     { name: 'soft', w: 8, h: 32, inset: 2, draw: (c) => {
@@ -185,12 +170,7 @@ function specs(measure: (font: string, text: string) => number): Spec[] {
     { name: 'mini-missile', w: 8, h: 14, draw: (c) => rocketShape(c, 6.5, 13, '#a9f0b8', '#57c977') },
     { name: 'rocket', w: 20, h: 40, draw: (c) => rocketShape(c, 17, 38, '#ff5a47', '#ae7945') },
   ];
-  for (const kind of ['scout', 'swarmer', 'hulk'] as const) {
-    const size = RADIUS[kind] * BIG * 2.6;
-    for (const damage of [0, 1, 2] as const) list.push({ name: `${kind}${damage}`, w: size, h: size, draw: (c) => enemy(c, kind, damage) });
-    list.push({ name: `rim-${kind}`, w: size, h: size, draw: (c) => rim(c, kind) });
-    list.push({ name: `halo-${kind}`, w: size + 40, h: size + 40, scale: 1, draw: (c, s) => halo(c, kind, s) });
-  }
+  list.push(...shotShapes(), ...lightShapes(), ...enemySpecs(), ...bossSpecs(ratio), ...lettering(measure));
   LOCK_SIZE.forEach((r, i) => list.push({ name: `lock${i as 0 | 1 | 2 | 3}`, w: r * 2 + 8, h: r * 2 + 8, draw: (c) => {
     const arm = 5 + r * 0.24;
     for (const [width, colour] of [[4.6, 'rgba(6,20,34,.75)'], [2.4, '#fff']] as const) {
@@ -218,11 +198,11 @@ function specs(measure: (font: string, text: string) => number): Spec[] {
 export function makeAtlas(scene: Phaser.Scene, key: string, ratio: number): Atlas {
   const canvas = document.createElement('canvas');
   let c = canvas.getContext('2d')!;
-  const all = specs((font, text) => { c.font = font; return c.measureText(text).width; });
-  const size = (s: Spec) => ({ w: Math.ceil(s.w * (s.scale ?? ratio)) + PAD * 2, h: Math.ceil(s.h * (s.scale ?? ratio)) + PAD * 2 });
+  const all = specs((font, text) => { c.font = font; return c.measureText(text).width; }, ratio);
+  const size = (s: Spec<PicName>) => ({ w: Math.ceil(s.w * (s.scale ?? ratio)) + PAD * 2, h: Math.ceil(s.h * (s.scale ?? ratio)) + PAD * 2 });
   // Shelf packing, tallest first.
   const width = 1024 * (ratio > 1 ? 2 : 1);
-  const places = new Map<Spec, { x: number; y: number }>();
+  const places = new Map<Spec<PicName>, { x: number; y: number }>();
   let x = 0, y = 0, shelf = 0;
   for (const s of [...all].sort((a, b) => size(b).h - size(a).h)) {
     const { w, h } = size(s);
@@ -232,7 +212,7 @@ export function makeAtlas(scene: Phaser.Scene, key: string, ratio: number): Atla
   }
   canvas.width = width; canvas.height = y + shelf;
   c = canvas.getContext('2d')!;
-  const atlas: Partial<Record<PicName, Pic>> = {};
+  const atlas = {} as Record<string, Pic>;
   for (const s of all) {
     const at = places.get(s)!, { w, h } = size(s), scale = s.scale ?? ratio, inset = s.inset ?? 0;
     c.save();

@@ -11,6 +11,8 @@ const options: Phaser.Types.Renderer.WebGL.RenderNodes.BatchHandlerQuadRenderOpt
  */
 export class QuadLayer extends Phaser.GameObjects.Image implements Painter {
   private count = 0;
+  /** Multiplies the alpha of everything drawn here. */
+  strength = 1;
   private readonly pics: Pic[] = [];
   private readonly at: Float32Array;
   private readonly colour: Uint32Array;
@@ -58,6 +60,7 @@ export class QuadLayer extends Phaser.GameObjects.Image implements Painter {
   /** Corners: top left, bottom left, bottom right, top right. `a0` is the alpha of the left side, `a1` of the right. */
   private push(pic: Pic, ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number, tint: number, a0: number, a1: number, mode: number): void {
     const n = this.count;
+    if (this.strength < 1) { a0 *= this.strength; a1 *= this.strength; }
     if (n >= this.capacity || (a0 <= 0.003 && a1 <= 0.003)) return;
     this.count = n + 1;
     const p = this.at, o = n * 8;

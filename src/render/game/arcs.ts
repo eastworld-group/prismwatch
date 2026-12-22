@@ -1,0 +1,98 @@
+import type { Atlas } from './atlas';
+import { clamp, extent, type Layers, noise, WHITE } from './paint';
+
+const SLOTS = 72;
+export const LIGHTNING = 0, RAIL = 1, STRIKE = 2, STATIC = 3;
+const LIFE = [0.17, 0.62, 0.7, 0.5] as const;
+
+interface Arc { kind: number; x0: number; y0: number; x1: number; y1: number; tint: number; age: number; life: number; seed: number; width: number }
+
+/** Lines that appear at once and fade: lightning, rail shots and boss blows. A fixed pool, the oldest is reused. */
+export class Arcs {
+  private readonly slots: Arc[] = Array.from({ length: SLOTS }, () => ({ kind: 0, x0: 0, y0: 0, x1: 0, y1: 0, tint: 0, age: 1, life: 0, seed: 0, width: 1 }));
+  private next = 0;
+  private live = 0;
+  private seed = 0;
+
+  constructor(private readonly atlas: Atlas, private readonly layers: Layers) {}
+
+  clear(): void { for (const s of this.slots) s.life = 0; }
+
+  add(kind: number, x0: number, y0: number, x1: number, y1: number, tint: number, width = 1): void {
+    const s = this.slots[this.next]!;
+    this.next = (this.next + 1) % SLOTS;
+    if (kind === RAIL && y1 <= 2 && y1 < y0) {
+      // The rules stop at the field's edge. The sky goes on.
+      const k = (y0 + extent.sky + 30) / Math.max(1, y0 - y1);
+      x1 = x0 + (x1 - x0) * k; y1 = y0 + (y1 - y0) * k;
+    }
+    s.kind = kind; s.x0 = x0; s.y0 = y0; s.x1 = x1; s.y1 = y1; s.tint = tint; s.age = 0; s.life = LIFE[kind]!; s.width = width; s.seed = (this.seed = (this.seed + 17) % 4001);
+  }
+
+  draw(dt: number): void {
+    const busy = this.live > 26;
+    this.live = 0;
+    for (const s of this.slots) {
+      if (s.age >= s.life) continue;
+      this.live++;
+      const f = s.age / s.life;
+      if (s.kind === RAIL) this.rail(s, f);
+      else if (s.kind === STRIKE) this.strike(s, f);
+      else this.bolt(s, f, busy);
+      s.age += dt;
+    }
+  }
+
+  /** Jagged, and jumping between two shapes. */
+  private bolt(s: Arc, f: number, busy: boolean): void {
+    const { fx, foeLight } = this.layers, { soft, glow, flare } = this.atlas, on = s.kind === STATIC ? foeLight : fx;
+    const dx = s.x1 - s.x0, dy = s.y1 - s.y0, d = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / d, ny = dx / d;
+    const parts = clamp(Math.round(d / (busy ? 34 : 19)), 2, 16), wide = clamp(d * 0.17, 7, 34), shape = (Math.floor(s.age * 28) % 2) * 50 + s.seed;
+    const alpha = (f < 0.55 ? 1 : 1 - (f - 0.55) / 0.45) * (Math.floor(s.age * 56) % 3 === 2 ? 0.55 : 1), w = s.width * (1 - f * 0.4);
+    let px = s.x0, py = s.y0;
+    const fork = parts > 4 ? 1 + Math.floor(noise(shape) * (parts - 2)) : -1;
+    for (let i = 1; i <= parts; i++) {
+      const g = i / parts, off = i === parts ? 0 : (noise(shape + i) - 0.5) * 2 * wide * Math.min(1, g * 4, (1 - g) * 4);
+      const qx = s.x0 + dx * g + nx * off, qy = s.y0 + dy * g + ny * off;
+      if (!busy) on.line(soft, px, py, qx, qy, 17 * w, 17 * w, s.tint, 0.5 * alpha, 0.5 * alpha);
+      on.line(soft, px, py, qx, qy, 6.5 * w, 6.5 * w, s.tint, alpha, alpha);
+      on.line(soft, px, py, qx, qy, 2.8 * w, 2.8 * w, WHITE, alpha, alpha);
+      if (i === fork && !busy) {
+        const side = noise(shape + 30) < 0.5 ? -1 : 1, bx = qx + dx * 0.09 + nx * side * wide * 1.3, by = qy + dy * 0.09 + ny * side * wide * 1.3;
+        const ex = bx + dx * 0.1 + nx * side * wide * 0.4, ey = by + dy * 0.1 + ny * side * wide * 0.4;
+        on.line(soft, qx, qy, bx, by, 5 * w, 4 * w, s.tint, alpha, alpha * 0.8); on.line(soft, bx, by, ex, ey, 4 * w, 1.5, s.tint, alpha * 0.8, 0);
+      }
+      px = qx; py = qy;
+    }
+    on.sprite(glow, s.x1, s.y1, 0.5 * w, 0.5 * w, 0, s.tint, alpha);
+    if (f < 0.4) on.sprite(flare, s.x1, s.y1, 0.75 * w, 0.75 * w, shape, WHITE, alpha);
+  }
+
+  /** A white slash the length of the sky, then a green scar with two threads that unwind from it. */
+  private rail(s: Arc, f: number): void {
+    const { fx } = this.layers, { soft, glow } = this.atlas, dx = s.x1 - s.x0, dy = s.y1 - s.y0, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    const nx = -dy / d, ny = dx / d, slash = Math.max(0, 1 - f / 0.28), fade = (1 - f) * (1 - f), w = s.width;
+    fx.line(soft, s.x0, s.y0, s.x1, s.y1, (34 + 60 * slash) * w, (34 + 80 * slash) * w, s.tint, 0.9 * fade, 0.8 * fade);
+    fx.line(soft, s.x0, s.y0, s.x1, s.y1, (8 + 22 * slash) * w, (8 + 28 * slash) * w, 0xe6ffee, Math.min(1, fade * 1.6), Math.min(1, fade * 1.3));
+    if (slash > 0) { fx.sprite(glow, s.x0, s.y0, 2.6 * slash, 2.6 * slash, 0, s.tint, slash); fx.line(soft, s.x0, s.y0, s.x1, s.y1, 15 * w, 17 * w, WHITE, slash, slash); }
+    const parts = Math.min(34, Math.round(d / 30)), grow = 3 + 15 * Math.sqrt(f);
+    for (const side of [-1, 1]) {
+      let px = s.x0, py = s.y0;
+      for (let i = 1; i <= parts; i++) {
+        const g = i / parts, off = Math.sin(g * d * 0.05 + f * 3) * grow * side, qx = s.x0 + dx * g + nx * off, qy = s.y0 + dy * g + ny * off;
+        fx.line(soft, px, py, qx, qy, 5, 5, 0x9dffb8, fade, fade);
+        px = qx; py = qy;
+      }
+    }
+  }
+
+  /** A boss's blow on the city: thick, red, and over everything but the warnings. */
+  private strike(s: Arc, f: number): void {
+    const { foeLight, shots } = this.layers, { soft, glow } = this.atlas, w = s.width * (f < 0.12 ? f / 0.12 : (1 - f) / 0.88), shake = Math.sin(s.age * 90) * 3 * w;
+    shots.line(soft, s.x0, s.y0, s.x1 + shake, s.y1, 120 * w, 170 * w, 0x2a0408, 0.6 * (1 - f), 0.6 * (1 - f));
+    foeLight.line(soft, s.x0, s.y0, s.x1 + shake, s.y1, 110 * w, 160 * w, s.tint, 0.9, 0.9);
+    foeLight.line(soft, s.x0, s.y0, s.x1 + shake, s.y1, 48 * w, 74 * w, 0xffb070, 1, 1);
+    foeLight.line(soft, s.x0, s.y0, s.x1 + shake, s.y1, 20 * w, 30 * w, WHITE, 1, 1);
+    foeLight.sprite(glow, s.x1, s.y1, 5 * w, 3 * w, 0, s.tint, 1); foeLight.sprite(glow, s.x0, s.y0, 2 * w, 2 * w, 0, 0xffc08a, 1);
+  }
+}

@@ -25,17 +25,24 @@ export class Robot {
   private slump = 0;
   private tinted = false;
 
-  static async load(scene: Phaser.Scene, art: CharacterArt, ratio: number): Promise<Robot> {
-    await loadArt(scene, art, K * S * ratio);
-    return new Robot(scene, art);
+  /** `key` names this drawing's textures: a robot looks different at every tier. */
+  static async load(scene: Phaser.Scene, art: CharacterArt, key: string, ratio: number): Promise<Robot> {
+    await loadArt(scene, art, K * S * ratio, key);
+    return new Robot(scene, art, key);
   }
 
-  private constructor(scene: Phaser.Scene, art: CharacterArt) {
-    this.puppet = makePuppet(scene, art, STAND.height).setPosition(STAND.x, STAND.y).setDepth(6);
+  private constructor(private readonly scene: Phaser.Scene, private readonly art: CharacterArt, private readonly key: string) {
+    this.puppet = makePuppet(scene, art, STAND.height, key).setPosition(STAND.x, STAND.y).setDepth(6);
     for (const [name, part] of this.puppet.parts) this.rest.set(name, { x: part.x, y: part.y });
     const muzzle = art.sockets?.muzzle ?? { x: ART_W / 2, y: 20 }, hand = art.parts.find((p) => p.name === 'prop')?.pivot ?? muzzle;
     this.barrel = { x: (muzzle.x - hand.x) * K, y: (muzzle.y - hand.y) * K };
     this.draw(0, 0, null, 0, 'combat');
+  }
+
+  /** Takes the drawing and its textures away, to make room for another robot. */
+  destroy(): void {
+    this.puppet.destroy();
+    for (const part of this.art.parts) this.scene.textures.remove(`${this.key}:${part.name}`);
   }
 
   clear(): void {
@@ -43,7 +50,7 @@ export class Robot {
   }
 
   launch(heavy: boolean): void { this.rack = Math.min(1.6, Math.max(this.rack, heavy ? 1.6 : 0.8)); }
-  shoot(): void { this.gun = 1; }
+  shoot(force = 1): void { this.gun = Math.max(this.gun, force); }
   /** `force` 0 to 1. */
   flinch(force: number): void { this.hurt = Math.max(this.hurt, 0.45 + force * 0.55); this.sway = Math.random() < 0.5 ? -1 : 1; }
 
