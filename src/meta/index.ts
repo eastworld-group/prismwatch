@@ -5,7 +5,7 @@ import {
 } from '../data';
 import { Rng } from '../sim/rng';
 import { achievementCount, countRun } from './counts';
-import { cleanSettings, loadSave, newSave, pack, storeSave, unpack, type Box } from './save';
+import { cleanSettings, fromText, newSave, readSave, storeSave, toText, type Box } from './save';
 
 type Draftable = { -readonly [K in keyof Save]: Save[K] };
 const moduleById = new Map(MODULES.map((m) => [m.id, m])), nodeById = new Map(TREE.map((n) => [n.id, n])), orderById = new Map(ORDERS.map((o) => [o.id, o]));
@@ -250,18 +250,29 @@ function payAchievements(s: Draftable) {
 }
 
 export function createMeta(box: Box): Meta {
-  let save = loadSave(box), info = infoFor(save);
+  const first = readSave(box);
+  let save = first.save ?? newSave(), info = infoFor(save), readable = first.readable, saved = readable;
+  /** Another tab may have played on since. Changes always build on the newest save, never on an old copy. */
+  const sync = () => {
+    const now = readSave(box);
+    // Storage that refused at the start may hold a save we have never seen. Once it opens, that one wins.
+    if (now.save && (now.save.revision > save.revision || (!readable && now.readable))) { save = now.save; info = infoFor(save); }
+    readable ||= now.readable;
+  };
   const commit = (next: Save) => {
     save = { ...next, revision: save.revision + 1 };
     info = infoFor(save);
-    storeSave(box, save);
+    // Never write over something that could not be read.
+    saved = readable && storeSave(box, save);
     meta.onChange?.();
   };
   const meta: Meta = {
     get save() { return save; },
     get info() { return info; },
+    get saved() { return saved; },
     onChange: null,
     act(action) {
+      sync();
       const next = apply(save, action);
       if (!next) return false;
       const s: Draftable = { ...next };
@@ -271,17 +282,17 @@ export function createMeta(box: Box): Meta {
     },
     runConfig: (options) => runConfig(save, options),
     finish(result) {
+      sync();
       const { save: next, rewards } = finishRun(save, result);
       commit(next);
       return rewards;
     },
-    exportText: () => btoa(pack(save)),
+    exportText: () => toText(save),
     importText(text) {
-      let found: Save | null = null;
-      try { found = unpack(atob(text.trim())); } catch { /* not base64 */ }
+      const found = fromText(text);
       if (!found) return false;
-      // Always newer than what is stored, so it wins on the next load.
-      save = { ...save, revision: Math.max(save.revision, found.revision) };
+      // It takes the next number here, whatever number it had on the other device.
+      sync();
       commit(found);
       return true;
     },

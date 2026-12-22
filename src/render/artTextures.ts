@@ -4,10 +4,11 @@ import { sortedParts, svgDataUri, wrapSvg } from '../art/svg';
 
 /** Draws each part once at the size it is shown, so nothing is parsed or scaled per frame. */
 export async function loadArt(scene: Phaser.Scene, art: CharacterArt, scale: number, name = art.id): Promise<void> {
-  await Promise.all(
+  // All decoded before any is registered, so a failure leaves nothing behind.
+  const drawn = await Promise.all(
     art.parts.map(async (part) => {
       const key = `${name}:${part.name}`;
-      if (scene.textures.exists(key)) return;
+      if (scene.textures.exists(key)) return null;
       const image = new Image(ART_W, ART_H);
       image.src = svgDataUri(wrapSvg(part.svg));
       await image.decode();
@@ -15,9 +16,10 @@ export async function loadArt(scene: Phaser.Scene, art: CharacterArt, scale: num
       canvas.width = Math.ceil(ART_W * scale);
       canvas.height = Math.ceil(ART_H * scale);
       canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
-      scene.textures.addCanvas(key, canvas);
+      return { key, canvas };
     }),
   );
+  for (const d of drawn) if (d && !scene.textures.exists(d.key)) scene.textures.addCanvas(d.key, d.canvas);
 }
 
 export type Puppet = Phaser.GameObjects.Container & {

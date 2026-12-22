@@ -65,6 +65,8 @@ export interface MetaInfo {
 export interface Meta {
   readonly save: Save;
   readonly info: MetaInfo;
+  /** False when the last change could not be stored on this device. The game must say so. */
+  readonly saved: boolean;
   /** False when it is not allowed or cannot be paid. Nothing changes then. */
   act(action: MetaAction): boolean;
   runConfig(options: { readonly stage: StageId; readonly endless: boolean; readonly seed: number }): RunConfig;

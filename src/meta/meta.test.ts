@@ -129,3 +129,66 @@ it('has the promised content with unique ids', () => {
   for (const list of [TREE, MODULES, ORDERS, ACHIEVEMENTS]) expect(new Set(list.map((x) => x.id)).size).toBe(list.length);
   expect(ORDERS.every((o) => !o.weapon || WEAPONS.some((w) => w.id === o.weapon) || ['rail-driver', 'arc-coil', 'gravity-charge', 'scorch-jet', 'shield-pylon'].includes(o.weapon))).toBe(true);
 });
+
+describe('never losing progress', () => {
+  const box = () => {
+    const data = new Map<string, string>();
+    return { data, broken: false, full: false,
+      getItem(k: string) { if (this.broken) throw new Error('refused'); return data.get(k) ?? null; },
+      setItem(k: string, v: string) { if (this.broken || this.full) throw new Error('full'); data.set(k, v); } };
+  };
+  const text = (value: object) => { const s = { ...newSave(), ...value }; return btoa(pack(s as Save)); };
+  const speed = { kind: 'settings', settings: { speed: 4 } } as const;
+
+  it('keeps a finished run when an older tab changes something', () => {
+    const b = box(), old = createMeta(b), now = createMeta(b);
+    now.finish(result(now.save, 1, true));
+    const scrap = now.save.scrap;
+    old.act(speed);
+    expect(loadSave(b)).toMatchObject({ runs: 1, scrap, settings: { speed: 4 } });
+  });
+  it('says when it cannot save, and catches up later', () => {
+    const b = box(), m = createMeta(b);
+    b.full = true;
+    m.finish(result(m.save, 1, true));
+    expect(m.saved).toBe(false);
+    b.full = false;
+    m.act(speed);
+    expect(m.saved).toBe(true);
+    expect(loadSave(b).runs).toBe(1);
+  });
+  it('never writes over a save it could not read', () => {
+    const b = box();
+    const real = createMeta(b); real.finish(result(real.save, 1, true));
+    b.broken = true;
+    const m = createMeta(b);
+    m.act(speed); m.act(speed); m.act(speed);
+    b.broken = false;
+    m.act(speed);
+    expect(loadSave(b)).toMatchObject({ runs: 1, settings: { speed: 4 } });
+  });
+  it('refuses text that is not a full save, and mends one that lost its unlocks', () => {
+    const b = box(), m = createMeta(b);
+    m.finish(result(m.save, 1, true));
+    expect(m.importText('MW0yNXlxMy57InZlcnNpb24iOjEsInJldmlzaW9uIjowfQ==')).toBe(false);
+    expect(m.save.runs).toBe(1);
+    expect(m.importText(text({ stagesWon: [1, 2] }))).toBe(true);
+    expect(m.save.robots.juno).toBe(1);
+    expect(m.save.weapons['rail-driver']?.level).toBe(1);
+  });
+  it('gives an import the next number here, whatever it had before', () => {
+    const b = box(), m = createMeta(b);
+    m.act(speed);
+    m.importText(text({ revision: Number.MAX_SAFE_INTEGER, scrap: 7 }));
+    expect(m.save).toMatchObject({ revision: 2, scrap: 7 });
+    m.act({ kind: 'settings', settings: { speed: 2 } });
+    expect(loadSave(b)).toMatchObject({ revision: 3, settings: { speed: 2 } });
+  });
+  it('copies any text out and back', () => {
+    const m = createMeta(box());
+    m.act({ kind: 'seen', id: '⚙ é' });
+    const other = createMeta(box());
+    expect(other.importText(m.exportText())).toBe(true);
+    expect(other.save.seen).toEqual(['⚙ é']);
+  });
+});

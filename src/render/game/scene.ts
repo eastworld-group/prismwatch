@@ -168,7 +168,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   override update(): void {
-    if (!this.running) return;
+    // While the phone has taken the graphics away nothing is drawn, so the run waits too.
+    if (!this.running || (this.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).contextLost) return;
     // Raw: Phaser's smoothed delta would make game time drift.
     const seconds = this.game.loop.rawDelta / 1000, frame = this.hooks.frame(seconds);
     // The picture never leaps, even if the tab slept.
@@ -176,8 +177,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.hold > 0 && frame && !frame.paused) {
       this.hold -= dt;
       // The run goes on underneath. Its events wait, and the array they came in is not ours to keep.
-      for (const e of frame.events) this.waiting.push(e);
-      if (this.hold > 0) return;
+      if (this.hold > 0) { for (const e of frame.events) this.waiting.push(e); return; }
     }
     this.sinceHold += dt;
     this.clock += dt;

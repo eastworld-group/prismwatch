@@ -26,15 +26,21 @@ export function send(run: Battle, command: Command) {
   queue[i] = command;
 }
 
-function applyCommands(run: Battle, drafting: boolean) {
+const forDraft = (c: Command) => c.kind === 'pick' || c.kind === 'skip' || c.kind === 'ban' || c.kind === 'reroll';
+
+function applyCommands(run: Battle) {
   const { state, commands } = run;
-  while (commands.length && commands[commands.length - 1]!.tick === state.tick) {
+  while (commands.length && commands[commands.length - 1]!.tick === state.tick) focusCommand(run, commands.pop()!);
+}
+
+// The tick stands still in a draft and combat goes on from the same one, so stop as soon as the draft closes.
+// A touch during a draft must not reach the battle, but switching Auto-Lock on is a setting and counts.
+function applyDraft(run: Battle) {
+  const { state, commands } = run;
+  while (state.phase === 'draft' && commands.length && commands[commands.length - 1]!.tick === state.tick) {
     const c = commands.pop()!;
-    if (!drafting) {
-      focusCommand(run, c);
-    } else if (state.phase === 'draft' && (c.kind === 'pick' || c.kind === 'skip' || c.kind === 'ban' || c.kind === 'reroll')) {
-      run.draft.command(run, c);
-    }
+    if (forDraft(c)) run.draft.command(run, c);
+    else if (c.kind === 'auto-focus') focusCommand(run, c);
   }
 }
 
@@ -80,13 +86,13 @@ export function step(run: Battle) {
   const s = run.state;
   if (s.phase === 'won' || s.phase === 'lost') return;
   if (s.phase === 'draft') {
-    applyCommands(run, true);
+    applyDraft(run);
     nextWave(run);
     return;
   }
 
   parkBolts(run);
-  applyCommands(run, false);
+  applyCommands(run);
   const bossWave = s.wave % TUNING.waves === 0;
   if (!s.waveTick) {
     run.emit({ tick: s.tick, kind: 'wave-start', wave: s.wave });

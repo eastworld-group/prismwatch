@@ -42,13 +42,20 @@ export function cleanSettings(v: unknown): Settings {
 export function clean(value: unknown): Save | null {
   const v = object(value), fresh = newSave();
   // Later versions: move old saves forward here, one step at a time.
-  if (v['version'] !== SAVE_VERSION || typeof v['revision'] !== 'number') return null;
+  if (v['version'] !== SAVE_VERSION) return null;
+  // Without these it is not a save, and reading it as an empty one would wipe real progress.
+  for (const key of ['revision', 'scrap', 'runs']) if (typeof v[key] !== 'number') return null;
+  if (!Array.isArray(v['stagesWon']) || !Object.keys(object(v['robots'])).length || !Object.keys(object(v['weapons'])).length) return null;
   const robots = { ...fresh.robots }, weapons = { ...fresh.weapons } as Record<string, { level: number; traits: (0 | 1)[] }>;
   for (const [id, level] of Object.entries(object(v['robots']))) if (robotIds.includes(id as never)) robots[id as 'rook'] = whole(level, 1, ROBOT_MAX, 1);
   for (const [id, w] of Object.entries(object(v['weapons']))) if (weaponIds.includes(id as never)) {
     const traits = object(w)['traits'];
     weapons[id] = { level: whole(object(w)['level'], 1, WEAPON_MAX, 1), traits: Array.isArray(traits) ? traits.slice(0, 4).map((t) => (t === 1 ? 1 : 0)) : [] };
   }
+  const stagesWon = [...new Set(v['stagesWon'] as unknown[])].filter((s): s is number => STAGES.some((d) => d.id === s)).sort((a, b) => a - b);
+  // A won stage always gives its robot and weapon, even if the save lost them. They are only handed out on the first win.
+  for (const id of robotIds) if (stagesWon.includes(ROBOT_UNLOCK[id])) robots[id] ??= 1;
+  for (const id of weaponIds) if (stagesWon.includes(WEAPON_UNLOCK[id])) weapons[id] ??= { level: 1, traits: [] };
   const loadout = known<WeaponId>(v['loadout'], weaponIds).filter((id) => weapons[id]).slice(0, ECONOMY.slots);
   const modules = known(v['modules'], MODULES.map((m) => m.id)), offer = known(v['moduleOffer'], MODULES.map((m) => m.id)).filter((id) => !modules.includes(id));
   // A node without the one before it is dropped, so the tree is always reachable.
@@ -56,11 +63,10 @@ export function clean(value: unknown): Save | null {
   const tree = TREE.filter((n) => { const ok = owned.has(n.id) && (n.step === 1 || owned.has(`${n.branch}-${n.step - 1}`)); if (!ok) owned.delete(n.id); return ok; }).map((n) => n.id);
   const orders = (Array.isArray(v['orders']) ? v['orders'] : []).map(object).filter((o) => ORDERS.some((d) => d.id === o['id'])).slice(0, 3)
     .map((o): OrderState => ({ id: o['id'] as string, progress: whole(o['progress'], 0, BIG, 0) }));
-  const stagesWon = (Array.isArray(v['stagesWon']) ? [...new Set(v['stagesWon'])] : []).filter((s): s is number => STAGES.some((d) => d.id === s)).sort((a, b) => a - b);
   const robot = robotIds.find((id) => id === v['robot'] && robots[id]) ?? 'rook';
   const ascensionBest = whole(v['ascensionBest'], 0, 10, 0);
   return {
-    version: SAVE_VERSION, revision: whole(v['revision'], 0, Number.MAX_SAFE_INTEGER, 0), scrap: whole(v['scrap'], 0, BIG, 0), runs: whole(v['runs'], 0, BIG, 0),
+    version: SAVE_VERSION, revision: whole(v['revision'], 0, 1e12, 0), scrap: whole(v['scrap'], 0, BIG, 0), runs: whole(v['runs'], 0, BIG, 0),
     stagesWon, bestWave: numbers(v['bestWave']), bestEndless: whole(v['bestEndless'], 0, BIG, 0),
     robot, robots, weapons, loadout: loadout.length ? loadout : fresh.loadout, tree, modules,
     equipped: known(v['equipped'], modules).slice(0, 3), moduleOffer: offer.length ? offer.slice(0, 3) : null,
@@ -78,16 +84,24 @@ export function unpack(text: string | null): Save | null {
   try { return clean(JSON.parse(body)); } catch { return null; }
 }
 
-/** Two copies take turns, so a write that fails half way never costs more than one change. */
-export function loadSave(box: Box): Save {
-  let best: Save | null = null;
+/** The save as text a person can copy. */
+export const toText = (save: Save): string => btoa(String.fromCharCode(...new TextEncoder().encode(pack(save))));
+export function fromText(text: string): Save | null {
+  try { return unpack(new TextDecoder().decode(Uint8Array.from(atob(text.trim()), (c) => c.charCodeAt(0)))); } catch { return null; }
+}
+
+/** `readable` is false when storage refused to answer. That is not the same as empty: there may be a save we cannot see. */
+export function readSave(box: Box): { readonly save: Save | null; readonly readable: boolean } {
+  let best: Save | null = null, readable = true;
   for (const key of KEYS) {
     let found: Save | null = null;
-    try { found = unpack(box.getItem(key)); } catch { /* storage refused */ }
+    try { found = unpack(box.getItem(key)); } catch { readable = false; }
     if (found && (!best || found.revision > best.revision)) best = found;
   }
-  return best ?? newSave();
+  return { save: best, readable };
 }
+export const loadSave = (box: Box): Save => readSave(box).save ?? newSave();
+/** Two copies take turns, so a write that fails half way never costs more than one change. */
 export function storeSave(box: Box, save: Save): boolean {
   try { box.setItem(KEYS[save.revision % 2]!, pack(save)); return true; } catch { return false; }
 }

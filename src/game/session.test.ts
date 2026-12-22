@@ -55,6 +55,6 @@ describe('Session', () => {
     expect(session.state.tick).toBe(10);
     session.actions.setPaused(false);
     session.actions.send({ kind: 'auto-focus', enabled: true });
-    expect(session.replay().commands).toEqual([{ kind: 'auto-focus', enabled: true, tick: 11, seq: 0 }]);
+    expect(session.replay().commands).toEqual([{ kind: 'auto-focus', enabled: true, tick: 10, seq: 0 }]);
   });
 });

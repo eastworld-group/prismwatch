@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 
@@ -13,21 +13,18 @@ export function offline(): Plugin {
     name: 'prismwatch-offline',
     apply: 'build',
     configResolved(config) { base = config.base; },
-    generateBundle: {
-      order: 'post',
-      handler(_, bundle) {
-        const hash = createHash('sha256');
-        const files = Object.values(bundle).filter((f) => !f.fileName.endsWith('.map'));
-        for (const f of files) hash.update(f.fileName).update(f.type === 'chunk' ? f.code : f.source);
-        for (const name of PUBLIC) hash.update(readFileSync(join('public', name)));
-        const template = readFileSync('tools/sw.template.js', 'utf8');
-        hash.update(template);
-        const urls = [...files.map((f) => f.fileName), ...PUBLIC].filter((name) => name !== 'index.html').map((name) => base + name);
-        this.emitFile({
-          type: 'asset', fileName: 'sw.js',
-          source: template.replace('__VERSION__', JSON.stringify(hash.digest('hex').slice(0, 12))).replace('__FILES__', JSON.stringify([base, ...urls])).replace('__BASE__', JSON.stringify(base)),
-        });
-      },
+    // After writing, so the page is hashed exactly as it will be served.
+    writeBundle({ dir }, bundle) {
+      const out = dir ?? 'dist', hash = createHash('sha256');
+      const files = [...Object.keys(bundle).filter((name) => name !== 'index.html' && !name.endsWith('.map')), ...PUBLIC];
+      const page = readFileSync(join(out, 'index.html')), template = readFileSync('tools/sw.template.js', 'utf8');
+      hash.update(page).update(template);
+      for (const name of files) hash.update(name).update(readFileSync(join(out, name)));
+      const values: Record<string, unknown> = {
+        __VERSION__: hash.digest('hex').slice(0, 12), __PAGE__: createHash('sha256').update(page).digest('hex'),
+        __FILES__: [base, ...files.map((name) => base + name)], __BASE__: base,
+      };
+      writeFileSync(join(out, 'sw.js'), template.replace(/__(VERSION|PAGE|FILES|BASE)__/g, (name) => JSON.stringify(values[name])));
     },
   };
 }

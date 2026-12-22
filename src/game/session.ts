@@ -90,9 +90,8 @@ export class Session {
   }
 
   private send(body: CommandBody): void {
-    // In a draft the tick is frozen and commands apply to it. In combat they apply to the next tick.
-    const tick = this.sim.state.phase === 'draft' ? this.sim.state.tick : this.sim.state.tick + 1;
-    const command: Command = { ...body, tick, seq: this.seq++ };
+    // The next step runs the tick shown now, so that is the one a command belongs to.
+    const command: Command = { ...body, tick: this.sim.state.tick, seq: this.seq++ };
     this.commands.push(command);
     this.sim.send(command);
     // A draft choice must show at once, not on the next due tick.

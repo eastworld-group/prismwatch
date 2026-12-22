@@ -1,16 +1,22 @@
 // Filled in by tools/offline.ts at build time. One cache per build, so files from two builds never mix.
-const BASE = __BASE__, FILES = __FILES__, PREFIX = 'prismwatch-', CACHE = PREFIX + __VERSION__;
+const BASE = __BASE__, FILES = __FILES__, PREFIX = 'prismwatch-', CACHE = PREFIX + __VERSION__, PAGE = __PAGE__;
 
 self.addEventListener('install', (event) => {
   // "reload" skips the browser's own cache, which may still hold the last build's page.
   // If any file fails, the install fails and the old build stays in charge.
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((url) => new Request(url, { cache: 'reload' })))));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(FILES.map((url) => new Request(url, { cache: 'reload' })));
+    // While a new build is spreading, the server can still hand out the last build's page. Its script would be missing here.
+    const page = await (await cache.match(BASE)).arrayBuffer();
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', page))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (hash !== PAGE) { await caches.delete(CACHE); throw new Error('The page belongs to another build. The next start tries again.'); }
+  })());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((key) => key.startsWith(PREFIX) && key !== CACHE).map((key) => caches.delete(key))))
-    .then(() => self.clients.claim()));
+    .then((keys) => Promise.all(keys.filter((key) => key.startsWith(PREFIX) && key !== CACHE).map((key) => caches.delete(key)))));
 });
 
 // The page asks for this only while it is starting, never during a run.
