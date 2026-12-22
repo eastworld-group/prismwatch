@@ -19,3 +19,11 @@ Verdict: can ship as is. No clipping, no gaps at 15 degrees, readable at 64 px, 
 | 2 | Body turned around the waist, so the boots would slide | Fixed: pivot moved to the feet |
 | 3 | Glow has no room to grow for Flare | Deferred to Phase 3: scale the light in the renderer |
 | 4 | Thin slits in the lantern cage at small size | Deferred until the human picks a Wick |
+
+# After the theme change to robots
+
+## Codex reviewed Claude's missile test
+All 6 findings fixed: missiles and lasers let go of a destroyed target, a whole volley follows Target Lock instead of one missile in four, charge cannot go below zero, a robot needs at least one missile rack, and an old lamp comment is gone.
+
+## Claude reviewed Codex's Rook
+Done by the lead, not a separate agent, with `node tools/joints.mjs`: nothing cut off, no gaps with head and arms at 15 degrees, clear at 64 px, and no known character recognised (from memory, no image search). Claude's Rook had the same check.

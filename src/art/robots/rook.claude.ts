@@ -127,6 +127,7 @@ const art: CharacterArt = {
   name: 'Rook',
   author: 'claude',
   idea: 'A walking siege tower: a battlement head sunk low between a boxed rack of pointed missiles and an upright cannon as tall as he is, one fist planted on his hip.',
+  sockets: { muzzle: { x: 173, y: 10 }, racks: [{ x: 12, y: 18 }, { x: 32, y: 17 }, { x: 50, y: 16 }] },
   parts: [
     { name: 'back', z: 0, pivot: { x: 54, y: 104 }, svg: back },
     { name: 'body', z: 1, pivot: { x: 100, y: 228 }, svg: body },

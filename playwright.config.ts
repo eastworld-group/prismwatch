@@ -10,7 +10,7 @@ export default defineConfig({
   timeout: 45_000,
   use: { baseURL: url, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   projects: [
-    { name: 'chromium-540x960', use: { browserName: 'chromium', viewport: { width: 540, height: 960 } } },
+    { name: 'chromium-540x960', use: { browserName: 'chromium', viewport: { width: 540, height: 960 }, launchOptions: { args: ['--use-angle=metal', '--ignore-gpu-blocklist'] } } },
     // The closest thing here to Safari on an iPhone.
     { name: 'webkit-iphone', use: { browserName: 'webkit', viewport: { width: 390, height: 844 } } },
   ],

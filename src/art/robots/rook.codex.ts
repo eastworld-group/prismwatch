@@ -144,6 +144,7 @@ const art: CharacterArt = {
   name: 'Rook',
   author: 'codex',
   idea: 'A squat fortress braces on flared boots, its low brow between a staggered rocket rack and a forked siege cannon.',
+  sockets: { muzzle: { x: 173, y: 22 }, racks: [{ x: 30, y: 12 }, { x: 14, y: 26 }, { x: 49, y: 19 }] },
   parts: [
     { name: 'back', pivot: { x: 47, y: 87 }, z: 0, svg: rack },
     { name: 'armBack', pivot: { x: 57, y: 102 }, z: 1, svg: fist },
