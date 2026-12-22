@@ -152,7 +152,8 @@ it('rerolls without repeats, bans in place for the run and ignores invalid or sp
     draft.command(r, { kind: 'reroll' });
     const second = offers(r);
     const repeats = second.filter(id => first.includes(id));
-    expect(repeats).toEqual(first.every(id => id.startsWith('build-')) ? [second[0]] : []);
+    // Nine weapons leave enough other choices that a reroll never repeats one.
+    expect(repeats).toEqual([]);
     const card = second[0]!;
     const hash = draft.hash(r, 123);
     draft.command(r, { kind: 'ban', card });

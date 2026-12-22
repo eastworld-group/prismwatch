@@ -6,5 +6,5 @@ export default defineConfig({
   server: { port: 5178, watch: { ignored: ['**/.worktrees/**', '**/.claude/**'] } },
   preview: { port: 4178, strictPort: true },
   // Phaser is one large file on its own, loaded after the page shows.
-  build: { chunkSizeWarningLimit: 1600 },
+  build: { chunkSizeWarningLimit: 1900 },
 });

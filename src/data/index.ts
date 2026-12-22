@@ -10,3 +10,4 @@ export * from './traits';
 export * from './tree';
 export * from './tuning';
 export * from './weapons';
+export * from './traits';

@@ -1,7 +1,9 @@
 import type { Colour, FusionColour } from '../../contracts';
 import { ELITE, ENEMIES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
+import { hitScale } from '../foes/boss';
 import { definitions } from './targeting';
+import { isBoss, statsOf } from './state';
 
 const colourStat = { red: 'damage-red', green: 'damage-green', blue: 'damage-blue' } as const;
 
@@ -13,7 +15,15 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   const weapon = state.weapons[source]!.weapon;
   const primary = definitions.get(weapon)!.colour;
   const { stats, hooks } = build;
-  let raw = base * stats.damage * stats[colourStat[primary]];
+  const local = statsOf(run, source);
+  const boss = isBoss(run, i);
+  let raw = base * stats.damage * stats[colourStat[primary]] * (local.power ?? 1);
+  raw *= hitScale(run, i);
+  if (state.skill.active) {
+    const { id } = state.skill;
+    if (id === 'overdrive' || id === 'eclipse') raw *= run.skill.params.damage!;
+    if (id === 'deep-freeze' && e.frozenUntil[i]! > state.tick) raw *= 1 + run.skill.params.bonus!;
+  }
   const focused = !!e.lit[i];
   if (focused) {
     const share = state.focus.byAuto ? TUNING.focus.autoShare : 1;
@@ -31,8 +41,8 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   e.shield[i]! -= absorbed;
   const before = e.hp[i]!;
   const after = before - (hit - absorbed);
-  const execute = hooks.get('execute');
-  e.hp[i] = execute && after < execute.params.share! * e.maxHp[i]! ? 0 : Math.max(0, after);
+  const execute = Math.max(hooks.get('execute')?.params.share ?? 0, local.execute ?? 0);
+  e.hp[i] = !boss && after < execute * e.maxHp[i]! ? 0 : Math.max(0, after);
   const amount = before - e.hp[i]! + absorbed;
   run.damage[weapon] = (run.damage[weapon] ?? 0) + amount;
   run.emit({

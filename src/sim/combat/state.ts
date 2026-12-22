@@ -1,0 +1,35 @@
+import { TUNING, WEAPONS } from '../../data';
+import type { Battle } from '../core/battle';
+import { weaponStats } from '../build';
+
+export type Stats = ReturnType<typeof weaponStats>;
+
+export function statsOf(run: Battle, slot: number, rank?: number) {
+  const w = run.state.weapons[slot]!;
+  return weaponStats(run.build, w.weapon, rank ?? w.rank);
+}
+
+export function createCombat() {
+  const n = TUNING.maxEnemies, m = TUNING.maxProjectiles;
+  const burns = {
+    burningId: new Uint32Array(n), burnUntil: new Uint32Array(n), burnSource: new Uint16Array(n),
+    burnDps: new Float64Array(n), thawSource: new Uint16Array(n),
+  };
+  const lives = new Uint16Array(m);
+  const patches = { rank: new Uint8Array(m), yellow: new Uint8Array(m) };
+  return {
+    burns, lives, patches,
+    // Pool columns are already hashed with their entities. Only these timers and counters remain.
+    progress: {
+      counters: new Uint32Array(WEAPONS.length), beamWait: new Float64Array(WEAPONS.length),
+      lockUntil: 0, reserveReady: 0, counterReady: 0, hotUntil: 0, fullTicks: 0,
+      weldedWave: 0, saved: false, wave: 0, salvos: 0, nextSalvo: 0, temporaryHp: 0,
+    },
+    // Scratch arrays are reused for every shot.
+    chained: new Uint8Array(n), line: new Uint16Array(n), rail: new Uint16Array(n),
+  };
+}
+
+export function isBoss(run: Battle, i: number) {
+  return run.state.boss?.id === run.state.enemies.id[i];
+}

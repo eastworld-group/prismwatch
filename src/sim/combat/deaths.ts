@@ -1,21 +1,32 @@
 import { ELITE, ENEMIES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
-import { splash } from './damage';
-import { launchFromRack } from './launch';
+import { fused } from './fusions';
+import { blast } from './ground';
+import { launch, launchFromRack, salvo } from './launch';
+import { absorb, onBaseHit } from './skills';
+import { isBoss } from './state';
+import { freeze } from './statuses';
 import { seekers, target } from './targeting';
 
 function onKill(run: Battle, i: number, source: number) {
-  const { enemies: e, fusions } = run.state;
+  const { enemies: e, tick } = run.state;
   const x = e.x[i]!, y = e.y[i]!;
   const { hooks, stats } = run.build;
   const scale = stats['splash-radius'];
-  if (fusions.includes('yellow')) {
+  if (fused(run, 'yellow')) {
     const yellow = TUNING.fusion.yellow;
-    splash(run, source, x, y, yellow.radius * scale, e.maxHp[i]! * yellow.damageShare, 'yellow');
+    blast(run, source, x, y, yellow.radius * scale, e.maxHp[i]! * yellow.damageShare, 'yellow');
   }
-  const blast = hooks.get('lock-blast');
-  if (e.lit[i] && blast) {
-    splash(run, source, x, y, blast.params.radius! * scale, e.maxHp[i]! * blast.params.share! * blast.copies, 'yellow');
+  const lock = hooks.get('lock-blast');
+  if (e.lit[i] && lock) {
+    blast(run, source, x, y, lock.params.radius! * scale, e.maxHp[i]! * lock.params.share! * lock.copies, 'yellow');
+  }
+  const shards = hooks.get('ice-shards');
+  if (shards && e.frozenUntil[i]! > tick) {
+    const next = target(run, seekers);
+    if (next >= 0) for (let j = 0; j < shards.params.count! * shards.copies; j++) {
+      launch(run, source, 'mini-missile', next, shards.params.damage!, 1, x, y, true);
+    }
   }
   const free = hooks.get('free-missile');
   if (free) {
@@ -33,6 +44,25 @@ export function resolveDeaths(run: Battle) {
     const i = deaths.enemy[j]!;
     const points = e.points[i]!;
     state.kills++;
+    const { hooks } = run.build;
+    const source = deaths.source[j]!;
+    if (state.skill.id === 'overdrive' && state.skill.active) state.skill.active += run.skill.params.extend!;
+    const swap = hooks.get('hot-swap');
+    if (swap && state.weapons[source]!.weapon === 'lance-laser') run.combat.progress.hotUntil = state.tick + swap.params.ticks! * swap.copies;
+    const salvage = hooks.get('salvage');
+    if (salvage && state.kills % salvage.params.every! === 0) {
+      run.draft.gainEnergy(run, salvage.params.energy! * salvage.copies / TUNING.energyPerPoint);
+    }
+    const blackout = hooks.get('blackout');
+    if (blackout && state.kills % blackout.params.every! === 0) {
+      for (let k = 0; k < e.count; k++) {
+        if (e.hp[k]! > 0 && e.y[k]! >= 0) freeze(run, source, k, blackout.params.ticks! * blackout.copies);
+      }
+    }
+    const hunter = hooks.get('hunter');
+    if (hunter && state.kills % hunter.params.every! === 0 && !deaths.secondary[j]) {
+      salvo(run, hunter.copies, hunter.params.damage!, true, 1, false, source);
+    }
     if (e.elite[i]) run.elites++;
     run.draft.gainEnergy(run, points);
     run.emit({
@@ -56,14 +86,19 @@ export function baseHits(run: Battle) {
     }
     if (first < 0) break;
     const def = ENEMIES[e.kind[first]!]!;
-    const amount = def.contactDamage * (e.elite[first] ? ELITE.contactDamage : 1);
-    state.hp = Math.max(0, state.hp - amount);
-    run.emit({ tick: state.tick, kind: 'base-hit', x: e.x[first]!, amount, hp: state.hp });
+    const contact = def.contactDamage * (e.elite[first] ? ELITE.contactDamage : 1);
+    const x = e.x[first]!;
     run.removeEnemy(first);
+    const amount = absorb(run, contact, x);
+    resolveDeaths(run);
+    if (!amount) continue;
+    state.hp = Math.max(0, state.hp - amount);
+    onBaseHit(run);
+    run.emit({ tick: state.tick, kind: 'base-hit', x, amount, hp: state.hp });
     const repulse = run.build.hooks.get('repulse')?.params;
     if (repulse && state.tick >= run.repulseReady) {
       run.repulseReady = state.tick + repulse.cooldown!;
-      for (let i = 0; i < e.count; i++) e.y[i]! -= repulse.distance!;
+      for (let i = 0; i < e.count; i++) if (!isBoss(run, i)) e.y[i]! -= repulse.distance!;
     }
   }
 }

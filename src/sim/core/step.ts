@@ -5,7 +5,7 @@ import { finishFocus, focusCommand, releaseFinger, updateFocus } from '../combat
 import { burn } from '../combat/ground';
 import { flyProjectiles } from '../combat/projectiles';
 import { advanceEnemies, expireSlows } from '../combat/statuses';
-import { fireWeapons } from '../combat/weapons';
+import { absorb, fireWeapons, onBaseHit } from '../combat/weapons';
 import type { Battle } from './battle';
 import { aimBoss, startBoss, tickBoss } from '../foes/boss';
 import { flyBolts, parkBolts, restoreBolts } from '../foes/bolts';
@@ -31,7 +31,6 @@ function applyCommands(run: Battle, drafting: boolean) {
   while (commands.length && commands[commands.length - 1]!.tick === state.tick) {
     const c = commands.pop()!;
     if (!drafting) {
-      // weapons: if (c.kind === 'skill' && !state.skill.cooldown) useSkill(run);
       focusCommand(run, c);
     } else if (state.phase === 'draft' && (c.kind === 'pick' || c.kind === 'skip' || c.kind === 'ban' || c.kind === 'reroll')) {
       run.draft.command(run, c);
@@ -42,11 +41,11 @@ function applyCommands(run: Battle, drafting: boolean) {
 function hitBase(run: Battle, amount: number, x: number) {
   const s = run.state;
   if (!s.hp) return;
-  // weapons: amount = absorb(run, amount, x); apply the same in combat/deaths.baseHits.
+  amount = absorb(run, amount, x);
   if (amount <= 0) return;
   s.hp = Math.max(0, s.hp - amount);
+  onBaseHit(run);
   run.emit({ tick: s.tick, kind: 'base-hit', x, amount, hp: s.hp });
-  // weapons: onBaseHit(run); also call after contact damage in combat/deaths.baseHits.
 }
 
 function nextWave(run: Battle) {
@@ -96,13 +95,10 @@ export function step(run: Battle) {
   if (bossWave && !s.boss) startBoss(run);
   spawnDue(run);
   run.grid.rebuild();
-  // weapons: if (!s.waveTick) onWaveStart(run);
   updateFocus(run);
   aimBoss(run);
   expireSlows(run);
   support(run);
-  // weapons: tickSkill(run);
-  // weapons: in fireWeapons skip slots where isJammed(run, slot) is true.
   fireWeapons(run);
   flyProjectiles(run);
   burn(run);
