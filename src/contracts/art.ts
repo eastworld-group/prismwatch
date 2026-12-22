@@ -6,7 +6,7 @@ export const ART_H = 240;
 export const PART_NAMES = ['glow', 'back', 'body', 'armBack', 'head', 'armFront', 'prop'] as const;
 export type PartName = (typeof PART_NAMES)[number];
 
-/** Parts every playable Keeper must have. */
+/** Parts every playable robot must have. */
 export const REQUIRED_PARTS: readonly PartName[] = ['glow', 'body', 'armBack', 'head', 'armFront', 'prop'];
 
 export interface ArtPart {
@@ -22,7 +22,7 @@ export interface ArtPart {
 }
 
 export interface CharacterArt {
-  /** Unique, e.g. "wick-claude". Prefix every gradient id with it. */
+  /** Unique, e.g. "rook-claude". Prefix every gradient id with it. */
   readonly id: string;
   readonly name: string;
   readonly author: 'claude' | 'codex';

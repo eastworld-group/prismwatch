@@ -16,7 +16,7 @@ export type CommandBody =
   | { readonly kind: 'pick'; readonly card: CardId }
   | { readonly kind: 'ban'; readonly card: CardId }
   | { readonly kind: 'reroll' }
-  /** Take no card. Repairs the lighthouse a little. */
+  /** Take no card. Repairs the base a little. */
   | { readonly kind: 'skip' };
 
 export type Command = CommandBody & { readonly tick: Tick; readonly seq: number };

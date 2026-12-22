@@ -1,12 +1,12 @@
 import type { Command } from './commands';
 import type { SimEvent } from './events';
-import type { CardId, EntityId, KeeperId, RelicId, StageId, Tick, TurretId } from './ids';
+import type { CardId, EntityId, RobotId, RelicId, StageId, Tick, WeaponId } from './ids';
 
 export interface RunConfig {
   readonly seed: number;
   readonly stage: StageId;
-  readonly keeper: KeeperId;
-  readonly loadout: readonly TurretId[];
+  readonly robot: RobotId;
+  readonly loadout: readonly WeaponId[];
   readonly relics: readonly RelicId[];
   /** Permanent upgrades, already flattened to totals. The sim does not know where they came from. */
   readonly modifiers: Readonly<Record<string, number>>;
@@ -43,8 +43,8 @@ export interface ProjectilePool extends Pool {
   readonly damage: Float64Array;
 }
 
-export interface TurretState {
-  readonly turret: TurretId;
+export interface WeaponState {
+  readonly weapon: WeaponId;
   rank: number;
   cooldown: number;
   target: EntityId;
@@ -81,7 +81,7 @@ export interface SimState {
   /** Levels gained this wave. They become drafts when the wave ends. */
   picksOwed: number;
   focus: FocusState;
-  turrets: TurretState[];
+  weapons: WeaponState[];
   cards: CardId[];
   /** Set only while phase is 'draft'. */
   draft: DraftState | null;
@@ -94,7 +94,7 @@ export interface RunResult {
   readonly wavesCleared: number;
   readonly ticks: Tick;
   readonly level: number;
-  readonly damageByTurret: Readonly<Partial<Record<TurretId, number>>>;
+  readonly damageByWeapon: Readonly<Partial<Record<WeaponId, number>>>;
 }
 
 export interface Sim {

@@ -4,7 +4,7 @@ export type Tick = number;
 export type EntityId = number;
 
 export const TICKS_PER_SECOND = 60;
-/** The field in world units. The renderer scales it to the screen. y grows downward, and the lighthouse is at the bottom. */
+/** The field in world units. The renderer scales it to the screen. y grows downward, and the robot guards the base at the bottom. */
 export const FIELD_W = 540;
 export const FIELD_H = 960;
 
@@ -14,13 +14,13 @@ export const SPEEDS: readonly Speed[] = [1, 2, 4];
 export type Colour = 'red' | 'green' | 'blue';
 export type FusionColour = 'yellow' | 'cyan' | 'magenta';
 
-export type TurretId =
-  | 'ember-lance' | 'flare-mortar' | 'cinder-fan'
-  | 'needle-rail' | 'moth-drones' | 'thorn-arc'
-  | 'frost-lens' | 'gravity-well' | 'ward-pylon';
-export type EnemyId = 'shard' | 'splinter' | 'slab' | 'veil' | 'cleaver' | 'mender' | 'drifter' | 'lobber';
+export type WeaponId =
+  | 'lance-laser' | 'siege-rocket' | 'scorch-jet'
+  | 'seeker-missiles' | 'rail-driver' | 'arc-coil'
+  | 'cryo-beam' | 'gravity-charge' | 'shield-pylon';
+export type EnemyId = 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber';
 export type BossId = string;
-export type KeeperId = 'wick' | 'juno' | 'moss' | 'isla' | 'bram' | 'nix';
+export type RobotId = 'rook' | 'juno' | 'hive' | 'isla' | 'bram' | 'nix';
 export type CardId = string;
 export type RelicId = string;
 export type NodeId = string;

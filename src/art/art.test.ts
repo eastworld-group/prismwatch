@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterArt } from '../contracts/art';
-import { keeperArt } from './registry';
+import { robotArt } from './registry';
 import { toSvg } from './svg';
 import { validateArt } from './validate';
 
@@ -31,7 +31,7 @@ describe('art validation', () => {
   });
 });
 
-describe('keeper art', () => {
-  it('has unique ids', () => expect(new Set(keeperArt.map((a) => a.id)).size).toBe(keeperArt.length));
-  for (const art of keeperArt) it(`${art.id} is valid`, () => expect(validateArt(art)).toEqual([]));
+describe('robot art', () => {
+  it('has unique ids', () => expect(new Set(robotArt.map((a) => a.id)).size).toBe(robotArt.length));
+  for (const art of robotArt) it(`${art.id} is valid`, () => expect(validateArt(art)).toEqual([]));
 });

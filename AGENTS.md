@@ -1,6 +1,6 @@
 # Prismwatch: rules for every worker
 
-A portrait, one-thumb roguelite defense game for the browser. Read `docs/GDD.md` first, then your task file. `GAME_PLAN.md` is the full plan.
+A portrait, one-thumb robot missile defense game for the browser, with roguelite upgrades. Read `docs/GDD.md` first, then your task file. `GAME_PLAN.md` is the full plan.
 
 ## Hard rules
 - Edit only the paths your task file lists. If you need another file changed, say so in your report.
@@ -15,4 +15,4 @@ A portrait, one-thumb roguelite defense game for the browser. Read `docs/GDD.md`
 ## Commands
 - `npm run check`: types, lint, unit tests and build, side by side
 - `npm run dev`, `npm run shots` (Playwright), `npm run bots` (from Phase 2)
-- `node tools/sheet.mjs src/art/keepers/<file>.ts`: render a character sheet
+- `node tools/sheet.mjs src/art/robots/<file>.ts`: render a character sheet

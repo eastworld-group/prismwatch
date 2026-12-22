@@ -1,5 +1,5 @@
 // Renders one character file to shots/<id>.png: large colour, large silhouette, and both at 64 px.
-// Usage: node tools/sheet.mjs src/art/keepers/<file>.ts
+// Usage: node tools/sheet.mjs src/art/robots/<file>.ts
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
