@@ -15,7 +15,7 @@ export function enemyPool() {
     ...positions(n),
     hp: new Float64Array(n), maxHp: new Float64Array(n), shield: new Float64Array(n),
     slow: new Float64Array(n).fill(1), lit: new Uint8Array(n), elite: new Uint8Array(n),
-    points: new Uint16Array(n),
+    points: new Uint16Array(n), timer: new Float64Array(n), durability: new Float64Array(n),
     cryoUntil: new Uint32Array(n), cryoSlow: new Float64Array(n),
     frozenUntil: new Uint32Array(n), cyanUntil: new Uint32Array(n),
   };
@@ -45,6 +45,15 @@ export function groundPool() {
 export type Enemies = ReturnType<typeof enemyPool>;
 export type Shots = ReturnType<typeof projectilePool>;
 export type Fires = ReturnType<typeof groundPool>;
+
+// Keep hostile bolts in a suffix of the same pool. Reserve their slots while player
+// projectiles move and split, then close the gap without allocating any more slots.
+export function moveShots(pool: Shots) {
+  const columns = Object.values(pool).filter(value => typeof value !== 'number');
+  return (to: number, from: number, count: number) => {
+    for (let i = 0; i < columns.length; i++) columns[i]!.copyWithin(to, from, from + count);
+  };
+}
 
 // Capture the columns once. All private combat fields move with their public slot.
 export function remover(pool: Enemies | Shots | Fires) {

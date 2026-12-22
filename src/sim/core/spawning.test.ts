@@ -41,16 +41,20 @@ it('holds spawns at the cap, including across waves, then admits the oldest firs
   expect(run.state.enemies.x.at(-1)).toBe(run.plan[0]!.x);
 });
 
-it('waits for stragglers after the final wave', () => {
+it('ignores the wave timer and pending picks until the boss dies, even with stragglers', () => {
   const run = arena();
-  run.state.wave = TUNING.waves;
-  run.state.waveTick = TUNING.waveTicks - 1;
-  addEnemy(run, 140, TUNING.baseLine - 1.5);
+  const s = run.state;
+  s.wave = TUNING.waves;
+  s.picksOwed = 1;
   step(run);
-  expect(run.state.phase).toBe('combat');
+  s.waveTick = TUNING.waveTicks - 1;
   step(run);
-  expect(run.state.phase).toBe('won');
-  expect(run.state.waveTick).toBe(TUNING.waveTicks);
+  expect(s.phase).toBe('combat');
+  addEnemy(run, 140, 300);
+  run.build.stats.damage = 10000;
+  for (let n = 0; n < 120 && s.phase === 'combat'; n++) step(run);
+  expect(s.phase).toBe('won');
+  expect(s.waveTick).toBeGreaterThan(TUNING.waveTicks);
 });
 
 it('hashes pending commands, builds, live slots, ground, schedules and both generators, ignoring stale slots', () => {
@@ -78,4 +82,45 @@ it('hashes pending commands, builds, live slots, ground, schedules and both gene
   run.draft = { ...stub, hash: (_, h) => h + 1 };
   hashes.add(hash(run));
   expect(hashes.size).toBe(10);
+});
+
+it('generates fresh endless budgets around two random bosses without ever winning', () => {
+  const run = createBattle({ ...config, endless: true, loadout: ['lance-laser'] }, stub);
+  run.build.stats.damage = 1e6;
+  const s = run.state;
+  let growth = 1;
+  for (let wave = 1; wave <= 30; wave++) {
+    step(run);
+    if (wave % 15 === 0) {
+      expect(s.boss).not.toBeNull();
+    } else {
+      expect(run.plan.reduce((sum, entry) => sum + entry.points, 0)).toBe(10 + wave * 4);
+      const first = run.plan[0]!;
+      expect(first.hp / first.points).toBeCloseTo(TUNING.hpPerPoint * growth * (wave % 5 ? 1 : TUNING.eliteWaveHp));
+    }
+    for (let n = 0; n < 1300 && s.wave === wave; n++) {
+      if (s.phase === 'draft') run.commands.push({ tick: s.tick, kind: 'skip', seq: n });
+      step(run);
+      run.events.length = 0;
+    }
+    expect(s.wave).toBe(wave + 1);
+    growth *= 1.13;
+  }
+  expect(run.bosses).toHaveLength(2);
+  expect(s.phase).toBe('combat');
+});
+
+it('stacks ascension rules with additive health, including elites and bosses', () => {
+  const run = createBattle({ ...config, ascension: 10 }, stub);
+  const plain = createBattle(config, stub);
+  const elite = plain.plan.findIndex(p => p.elite);
+  expect(run.plan[elite]!.hp).toBeCloseTo(plain.plan[elite]!.hp * 1.8);
+  expect(run.rules.eliteSpeed).toBeGreaterThan(1);
+  expect(run.rules.warningCut).toBeGreaterThan(0);
+  for (const trial of [run, plain]) {
+    trial.cursor = trial.plan.length;
+    trial.state.wave = TUNING.waves;
+    step(trial);
+  }
+  expect(run.state.enemies.hp[0]).toBeCloseTo(plain.state.enemies.hp[0]! * 1.8);
 });

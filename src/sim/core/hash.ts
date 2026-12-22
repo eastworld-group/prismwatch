@@ -13,6 +13,7 @@ export function hash(run: Battle): number {
     state, live(enemies), live(projectiles), live(ground as Fires),
     run.build.stats, run.build.flats, [...run.build.hooks], [...run.build.weapons], run.combatRng.state, run.draftRng.state,
     run.nextId, run.fingerDown, run.depleted, run.shotCount, run.repulseReady,
+    run.elites, run.bosses, run.blocked, run.bossClock, run.growth, run.bolts,
     run.damage, run.commands, run.cursor, run.plan.slice(run.cursor),
   ]);
   let h = 2166136261;

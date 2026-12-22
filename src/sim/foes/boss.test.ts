@@ -1,0 +1,113 @@
+import { expect, it } from 'vitest';
+import { BOSS, BOSSES, TUNING } from '../../data';
+import { createBattle } from '../core/battle';
+import { config, stub } from '../core/fixtures';
+import { hash } from '../core/hash';
+import { send, step } from '../core/step';
+import { hitScale, isJammed } from './boss';
+
+function fight(stage: number, damage = 0) {
+  const run = createBattle({ ...config, stage, loadout: ['lance-laser'] }, stub);
+  run.cursor = run.plan.length;
+  run.state.wave = TUNING.waves;
+  run.state.weapons[0]!.rank = 4;
+  run.build.stats.damage = damage;
+  return run;
+}
+
+function play(stage: number) {
+  const run = fight(stage, 1.5);
+  const s = run.state;
+  const hashes = [];
+  for (let n = 0; n < 8000 && s.phase === 'combat'; n++) {
+    const warning = s.boss?.attack;
+    const mark = warning && warning.tick >= 24 && warning.marks.find(m => m.lit < m.need);
+    if (mark) {
+      send(run, { kind: run.fingerDown ? 'focus-aim' : 'focus-start',
+        tick: s.tick, seq: n, x: Math.round(mark.x), y: Math.round(mark.y) });
+    } else if (run.fingerDown) send(run, { kind: 'focus-end', tick: s.tick, seq: n });
+    step(run);
+    if (s.tick % 100 === 0) hashes.push(hash(run));
+  }
+  hashes.push(hash(run));
+  return { run, hashes };
+}
+
+it.each(BOSSES)('defeats $name with simple manual aim and real laser damage', def => {
+  const { run } = play(BOSSES.indexOf(def) + 1);
+  expect(run.state.phase).toBe('won');
+  expect(run.bosses).toEqual([def.id]);
+  expect(run.events.filter(e => e.kind === 'boss-second')).toHaveLength(1);
+  const attacks = run.events.filter(e => e.kind === 'boss-attack');
+  expect(attacks.every(e => e.stopped)).toBe(true);
+  expect(run.blocked).toBe(attacks.length);
+  expect(run.blocked).toBeGreaterThan(0);
+  expect(run.events.slice(-2).map(e => e.kind)).toEqual(['boss-death', 'run-end']);
+});
+
+it('replays the same hashes through phase two, overtime reinforcements and death', () => {
+  const first = play(6);
+  expect(first.run.state.waveTick).toBeGreaterThan(BOSS.overtime);
+  expect(first.run.events.some(e => e.kind === 'spawn' && e.enemy === BOSS.escort)).toBe(true);
+  expect(play(6).hashes).toEqual(first.hashes);
+});
+
+it('tracks marks with Auto-Lock at half speed, refunds charge and exposes exactly 120 ticks', () => {
+  const run = fight(1);
+  const s = run.state;
+  s.focus.auto = true;
+  for (let n = 0; n < BOSS.arrival; n++) step(run);
+  const mark = s.boss!.attack!.marks[0]!;
+  step(run);
+  expect(mark.lit).toBe(0.5);
+  expect(s.focus.x).toBeCloseTo(mark.x, 0);
+  for (let n = 1; n < mark.need * 2 - 1; n++) step(run);
+  const charge = s.focus.light;
+  step(run);
+  expect(s.focus.light).toBe(charge - 1 + 60);
+  expect(s.boss!.attack).toBeNull();
+  expect(s.boss!.stunned).toBe(120);
+  expect(hitScale(run, 0)).toBe(1.5);
+  for (let n = 0; n < 120; n++) step(run);
+  expect(hitScale(run, 0)).toBe(1);
+});
+
+it('resolves missed warnings, jams exactly one slot and lets the base fall', () => {
+  const run = fight(5);
+  const s = run.state;
+  s.weapons.push({ weapon: 'cryo-beam', rank: 1, cooldown: 0, targets: [], ramp: 0 });
+  for (let n = 0; n < 600 && run.bossClock.jamSlot < 0; n++) step(run);
+  expect(s.hp).toBe(TUNING.baseHp - 35);
+  expect(s.weapons.filter((_, i) => isJammed(run, i))).toHaveLength(1);
+  for (let n = 0; n < 180; n++) step(run);
+  expect(s.weapons.some((_, i) => isJammed(run, i))).toBe(false);
+  for (let n = 0; n < 4000 && s.hp; n++) step(run);
+  expect(s.phase).toBe('lost');
+});
+
+it('keeps a warning on its original side, then mirrors the next one and calls escorts', () => {
+  const run = fight(2);
+  const { enemies: e } = run.state;
+  for (let n = 0; n < BOSS.arrival; n++) step(run);
+  const boss = run.state.boss!;
+  const hatch = boss.attack!.marks[0]!;
+  expect(hatch.x).toBeLessThan(e.x[0]!);
+  e.hp[0] = e.maxHp[0]! * 0.4;
+  step(run);
+  expect(boss.second).toBe(true);
+  expect(hatch.x).toBeLessThan(e.x[0]!);
+  for (let n = 0; n < 240 && boss.attack?.id !== 'swarm'; n++) step(run);
+  expect(run.events.filter(e => e.kind === 'spawn' && e.enemy === 'splitter')).toHaveLength(2);
+  expect(boss.attack!.marks[0]!.x).toBeGreaterThan(e.x[0]!);
+});
+
+it('restores health and adds a shield based on maximum HP after a missed transfer', () => {
+  const run = fight(4);
+  const e = run.state.enemies;
+  step(run);
+  const hp = e.maxHp[0]!;
+  e.hp[0] = hp * 0.7;
+  for (let n = 0; n < 500 && !e.shield[0]; n++) step(run);
+  expect(e.hp[0]).toBeCloseTo(hp * 0.76);
+  expect(e.shield[0]).toBeCloseTo(hp * 0.06);
+});
