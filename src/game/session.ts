@@ -1,0 +1,142 @@
+import type { Command, CommandBody, CreateSim, GameUi, GameView, RenderFrame, Replay, RunConfig, Sim, SimEvent, Speed, UiActions } from '../contracts';
+import { FixedClock } from '../render/clock';
+
+export interface SessionOptions {
+  readonly createSim: CreateSim;
+  readonly newRun: () => RunConfig;
+  readonly speed: Speed;
+  readonly autoLock: boolean;
+  readonly onSettings?: (settings: { speed: Speed; autoLock: boolean }) => void;
+}
+
+/**
+ * Joins the pure sim, the clock, the player's input, the picture and the menus.
+ * Nothing else in the game talks across those borders.
+ */
+export class Session {
+  private sim!: Sim;
+  private readonly clock = new FixedClock();
+  private speed: Speed;
+  private autoLock: boolean;
+  private paused = false;
+  private fingerDown = false;
+  private seq = 0;
+  private commands: Command[] = [];
+  private readonly events: SimEvent[] = [];
+  private resultShown = false;
+  private view: GameView | null = null;
+  private ui: GameUi | null = null;
+
+  constructor(private readonly options: SessionOptions) {
+    this.speed = options.speed;
+    this.autoLock = options.autoLock;
+    this.begin();
+  }
+
+  readonly actions: UiActions = {
+    send: (body) => {
+      this.send(body);
+      if (body.kind === 'auto-focus') { this.autoLock = body.enabled; this.saved(); }
+    },
+    setSpeed: (speed) => { this.speed = speed; this.saved(); },
+    setPaused: (paused) => { this.paused = paused; this.clock.reset(); },
+    restart: () => {
+      this.begin();
+      this.view?.reset();
+      this.ui?.reset();
+    },
+  };
+
+  attach(view: GameView, ui: GameUi): void {
+    this.view = view;
+    this.ui = ui;
+    view.onAim = (kind, x, y) => this.aim(kind, x, y);
+    view.onFrame = (seconds) => this.frame(seconds);
+  }
+
+  /** Everything needed to play this run again exactly. */
+  replay(): Replay {
+    return { version: 1, config: this.sim.state.config, commands: [...this.commands] };
+  }
+
+  get state() {
+    return this.sim.state;
+  }
+
+  get hash(): number {
+    return this.sim.hash();
+  }
+
+  private begin(): void {
+    this.sim = this.options.createSim(this.options.newRun());
+    this.commands = [];
+    this.seq = 0;
+    this.events.length = 0;
+    this.paused = false;
+    this.fingerDown = false;
+    this.resultShown = false;
+    this.clock.reset();
+    if (this.autoLock) this.send({ kind: 'auto-focus', enabled: true });
+  }
+
+  private saved(): void {
+    this.options.onSettings?.({ speed: this.speed, autoLock: this.autoLock });
+  }
+
+  private send(body: CommandBody): void {
+    // In a draft the tick is frozen and commands apply to it. In combat they apply to the next tick.
+    const tick = this.sim.state.phase === 'draft' ? this.sim.state.tick : this.sim.state.tick + 1;
+    const command: Command = { ...body, tick, seq: this.seq++ };
+    this.commands.push(command);
+    this.sim.send(command);
+    // A draft choice must show at once, not on the next due tick.
+    if (this.sim.state.phase === 'draft') this.stepOnce();
+  }
+
+  private aim(kind: 'start' | 'move' | 'end', x: number, y: number): void {
+    if (kind === 'end') {
+      if (this.fingerDown) this.send({ kind: 'focus-end' });
+      this.fingerDown = false;
+      return;
+    }
+    if (this.sim.state.phase !== 'combat' || this.paused) return;
+    // A finger held through a draft must lift and press again.
+    if (kind === 'start') this.fingerDown = true;
+    if (this.fingerDown) this.send({ kind: kind === 'start' ? 'focus-start' : 'focus-aim', x: Math.round(x), y: Math.round(y) });
+  }
+
+  private stepOnce(): boolean {
+    const before = this.sim.state.phase;
+    this.sim.step();
+    this.sim.drainEvents(this.events);
+    if (before === 'combat' && this.sim.state.phase === 'draft') this.fingerDown = false;
+    return this.sim.state.phase === 'combat';
+  }
+
+  private frame(seconds: number): RenderFrame {
+    const state = this.sim.state;
+    if (!this.paused && state.phase === 'combat') {
+      // Aiming by hand at x4 is too fast to follow, so the clock drops to x1 while a finger holds the beam.
+      const byHand = this.fingerDown && state.focus.active && !state.focus.byAuto;
+      this.clock.speed = byHand ? 1 : this.speed;
+      this.clock.advance(seconds, () => this.stepOnce());
+    } else this.clock.reset();
+
+    this.ui?.update(state, { speed: this.speed, paused: this.paused, fps: this.view?.fps ?? 0 });
+    const result = this.sim.result();
+    if (result && !this.resultShown) {
+      this.resultShown = true;
+      this.ui?.showResult(result);
+    }
+    return { state, alpha: state.phase === 'combat' && !this.paused ? this.clock.alpha : 1, events: this.takeEvents(), speed: this.speed, paused: this.paused };
+  }
+
+  /** Hands over this frame's events. The array is reused, so the view must not keep it. */
+  private readonly handed: SimEvent[] = [];
+  private takeEvents(): readonly SimEvent[] {
+    this.handed.length = 0;
+    for (const e of this.events) this.handed.push(e);
+    this.events.length = 0;
+    return this.handed;
+  }
+}
