@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>UI test page</title>
+  <style>
+    html, body { height: 100%; margin: 0; background: #07161a; }
+    body { display: grid; place-items: center; overflow: hidden; }
+    #box { position: relative; width: min(100vw, 56.25vh); aspect-ratio: 9 / 16; background: linear-gradient(#07161a, #12313a); overflow: hidden; }
+    #robot { position: absolute; left: 50%; top: 70.05%; height: 26.04%; transform: translateX(-50%); }
+    #robot svg { height: 100%; width: auto; display: block; }
+    #sky { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  </style>
+</head>
+<body>
+  <div id="box"><div id="robot"></div><canvas id="sky"></canvas></div>
+  <!-- Private page for src/ui/game. ?screen=hud|busy|low|draft|pause|won|lost, &live to run the fake battle, &offers=a,b,c, &loadout=5 -->
+  <script type="module">
+    import { createGameUi } from '/src/ui/game/index.ts';
+    import { createFakeSim } from '/src/dev/fakeSim.ts';
+    import { robotArt } from '/src/art/registry.ts';
+    import { toSvg } from '/src/art/svg.ts';
+
+    const q = new URLSearchParams(location.search), screen = q.get('screen') ?? 'hud';
+    document.querySelector('#robot').innerHTML = toSvg(robotArt[0]);
+    const loadout = ['seeker-missiles', 'lance-laser', 'siege-rocket', 'cryo-beam', ...(q.get('loadout') === '5' ? ['shield-pylon'] : [])];
+    const config = { seed: 7, stage: 1, robot: 'rook', loadout, relics: [], modifiers: {}, ascension: 0 };
+    const log = [], info = { speed: 1, paused: false, fps: 60 };
+    let sim, seq = 0;
+
+    const start = () => {
+      sim = createFakeSim(config);
+      const s = sim.state;
+      s.weapons = s.weapons.slice(0, 1);
+      if (screen !== 'hud' || q.has('mid')) {
+        s.wave = 5; s.waveTick = 700; s.level = 4; s.light = 9; s.lightNeeded = 17; s.kills = 143; s.hp = 82; s.picksOwed = 2;
+        s.weapons = [['seeker-missiles', 2], ['lance-laser', 3], ['cryo-beam', 1]].map(([weapon, rank]) => ({ weapon, rank, cooldown: 0, targets: [], ramp: 0 }));
+        s.cards = ['build-lance-laser', 'rank-lance-laser', 'rank-lance-laser', 'power', 'power', 'extra-missiles', 'lock-blast', 'tenth-shot', 'fusion-magenta'];
+        s.fusions = ['magenta'];
+      }
+      if (screen === 'low') { s.wave = 15; s.waveTick = 1300; s.hp = 24; s.level = 17; s.picksOwed = 12; s.focus.light = 40; s.focus.auto = true; info.speed = 4; }
+      if (screen === 'draft') { s.phase = 'draft'; s.draft = { level: 4, offers: (q.get('offers') ?? 'rank-seeker-missiles,fusion-magenta,tenth-shot').split(',') }; }
+      if (screen === 'pause') info.paused = true;
+    };
+    const send = (body) => {
+      log.push(body);
+      const s = sim.state;
+      // The fake sim has no bans.
+      if (body.kind === 'ban' && s.phase === 'draft' && s.bansLeft > 0) { s.bansLeft--; s.draft.offers = s.draft.offers.map((id) => (id === body.card ? 'repair' : id)); return; }
+      sim.send({ ...body, tick: s.tick, seq: seq++ });
+    };
+    const ui = createGameUi(document.querySelector('#box'), {
+      send,
+      setSpeed(v) { log.push({ speed: v }); info.speed = v; },
+      setPaused(v) { log.push({ paused: v }); info.paused = v; },
+      restart() { log.push({ restart: true }); info.paused = false; ui.reset(); start(); },
+    });
+    start();
+    if (screen === 'won' || screen === 'lost') {
+      sim.state.phase = screen;
+      ui.showResult({ won: screen === 'won', wavesCleared: screen === 'won' ? 15 : 6, ticks: 18000, level: 14, kills: 318, damageByWeapon: { 'seeker-missiles': 18432, 'lance-laser': 9120, 'siege-rocket': 6400, 'cryo-beam': 812 } });
+    }
+    const sky = document.querySelector('#sky'), scale = () => 540 / sky.getBoundingClientRect().width;
+    const aim = (kind) => (e) => { if (kind === 'focus-end' || e.buttons) { const r = sky.getBoundingClientRect(); send({ kind, x: Math.round((e.clientX - r.left) * scale()), y: Math.round((e.clientY - r.top) * scale()) }); } };
+    sky.addEventListener('pointerdown', aim('focus-start')); sky.addEventListener('pointermove', aim('focus-aim')); sky.addEventListener('pointerup', aim('focus-end')); sky.addEventListener('pointercancel', aim('focus-end'));
+    const frame = () => {
+      if (q.has('live') && !info.paused) for (let i = 0; i < info.speed; i++) { sim.step(); sim.drainEvents([]); }
+      ui.update(sim.state, info);
+      requestAnimationFrame(frame);
+    };
+    frame();
+    Object.assign(window, { ui, info, log, state: () => sim.state });
+  </script>
+</body>
+</html>
