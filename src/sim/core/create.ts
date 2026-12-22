@@ -1,0 +1,30 @@
+import type { CreateSim } from '../../contracts';
+import type { Draft } from '../run';
+import { createBattle } from './battle';
+import { hash } from './hash';
+import { send, step } from './step';
+
+export function createSimWith(draft: Draft): CreateSim {
+  return config => {
+    const run = createBattle(config, draft);
+    const { state, events } = run;
+    return {
+      state,
+      send(command) { send(run, command); },
+      step() { step(run); },
+      drainEvents(into) {
+        for (let i = 0; i < events.length; i++) into.push(events[i]!);
+        events.length = 0;
+      },
+      hash() { return hash(run); },
+      result() {
+        if (state.phase !== 'won' && state.phase !== 'lost') return null;
+        const won = state.phase === 'won';
+        return {
+          won, wavesCleared: won ? state.wave : state.wave - 1,
+          ticks: state.tick, level: state.level, kills: state.kills, damageByWeapon: { ...run.damage },
+        };
+      },
+    };
+  };
+}
