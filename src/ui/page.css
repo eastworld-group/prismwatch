@@ -19,7 +19,7 @@ button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
 .small svg { height: 64px; width: auto; display: block; }
 .big svg { display: block; width: 100%; height: auto; }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
-.stage { position: relative; height: min(78vh, 900px); height: min(78svh, 900px); aspect-ratio: 9 / 16; max-width: 100%; margin: 0 auto; overflow: hidden; border-radius: 12px; background: #07161a; }
+.stage { position: relative; width: min(100%, 44vh); width: min(100%, 44svh); aspect-ratio: 9 / 16; margin: 0 auto; overflow: hidden; border-radius: 12px; background: #07161a; }
 .stage, .stage canvas { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .meter { height: 10px; margin: 12px 0 6px; border-radius: 5px; background: var(--slate); overflow: hidden; }
 .meter i { display: block; height: 100%; width: 100%; background: var(--lamp); transform-origin: left; }

@@ -174,8 +174,14 @@ export class LampTest extends Phaser.Scene {
   private drawBackdrop(): void {
     const g = this.add.graphics();
     g.fillStyle(0x07161a).fillRect(0, 0, FIELD_W, FIELD_H);
-    g.fillStyle(0x17343b).fillCircle(400, 120, 66);
-    g.fillStyle(0x07161a).fillTriangle(400, 122, 470, 30, 486, 96).fillTriangle(392, 128, 470, 150, 420, 200);
+    // The shattered moon: one large piece, with the rest drifting off to the upper right.
+    g.fillStyle(0x17343b).fillCircle(392, 132, 68);
+    const cut = (points: number[][], colour: number) => g.fillStyle(colour).fillPoints(points.map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
+    cut([[404, 56], [420, 88], [410, 112], [438, 128], [430, 156], [472, 176], [480, 50]], 0x07161a);
+    cut([[424, 62], [450, 70], [440, 96], [428, 90]], 0x17343b);
+    cut([[452, 92], [476, 112], [470, 134], [446, 116]], 0x17343b);
+    cut([[446, 146], [468, 148], [464, 168]], 0x17343b);
+    cut([[486, 74], [500, 82], [490, 94]], 0x17343b);
     g.fillStyle(0x0b2127).fillPoints([[0, 800], [120, 760], [240, 812], [380, 770], [540, 818], [540, 960], [0, 960]].map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
     g.fillStyle(0x1c3d44).fillPoints([[238, 770], [302, 770], [326, 960], [214, 960]].map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
     g.fillStyle(0x2a545c).fillRect(228, 762, 84, 10).fillTriangle(236, 722, 304, 722, 270, 694);
