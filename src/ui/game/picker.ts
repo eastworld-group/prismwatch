@@ -13,6 +13,8 @@ export interface Picker {
   /** Returns true when a new set of cards appeared, which restarts the press guard. */
   update(state: Readonly<SimState>, now: number): boolean;
   setHeld(held: boolean): void;
+  /** A first-time line in place of the level. */
+  setTip(text: string): void;
   /** Escape leaves ban mode. */
   cancelBan(): boolean;
   focus(): void;
@@ -65,12 +67,12 @@ export function createPicker(actions: UiActions): Picker {
   el.setAttribute('aria-labelledby', title.id);
   el.hidden = true;
 
-  let held = false, level = 0;
+  let held = false, level = 0, tip = '';
   const setSub = setText(sub), setTitle = setText(title), markHeld = setClass(el, 'held');
   const words = () => {
     setTitle(banning ? 'Ban a card' : 'Pick a card');
-    setSub(held ? 'Lift your thumb first' : banning ? 'Gone for this run' : `Level ${level}`);
-    markHeld(held);
+    setSub(held ? 'Lift your thumb first' : banning ? 'Gone for this run' : tip || `Level ${level}`);
+    markHeld(held || (tip !== '' && !banning));
   };
   const setBanning = (on: boolean) => {
     banning = on;
@@ -112,11 +114,15 @@ export function createPicker(actions: UiActions): Picker {
         });
         return card;
       }));
+      // Four or five cards take a flatter form. See .pw-cards.many.
+      cards.classList.toggle('many', offers.length > 3);
+      cards.scrollTop = 0;
       setBanning(false);
       el.hidden = false;
       return true;
     },
     setHeld(on) { held = on; words(); },
+    setTip(text) { if (text !== tip) { tip = text; words(); } },
     cancelBan() { const was = banning; if (was) setBanning(false); return was; },
     focus() { title.focus({ preventScroll: true }); },
     reset() { el.hidden = true; key = ''; awake(); setBanning(false); },

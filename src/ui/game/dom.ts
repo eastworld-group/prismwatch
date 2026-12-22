@@ -50,3 +50,35 @@ export const setClass = (el: HTMLElement, name: string) => memo<boolean>((on) =>
 /** Hidden from sight, touch, keyboard and screen readers in one go. */
 export const setShown = (el: HTMLElement) => memo<boolean>((on) => { el.hidden = !on; });
 export const setInert = (el: HTMLElement) => memo<boolean>((on) => { el.inert = on; });
+
+/** A full panel that takes over. Its title gets the focus, never a choice, so a stray key press picks nothing. */
+export function dialog(className: string, id: string, title: string): { el: HTMLElement; heading: HTMLHeadingElement } {
+  const heading = h('h2', '', title);
+  heading.id = id;
+  heading.tabIndex = -1;
+  const el = h('section', `pw-panel ${className}`);
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-labelledby', id);
+  el.hidden = true;
+  return { el, heading };
+}
+
+/** How far the phone's notch and home bar reach into the game box, which may not touch the screen's edges. */
+export function watchSafeArea(root: HTMLElement): () => void {
+  const probe = h('div', 'pw-probe');
+  root.append(probe);
+  const measure = () => {
+    const box = root.getBoundingClientRect(), pad = getComputedStyle(probe);
+    const inset = (side: string, gap: number) => `${Math.max(0, Math.ceil(parseFloat(pad.getPropertyValue(`padding-${side}`)) - gap))}px`;
+    root.style.setProperty('--st', inset('top', box.top));
+    root.style.setProperty('--sl', inset('left', box.left));
+    root.style.setProperty('--sr', inset('right', window.innerWidth - box.right));
+    root.style.setProperty('--sb', inset('bottom', window.innerHeight - box.bottom));
+  };
+  const sizes = new ResizeObserver(measure);
+  sizes.observe(root);
+  window.addEventListener('resize', measure);
+  measure();
+  return () => { sizes.disconnect(); window.removeEventListener('resize', measure); };
+}

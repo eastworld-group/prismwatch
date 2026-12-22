@@ -1,20 +1,8 @@
-import type { RunResult, SimState, UiActions } from '../../contracts';
+import type { SimState, UiActions } from '../../contracts';
 import { TUNING } from '../../data';
-import { bar, button, h, pic } from './dom';
-import { FUSION_ICONS, ICONS, cardIcon, shapeSvg, weaponIcon } from './icons';
-import { FUSION_RANK, damageRows, fusionProgress, resultText, takenCards, weaponDef } from './logic';
-
-function dialog(className: string, id: string, title: string) {
-  const heading = h('h2', '', title);
-  heading.id = id;
-  heading.tabIndex = -1;
-  const el = h('section', `pw-panel ${className}`);
-  el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-modal', 'true');
-  el.setAttribute('aria-labelledby', id);
-  el.hidden = true;
-  return { el, heading };
-}
+import { button, dialog, h, pic } from './dom';
+import { FUSION_ICONS, cardIcon, shapeSvg, weaponIcon } from './icons';
+import { FUSION_RANK, fusionProgress, takenCards, weaponDef } from './logic';
 
 export interface PauseMenu {
   readonly el: HTMLElement;
@@ -31,20 +19,28 @@ export function createPauseMenu(actions: UiActions, rearm: () => void): PauseMen
   build.setAttribute('aria-label', 'Current build');
 
   const resume = button('pw-plate pw-main', () => actions.setPaused(false), 'Resume');
-  const restart = button('pw-plate pw-side', () => ask(true), 'Restart');
-  const keep = button('pw-plate pw-main', () => ask(false), 'Keep playing');
-  const sure = button('pw-plate pw-side pw-danger', () => { ask(false); actions.restart(); }, 'Restart run');
-  const question = h('p', 'pw-ask', 'Lose this run and start over?');
+  const restart = button('pw-plate pw-side', () => ask('restart'), 'Restart');
+  const leave = button('pw-plate pw-side', () => ask('leave'), 'Leave');
+  const keep = button('pw-plate pw-main', () => ask(null), 'Keep playing');
+  const sure = button('pw-plate pw-side pw-danger', () => { const what = asked; ask(null); if (what) actions[what](); });
+  const question = h('p', 'pw-ask');
   question.setAttribute('role', 'alert');
-  // "Keep playing" takes the place of "Restart", so a double tap can never lose a run.
-  const normal = h('div', 'pw-foot', restart, resume), confirm = h('div', 'pw-foot', question, keep, sure);
-  const ask = (on: boolean, moveFocus = true) => {
-    normal.hidden = on;
-    confirm.hidden = !on;
-    if (on) rearm();
-    if (moveFocus) (on ? keep : restart).focus({ preventScroll: true });
+  // "Keep playing" takes the place of both, so a double tap can never lose a run.
+  const normal = h('div', 'pw-foot pw-foot-3', leave, restart, resume), confirm = h('div', 'pw-foot pw-foot-ask', question, keep, sure);
+  let asked: 'restart' | 'leave' | null = null;
+  const ask = (what: 'restart' | 'leave' | null, moveFocus = true) => {
+    const from = asked === 'leave' ? leave : restart;
+    asked = what;
+    normal.hidden = what !== null;
+    confirm.hidden = what === null;
+    if (what) {
+      question.textContent = what === 'leave' ? 'Leave now? An unfinished run pays no Scrap.' : 'Lose this run and start over?';
+      sure.textContent = what === 'leave' ? 'Leave run' : 'Restart run';
+      rearm();
+    }
+    if (moveFocus) (what ? keep : from).focus({ preventScroll: true });
   };
-  ask(false, false);
+  ask(null, false);
   el.append(h('header', 'pw-panel-head', heading, wave), build, normal, confirm);
 
   const group = (title: string, body: HTMLElement) => h('div', 'pw-group', h('h3', '', title), body);
@@ -53,7 +49,7 @@ export function createPauseMenu(actions: UiActions, rearm: () => void): PauseMen
   return {
     el,
     show(state) {
-      wave.textContent = `Wave ${state.wave} of ${TUNING.waves}, level ${state.level}`;
+      wave.textContent = `Wave ${state.wave}${state.config.endless ? '' : ` of ${TUNING.waves}`}, level ${state.level}`;
       const weapons = h('ul', 'pw-list', ...state.weapons.map((w) => {
         const def = weaponDef(w.weapon);
         const row = h('li', '', pic(weaponIcon(w.weapon)),
@@ -66,7 +62,7 @@ export function createPauseMenu(actions: UiActions, rearm: () => void): PauseMen
       const fusionList = h('ul', 'pw-list', ...fusions.map(({ recipe, done, ranks }) => {
         const [a, b] = recipe.parts;
         const row = h('li', done ? '' : 'off', pic(FUSION_ICONS[recipe.colour]),
-          h('span', '', h('strong', '', recipe.name), h('span', 'pw-row-text', done ? recipe.text : `Get both to rank ${FUSION_RANK}`)),
+          h('span', '', h('strong', '', recipe.name), h('span', 'pw-row-text', done ? recipe.text : Math.min(...ranks) >= FUSION_RANK ? 'Ready: look for its card' : `Get both to rank ${FUSION_RANK}`)),
           done ? h('em', '', 'Active') : h('em', 'pw-need', pic(shapeSvg(a)), `${ranks[0]}/${FUSION_RANK}`, pic(shapeSvg(b)), `${ranks[1]}/${FUSION_RANK}`));
         return row;
       }));
@@ -77,50 +73,10 @@ export function createPauseMenu(actions: UiActions, rearm: () => void): PauseMen
         group('Fusions', fusions.length ? fusionList : none('This loadout cannot fuse')),
         group('Cards', taken.length ? cards : none('No cards yet')));
       build.scrollTop = 0;
-      ask(false, false);
+      ask(null, false);
       el.hidden = false;
     },
-    hide() { el.hidden = true; ask(false, false); },
-    focus() { heading.focus({ preventScroll: true }); },
-  };
-}
-
-export interface Results {
-  readonly el: HTMLElement;
-  show(result: RunResult): void;
-  hide(): void;
-  focus(): void;
-}
-
-export function createResults(actions: UiActions): Results {
-  const { el, heading } = dialog('pw-results', 'pw-result-title', '');
-  const line = h('p', 'pw-line'), emblem = h('div', 'pw-emblem'), stats = h('dl', 'pw-stats'), damage = h('div', 'pw-scroll');
-  damage.tabIndex = 0;
-  damage.setAttribute('role', 'region');
-  damage.setAttribute('aria-label', 'Damage by weapon');
-  el.append(h('header', 'pw-panel-head', emblem, heading, line), stats, damage, h('div', 'pw-foot', button('pw-plate pw-main', () => actions.restart(), 'Play again')));
-  const stat = (name: string, value: number) => h('div', 'pw-stat', h('dt', '', name), h('dd', '', String(value)));
-  return {
-    el,
-    show(result) {
-      const text = resultText(result), rows = damageRows(result.damageByWeapon);
-      heading.textContent = text.title;
-      line.textContent = text.line;
-      emblem.replaceChildren(pic((result.won ? ICONS.held : ICONS.fallen) ?? ''));
-      el.classList.toggle('won', result.won);
-      stats.replaceChildren(stat('Wave', text.wave), stat('Kills', result.kills), stat('Level', result.level));
-      damage.replaceChildren(h('h3', '', 'Damage by weapon'), rows.length
-        ? h('ul', 'pw-damage', ...rows.map((r) => {
-          const b = bar('damage'), row = h('li', '', pic(weaponIcon(r.weapon)), h('span', '', r.name), h('em', '', `${r.amount}, ${r.percent}%`), b.el);
-          b.set(r.bar);
-          const colour = weaponDef(r.weapon)?.colour;
-          if (colour) row.dataset['colour'] = colour;
-          return row;
-        }))
-        : h('p', 'pw-none', 'No damage recorded'));
-      el.hidden = false;
-    },
-    hide() { el.hidden = true; },
+    hide() { el.hidden = true; ask(null, false); },
     focus() { heading.focus({ preventScroll: true }); },
   };
 }

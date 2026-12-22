@@ -1,4 +1,4 @@
-import type { CardDef, Colour, FocusState, FusionColour, Rarity, RunResult, SimState, WeaponDef, WeaponId } from '../../contracts';
+import { TICKS_PER_SECOND, type CardDef, type Colour, type FocusState, type FusionColour, type Rarity, type RunResult, type SimState, type WeaponDef, type WeaponId } from '../../contracts';
 import { CARDS, TUNING, WEAPONS } from '../../data';
 
 /** Everything here is free of the page, so it can be tested on its own. */
@@ -68,7 +68,7 @@ export class PressGuard<T> {
 
 // ---------- Fusions ----------
 
-/** The rank both colours need. The data files have no constant for it yet. */
+/** The rank both colours need. */
 export const FUSION_RANK = TUNING.fusion.rank;
 
 type Build = Pick<SimState, 'weapons' | 'cards' | 'fusions'> & { readonly config: Pick<SimState['config'], 'loadout'> };
@@ -165,6 +165,7 @@ function cardColours(card: CardDef): readonly Colour[] {
   if (e.kind === 'build' || e.kind === 'rank') return [weaponDef(e.weapon)?.colour ?? []].flat();
   if (e.kind === 'fusion') return FUSIONS.find((f) => f.colour === e.colour)?.parts ?? [];
   if (e.kind === 'stat' && e.stat.startsWith('damage-')) return card.needs?.colours ?? [];
+  if (e.kind === 'weapon') return [weaponDef(e.weapon)?.colour ?? []].flat();
   // A card that improves one weapon belongs to its colour.
   return [...new Set((card.needs?.weapons ?? []).flatMap((id) => weaponDef(id)?.colour ?? []))];
 }
@@ -224,9 +225,43 @@ export function damageRows(damage: RunResult['damageByWeapon']): DamageRow[] {
   return rows.map(([weapon, n]) => ({ weapon, name: weaponDef(weapon)?.name ?? weapon, amount: shortNumber(n), percent: Math.round((n / total) * 100), bar: n / top }));
 }
 
-export function resultText(result: RunResult): { title: string; line: string; wave: number } {
+/** Won or lost in one word. `line` never blames. */
+export function resultText(result: Pick<RunResult, 'won' | 'wavesCleared'> & { readonly config: Pick<RunResult['config'], 'endless'> }): { title: string; line: string; wave: number } {
+  if (result.config.endless) return { title: 'Lost', line: `Endless held for ${result.wavesCleared} ${result.wavesCleared === 1 ? 'wave' : 'waves'}`, wave: result.wavesCleared + 1 };
   const wave = Math.min(TUNING.waves, result.wavesCleared + (result.won ? 0 : 1));
-  return result.won
-    ? { title: 'You won', line: `The city is safe. All ${TUNING.waves} waves beaten.`, wave }
-    : { title: 'You lost', line: `The base fell in wave ${wave}.`, wave };
+  return result.won ? { title: 'Won', line: `All ${TUNING.waves} waves beaten`, wave } : { title: 'Lost', line: `You reached wave ${wave} of ${TUNING.waves}`, wave };
+}
+
+// ---------- First-run tips ----------
+
+export type TipId = 'tip-ring' | 'tip-aim' | 'tip-pick';
+type Playing = Pick<SimState, 'phase' | 'boss' | 'focus' | 'cards'>;
+/** Shown one at a time until the player has done the thing once. */
+export const TIPS: Readonly<Record<TipId, string>> = {
+  'tip-ring': 'Hold on the ring to stop the attack',
+  'tip-aim': 'Hold the sky to aim',
+  'tip-pick': 'Tap one. It lasts for this run',
+};
+export function tipFor(state: Playing, seen: (id: TipId) => boolean): TipId | null {
+  if (state.phase === 'draft') return seen('tip-pick') ? null : 'tip-pick';
+  if (state.phase !== 'combat') return null;
+  // The ring is only there while an attack is announced.
+  if (state.boss) return state.boss.attack && !seen('tip-ring') ? 'tip-ring' : null;
+  return seen('tip-aim') ? null : 'tip-aim';
+}
+/** What the player has just shown they can do. */
+export function tipLearned(state: Playing, tip: TipId): boolean {
+  if (tip === 'tip-aim') return state.focus.active && !state.focus.byAuto;
+  if (tip === 'tip-pick') return state.cards.length > 0;
+  const { boss } = state;
+  return boss !== null && (boss.stunned > 0 || (boss.attack !== null && boss.attack.marks.length > 0 && boss.attack.marks.every((m) => m.lit >= m.need)));
+}
+
+// ---------- Robot skill ----------
+
+/** `share` fills the ring: how ready it is. `seconds` is 0 when ready. */
+export function skillView(skill: SimState['skill']): { mode: 'ready' | 'active' | 'charging'; share: number; seconds: number } {
+  if (skill.active > 0) return { mode: 'active', share: 1, seconds: Math.ceil(skill.active / TICKS_PER_SECOND) };
+  if (skill.cooldown <= 0) return { mode: 'ready', share: 1, seconds: 0 };
+  return { mode: 'charging', share: barSteps(skill.cooldownMax - skill.cooldown, skill.cooldownMax, 100), seconds: Math.ceil(skill.cooldown / TICKS_PER_SECOND) };
 }
