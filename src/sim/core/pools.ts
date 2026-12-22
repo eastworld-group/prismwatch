@@ -1,0 +1,60 @@
+import { TUNING } from '../../data';
+
+function positions(capacity: number) {
+  return {
+    count: 0, capacity,
+    id: new Uint32Array(capacity), kind: new Uint16Array(capacity),
+    x: new Float64Array(capacity), y: new Float64Array(capacity),
+    prevX: new Float64Array(capacity), prevY: new Float64Array(capacity),
+  };
+}
+
+export function enemyPool() {
+  const n = TUNING.maxEnemies;
+  return {
+    ...positions(n),
+    hp: new Float64Array(n), maxHp: new Float64Array(n), shield: new Float64Array(n),
+    slow: new Float64Array(n).fill(1), lit: new Uint8Array(n), elite: new Uint8Array(n),
+    points: new Uint16Array(n),
+    cryoUntil: new Uint32Array(n), cryoSlow: new Float64Array(n),
+    frozenUntil: new Uint32Array(n), cyanUntil: new Uint32Array(n),
+  };
+}
+
+export function projectilePool() {
+  const n = TUNING.maxProjectiles;
+  return {
+    ...positions(n),
+    vx: new Float64Array(n), vy: new Float64Array(n), damage: new Float64Array(n),
+    target: new Uint32Array(n), targetSlot: new Uint16Array(n),
+    aimX: new Float64Array(n), aimY: new Float64Array(n),
+    source: new Uint16Array(n), rank: new Uint8Array(n), secondary: new Uint8Array(n),
+  };
+}
+
+export function burningGround() {
+  const n = TUNING.maxProjectiles;
+  return {
+    count: 0, capacity: n,
+    x: new Float64Array(n), y: new Float64Array(n), radius: new Float64Array(n),
+    source: new Uint16Array(n), dps: new Float64Array(n), remaining: new Uint16Array(n),
+    nextHit: new Uint32Array(n),
+  };
+}
+
+export type Enemies = ReturnType<typeof enemyPool>;
+export type Shots = ReturnType<typeof projectilePool>;
+export type Fires = ReturnType<typeof burningGround>;
+
+// Capture the columns once. All private combat fields move with their public slot.
+export function remover(pool: Enemies | Shots | Fires) {
+  const columns = Object.values(pool).filter(value => typeof value !== 'number');
+  return (i: number) => {
+    const last = --pool.count;
+    if (i === last) return;
+    for (let c = 0; c < columns.length; c++) {
+      const column = columns[c]!;
+      column[i] = column[last]!;
+    }
+  };
+}

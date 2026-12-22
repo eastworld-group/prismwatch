@@ -1,0 +1,59 @@
+import type { Colour, FusionColour } from '../../contracts';
+import { ELITE, ENEMIES, TUNING } from '../../data';
+import type { Battle } from '../core/battle';
+import { definitions } from './targeting';
+
+const colourStat = { red: 'damage-red', green: 'damage-green', blue: 'damage-blue' } as const;
+
+// Secondary damage still gets the originating weapon's stats and attribution, but cannot seed another chain.
+export function damage(run: Battle, source: number, i: number, base: number, secondary: boolean, colour?: FusionColour) {
+  const { state, build, deaths } = run;
+  const e = state.enemies;
+  if (e.hp[i]! <= 0) return;
+  const weapon = state.weapons[source]!.weapon;
+  const primary = definitions.get(weapon)!.colour;
+  const { stats, hooks } = build;
+  let raw = base * stats.damage * stats[colourStat[primary]];
+  const focused = !!e.lit[i];
+  if (focused) {
+    const share = state.focus.byAuto ? TUNING.focus.autoShare : 1;
+    raw *= 1 + TUNING.focus.bonus * stats['focus-bonus'] * share;
+  }
+  const shatter = hooks.get('shatter');
+  if (shatter && e.slow[i]! < 1) raw *= 1 + shatter.params.bonus! * shatter.copies;
+  const stand = hooks.get('last-stand')?.params;
+  if (stand && state.hp < state.maxHp * stand.below!) raw *= stand.multiplier!;
+
+  const armour = focused && hooks.has('armour-break') ? 0
+    : ENEMIES[e.kind[i]!]!.armour * (e.elite[i] ? ELITE.armour : 1);
+  const hit = Math.max(raw - armour, TUNING.minHitShare * raw);
+  const absorbed = Math.min(e.shield[i]!, hit);
+  e.shield[i]! -= absorbed;
+  const before = e.hp[i]!;
+  const after = before - (hit - absorbed);
+  const execute = hooks.get('execute');
+  e.hp[i] = execute && after < execute.params.share! * e.maxHp[i]! ? 0 : Math.max(0, after);
+  const amount = before - e.hp[i]! + absorbed;
+  run.damage[weapon] = (run.damage[weapon] ?? 0) + amount;
+  run.emit({
+    tick: state.tick, kind: 'hit', target: e.id[i]!, x: e.x[i]!, y: e.y[i]!, amount,
+    colour: colour ?? primary, focused, armoured: armour > 0,
+  });
+  if (!e.hp[i]) {
+    const j = deaths.count++;
+    deaths.enemy[j] = i;
+    deaths.source[j] = source;
+    deaths.secondary[j] = Number(secondary);
+  }
+}
+
+export function splash(run: Battle, source: number, x: number, y: number, radius: number,
+  base: number, colour: Colour | FusionColour, exclude = -1, ground = false) {
+  const { grid, state } = run;
+  if (!ground) run.emit({ tick: state.tick, kind: 'splash', x, y, radius, colour });
+  const count = grid.circle(x, y, radius);
+  for (let j = 0; j < count; j++) {
+    const i = grid.matches[j]!;
+    if (i !== exclude) damage(run, source, i, base, true, colour === 'yellow' ? colour : undefined);
+  }
+}
