@@ -37,7 +37,7 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   run.damage[weapon] = (run.damage[weapon] ?? 0) + amount;
   run.emit({
     tick: state.tick, kind: 'hit', target: e.id[i]!, x: e.x[i]!, y: e.y[i]!, amount,
-    colour: colour ?? primary, focused, armoured: armour > 0,
+    colour: colour ?? primary, focused, armoured: hit < raw * 0.5,
   });
   if (!e.hp[i]) {
     const j = deaths.count++;
