@@ -2,33 +2,44 @@ import { FIELD_W, type CardId, type CommandBody, type SimState } from '../../src
 import { CARDS, TUNING, WEAPONS } from '../../src/data';
 
 const cards = new Map(CARDS.map(c => [c.id, c]));
-const colours = new Map(WEAPONS.map(w => [w.id, w.colour]));
-
-// Prefer a new colour at fusion rank over maxing out a single weapon.
-// All three sensible players use the same fallback order, including for lock cards.
-const priority = [
-  'free-missile', 'cluster', 'laser-split', 'tenth-shot', 'extra-missiles', 'shatter',
-  'execute', 'last-stand', 'power', 'fast-loader', 'scavenger', 'green-core', 'red-core',
-  'repair', 'repulse', 'wide-blast', 'blue-core', 'lock-blast', 'armour-break', 'sharp-lock', 'big-battery',
-];
+const weapons = new Map(WEAPONS.map(w => [w.id, w]));
+const rarity = { common: 10, rare: 18, epic: 30, legendary: 46 };
+const role = { damage: 12, control: 6, defence: 3 };
 
 export function sensible(s: Readonly<SimState>, offers: readonly CardId[]): CardId {
   function value(id: CardId) {
-    const effect = cards.get(id)!.effect;
+    const card = cards.get(id)!;
+    const { effect } = card;
+    const base = rarity[card.rarity];
     switch (effect.kind) {
-      case 'build': return 100;
-      case 'fusion': return 90;
+      case 'build': return 80 + role[weapons.get(effect.weapon)!.role];
+      case 'fusion': return 100;
       case 'rank': {
-        const weapon = s.weapons.find(w => w.weapon === effect.weapon)!;
-        const ready = s.weapons.some(w => w.rank >= TUNING.fusion.rank && colours.get(w.weapon) === colours.get(effect.weapon));
-        return ready ? 50 : 60 + weapon.rank;
+        const rank = s.weapons.find(w => w.weapon === effect.weapon)!.rank;
+        const def = weapons.get(effect.weapon)!;
+        const ready = s.weapons.some(w => w.rank >= TUNING.fusion.rank && weapons.get(w.weapon)!.colour === def.colour);
+        return (ready ? 27 : 55) + role[def.role] + rank;
       }
-      default:
-        if (id === 'repair' && s.hp < s.maxHp / 2) return 40;
-        return priority.length - priority.indexOf(id);
+      case 'all': return base + 28;
+      case 'stat': return base + (effect.stat === 'damage' || effect.stat === 'fire-rate' ? 16 : 0);
+      case 'behaviour':
+        if (s.hp < s.maxHp / 2 && ['repair', 'spare-heart', 'last-stand'].includes(effect.hook)) return 72;
+        break;
     }
+    const weapon = card.needs?.weapons?.[0];
+    return base + (weapon ? role[weapons.get(weapon)!.role] : 0);
   }
   return offers.reduce((best, id) => value(id) > value(best) ? id : best);
+}
+
+export function useSkill({ skill, enemies, boss }: Readonly<SimState>) {
+  if (skill.cooldown > 0) return false;
+  if (boss) return true;
+  let near = 0;
+  for (let i = 0; i < enemies.count; i++) {
+    if (enemies.y[i]! >= TUNING.baseLine / 2 && ++near >= 8) return true;
+  }
+  return false;
 }
 
 const half = Math.acos(TUNING.focus.halfAngleCos);
@@ -37,8 +48,13 @@ const gun = TUNING.gun;
 const left = Math.atan2(-gun.x, 60);
 const right = Math.atan2(FIELD_W - gun.x, 60);
 
-export function aim({ focus, enemies: e }: Readonly<SimState>): CommandBody | undefined {
+export function aim({ focus, enemies: e, boss }: Readonly<SimState>): CommandBody | undefined {
   if (!focus.active && focus.light < focus.capacity * TUNING.focus.restartShare) return;
+  if (boss) {
+    const mark = boss.attack?.marks.find(m => m.lit < m.need);
+    if (!mark) return focus.active ? { kind: 'focus-end' } : undefined;
+    return { kind: focus.active ? 'focus-aim' : 'focus-start', x: Math.round(mark.x), y: Math.round(mark.y) };
+  }
   const targets = [];
   for (let i = 0; i < e.count; i++) {
     if (e.y[i]! < 0) continue;

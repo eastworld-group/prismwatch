@@ -2,11 +2,13 @@ import { writeFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
-import { createSim } from '../../src/sim';
-import { playBatch, type Batch, type Trial } from './play';
+import { STAGES } from '../../src/data';
+import { careerReport, type Career } from './career';
+import type { Trial } from './play';
 import { report } from './report';
+import type { Job } from './worker';
 
-function workerBatch(workerData: Batch): Promise<Trial[]> {
+function workerBatch<T>(workerData: Job): Promise<T[]> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { workerData, execArgv: ['--import', 'tsx'] });
     worker.once('message', resolve);
@@ -15,22 +17,49 @@ function workerBatch(workerData: Batch): Promise<Trial[]> {
   });
 }
 
+// Contiguous seed ranges keep the report independent of worker count and finish order.
+async function distribute<T>(size: number, job: (first: number, last: number) => Job) {
+  const count = Math.min(8, size, Math.max(1, availableParallelism() - 2));
+  const workers = Array.from({ length: count }, (_, i) => workerBatch<T>(
+    job(Math.floor(size * i / count) + 1, Math.floor(size * (i + 1) / count))));
+  return (await Promise.all(workers)).flat();
+}
+
+function positive(value: string) {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n <= 0) throw Error('Expected a positive integer, got ' + value);
+  return n;
+}
+
 const { values } = parseArgs({ options: {
   runs: { type: 'string', default: '1000' },
   stage: { type: 'string', default: '1' },
+  loadout: { type: 'string', default: 'default' },
+  save: { type: 'string', default: 'fresh' },
+  endless: { type: 'boolean', default: false },
+  career: { type: 'string' },
 } });
-const runs = Number(values.runs), stage = Number(values.stage);
-if (![runs, stage].every(n => Number.isSafeInteger(n) && n > 0)) throw Error('Expected positive integers for --runs and --stage');
 
-// One batch runs here. Merge contiguous batches in seed order, regardless of completion time.
-const count = Math.min(runs, Math.max(1, availableParallelism() - 2));
-const batches = Array.from({ length: count }, (_, i) => ({
-  first: Math.floor(runs * i / count) + 1, last: Math.floor(runs * (i + 1) / count), stage,
-}));
-const jobs = batches.slice(1).map(workerBatch);
-const trials = playBatch(createSim, batches[0]!);
-for (const batch of await Promise.all(jobs)) trials.push(...batch);
-const markdown = report(trials, runs, stage);
-console.log(markdown);
-await writeFile(new URL('../../docs/reports/bots-latest.md', import.meta.url), markdown);
-if (trials.some(t => 'error' in t)) process.exitCode = 1;
+if (values.career !== undefined) {
+  const players = await distribute<Career>(positive(values.career), (first, last) => ({
+    players: Array.from({ length: last - first + 1 }, (_, i) => first + i),
+  }));
+  const markdown = careerReport(players);
+  await writeFile(new URL('../../docs/reports/career-latest.md', import.meta.url), markdown);
+  console.log(markdown);
+  if (players.some(p => p.error)) process.exitCode = 1;
+} else {
+  const runs = positive(values.runs), stage = values.stage === 'all' ? 'all' : positive(values.stage);
+  const stages = STAGES.filter(s => stage === 'all' || s.id === stage);
+  if (!stages.length) throw Error('Unknown stage ' + stage);
+  const { save, loadout, endless } = values;
+  if (save !== 'fresh' && save !== 'mid' && save !== 'max') throw Error('Expected --save fresh|mid|max');
+  if (loadout !== 'random' && loadout !== 'default') throw Error('Expected --loadout default|random');
+  const trials = await distribute<Trial>(runs, (first, last) => ({
+    batches: stages.map(s => ({ first, last, stage: s.id, save, loadout, endless })),
+  }));
+  const markdown = report(trials, runs, stage, { save, loadout, endless });
+  await writeFile(new URL('../../docs/reports/bots-latest.md', import.meta.url), markdown);
+  console.log(markdown);
+  if (trials.some(t => 'error' in t)) process.exitCode = 1;
+}

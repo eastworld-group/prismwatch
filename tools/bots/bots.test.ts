@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest';
 import type { Command, CreateSim, SimEvent, SimState } from '../../src/contracts';
+import { newSave } from '../../src/meta/save';
+import { loadoutProblem, runConfig } from '../../src/meta';
+import { botConfig } from './config';
+import { career, careerReport } from './career';
 import { TUNING } from '../../src/data';
 import { bots, play, playBatch } from './play';
 import { report } from './report';
@@ -115,11 +119,77 @@ it('isolates thrown, overlong and non-finite runs and reports their seeds', () =
 });
 
 it('counts repeat picks separately but counts each run only once for card win rates', () => {
-  const common = { bot: 'random' as const, wave: 3, damage: {}, offered: ['power', 'power'] };
+  const result = fake()(botConfig(1, 1)).result()!;
+  const common = { result, stage: 1, encounters: [], blocks: {}, bot: 'random' as const, wave: 3, damage: {}, offered: ['power', 'power'] };
   const output = report([
     { ...common, seed: 1, won: true, hp: 20, picks: ['power', 'power'] },
     { ...common, seed: 2, won: false, hp: 0, picks: ['power'] },
   ], 2, 1);
   expect(output).toContain('| Reactor boost | 4 | 3 | 75.0% | 2 | 50.0% |');
   expect(output).not.toMatch(/NaN|Infinity/);
+});
+
+it('uses the real starting kit and keeps synthetic loadouts reproducible across bots', () => {
+  const fresh = newSave();
+  expect(botConfig(8, 1)).toEqual(runConfig(fresh, { seed: 8, stage: 1, endless: false }));
+  const max = botConfig(9, 3, { save: 'max', endless: true });
+  const mid = botConfig(9, 3, { save: 'mid' });
+  expect(max.robotLevel).toBeGreaterThan(mid.robotLevel);
+  expect(max.effects.length).toBeGreaterThan(mid.effects.length);
+  expect(max.endless).toBe(true);
+  const trials = playBatch(fake(), { first: 9, last: 9, stage: 3, loadout: 'random' });
+  const expected = botConfig(9, 3, { loadout: 'random' }).loadout;
+  expect(new Set(expected).size).toBe(5);
+  for (const t of trials) {
+    if ('error' in t) throw Error(t.error);
+    expect(t.result.config.loadout).toEqual(expected);
+  }
+});
+
+it('aims at the first unfinished mark, fires on a boss or eight close enemies, and leaves random alone', () => {
+  for (const bot of ['random', 'sensible'] as const) for (const n of [7, 8, 0]) {
+    const commands: Command[] = [];
+    const create: CreateSim = config => {
+      const sim = fake(commands)(config);
+      const s = sim.state as SimState;
+      s.skill.cooldown = 0;
+      if (!n) s.boss = {
+        boss: 'rivetmaw', id: 1, second: false, stunned: 0,
+        attack: { id: 'warn', tick: 0, warnTicks: 120, marks: [
+          { x: 120, y: 90, radius: 10, need: 30, lit: 30 },
+          { x: 304, y: 101, radius: 10, need: 30, lit: 4 },
+        ] },
+      };
+      if (n) {
+        const e = s.enemies;
+        const xy = new Float64Array(n).fill(500);
+        Object.assign(e, { count: n, capacity: n, x: xy, y: xy, prevX: xy, prevY: xy, hp: xy, maxHp: xy, shield: xy, slow: xy });
+      }
+      return sim;
+    };
+    expect(play(create, bot, 1, 1)).toMatchObject({ won: true });
+    const first = commands.filter(c => c.tick === 0);
+    expect(first.some(c => c.kind === 'skill')).toBe(bot === 'sensible' && n !== 7);
+    if (bot === 'sensible' && !n) expect(first).toContainEqual(expect.objectContaining({ kind: 'focus-start', x: 304, y: 101 }));
+    if (bot === 'random') expect(first).toEqual([]);
+  }
+});
+
+it('runs 60 consecutive meta payouts and spends on the active loadout', () => {
+  const configs: SimState['config'][] = [];
+  const c = career(config => {
+    configs.push(config);
+    return fake()(config);
+  }, 1);
+  expect(c.error).toBeUndefined();
+  expect(c.runs).toHaveLength(60);
+  expect(configs[0]!.loadout).toEqual(newSave().loadout);
+  expect(loadoutProblem(newSave(), configs[0]!.loadout)).toBeNull();
+  expect(configs[1]!.stage).toBe(2);
+  expect(configs[1]!.loadout).toContain('rail-driver');
+  expect(configs[1]!.effects.length).toBeGreaterThan(configs[0]!.effects.length);
+  expect(c.longest).toBe(1);
+  expect(c.cleared).toBe(19);
+  expect(c.runs.reduce((a, r) => a + r.earned - r.spent, 0)).toBe(c.runs.at(-1)!.bank);
+  expect(careerReport([c])).toContain('Weapon · Rail Driver | 1 | 1 / 1 / 1');
 });

@@ -1,11 +1,13 @@
 import { expect, it, vi } from 'vitest';
 import type { RunConfig, SimEvent, SimState, WeaponId } from '../../contracts';
-import { CARDS, TUNING, WEAPONS } from '../../data';
+import { HOOKS } from '../../contracts';
+import { applyEffect, weaponStats } from '../build';
+import { CARDS, ENEMIES, PAIRS, TUNING, WEAPONS } from '../../data';
 import { Rng } from '../rng';
 import type { Run } from '../run';
 import { draft } from './index';
 
-// No Phase 2 card has a card prerequisite yet.
+// Exercise the general prerequisite rule independently of the current catalogue.
 vi.mock('../../data', async original => {
   const data = await original<typeof import('../../data')>();
   const gated = { ...data.CARDS.find(c => c.id === 'power')!, id: 'after-repair', needs: { cards: ['repair'] } };
@@ -25,7 +27,7 @@ function makeRun(seed = 1, weapons = loadout, level = 2, picksOwed = 1) {
     light: 0, lightNeeded: TUNING.energyFirstLevel + level * TUNING.energyPerLevel, level, picksOwed, cards: [], fusions: [],
     weapons: [weapon(weapons[0]!)], draft: null, rerollsLeft: TUNING.rerolls, bansLeft: TUNING.bans,
     focus: { active: false, auto: false, byAuto: false, x: 0, y: 0, light: 10, capacity: 288 },
-    enemies: {} as SimState['enemies'], projectiles: {} as SimState['projectiles'], ground: {} as SimState['ground'],
+    enemies: { count: 0, kind: new Uint16Array(1) } as SimState['enemies'], projectiles: {} as SimState['projectiles'], ground: {} as SimState['ground'],
     skill: { id: 'barrage', cooldown: 0, cooldownMax: 1, active: 0 }, barrier: null, boss: null, cores: 0,
   };
   const run: Run = {
@@ -37,6 +39,8 @@ function makeRun(seed = 1, weapons = loadout, level = 2, picksOwed = 1) {
 
 const offers = (run: Run) => run.state.draft!.offers;
 const builds = (run: Run) => offers(run).filter(id => id.startsWith('build-'));
+const progresses = (run: Run) => offers(run).some(id => /^(build|rank)-/.test(id));
+const byId = new Map(CARDS.map(c => [c.id, c]));
 function exhaust(run: Run, ...except: string[]) {
   for (const c of CARDS) {
     if (!except.includes(c.id)) run.state.cards.push(...Array<string>(c.maxCopies).fill(c.id));
@@ -74,15 +78,20 @@ it('offers distinct live cards, repeats deterministically and reserves builds ac
     for (let i = 0; i < 3; i++) {
       expect(offers(run)).toEqual(offers(twin));
       expect(new Set(offers(run)).size).toBe(TUNING.offers);
-      expect(builds(run).length).toBeGreaterThanOrEqual(1);
+      expect(progresses(run)).toBe(true);
+      expect(offers(run).some(id => !id.startsWith('rank-') && byId.get(id)?.needs?.weapons?.includes('lance-laser'))).toBe(true);
       for (const c of offers(run)) seen.add(c);
       for (const r of [run, twin]) draft.command(r, { kind: 'skip' });
     }
   }
-  expect([...seen].sort()).toEqual([
-    'build-cryo-beam', 'build-siege-rocket', 'rank-lance-laser', 'red-core', 'big-battery', 'sharp-lock',
-    'scavenger', 'laser-split', 'lock-blast', 'armour-break', 'execute', 'repulse', 'repair',
-  ].sort());
+  for (const id of ['build-cryo-beam', 'build-siege-rocket', 'rank-lance-laser', 'laser-split']) expect(seen.has(id)).toBe(true);
+  for (const id of seen) {
+    const { effect, needs } = byId.get(id)!;
+    if (effect.kind === 'build') expect(['cryo-beam', 'siege-rocket']).toContain(effect.weapon);
+    for (const w of needs?.weapons ?? []) expect(w).toBe('lance-laser');
+    for (const colour of needs?.colours ?? []) expect(colour).toBe('red');
+    expect(id).not.toBe('power');
+  }
 });
 
 it('draws in proportion to weight, checks minLevel and stops at the last rank', () => {
@@ -92,12 +101,13 @@ it('draws in proportion to weight, checks minLevel and stops at the last rank', 
     exhaust(r, 'rank-seeker-missiles', 'free-missile', 'power', 'repair', 'execute');
     r.state.weapons[0]!.rank = 4;
     draft.open(r);
-    if (offers(r)[0] === 'power') common++;
+    expect(offers(r)[0]).toBe('free-missile');
+    if (offers(r)[1] === 'power') common++;
     expect(offers(r)).not.toContain('rank-seeker-missiles');
   }
-  // Power's weight is 8 of 21. A uniform draw would give about 250.
-  expect(common).toBeGreaterThan(330);
-  expect(common).toBeLessThan(430);
+  // After the guaranteed weapon card, Power has weight 8 of 19.
+  expect(common).toBeGreaterThan(380);
+  expect(common).toBeLessThan(465);
   const r = makeRun(1, ['seeker-missiles'], 5);
   exhaust(r, 'free-missile', 'last-stand');
   draft.open(r);
@@ -125,7 +135,8 @@ it('guarantees fusions immediately at the fusion rank and until chosen or banned
     expect(offers(r)).toContain('fusion-yellow');
     draft.command(r, { kind: 'skip' });
     draft.command(r, { kind: 'reroll' });
-    expect(offers(r)).toEqual(expect.arrayContaining(['fusion-yellow', 'build-cryo-beam']));
+    expect(offers(r)).toContain('fusion-yellow');
+    expect(progresses(r)).toBe(true);
     const kind = seed % 2 ? 'ban' : 'pick';
     draft.command(r, { kind, card: 'fusion-yellow' });
     expect(offers(r)).not.toContain('fusion-yellow');
@@ -133,10 +144,17 @@ it('guarantees fusions immediately at the fusion rank and until chosen or banned
     expect(r.events.filter(e => e.kind === 'fusion')).toEqual(
       kind === 'pick' ? [{ kind: 'fusion', tick: 1200, colour: 'yellow' }] : []);
   }
-  const r = makeRun(42, loadout, 10);
+  const r = makeRun(42, loadout, 10, 3);
   r.state.weapons = loadout.map(id => weapon(id, 3));
   draft.open(r);
-  expect(offers(r)).toEqual(['fusion-yellow', 'fusion-cyan', 'fusion-magenta']);
+  const seen = new Set<string>();
+  for (let i = 0; i < 3; i++) {
+    expect(offers(r).filter(c => c.startsWith('pair-'))).toHaveLength(1);
+    expect(progresses(r)).toBe(true);
+    for (const id of offers(r)) seen.add(id);
+    draft.command(r, { kind: 'skip' });
+  }
+  for (const id of ['fusion-yellow', 'fusion-cyan', 'fusion-magenta']) expect(seen.has(id)).toBe(true);
 });
 
 it('rerolls without repeats, bans in place for the run and ignores invalid or spent commands', () => {
@@ -161,7 +179,7 @@ it('rerolls without repeats, bans in place for the run and ignores invalid or sp
     const third = offers(r);
     expect(third.slice(1)).toEqual(second.slice(1));
     expect(new Set(third).size).toBe(3);
-    expect(builds(r).length).toBeGreaterThan(0);
+    expect(progresses(r)).toBe(true);
     draft.command(r, { kind: 'ban', card: third[1]! });
     draft.command(r, { kind: 'reroll' });
     expect(offers(r)).toEqual(third);
@@ -204,4 +222,104 @@ it('stacks hooks and adds the new health and charge immediately', () => {
   expect(r.build.hooks.get('repair')).toEqual({ copies: 2, params: { max: 20, perWave: 4 } });
   expect(r.state).toMatchObject({ hp: 90, maxHp: 140, focus: { light: 178, capacity: 456 } });
   expect(r.build.stats['focus-capacity']).toBeCloseTo(1.9);
+});
+
+it('covers all hooks and gives every weapon four personal choices beyond builds and ranks', () => {
+  expect(CARDS.length).toBeGreaterThanOrEqual(85);
+  expect(CARDS.filter(c => c.text.length >= 60)).toEqual([]);
+  const hooks = CARDS.flatMap(c => c.effect.kind === 'behaviour' ? [c.effect.hook] : []);
+  expect(new Set(hooks)).toEqual(new Set(HOOKS));
+  expect(CARDS.filter(c => ['weapon', 'behaviour', 'all'].includes(c.effect.kind)).length).toBeGreaterThanOrEqual(50);
+  for (const w of loadout) {
+    expect(CARDS.filter(c => c.effect.kind === 'weapon' && c.effect.weapon === w && c.needs?.weapons?.includes(w)).length)
+      .toBeGreaterThanOrEqual(4);
+  }
+  expect(PAIRS).toHaveLength(9);
+});
+
+it.each(PAIRS)('$name needs both rank threes and changes both weapons when taken', pair => {
+  const [a, b] = pair.needs!.weapons!;
+  const r = makeRun(5, [a!, b!], 10, 4);
+  r.state.weapons = [weapon(a!, 3), weapon(b!, 2)];
+  draft.open(r);
+  expect(offers(r)).not.toContain(pair.id);
+  r.state.weapons[1]!.rank++;
+  draft.command(r, { kind: 'skip' });
+  expect(offers(r)).toContain(pair.id);
+  draft.command(r, { kind: 'reroll' });
+  expect(offers(r)).toContain(pair.id);
+  const before = [a!, b!].map(w => weaponStats(r.build, w, 3));
+  draft.command(r, { kind: 'pick', card: pair.id });
+  expect(offers(r)).not.toContain(pair.id);
+  for (const [i, w] of [a!, b!].entries()) expect(weaponStats(r.build, w, 3)).not.toEqual(before[i]);
+});
+
+it('spends one core per choice, keeps rarity through replacements and caps extra slots', () => {
+  for (const extra of [0, 1, 2, 3]) {
+    const r = makeRun(20, loadout, 4, 3);
+    r.state.cores = 2;
+    r.build.flats.offers = extra;
+    const check = (cores: number) => {
+      expect(r.state.cores).toBe(cores);
+      expect(offers(r)).toHaveLength(Math.min(5, 3 + extra));
+      expect(progresses(r)).toBe(true);
+      for (const id of offers(r)) expect(byId.get(id)!.rarity).not.toBe('common');
+    };
+    draft.open(r);
+    check(1);
+    draft.command(r, { kind: 'reroll' });
+    check(1);
+    draft.command(r, { kind: 'ban', card: offers(r)[0]! });
+    check(1);
+    draft.command(r, { kind: 'skip' });
+    check(0);
+    exhaust(r, 'power');
+    draft.command(r, { kind: 'skip' });
+    expect(offers(r)).toEqual(['power']);
+  }
+});
+
+it('favours a rank completing an unclaimed fusion by 2.5 to 1', () => {
+  let ready = 0;
+  for (let seed = 1; seed <= 1000; seed++) {
+    const r = makeRun(seed, ['lance-laser', 'seeker-missiles']);
+    r.state.weapons.push(weapon('seeker-missiles', TUNING.fusion.rank));
+    draft.open(r);
+    if (offers(r)[0] === 'rank-lance-laser') ready++;
+  }
+  // Both rank cards otherwise have the same weight.
+  expect(ready).toBeGreaterThan(670);
+  expect(ready).toBeLessThan(760);
+});
+
+it('checks actual freeze sources, permanent effects and the last useful wave for Energy', () => {
+  const r = makeRun(10, ['cryo-beam'], 10, 3);
+  exhaust(r, 'ice-shards', 'thermal-debt', 'ice-coffin', 'spare-heart', 'salvage', 'scavenger');
+  applyEffect(r.build, { kind: 'behaviour', hook: 'spare-heart', params: { hp: 20 } });
+  r.state.wave = TUNING.waves - 1;
+  draft.open(r);
+  expect(offers(r)).toEqual(['ice-coffin']);
+  draft.command(r, { kind: 'pick', card: 'ice-coffin' });
+  expect(offers(r).slice().sort()).toEqual(['ice-shards', 'thermal-debt']);
+});
+
+it('offers armour removal only while there is armour left to strip', () => {
+  const r = makeRun(22, ['lance-laser'], 10, 2);
+  exhaust(r, 'armour-break', 'power');
+  r.state.wave = TUNING.waves - 1;
+  draft.open(r);
+  expect(offers(r)).toEqual(['power']);
+  r.state.enemies.count = 1;
+  r.state.enemies.kind[0] = ENEMIES.findIndex(e => e.id === 'hulk');
+  draft.command(r, { kind: 'skip' });
+  expect(offers(r)).toContain('armour-break');
+});
+
+it('keeps permanent reroll and ban adjustments above the lower bound', () => {
+  const { state } = makeRun();
+  const { flats } = draft.createBuild({ ...state.config, effects: [
+    { kind: 'flat', flat: 'rerolls', amount: -5 }, { kind: 'flat', flat: 'bans', amount: -5 },
+  ] });
+  expect(TUNING.rerolls + flats.rerolls).toBe(0);
+  expect(TUNING.bans + flats.bans).toBe(0);
 });
