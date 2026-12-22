@@ -12,6 +12,10 @@ export default tseslint.config(
     languageOptions: { globals: { process: 'readonly', console: 'readonly', URL: 'readonly', Image: 'readonly', document: 'readonly' } },
   },
   {
+    files: ['tools/sw.template.js'],
+    languageOptions: { globals: { self: 'readonly', caches: 'readonly', fetch: 'readonly', Request: 'readonly', __BASE__: 'readonly', __FILES__: 'readonly', __VERSION__: 'readonly' } },
+  },
+  {
     // The key rule of the project: the simulation is pure, seeded and identical in every JS engine.
     // tests/unit/purity.test.ts proves each of these fires.
     files: ['src/sim/**/*.ts', 'src/data/**/*.ts', 'src/contracts/**/*.ts'],
