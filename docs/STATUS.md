@@ -1,6 +1,6 @@
 # Status
 
-**Phase 1 is built and waiting for the human's approval.** Do not start Phase 2 before it.
+**Phase 1 is approved. Phase 2 is in progress.**
 
 ## Works
 - `npm run check` (types, lint, unit tests, build, side by side) and `npm run shots` (Chromium at 540x960, WebKit at iPhone size)
@@ -13,11 +13,11 @@
 - `npm run bots` (Phase 2)
 
 ## Waiting for the human
-1. Pick a robot: A (castle-like head, drawn by Claude) or B (railgun soldier, drawn by Codex)
-2. Say yes to the design changes in `docs/GDD.md`
-3. Report the frame rate and game steps from the phone at x1 and x4
+- Frame rate and game steps from the phone at x1 and x4
 
 ## Decided
+- **The human picked Robot B** (drawn by Codex) as Rook, 2026-12-23. Robot A is in git history
+- Phase 2 uses 4 weapons instead of 3: Seeker Missiles, Lance Laser, Siege Rocket, Cryo Beam. Missiles are the heart of the theme, and this covers all three colours, so every fusion can be tested
 - **Theme change by the human, 2026-12-23:** robots and missile defense, close to Galaxy Defense in style, with everything upgradeable. The lighthouse and its Keepers are gone (the two Wicks are in git history). Names, art and screens stay our own
 - Design changes and settled disagreements: `docs/GDD.md`. Reviews: `docs/reports/`
 - TypeScript is 6.0.3, because typescript-eslint does not support 7 yet

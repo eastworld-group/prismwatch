@@ -1,0 +1,37 @@
+import type { CommandBody, HookId, SimEvent, SimState, StatId } from '../contracts';
+import type { Rng } from './rng';
+
+/** Totals of every card and permanent upgrade. The draft writes it, combat reads it. */
+export interface Build {
+  /** Multipliers. 1 means unchanged. */
+  readonly stats: Record<StatId, number>;
+  /** How many copies of each behaviour are active. */
+  readonly hooks: Map<HookId, { copies: number; params: Readonly<Record<string, number>> }>;
+}
+
+/** Shared by the two halves of the sim: src/sim/core with src/sim/combat, and src/sim/draft. */
+export interface Run {
+  readonly state: SimState;
+  readonly build: Build;
+  /** Two generators, so aiming or killing in a different order never changes which cards are offered. */
+  readonly combatRng: Rng;
+  readonly draftRng: Rng;
+  emit(event: SimEvent): void;
+}
+
+/** Implemented in src/sim/draft, called by src/sim/core. */
+export interface Draft {
+  /** The build a run starts with: robot passive and permanent modifiers. */
+  createBuild(config: SimState['config']): Build;
+  /** Pays energy for a kill. May raise level and picksOwed. Never opens a draft. */
+  gainEnergy(run: Run, points: number): void;
+  /** Called when a wave ends with picksOwed above 0. Sets phase 'draft' and the offers, and emits 'draft-open'. */
+  open(run: Run): void;
+  /**
+   * Applies pick, ban, reroll or skip. Anything invalid is ignored. After a pick or skip it opens the next
+   * owed draft, or clears `draft`, sets phase 'combat' and emits 'draft-close'.
+   */
+  command(run: Run, command: CommandBody): void;
+  /** Anything the draft remembers outside SimState (banned cards, pity), folded into the state hash. */
+  hash(run: Run, h: number): number;
+}

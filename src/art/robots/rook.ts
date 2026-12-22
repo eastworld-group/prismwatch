@@ -140,7 +140,7 @@ const cannon = `<g transform="${tilt}">
 </g>`;
 
 const art: CharacterArt = {
-  id: 'rook-codex',
+  id: 'rook',
   name: 'Rook',
   author: 'codex',
   idea: 'A squat fortress braces on flared boots, its low brow between a staggered rocket rack and a forked siege cannon.',
@@ -154,11 +154,11 @@ const art: CharacterArt = {
     { name: 'prop', pivot: { x: 164, y: 137 }, z: 5, svg: cannon },
     {
       name: 'glow', pivot: { x: 164, y: 137 }, z: 6, blend: 'add',
-      svg: `<defs><radialGradient id="rook-codex-flare">
+      svg: `<defs><radialGradient id="rook-flare">
         <stop stop-color="#5ab8ff" stop-opacity=".8"/>
         <stop offset="1" stop-color="#000000" stop-opacity="0"/>
       </radialGradient></defs>
-      <ellipse transform="${tilt}" cx="164" cy="31" rx="19" ry="21" fill="url(#rook-codex-flare)"/>`,
+      <ellipse transform="${tilt}" cx="164" cy="31" rx="19" ry="21" fill="url(#rook-flare)"/>`,
     },
   ],
 };

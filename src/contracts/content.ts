@@ -28,12 +28,20 @@ export interface EnemyDef {
   readonly question: string;
 }
 
+/** Multipliers start at 1 and add up: two +15% cards make 1.3. */
+export const STATS = ['damage', 'damage-red', 'damage-green', 'damage-blue', 'fire-rate', 'focus-bonus', 'focus-capacity', 'energy', 'splash-radius'] as const;
+export type StatId = (typeof STATS)[number];
+
+/** Behaviour cards. Each name is a rule in src/sim/combat, and its numbers come from the card. */
+export const HOOKS = ['extra-missiles', 'cluster-warheads', 'laser-split', 'tenth-shot', 'repulse', 'shatter', 'lock-blast', 'execute', 'last-stand', 'free-missile', 'armour-break', 'repair'] as const;
+export type HookId = (typeof HOOKS)[number];
+
 export type CardEffect =
   | { readonly kind: 'build'; readonly weapon: WeaponId }
   | { readonly kind: 'rank'; readonly weapon: WeaponId }
   | { readonly kind: 'fusion'; readonly colour: FusionColour }
-  | { readonly kind: 'stat'; readonly stat: string; readonly amount: number }
-  | { readonly kind: 'behaviour'; readonly hook: string; readonly params: Readonly<Record<string, number>> };
+  | { readonly kind: 'stat'; readonly stat: StatId; readonly amount: number }
+  | { readonly kind: 'behaviour'; readonly hook: HookId; readonly params: Readonly<Record<string, number>> };
 
 export interface CardDef {
   readonly id: CardId;
@@ -44,7 +52,7 @@ export interface CardDef {
   readonly maxCopies: number;
   readonly effect: CardEffect;
   /** All must hold before the card can be offered, so no offer is dead. */
-  readonly needs?: { readonly weapons?: readonly WeaponId[]; readonly colours?: readonly Colour[]; readonly minLevel?: number };
+  readonly needs?: { readonly weapons?: readonly WeaponId[]; readonly colours?: readonly Colour[]; readonly cards?: readonly CardId[]; readonly minLevel?: number };
 }
 
 export interface RobotDef {
@@ -65,5 +73,5 @@ export interface RelicDef {
 export interface StageDef {
   readonly id: StageId;
   readonly name: string;
-  readonly waves: readonly { readonly enemies: Readonly<Partial<Record<EnemyId, number>>>; readonly elite?: EnemyId; readonly boss?: string }[];
+  readonly waves: readonly { readonly enemies: Readonly<Partial<Record<EnemyId, number>>>; readonly elite?: { readonly enemy: EnemyId; readonly points: number }; readonly boss?: string }[];
 }

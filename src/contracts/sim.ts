@@ -1,6 +1,6 @@
 import type { Command } from './commands';
 import type { SimEvent } from './events';
-import type { CardId, EntityId, RobotId, RelicId, StageId, Tick, WeaponId } from './ids';
+import type { CardId, EntityId, FusionColour, RobotId, RelicId, StageId, Tick, WeaponId } from './ids';
 
 export interface RunConfig {
   readonly seed: number;
@@ -12,6 +12,9 @@ export interface RunConfig {
   readonly modifiers: Readonly<Record<string, number>>;
   readonly ascension: number;
 }
+
+export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket'] as const;
+export type ProjectileKind = (typeof PROJECTILE_KINDS)[number];
 
 /** Pooled entities as parallel arrays. Slots 0..count-1 are alive. A dead slot is filled by the last one. */
 export interface Pool {
@@ -38,7 +41,11 @@ export interface EnemyPool extends Pool {
   readonly elite: Uint8Array;
 }
 
+/** `kind` is an index into PROJECTILE_KINDS. */
 export interface ProjectilePool extends Pool {
+  readonly vx: Float64Array;
+  readonly vy: Float64Array;
+  /** Enemy id it hunts, 0 for none. */
   readonly target: Uint32Array;
   readonly damage: Float64Array;
 }
@@ -46,24 +53,30 @@ export interface ProjectilePool extends Pool {
 export interface WeaponState {
   readonly weapon: WeaponId;
   rank: number;
+  /** Ticks until the next shot. Beams do not use it. */
   cooldown: number;
-  target: EntityId;
+  /** Enemies this weapon is hitting now. Beam weapons draw one line to each. */
+  targets: EntityId[];
+  /** Lance Laser: how far the damage has ramped up, 0 to 1. */
+  ramp: number;
 }
 
 export interface FocusState {
   active: boolean;
+  /** The Auto-Lock toggle. Manual always wins while a finger is down. */
   auto: boolean;
+  /** True while the beam that is on now was started by Auto-Lock. */
+  byAuto: boolean;
   x: number;
   y: number;
-  /** Ticks of light left in the meter. It drains while active and refills while not. */
+  /** Ticks of charge left in the meter. It drains while active and refills while not. */
   light: number;
+  capacity: number;
 }
 
 export interface DraftState {
   readonly level: number;
   offers: readonly CardId[];
-  rerollsLeft: number;
-  bansLeft: number;
 }
 
 export type Phase = 'combat' | 'draft' | 'won' | 'lost';
@@ -80,6 +93,13 @@ export interface SimState {
   level: number;
   /** Levels gained this wave. They become drafts when the wave ends. */
   picksOwed: number;
+  rerollsLeft: number;
+  bansLeft: number;
+  /** Colour mixes in effect. */
+  fusions: FusionColour[];
+  kills: number;
+  /** Ticks into the current wave. */
+  waveTick: number;
   focus: FocusState;
   weapons: WeaponState[];
   cards: CardId[];
@@ -94,6 +114,7 @@ export interface RunResult {
   readonly wavesCleared: number;
   readonly ticks: Tick;
   readonly level: number;
+  readonly kills: number;
   readonly damageByWeapon: Readonly<Partial<Record<WeaponId, number>>>;
 }
 
