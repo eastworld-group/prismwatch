@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prismwatch · Sound lab</title>
+<style>
+  body { margin: auto; max-width: 52rem; padding: 1rem; background: #07161c; color: #cdf4f5; font: 1rem system-ui }
+  header { position: sticky; top: 0; background: #07161c; padding: .5rem 0; border-bottom: 1px solid #376673 }
+  h1 { margin: 0; font-size: 1.4rem }
+  output { float: right; color: #96ffd2; font-variant-numeric: tabular-nums }
+  button { background: #10333d; color: inherit; border: 1px solid #376673; border-radius: 6px; min-height: 44px; padding: .5rem; margin: 3px; font: inherit; cursor: pointer }
+  button:active, [aria-pressed=true] { background: #96ffd2; color: #07161c }
+  label { display: inline-flex; gap: 6px; align-items: center; margin: 7px; accent-color: #96ffd2 }
+  main { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)) }
+</style>
+<header>
+  <output>0 / 28 voices</output><h1>Prismwatch · Sound lab</h1>
+  <nav></nav>
+  <label>Effects <input type="range" min="0" max="100" value="80"></label>
+  <label>Music <input type="range" min="0" max="100" value="60"></label>
+</header>
+<main></main>
+<script type="module">
+  import { player } from './src/audio/index.ts';
+  import { effects } from './src/audio/synth.ts';
+  import { mixer } from './src/audio/mixer.ts';
+  const audio = player(), nav = document.querySelector('nav');
+  const [sound, music] = document.querySelectorAll('input');
+  sound.oninput = music.oninput = () => audio.setVolumes(sound.value/100, music.value/100);
+  function button(parent, name, action) {
+    const b = document.createElement('button');
+    b.textContent = name.replaceAll('-', ' ');
+    b.onclick = () => { audio.unlock(); action(b); };
+    parent.append(b);
+    return b;
+  }
+  for (const k of effects) button(document.querySelector('main'), k, () => audio.preview(k));
+  for (const scene of ['menu','battle','boss']) button(nav, scene, b => {
+    for (const el of nav.children) if (el !== stress) el.setAttribute('aria-pressed', el === b);
+    audio.setScene(scene);
+  });
+  nav.firstChild.setAttribute('aria-pressed', true);
+  let running = false;
+  const stress = button(nav, '×4 stress', b => b.setAttribute('aria-pressed', running = !running));
+  const state = {config:{seed:42}, weapons:[{weapon:'lance-laser', targets:[1]}],
+    phase:'combat', cards:[], wave:14, hp:20, maxHp:100, focus:{active:true}};
+  const events = Array.from({length:480}, (_,i) => [
+    {kind:'hit'}, {kind:'death'}, {kind:'fire',weapon:'seeker-missiles'},
+    {kind:'splash',radius:40}, {kind:'splash',radius:75}, {kind:'splash',radius:115},
+    {kind:'arc'}, {kind:'fire',weapon:'siege-rocket'}
+  ][i%8]);
+  const output = document.querySelector('output');
+  let wasRunning = false;
+  function draw(ms) {
+    state.weapons[0].ramp = ms%2000/2000;
+    if (running || wasRunning) audio.frame({state, paused:!running, events:running ? events : [], speed:4});
+    wasRunning = running;
+    output.value = audio.voices + ' / 28 voices';
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  window.renderCheck = async () => {
+    const result = [];
+    for (const name of [...effects, 'menu', 'battle', 'boss']) {
+      const scene = !effects.includes(name);
+      const seconds = scene ? 60 : 3;
+      const ctx = new OfflineAudioContext(1, 48000*seconds, 48000);
+      const mix = mixer(ctx);
+      if (scene) {
+        const advance = () => {
+          mix.frame({state:{...state, wave:1+Math.floor(ctx.currentTime/4), hp:100}, paused:true, events:[]});
+          mix.schedule(name);
+        };
+        advance();
+        // Advance the same lookahead scheduler without relying on wall time.
+        for (let i = 1; i < 120; i++) ctx.suspend(i/2).then(() => {
+          advance();
+          return ctx.resume();
+        });
+      } else mix.play(name);
+      const data = (await ctx.startRendering()).getChannelData(0);
+      let peak = 0, energy = 0;
+      for (const x of data) {
+        peak = Math.max(peak, Math.abs(x));
+        energy += x*x;
+      }
+      const rms = Math.sqrt(energy/data.length);
+      result.push({name, seconds, peak, rms, pass:peak < .98 && rms > .0001});
+    }
+    return result;
+  };
+</script>
+</html>
