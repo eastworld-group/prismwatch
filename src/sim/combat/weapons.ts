@@ -1,5 +1,5 @@
 import { FIELD_H, FIELD_W, TICKS_PER_SECOND, type WeaponDef, type WeaponState } from '../../contracts';
-import { TUNING } from '../../data';
+import { COMBAT, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { isJammed } from '../foes/boss';
 import { directHit, trace } from './fusions';
@@ -13,10 +13,11 @@ import { definitions, seekers, target } from './targeting';
 const { gun } = TUNING;
 export { absorb, onBaseHit, onWaveStart, tickSkill, useSkill } from './skills';
 
-function strike(run: Battle, slot: number, i: number, amount: number, stats: Stats) {
+function strike(run: Battle, slot: number, i: number, amount: number, stats: Stats, bursts = true) {
   const e = run.state.enemies;
+  const x = e.x[i]!, y = e.y[i]!;
   directHit(run, slot, i, amount, stats);
-  aftermath(run, slot, e.x[i]!, e.y[i]!, i, amount, stats);
+  if (bursts) aftermath(run, slot, x, y, i, amount, stats);
 }
 
 function instant(run: Battle, slot: number, i: number, stats: Stats, def: WeaponDef) {
@@ -41,7 +42,7 @@ function instant(run: Battle, slot: number, i: number, stats: Stats, def: Weapon
   for (let j = 0; j < count; j++) rail[j] = line[j]!;
   for (let j = 0; j < count; j++) {
     const victim = rail[j]!;
-    if (e.hp[victim]! > 0) strike(run, slot, victim, amount, stats);
+    if (e.hp[victim]! > 0) strike(run, slot, victim, amount, stats, j < COMBAT.burstsPerShot);
   }
 }
 
@@ -77,7 +78,7 @@ function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats
 function beamTarget(run: Battle, slot: number, i: number, stats: Stats, fire: boolean, amount: number) {
   run.selected[i] = 1;
   run.state.weapons[slot]!.targets.push(run.state.enemies.id[i]!);
-  if (fire) strike(run, slot, i, amount, stats);
+  if (fire) strike(run, slot, i, amount, stats, run.state.weapons[slot]!.targets.length <= COMBAT.burstsPerShot);
   else {
     chill(run, slot, i, stats);
     if (stats.burnDps) setAlight(run, slot, i, stats);

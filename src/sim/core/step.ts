@@ -104,15 +104,18 @@ export function step(run: Battle) {
   burn(run);
   const hadBoss = !!s.boss;
   resolveDeaths(run);
-  const cleared = hadBoss && !s.boss;
-  if (!cleared) {
+  if (!hadBoss || s.boss) {
     advanceEnemies(run);
     flyBolts(run, hitBase);
+    // A bolt can break the barrier, and its burst can kill. Settle that before anything moves in the pool.
+    resolveDeaths(run);
     moveFoes(run);
     baseHits(run);
     if (s.hp) tickBoss(run, hitBase);
   }
-  restoreBolts(run);
+  // Before the bolts return, because a skill can still launch missiles and bolts must stay last in the pool.
   finishFocus(run);
-  finishTick(run, bossWave, cleared);
+  restoreBolts(run);
+  // Read last: a burst or a skill can kill the boss after the main round of deaths.
+  finishTick(run, bossWave, hadBoss && !s.boss);
 }

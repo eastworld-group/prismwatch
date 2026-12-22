@@ -1,6 +1,6 @@
-# Prismwatch: game design, locked in Phase 1
+# Prismwatch: game design
 
-*Working title. The theme changed on the human's request at the end of Phase 1: robots and missile defense, no lighthouse.*
+*Theme changed on the human's request at the end of Phase 1: robots and missile defense, no lighthouse. The amount of content and progression grew on their request in Phase 2.*
 
 The sky is full of hostile machines and the last city has one defender left. **You are the robot.** Bolt on lasers, missiles and stranger things, mix their power colours, and upgrade everything.
 
@@ -10,13 +10,15 @@ The sky is full of hostile machines and the last city has one defender left. **Y
 
 ## The run
 
-1. Pick a robot and 5 weapons in at least 2 colours. The screen shows which fusions that loadout can reach.
-2. 15 waves of 20 seconds. Weapons fire on their own.
+1. Pick a robot and 5 weapons in at least 2 colours. A weapon only appears in a run once its card is taken.
+2. 14 waves of 20 seconds, then a boss. Weapons fire on their own.
 3. **Target Lock** (called Focus in the code): hold anywhere to sweep the targeting beam. Enemies in it take 60% more damage, and every missile and laser goes for them first. The beam holds 4 seconds of charge and refills in 8. Letting go early keeps what is left.
-4. Kills give Energy (called light in the code). Levels gained during a wave are paid out as card picks **when the wave ends**.
-5. Win or lose, you earn Scrap for permanent upgrades.
+4. **The robot's skill**: one button, about every 35 seconds.
+5. Kills give Energy (called light in the code). Levels gained during a wave are paid out as card picks **when the wave ends**. Elites drop a Core, which makes the next pick rare or better.
+6. **The boss** shows marks before every attack. Sweep Target Lock over all of them in time and the attack is cancelled, the boss is stunned and takes 50% more damage. At half health it gains a new attack and mirrors its side.
+7. Win or lose, you earn Scrap for permanent upgrades. Nothing is ever lost.
 
-Combat takes 5 minutes at x1. With card picks a run is about 6.
+A run takes about 6 minutes at x1. While you hold Target Lock, or a boss warns, the clock drops to x1.
 
 ## Robots (6)
 
@@ -45,19 +47,29 @@ Combat takes 5 minutes at x1. With card picks a run is about 6.
 
 Mixes: red + green = yellow, kills explode. Green + blue = cyan, hits pierce and slow. Red + blue = magenta, hits chain.
 
-## Enemies (8, plus 3 bosses)
+## Enemies (8) and bosses (6)
 
-Scout (baseline), Swarmer (fast pack), Hulk (armour), Warden (shield), Splitter (splits in two), Mender (heals), Weaver (zigzags), Bomber (stops and shoots). Each asks the question its counterpart in the plan asks.
+Scout (baseline), Swarmer (fast pack), Hulk (armour), Warden (shield), Splitter (splits in two), Mender (heals), Weaver (zigzags), Bomber (stops and shoots).
+
+Rivetmaw (pistons and jaws), Spindle Nest (hatches swarms), Kilnback (welds itself armour), Splitjaw (two heads sharing power), Hail Cabinet (ices over your weapons), Siege Parliament (three mouths, one final verdict).
+
+**No fight lasts forever.** After 40 seconds a boss stops healing. After 60 it starts hurting the base, a little more each time.
 
 ## Upgrade everything
 
-| Layer | What it upgrades |
-|---|---|
-| Robot | 10 levels each, 3 skill upgrades. The robot **looks different** at levels 4, 7 and 10: heavier armour, bigger launchers |
-| Every weapon | 20 levels, with a new trait at 5, 10, 15 and 20. Missiles gain extra warheads, lasers split or bounce |
-| Base | 40-node tree: armour, repair, starting Energy, rerolls, a 4th card choice |
-| Modules | 24 to find, 3 equipped (the plan's relics) |
-| In a run | 80 or more cards, 3 colour fusions, 9 special pairs |
+| Layer | What it upgrades | Opens |
+|---|---|---|
+| In a run | 105 cards, 3 colour fusions, 9 weapon pairs | At once |
+| Robots | 6, each with 10 levels and 3 skill upgrades. They **look different** at levels 4, 7 and 10 | Rook first, then after stages 2, 3, 4, 6 and 10 |
+| Weapons | 9, each with 20 levels and a choice of trait at 5, 10, 15 and 20 | 4 at the start, then one after each of stages 1 to 5 |
+| Orders | Three small goals that pay Scrap. A new one arrives when one is done | Run 2 |
+| Base | 40 upgrades in 5 branches | Stage 2 |
+| Modules | 24 to find, up to 3 equipped, most with a drawback | Run 5 |
+| Mastery | Bronze, silver and gold for every robot and weapon | Run 9 |
+| Endless | No last wave. Keeps your best | Stage 3 |
+| Ascension | 10 harder versions of the whole campaign, each with one new rule | Stage 10 |
+
+**What keeps it fair.** Everything is earned by playing. There is nothing to buy, no timer, no energy limit, no daily chore and no penalty for stopping. Weapon, robot and base upgrades refund in full, so trying things is free. After a loss on the newest stage, damage there rises 10% per loss until it is won.
 
 ## Changes from the plan, and why
 
@@ -79,22 +91,20 @@ Scout (baseline), Swarmer (fast pack), Hulk (armour), Warden (shield), Splitter 
 ## Disagreements, settled
 
 - **Cut the content?** Codex wanted 2 robots, 6 weapons, 30 cards and no relics, because bots cannot test 1.5 million combinations. The plan says to go big, and that is the human's call. **Decision:** keep the full amount, but build it in order and stop at any gate where the game is not fun. Bots test pairs of things, not every combination.
-- **Fusion at rank 2 or 3?** Codex wanted rank 2. **Decision:** rank 3, since two weapons reach it in 5 picks. Phase 2 bots report when the first fusion arrives. If it is usually after wave 8, move it to rank 2.
+- **Fusion at rank 2 or 3?** Codex wanted rank 2 and the lead chose rank 3. Bots then showed the first fusion arriving too late. **Decision:** rank 2. Codex was right.
 - **Whole-number maths in the sim?** Codex wanted fixed-point integers so phone and computer always agree. **Decision:** normal numbers using only + - * / and square root, which agree everywhere in practice. Functions that may differ, such as `sin` and `pow`, are blocked by a lint rule. A state hash compared across Chromium, WebKit and Node checks this in Phase 2. If it fails, switch to integers.
 
-## Starting numbers
+## Balance
 
-For the Phase 2 bots to correct. They are not measured.
+All numbers are in `src/data/`. Bots set them, people have not tested them yet.
 
-| Value | Start |
+| Value | Now |
 |---|---|
 | Wave budget | 10 + 4 x wave, in points |
-| Enemy HP | 7 per point x 1.10^(wave - 1) x 1.18^(stage - 1), from a table |
-| Elite and boss waves | total HP x 1.35 |
-| Energy | 1 per point killed. Next level costs 5 + 3 x level |
-| Picks before the boss | up to 17, over 14 wave breaks |
-| Weapon damage | 14 per second at rank 1 |
-| Focus | +60% in the beam, 240 ticks of charge, refills 1 tick every 2. Auto-Focus gives 70% of the bonus |
+| Enemy health | 10.5 per point, x1.13 per wave, times the stage's own number (`TUNING.stageHp`) |
+| Fusions | Both weapons at rank 2. The earlier rank 3 came too late in the run |
+| New player, stage 1 | Random cards win about 2 in 10. Sensible cards win about 8 in 10 |
+| Whole campaign | 22 to 30 runs, 26 in the middle, for 40 simulated players. See `docs/reports/career-latest.md` |
 
 ## Rules that do not bend
 
@@ -102,5 +112,5 @@ For the Phase 2 bots to correct. They are not measured.
 - At most 8 ticks run per frame. Past that the game slows down. It never freezes.
 - No card is offered that does nothing for the current build.
 - Colour is always paired with a shape: red triangle, green square, blue circle.
-- No ads, purchases, timers or loot boxes.
+- No ads, purchases, timers, daily chores or loot boxes.
 - Nothing copied from another game.

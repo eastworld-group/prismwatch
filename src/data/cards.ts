@@ -54,7 +54,7 @@ export const CARDS: readonly CardDef[] = [
   { id: 'lock-blast', name: 'Marked for scrap', text: 'Direct kills on locked enemies cause an explosion', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'lock-blast', params: { radius: 70, share: 0.5 } } },
   { id: 'armour-break', name: 'Armour breaker', text: 'Target Lock strips all armour', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'armour-break', params: {} } },
   { id: 'execute', name: 'Finisher', text: 'Hits finish non-bosses below 15% health', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'execute', params: { share: 0.15 } } },
-  { id: 'repulse', name: 'Repulsor', text: 'Push enemies back on contact damage, once per 8 s', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'repulse', params: { distance: 150, cooldown: 480 } } },
+  { id: 'repulse', name: 'Repulsor', text: 'A hit on the base throws enemies back, every 8 s', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'repulse', params: { distance: 150, cooldown: 480 } } },
   { id: 'repair', name: 'Repair crew', text: '+20 base health, and repairs 4 after every wave', rarity: 'common', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'repair', params: { max: 20, perWave: 4 } } },
   { id: 'last-stand', name: 'Last stand', text: 'Below 30% base health, all damage doubles', rarity: 'legendary', weight: 2, maxCopies: 1, effect: { kind: 'behaviour', hook: 'last-stand', params: { below: 0.3, multiplier: 2 } }, needs: { minLevel: 5 } },
   { id: 'giant-hunter', name: 'Giant hunter', text: '+35% damage to bosses', rarity: 'rare', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'boss-damage', amount: 0.35 } },
@@ -74,7 +74,7 @@ export const CARDS: readonly CardDef[] = [
   hook('thermal-debt', 'Thermal debt', 'Thawing deals 40 damage', 'rare', { damage: 40 }, { weapons: cryo }),
   hook('deep-crater', 'Deep crater', 'Blasts repeat at 60% power after 0.75 s', 'epic', { share: 0.6 }, { weapons: rocket }),
   hook('hot-swap', 'Hot swap', 'Laser kills keep the beam hot for 2 s', 'rare', { ticks: 120 }, { weapons: laser }),
-  hook('hunter', 'Hunter tax', 'Every 12th kill sends a drone if the kill was direct', 'rare', { every: 12, damage: 20 }, { weapons: seeker }),
+  hook('hunter', 'Hunter tax', 'Every 12th kill launches a hunter drone', 'rare', { every: 12, damage: 20 }, { weapons: seeker }),
   hook('opening-salvo', 'Opening salvo', 'Start each wave with 10 missiles', 'epic', { missiles: 10, damage: 10 }),
 
   mod('seeker-missiles', 'backfill', 'Backfill', 'Every 4th Seeker deals triple damage', { every: 4, everyMul: 3 }),

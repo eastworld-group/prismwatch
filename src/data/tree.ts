@@ -36,7 +36,7 @@ export const TREE: readonly NodeDef[] = [
     ['Salvage line', 'Every 25 kills give 6 Energy', hook('salvage', { every: 25, energy: 6 })],
     ['Better magnets', '+5% Energy from kills', stat('energy', 0.05)],
     ['Deep reserves', 'Start with 6 more Energy', flat('start-energy', 6)],
-    ['Skill reactor', 'Robot skill ready 15% sooner', stat('skill-rate', 0.15)],
+    ['Skill reactor', 'Robot skill recharges 15% faster', stat('skill-rate', 0.15)],
     ['Overflow', '+10% Energy from kills', stat('energy', 0.1)],
   ]),
   ...branch('power', [

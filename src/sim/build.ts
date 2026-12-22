@@ -1,4 +1,4 @@
-import { FLATS, STATS, type CardEffect, type FlatId, type RobotDef, type RunConfig, type StatId, type WeaponId } from '../contracts';
+import { FLATS, STATS, type CardEffect, type FlatId, type HookId, type RobotDef, type RunConfig, type StatId, type WeaponId } from '../contracts';
 import { ROBOTS, WEAPONS } from '../data';
 import type { Build } from './run';
 
@@ -7,12 +7,16 @@ const weaponDefs = new Map(WEAPONS.map((w) => [w.id, w]));
 /**
  * The same behaviour can come from a card, a module and the base with different numbers. Combat multiplies by `copies`,
  * so the stored numbers are the average. Whole numbers stay whole, because some of them count kills or ticks.
+ * A few cannot be multiplied: two finishing thresholds are not one bigger threshold. Those keep the best of each number.
  */
-function merge(old: { copies: number; params: Readonly<Record<string, number>> } | undefined, params: Readonly<Record<string, number>>) {
+const BEST: ReadonlySet<HookId> = new Set<HookId>(['execute', 'last-stand', 'repulse']);
+function merge(hook: HookId, old: { copies: number; params: Readonly<Record<string, number>> } | undefined, params: Readonly<Record<string, number>>) {
   if (!old) return { copies: 1, params };
   const next: Record<string, number> = {};
   for (const [k, v] of Object.entries(params)) {
-    const before = old.params[k] ?? v, mean = (before * old.copies + v) / (old.copies + 1);
+    const before = old.params[k] ?? v;
+    if (BEST.has(hook)) { next[k] = k === 'cooldown' ? Math.min(before, v) : Math.max(before, v); continue; }
+    const mean = (before * old.copies + v) / (old.copies + 1);
     next[k] = Number.isInteger(before) && Number.isInteger(v) ? Math.round(mean) : mean;
   }
   return { copies: old.copies + 1, params: next };
@@ -23,7 +27,7 @@ export function applyEffect(build: Build, effect: CardEffect): void {
   switch (effect.kind) {
     case 'stat': build.stats[effect.stat] += effect.amount; break;
     case 'flat': build.flats[effect.flat] += effect.amount; break;
-    case 'behaviour': build.hooks.set(effect.hook, merge(build.hooks.get(effect.hook), effect.params)); break;
+    case 'behaviour': build.hooks.set(effect.hook, merge(effect.hook, build.hooks.get(effect.hook), effect.params)); break;
     case 'weapon': {
       let mods = build.weapons.get(effect.weapon);
       if (!mods) build.weapons.set(effect.weapon, (mods = { add: {}, mul: {} }));

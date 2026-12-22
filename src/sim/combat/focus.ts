@@ -20,7 +20,9 @@ export function releaseFinger(run: Battle, manual = false) {
   const { state: s, combat: { progress }, build: { hooks } } = run;
   if (manual && run.fingerDown && s.focus.active && !s.focus.byAuto) {
     const echo = hooks.get('lock-echo');
-    if (echo) progress.lockUntil = s.tick + echo.params.ticks! * echo.copies;
+    // Never longer than the hold before it, or quick taps would keep it lit forever.
+    if (echo) progress.lockUntil = s.tick + Math.min(progress.held, echo.params.ticks! * echo.copies);
+    progress.held = 0;
     const reserve = hooks.get('reserve-rack');
     if (reserve && s.tick >= progress.reserveReady) {
       progress.reserveReady = s.tick + reserve.params.cooldown!;
@@ -39,7 +41,7 @@ export function focusCommand(run: Battle, c: Command) {
       useSkill(run);
       break;
     case 'focus-start':
-      run.combat.progress.lockUntil = 0;
+      run.combat.progress.lockUntil = run.combat.progress.held = 0;
       run.fingerDown = true;
       f.byAuto = false;
       f.x = c.x;
@@ -89,23 +91,21 @@ export function updateFocus(run: Battle) {
     f.active = true;
     run.emit({ tick, kind: 'focus', state: 'start' });
   }
-  if (!f.active || echo) {
+  if (!f.active) {
     if (f.light < f.capacity) {
       f.light = Math.min(f.capacity, f.light + focus.refillPerTick);
       if (f.light === f.capacity) run.emit({ tick, kind: 'focus', state: 'ready' });
     }
-    if (!f.active) {
-      e.lit.fill(0, 0, e.count);
-      const valve = run.build.hooks.get('pressure-valve');
-      if (f.light < f.capacity) progress.fullTicks = 0;
-      if (valve && f.light === f.capacity && ++progress.fullTicks >= valve.params.every!) {
-        progress.fullTicks = 0;
-        for (let i = 0; i < e.count; i++) {
-          if (e.y[i]! >= 0) damage(run, 0, i, valve.params.damage! * valve.copies, true);
-        }
+    e.lit.fill(0, 0, e.count);
+    const valve = run.build.hooks.get('pressure-valve');
+    if (f.light < f.capacity) progress.fullTicks = 0;
+    if (valve && f.light === f.capacity && ++progress.fullTicks >= valve.params.every!) {
+      progress.fullTicks = 0;
+      for (let i = 0; i < e.count; i++) {
+        if (e.y[i]! >= 0) damage(run, 0, i, valve.params.damage! * valve.copies, true);
       }
-      return;
     }
+    return;
   }
 
   progress.fullTicks = 0;
@@ -116,7 +116,9 @@ export function updateFocus(run: Battle) {
     const dot = ax * dx + ay * dy;
     e.lit[i] = Number(e.y[i]! >= 0 && dot > 0 && dot * dot >= threshold * (dx * dx + dy * dy));
   }
-  if (!echo) f.light = Math.max(0, f.light - 1);
+  if (echo) return;
+  f.light = Math.max(0, f.light - 1);
+  if (manual) progress.held++;
 }
 
 // The last unit of charge still lights targets for a full tick of damage.

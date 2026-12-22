@@ -3,9 +3,20 @@ import { ELITE, ENEMIES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { hitScale } from '../foes/boss';
 import { definitions } from './targeting';
-import { isBoss, statsOf } from './state';
+import { isBoss, statsOf, type Hit } from './state';
 
 const colourStat = { red: 'damage-red', green: 'damage-green', blue: 'damage-blue' } as const;
+
+const colours: readonly (Colour | FusionColour)[] = ['red', 'green', 'blue', 'yellow', 'cyan', 'magenta'];
+function report(run: Battle, i: number, amount: number, colour: Colour | FusionColour, focused: boolean, armoured: boolean) {
+  const { enemies: e, tick } = run.state, { hits } = run.combat;
+  if (hits.tick !== tick) { hits.tick = tick; hits.seen.clear(); }
+  const key = (e.id[i]! * 2 + Number(focused)) * colours.length + colours.indexOf(colour), old = hits.seen.get(key);
+  if (old) { old.amount += amount; old.armoured &&= armoured; return; }
+  const event: Hit = { tick, kind: 'hit', target: e.id[i]!, x: e.x[i]!, y: e.y[i]!, amount, colour, focused, armoured };
+  hits.seen.set(key, event);
+  run.emit(event);
+}
 
 // Secondary damage still gets the originating weapon's stats and attribution, but cannot seed another chain.
 export function damage(run: Battle, source: number, i: number, base: number, secondary: boolean, colour?: FusionColour) {
@@ -45,10 +56,7 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   e.hp[i] = !boss && after < execute * e.maxHp[i]! ? 0 : Math.max(0, after);
   const amount = before - e.hp[i]! + absorbed;
   run.damage[weapon] = (run.damage[weapon] ?? 0) + amount;
-  run.emit({
-    tick: state.tick, kind: 'hit', target: e.id[i]!, x: e.x[i]!, y: e.y[i]!, amount,
-    colour: colour ?? primary, focused, armoured: hit < raw * 0.5,
-  });
+  report(run, i, amount, colour ?? primary, focused, hit < raw * 0.5);
   if (!e.hp[i]) {
     const j = deaths.count++;
     deaths.enemy[j] = i;

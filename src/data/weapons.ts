@@ -103,4 +103,6 @@ export const COMBAT = {
   mineTicks: 60, mineRadius: 85, pullRadius: 110, jumpRange: 130, jumpShare: 0.5,
   freezeTicks: 45, slowTicks: 60, burnTicks: 90,
   droneSpeed: 9, droneTurn: 0.25,
+  /** One shot can hit hundreds. Only this many of its hits also burst, or a crowd would cost its own size squared. */
+  burstsPerShot: 12,
 } as const;

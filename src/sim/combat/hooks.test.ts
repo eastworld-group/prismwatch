@@ -18,24 +18,35 @@ function equip(run: Battle, hook: HookId, params: Record<string, number>) {
   applyEffect(run.build, { kind: 'behaviour', hook, params });
 }
 
-it('lock-echo lights the released cone while recharging and reserve-rack respects its cooldown', () => {
+it('lock-echo keeps the cone lit after release, never longer than the hold, and never recharges meanwhile', () => {
   const run = arena();
-  equip(run, 'lock-echo', { ticks: 2 });
+  equip(run, 'lock-echo', { ticks: 3 });
+  addEnemy(run, TUNING.gun.x, 240, 1e6);
+  const hold = (from: number, ticks: number) => {
+    send(run, { kind: 'focus-start', tick: from, seq: 1, x: TUNING.gun.x, y: 240 });
+    send(run, { kind: 'focus-end', tick: from + ticks, seq: 2 });
+  };
+  hold(0, 5);
+  hold(20, 1);
+  const lit: number[] = [];
+  for (let i = 0; i < 24; i++) {
+    const before = run.state.focus.light;
+    step(run);
+    if (run.state.focus.active) expect(run.state.focus.light).toBeLessThanOrEqual(before);
+    if (run.state.enemies.lit[0]) lit.push(i);
+  }
+  expect(lit).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 20, 21]);
+});
+
+it('reserve-rack fires on release and respects its cooldown', () => {
+  const run = arena();
   equip(run, 'reserve-rack', { missiles: 6, damage: 5, cooldown: 100 });
-  addEnemy(run, TUNING.gun.x, 240);
+  addEnemy(run, TUNING.gun.x, 240, 1e6);
   for (const tick of [0, 4]) {
     send(run, { kind: 'focus-start', tick, seq: 1, x: TUNING.gun.x, y: 240 });
     send(run, { kind: 'focus-end', tick: tick + 1, seq: 2 });
   }
-  step(run);
-  step(run);
-  step(run);
-  expect(run.state.enemies.lit[0]).toBe(1);
-  expect(run.state.focus.light).toBe(run.state.focus.capacity);
-  step(run);
-  expect(run.state.enemies.lit[0]).toBe(0);
-  step(run);
-  step(run);
+  for (let i = 0; i < 6; i++) step(run);
   expect(run.state.projectiles.count).toBe(6);
 });
 

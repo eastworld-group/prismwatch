@@ -50,14 +50,19 @@ export function absorb(run: Battle, amount: number, x: number): number {
 export function onBaseHit(run: Battle) {
   const { state: s, combat: { progress }, build: { hooks } } = run;
   const heart = hooks.get('spare-heart');
-  if (s.hp <= 0 && heart && !progress.saved) {
-    progress.saved = true;
+  if (s.hp <= 0 && heart && progress.saves < heart.copies) {
+    progress.saves++;
     s.hp = Math.min(s.maxHp, heart.params.hp!);
   }
   const weld = hooks.get('emergency-weld');
   if (weld && progress.weldedWave !== s.wave && s.hp > 0) {
     progress.weldedWave = s.wave;
     s.hp = Math.min(s.maxHp, s.hp + weld.params.heal! * weld.copies);
+  }
+  const repulse = hooks.get('repulse')?.params;
+  if (repulse && s.tick >= run.repulseReady) {
+    run.repulseReady = s.tick + repulse.cooldown!;
+    for (let i = 0; i < s.enemies.count; i++) if (!isBoss(run, i)) s.enemies.y[i]! -= repulse.distance!;
   }
   const counter = hooks.get('counterweight');
   if (counter && s.tick >= progress.counterReady) {

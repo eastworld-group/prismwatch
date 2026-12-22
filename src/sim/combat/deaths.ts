@@ -4,7 +4,6 @@ import { fused } from './fusions';
 import { blast } from './ground';
 import { launch, launchFromRack, salvo } from './launch';
 import { absorb, onBaseHit } from './skills';
-import { isBoss } from './state';
 import { freeze } from './statuses';
 import { seekers, target } from './targeting';
 
@@ -60,7 +59,10 @@ export function resolveDeaths(run: Battle) {
       }
     }
     const hunter = hooks.get('hunter');
-    if (hunter && state.kills % hunter.params.every! === 0 && !deaths.secondary[j]) {
+    if (hunter && state.kills % hunter.params.every! === 0) run.combat.progress.drones++;
+    // Only a direct kill launches it, so drones cannot feed themselves. One that is owed waits for the next.
+    if (hunter && run.combat.progress.drones && !deaths.secondary[j]) {
+      run.combat.progress.drones--;
       salvo(run, hunter.copies, hunter.params.damage!, true, 1, false, source);
     }
     if (e.elite[i]) run.elites++;
@@ -95,10 +97,5 @@ export function baseHits(run: Battle) {
     state.hp = Math.max(0, state.hp - amount);
     onBaseHit(run);
     run.emit({ tick: state.tick, kind: 'base-hit', x, amount, hp: state.hp });
-    const repulse = run.build.hooks.get('repulse')?.params;
-    if (repulse && state.tick >= run.repulseReady) {
-      run.repulseReady = state.tick + repulse.cooldown!;
-      for (let i = 0; i < e.count; i++) if (!isBoss(run, i)) e.y[i]! -= repulse.distance!;
-    }
   }
 }

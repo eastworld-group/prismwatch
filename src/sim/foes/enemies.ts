@@ -47,7 +47,8 @@ function mend(run: Battle, i: number) {
   let best = -1;
   for (let j = 0; j < count; j++) {
     const k = grid.matches[j]!;
-    if (k === i || e.hp[k]! >= e.maxHp[k]!) continue;
+    // Never a boss: six percent of its health a second would undo the whole fight.
+    if (k === i || e.hp[k]! >= e.maxHp[k]! || run.state.boss?.id === e.id[k]) continue;
     const missing = e.maxHp[k]! - e.hp[k]!;
     const most = best < 0 ? 0 : e.maxHp[best]! - e.hp[best]!;
     if (missing > most || (missing === most && e.id[k]! < e.id[best]!)) best = k;

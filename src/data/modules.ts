@@ -13,7 +13,7 @@ export const MODULES: readonly RelicDef[] = [
   { id: 'war-drum', name: 'War drum', text: 'Every wave opens with 10 missiles', effect: h('opening-salvo', { missiles: 10, damage: 12 }) },
   { id: 'tar-pit', name: 'Tar pit', text: 'Missiles and rockets drag enemies towards the hit', effect: h('undertow', { pull: 22 }) },
   { id: 'glass-reactor', name: 'Glass reactor', text: '+30% damage, but 30 less base health', effect: all(s('damage', 0.3), f('base-hp', -30)) },
-  { id: 'big-red-button', name: 'Big red button', text: 'Robot skill ready 35% sooner', effect: s('skill-rate', 0.35) },
+  { id: 'big-red-button', name: 'Big red button', text: 'Robot skill recharges 35% faster', effect: s('skill-rate', 0.35) },
   { id: 'kill-switch', name: 'Kill switch', text: 'Every 40 kills stun everything for 1 s', effect: h('blackout', { every: 40, ticks: 60 }) },
   { id: 'stubborn-heart', name: 'Stubborn heart', text: 'Survive one deadly hit with 20 health', effect: h('spare-heart', { hp: 20 }) },
   { id: 'boiler', name: 'Boiler', text: 'A full Target Lock meter pulses for 30 damage every 5 s', effect: h('pressure-valve', { damage: 30, every: 300 }) },
