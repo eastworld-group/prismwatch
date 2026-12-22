@@ -3,10 +3,10 @@ import { ART_H, ART_W, type CharacterArt } from '../contracts/art';
 import { sortedParts, svgDataUri, wrapSvg } from '../art/svg';
 
 /** Draws each part once at the size it is shown, so nothing is parsed or scaled per frame. */
-export async function loadArt(scene: Phaser.Scene, art: CharacterArt, scale: number): Promise<void> {
+export async function loadArt(scene: Phaser.Scene, art: CharacterArt, scale: number, name = art.id): Promise<void> {
   await Promise.all(
     art.parts.map(async (part) => {
-      const key = `${art.id}:${part.name}`;
+      const key = `${name}:${part.name}`;
       if (scene.textures.exists(key)) return;
       const image = new Image(ART_W, ART_H);
       image.src = svgDataUri(wrapSvg(part.svg));
@@ -27,13 +27,13 @@ export type Puppet = Phaser.GameObjects.Container & {
 };
 
 /** Builds a character whose parts turn around their joints. The container's origin is the feet. */
-export function makePuppet(scene: Phaser.Scene, art: CharacterArt, height: number): Puppet {
+export function makePuppet(scene: Phaser.Scene, art: CharacterArt, height: number, name = art.id): Puppet {
   const k = height / ART_H;
   const puppet = scene.add.container(0, 0) as Puppet;
   puppet.parts = new Map();
   for (const part of sortedParts(art)) {
     const image = scene.add
-      .image((part.pivot.x - ART_W / 2) * k, (part.pivot.y - 228) * k, `${art.id}:${part.name}`)
+      .image((part.pivot.x - ART_W / 2) * k, (part.pivot.y - 228) * k, `${name}:${part.name}`)
       .setOrigin(part.pivot.x / ART_W, part.pivot.y / ART_H)
       .setDisplaySize(ART_W * k, height);
     if (part.blend === 'add') image.setBlendMode('ADD');

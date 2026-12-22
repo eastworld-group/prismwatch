@@ -1,10 +1,10 @@
 import { AMBER, clamp, type Painter, type Pic, TINT, WHITE } from './paint';
 import type { Atlas } from './atlas';
 
-const SPARKS = 260, CHUNKS = 70, POPS = 120;
+export const SPARKS = 420, CHUNKS = 150, POPS = 220;
 
 interface Spark { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; tint: number }
-interface Chunk { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; turn: number; spin: number }
+interface Chunk { pic: Pic; layer: Painter; tint: number; fall: number; x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; turn: number; spin: number }
 /** A picture that grows and fades: a flash, a ring, a puff, or the white ghost of something just destroyed. */
 interface Pop { pic: Pic; layer: Painter; x: number; y: number; from: number; to: number; age: number; life: number; tint: number; alpha: number; turn: number; mode: number; hold: number }
 
@@ -14,7 +14,7 @@ interface Pop { pic: Pic; layer: Painter; x: number; y: number; from: number; to
  */
 export class Effects {
   private readonly sparks: Spark[] = Array.from({ length: SPARKS }, () => ({ x: 0, y: 0, vx: 0, vy: 0, age: 1, life: 0, size: 0, tint: 0 }));
-  private readonly chunks: Chunk[] = Array.from({ length: CHUNKS }, () => ({ x: 0, y: 0, vx: 0, vy: 0, age: 1, life: 0, size: 0, turn: 0, spin: 0 }));
+  private readonly chunks: Chunk[];
   private readonly pops: Pop[];
   private nextSpark = 0;
   private nextChunk = 0;
@@ -24,8 +24,11 @@ export class Effects {
   private pace = 1;
   /** Full explosions left this frame. After that kills get a small one, so a wiped-out swarm is not one white blur. */
   private blasts = 0;
+  /** 0 to 1: how fast things are dying. A build that runs wild throws more sparks. */
+  wild = 0;
 
   constructor(private readonly atlas: Atlas, private readonly fx: Painter, private readonly bodies: Painter) {
+    this.chunks = Array.from({ length: CHUNKS }, () => ({ pic: atlas.chunk, layer: bodies, tint: WHITE, fall: 420, x: 0, y: 0, vx: 0, vy: 0, age: 1, life: 0, size: 0, turn: 0, spin: 0 }));
     this.pops = Array.from({ length: POPS }, () => ({ pic: atlas.glow, layer: fx, x: 0, y: 0, from: 0, to: 0, age: 1, life: 0, tint: 0, alpha: 0, turn: 0, mode: 0, hold: 0 }));
   }
 
@@ -56,10 +59,28 @@ export class Effects {
     }
   }
 
-  private scrap(x: number, y: number, count: number, speed: number, size: number): void {
+  /** A spray of sparks inside a wedge around `turn`. */
+  jet(x: number, y: number, count: number, speed: number, life: number, size: number, tint: number, turn: number, spread: number): void {
+    const from = this.nextSpark;
+    this.burst(x, y, count, speed, life, size, tint);
+    for (let i = 0; i < count; i++) {
+      const s = this.sparks[(from + i) % SPARKS]!, v = Math.sqrt(s.vx * s.vx + s.vy * s.vy), a = turn + (Math.random() - 0.5) * spread;
+      s.vx = Math.cos(a) * v; s.vy = Math.sin(a) * v;
+    }
+  }
+
+  /** Splinters of glass or ice. Drawn where told, so a broken warning flies in front of everything. */
+  shatter(x: number, y: number, count: number, speed: number, size: number, tint: number, layer: Painter = this.bodies): void {
+    const from = this.nextChunk;
+    this.scrap(x, y, count, speed, size);
+    for (let i = 0; i < count; i++) { const s = this.chunks[(from + i) % CHUNKS]!; s.pic = this.atlas.shard; s.tint = tint; s.layer = layer; }
+  }
+
+  scrap(x: number, y: number, count: number, speed: number, size: number): void {
     for (let i = 0; i < count; i++) {
       const s = this.chunks[this.nextChunk]!;
       this.nextChunk = (this.nextChunk + 1) % CHUNKS;
+      s.pic = this.atlas.chunk; s.tint = WHITE; s.layer = this.bodies;
       const turn = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
       s.x = x; s.y = y; s.vx = Math.cos(turn) * v; s.vy = Math.sin(turn) * v - speed * 0.3; s.age = 0; s.life = 0.5 + Math.random() * 0.4; s.size = size * (0.6 + Math.random() * 0.7); s.turn = turn; s.spin = (Math.random() - 0.5) * 18;
     }
@@ -93,7 +114,7 @@ export class Effects {
     this.pop(atlas.glow, x, y, k * 1.8, k * (elite ? 4.4 : 3.1), elite ? 0.5 : 0.24, tint, 1, 0.2);
     this.pop(atlas.glow, x, y, k * 1.1, k * (elite ? 2.4 : 1.6), elite ? 0.26 : 0.13, 0xffe9c8, 1, 0.3);
     this.pop(atlas.shock, x, y, (size / 80) * 0.7, (size / 80) * (elite ? 4.2 : 2), elite ? 0.4 : 0.24, tint, elite ? 1 : 0.75);
-    this.burst(x, y, elite ? 30 : clamp(Math.round(size * 0.55), 6, 16), 160 + size * 11, elite ? 0.6 : 0.36, elite ? 7 : 4.6, tint);
+    this.burst(x, y, elite ? 30 : Math.round(clamp(size * 0.55, 6, 16) * (1 + this.wild)), (160 + size * 11) * (1 + this.wild * 0.3), elite ? 0.6 : 0.36, elite ? 7 : 4.6, tint);
     this.scrap(x, y, elite ? 18 : clamp(Math.round(size / 6), 1, 5), 90 + size * 5, 0.55 + size / 26);
     if (!elite) return;
     // The big ones come apart: a slower ring of embers, then smaller blasts that go off after the first.
@@ -125,7 +146,8 @@ export class Effects {
   }
 
   launch(x: number, y: number, big: boolean, tint: number): void {
-    this.pop(this.atlas.glow, x, y, 0.3, big ? 0.8 : 0.5, 0.13, tint, 0.9, 0.2);
+    this.pop(this.atlas.glow, x, y, 0.3, big ? 1 : 0.5, 0.13, tint, 0.9, 0.2);
+    if (big) { this.pop(this.atlas.flare, x, y, 0.7, 1.5, 0.12, 0xffe2b0, 1, 0.3); this.jet(x, y + 14, 7, 330, 0.3, 5, 0xff9a4a, Math.PI / 2, 1.3); }
     this.pop(this.atlas.smoke, x, y + 6, 0.2, big ? 0.8 : 0.45, 0.4, 0x9fb4bb, 0.45, 0, this.bodies);
   }
 
@@ -142,8 +164,8 @@ export class Effects {
     for (const s of this.chunks) {
       if (s.age >= s.life) continue;
       const f = 1 - s.age / s.life;
-      s.age += dt; s.vx *= slow; s.vy = s.vy * slow + 420 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.turn += s.spin * dt;
-      this.bodies.sprite(atlas.chunk, s.x, s.y, s.size, s.size, s.turn, WHITE, Math.min(1, f * 2.5));
+      s.age += dt; s.vx *= slow; s.vy = s.vy * slow + s.fall * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.turn += s.spin * dt;
+      s.layer.sprite(s.pic, s.x, s.y, s.size, s.size, s.turn, s.tint, Math.min(1, f * 2.5));
     }
     // Oldest first, so newer light lies on top.
     for (let i = 0; i < POPS; i++) {

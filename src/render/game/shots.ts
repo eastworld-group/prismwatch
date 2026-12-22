@@ -1,7 +1,9 @@
 import type { EntityId } from '../../contracts/ids';
 import { PROJECTILE_KINDS, type ProjectilePool } from '../../contracts/sim';
 import type { Atlas } from './atlas';
-import { GREEN, type Layers, type Pic, WHITE } from './paint';
+import { BLUE, GREEN, type Layers, type Pic, WHITE } from './paint';
+
+export const CHARGE = PROJECTILE_KINDS.indexOf('charge'), DRONE = PROJECTILE_KINDS.indexOf('drone'), BOLT = PROJECTILE_KINDS.indexOf('bolt');
 
 const POINTS = 10;
 /** Trails that may go on glowing after their missile is gone. */
@@ -13,6 +15,9 @@ const LOOK = [
   { gap: 11, width: 8, tint: GREEN, hot: 0xd9ffe0, flame: 0.34 },
   { gap: 6, width: 4.5, tint: 0x9af5b4, hot: 0xeafff0, flame: 0.2 },
   { gap: 11, width: 13, tint: 0xff7a3c, hot: 0xffe2b0, flame: 0.62 },
+  { gap: 9, width: 10, tint: BLUE, hot: 0xbfe4ff, flame: 0.7 },
+  { gap: 5, width: 3.6, tint: 0x8dffae, hot: 0xd9ffe0, flame: 0.24 },
+  { gap: 7, width: 9, tint: 0xff3a2a, hot: 0xff8a5a, flame: 0.5 },
 ] as const;
 
 interface ShotView { id: EntityId; kind: number; x: number; y: number; turn: number; seen: number; age: number; fade: number; n: number; head: number; readonly tx: Float32Array; readonly ty: Float32Array }
@@ -28,7 +33,7 @@ export class Shots {
   private readonly py = new Float32Array(POINTS + 1);
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers) {
-    this.bodies = PROJECTILE_KINDS.map((k) => (k in atlas ? atlas[k as 'missile'] : atlas.missile));
+    this.bodies = PROJECTILE_KINDS.map((k) => atlas[k]);
   }
 
   clear(): void {
@@ -66,8 +71,19 @@ export class Shots {
       this.trail(v, 1, step, light);
       const body = this.bodies[v.kind]!, back = body.h * 0.46, bx = x - Math.sin(v.turn) * back, by = y + Math.cos(v.turn) * back;
       const flick = 0.85 + 0.15 * Math.sin(v.age * 70 + id);
-      layers.trails.sprite(atlas.glow, bx, by, look.flame * 0.62 * flick, look.flame * flick, v.turn, look.hot, 0.95);
-      layers.shots.sprite(body, x, y, 1, 1, v.turn, WHITE, 1);
+      if (v.kind === BOLT) {
+        // Hostile: over every weapon effect, and never faded.
+        const beat = 1 + 0.12 * Math.sin(v.age * 26 + id);
+        layers.foeLight.sprite(atlas.glow, x, y, 0.62 * beat, 0.62 * beat, 0, 0xff3a2a, 0.8);
+        layers.foes.sprite(body, x, y, beat, beat, v.turn, WHITE, 1);
+      } else if (v.kind === CHARGE) {
+        layers.trails.sprite(atlas.glow, x, y, 0.7 * flick, 0.7 * flick, 0, BLUE, 0.9);
+        layers.shots.sprite(body, x, y, 1, 1, v.age * 9, WHITE, 1);
+      } else {
+        layers.trails.sprite(atlas.glow, bx, by, look.flame * 0.62 * flick, look.flame * flick, v.turn, look.hot, 0.95);
+        const bank = v.kind === DRONE ? Math.sin(v.age * 9 + id) * 0.25 : 0;
+        layers.shots.sprite(body, x, y, 1, 1, v.turn + bank, WHITE, 1);
+      }
     }
     for (const [id, v] of views) if (v.seen !== frame) {
       views.delete(id);
@@ -91,7 +107,7 @@ export class Shots {
 
   /** One ribbon from tail to nose. Neighbouring pieces share their corners, so curves show no gaps. */
   private trail(v: ShotView, fade: number, step: number, light: number): void {
-    const { px, py } = this, { soft } = this.atlas, { trails } = this.layers, look = LOOK[v.kind]!;
+    const { px, py } = this, { soft } = this.atlas, trails = v.kind === BOLT ? this.layers.foeLight : this.layers.trails, look = LOOK[v.kind]!;
     let n = 0;
     for (let k = v.n; k > 0; k -= step) {
       const at = (v.head + POINTS - k) % POINTS;

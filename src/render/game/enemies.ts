@@ -1,20 +1,36 @@
 import type { EnemyPool } from '../../contracts/sim';
 import type { EntityId } from '../../contracts/ids';
 import { ELITE, ENEMIES } from '../../data/enemies';
-import { LOCK_SIZE, type Atlas, type EnemyShape, type PicName } from './atlas';
-import { AMBER, clamp, FILL, ICE, type Layers, type Pic, RED, TINT, WHITE } from './paint';
+import { LOCK_SIZE, type Atlas, type PicName } from './atlas';
+import { PAINTED, RADIUS, SHAPES, type EnemyShape } from './drawEnemies';
+import { AMBER, clamp, extent, FILL, ICE, type Layers, type Pic, RED, TINT, WHITE } from './paint';
 
-const SHAPES: readonly EnemyShape[] = ['scout', 'swarmer', 'hulk'];
-/** Bodies are painted at elite size. */
-const PAINTED = 1.6;
+const SWARMER = SHAPES.indexOf('swarmer'), HULK = SHAPES.indexOf('hulk'), WARDEN = SHAPES.indexOf('warden'), MENDER = SHAPES.indexOf('mender'), WEAVER = SHAPES.indexOf('weaver'), BOMBER = SHAPES.indexOf('bomber');
+/** Drawings are a little smaller than the circle that can be hit, so grazing shots feel fair. */
+const DRAWN = 0.83;
+/** Seconds of game time in which an enemy drops through the sky above the field. */
+const DROP = 0.9;
+/** Seconds a bomber waits between shots, and how far a mender reaches. For the look only. */
+const FUSE = 3, REACH = 165;
+
+/** How each shape moves and burns: sway speed, sway angle, engine light, spark colour. */
+const LOOK: Readonly<Record<EnemyShape, readonly [number, number, number, number]>> = {
+  scout: [2.4, 0.07, 0xb67aff, 0xff8a5c], swarmer: [11, 0.24, 0xff9a4a, 0xffa84a], hulk: [2.4, 0.025, 0xb67aff, 0xff7a4a], warden: [1.8, 0.03, 0x5aa0ff, 0x9fd0ff],
+  splitter: [3.1, 0.09, 0xffd24a, 0xffe07a], mender: [2, 0, 0xff7ac0, 0xffa8d6], weaver: [2.4, 0, 0x4af0d0, 0x8affe4], bomber: [1.6, 0.03, 0xff8a4a, 0xff8a3c],
+};
+const LOOKS = SHAPES.map((s) => LOOK[s]);
+/** Tints for sparks and scrap light, by shape. */
+export const BLOOD: readonly number[] = LOOKS.map((l) => l[3]);
 
 /** What the picture remembers about one enemy, found by its id and never by its slot. */
 export interface EnemyView {
   id: EntityId;
   shape: number;
   elite: boolean;
+  boss: boolean;
   /** Real radius in field units. */
   size: number;
+  /** Where it is drawn. Beams and blasts go here. */
   x: number;
   y: number;
   turn: number;
@@ -22,24 +38,32 @@ export interface EnemyView {
   flash: number;
   /** Eases towards the lock state, so brackets snap on without popping. */
   lock: number;
+  /** Game time it was first seen, or -9 when it did not come from the sky. */
+  born: number;
+  /** Game time from which a bomber's glow grows. */
+  fuse: number;
+  /** The largest shield seen, and whether it is up. */
+  shield: number;
   dead: boolean;
   seen: number;
   body: Pic;
 }
 
-/** Tints for sparks and scrap light, by shape. */
-export const BLOOD = [0xff8a5c, 0xffa84a, 0xff7a4a] as const;
-
 export class Enemies {
   private readonly views = new Map<EntityId, EnemyView>();
   private readonly spare: EnemyView[] = [];
+  private readonly menders: EnemyView[] = [];
+  private readonly hurt: EnemyView[] = [];
   private frame = 0;
+  private now = 0;
   /** How many were locked in the last frame. */
   private litCount = 0;
   private readonly bodies: readonly (readonly Pic[])[];
   private readonly halos: readonly Pic[];
   private readonly rims: readonly Pic[];
   private readonly locks: readonly Pic[];
+  /** Hears of every shield that has just been shot away. */
+  onShieldBreak: ((view: EnemyView) => void) | null = null;
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers) {
     this.bodies = SHAPES.map((s) => [0, 1, 2].map((d) => atlas[`${s}${d}` as PicName]!));
@@ -57,53 +81,95 @@ export class Enemies {
   }
 
   scaleOf(v: EnemyView): number {
-    return (v.elite ? ELITE.radius : 1) / PAINTED;
+    return (v.size * DRAWN) / (RADIUS[SHAPES[v.shape]!] * PAINTED);
   }
 
-  /** Reads the pool and draws it. `gone` hears of everything that left without being destroyed. `flash` is how white a hit turns an enemy. */
-  draw(pool: EnemyPool, alpha: number, time: number, dt: number, gone: (view: EnemyView) => void, flash: number): void {
-    const frame = ++this.frame, { views, layers, atlas } = this;
+  /** A bolt was born here. The closest bomber fired it, so its glow starts again. */
+  fired(x: number, y: number): void {
+    let best: EnemyView | null = null, near = 60 * 60;
+    for (const v of this.views.values()) {
+      const d = (v.x - x) * (v.x - x) + (v.y - y) * (v.y - y);
+      if (v.shape === BOMBER && d < near) { best = v; near = d; }
+    }
+    if (best) { best.fuse = this.now; best.flash = 0.7; }
+  }
+
+  private meet(pool: EnemyPool, i: number, time: number, boss: boolean): EnemyView {
+    const v = this.spare.pop() ?? { id: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, born: 0, fuse: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]! };
+    const def = ENEMIES[pool.kind[i]!];
+    v.id = pool.id[i]!; v.elite = pool.elite[i] === 1; v.boss = boss; v.size = (def?.radius ?? 15) * (v.elite ? ELITE.radius : 1);
+    // Anything without a drawing borrows the closest one by size.
+    const named = SHAPES.indexOf(def?.id as EnemyShape);
+    v.shape = named >= 0 ? named : v.size > 20 ? HULK : v.size < 12 ? SWARMER : 0;
+    v.flash = v.lock = v.shield = 0; v.dead = false; v.fuse = time;
+    v.born = pool.y[i]! < 40 ? time : -9;
+    this.views.set(v.id, v);
+    return v;
+  }
+
+  /** Reads the pool and draws it. `gone` hears of everything that left without being destroyed. `flash` is how white a hit turns an enemy. The boss is only followed: it has its own drawing. */
+  draw(pool: EnemyPool, alpha: number, time: number, dt: number, gone: (view: EnemyView) => void, flash: number, boss: EntityId = 0): void {
+    const frame = ++this.frame, { views, layers, atlas, menders, hurt } = this;
     const crowded = pool.count > 220, pulse = 0.75 + Math.sin(time * 7) * 0.25;
     // Brackets on a whole crowd would hide it, so they get fainter as they multiply.
     const mark = this.litCount > 18 ? Math.max(0.38, 1 - (this.litCount - 18) / 60) : 1;
-    this.litCount = 0;
+    this.litCount = 0; this.now = time;
+    menders.length = hurt.length = 0;
     for (let i = 0; i < pool.count; i++) {
       const id = pool.id[i]!, px = pool.prevX[i]!, py = pool.prevY[i]!;
       let x = pool.x[i]!, y = pool.y[i]!, v = views.get(id);
+      const still = Math.abs(y - py) < 0.01;
       if (v) {
         // A known id carries its own last position. Anything that jumped far was moved by a rule, not by walking.
         if (Math.abs(x - px) + Math.abs(y - py) < 40) { x = px + (x - px) * alpha; y = py + (y - py) * alpha; }
-      } else {
-        v = this.spare.pop() ?? { id: 0, shape: 0, elite: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, dead: false, seen: 0, body: atlas.scout0 };
-        const def = ENEMIES[pool.kind[i]!];
-        v.id = id; v.elite = pool.elite[i] === 1; v.size = (def?.radius ?? 15) * (v.elite ? ELITE.radius : 1);
-        // Enemies this view has no drawing for yet borrow the closest one by size.
-        const named = SHAPES.indexOf(def?.id as EnemyShape);
-        v.shape = named >= 0 ? named : v.size > 20 ? 2 : v.size < 12 ? 1 : 0;
-        v.flash = v.lock = 0; v.dead = false;
-        views.set(id, v);
-      }
+      } else v = this.meet(pool, i, time, id === boss);
+      const fresh = 1 - (time - v.born) / (v.boss ? 1.5 : DROP), drop = fresh > 0 && extent.sky > 0 ? fresh * fresh * fresh * (extent.sky + (v.boss ? 60 : 30)) : 0;
+      y -= drop;
       v.seen = frame; v.x = x; v.y = y;
+      const lit = pool.lit[i] === 1;
+      if (v.boss) { v.flash = Math.max(0, v.flash - dt * 9); continue; }
 
-      const s = v.shape, slow = pool.slow[i]!, cold = slow < 0.98, health = pool.hp[i]! / (pool.maxHp[i]! || 1);
-      const wobble = slow <= 0.01 ? 0 : Math.sin(time * (s === 1 ? 11 : 2.4) + id * 1.7);
-      const turn = v.turn = wobble * (s === 1 ? 0.24 : s === 0 ? 0.07 : 0.025);
-      const scale = this.scaleOf(v) * (1 + v.flash * 0.12);
-      const body = v.body = this.bodies[s]![health < 0.34 ? 2 : health < 0.7 ? 1 : 0]!;
+      const s = v.shape, look = LOOKS[s]!, slow = pool.slow[i]!, frozen = slow <= 0.01, cold = slow < 0.98, health = pool.hp[i]! / (pool.maxHp[i]! || 1);
+      const wobble = frozen ? 0 : Math.sin(time * look[0] + id * 1.7);
+      if (s === WEAVER) v.turn += (clamp((pool.x[i]! - px) * -0.42, -0.75, 0.75) - v.turn) * Math.min(1, dt * 9);
+      else v.turn = s === MENDER ? (frozen ? v.turn : time * 0.8 + id) : wobble * look[1];
+      let scale = this.scaleOf(v) * (1 + v.flash * 0.12);
+      const turn = v.turn, body = v.body = this.bodies[s]![health < 0.34 ? 2 : health < 0.7 ? 1 : 0]!;
 
+      if (drop > 4) layers.under.line(atlas.soft, x, y - Math.min(190, drop * 0.9) - v.size, x, y, v.size * 0.3, v.size * 1.5, look[2], 0, 0.75);
       if (v.elite) {
         layers.under.sprite(this.halos[s]!, x, y, scale * 1.06, scale * 1.06, turn, cold ? ICE : 0xff7a3a, 0.65 + pulse * 0.35);
         layers.under.sprite(atlas.glow, x, y, v.size / 26, v.size / 26, 0, RED, 0.28 * pulse);
-      } else if (!crowded || s === 2) {
-        layers.under.sprite(atlas.glow, x, y - v.size * 0.95, v.size / 58, v.size / 34, 0, cold ? ICE : s === 1 ? 0xff9a4a : 0xb67aff, 0.5 + wobble * 0.1);
+      } else if (!crowded || s === HULK) {
+        layers.under.sprite(atlas.glow, x, y - v.size * 0.8, v.size / 58, v.size / 34, 0, cold ? ICE : look[2], 0.5 + wobble * 0.1);
+      }
+      if (s === BOMBER) {
+        if (!still || frozen) v.fuse = Math.max(v.fuse, time - FUSE * 0.2);
+        const heat = clamp((time - v.fuse) / FUSE, 0, 1);
+        if (still && heat > 0.25) {
+          const hot = (heat - 0.25) / 0.75, blink = hot > 0.75 ? 0.6 + 0.4 * Math.sin(time * 40) : 1, by = y + v.size * 0.4;
+          scale *= 1 + hot * 0.05 * blink;
+          layers.foeLight.sprite(atlas.glow, x, by, 0.2 + hot * (v.size / 24), 0.2 + hot * (v.size / 24), 0, 0xff6a2a, hot * blink);
+          layers.foeLight.sprite(atlas.flare, x, by, hot * 0.9, hot * 0.9, time * 2, 0xffe2b0, hot * hot * blink);
+          // It aims: a thin line down to where the bolt will go.
+          layers.foes.line(atlas.soft, x, by + 8, x, by + 8 + hot * 90, 3, 1, 0xff5a3a, hot * 0.8, 0);
+        }
       }
       layers.bodies.sprite(body, x, y, scale, scale, turn, WHITE, 1, TINT);
-      if (cold) layers.bodies.sprite(body, x, y, scale, scale, turn, slow <= 0.01 ? 0xd6f4ff : 0x4fb4ff, slow <= 0.01 ? 0.66 : clamp(0.24 + (1 - slow) * 0.34, 0, 0.55), FILL);
+      if (cold) layers.bodies.sprite(body, x, y, scale, scale, turn, frozen ? 0xd6f4ff : 0x4fb4ff, frozen ? 0.66 : clamp(0.24 + (1 - slow) * 0.34, 0, 0.55), FILL);
       if (v.elite || cold) layers.bodies.sprite(this.rims[s]!, x, y, scale, scale, turn, cold ? ICE : AMBER, v.elite ? 1 : 0.85);
       if (v.flash > 0.02) layers.bodies.sprite(body, x, y, scale, scale, turn, WHITE, v.flash * flash, FILL);
+
+      const shield = pool.shield[i]!;
+      if (shield > 0) {
+        v.shield = Math.max(v.shield, shield);
+        const share = shield / v.shield, k = ((v.size + 7) / 40) * (1 + v.flash * 0.06);
+        if (s === WARDEN) layers.foes.sprite(atlas.shield, x, y, k, k, wobble * 0.12, v.flash > 0.4 ? WHITE : 0x86c6ff, 0.42 + 0.58 * share);
+        else layers.foes.sprite(atlas.ring, x, y, (v.size + 7) / 80, (v.size + 7) / 80, 0, 0x86c6ff, 0.4 + 0.5 * share);
+      } else if (v.shield > 0) { v.shield = 0; this.onShieldBreak?.(v); }
       v.flash = Math.max(0, v.flash - dt * 11);
 
-      const lit = pool.lit[i] === 1;
+      if (s === MENDER && !frozen) menders.push(v); else if (health < 0.995) hurt.push(v);
       if (lit) this.litCount++;
       v.lock = lit ? Math.min(1, v.lock + dt * 9) : Math.max(0, v.lock - dt * 12);
       if (v.lock > 0) {
@@ -111,14 +177,34 @@ export class Enemies {
         const size = (reach / LOCK_SIZE[pick]!) * (1.55 - v.lock * 0.55) * (1 + Math.sin(time * 9 + id) * 0.025);
         layers.marks.sprite(this.locks[pick]!, x, y, size, size, 0, 0xc6e8ff, v.lock * mark);
       }
-      if (pool.shield[i]! > 0) layers.fx.sprite(atlas.ring, x, y, (v.size + 7) / 80, (v.size + 7) / 80, 0, 0x5ab8ff, 0.8);
       if (v.elite) this.bar(x, y - v.size - 15, v.size * 1.9, health);
     }
+    for (let i = 0; i < menders.length && i < 12; i++) this.tether(menders[i]!, time);
     for (const [id, v] of views) if (v.seen !== frame) {
       if (!v.dead) gone(v);
       views.delete(id);
       this.spare.push(v);
     }
+  }
+
+  /** A pink line to the one it heals, with crosses running along it. */
+  private tether(m: EnemyView, time: number): void {
+    const { foes, foeLight } = this.layers, { soft, plus, glow } = this.atlas;
+    let best: EnemyView | null = null, near = REACH * REACH;
+    for (const v of this.hurt) {
+      const d = (v.x - m.x) * (v.x - m.x) + (v.y - m.y) * (v.y - m.y);
+      if (d < near) { best = v; near = d; }
+    }
+    foeLight.sprite(glow, m.x, m.y, 0.42, 0.42, 0, 0xff7ac0, 0.5 + 0.2 * Math.sin(time * 5 + m.id));
+    if (!best) return;
+    const dx = best.x - m.x, dy = best.y - m.y;
+    foes.line(soft, m.x, m.y, best.x, best.y, 9, 9, 0x5a1240, 0.55, 0.55);
+    foes.line(soft, m.x, m.y, best.x, best.y, 4.5, 4.5, 0xff8acb, 0.95, 0.95);
+    for (let i = 0; i < 3; i++) {
+      const f = (time * 1.1 + i / 3) % 1;
+      foes.sprite(plus, m.x + dx * f, m.y + dy * f, 0.8, 0.8, 0, 0xffd6ec, 1);
+    }
+    foeLight.sprite(glow, best.x, best.y, best.size / 30, best.size / 30, 0, 0xff7ac0, 0.32);
   }
 
   private bar(x: number, y: number, width: number, share: number): void {

@@ -5,22 +5,30 @@ import { FIELD_H, FIELD_W } from '../../contracts/ids';
 import type { Phase } from '../../contracts/sim';
 import type { RenderFrame } from '../../contracts/view';
 import { TUNING } from '../../data/tuning';
+import { Arcs, LIGHTNING, RAIL } from './arcs';
 import { makeAtlas, type Atlas } from './atlas';
+import { Barrier } from './barrier';
 import { Beams } from './beams';
-import { OVERSCAN, paintCity } from './city';
+import { Bosses, type Stage } from './bosses';
+import { LIGHTS_TOP, OVERSCAN, PAINT_TOP, paintCity, SKY_MAX, type LookName } from './city';
 import { Effects } from './effects';
 import { BLOOD, Enemies, type EnemyView } from './enemies';
+import { Ground } from './ground';
 import { Banner, DamageNumbers } from './numbers';
-import { AMBER, clamp, GREEN, type Layers, LIGHT, RED, WHITE } from './paint';
+import { AMBER, BLUE, clamp, extent, GREEN, ICE, type Layers, LIGHT, RED, settings, WHITE } from './paint';
 import { QuadLayer } from './quads';
 import { Robot, STAND } from './robot';
-import { Shots } from './shots';
+import { BOLT, CHARGE, DRONE, Shots } from './shots';
+import { Cores, Skills } from './skills';
+import { Lettering } from './text';
 
-const ATLAS = 'battle-atlas', CITY = 'battle-city';
+const ATLAS = 'battle-atlas';
 /** How long the picture is held when an elite dies. */
 const HIT_STOP = 0.06;
 const HIT_STOP_GAP = 0.5;
 const FIREWORKS = [RED, GREEN, 0x5ab8ff, AMBER];
+/** Most layers of full-screen light at once. */
+const SCREENS = 5;
 
 export interface BattleHooks {
   /** Asks for the state to draw. Called once per screen frame, also while the picture is held. */
@@ -28,18 +36,30 @@ export interface BattleHooks {
   ready(): void;
   failed(error: unknown): void;
 }
+export interface Outfit { readonly art: CharacterArt; readonly key: string; readonly look: LookName }
 
 /** Draws one battle. It reads the frame it is given and keeps only what it needs to look alive. */
 export class BattleScene extends Phaser.Scene {
   private layers!: Record<keyof Layers, QuadLayer>;
+  private all!: QuadLayer[];
   private atlas!: Atlas;
   private enemies!: Enemies;
   private shots!: Shots;
   private effects!: Effects;
   private beams!: Beams;
+  private arcs!: Arcs;
+  private ground!: Ground;
+  private barrier!: Barrier;
+  private skills!: Skills;
+  private cores!: Cores;
+  private bosses!: Bosses;
   private numbers!: DamageNumbers;
   private banner!: Banner;
   private robot!: Robot;
+  private city!: Phaser.GameObjects.Image;
+  private windows!: Phaser.GameObjects.Image;
+  private worn: { key: string; look: string } = { key: '', look: '' };
+  private dressing: Promise<void> = Promise.resolve();
   private running = false;
 
   /** Seconds the picture has been alive. Stops while paused or held. */
@@ -57,42 +77,86 @@ export class BattleScene extends Phaser.Scene {
   private wash = 0;
   private washTint = WHITE;
   private next = 0;
+  /** 0 to 1: how fast things are dying now. It lights the city. */
+  private streak = 0;
 
-  private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** No full-screen flashes. */
+  private get calm(): boolean { return this.still.matches || !settings.flashes; }
 
-  constructor(private readonly art: CharacterArt, private readonly ratio: number, private readonly hooks: BattleHooks) {
+  constructor(private readonly first: Outfit, private readonly ratio: number, private readonly hooks: BattleHooks) {
     super('battle');
   }
 
   create(): void {
     this.cameras.main.setOrigin(0).setZoom(this.ratio);
-    paintCity(this, CITY, this.ratio);
-    this.add.image(-OVERSCAN, -OVERSCAN, CITY).setOrigin(0).setScale(1 / this.ratio).setDepth(0);
+    this.measureSky();
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.measureSky, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.measureSky, this));
     this.atlas = makeAtlas(this, ATLAS, this.ratio);
     const layer = (capacity: number, depth: number, light: boolean) => new QuadLayer(this, ATLAS, capacity, depth, light);
     this.layers = {
-      under: layer(1400, 1, true), bodies: layer(2600, 2, false), trails: layer(6200, 3, true), shots: layer(800, 4, false),
-      fx: layer(1200, 5, true), marks: layer(1400, 7, false), screen: layer(12, 8, true),
+      ground: layer(900, 0.5, false), under: layer(2000, 1, true), bodies: layer(3200, 2, false), trails: layer(6600, 3, true), shots: layer(900, 4, false),
+      fx: layer(5200, 5, true), foeLight: layer(1600, 5.4, true), foes: layer(1400, 5.5, false), marks: layer(1500, 7, false), screen: layer(SCREENS, 8, true), warn: layer(1600, 9, false),
     };
-    const { atlas, layers } = this;
+    this.all = Object.values(this.layers);
+    const { atlas, layers } = this, words = new Lettering(atlas);
     this.enemies = new Enemies(atlas, layers);
     this.shots = new Shots(atlas, layers);
     this.effects = new Effects(atlas, layers.fx, layers.bodies);
     this.beams = new Beams(atlas, layers, this.effects);
+    this.arcs = new Arcs(atlas, layers);
+    this.ground = new Ground(atlas, layers);
+    this.barrier = new Barrier(atlas, layers, this.effects);
+    this.skills = new Skills(atlas, layers, this.effects, (tint, force) => this.flood(tint, force));
+    this.cores = new Cores(atlas, layers, this.effects, () => { this.flood(AMBER, 0.35); });
+    const stage: Stage = {
+      jolt: (force) => this.jolt(force), wash: (tint, force) => this.flood(tint, force), alarm: (force) => { this.alarm = Math.max(this.alarm, force); this.wall = 1; },
+      hold: (seconds) => { if (!this.calm) { this.hold = Math.max(this.hold, seconds); this.sinceHold = 0; } },
+    };
+    this.bosses = new Bosses(atlas, layers, this.effects, this.arcs, words, stage);
     this.numbers = new DamageNumbers(atlas, layers.marks);
     this.banner = new Banner(atlas, layers.marks);
-    Robot.load(this, this.art, this.ratio).then((robot) => {
-      this.robot = robot;
+    this.enemies.onShieldBreak = (v) => { this.effects.shatter(v.x, v.y + v.size * 0.6, 9, 330, 0.9, 0x9fd4ff); this.effects.pop(atlas.ring, v.x, v.y, v.size / 80, v.size / 38, 0.3, 0x86c6ff, 1, 0.2); };
+    this.dress(this.first).then(() => {
       this.running = true;
       this.hooks.ready();
     }).catch((error: unknown) => this.hooks.failed(error));
   }
 
+  /** Changes the robot, the sky, or neither. Calls wait for each other. */
+  dress(next: Outfit): Promise<void> {
+    const change = async () => {
+      if (next.look !== this.worn.look) {
+        const key = `city-${next.look}`, lights = `lights-${next.look}`, old = this.worn.look;
+        paintCity(this, key, lights, next.look, this.ratio);
+        if (this.city) { this.city.setTexture(key); this.windows.setTexture(lights); this.textures.remove(`city-${old}`); this.textures.remove(`lights-${old}`); }
+        else {
+          this.city = this.add.image(-OVERSCAN, PAINT_TOP, key).setOrigin(0).setScale(1 / this.ratio).setDepth(0);
+          this.windows = this.add.image(-OVERSCAN, LIGHTS_TOP, lights).setOrigin(0).setScale(1 / this.ratio).setDepth(0.2).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+        }
+        this.worn.look = next.look;
+      }
+      if (next.key !== this.worn.key) {
+        const robot = await Robot.load(this, next.art, next.key, this.ratio);
+        this.robot?.destroy();
+        this.robot = robot;
+        this.worn.key = next.key;
+      }
+    };
+    // One that failed must not stop the next.
+    return (this.dressing = this.dressing.catch(() => undefined).then(change));
+  }
+
+  private measureSky(): void {
+    extent.sky = clamp(this.scale.height / this.ratio - FIELD_H, 0, SKY_MAX);
+  }
+
   reset(): void {
     if (!this.running) return;
-    for (const part of [this.enemies, this.shots, this.effects, this.beams, this.numbers, this.banner, this.robot]) part.clear();
+    for (const part of [this.enemies, this.shots, this.effects, this.beams, this.arcs, this.barrier, this.skills, this.cores, this.bosses, this.numbers, this.banner, this.robot]) part.clear();
     this.waiting.length = 0;
-    this.hold = this.shake = this.alarm = this.wash = this.wall = 0;
+    this.hold = this.shake = this.alarm = this.wash = this.wall = this.streak = 0;
     this.sinceHold = 9;
     this.lastTick = -1;
     this.eliteDied = false;
@@ -100,7 +164,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** Quads drawn in the last frame, for the test page. */
   get quads(): number {
-    return Object.values(this.layers).reduce((sum, l) => sum + l.used, 0);
+    return this.all.reduce((sum, l) => sum + l.used, 0);
   }
 
   override update(): void {
@@ -117,7 +181,8 @@ export class BattleScene extends Phaser.Scene {
     }
     this.sinceHold += dt;
     this.clock += dt;
-    for (const l of Object.values(this.layers)) l.clear();
+    for (const l of this.all) l.clear();
+    this.layers.trails.strength = this.layers.fx.strength = settings.effects;
     if (!frame) {
       this.enemies.clear(); this.shots.clear();
       this.effects.draw(dt);
@@ -130,7 +195,7 @@ export class BattleScene extends Phaser.Scene {
     this.waiting.length = 0;
     for (const e of frame.events) this.read(e, frame);
     this.paint(frame, dt);
-    if (this.eliteDied && this.pace < 1.5 && this.sinceHold > HIT_STOP_GAP) { this.hold = HIT_STOP; this.sinceHold = 0; }
+    if (this.eliteDied && this.pace < 1.5 && this.sinceHold > HIT_STOP_GAP && !this.calm) { this.hold = HIT_STOP; this.sinceHold = 0; }
     this.eliteDied = false;
   }
 
@@ -143,49 +208,74 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private jolt(force: number): void {
-    if (this.calm.matches) return;
+    if (this.still.matches || !settings.shake) return;
     this.shake = Math.min(1, this.shake + force * (this.pace > 3 ? 0.4 : this.pace > 1.5 ? 0.7 : 1));
   }
 
+  /** Colours the whole screen for a moment. A weaker wave never cuts a stronger one short. */
+  private flood(tint: number, force: number): void {
+    if (force < this.wash) return;
+    this.wash = force; this.washTint = tint;
+  }
+
   private read(e: SimEvent, { state }: RenderFrame): void {
-    const { effects } = this;
+    const { effects, robot, atlas, bosses } = this;
     switch (e.kind) {
       case 'hit': {
         const v = this.enemies.find(e.target), tint = LIGHT[e.colour] ?? WHITE;
         if (v) v.flash = 1;
         effects.hit(e.x, e.y, tint, e.focused);
-        this.numbers.hit(e.target, e.x, e.y - (v?.size ?? 12), e.amount, e.focused, e.armoured, this.pace);
+        this.numbers.hit(e.target, e.x, e.y - (v?.boss ? 10 : v?.size ?? 12), e.amount, e.focused, e.armoured, this.pace);
         break;
       }
       case 'splash':
         effects.splash(e.x, e.y, e.radius, LIGHT[e.colour] ?? WHITE);
         if (e.radius > 90) this.jolt(0.12);
         break;
+      case 'arc':
+        if (e.rail) {
+          this.arcs.add(RAIL, e.from.x, e.from.y, e.to.x, e.to.y, LIGHT[e.colour] ?? GREEN);
+          this.jolt(0.16);
+        } else this.arcs.add(LIGHTNING, e.from.x, e.from.y, e.to.x, e.to.y, LIGHT[e.colour] ?? WHITE, e.from.y > TUNING.gun.y - 12 ? 1.25 : 0.9);
+        break;
       case 'death': {
         const v = this.enemies.find(e.id);
+        this.streak = Math.min(1, this.streak + (e.elite ? 0.25 : 0.045));
+        if (v?.boss) { v.dead = true; break; }
         if (!v || v.dead) { effects.burst(e.x, e.y, 6, 200, 0.3, 4, AMBER); break; }
         v.dead = true;
-        effects.death(e.x, e.y, v.size, v.elite, v.body, this.enemies.scaleOf(v), v.turn, BLOOD[v.shape] ?? AMBER);
+        effects.death(e.x, v.y, v.size, v.elite, v.body, this.enemies.scaleOf(v), v.turn, BLOOD[v.shape] ?? AMBER);
         if (v.elite) { this.eliteDied = true; this.jolt(0.55); }
         break;
       }
       case 'fire':
-        if (e.weapon === 'lance-laser' || e.weapon === 'cryo-beam') this.robot.shoot();
-        else this.robot.launch(e.weapon === 'siege-rocket');
+        this.fire(e.weapon);
         break;
       case 'base-hit': {
         const force = clamp(e.amount / Math.max(1, state.maxHp) * 6, 0.15, 1);
         this.alarm = Math.min(1, Math.max(this.alarm, 0.45 + force * 0.55));
         this.wall = 1;
-        this.robot.flinch(force);
+        robot.flinch(force);
         this.jolt(0.3 + force * 0.5);
         break;
       }
+      case 'barrier':
+        if (e.broke) { this.barrier.burst(); this.flood(BLUE, 0.6); this.jolt(0.6); } else { this.barrier.struck(e.x); this.jolt(0.1); }
+        break;
+      case 'skill':
+        this.skills.start(e.skill); robot.launch(true); this.jolt(0.55);
+        break;
+      case 'core': this.cores.drop(e.x, e.y); break;
+      case 'boss-start': bosses.start(e.boss, e.id); this.banner.clear(); break;
+      case 'boss-warning': bosses.warning(); break;
+      case 'boss-attack': bosses.struck(e.attack, e.stopped, e.x, e.y); if (!e.stopped) robot.flinch(0.6); break;
+      case 'boss-second': bosses.half(); break;
+      case 'boss-death': bosses.die(e.x, e.y); this.streak = 1; break;
       case 'fusion': {
-        const tint = LIGHT[e.colour] ?? WHITE, calm = this.calm.matches;
-        this.wash = 1; this.washTint = tint;
-        effects.pop(this.atlas.shock, STAND.x, STAND.y - 130, 0.6, calm ? 2.4 : 11, 0.8, tint, 1, 0.2);
-        effects.pop(this.atlas.glow, STAND.x, STAND.y - 130, 2, calm ? 3 : 7, 0.7, tint, 1, 0.15);
+        const tint = LIGHT[e.colour] ?? WHITE, { calm } = this;
+        this.flood(tint, 1);
+        effects.pop(atlas.shock, STAND.x, STAND.y - 130, 0.6, calm ? 2.4 : 11, 0.8, tint, 1, 0.2);
+        effects.pop(atlas.glow, STAND.x, STAND.y - 130, 2, calm ? 3 : 7, 0.7, tint, 1, 0.15);
         effects.burst(STAND.x, STAND.y - 130, 40, 900, 0.7, 7, tint);
         break;
       }
@@ -193,57 +283,92 @@ export class BattleScene extends Phaser.Scene {
         this.banner.show(e.wave);
         break;
       case 'focus':
-        if (e.state === 'ready') effects.pop(this.atlas.flare, this.robot.muzzle.x, this.robot.muzzle.y, 0.4, 1.1, 0.3, 0xbfe4ff, 1, 0.3);
+        if (e.state === 'ready') effects.pop(atlas.flare, robot.muzzle.x, robot.muzzle.y, 0.4, 1.1, 0.3, 0xbfe4ff, 1, 0.3);
         break;
       default:
         break;
     }
   }
 
+  /** Every weapon has its own flash at the muzzle. What leaves the racks gets one in `launched`. */
+  private fire(weapon: string): void {
+    const { effects, robot, atlas } = this, { x, y } = robot.muzzle;
+    switch (weapon) {
+      case 'lance-laser': case 'scorch-jet': robot.shoot(); break;
+      case 'cryo-beam': robot.shoot(0.5); effects.pop(atlas.star, x, y, 0.6, 1.8, 0.2, ICE, 1, 0.2); break;
+      case 'rail-driver':
+        robot.shoot(2.6);
+        effects.pop(atlas.flare, x, y, 1.6, 4.2, 0.16, WHITE, 1, 0.3); effects.pop(atlas.glow, x, y, 1.4, 2.8, 0.22, GREEN, 1, 0.2); effects.pop(atlas.shock, x, y, 0.2, 1, 0.3, 0xc9ffd8, 1, 0.2);
+        effects.jet(x, y, 12, 560, 0.35, 5, GREEN, Math.PI / 2, 2.2); effects.pop(atlas.smoke, x, y + 10, 0.5, 1.7, 0.7, 0x9fb4bb, 0.6, 0.1, this.layers.bodies);
+        break;
+      case 'arc-coil': robot.shoot(0.6); effects.pop(atlas.star, x, y, 1.4, 2.6, 0.12, 0xd6ffe0, 1, 0.3, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.6, 1.2, 0.16, GREEN, 1, 0.2); break;
+      case 'gravity-charge': robot.shoot(1.3); effects.pop(atlas.ring, x, y, 0.9, 0.12, 0.26, BLUE, 1, 0.4); effects.pop(atlas.glow, x, y, 0.6, 1.3, 0.2, BLUE, 1, 0.2); break;
+      case 'shield-pylon': effects.pop(atlas.shock, STAND.x, STAND.y - 40, 0.4, 3, 0.5, BLUE, 0.7, 0.1); break;
+      default: robot.launch(weapon === 'siege-rocket');
+    }
+  }
+
   private paint(frame: RenderFrame, dt: number): void {
-    const { state } = frame, { layers, atlas, effects, robot } = this;
+    const { state } = frame, { layers, atlas, effects, robot } = this, combat = state.phase === 'combat';
     // Animation in the field runs on game time, so a frozen run looks frozen.
     const field = (state.tick + frame.alpha) / 60;
     // Things that happen 4 times as often must also be over sooner.
-    const quick = dt * (this.pace < 1.5 ? 1 : this.pace < 3 ? 1.3 : 1.7);
+    const quick = dt * (this.pace < 1.5 ? 1 : this.pace < 3 ? 1.3 : 1.7), { calm } = this;
 
-    this.barrier(state.hp / (state.maxHp || 1), dt);
+    this.glow(dt);
+    this.skills.draw(state.skill, this.clock, dt);
+    this.ground.draw(state.ground, field);
+    this.wallLine(state.hp / (state.maxHp || 1), dt);
     this.beams.cone(state.focus, this.clock, dt);
-    this.enemies.draw(state.enemies, frame.alpha, field, quick, this.leaving, this.pace < 1.5 ? 0.9 : 0.6);
+    const boss = this.bosses.idOf(state);
+    // The boss is drawn from the last place its picture had, then its escort in front of it.
+    this.bosses.draw(state, this.enemies, field, dt);
+    this.enemies.draw(state.enemies, frame.alpha, field, quick, this.leaving, calm ? 0.35 : this.pace < 1.5 ? 0.9 : 0.6, boss);
     this.shots.draw(state.projectiles, frame.alpha, quick, this.launched);
-    if (state.phase === 'combat') this.beams.draw(state.weapons, this.enemies, robot.muzzle, this.clock, dt);
+    if (combat) this.beams.draw(state.weapons, this.enemies, robot.muzzle, this.clock, dt);
     else { this.beams.target = 0; this.beams.heat = 0; }
-    this.aftermath(state.phase, dt);
+    this.arcs.draw(quick);
+    this.barrier.draw(state.barrier, state.skill.id === 'bulwark' && state.skill.active > 0, this.clock, dt);
+    this.cores.draw(this.clock, dt);
+    if (!this.bosses.ending) this.aftermath(state.phase, dt);
     effects.draw(quick);
     this.numbers.draw(quick);
     // The banner waits behind a card choice, so it is not missed.
-    if (state.phase === 'combat') this.banner.draw(quick);
+    if (combat) this.banner.draw(quick);
 
     const { gun } = TUNING, look = this.enemies.find(this.beams.target);
     const at = state.focus.active ? state.focus : look;
     robot.draw(this.clock, dt, at ? Math.atan2(at.x - gun.x, gun.y - at.y) : null, state.focus.active ? Math.max(0.7, this.beams.heat) : this.beams.heat, state.phase);
 
-    const calm = this.calm.matches;
+    const mid = (FIELD_H - extent.sky) / 2, tall = FIELD_H + extent.sky, rim = (tint: number, alpha: number) => layers.screen.sprite(atlas.edge, FIELD_W / 2, mid, (FIELD_W + 30) / atlas.edge.w, (tall + 30) / atlas.edge.h, 0, tint, alpha);
     if (this.alarm > 0) {
-      const a = this.alarm * this.alarm;
-      if (!calm) layers.screen.sprite(atlas.edge, FIELD_W / 2, FIELD_H / 2, (FIELD_W + 30) / atlas.edge.w, (FIELD_H + 30) / atlas.edge.h, 0, 0xff2a1c, a * 0.95);
+      if (!calm) rim(0xff2a1c, this.alarm * this.alarm * 0.95);
       this.alarm = Math.max(0, this.alarm - dt * 1.6);
     }
     if (this.wash > 0) {
-      const a = this.wash * this.wash;
-      if (!calm) {
-        layers.screen.sprite(atlas.solid, FIELD_W / 2, FIELD_H / 2, (FIELD_W + 60) / 8, (FIELD_H + 60) / 8, 0, this.washTint, a * 0.62);
-        layers.screen.sprite(atlas.edge, FIELD_W / 2, FIELD_H / 2, (FIELD_W + 30) / atlas.edge.w, (FIELD_H + 30) / atlas.edge.h, 0, this.washTint, this.wash * 0.7);
-      }
+      if (!calm) { layers.screen.sprite(atlas.solid, FIELD_W / 2, mid, (FIELD_W + 60) / 8, (tall + 60) / 8, 0, this.washTint, this.wash * this.wash * 0.62); rim(this.washTint, this.wash * 0.7); }
       this.wash = Math.max(0, this.wash - dt * 1.5);
     }
-    this.shake = calm ? 0 : Math.max(0, this.shake - dt * 2.6);
+    this.shake = Math.max(0, this.shake - dt * 2.6);
     const reach = this.shake * this.shake * 13, t = this.clock;
-    this.cameras.main.setScroll(reach * Math.sin(t * 71), reach * Math.sin(t * 89 + 2));
+    this.cameras.main.setScroll(reach * Math.sin(t * 71), reach * Math.sin(t * 89 + 2) - extent.sky);
+  }
+
+  /** The city answers a streak of kills: its windows light up and a warm glow climbs from the streets. */
+  private glow(dt: number): void {
+    this.streak = Math.max(0, this.streak - this.streak * dt * 0.9 - dt * 0.02);
+    const s = this.streak, a = clamp((s - 0.12) / 0.75, 0, 1), { under } = this.layers, { soft, glow } = this.atlas;
+    this.effects.wild = a;
+    this.windows.setVisible(a > 0.01);
+    if (a <= 0.01) return;
+    const beat = 0.88 + 0.12 * Math.sin(this.clock * 9), tint = a > 0.8 ? 0xffd98a : AMBER;
+    this.windows.setAlpha(a * beat).setTint(tint);
+    under.line(soft, -20, 900, FIELD_W + 20, 900, 120 + 200 * a, 120 + 200 * a, 0xff8a3a, 0.42 * a * beat, 0.42 * a * beat);
+    if (a > 0.45) for (let i = 0; i < 5; i++) under.sprite(glow, 54 + i * 108, 900, 1.5, 1.2 + (a - 0.45) * 5 * (0.7 + 0.3 * Math.sin(this.clock * 6 + i * 2)), 0, 0xffa04a, (a - 0.45) * 1.1);
   }
 
   /** The line enemies must not cross. It reddens as the base weakens and flares when it is hit. */
-  private barrier(health: number, dt: number): void {
+  private wallLine(health: number, dt: number): void {
     // A beaten base has no power left.
     if (health <= 0) return;
     const { under } = this.layers, { soft } = this.atlas, y = TUNING.baseLine, weak = health < 0.3;
@@ -260,7 +385,7 @@ export class BattleScene extends Phaser.Scene {
     this.next -= dt;
     if (this.next > 0) return;
     this.next = phase === 'won' ? 0.42 : 0.3;
-    if (phase === 'won') this.effects.firework(70 + Math.random() * 400, 120 + Math.random() * 380, FIREWORKS[Math.floor(Math.random() * FIREWORKS.length)]!);
+    if (phase === 'won') { this.streak = 1; this.effects.firework(70 + Math.random() * 400, 120 + Math.random() * 380, FIREWORKS[Math.floor(Math.random() * FIREWORKS.length)]!); }
     else this.effects.puff(STAND.x + (Math.random() - 0.5) * 110, STAND.y - 190);
   }
 
@@ -270,7 +395,11 @@ export class BattleScene extends Phaser.Scene {
   };
 
   private readonly launched = (x: number, y: number, kind: number): void => {
-    // Only what leaves the racks. Small missiles are born in the sky.
-    if (y > TUNING.gun.y - 40) this.effects.launch(x, y, kind === 2, kind === 2 ? RED : GREEN);
+    if (kind === BOLT) { this.enemies.fired(x, y); this.effects.pop(this.atlas.glow, x, y, 1.6, 0.4, 0.25, 0xff5a2a, 1, 0.2); return; }
+    // Only what leaves the robot. Small missiles are born in the sky.
+    if (y < TUNING.gun.y - 40) return;
+    if (kind === CHARGE) this.effects.pop(this.atlas.glow, x, y, 0.4, 1, 0.2, BLUE, 1, 0.2);
+    else this.effects.launch(x, y, kind === 2, kind === 2 ? RED : GREEN);
+    if (kind === DRONE) this.effects.burst(x, y, 2, 180, 0.2, 3, GREEN);
   };
 }
