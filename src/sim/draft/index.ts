@@ -1,5 +1,6 @@
-import { STATS, type CardDef, type CardId, type Colour, type SimState, type StatId } from '../../contracts';
-import { CARDS, ROBOTS, TUNING, WEAPONS } from '../../data';
+import type { CardDef, CardId, Colour, SimState } from '../../contracts';
+import { CARDS, TUNING, WEAPONS } from '../../data';
+import { applyEffect, createBuild } from '../build';
 import type { Draft, Run } from '../run';
 
 const history = new WeakMap<SimState, { first: boolean; banned: Set<CardId> }>();
@@ -40,6 +41,7 @@ function eligible(s: SimState): CardDef[] {
       case 'fusion': return !s.fusions.includes(effect.colour);
       case 'stat': return effect.stat !== 'fire-rate' || shots;
       case 'behaviour': return effect.hook !== 'tenth-shot' || shots;
+      default: return true;
     }
   });
 }
@@ -85,7 +87,7 @@ function pick(run: Run, id: CardId) {
       run.emit({ tick: s.tick, kind: 'fusion', colour: effect.colour });
       break;
     case 'stat':
-      build.stats[effect.stat] += effect.amount;
+      applyEffect(build, effect);
       if (effect.stat === 'focus-capacity') {
         const extra = TUNING.focus.capacity * effect.amount;
         s.focus.capacity += extra;
@@ -93,14 +95,14 @@ function pick(run: Run, id: CardId) {
       }
       break;
     case 'behaviour': {
-      const { hook, params } = effect;
-      const copies = (build.hooks.get(hook)?.copies ?? 0) + 1;
-      build.hooks.set(hook, { copies, params });
-      if (hook === 'repair') {
-        s.maxHp += params.max!;
-        s.hp += params.max!;
+      applyEffect(build, effect);
+      if (effect.hook === 'repair') {
+        s.maxHp += effect.params.max!;
+        s.hp += effect.params.max!;
       }
+      break;
     }
+    default: applyEffect(build, effect);
   }
 }
 
@@ -129,12 +131,7 @@ function open(run: Run) {
 }
 
 export const draft: Draft = {
-  createBuild(config) {
-    const passive = ROBOTS.find(r => r.id === config.robot)!.passive.modifiers;
-    const stats = {} as Record<StatId, number>;
-    for (const id of STATS) stats[id] = 1 + (passive[id] ?? 0) + (config.modifiers[id] ?? 0);
-    return { stats, hooks: new Map() };
-  },
+  createBuild,
 
   gainEnergy({ state: s, build }, points) {
     s.light += points * TUNING.energyPerPoint * build.stats.energy;

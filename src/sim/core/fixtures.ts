@@ -1,18 +1,20 @@
-import { STATS, type EnemyId, type HookId, type RunConfig, type StatId, type WeaponId } from '../../contracts';
+import type { EnemyId, HookId, RunConfig, WeaponId } from '../../contracts';
 import { CARDS, ENEMIES, TUNING } from '../../data';
+import { createBuild } from '../build';
 import type { Draft } from '../run';
 import { createBattle, type Battle } from './battle';
 
 export const config: RunConfig = {
   stage: 1, seed: 81, robot: 'rook', loadout: ['seeker-missiles', 'lance-laser', 'cryo-beam', 'siege-rocket'],
-  relics: [], modifiers: {}, ascension: 0,
+  effects: [], endless: false, robotLevel: 1, ascension: 0,
 };
 
 export const stub: Draft = {
-  createBuild({ modifiers }) {
-    const stats = {} as Record<StatId, number>;
-    for (const id of STATS) stats[id] = 1 + (modifiers[id] ?? 0);
-    return { stats, hooks: new Map() };
+  // Without the robot's passive, so tests see plain numbers.
+  createBuild(c) {
+    const build = createBuild(c);
+    build.stats['focus-capacity'] = 1 + c.effects.reduce((sum, e) => sum + (e.kind === 'stat' && e.stat === 'focus-capacity' ? e.amount : 0), 0);
+    return build;
   },
   gainEnergy({ state, build }, points) {
     state.light += points * TUNING.energyPerPoint * build.stats.energy;

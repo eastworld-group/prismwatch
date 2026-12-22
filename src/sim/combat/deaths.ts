@@ -33,10 +33,11 @@ export function resolveDeaths(run: Battle) {
     const i = deaths.enemy[j]!;
     const points = e.points[i]!;
     state.kills++;
+    if (e.elite[i]) run.elites++;
     run.draft.gainEnergy(run, points);
     run.emit({
       tick: state.tick, kind: 'death', id: e.id[i]!, enemy: ENEMIES[e.kind[i]!]!.id,
-      x: e.x[i]!, y: e.y[i]!, light: points * TUNING.energyPerPoint * run.build.stats.energy,
+      x: e.x[i]!, y: e.y[i]!, light: points * TUNING.energyPerPoint * run.build.stats.energy, elite: !!e.elite[i],
     });
     if (!deaths.secondary[j]) onKill(run, i, deaths.source[j]!);
   }
@@ -57,7 +58,7 @@ export function baseHits(run: Battle) {
     const def = ENEMIES[e.kind[first]!]!;
     const amount = def.contactDamage * (e.elite[first] ? ELITE.contactDamage : 1);
     state.hp = Math.max(0, state.hp - amount);
-    run.emit({ tick: state.tick, kind: 'base-hit', amount, hp: state.hp });
+    run.emit({ tick: state.tick, kind: 'base-hit', x: e.x[first]!, amount, hp: state.hp });
     run.removeEnemy(first);
     const repulse = run.build.hooks.get('repulse')?.params;
     if (repulse && state.tick >= run.repulseReady) {

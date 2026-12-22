@@ -1,4 +1,4 @@
-import type { Command, EnemyPool, ProjectilePool, RunConfig, Sim, SimEvent, SimState } from '../contracts';
+import type { Command, EnemyPool, GroundPool, ProjectilePool, RunConfig, Sim, SimEvent, SimState } from '../contracts';
 import { ENEMIES, TUNING } from '../data';
 
 /** A stand-in for building visuals and menus. It moves things and fires every kind of event. It has no real rules. */
@@ -8,12 +8,13 @@ export function createFakeSim(config: RunConfig): Sim {
   const E = 512, P = 768;
   const enemies: EnemyPool = { ...pool(E), hp: f(E), maxHp: f(E), shield: f(E), slow: f(E).fill(1), lit: new Uint8Array(E), elite: new Uint8Array(E) };
   const shots: ProjectilePool = { ...pool(P), vx: f(P), vy: f(P), target: new Uint32Array(P), damage: f(P) };
+  const ground: GroundPool = { count: 0, capacity: 64, kind: new Uint16Array(64), x: f(64), y: f(64), radius: f(64), remaining: new Uint16Array(64) };
   const state: SimState = {
     config, tick: 0, phase: 'combat', wave: 1, waveTick: 0, hp: 100, maxHp: 100, light: 0, lightNeeded: 8, level: 1, picksOwed: 0, rerollsLeft: 1, bansLeft: 1, kills: 0,
     fusions: [], cards: [], draft: null,
     focus: { active: false, auto: false, byAuto: false, x: 270, y: 200, light: 240, capacity: 240 },
     weapons: config.loadout.map((weapon) => ({ weapon, rank: 1, cooldown: 0, targets: [], ramp: 0 })),
-    enemies, projectiles: shots,
+    enemies, projectiles: shots, ground, skill: { id: 'barrage', cooldown: 0, cooldownMax: 2100, active: 0 }, barrier: null, boss: null, cores: 0,
   };
   let nextId = 1, events: SimEvent[] = [], seed = config.seed || 1;
   const rnd = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296;
@@ -63,7 +64,7 @@ export function createFakeSim(config: RunConfig): Sim {
         enemies.prevX[i] = enemies.x[i]!; enemies.prevY[i] = enemies.y[i]!;
         enemies.y[i]! += (ENEMIES[enemies.kind[i]!]!.speed / 60) * enemies.slow[i]!;
         enemies.lit[i] = fo.active && Math.abs(enemies.x[i]! - fo.x) < 80 ? 1 : 0;
-        if (enemies.y[i]! > TUNING.baseLine) { state.hp = Math.max(1, state.hp - 3); emit({ tick: t, kind: 'base-hit', amount: 3, hp: state.hp }); drop(enemies, i); }
+        if (enemies.y[i]! > TUNING.baseLine) { state.hp = Math.max(1, state.hp - 3); emit({ tick: t, kind: 'base-hit', x: 270, amount: 3, hp: state.hp }); drop(enemies, i); }
       }
       if (t % 40 === 0 && enemies.count) for (let k = 0; k < 4; k++) {
         const rack = TUNING.racks[k % 3]!, i = add(shots, k === 3 ? 2 : 0, rack.x, rack.y);
@@ -82,7 +83,7 @@ export function createFakeSim(config: RunConfig): Sim {
             emit({ tick: t, kind: 'hit', target: enemies.id[e]!, x, y, amount, colour: 'green', focused: enemies.lit[e] === 1, armoured: enemies.kind[e] === 2 });
             if (shots.kind[i] === 2) emit({ tick: t, kind: 'splash', x, y, radius: 72, colour: 'red' });
             enemies.hp[e]! -= amount;
-            if (enemies.hp[e]! <= 0) { state.kills++; state.light++; emit({ tick: t, kind: 'death', id: enemies.id[e]!, enemy: ENEMIES[enemies.kind[e]!]!.id, x, y, light: 1 }); drop(enemies, e); }
+            if (enemies.hp[e]! <= 0) { state.kills++; state.light++; emit({ tick: t, kind: 'death', id: enemies.id[e]!, enemy: ENEMIES[enemies.kind[e]!]!.id, x, y, light: 1, elite: enemies.elite[e] === 1 }); drop(enemies, e); }
             drop(shots, i); continue;
           }
         } else if (shots.y[i]! < -40) { drop(shots, i); continue; }
@@ -92,6 +93,6 @@ export function createFakeSim(config: RunConfig): Sim {
     },
     drainEvents(into) { into.push(...events); events = []; },
     hash: () => state.tick,
-    result: () => (state.phase === 'won' || state.phase === 'lost' ? { won: state.phase === 'won', wavesCleared: state.wave - 1, ticks: state.tick, level: state.level, kills: state.kills, damageByWeapon: {} } : null),
+    result: () => (state.phase === 'won' || state.phase === 'lost' ? { won: state.phase === 'won', wavesCleared: state.wave - 1, ticks: state.tick, level: state.level, kills: state.kills, hp: state.hp, config, fusions: [...state.fusions], cards: [...state.cards], elites: 0, bosses: [], blocked: 0, damageByWeapon: {} } : null),
   };
 }

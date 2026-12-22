@@ -143,7 +143,7 @@ describe('readouts', () => {
     expect(damageRows({ 'cryo-beam': 25, 'lance-laser': 75, 'siege-rocket': 0 }).map((r) => [r.weapon, r.percent, r.bar])).toEqual([['lance-laser', 75, 1], ['cryo-beam', 25, 1 / 3]]);
   });
   it('says plainly how the run ended', () => {
-    const run = { ticks: 1, level: 1, kills: 1, damageByWeapon: {} };
+    const run = { ticks: 1, level: 1, kills: 1, damageByWeapon: {}, hp: 1, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, config: { seed: 1, stage: 1, endless: false, robot: 'rook', robotLevel: 1, loadout: ALL, effects: [], ascension: 0 } } as const;
     expect(resultText({ ...run, won: true, wavesCleared: 15 })).toMatchObject({ title: 'You won', wave: 15 });
     expect(resultText({ ...run, won: false, wavesCleared: 6 })).toMatchObject({ title: 'You lost', wave: 7 });
     expect(resultText({ ...run, won: false, wavesCleared: 15 }).wave).toBe(15);

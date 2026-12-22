@@ -3,13 +3,13 @@ import type { GameUi, GameView, RunConfig, RunResult, Speed } from '../contracts
 import { createFakeSim } from '../dev/fakeSim';
 import { Session } from './session';
 
-const config: RunConfig = { seed: 7, stage: 1, robot: 'rook', loadout: ['seeker-missiles', 'lance-laser'], relics: [], modifiers: {}, ascension: 0 };
+const config: RunConfig = { seed: 7, stage: 1, robot: 'rook', loadout: ['seeker-missiles', 'lance-laser'], effects: [], endless: false, robotLevel: 1, ascension: 0 };
 
 function play(speed: Speed) {
-  const session = new Session({ createSim: createFakeSim, newRun: () => config, speed, autoLock: false });
-  const view = { onFrame: null, onAim: null, fps: 60, ready: Promise.resolve(), reset() {}, destroy() {} } as GameView;
   const results: RunResult[] = [];
-  const ui: GameUi = { update() {}, showResult: (r) => results.push(r), reset() {}, destroy() {} };
+  const session = new Session({ createSim: createFakeSim, newRun: () => config, speed, autoLock: false, onResult: (r) => results.push(r), onLeave() {} });
+  const view = { onFrame: null, onAim: null, fps: 60, ready: Promise.resolve(), reset() {}, destroy() {}, prepare: () => Promise.resolve() } as GameView;
+  const ui: GameUi = { update() {}, reset() {}, destroy() {} };
   session.attach(view, ui);
   return { session, view, results, frames: (n: number) => { for (let i = 0; i < n; i++) view.onFrame!(1 / 60); } };
 }

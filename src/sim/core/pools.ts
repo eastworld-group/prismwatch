@@ -32,10 +32,10 @@ export function projectilePool() {
   };
 }
 
-export function burningGround() {
+export function groundPool() {
   const n = TUNING.maxProjectiles;
   return {
-    count: 0, capacity: n,
+    count: 0, capacity: n, kind: new Uint16Array(n),
     x: new Float64Array(n), y: new Float64Array(n), radius: new Float64Array(n),
     source: new Uint16Array(n), dps: new Float64Array(n), remaining: new Uint16Array(n),
     nextHit: new Uint32Array(n),
@@ -44,7 +44,7 @@ export function burningGround() {
 
 export type Enemies = ReturnType<typeof enemyPool>;
 export type Shots = ReturnType<typeof projectilePool>;
-export type Fires = ReturnType<typeof burningGround>;
+export type Fires = ReturnType<typeof groundPool>;
 
 // Capture the columns once. All private combat fields move with their public slot.
 export function remover(pool: Enemies | Shots | Fires) {

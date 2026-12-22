@@ -3,6 +3,7 @@ export * from './commands';
 export * from './content';
 export * from './events';
 export * from './ids';
+export * from './meta';
 export * from './save';
 export * from './sim';
 export * from './view';

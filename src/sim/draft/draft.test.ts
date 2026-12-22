@@ -18,14 +18,15 @@ function weapon(weapon: WeaponId, rank = 1) {
 }
 
 function makeRun(seed = 1, weapons = loadout, level = 2, picksOwed = 1) {
-  const config: RunConfig = { seed, loadout: weapons, robot: 'rook', stage: 1, ascension: 0, modifiers: {}, relics: [] };
+  const config: RunConfig = { seed, loadout: weapons, robot: 'rook', stage: 1, ascension: 0, effects: [], endless: false, robotLevel: 1 };
   const events: SimEvent[] = [];
   const state: SimState = {
     config, tick: 1200, wave: 1, waveTick: 1200, kills: 0, phase: 'combat', hp: 50, maxHp: 100,
     light: 0, lightNeeded: TUNING.energyFirstLevel + level * TUNING.energyPerLevel, level, picksOwed, cards: [], fusions: [],
     weapons: [weapon(weapons[0]!)], draft: null, rerollsLeft: TUNING.rerolls, bansLeft: TUNING.bans,
     focus: { active: false, auto: false, byAuto: false, x: 0, y: 0, light: 10, capacity: 288 },
-    enemies: {} as SimState['enemies'], projectiles: {} as SimState['projectiles'],
+    enemies: {} as SimState['enemies'], projectiles: {} as SimState['projectiles'], ground: {} as SimState['ground'],
+    skill: { id: 'barrage', cooldown: 0, cooldownMax: 1, active: 0 }, barrier: null, boss: null, cores: 0,
   };
   const run: Run = {
     state, build: draft.createBuild(config), draftRng: new Rng(seed), combatRng: new Rng(seed),
@@ -44,7 +45,7 @@ function exhaust(run: Run, ...except: string[]) {
 
 it('applies passive and permanent stats additively and pays several levels without opening', () => {
   const run = makeRun(1, loadout, 1, 0);
-  const build = draft.createBuild({ ...run.state.config, modifiers: { energy: 0.5, 'focus-capacity': 0.1 } });
+  const build = draft.createBuild({ ...run.state.config, effects: [{ kind: 'stat', stat: 'energy', amount: 0.5 }, { kind: 'stat', stat: 'focus-capacity', amount: 0.1 }] });
   expect(build.stats['focus-capacity']).toBeCloseTo(1.3);
   expect(build.stats.damage).toBe(1);
   draft.gainEnergy({ ...run, build }, 23);

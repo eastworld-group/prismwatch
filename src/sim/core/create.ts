@@ -22,7 +22,9 @@ export function createSimWith(draft: Draft): CreateSim {
         const won = state.phase === 'won';
         return {
           won, wavesCleared: won ? state.wave : state.wave - 1,
-          ticks: state.tick, level: state.level, kills: state.kills, damageByWeapon: { ...run.damage },
+          ticks: state.tick, level: state.level, kills: state.kills, hp: state.hp,
+          config: state.config, fusions: [...state.fusions], cards: [...state.cards],
+          elites: run.elites, bosses: [...run.bosses], blocked: run.blocked, damageByWeapon: { ...run.damage },
         };
       },
     };

@@ -18,9 +18,11 @@ export type WeaponId =
   | 'lance-laser' | 'siege-rocket' | 'scorch-jet'
   | 'seeker-missiles' | 'rail-driver' | 'arc-coil'
   | 'cryo-beam' | 'gravity-charge' | 'shield-pylon';
-export type EnemyId = 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber';
-export type BossId = string;
+export type BossId = 'rivetmaw' | 'spindle-nest' | 'kilnback' | 'splitjaw' | 'hail-cabinet' | 'siege-parliament';
+/** Bosses live in the enemy pool too, so weapons need no special case. */
+export type EnemyId = 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber' | BossId;
 export type RobotId = 'rook' | 'juno' | 'hive' | 'isla' | 'bram' | 'nix';
+export type SkillId = 'barrage' | 'overdrive' | 'swarm' | 'deep-freeze' | 'bulwark' | 'eclipse';
 export type CardId = string;
 export type RelicId = string;
 export type NodeId = string;

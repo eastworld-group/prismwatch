@@ -106,7 +106,7 @@ export function createResults(actions: UiActions): Results {
       const text = resultText(result), rows = damageRows(result.damageByWeapon);
       heading.textContent = text.title;
       line.textContent = text.line;
-      emblem.replaceChildren(pic(result.won ? ICONS.held : ICONS.fallen));
+      emblem.replaceChildren(pic((result.won ? ICONS.held : ICONS.fallen) ?? ''));
       el.classList.toggle('won', result.won);
       stats.replaceChildren(stat('Wave', text.wave), stat('Kills', result.kills), stat('Level', result.level));
       damage.replaceChildren(h('h3', '', 'Damage by weapon'), rows.length

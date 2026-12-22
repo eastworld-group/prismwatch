@@ -1,4 +1,4 @@
-import type { Command, CommandBody, CreateSim, GameUi, GameView, RenderFrame, Replay, RunConfig, Sim, SimEvent, Speed, UiActions } from '../contracts';
+import type { Command, CommandBody, CreateSim, GameUi, GameView, RenderFrame, Replay, RunConfig, RunResult, Sim, SimEvent, Speed, UiActions } from '../contracts';
 import { FixedClock } from '../render/clock';
 
 export interface SessionOptions {
@@ -6,6 +6,9 @@ export interface SessionOptions {
   readonly newRun: () => RunConfig;
   readonly speed: Speed;
   readonly autoLock: boolean;
+  /** Called once when a run is won or lost. */
+  readonly onResult: (result: RunResult) => void;
+  readonly onLeave: () => void;
   readonly onSettings?: (settings: { speed: Speed; autoLock: boolean }) => void;
 }
 
@@ -45,6 +48,7 @@ export class Session {
       this.view?.reset();
       this.ui?.reset();
     },
+    leave: () => { this.actions.setPaused(true); this.options.onLeave(); },
   };
 
   attach(view: GameView, ui: GameUi): void {
@@ -126,7 +130,7 @@ export class Session {
     const result = this.sim.result();
     if (result && !this.resultShown) {
       this.resultShown = true;
-      this.ui?.showResult(result);
+      this.options.onResult(result);
     }
     return { state, alpha: state.phase === 'combat' && !this.paused ? this.clock.alpha : 1, events: this.takeEvents(), speed: this.speed, paused: this.paused };
   }

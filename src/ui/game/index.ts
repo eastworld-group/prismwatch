@@ -1,5 +1,5 @@
 import './game-ui.css';
-import type { GameUi, UiActions } from '../../contracts';
+import type { GameUi, UiActions, RunResult } from '../../contracts';
 import { h, setInert, type PressButton } from './dom';
 import { createHud } from './hud';
 import { PressGuard } from './logic';
@@ -27,7 +27,7 @@ function watchSafeArea(root: HTMLElement): () => void {
   return () => { sizes.disconnect(); window.removeEventListener('resize', measure); };
 }
 
-export function createGameUi(parent: HTMLElement, actions: UiActions): GameUi {
+export function createGameUi(parent: HTMLElement, actions: UiActions): GameUi & { showResult(result: RunResult): void } {
   // Panels need a pause and an empty screen before a press counts. The battle buttons work at once, even while a thumb is aiming.
   const strict = new PressGuard<PressButton>({ delay: PRESS_DELAY_MS, alone: true });
   const free = new PressGuard<PressButton>({ delay: 0, alone: false });
@@ -131,7 +131,8 @@ export function createGameUi(parent: HTMLElement, actions: UiActions): GameUi {
       else if (!wantMenu && !menu.el.hidden) menu.hide();
       arrange(ended, freshCards);
     },
-    showResult(result) {
+    // Moves to src/ui/menu with the rewards.
+    showResult(result: RunResult) {
       menu.hide();
       results.show(result);
       arrange(true, false);

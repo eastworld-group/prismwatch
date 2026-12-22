@@ -1,0 +1,68 @@
+import { FLATS, STATS, type CardEffect, type FlatId, type RobotDef, type RunConfig, type StatId, type WeaponId } from '../contracts';
+import { ROBOTS, WEAPONS } from '../data';
+import type { Build } from './run';
+
+const weaponDefs = new Map(WEAPONS.map((w) => [w.id, w]));
+
+/** Adds one card or permanent upgrade to a build. Weapons, ranks and fusions change the run itself, so the draft handles those. */
+export function applyEffect(build: Build, effect: CardEffect): void {
+  switch (effect.kind) {
+    case 'stat': build.stats[effect.stat] += effect.amount; break;
+    case 'flat': build.flats[effect.flat] += effect.amount; break;
+    case 'behaviour': build.hooks.set(effect.hook, { copies: (build.hooks.get(effect.hook)?.copies ?? 0) + 1, params: effect.params }); break;
+    case 'weapon': {
+      let mods = build.weapons.get(effect.weapon);
+      if (!mods) build.weapons.set(effect.weapon, (mods = { add: {}, mul: {} }));
+      for (const [k, v] of Object.entries(effect.add ?? {})) mods.add[k] = (mods.add[k] ?? 0) + v;
+      for (const [k, v] of Object.entries(effect.mul ?? {})) mods.mul[k] = (mods.mul[k] ?? 1) * v;
+      build.cache.clear();
+      break;
+    }
+    case 'all': for (const each of effect.effects) applyEffect(build, each); break;
+    default: break;
+  }
+}
+
+export function robotOf(config: RunConfig): RobotDef {
+  const robot = ROBOTS.find((r) => r.id === config.robot);
+  if (!robot) throw new Error(`Unknown robot ${config.robot}`);
+  return robot;
+}
+
+/** What a run starts with: the robot's passive and everything permanent. */
+export function createBuild(config: RunConfig): Build {
+  const stats = {} as Record<StatId, number>, flats = {} as Record<FlatId, number>;
+  for (const id of STATS) stats[id] = 1;
+  for (const id of FLATS) flats[id] = 0;
+  const build: Build = { stats, flats, hooks: new Map(), weapons: new Map(), cache: new Map() };
+  applyEffect(build, robotOf(config).passive.effect);
+  for (const effect of config.effects) applyEffect(build, effect);
+  return build;
+}
+
+/** The robot's skill at this level. */
+export function skillOf(config: RunConfig) {
+  const { skill } = robotOf(config);
+  let cooldown = skill.cooldownTicks, params: Record<string, number> = { ...skill.params };
+  for (const up of skill.upgrades) if (config.robotLevel >= up.level) {
+    params = { ...params, ...up.params };
+    cooldown = up.cooldownTicks ?? cooldown;
+  }
+  return { id: skill.id, cooldown, params };
+}
+
+/** A weapon's numbers at this rank with every change applied. Missing stats read as undefined. Cached until the build changes. */
+export function weaponStats(build: Build, weapon: WeaponId, rank: number): Readonly<Record<string, number>> {
+  const key = `${weapon}:${rank}`;
+  let stats = build.cache.get(key);
+  if (!stats) {
+    const base = weaponDefs.get(weapon)!.ranks[rank - 1]!.stats, mods = build.weapons.get(weapon);
+    const next: Record<string, number> = { ...base };
+    if (mods) {
+      for (const [k, v] of Object.entries(mods.add)) next[k] = (next[k] ?? 0) + v;
+      for (const [k, v] of Object.entries(mods.mul)) if (next[k] !== undefined) next[k] *= v;
+    }
+    build.cache.set(key, (stats = next));
+  }
+  return stats;
+}

@@ -20,7 +20,7 @@ function loadSettings(): { speed: Speed; autoLock: boolean } {
 
 const newRun = (): RunConfig => ({
   seed: params.has('seed') ? Number(params.get('seed')) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0]!,
-  stage: 1, robot: 'rook', loadout: LOADOUT, relics: [], modifiers: {}, ascension: 0,
+  stage: 1, robot: 'rook', loadout: LOADOUT, effects: [], endless: false, robotLevel: 1, ascension: 0,
 });
 
 const stage = document.querySelector<HTMLElement>('#stage')!;
@@ -29,6 +29,7 @@ const message = document.querySelector<HTMLElement>('#message')!;
 async function start(): Promise<void> {
   const session = new Session({
     createSim, newRun, ...loadSettings(),
+    onResult: (result) => ui.showResult(result), onLeave: () => session.actions.restart(),
     onSettings: (settings) => {
       // Private browsing can refuse storage. The game still works, it just forgets.
       try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch { /* nothing to do */ }

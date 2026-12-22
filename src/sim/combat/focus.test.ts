@@ -60,7 +60,7 @@ it('ends manual focus at the draft and requires a fresh press on resume', () => 
 });
 
 it('scales capacity, spends partial charge, and enforces the empty-meter restart threshold', () => {
-  const run = createBattle({ ...config, modifiers: { 'focus-capacity': 0.35 } }, stub);
+  const run = createBattle({ ...config, effects: [{ kind: 'stat', stat: 'focus-capacity', amount: 0.35 }] }, stub);
   const f = run.state.focus;
   expect(f.capacity).toBe(TUNING.focus.capacity * 1.35);
   f.light = 3;

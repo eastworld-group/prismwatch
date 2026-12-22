@@ -3,7 +3,7 @@ import type { StageDef } from '../contracts/content';
 /** Each wave spends 10 + 4 x wave points. src/data/data.test.ts checks the sums. */
 export const STAGES: readonly StageDef[] = [
   {
-    id: 1, name: 'Last City',
+    id: 1, name: 'Last City', look: 'night',
     waves: [
       { enemies: { scout: 7 } },
       { enemies: { scout: 5, swarmer: 8 } },

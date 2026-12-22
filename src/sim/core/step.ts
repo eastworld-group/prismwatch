@@ -50,7 +50,7 @@ function finishTick(run: Battle) {
   if (s.waveTick < TUNING.waveTicks) s.waveTick++;
   if (endOfWave && s.hp > 0) {
     const repair = run.build.hooks.get('repair');
-    if (repair) s.hp = Math.min(s.maxHp, s.hp + repair.params.perWave! * repair.copies);
+    s.hp = Math.min(s.maxHp, s.hp + run.build.flats.repair + (repair ? repair.params.perWave! * repair.copies : 0));
   }
   const cleared = s.wave === TUNING.waves && s.waveTick >= TUNING.waveTicks
     && !s.enemies.count && run.cursor === run.plan.length;

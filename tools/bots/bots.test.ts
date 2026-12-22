@@ -20,7 +20,8 @@ function fake(commands: Command[] = []): CreateSim {
         id: new Uint32Array(4), kind: new Uint16Array(4), lit: new Uint8Array(4),
         shield: new Float64Array(4), slow: new Float64Array(4),
       },
-      projectiles: { count: 0, capacity: 0 } as SimState['projectiles'],
+      projectiles: { count: 0, capacity: 0 } as SimState['projectiles'], ground: { count: 0, capacity: 0 } as SimState['ground'],
+      skill: { id: 'barrage', cooldown: 1, cooldownMax: 1, active: 0 }, barrier: null, boss: null, cores: 0,
     };
     const drafts = [
       ['power', 'rank-seeker-missiles', 'build-lance-laser'],
@@ -54,7 +55,7 @@ function fake(commands: Command[] = []): CreateSim {
       drainEvents(into) { into.push(...events.splice(0)); },
       hash: () => 0,
       result: () => ({ won: state.phase === 'won', level: state.level, wavesCleared: 1, ticks: state.tick, kills: 4,
-        damageByWeapon: { 'seeker-missiles': 30, 'lance-laser': 10 } }),
+        hp: 80, config, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, damageByWeapon: { 'seeker-missiles': 30, 'lance-laser': 10 } }),
     };
   };
 }
@@ -101,7 +102,7 @@ it('isolates thrown, overlong and non-finite runs and reports their seeds', () =
     const sim = fake()(config);
     if (config.seed === 2) return { ...sim, state: { ...sim.state, tick: 60001 } };
     if (config.seed === 3) sim.state.enemies.hp[0] = NaN;
-    if (config.seed === 4) sim.drainEvents = into => into.push({ kind: 'base-hit', amount: Infinity, tick: 0, hp: 0 });
+    if (config.seed === 4) sim.drainEvents = into => into.push({ kind: 'base-hit', x: 0, amount: Infinity, tick: 0, hp: 0 });
     return sim;
   };
   const output = report(playBatch(broken, { first: 1, last: 5, stage: 1 }), 5, 1);

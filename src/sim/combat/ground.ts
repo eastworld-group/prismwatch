@@ -12,6 +12,7 @@ export function ignite(run: Battle, source: number, x: number, y: number, radius
     return;
   }
   const i = f.count++;
+  f.kind[i] = 0;
   f.x[i] = x;
   f.y[i] = y;
   f.radius[i] = radius;

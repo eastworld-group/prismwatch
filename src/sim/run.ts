@@ -1,12 +1,17 @@
-import type { CommandBody, HookId, SimEvent, SimState, StatId } from '../contracts';
+import type { CommandBody, FlatId, HookId, SimEvent, SimState, StatId, WeaponId } from '../contracts';
 import type { Rng } from './rng';
 
-/** Totals of every card and permanent upgrade. The draft writes it, combat reads it. */
+/** Totals of every card and permanent upgrade. src/sim/build.ts writes it, combat reads it. */
 export interface Build {
   /** Multipliers. 1 means unchanged. */
   readonly stats: Record<StatId, number>;
+  /** Whole amounts. 0 means none. */
+  readonly flats: Record<FlatId, number>;
   /** How many copies of each behaviour are active. */
   readonly hooks: Map<HookId, { copies: number; params: Readonly<Record<string, number>> }>;
+  /** Changes to single weapons. Read them through `weaponStats`. */
+  readonly weapons: Map<WeaponId, { add: Record<string, number>; mul: Record<string, number> }>;
+  readonly cache: Map<string, Readonly<Record<string, number>>>;
 }
 
 /** Shared by the two halves of the sim: src/sim/core with src/sim/combat, and src/sim/draft. */
@@ -21,7 +26,7 @@ export interface Run {
 
 /** Implemented in src/sim/draft, called by src/sim/core. */
 export interface Draft {
-  /** The build a run starts with: robot passive and permanent modifiers. */
+  /** The build a run starts with: robot passive and permanent upgrades. */
   createBuild(config: SimState['config']): Build;
   /** Pays energy for a kill. May raise level and picksOwed. Never opens a draft. */
   gainEnergy(run: Run, points: number): void;

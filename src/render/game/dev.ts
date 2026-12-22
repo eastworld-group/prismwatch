@@ -9,7 +9,7 @@ import { createGameView } from './index';
 
 const query = new URLSearchParams(location.search), scene = query.get('scene') ?? 'play';
 const loadout: WeaponId[] = scene === 'beam' ? ['lance-laser', 'cryo-beam'] : scene === 'stress' || scene === 'crowd' || scene === 'play' ? ['seeker-missiles', 'lance-laser', 'cryo-beam'] : ['seeker-missiles'];
-const config: RunConfig = { seed: Number(query.get('seed') ?? 7), stage: 1, robot: 'rook', loadout, relics: [], modifiers: {}, ascension: 0 };
+const config: RunConfig = { seed: Number(query.get('seed') ?? 7), stage: 1, robot: 'rook', loadout, effects: [], endless: false, robotLevel: 1, ascension: 0 };
 const sim: Sim = createFakeSim(config), state = sim.state as SimState;
 const clock = new FixedClock();
 clock.speed = Number(query.get('speed') ?? 1) as Speed;
@@ -54,7 +54,7 @@ function flood(events: SimEvent[], enemies: number, shots: number): void {
         events.push({ tick, kind: 'hit', target: E.id[e]!, x, y, amount, colour: P.kind[i] === 2 ? 'red' : 'green', focused: E.lit[e] === 1, armoured: E.kind[e] === 2 });
         if (P.kind[i] === 2) events.push({ tick, kind: 'splash', x, y, radius: 72, colour: 'red' });
         E.hp[e]! -= amount * 0.6;
-        if (E.hp[e]! <= 0) { events.push({ tick, kind: 'death', id: E.id[e]!, enemy: ENEMIES[E.kind[e]!]!.id, x, y, light: 1 }); drop(E, e); at.clear(); for (let k = 0; k < E.count; k++) at.set(E.id[k]!, k); }
+        if (E.hp[e]! <= 0) { events.push({ tick, kind: 'death', id: E.id[e]!, enemy: ENEMIES[E.kind[e]!]!.id, x, y, light: 1 , elite: false}); drop(E, e); at.clear(); for (let k = 0; k < E.count; k++) at.set(E.id[k]!, k); }
         drop(P, i);
         continue;
       }
@@ -93,7 +93,7 @@ const extra = (kind: string) => {
     const e = Array.from(E.elite.subarray(0, E.count)).indexOf(1);
     if (e < 0) return;
     events.push({ tick, kind: 'hit', target: E.id[e]!, x: E.x[e]!, y: E.y[e]!, amount: 84, colour: 'red', focused: true, armoured: false });
-    events.push({ tick, kind: 'death', id: E.id[e]!, enemy: 'hulk', x: E.x[e]!, y: E.y[e]!, light: 12 });
+    events.push({ tick, kind: 'death', id: E.id[e]!, enemy: 'hulk', x: E.x[e]!, y: E.y[e]!, light: 12 , elite: false});
     drop(E, e);
   } else if (kind === 'fusion') events.push({ tick, kind: 'fusion', colour: 'magenta' });
   else if (kind === 'wave') events.push({ tick, kind: 'wave-start', wave: 5 });

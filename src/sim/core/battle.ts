@@ -1,13 +1,14 @@
-import { FIELD_W, type Command, type RunConfig, type SimEvent, type SimState, type WeaponId } from '../../contracts';
+import { FIELD_W, type BossId, type Command, type RunConfig, type SimEvent, type SimState, type WeaponId } from '../../contracts';
 import { STAGES, TUNING } from '../../data';
 import { Grid } from '../combat/grid';
 import { Rng } from '../rng';
+import { skillOf } from '../build';
 import type { Draft, Run } from '../run';
-import { burningGround, enemyPool, projectilePool, remover, type Enemies, type Fires, type Shots } from './pools';
+import { groundPool, enemyPool, projectilePool, remover, type Enemies, type Fires, type Shots } from './pools';
 import { schedule } from './spawning';
 
 export interface Battle extends Run {
-  state: SimState & { enemies: Enemies; projectiles: Shots };
+  state: SimState & { enemies: Enemies; projectiles: Shots; ground: Fires };
   draft: Draft;
   events: SimEvent[];
   commands: Command[];
@@ -19,7 +20,13 @@ export interface Battle extends Run {
   shotCount: number;
   repulseReady: number;
   damage: Partial<Record<WeaponId, number>>;
+  /** The same pool as state.ground. */
   fires: Fires;
+  /** The robot's skill at this level. */
+  skill: ReturnType<typeof skillOf>;
+  elites: number;
+  bosses: BossId[];
+  blocked: number;
   removeFire(i: number): void;
   removeEnemy(i: number): void;
   removeShot(i: number): void;
@@ -36,14 +43,16 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
   const combatRng = new Rng(config.seed);
   const build = draft.createBuild(config);
   const capacity = TUNING.focus.capacity * build.stats['focus-capacity'];
-  const enemies = enemyPool(), projectiles = projectilePool(), fires = burningGround();
+  const enemies = enemyPool(), projectiles = projectilePool(), fires = groundPool();
   const events: SimEvent[] = [];
+  const skill = skillOf(config), { flats } = build, hp = TUNING.baseHp + flats['base-hp'];
   const state: Battle['state'] = {
     config, tick: 0, phase: 'combat', wave: 1, waveTick: 0,
-    hp: TUNING.baseHp, maxHp: TUNING.baseHp, level: 1, light: 0,
+    hp, maxHp: hp, level: 1, light: flats['start-energy'],
     lightNeeded: TUNING.energyFirstLevel + TUNING.energyPerLevel,
-    picksOwed: 0, rerollsLeft: TUNING.rerolls, bansLeft: TUNING.bans, kills: 0,
-    fusions: [], cards: [], draft: null, enemies, projectiles,
+    picksOwed: 0, rerollsLeft: TUNING.rerolls + flats.rerolls, bansLeft: TUNING.bans + flats.bans, kills: 0,
+    fusions: [], cards: [], draft: null, enemies, projectiles, ground: fires,
+    skill: { id: skill.id, cooldown: 0, cooldownMax: skill.cooldown, active: 0 }, barrier: null, boss: null, cores: 0,
     focus: { active: false, auto: false, byAuto: false, x: FIELD_W / 2, y: 0, light: capacity, capacity },
     weapons: [{ weapon: config.loadout[0]!, rank: 1, cooldown: 0, targets: [], ramp: 0 }],
   };
@@ -52,6 +61,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     events, emit(event) { events.push(event); }, commands: [],
     plan: schedule(stage, combatRng), cursor: 0, nextId: 1,
     fingerDown: false, depleted: false, shotCount: 0, repulseReady: 0, damage: {},
+    skill, elites: 0, bosses: [], blocked: 0,
     fires, removeFire: remover(fires), removeEnemy: remover(enemies), removeShot: remover(projectiles),
     grid: new Grid(enemies), selected: new Uint8Array(enemies.capacity),
     visited: new Uint16Array(TUNING.fusion.magenta.jumps + 1),

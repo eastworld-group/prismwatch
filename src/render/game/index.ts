@@ -18,6 +18,8 @@ export function createGameView(parent: HTMLElement): GameView {
     onFrame: null,
     onAim: null,
     get fps() { return game?.loop.actualFps ?? 0; },
+    // One robot for now.
+    prepare: () => ready,
     reset() {
       input?.end();
       scene?.reset();

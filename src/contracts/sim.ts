@@ -1,19 +1,26 @@
 import type { Command } from './commands';
 import type { SimEvent } from './events';
-import type { CardId, EntityId, FusionColour, RobotId, RelicId, StageId, Tick, WeaponId } from './ids';
+import type { CardEffect } from './content';
+import type { BossId, CardId, EntityId, FusionColour, RobotId, SkillId, StageId, Tick, WeaponId } from './ids';
 
 export interface RunConfig {
   readonly seed: number;
   readonly stage: StageId;
+  /** Waves never end. A boss comes every 15th. */
+  readonly endless: boolean;
   readonly robot: RobotId;
+  /** 1 to 10. Sets the skill upgrades and the robot's look. */
+  readonly robotLevel: number;
+  /** The first one is in hand when the run starts. */
   readonly loadout: readonly WeaponId[];
-  readonly relics: readonly RelicId[];
-  /** Permanent upgrades, already flattened to totals. The sim does not know where they came from. */
-  readonly modifiers: Readonly<Record<string, number>>;
+  /** Everything permanent: levels, traits, base, modules. The sim does not know where they came from. */
+  readonly effects: readonly CardEffect[];
+  /** 0 to 10. */
   readonly ascension: number;
 }
 
-export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket'] as const;
+/** `bolt` is an enemy shot that falls to the base. `drone` circles and hunts. `charge` pulls enemies in where it bursts. */
+export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket', 'charge', 'drone', 'bolt'] as const;
 export type ProjectileKind = (typeof PROJECTILE_KINDS)[number];
 
 /** Pooled entities as parallel arrays. Slots 0..count-1 are alive. A dead slot is filled by the last one. */
@@ -48,6 +55,49 @@ export interface ProjectilePool extends Pool {
   /** Enemy id it hunts, 0 for none. */
   readonly target: Uint32Array;
   readonly damage: Float64Array;
+}
+
+/** Patches on the field, for drawing. */
+export const GROUND_KINDS = ['fire', 'frost', 'pull', 'mine'] as const;
+export interface GroundPool {
+  count: number;
+  readonly capacity: number;
+  /** Index into GROUND_KINDS. */
+  readonly kind: Uint16Array;
+  readonly x: Float64Array;
+  readonly y: Float64Array;
+  readonly radius: Float64Array;
+  /** Ticks left. */
+  readonly remaining: Uint16Array;
+}
+
+export interface SkillState {
+  readonly id: SkillId;
+  /** Ticks until it can be used. 0 is ready. */
+  cooldown: number;
+  cooldownMax: number;
+  /** Ticks left of an effect that lasts, 0 for none. */
+  active: number;
+}
+
+/** From Shield Pylon and Bulwark. It takes hits before the base does. */
+export interface BarrierState { hp: number; maxHp: number }
+
+export interface BossState {
+  readonly boss: BossId;
+  /** Its entity in the enemy pool. */
+  readonly id: EntityId;
+  second: boolean;
+  /** Ticks left in which it takes extra damage, after a stopped attack. */
+  stunned: number;
+  attack: {
+    readonly id: string;
+    /** Ticks since the warning began, up to `warnTicks`. */
+    tick: number;
+    readonly warnTicks: number;
+    /** Absolute field positions now. `lit` counts up to `need`. */
+    readonly marks: { x: number; y: number; readonly radius: number; readonly need: number; lit: number }[];
+  } | null;
 }
 
 export interface WeaponState {
@@ -105,8 +155,15 @@ export interface SimState {
   cards: CardId[];
   /** Set only while phase is 'draft'. */
   draft: DraftState | null;
+  skill: SkillState;
+  /** Null until something raises one. */
+  barrier: BarrierState | null;
+  boss: BossState | null;
+  /** Elites drop a core. The next card choice then holds only rare cards or better. */
+  cores: number;
   readonly enemies: EnemyPool;
   readonly projectiles: ProjectilePool;
+  readonly ground: GroundPool;
 }
 
 export interface RunResult {
@@ -115,6 +172,14 @@ export interface RunResult {
   readonly ticks: Tick;
   readonly level: number;
   readonly kills: number;
+  readonly config: RunConfig;
+  readonly fusions: readonly FusionColour[];
+  readonly cards: readonly CardId[];
+  readonly elites: number;
+  readonly bosses: readonly BossId[];
+  /** Boss attacks stopped by aiming. */
+  readonly blocked: number;
+  readonly hp: number;
   readonly damageByWeapon: Readonly<Partial<Record<WeaponId, number>>>;
 }
 

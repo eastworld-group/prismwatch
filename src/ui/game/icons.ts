@@ -38,7 +38,7 @@ const WEAPON_ICONS: Record<WeaponId, string> = {
   'shield-pylon': svg(line('e', 'M4 20A12 12 0 0 1 28 20', 3.4) + p('b', 'M13 14H19L21 26H11Z') + p('d', 'M14.500 17h3v5h-3Z') + p('s', 'M7 26H25V30H7Z')),
 };
 
-const STAT_ICONS: Record<StatId, string> = {
+const STAT_ICONS: Partial<Record<StatId, string>> = {
   damage: svg(RING + p('e', 'M16 8 21.500 16 16 24 10.500 16Z') + p('w', 'M16 12.500 18.300 16 16 19.500 13.700 16Z')),
   'damage-red': core('red'),
   'damage-green': core('green'),
@@ -50,7 +50,7 @@ const STAT_ICONS: Record<StatId, string> = {
   'splash-radius': svg(at(16, 16, .72, BLAST) + line('s', 'M10 3.500 3.500 3.500 3.500 10M22 3.500H28.500V10M28.500 22V28.500H22M10 28.500H3.500V22', 2.8)),
 };
 
-const HOOK_ICONS: Record<HookId, string> = {
+const HOOK_ICONS: Partial<Record<HookId, string>> = {
   'extra-missiles': svg(at(8, 18, 1, MISSILE) + at(19, 18, 1, MISSILE) + p('e', 'M25 2h3.500V6H32V9.500H28.500V13H25V9.500H21.500V6H25Z')),
   'cluster-warheads': svg(at(16, 11, .85, BLAST) + at(6.500, 25, .5, BLAST) + at(25.500, 25, .5, BLAST) + p('b', 'M14.500 21h3v3h-3ZM14.500 26h3v3h-3Z')),
   'free-missile': svg(at(16, 16, 1.050, MISSILE) + line('s', 'M8 6A13 13 0 0 0 8 26M24 26A13 13 0 0 0 24 6', 2.8) + p('b', 'M4.500 5 11.500 3.500 10 10ZM27.500 27 20.500 28.500 22 22Z')),
@@ -76,7 +76,8 @@ export function cardIcon(card: CardDef | null): string {
   if (!e) return UNKNOWN;
   if (e.kind === 'build' || e.kind === 'rank') return weaponIcon(e.weapon);
   if (e.kind === 'fusion') return FUSION_ICONS[e.colour];
-  return (e.kind === 'stat' ? STAT_ICONS[e.stat] : HOOK_ICONS[e.hook]) ?? UNKNOWN;
+  if (e.kind === 'weapon') return weaponIcon(e.weapon);
+  return (e.kind === 'stat' ? STAT_ICONS[e.stat] : e.kind === 'behaviour' ? HOOK_ICONS[e.hook] : null) ?? UNKNOWN;
 }
 
 export const ICONS = {

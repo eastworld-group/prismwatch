@@ -57,7 +57,7 @@ it('starts with one weapon, applies seq order, drains once and rejects stale sta
 });
 
 it('keeps charge, drops manual lock and freezes at a wave break until a same-tick draft command', () => {
-  const sim = create({ ...config, modifiers: { damage: 10 } });
+  const sim = create({ ...config, effects: [{ kind: 'stat', stat: 'damage', amount: 10 }] });
   const end = TUNING.waveTicks;
   sim.send({ tick: end - 4, seq: 0, kind: 'focus-start', x: 240, y: 75 });
   for (let i = 0; i < end; i++) sim.step();
@@ -76,7 +76,7 @@ it('keeps charge, drops manual lock and freezes at a wave break until a same-tic
 });
 
 it.each([true, false])('runs to a terminal result and stays there (win = %s)', won => {
-  const sim = create({ ...config, loadout: ['lance-laser'], modifiers: { damage: won ? 10000 : -1 } });
+  const sim = create({ ...config, loadout: ['lance-laser'], effects: [{ kind: 'stat', stat: 'damage', amount: won ? 10000 : -1 }] });
   const events: SimEvent[] = [];
   for (let i = 0; i < 25000 && !sim.result(); i++) {
     if (sim.state.phase === 'draft') sim.send({ tick: sim.state.tick, seq: i, kind: 'skip' });

@@ -45,7 +45,7 @@ export function play(createSim: CreateSim, bot: Bot, seed: number, stage: number
   let tick = 0;
   try {
     const sim = createSim({
-      seed, stage, robot: 'rook', loadout: WEAPONS.map(w => w.id), relics: [], modifiers: {}, ascension: 0,
+      seed, stage, robot: 'rook', loadout: WEAPONS.map(w => w.id), effects: [], endless: false, robotLevel: 1, ascension: 0,
     });
     // Avoid correlating the random player's choices with the draft's own draws.
     const rng = new Rng(~seed);
