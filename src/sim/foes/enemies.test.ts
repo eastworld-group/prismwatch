@@ -7,6 +7,7 @@ import { launchFromRack } from '../combat/launch';
 import { addEnemy, arena } from '../core/fixtures';
 import { kinds, spawnEnemy } from '../core/spawning';
 import { step } from '../core/step';
+import { moveFoes } from './enemies';
 
 it('regrows only the Warden shield after three continuous seconds without a hit', () => {
   const run = arena();
@@ -92,4 +93,20 @@ it('merges excess bolts with each other while the last player projectile slot st
   expect(p.damage[p.count - 2]).toBe(1);
   step(run);
   expect(p.y[p.count - 1]).toBe(FOES.bomberY + FOES.boltSpeed);
+});
+
+it('keeps bombers below a boss, so its marks stay clear', () => {
+  const run = arena('lance-laser');
+  addEnemy(run, 60, 250, 1e6, 'bomber');
+  const { enemies: e } = run.state;
+  const fall = (ticks: number) => { for (let n = 0; n < ticks; n++) { e.prevY[0] = e.y[0]!; e.y[0]!++; moveFoes(run); } };
+  fall(100);
+  expect(e.y[0]).toBe(FOES.bomberY);
+  run.state.boss = { boss: 'siege-parliament', id: 999, second: false, stunned: 0, attack: null };
+  fall(300);
+  expect(e.y[0]).toBe(FOES.bomberYUnderBoss);
+  // It must not jump back up when the boss falls.
+  run.state.boss = null;
+  fall(60);
+  expect(e.y[0]).toBe(FOES.bomberYUnderBoss);
 });

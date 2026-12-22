@@ -74,7 +74,7 @@
 @keyframes pm-sweep { from { transform: rotate(-17deg); } to { transform: rotate(19deg); } }
 .pm-hero-name { position: absolute; left: .7em; bottom: .5em; display: grid; text-shadow: 0 1px 4px #07161a; } .pm-ui .pm-hero-name h2 { font-size: 2.1em; line-height: 1; } .pm-hero-name span { font-size: 1.05em; }
 .pm-living { position: relative; display: block; } .pm-living svg { display: block; width: auto; height: 100%; overflow: visible; }
-.pm-hero .pm-living { height: min(94%, 25em); margin: 0 0 -.35em 4.2em; }
+.pm-hero .pm-living { height: min(94%, 25em, 86cqw); margin: 0 0 -.35em .4em; }
 .pm-living [data-part] { animation: pm-breathe 3.4s ease-in-out infinite; }
 .pm-living [data-part=body] { animation: none; }
 .pm-living [data-part=head] { animation: pm-look 7s ease-in-out infinite; } .pm-living [data-part=armBack] { animation-name: pm-fist; } .pm-living [data-part=glow] { animation: pm-breathe 3.4s ease-in-out infinite, pm-glow 2.2s ease-in-out infinite; }

@@ -87,12 +87,15 @@ export function moveFoes(run: Battle) {
         e.x[i] = Math.max(def.radius, Math.min(FIELD_W - def.radius, e.x[i]! + dx));
         break;
       }
-      case 'bomber':
-        if (e.y[i]! >= FOES.bomberY) {
-          e.y[i] = FOES.bomberY;
+      case 'bomber': {
+        const line = run.state.boss ? FOES.bomberYUnderBoss : FOES.bomberY;
+        if (e.y[i]! >= line) {
+          // One that already hangs lower stays there when the boss falls.
+          e.y[i] = Math.max(line, e.prevY[i]!);
           if (e.slow[i] && ++e.timer[i]! >= rules.boltTicks && shootBolt(run, e.x[i]!, e.y[i]!)) e.timer[i] = 0;
         }
         break;
+      }
     }
   }
 }

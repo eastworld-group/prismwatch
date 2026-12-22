@@ -127,38 +127,50 @@ test('every menu opens once the campaign has gone far enough, and a new robot ca
   }
   expect(await page.evaluate(() => window.meta.act({ kind: 'pick-robot', robot: 'juno' }))).toBe(true);
   await press(page, 'Play');
+  await expect.poll(() => page.evaluate(() => window.session.replay().config.robot), { timeout: 12_000 }).toBe('juno');
   await expect.poll(async () => (await state(page)).enemies, { timeout: 12_000 }).toBeGreaterThan(0);
-  expect(await page.evaluate(() => window.session.replay().config.robot)).toBe('juno');
   await page.screenshot(shot(info, 'juno'));
   expect(errors).toEqual([]);
 });
 
 for (const [stage, boss] of [[1, 'rivetmaw'], [6, 'siege-parliament']] as const) test(`a full stage ${stage} run reaches ${boss} and ends`, async ({ page }, info) => {
-  test.setTimeout(150_000);
+  test.setTimeout(110_000);
   const errors = await open(page);
   if (stage > 1) {
     await winStages(page, stage - 1);
-    await page.evaluate((id) => { window.session.actions.setPaused(true); window.menu.showHome(); void id; }, stage);
+    await page.evaluate(() => { window.session.actions.setPaused(true); window.menu.showHome(); });
     await press(page, 'Play');
     await expect.poll(async () => page.evaluate(() => window.session.replay().config.stage), { timeout: 10_000 }).toBe(stage);
   }
-  // A tireless player: takes the first card, locks on by itself, and cannot lose.
+  // A tireless player: takes the first card and cannot lose. Everything before the boss is run through without drawing.
   await page.evaluate(() => {
-    window.session.actions.setSpeed(4);
-    window.session.actions.send({ kind: 'auto-focus', enabled: true });
-    window.setInterval(() => {
-      const s = window.session.state as { phase: string; hp: number; maxHp: number };
-      if (s.phase === 'draft') window.session.actions.send({ kind: 'pick', index: 0 });
-      else if (s.phase === 'combat') { s.hp = s.maxHp; window.session.actions.send({ kind: 'skill' }); }
-    }, 60);
+    const run = window.session as unknown as { state: { phase: string; hp: number; maxHp: number; tick: number; boss: unknown; draft: { offers: string[] } | null }; stepOnce(): void; actions: Session['actions'] };
+    const help = () => {
+      const s = run.state;
+      if (s.phase === 'draft') run.actions.send({ kind: 'pick', card: s.draft!.offers[0]! });
+      else if (s.phase === 'combat') { s.hp = s.maxHp; if (s.tick % 60 === 0) run.actions.send({ kind: 'skill' }); }
+    };
+    run.actions.send({ kind: 'auto-focus', enabled: true });
+    for (let n = 0; n < 60_000 && !run.state.boss; n++) { help(); if (run.state.phase === 'combat') run.stepOnce(); }
+    window.setInterval(help, 60);
   });
-  await expect.poll(() => page.evaluate(() => window.session.state.boss?.boss ?? null), { timeout: 110_000 }).toBe(boss);
+  expect(await page.evaluate(() => window.session.state.boss?.boss)).toBe(boss);
   for (let i = 1; i <= 3; i++) {
     await page.waitForFunction(() => window.session.state.boss?.attack || window.session.state.phase !== 'combat', null, { timeout: 30_000 });
     await page.waitForTimeout(500);
     await page.screenshot(shot(info, `${boss}-${i}`));
-    await page.waitForTimeout(3000);
+    await page.waitForTimeout(1500);
   }
+  // Its last bit of health, so the end comes from a real shot. Then the rewards must show.
+  await page.evaluate(() => {
+    const s = window.session.state, e = s.enemies as { count: number; id: ArrayLike<number>; hp: Float64Array; shield: Float64Array };
+    for (let i = 0; i < e.count; i++) if (e.id[i] === s.boss?.id) { e.hp[i] = 1; e.shield[i] = 0; }
+    window.session.actions.setSpeed(4);
+  });
+  await expect(page.locator('.pm-results')).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(2500);
+  await page.screenshot(shot(info, `${boss}-won`));
+  expect(await page.evaluate(() => [window.session.state.phase, window.meta.save.stagesWon.at(-1)])).toEqual(['won', stage]);
   expect(errors).toEqual([]);
 });
 

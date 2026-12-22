@@ -20,7 +20,10 @@ export const FOES = {
   margin: 40, pack: 2, shieldTicks: 180, childShare: 0.2, childOffset: 16,
   healRadius: 150, healTicks: 60, healShare: 0.06,
   weaveTicks: 180, weaveWidth: 72,
-  bomberY: 260, boltTicks: 180, boltSpeed: 5, boltDamage: 5,
+  bomberY: 260,
+  /** Below a boss, so its marks are never covered. */
+  bomberYUnderBoss: 372,
+  boltTicks: 180, boltSpeed: 5, boltDamage: 5,
 } as const;
 
 /** Elites are bigger and slower. Their HP comes from the points listed in the wave. */
