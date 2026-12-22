@@ -4,8 +4,9 @@ import type { Phase } from '../../contracts/sim';
 import { loadArt, makePuppet, swingArm, type Puppet } from '../artTextures';
 import { clamp, lerp } from './paint';
 
-/** Where the robot stands. With this height its muzzle lands on TUNING.gun. */
-export const STAND = { x: 270, y: 930, height: 250 } as const;
+/** Where the robot stands. It is posed at `height` and drawn at `scale` of that. Its muzzle and racks then land on TUNING.gun and TUNING.racks. */
+export const STAND = { x: 270, y: 915, height: 250, scale: 0.6 } as const;
+const S = STAND.scale;
 const K = STAND.height / ART_H;
 const UPPER = ['back', 'armBack', 'head', 'armFront', 'prop', 'glow'] as const;
 
@@ -25,7 +26,7 @@ export class Robot {
   private tinted = false;
 
   static async load(scene: Phaser.Scene, art: CharacterArt, ratio: number): Promise<Robot> {
-    await loadArt(scene, art, K * ratio);
+    await loadArt(scene, art, K * S * ratio);
     return new Robot(scene, art);
   }
 
@@ -57,10 +58,10 @@ export class Robot {
     const { cheer, slump, hurt } = this, breath = Math.sin(time * 2.1) * 0.9 * (1 - slump * 0.6);
     const hop = cheer * Math.abs(Math.sin(time * 6.4)) * 15, jolt = hurt * this.sway;
 
-    puppet.setPosition(STAND.x + jolt * 5, STAND.y - hop + slump * 2);
+    puppet.setPosition(STAND.x + jolt * 5 * S, STAND.y + (slump * 2 - hop) * S);
     // It lands with weight: a little wider and lower at the bottom of each hop.
     const squash = cheer * Math.max(0, 1 - hop / 5) * 0.045 + hurt * 0.03;
-    puppet.setScale(1 + squash, 1 - squash - slump * 0.035);
+    puppet.setScale(S * (1 + squash), S * (1 - squash - slump * 0.035));
     puppet.rotation = jolt * 0.035 + cheer * Math.sin(time * 6.4) * 0.03;
 
     const drop = { head: slump * 13 + hurt * 5, back: slump * 5, armBack: slump * 7, armFront: slump * 9, prop: 0, glow: 0 };
@@ -89,8 +90,8 @@ export class Robot {
 
     if (prop) {
       const c = Math.cos(gunTurn), s = Math.sin(gunTurn);
-      this.muzzle.x = puppet.x + prop.x + this.barrel.x * c - this.barrel.y * s;
-      this.muzzle.y = puppet.y + prop.y + this.barrel.x * s + this.barrel.y * c;
+      this.muzzle.x = puppet.x + S * (prop.x + this.barrel.x * c - this.barrel.y * s);
+      this.muzzle.y = puppet.y + S * (prop.y + this.barrel.x * s + this.barrel.y * c);
     }
     p.get('glow')?.setAlpha(clamp(0.55 + Math.sin(time * 2.1) * 0.12 + heat * 0.5, 0, 1) * (1 - slump * 0.85));
 

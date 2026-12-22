@@ -31,7 +31,7 @@ function eligible(s: SimState): CardDef[] {
     if (banned.has(id) || (copies.get(id) ?? 0) >= maxCopies) return false;
     if (s.level < (needs?.minLevel ?? 0)) return false;
     if (needs?.weapons?.some(w => !ranks.has(w)) || needs?.cards?.some(c => !copies.has(c))) return false;
-    const required = effect.kind === 'fusion' ? 3 : 1;
+    const required = effect.kind === 'fusion' ? TUNING.fusion.rank : 1;
     if (needs?.colours?.some(c => (colours.get(c) ?? 0) < required)) return false;
 
     switch (effect.kind) {

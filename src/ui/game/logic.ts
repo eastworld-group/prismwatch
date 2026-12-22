@@ -69,7 +69,7 @@ export class PressGuard<T> {
 // ---------- Fusions ----------
 
 /** The rank both colours need. The data files have no constant for it yet. */
-export const FUSION_RANK = 3;
+export const FUSION_RANK = TUNING.fusion.rank;
 
 type Build = Pick<SimState, 'weapons' | 'cards' | 'fusions'> & { readonly config: Pick<SimState['config'], 'loadout'> };
 

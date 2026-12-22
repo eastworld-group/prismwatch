@@ -104,11 +104,11 @@ describe('fusion hint', () => {
   const hint = (id: string, b: ReturnType<typeof build>) => cardView(id, b).hint;
 
   it('names the partner that is nearest', () => {
-    expect(hint('rank-seeker-missiles', build({ 'seeker-missiles': 1, 'cryo-beam': 2, 'lance-laser': 1 }))).toMatchObject({ text: 'Green rank 3 + blue rank 3 = Cyan', completes: false });
-    expect(hint('rank-seeker-missiles', build({ 'seeker-missiles': 1, 'cryo-beam': 1, 'lance-laser': 2 }))?.recipe.colour).toBe('yellow');
+    expect(hint('build-seeker-missiles', build({ 'cryo-beam': 2, 'lance-laser': 1 }))).toMatchObject({ text: 'Green rank 2 + blue rank 2 = Cyan', completes: false });
+    expect(hint('build-seeker-missiles', build({ 'cryo-beam': 1, 'lance-laser': 2 }))?.recipe.colour).toBe('yellow');
   });
   it('says so when the card is the last step', () => {
-    expect(hint('rank-seeker-missiles', build({ 'seeker-missiles': 2, 'cryo-beam': 3 }))).toMatchObject({ text: 'Unlocks Cyan (green + blue)', completes: true });
+    expect(hint('rank-seeker-missiles', build({ 'seeker-missiles': 1, 'cryo-beam': 2 }))).toMatchObject({ text: 'Unlocks Cyan (green + blue)', completes: true });
   });
   it('stays quiet when the card brings no fusion closer', () => {
     expect(hint('rank-seeker-missiles', build({ 'seeker-missiles': 3 }))).toBeNull();
@@ -119,7 +119,7 @@ describe('fusion hint', () => {
     expect(hint('rank-lance-laser', build({ 'lance-laser': 1 }, { fusions: ['yellow', 'magenta'] }))).toBeNull();
   });
   it('lists only fusions the loadout can reach', () => {
-    expect(fusionProgress(build({ 'seeker-missiles': 4, 'lance-laser': 1 }, { loadout: ['seeker-missiles', 'lance-laser'] })).map((f) => [f.recipe.colour, f.done, f.ranks])).toEqual([['yellow', false, [1, 3]]]);
+    expect(fusionProgress(build({ 'seeker-missiles': 4, 'lance-laser': 1 }, { loadout: ['seeker-missiles', 'lance-laser'] })).map((f) => [f.recipe.colour, f.done, f.ranks])).toEqual([['yellow', false, [1, 2]]]);
   });
 });
 

@@ -112,15 +112,15 @@ it('unlocks a dependent card only after its prerequisite is picked', () => {
   expect(offers(r)).toContain('after-repair');
 });
 
-it('guarantees fusions immediately after rank 3 and until chosen or banned', () => {
+it('guarantees fusions immediately at the fusion rank and until chosen or banned', () => {
   for (let seed = 0; seed < 100; seed++) {
     const r = makeRun(seed, loadout, 9, 5);
-    r.state.weapons = [weapon('seeker-missiles', 3), weapon('lance-laser', 2), weapon('siege-rocket')];
+    r.state.weapons = [weapon('seeker-missiles', TUNING.fusion.rank), weapon('lance-laser', TUNING.fusion.rank - 1), weapon('siege-rocket')];
     exhaust(r, 'rank-lance-laser', 'build-cryo-beam', 'fusion-yellow', 'repair');
     draft.open(r);
     expect(offers(r)).not.toContain('fusion-yellow');
     draft.command(r, { kind: 'pick', card: 'rank-lance-laser' });
-    expect(r.state.weapons[1]!.rank).toBe(3);
+    expect(r.state.weapons[1]!.rank).toBe(TUNING.fusion.rank);
     expect(offers(r)).toContain('fusion-yellow');
     draft.command(r, { kind: 'skip' });
     draft.command(r, { kind: 'reroll' });

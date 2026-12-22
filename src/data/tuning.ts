@@ -4,8 +4,8 @@ export const TUNING = {
   /** Spawning stops this long before the wave ends. */
   spawnTicks: 960,
   waves: 15,
-  hpPerPoint: 7,
-  hpGrowthPerWave: 1.1,
+  hpPerPoint: 9,
+  hpGrowthPerWave: 1.13,
   hpGrowthPerStage: 1.18,
   /** Waves with an elite. */
   eliteWaveHp: 1.35,
@@ -22,8 +22,8 @@ export const TUNING = {
   skipRepair: 6,
   offers: 3,
   /** Where shots start, matching the robot drawing. */
-  gun: { x: 346, y: 715 },
-  racks: [{ x: 197, y: 705 }, { x: 180, y: 720 }, { x: 217, y: 712 }],
+  gun: { x: 316, y: 786 },
+  racks: [{ x: 226, y: 780 }, { x: 216, y: 789 }, { x: 238, y: 784 }],
   focus: {
     bonus: 0.6,
     autoShare: 0.7,
@@ -38,6 +38,8 @@ export const TUNING = {
   maxEnemies: 512,
   maxProjectiles: 768,
   fusion: {
+    /** Both colours need a weapon of this rank. */
+    rank: 2,
     yellow: { radius: 62, damageShare: 0.35 },
     cyan: { slow: 0.3, slowTicks: 45, pierceShare: 0.4 },
     magenta: { jumps: 2, range: 130, damageShare: 0.35 },

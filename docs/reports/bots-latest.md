@@ -4,19 +4,19 @@ Only completed runs count. HP is averaged over wins and first fusion wave over r
 
 | Bot | Runs | Win rate | 95% Wilson interval | Wave | HP | Picks | First fusion wave | Fused |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| random | 200 | 93.0% | 88.6%–95.8% | 14.79 | 106.02 | 17.37 | 12.83 | 12.0% |
-| sensible | 200 | 100.0% | 98.1%–100.0% | 15.00 | 101.90 | 17.63 | 10.26 | 95.5% |
-| sensible-auto | 200 | 100.0% | 98.1%–100.0% | 15.00 | 101.90 | 17.47 | 10.25 | 95.5% |
-| focus | 200 | 100.0% | 98.1%–100.0% | 15.00 | 101.90 | 17.38 | 10.25 | 95.5% |
+| random | 200 | 29.0% | 23.2%–35.6% | 12.71 | 80.00 | 13.24 | 9.36 | 42.0% |
+| sensible | 200 | 94.0% | 89.8%–96.5% | 14.93 | 96.47 | 17.37 | 6.63 | 100.0% |
+| sensible-auto | 200 | 96.0% | 92.3%–98.0% | 14.98 | 99.73 | 17.48 | 6.60 | 100.0% |
+| focus | 200 | 99.5% | 97.2%–99.9% | 14.99 | 100.10 | 17.55 | 6.56 | 99.5% |
 
 ## Share of total damage
 
 | Bot | Seeker Missiles | Lance Laser | Siege Rocket | Cryo Beam |
 | --- | ---: | ---: | ---: | ---: |
-| random | 43.8% | 23.4% | 22.1% | 10.8% |
-| sensible | 32.2% | 34.5% | 19.1% | 14.1% |
-| sensible-auto | 30.8% | 36.5% | 17.9% | 14.9% |
-| focus | 30.9% | 37.2% | 16.8% | 15.2% |
+| random | 50.6% | 16.2% | 25.8% | 7.4% |
+| sensible | 39.9% | 27.7% | 22.9% | 9.5% |
+| sensible-auto | 38.2% | 30.5% | 21.1% | 10.2% |
+| focus | 38.1% | 31.8% | 19.6% | 10.5% |
 
 ## Random card choices
 
@@ -25,37 +25,37 @@ Pick rate is picks divided by offers. Win rate counts each run with the card onc
 | Card | Offers | Picks | Pick rate | Runs with card | Win rate |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Seeker Missiles | 0 | 0 | — | 0 | — |
-| Seeker Missiles upgrade | 641 | 233 | 36.3% | 138 | 98.6% |
-| Lance Laser | 625 | 195 | 31.2% | 195 | 94.4% |
-| Lance Laser upgrade | 533 | 166 | 31.1% | 112 | 96.4% |
-| Siege Rocket | 566 | 195 | 34.5% | 195 | 95.4% |
-| Siege Rocket upgrade | 539 | 185 | 34.3% | 128 | 96.1% |
-| Cryo Beam | 613 | 196 | 32.0% | 196 | 94.4% |
-| Cryo Beam upgrade | 522 | 158 | 30.3% | 113 | 96.5% |
-| Yellow fusion | 40 | 14 | 35.0% | 14 | 100.0% |
-| Cyan fusion | 20 | 6 | 30.0% | 6 | 100.0% |
-| Magenta fusion | 12 | 4 | 33.3% | 4 | 100.0% |
-| Reactor boost | 515 | 189 | 36.7% | 133 | 94.7% |
-| Red core | 344 | 109 | 31.7% | 88 | 97.7% |
-| Green core | 365 | 125 | 34.2% | 92 | 93.5% |
-| Blue core | 235 | 77 | 32.8% | 67 | 97.0% |
-| Fast loader | 397 | 117 | 29.5% | 94 | 94.7% |
-| Sharp lock | 445 | 164 | 36.9% | 108 | 93.5% |
-| Big battery | 359 | 128 | 35.7% | 105 | 90.5% |
-| Scavenger | 282 | 91 | 32.3% | 77 | 93.5% |
-| Wide blast | 243 | 84 | 34.6% | 73 | 97.3% |
-| Extra launchers | 459 | 148 | 32.2% | 106 | 98.1% |
-| Cluster warheads | 246 | 84 | 34.1% | 84 | 90.5% |
-| Chain launch | 124 | 44 | 35.5% | 44 | 90.9% |
-| Splitter lens | 255 | 96 | 37.6% | 78 | 97.4% |
-| Shatter | 276 | 96 | 34.8% | 83 | 94.0% |
-| Tenth shot | 192 | 60 | 31.3% | 60 | 93.3% |
-| Marked for scrap | 363 | 112 | 30.9% | 89 | 93.3% |
-| Armour breaker | 261 | 73 | 28.0% | 73 | 91.8% |
-| Finisher | 241 | 84 | 34.9% | 84 | 92.9% |
-| Repulsor | 236 | 83 | 35.2% | 83 | 96.4% |
-| Repair crew | 362 | 115 | 31.8% | 89 | 91.0% |
-| Last stand | 111 | 43 | 38.7% | 43 | 97.7% |
+| Seeker Missiles upgrade | 457 | 167 | 36.5% | 112 | 41.1% |
+| Lance Laser | 597 | 188 | 31.5% | 188 | 30.3% |
+| Lance Laser upgrade | 352 | 114 | 32.4% | 82 | 37.8% |
+| Siege Rocket | 546 | 176 | 32.2% | 176 | 33.0% |
+| Siege Rocket upgrade | 341 | 108 | 31.7% | 78 | 39.7% |
+| Cryo Beam | 586 | 188 | 32.1% | 188 | 30.9% |
+| Cryo Beam upgrade | 305 | 95 | 31.1% | 79 | 46.8% |
+| Yellow fusion | 171 | 55 | 32.2% | 55 | 52.7% |
+| Cyan fusion | 83 | 29 | 34.9% | 29 | 69.0% |
+| Magenta fusion | 71 | 35 | 49.3% | 35 | 62.9% |
+| Reactor boost | 354 | 127 | 35.9% | 98 | 37.8% |
+| Red core | 237 | 76 | 32.1% | 62 | 41.9% |
+| Green core | 266 | 83 | 31.2% | 65 | 33.8% |
+| Blue core | 156 | 61 | 39.1% | 57 | 36.8% |
+| Fast loader | 294 | 93 | 31.6% | 76 | 40.8% |
+| Sharp lock | 299 | 101 | 33.8% | 81 | 27.2% |
+| Big battery | 254 | 97 | 38.2% | 82 | 22.0% |
+| Scavenger | 212 | 64 | 30.2% | 53 | 37.7% |
+| Wide blast | 137 | 46 | 33.6% | 44 | 47.7% |
+| Extra launchers | 335 | 103 | 30.7% | 81 | 40.7% |
+| Cluster warheads | 194 | 60 | 30.9% | 60 | 28.3% |
+| Chain launch | 75 | 33 | 44.0% | 33 | 24.2% |
+| Splitter lens | 153 | 50 | 32.7% | 45 | 40.0% |
+| Shatter | 171 | 69 | 40.4% | 59 | 35.6% |
+| Tenth shot | 151 | 47 | 31.1% | 47 | 57.4% |
+| Marked for scrap | 268 | 88 | 32.8% | 69 | 21.7% |
+| Armour breaker | 190 | 50 | 26.3% | 50 | 28.0% |
+| Finisher | 193 | 79 | 40.9% | 79 | 34.2% |
+| Repulsor | 168 | 60 | 35.7% | 60 | 43.3% |
+| Repair crew | 252 | 81 | 32.1% | 70 | 27.1% |
+| Last stand | 76 | 25 | 32.9% | 25 | 52.0% |
 
 ## Failed runs (0)
 

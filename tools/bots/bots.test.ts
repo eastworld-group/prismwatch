@@ -6,7 +6,7 @@ import { report } from './report';
 
 function fake(commands: Command[] = []): CreateSim {
   return config => {
-    const x = Float64Array.of(90, 275, 345, 422);
+    const x = Float64Array.of(90, TUNING.gun.x - 71, TUNING.gun.x - 1, TUNING.gun.x + 76);
     const y = new Float64Array(4).fill(150);
     const hp = Float64Array.of(30, 15, 16, 17);
     const state: SimState = {

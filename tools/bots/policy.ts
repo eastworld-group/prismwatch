@@ -4,7 +4,7 @@ import { CARDS, TUNING, WEAPONS } from '../../src/data';
 const cards = new Map(CARDS.map(c => [c.id, c]));
 const colours = new Map(WEAPONS.map(w => [w.id, w.colour]));
 
-// Prefer a new colour at rank 3 over maxing out a single weapon.
+// Prefer a new colour at fusion rank over maxing out a single weapon.
 // All three sensible players use the same fallback order, including for lock cards.
 const priority = [
   'free-missile', 'cluster', 'laser-split', 'tenth-shot', 'extra-missiles', 'shatter',
@@ -20,7 +20,7 @@ export function sensible(s: Readonly<SimState>, offers: readonly CardId[]): Card
       case 'fusion': return 90;
       case 'rank': {
         const weapon = s.weapons.find(w => w.weapon === effect.weapon)!;
-        const ready = s.weapons.some(w => w.rank >= 3 && colours.get(w.weapon) === colours.get(effect.weapon));
+        const ready = s.weapons.some(w => w.rank >= TUNING.fusion.rank && colours.get(w.weapon) === colours.get(effect.weapon));
         return ready ? 50 : 60 + weapon.rank;
       }
       default:
