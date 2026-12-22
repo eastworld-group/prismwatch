@@ -1,0 +1,117 @@
+import type { Command } from './commands';
+import type { SimEvent } from './events';
+import type { CardId, EntityId, KeeperId, RelicId, StageId, Tick, TurretId } from './ids';
+
+export interface RunConfig {
+  readonly seed: number;
+  readonly stage: StageId;
+  readonly keeper: KeeperId;
+  readonly loadout: readonly TurretId[];
+  readonly relics: readonly RelicId[];
+  /** Permanent upgrades, already flattened to totals. The sim does not know where they came from. */
+  readonly modifiers: Readonly<Record<string, number>>;
+  readonly ascension: number;
+}
+
+/** Pooled entities as parallel arrays. Slots 0..count-1 are alive. A dead slot is filled by the last one. */
+export interface Pool {
+  count: number;
+  readonly capacity: number;
+  readonly id: Uint32Array;
+  /** Index into the content list for this pool. */
+  readonly kind: Uint16Array;
+  readonly x: Float64Array;
+  readonly y: Float64Array;
+  /** Position one tick ago. Interpolate only when the id is unchanged. */
+  readonly prevX: Float64Array;
+  readonly prevY: Float64Array;
+}
+
+export interface EnemyPool extends Pool {
+  readonly hp: Float64Array;
+  readonly maxHp: Float64Array;
+  readonly shield: Float64Array;
+  /** Speed multiplier now, 1 is normal. */
+  readonly slow: Float64Array;
+  /** 1 while lit by Focus. */
+  readonly lit: Uint8Array;
+  readonly elite: Uint8Array;
+}
+
+export interface ProjectilePool extends Pool {
+  readonly target: Uint32Array;
+  readonly damage: Float64Array;
+}
+
+export interface TurretState {
+  readonly turret: TurretId;
+  rank: number;
+  cooldown: number;
+  target: EntityId;
+}
+
+export interface FocusState {
+  active: boolean;
+  auto: boolean;
+  x: number;
+  y: number;
+  /** Ticks of light left in the meter. It drains while active and refills while not. */
+  light: number;
+}
+
+export interface DraftState {
+  readonly level: number;
+  offers: readonly CardId[];
+  rerollsLeft: number;
+  bansLeft: number;
+}
+
+export type Phase = 'combat' | 'draft' | 'won' | 'lost';
+
+export interface SimState {
+  readonly config: RunConfig;
+  tick: Tick;
+  phase: Phase;
+  wave: number;
+  hp: number;
+  maxHp: number;
+  light: number;
+  lightNeeded: number;
+  level: number;
+  /** Levels gained this wave. They become drafts when the wave ends. */
+  picksOwed: number;
+  focus: FocusState;
+  turrets: TurretState[];
+  cards: CardId[];
+  /** Set only while phase is 'draft'. */
+  draft: DraftState | null;
+  readonly enemies: EnemyPool;
+  readonly projectiles: ProjectilePool;
+}
+
+export interface RunResult {
+  readonly won: boolean;
+  readonly wavesCleared: number;
+  readonly ticks: Tick;
+  readonly level: number;
+  readonly damageByTurret: Readonly<Partial<Record<TurretId, number>>>;
+}
+
+export interface Sim {
+  /** Borrowed: read it between steps, never write to it or keep it. */
+  readonly state: Readonly<SimState>;
+  /** Queue a command. One stamped with a past tick is an error. */
+  send(command: Command): void;
+  /**
+   * Advance exactly one tick. In 'draft' only draft commands apply and the tick does not move,
+   * so a draft that opens at a wave's end in the middle of an x4 batch freezes the run at once.
+   */
+  step(): void;
+  /** Events since the last drain, oldest first. Drain after every step so x4 loses none. */
+  drainEvents(into: SimEvent[]): void;
+  /** Hash of the whole state, including the random generator. Replays must match on every engine. */
+  hash(): number;
+  result(): RunResult | null;
+}
+
+export type CreateSim = (config: RunConfig) => Sim;

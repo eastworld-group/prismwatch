@@ -1,0 +1,27 @@
+:root { --night: #07161a; --slate: #102a31; --edge: #2a545c; --bone: #e6ddc8; --dim: #9db4b5; --lamp: #ffc873; color-scheme: dark; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--night); color: var(--bone); font: 17px/1.5 ui-rounded, system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 18px max(40px, env(safe-area-inset-bottom)); }
+h1 { margin: 0; font-size: 34px; line-height: 1.1; letter-spacing: -.02em; color: var(--lamp); }
+h2 { margin: 44px 0 6px; font-size: 23px; line-height: 1.2; }
+p { margin: 8px 0; } .dim { color: var(--dim); }
+button { min-height: 48px; padding: 0 18px; border: 1px solid var(--edge); border-radius: 10px; background: var(--slate); color: var(--bone); font: inherit; touch-action: manipulation; }
+button[aria-pressed='true'] { background: var(--lamp); border-color: var(--lamp); color: #1d1405; }
+button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
+.duel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.duel figure { margin: 0; min-width: 0; }
+.duel figcaption { padding: 8px 2px 0; }
+.big { display: block; width: 100%; background: #0b2127; border-radius: 12px; }
+.small { display: flex; gap: 8px; margin-top: 8px; }
+.small span { flex: 1; display: grid; place-items: center; padding: 10px 0; border-radius: 10px; background: #0b2127; }
+.small span + span { background: #d9e2dd; }
+.small svg { height: 64px; width: auto; display: block; }
+.big svg { display: block; width: 100%; height: auto; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.stage { position: relative; height: min(78vh, 900px); height: min(78svh, 900px); aspect-ratio: 9 / 16; max-width: 100%; margin: 0 auto; overflow: hidden; border-radius: 12px; background: #07161a; }
+.stage, .stage canvas { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.meter { height: 10px; margin: 12px 0 6px; border-radius: 5px; background: var(--slate); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 100%; background: var(--lamp); transform-origin: left; }
+.meter.empty i { background: var(--edge); }
+.read { font-variant-numeric: tabular-nums; }
