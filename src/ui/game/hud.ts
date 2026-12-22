@@ -1,8 +1,8 @@
 import { SPEEDS, type SimState, type UiActions, type UiInfo, type WeaponId } from '../../contracts';
-import { TUNING } from '../../data';
-import { bar, button, h, memo, pic, setClass, setText } from './dom';
-import { ICONS, shapeSvg, weaponIcon } from './icons';
-import { barSteps, baseIsLow, lockMode, shownHp, weaponDef, type LockMode } from './logic';
+import { ROBOTS, TUNING } from '../../data';
+import { bar, button, h, memo, pic, setClass, setShown, setText } from './dom';
+import { ICONS, shapeSvg, skillIcon, weaponIcon } from './icons';
+import { barSteps, baseIsLow, lockMode, shownHp, skillView, weaponDef, type LockMode } from './logic';
 
 const MAX_RANK = 4;
 const LOCK_WORDS: Record<LockMode, string> = { on: 'Locked on', auto: 'Auto', ready: 'Ready', charging: 'Charging' };
@@ -13,6 +13,8 @@ export interface Hud {
   readonly bottom: HTMLElement;
   readonly alarm: HTMLElement;
   update(state: Readonly<SimState>, info: UiInfo): void;
+  /** Fires the robot's skill if it is ready. */
+  useSkill(): void;
   reset(): void;
 }
 
@@ -32,20 +34,56 @@ function weaponSlot(id: WeaponId): { el: HTMLElement; setRank: (rank: number) =>
   };
 }
 
+const RING = 2 * Math.PI * 28;
+/** A big round button for the thumb. The ring around it fills as the skill gets ready. */
+function skillButton(onPress: () => void) {
+  const icon = h('span', 'pw-skill-icon'), text = h('span', 'pw-skill-text');
+  const dial = pic(`<svg viewBox="0 0 64 64" focusable="false"><circle class="track" cx="32" cy="32" r="28"/><circle class="fill" cx="32" cy="32" r="28" stroke-dasharray="${RING.toFixed(1)}"/></svg>`, 'pw-dial');
+  const el = button('pw-skill', onPress, dial, icon, text), fill = dial.querySelector<SVGElement>('.fill')!;
+  let name = '';
+  const label = () => el.setAttribute('aria-label', el.dataset['mode'] === 'ready' ? `${name}, ready` : el.dataset['mode'] === 'active' ? `${name}, working` : `${name}, charging`);
+  return {
+    el,
+    setSkill: memo((robot: string) => {
+      const skill = ROBOTS.find((r) => r.id === robot)?.skill;
+      name = skill?.name ?? 'Skill';
+      icon.replaceChildren(pic(skill ? skillIcon(skill.id) : ''));
+      label();
+    }),
+    setMode: memo((mode: string) => { el.dataset['mode'] = mode; el.setAttribute('aria-disabled', String(mode !== 'ready')); label(); }),
+    setShare: memo((share: number) => { fill.style.strokeDashoffset = (RING * (1 - share)).toFixed(1); }),
+    setText: setText(text),
+  };
+}
+
 export function createHud(actions: UiActions): Hud {
   // Top console: wave, base, energy. One grid, so the three bars line up and compare at a glance.
   const waveText = h('span', 'pw-value'), waveBar = bar('wave');
   const baseLabel = h('span', 'pw-label'), baseText = h('span', 'pw-value'), baseBar = bar('base');
   const levelText = h('span'), picks = h('span', 'pw-value pw-picks'), energyBar = bar('energy');
+  const waveLabel = h('span', 'pw-label pw-wave-row', 'Wave');
+  waveBar.el.classList.add('pw-wave-row');
+  waveText.classList.add('pw-wave-row');
+  baseLabel.classList.add('pw-base-label');
+  // A barrier takes hits before the base does, so it lies over the base bar and is counted beside it.
+  const barrierBar = bar('barrier'), hpText = h('span'), barrierText = h('span', 'pw-barrier');
+  baseBar.el.append(barrierBar.el);
+  baseText.classList.add('pw-base-value');
+  baseText.append(hpText, barrierText);
+  const core = h('span', 'pw-core', pic(ICONS.core), 'Core');
+  core.setAttribute('role', 'img');
+  core.setAttribute('aria-label', 'Core: the next pick holds only rare cards or better');
+  const picksText = h('span', 'pw-picks-text');
+  picks.append(core, picksText);
   const consoleBox = h('div', 'pw-console pw-plate',
-    h('span', 'pw-label', 'Wave'), waveBar.el, waveText,
+    waveLabel, waveBar.el, waveText,
     baseLabel, baseBar.el, baseText,
     h('span', 'pw-label pw-level', pic(ICONS.energy), levelText), energyBar.el, picks);
   const pause = button('pw-pause pw-plate', () => actions.setPaused(true), pic(ICONS.pause));
   pause.setAttribute('aria-label', 'Pause');
   const top = h('div', 'pw-top', consoleBox, pause);
 
-  // Bottom corners stay left and right of the robot, which stands between x = 166 and 374 of 540.
+  // The bottom corners leave the robot free, which stands in the middle quarter.
   const slots = h('ul', 'pw-slots');
   slots.setAttribute('aria-label', 'Weapons');
   let speedNow: UiInfo['speed'] = 1, autoNow = false;
@@ -57,18 +95,21 @@ export function createHud(actions: UiActions): Hud {
   const lockText = h('span', 'pw-lock-text'), lockBar = bar('lock');
   lockBar.el.append(h('u'));
   const lock = h('div', 'pw-lock', h('span', 'pw-label', 'Lock'), lockBar.el, lockText);
-  const bottom = h('div', 'pw-bottom', slots, h('div', 'pw-tools', auto, speed), lock);
+  let ready = false;
+  const useSkill = () => { if (ready) actions.send({ kind: 'skill' }); };
+  const skill = skillButton(useSkill);
+  const bottom = h('div', 'pw-bottom', slots, h('div', 'pw-tools', auto, speed, skill.el), lock);
 
   const alarm = h('div', 'pw-alarm');
   alarm.setAttribute('role', 'status');
 
-  const setWave = setText(waveText), setBase = setText(baseText), setBaseLabel = setText(baseLabel), setLevel = setText(levelText), setPicksText = setText(picks), setLockText = setText(lockText), setAlarm = setText(alarm);
-  const low = [setClass(consoleBox, 'low'), setClass(alarm, 'on')];
+  const setWave = setText(waveText), setBase = setText(hpText), setBarrier = setText(barrierText), showBarrier = setShown(barrierBar.el), showCore = setShown(core), setBaseLabel = setText(baseLabel), setLevel = setText(levelText), setPicksText = setText(picksText), setLockText = setText(lockText), setAlarm = setText(alarm);
+  const low = [setClass(consoleBox, 'low'), setClass(alarm, 'on')], setBoss = setClass(consoleBox, 'boss');
   const setPicks = memo((n: number) => {
     setPicksText(n ? `+${n} ${n === 1 ? 'pick' : 'picks'}` : '');
     // Two equal animations, so each new pick starts one afresh.
-    if (n) picks.dataset['bump'] = n % 2 ? 'a' : 'b';
-    else delete picks.dataset['bump'];
+    if (n) picksText.dataset['bump'] = n % 2 ? 'a' : 'b';
+    else delete picksText.dataset['bump'];
   });
   const setSpeed = memo((v: UiInfo['speed']) => {
     speedNow = v;
@@ -84,19 +125,23 @@ export function createHud(actions: UiActions): Hud {
   const setMode = memo((mode: LockMode) => { lock.dataset['mode'] = mode; });
 
   let ranks = new Map<WeaponId, (rank: number) => void>();
-  let taught = false;
 
   return {
-    top, pause, bottom, alarm,
+    top, pause, bottom, alarm, useSkill,
     update(state, info) {
-      const lastFight = state.wave >= TUNING.waves && state.waveTick >= TUNING.waveTicks;
-      setWave(lastFight ? 'Last enemies' : `${state.wave} of ${TUNING.waves}`);
+      const { endless } = state.config, lastFight = !endless && state.wave >= TUNING.waves && state.waveTick >= TUNING.waveTicks;
+      setBoss(state.boss !== null);
+      setWave(state.boss ? 'Boss' : lastFight ? 'Last enemies' : endless ? state.wave : `${state.wave} of ${TUNING.waves}`);
       waveBar.set(barSteps(state.waveTick, TUNING.waveTicks));
 
       const isLow = baseIsLow(state.hp, state.maxHp);
       setBase(shownHp(state.hp));
       setBaseLabel(isLow ? 'Base low' : 'Base');
       baseBar.set(barSteps(state.hp, state.maxHp));
+      const barrier = state.barrier && state.barrier.hp > 0 ? state.barrier : null;
+      showBarrier(barrier !== null);
+      if (barrier) barrierBar.set(barSteps(barrier.hp, barrier.maxHp));
+      setBarrier(barrier ? ` +${shownHp(barrier.hp)}` : '');
       const alarmOn = isLow && state.phase !== 'won' && state.phase !== 'lost';
       low[0]!(isLow);
       low[1]!(alarmOn);
@@ -105,12 +150,19 @@ export function createHud(actions: UiActions): Hud {
       setLevel(`Level ${state.level}`);
       energyBar.set(barSteps(state.light, state.lightNeeded));
       setPicks(state.picksOwed);
+      showCore(state.cores > 0);
+
+      const s = skillView(state.skill);
+      ready = s.mode === 'ready' && state.phase === 'combat';
+      skill.setSkill(state.config.robot);
+      skill.setMode(s.mode);
+      skill.setShare(s.share);
+      skill.setText(s.seconds || '');
 
       const f = state.focus, mode = lockMode(f);
-      if (mode === 'on') taught = true;
       setMode(mode);
       lockBar.set(barSteps(f.light, f.capacity));
-      setLockText(mode === 'ready' && !taught && !f.auto ? 'Hold to lock' : LOCK_WORDS[mode]);
+      setLockText(LOCK_WORDS[mode]);
 
       setSpeed(info.speed);
       setAuto(f.auto);
@@ -131,7 +183,6 @@ export function createHud(actions: UiActions): Hud {
     reset() {
       slots.replaceChildren();
       ranks = new Map();
-      taught = false;
     },
   };
 }

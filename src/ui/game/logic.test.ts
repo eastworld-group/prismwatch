@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { WeaponId } from '../../contracts';
 import { CARDS, WEAPONS } from '../../data';
-import { cardIcon, weaponIcon } from './icons';
-import { PressGuard, barSteps, baseIsLow, cardView, damageRows, fusionProgress, lockMode, resultText, shortNumber, shownHp, takenCards } from './logic';
+import { cardIcon, effectIcon, weaponIcon } from './icons';
+import { PressGuard, barSteps, baseIsLow, cardView, damageRows, fusionProgress, lockMode, resultText, shortNumber, shownHp, skillView, takenCards, tipFor, tipLearned } from './logic';
 
 const ALL: WeaponId[] = ['seeker-missiles', 'lance-laser', 'siege-rocket', 'cryo-beam'];
 const build = (ranks: Partial<Record<WeaponId, number>>, more: { cards?: string[]; fusions?: ('yellow' | 'cyan' | 'magenta')[]; loadout?: WeaponId[] } = {}) => ({
@@ -86,17 +86,14 @@ describe('card text', () => {
   it('survives a card it does not know', () => {
     expect(cardView('strange-new-card', build({}))).toMatchObject({ name: 'Strange new card', def: null });
   });
-  it('has a name, words and its own icon for every card', () => {
-    const icons = new Map<string, string>();
+  it('has a name, words and a real icon for every card', () => {
+    const unknown = effectIcon(null);
     for (const c of CARDS) {
       const view = cardView(c.id, build({ 'seeker-missiles': 1, 'lance-laser': 1, 'siege-rocket': 1, 'cryo-beam': 1 }));
       expect(view.name && view.text, c.id).toBeTruthy();
-      if (c.effect.kind === 'rank') continue;
-      const icon = cardIcon(c);
-      expect(icons.get(icon), `${c.id} shares an icon`).toBeUndefined();
-      icons.set(icon, c.id);
+      expect(cardIcon(c), `${c.id} has no icon`).not.toBe(unknown);
     }
-    expect(WEAPONS.every((w) => weaponIcon(w.id).includes('<path'))).toBe(true);
+    expect(WEAPONS.every((w) => weaponIcon(w.id) !== unknown)).toBe(true);
   });
 });
 
@@ -144,11 +141,41 @@ describe('readouts', () => {
   });
   it('says plainly how the run ended', () => {
     const run = { ticks: 1, level: 1, kills: 1, damageByWeapon: {}, hp: 1, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, config: { seed: 1, stage: 1, endless: false, robot: 'rook', robotLevel: 1, loadout: ALL, effects: [], ascension: 0 } } as const;
-    expect(resultText({ ...run, won: true, wavesCleared: 15 })).toMatchObject({ title: 'You won', wave: 15 });
-    expect(resultText({ ...run, won: false, wavesCleared: 6 })).toMatchObject({ title: 'You lost', wave: 7 });
+    expect(resultText({ ...run, won: true, wavesCleared: 15 })).toMatchObject({ title: 'Won', wave: 15 });
+    expect(resultText({ ...run, won: false, wavesCleared: 6 })).toMatchObject({ title: 'Lost', wave: 7 });
     expect(resultText({ ...run, won: false, wavesCleared: 15 }).wave).toBe(15);
+    expect(resultText({ ...run, won: false, wavesCleared: 31, config: { ...run.config, endless: true } })).toMatchObject({ wave: 32 });
   });
   it('counts taken cards and leaves weapons and fusions to their own lists', () => {
     expect(takenCards(['power', 'build-cryo-beam', 'power', 'fusion-cyan', 'repair']).map((c) => [c.name, c.count])).toEqual([['Reactor boost', 2], ['Repair crew', 1]]);
+  });
+});
+
+describe('tips', () => {
+  type Playing = Parameters<typeof tipFor>[0];
+  const focus = { active: false, byAuto: false, x: 0, y: 0, light: 240, capacity: 240 };
+  const playing = (more: object = {}) => ({ phase: 'combat', boss: null, focus, cards: [], ...more }) as unknown as Playing;
+  const boss = (lit: number, stunned = 0) => ({ stunned, attack: { marks: [{ lit, need: 60 }] } });
+  const never = () => false, always = () => true;
+
+  it('teaches one thing at a time, and nothing twice', () => {
+    expect([tipFor(playing(), never), tipFor(playing({ phase: 'draft' }), never), tipFor(playing({ boss: boss(0) }), never)]).toEqual(['tip-aim', 'tip-pick', 'tip-ring']);
+    expect(tipFor(playing({ boss: { stunned: 0, attack: null } }), never)).toBeNull();
+    expect([playing(), playing({ phase: 'draft' }), playing({ boss: boss(0) })].map((s) => tipFor(s, always))).toEqual([null, null, null]);
+  });
+  it('is learned by doing it, not by Auto-Lock doing it', () => {
+    expect([focus, { ...focus, active: true, byAuto: true }, { ...focus, active: true }].map((f) => tipLearned(playing({ focus: f }), 'tip-aim'))).toEqual([false, false, true]);
+    expect([playing(), playing({ cards: ['power'] })].map((s) => tipLearned(s, 'tip-pick'))).toEqual([false, true]);
+    expect([boss(59), boss(60), boss(0, 30)].map((b) => tipLearned(playing({ boss: b }), 'tip-ring'))).toEqual([false, true, true]);
+  });
+});
+
+describe('robot skill', () => {
+  it('fills the ring while it charges and counts whole seconds', () => {
+    const skill = { active: 0, cooldown: 0, cooldownMax: 1200 } as Parameters<typeof skillView>[0];
+    expect(skillView(skill)).toEqual({ mode: 'ready', share: 1, seconds: 0 });
+    expect(skillView({ ...skill, cooldown: 1200 })).toMatchObject({ mode: 'charging', share: 0 });
+    expect(skillView({ ...skill, cooldown: 1 })).toMatchObject({ mode: 'charging', seconds: 1 });
+    expect(skillView({ ...skill, cooldown: 900, active: 60 }).mode).toBe('active');
   });
 });
