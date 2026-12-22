@@ -1,0 +1,141 @@
+import { COMBAT, TUNING } from '../../data';
+import type { Battle } from '../core/battle';
+import { damage } from './damage';
+import { aftermath } from './ground';
+import { salvo } from './launch';
+import { isBoss, statsOf } from './state';
+import { freeze } from './statuses';
+import { definitions } from './targeting';
+
+const pylon = definitions.get('shield-pylon')!;
+
+export function raiseBarrier(run: Battle, hp: number, max: number) {
+  const barrier = run.state.barrier ??= { hp: 0, maxHp: 0 };
+  barrier.maxHp = Math.max(barrier.maxHp, max + run.combat.progress.temporaryHp);
+  barrier.hp = Math.min(barrier.maxHp, barrier.hp + hp);
+}
+
+function burst(run: Battle, broken: boolean) {
+  const { state: s, combat: { progress } } = run;
+  const bulwark = s.skill.id === 'bulwark' && (s.skill.active > 0 || !broken);
+  const slot = broken ? s.weapons.findIndex(w => w.weapon === pylon.id) : -1;
+  const stats = slot >= 0 ? statsOf(run, slot) : run.skill.params;
+  const amount = (slot >= 0 ? stats.burst! : 0) + (bulwark ? run.skill.params.burst! : 0);
+  progress.temporaryHp = 0;
+  if (bulwark) s.skill.active = 0;
+  if (!amount) return;
+  // Contact can occur after movement or removal, outside the usual grid window.
+  run.grid.rebuild();
+  const radius = (pylon.range + (stats.splash ?? 0)) * run.build.stats['splash-radius'];
+  aftermath(run, Math.max(slot, 0), TUNING.gun.x, TUNING.gun.y, -1, amount, stats, radius);
+}
+
+export function absorb(run: Battle, amount: number, x: number): number {
+  const { state: s, combat: { progress } } = run;
+  const b = s.barrier;
+  if (!b || amount <= 0) return amount;
+  const blocked = Math.min(b.hp, amount);
+  b.hp -= blocked;
+  const temporary = Math.min(progress.temporaryHp, blocked);
+  progress.temporaryHp -= temporary;
+  b.maxHp -= temporary;
+  run.emit({ tick: s.tick, kind: 'barrier', amount: blocked, broke: !b.hp, x });
+  if (!b.hp) {
+    s.barrier = null;
+    burst(run, true);
+  }
+  return amount - blocked;
+}
+
+export function onBaseHit(run: Battle) {
+  const { state: s, combat: { progress }, build: { hooks } } = run;
+  const heart = hooks.get('spare-heart');
+  if (s.hp <= 0 && heart && !progress.saved) {
+    progress.saved = true;
+    s.hp = Math.min(s.maxHp, heart.params.hp!);
+  }
+  const weld = hooks.get('emergency-weld');
+  if (weld && progress.weldedWave !== s.wave && s.hp > 0) {
+    progress.weldedWave = s.wave;
+    s.hp = Math.min(s.maxHp, s.hp + weld.params.heal! * weld.copies);
+  }
+  const counter = hooks.get('counterweight');
+  if (counter && s.tick >= progress.counterReady) {
+    progress.counterReady = s.tick + counter.params.cooldown!;
+    salvo(run, counter.params.missiles! * counter.copies, counter.params.damage!);
+  }
+}
+
+export function onWaveStart(run: Battle) {
+  const { state: s, combat: { progress } } = run;
+  if (progress.wave === s.wave) return;
+  progress.wave = s.wave;
+  const opening = run.build.hooks.get('opening-salvo');
+  if (opening) salvo(run, opening.params.missiles! * opening.copies, opening.params.damage!);
+  const wave = run.skill.params.wave;
+  if (wave) raiseBarrier(run, wave, wave);
+}
+
+function cooldown(run: Battle) {
+  return Math.ceil(run.skill.cooldown / run.build.stats['skill-rate']);
+}
+
+export function useSkill(run: Battle) {
+  const { state: s, skill: { params: p }, combat: { progress } } = run;
+  const { skill, enemies: e } = s;
+  if (s.phase !== 'combat' || skill.cooldown > 0) return;
+  skill.cooldown = skill.cooldownMax = cooldown(run);
+  skill.active = p.ticks ?? 0;
+  run.emit({ tick: s.tick, kind: 'skill', skill: skill.id });
+  switch (skill.id) {
+    case 'barrage':
+      salvo(run, p.missiles!, p.damage!, false, 1, true);
+      progress.salvos = p.salvos! - 1;
+      progress.nextSalvo = s.tick + COMBAT.salvoDelay;
+      break;
+    case 'swarm':
+      salvo(run, p.drones!, p.damage!, true, p.lives!);
+      break;
+    case 'deep-freeze':
+      for (let i = 0; i < e.count; i++) {
+        if (e.y[i]! < 0 || isBoss(run, i)) continue;
+        freeze(run, 0, i, p.ticks!);
+        if (p.damage) damage(run, 0, i, p.damage, true);
+      }
+      break;
+    case 'bulwark': {
+      const b = s.barrier ??= { hp: 0, maxHp: 0 };
+      b.hp += p.hp!;
+      b.maxHp += p.hp!;
+      progress.temporaryHp += p.hp!;
+      break;
+    }
+    // Overdrive and Eclipse are read live by weapons, damage and fusions.
+  }
+}
+
+// Called after damage on each combat tick. A duration includes the activation tick.
+export function tickSkill(run: Battle) {
+  const { state: s, combat: { progress }, skill: { params: p } } = run;
+  const skill = s.skill;
+  const max = cooldown(run);
+  if (skill.cooldownMax !== max) {
+    skill.cooldown = Math.ceil(skill.cooldown * max / skill.cooldownMax);
+    skill.cooldownMax = max;
+  }
+  if (skill.cooldown) skill.cooldown--;
+  if (progress.salvos && s.tick + 1 >= progress.nextSalvo) {
+    salvo(run, p.missiles!, p.damage!, false, 1, true);
+    progress.salvos--;
+    progress.nextSalvo += COMBAT.salvoDelay;
+  }
+  if (skill.active && !--skill.active && skill.id === 'bulwark') {
+    if (s.barrier) {
+      s.barrier.hp -= progress.temporaryHp;
+      s.barrier.maxHp -= progress.temporaryHp;
+      if (!s.barrier.hp) s.barrier = null;
+    }
+    // The timed burst is independent of any permanent pylon charge.
+    burst(run, false);
+  }
+}

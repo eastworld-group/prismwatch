@@ -6,12 +6,12 @@ import { send, step } from '../core/step';
 import { updateFocus } from './focus';
 import { damage } from './damage';
 
-for (const def of WEAPONS) {
+for (const def of WEAPONS.filter(w => w.role !== 'defence')) {
   it(`${def.id} prioritizes lit enemies over its normal target`, () => {
     const run = arena(def.id);
-    addEnemy(run, 100, 500, 500);
-    addEnemy(run, 105, 510, 1);
-    addEnemy(run, 346, 180, 100);
+    addEnemy(run, 160, 620, 500);
+    addEnemy(run, 165, 630, 1);
+    addEnemy(run, 346, 510, 100);
     addEnemy(run, 346, -10, 1000);
     send(run, { tick: 0, seq: 0, kind: 'focus-start', x: 346, y: 120 });
     step(run);

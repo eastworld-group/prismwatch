@@ -10,7 +10,7 @@ export class Grid {
   private readonly next = new Int32Array(TUNING.maxEnemies);
   readonly matches = new Uint16Array(TUNING.maxEnemies);
 
-  constructor(private readonly enemies: EnemyPool) {}
+  constructor(private readonly enemies: EnemyPool) { this.heads.fill(-1); }
 
   rebuild() {
     const e = this.enemies;

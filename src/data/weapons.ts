@@ -9,40 +9,98 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: 'seeker-missiles', name: 'Seeker Missiles', colour: 'green', role: 'damage', range: 900,
     job: 'Homing volleys that hunt',
     ranks: [
-      { text: 'Fires 3 homing missiles', stats: { cooldown: 66, count: 3, damage: 5, splash: 0, turn: 0.12, speed: 7.5 } },
-      { text: '5 missiles. A missile whose target dies finds a new one', behaviour: 'retarget', stats: { cooldown: 66, count: 5, damage: 5, splash: 0, turn: 0.14, speed: 8 } },
-      { text: 'Missiles hit harder', stats: { cooldown: 60, count: 5, damage: 7, splash: 0, turn: 0.15, speed: 8.5 } },
-      { text: 'Every missile bursts into 2 small ones', behaviour: 'burst', stats: { cooldown: 60, count: 6, damage: 7.5, splash: 0, turn: 0.16, speed: 9, minis: 2, miniDamage: 3 } },
+      { text: 'Fires 3 homing missiles', stats: { power: 1, cooldown: 66, count: 3, damage: 5, splash: 0, turn: 0.12, speed: 7.5 } },
+      { text: '5 missiles. A missile whose target dies finds a new one', behaviour: 'retarget', stats: { power: 1, cooldown: 66, count: 5, damage: 5, splash: 0, turn: 0.14, speed: 8 } },
+      { text: 'Missiles hit harder', stats: { power: 1, cooldown: 60, count: 5, damage: 7, splash: 0, turn: 0.15, speed: 8.5 } },
+      { text: 'Every missile bursts into 2 small ones', behaviour: 'burst', stats: { power: 1, cooldown: 60, count: 6, damage: 7.5, splash: 0, turn: 0.16, speed: 9, minis: 2, miniDamage: 3 } },
     ],
   },
   {
     id: 'lance-laser', name: 'Lance Laser', colour: 'red', role: 'damage', range: 820,
     job: 'Beam that grows on one target',
     ranks: [
-      { text: 'A constant beam that ramps up', stats: { dps: 9, rampMax: 2.4, rampTicks: 150, beams: 1, keep: 0 } },
-      { text: 'Keeps half its ramp when it changes target', behaviour: 'keep-ramp', stats: { dps: 11, rampMax: 2.6, rampTicks: 140, beams: 1, keep: 0.5 } },
-      { text: 'Burns hotter', stats: { dps: 15, rampMax: 2.8, rampTicks: 130, beams: 1, keep: 0.5 } },
-      { text: 'Splits into 2 beams', behaviour: 'split', stats: { dps: 16, rampMax: 3, rampTicks: 120, beams: 2, keep: 0.6 } },
+      { text: 'A constant beam that ramps up', stats: { power: 1, dps: 9, rampMax: 2.4, rampTicks: 150, beams: 1, keep: 0 } },
+      { text: 'Keeps half its ramp when it changes target', behaviour: 'keep-ramp', stats: { power: 1, dps: 11, rampMax: 2.6, rampTicks: 140, beams: 1, keep: 0.5 } },
+      { text: 'Burns hotter', stats: { power: 1, dps: 15, rampMax: 2.8, rampTicks: 130, beams: 1, keep: 0.5 } },
+      { text: 'Splits into 2 beams', behaviour: 'split', stats: { power: 1, dps: 16, rampMax: 3, rampTicks: 120, beams: 2, keep: 0.6 } },
     ],
   },
   {
     id: 'siege-rocket', name: 'Siege Rocket', colour: 'red', role: 'damage', range: 860,
     job: 'Slow, with a huge blast',
     ranks: [
-      { text: 'A heavy rocket with a big blast', stats: { cooldown: 170, count: 1, damage: 26, splash: 72, turn: 0.05, speed: 4.6 } },
-      { text: 'Leaves burning ground', behaviour: 'burn', stats: { cooldown: 165, count: 1, damage: 30, splash: 78, turn: 0.05, speed: 4.8, burnDps: 9, burnTicks: 120 } },
-      { text: 'Bigger warhead', stats: { cooldown: 155, count: 1, damage: 42, splash: 92, turn: 0.055, speed: 5, burnDps: 12, burnTicks: 130 } },
-      { text: 'Fires 2 rockets', behaviour: 'twin', stats: { cooldown: 155, count: 2, damage: 42, splash: 96, turn: 0.06, speed: 5.2, burnDps: 14, burnTicks: 140 } },
+      { text: 'A heavy rocket with a big blast', stats: { power: 1, cooldown: 170, count: 1, damage: 26, splash: 72, turn: 0.05, speed: 4.6 } },
+      { text: 'Leaves burning ground', behaviour: 'burn', stats: { power: 1, cooldown: 165, count: 1, damage: 30, splash: 78, turn: 0.05, speed: 4.8, burnDps: 9, burnTicks: 120 } },
+      { text: 'Bigger warhead', stats: { power: 1, cooldown: 155, count: 1, damage: 42, splash: 92, turn: 0.055, speed: 5, burnDps: 12, burnTicks: 130 } },
+      { text: 'Fires 2 rockets', behaviour: 'twin', stats: { power: 1, cooldown: 155, count: 2, damage: 42, splash: 96, turn: 0.06, speed: 5.2, burnDps: 14, burnTicks: 140 } },
     ],
   },
   {
     id: 'cryo-beam', name: 'Cryo Beam', colour: 'blue', role: 'control', range: 760,
     job: 'Slows whatever it touches',
     ranks: [
-      { text: 'Slows its target by 45%', stats: { dps: 5, slow: 0.45, slowTicks: 50, beams: 1 } },
-      { text: 'Reaches 2 targets', behaviour: 'split', stats: { dps: 6, slow: 0.45, slowTicks: 60, beams: 2 } },
-      { text: 'Colder, for longer', stats: { dps: 8, slow: 0.55, slowTicks: 80, beams: 2 } },
-      { text: 'Reaches 3 targets and freezes them solid for a moment', behaviour: 'freeze', stats: { dps: 10, slow: 0.6, slowTicks: 90, beams: 3, freezeEvery: 180, freezeTicks: 45 } },
+      { text: 'Slows its target by 45%', stats: { power: 1, dps: 5, slow: 0.45, slowTicks: 50, beams: 1 } },
+      { text: 'Reaches 2 targets', behaviour: 'split', stats: { power: 1, dps: 6, slow: 0.45, slowTicks: 60, beams: 2 } },
+      { text: 'Colder, for longer', stats: { power: 1, dps: 8, slow: 0.55, slowTicks: 80, beams: 2 } },
+      { text: 'Reaches 3 targets and freezes them solid for a moment', behaviour: 'freeze', stats: { power: 1, dps: 10, slow: 0.6, slowTicks: 90, beams: 3, freezeEvery: 180, freezeTicks: 45 } },
+    ],
+  },
+  {
+    id: 'scorch-jet', name: 'Scorch Jet', colour: 'red', role: 'damage', range: 330,
+    job: 'Burns a cone at close range',
+    ranks: [
+      { text: 'Scorches nearby enemies and sets them on fire', stats: { power: 1, beams: 1, dps: 9, cone: 0.94, burnDps: 5, burnTicks: 90 } },
+      { text: 'A wider flame slows enemies', behaviour: 'smoke', stats: { power: 1, beams: 1, dps: 12, cone: 0.9, burnDps: 7, burnTicks: 100, slow: 0.2, slowTicks: 45 } },
+      { text: 'Hotter flames burn longer', stats: { power: 1, beams: 1, dps: 17, cone: 0.9, burnDps: 10, burnTicks: 120, slow: 0.25, slowTicks: 60 } },
+      { text: 'Flames finish off weak enemies', behaviour: 'cull', stats: { power: 1, beams: 1, dps: 22, cone: 0.85, burnDps: 14, burnTicks: 150, slow: 0.3, slowTicks: 75, execute: 0.15 } },
+    ],
+  },
+  {
+    id: 'rail-driver', name: 'Rail Driver', colour: 'green', role: 'damage', range: 900,
+    job: 'Drills through a whole line',
+    ranks: [
+      { text: 'Fires through every enemy in a line', stats: { power: 1, cooldown: 100, count: 1, damage: 23 } },
+      { text: 'Each hit throws off sparks that jump once', behaviour: 'sparks', stats: { power: 1, cooldown: 100, count: 1, damage: 28, jumps: 1, jumpRange: 90, jumpShare: 0.3 } },
+      { text: 'Stronger shots with longer sparks', stats: { power: 1, cooldown: 100, count: 1, damage: 36, jumps: 1, jumpRange: 125, jumpShare: 0.4 } },
+      { text: 'Fires down two lines', behaviour: 'fork', stats: { power: 1, cooldown: 100, count: 2, damage: 38, jumps: 1, jumpRange: 140, jumpShare: 0.4 } },
+    ],
+  },
+  {
+    id: 'arc-coil', name: 'Arc Coil', colour: 'green', role: 'damage', range: 850,
+    job: 'Jumps between close enemies',
+    ranks: [
+      { text: 'Lightning jumps twice', stats: { power: 1, cooldown: 60, count: 1, damage: 7, jumps: 2, jumpRange: 130, jumpShare: 0.5 } },
+      { text: 'Lightning slows enemies and jumps three times', behaviour: 'shock', stats: { power: 1, cooldown: 60, count: 1, damage: 9, jumps: 3, jumpRange: 140, jumpShare: 0.5, slow: 0.2, slowTicks: 45 } },
+      { text: 'Longer jumps and stronger shocks', stats: { power: 1, cooldown: 55, count: 1, damage: 11, jumps: 4, jumpRange: 165, jumpShare: 0.55, slow: 0.25, slowTicks: 60 } },
+      { text: 'The first hit also explodes', behaviour: 'thunder', stats: { power: 1, cooldown: 50, count: 1, damage: 12, jumps: 5, jumpRange: 180, jumpShare: 0.6, slow: 0.3, slowTicks: 75, splash: 65 } },
+    ],
+  },
+  {
+    id: 'gravity-charge', name: 'Gravity Charge', colour: 'blue', role: 'control', range: 900,
+    job: 'Pulls a crowd together, then bursts',
+    ranks: [
+      { text: 'Pulls a crowd together for 1.5 seconds', stats: { power: 1, cooldown: 165, count: 1, damage: 12, speed: 6, turn: 0.1, splash: 110, pull: 100 } },
+      { text: 'The pull also slows enemies', behaviour: 'drag', stats: { power: 1, cooldown: 155, count: 1, damage: 16, speed: 6, turn: 0.1, splash: 120, pull: 115, slow: 0.35, slowTicks: 60 } },
+      { text: 'A wider, stronger pull', stats: { power: 1, cooldown: 145, count: 1, damage: 22, speed: 7, turn: 0.12, splash: 140, pull: 135, slow: 0.4, slowTicks: 75 } },
+      { text: 'The blast repeats at half strength', behaviour: 'echo', stats: { power: 1, cooldown: 135, count: 1, damage: 28, speed: 7, turn: 0.12, splash: 150, pull: 150, slow: 0.45, slowTicks: 90, echo: 0.5 } },
+    ],
+  },
+  {
+    id: 'shield-pylon', name: 'Shield Pylon', colour: 'blue', role: 'defence', range: 220,
+    job: 'Builds a barrier that bursts when broken',
+    ranks: [
+      { text: 'Adds 5 barrier up to 15. Bursts when broken', stats: { power: 1, cooldown: 240, barrier: 5, barrierMax: 15, burst: 16 } },
+      { text: 'The burst slows nearby enemies', behaviour: 'brake', stats: { power: 1, cooldown: 225, barrier: 7, barrierMax: 21, burst: 22, slow: 0.4, slowTicks: 90 } },
+      { text: 'Builds a stronger barrier faster', stats: { power: 1, cooldown: 210, barrier: 9, barrierMax: 30, burst: 30, slow: 0.5, slowTicks: 100 } },
+      { text: 'The burst leaves three mines', behaviour: 'minefield', stats: { power: 1, cooldown: 180, barrier: 12, barrierMax: 40, burst: 38, slow: 0.6, slowTicks: 120, mines: 3, mineDamage: 15 } },
     ],
   },
 ];
+
+/** Defaults shared by rank, trait, card and skill effects. */
+export const COMBAT = {
+  beamPeriod: 6, pullTicks: 90, echoTicks: 45, salvoDelay: 24,
+  mineTicks: 60, mineRadius: 85, pullRadius: 110, jumpRange: 130, jumpShare: 0.5,
+  freezeTicks: 45, slowTicks: 60, burnTicks: 90,
+  droneSpeed: 9, droneTurn: 0.25,
+} as const;

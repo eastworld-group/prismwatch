@@ -1,6 +1,7 @@
 import { FIELD_W, type BossId, type Command, type RunConfig, type SimEvent, type SimState, type WeaponId } from '../../contracts';
 import { STAGES, TUNING } from '../../data';
 import { Grid } from '../combat/grid';
+import { createCombat } from '../combat/state';
 import { Rng } from '../rng';
 import { skillOf } from '../build';
 import type { Draft, Run } from '../run';
@@ -8,6 +9,7 @@ import { groundPool, enemyPool, projectilePool, remover, type Enemies, type Fire
 import { schedule } from './spawning';
 
 export interface Battle extends Run {
+  combat: ReturnType<typeof createCombat>;
   state: SimState & { enemies: Enemies; projectiles: Shots; ground: Fires };
   draft: Draft;
   events: SimEvent[];
@@ -43,7 +45,11 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
   const combatRng = new Rng(config.seed);
   const build = draft.createBuild(config);
   const capacity = TUNING.focus.capacity * build.stats['focus-capacity'];
-  const enemies = enemyPool(), projectiles = projectilePool(), fires = groundPool();
+  // weapons
+  const combat = createCombat();
+  const enemies = { ...enemyPool(), ...combat.burns };
+  const projectiles = { ...projectilePool(), lives: combat.lives };
+  const fires = { ...groundPool(), ...combat.patches };
   const events: SimEvent[] = [];
   const skill = skillOf(config), { flats } = build, hp = TUNING.baseHp + flats['base-hp'];
   const state: Battle['state'] = {
@@ -62,6 +68,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     plan: schedule(stage, combatRng), cursor: 0, nextId: 1,
     fingerDown: false, depleted: false, shotCount: 0, repulseReady: 0, damage: {},
     skill, elites: 0, bosses: [], blocked: 0,
+    combat,
     fires, removeFire: remover(fires), removeEnemy: remover(enemies), removeShot: remover(projectiles),
     grid: new Grid(enemies), selected: new Uint8Array(enemies.capacity),
     visited: new Uint16Array(TUNING.fusion.magenta.jumps + 1),
