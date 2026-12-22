@@ -9,6 +9,8 @@ export interface SessionOptions {
   /** Called once when a run is won or lost. */
   readonly onResult: (result: RunResult) => void;
   readonly onLeave: () => void;
+  /** Every frame, for sound. The events are borrowed. */
+  readonly onFrame?: (frame: RenderFrame) => void;
   readonly onSettings?: (settings: { speed: Speed; autoLock: boolean }) => void;
 }
 
@@ -122,7 +124,8 @@ export class Session {
     if (!this.paused && state.phase === 'combat') {
       // Aiming by hand at x4 is too fast to follow, so the clock drops to x1 while a finger holds the beam.
       const byHand = this.fingerDown && state.focus.active && !state.focus.byAuto;
-      this.clock.speed = byHand ? 1 : this.speed;
+      // A boss warning does the same: it needs a human answer.
+      this.clock.speed = byHand || state.boss?.attack ? 1 : this.speed;
       this.clock.advance(seconds, () => this.stepOnce());
     } else this.clock.reset();
 
@@ -132,7 +135,9 @@ export class Session {
       this.resultShown = true;
       this.options.onResult(result);
     }
-    return { state, alpha: state.phase === 'combat' && !this.paused ? this.clock.alpha : 1, events: this.takeEvents(), speed: this.speed, paused: this.paused };
+    const frame: RenderFrame = { state, alpha: state.phase === 'combat' && !this.paused ? this.clock.alpha : 1, events: this.takeEvents(), speed: this.speed, paused: this.paused };
+    this.options.onFrame?.(frame);
+    return frame;
   }
 
   /** Hands over this frame's events. The array is reused, so the view must not keep it. */
