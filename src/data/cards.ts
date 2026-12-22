@@ -1,43 +1,124 @@
-import type { CardDef } from '../contracts/content';
+import type { CardDef, HookId, Rarity } from '../contracts/content';
 import type { WeaponId } from '../contracts/ids';
+import { PAIRS } from './pairs';
 import { WEAPONS } from './weapons';
 
 const weaponCards: CardDef[] = WEAPONS.flatMap((w): CardDef[] => [
-  { id: `build-${w.id}`, name: w.name, text: w.ranks[0]!.text, rarity: 'common', weight: 10, maxCopies: 1, effect: { kind: 'build', weapon: w.id } },
+  { id: `build-${w.id}`, name: w.name, text: w.ranks[0]!.text, rarity: 'rare', weight: 10, maxCopies: 1, effect: { kind: 'build', weapon: w.id } },
   // The draft shows the text of the rank this card would reach.
   { id: `rank-${w.id}`, name: `${w.name} upgrade`, text: 'Raises this weapon by one rank', rarity: 'rare', weight: 11, maxCopies: 3, effect: { kind: 'rank', weapon: w.id }, needs: { weapons: [w.id] } },
 ]);
 
 const seeker: WeaponId[] = ['seeker-missiles'], laser: WeaponId[] = ['lance-laser'], rocket: WeaponId[] = ['siege-rocket'], cryo: WeaponId[] = ['cryo-beam'];
 
+export const DRAFT = { maxOffers: 5, openingBuilds: 2, pairRank: 3, fusionWeight: 2.5 } as const;
+export { PAIRS };
+
+function hook(hook: HookId, name: string, text: string, rarity: Rarity, params: Record<string, number>,
+  needs?: CardDef['needs']): CardDef {
+  return { id: hook, name, text, rarity, weight: rarity === 'legendary' ? 2 : 5, maxCopies: 1,
+    effect: { kind: 'behaviour', hook, params }, needs };
+}
+
+function mod(weapon: WeaponId, id: string, name: string, text: string, add: Record<string, number>,
+  rarity: Rarity = 'rare', mul?: Record<string, number>): CardDef {
+  return { id, name, text, rarity, weight: rarity === 'epic' ? 4 : 6, maxCopies: 1,
+    effect: { kind: 'weapon', weapon, add, mul }, needs: { weapons: [weapon] } };
+}
+
 export const CARDS: readonly CardDef[] = [
   ...weaponCards,
+  ...PAIRS,
 
-  // Offered as soon as two colours both have a rank 3 weapon. Never left to luck.
-  { id: 'fusion-yellow', name: 'Yellow fusion', text: 'Everything you destroy explodes', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'yellow' }, needs: { colours: ['red', 'green'] } },
-  { id: 'fusion-cyan', name: 'Cyan fusion', text: 'Hits slow and carry on into the next enemy', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'cyan' }, needs: { colours: ['green', 'blue'] } },
-  { id: 'fusion-magenta', name: 'Magenta fusion', text: 'Hits jump to 2 more enemies', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'magenta' }, needs: { colours: ['red', 'blue'] } },
+  // Offered as soon as two colours reach the fusion rank. Never left to luck.
+  { id: 'fusion-yellow', name: 'Yellow fusion', text: 'Direct kills explode for 35% of enemy max health', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'yellow' }, needs: { colours: ['red', 'green'] } },
+  { id: 'fusion-cyan', name: 'Cyan fusion', text: 'Direct hits slow and pierce for 40% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'cyan' }, needs: { colours: ['green', 'blue'] } },
+  { id: 'fusion-magenta', name: 'Magenta fusion', text: 'Direct hits jump twice for 35% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'magenta' }, needs: { colours: ['red', 'blue'] } },
 
   { id: 'power', name: 'Reactor boost', text: '+15% damage', rarity: 'common', weight: 8, maxCopies: 4, effect: { kind: 'stat', stat: 'damage', amount: 0.15 } },
   { id: 'red-core', name: 'Red core', text: '+30% red damage', rarity: 'common', weight: 6, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-red', amount: 0.3 }, needs: { colours: ['red'] } },
   { id: 'green-core', name: 'Green core', text: '+30% green damage', rarity: 'common', weight: 6, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-green', amount: 0.3 }, needs: { colours: ['green'] } },
   { id: 'blue-core', name: 'Blue core', text: '+45% blue damage', rarity: 'common', weight: 5, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-blue', amount: 0.45 }, needs: { colours: ['blue'] } },
-  { id: 'fast-loader', name: 'Fast loader', text: 'Missiles and rockets reload 18% faster', rarity: 'common', weight: 7, maxCopies: 3, effect: { kind: 'stat', stat: 'fire-rate', amount: 0.18 } },
-  { id: 'sharp-lock', name: 'Sharp lock', text: 'Target Lock adds 30% more damage', rarity: 'common', weight: 7, maxCopies: 3, effect: { kind: 'stat', stat: 'focus-bonus', amount: 0.3 } },
+  { id: 'fast-loader', name: 'Fast loader', text: '+18% fire rate', rarity: 'common', weight: 7, maxCopies: 3, effect: { kind: 'stat', stat: 'fire-rate', amount: 0.18 } },
+  { id: 'sharp-lock', name: 'Sharp lock', text: '+30% to the Target Lock damage bonus', rarity: 'common', weight: 7, maxCopies: 3, effect: { kind: 'stat', stat: 'focus-bonus', amount: 0.3 } },
   { id: 'big-battery', name: 'Big battery', text: 'Target Lock lasts 35% longer', rarity: 'common', weight: 6, maxCopies: 2, effect: { kind: 'stat', stat: 'focus-capacity', amount: 0.35 } },
   { id: 'scavenger', name: 'Scavenger', text: '+15% energy from kills', rarity: 'common', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'energy', amount: 0.15 } },
   { id: 'wide-blast', name: 'Wide blast', text: 'Every explosion is 25% wider', rarity: 'common', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'splash-radius', amount: 0.25 }, needs: { weapons: rocket } },
 
-  { id: 'extra-missiles', name: 'Extra launchers', text: '2 more missiles in every volley', rarity: 'rare', weight: 7, maxCopies: 3, effect: { kind: 'behaviour', hook: 'extra-missiles', params: { count: 2 } }, needs: { weapons: seeker } },
-  { id: 'cluster', name: 'Cluster warheads', text: 'Missiles hit everything close to their target', rarity: 'epic', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'cluster-warheads', params: { radius: 46, share: 0.6 } }, needs: { weapons: seeker } },
-  { id: 'free-missile', name: 'Chain launch', text: 'Every kill launches a free missile', rarity: 'legendary', weight: 2, maxCopies: 1, effect: { kind: 'behaviour', hook: 'free-missile', params: { damage: 6 } }, needs: { weapons: seeker, minLevel: 6 } },
+  { id: 'extra-missiles', name: 'Extra launchers', text: '2 more Seekers in every volley', rarity: 'rare', weight: 7, maxCopies: 3, effect: { kind: 'behaviour', hook: 'extra-missiles', params: { count: 2 } }, needs: { weapons: seeker } },
+  { id: 'cluster', name: 'Cluster warheads', text: 'Seekers splash nearby enemies for 60% damage', rarity: 'epic', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'cluster-warheads', params: { radius: 46, share: 0.6 } }, needs: { weapons: seeker } },
+  { id: 'free-missile', name: 'Chain launch', text: 'Direct kills fire a missile at another enemy', rarity: 'legendary', weight: 2, maxCopies: 1, effect: { kind: 'behaviour', hook: 'free-missile', params: { damage: 6 } }, needs: { weapons: seeker, minLevel: 6 } },
   { id: 'laser-split', name: 'Splitter lens', text: 'The laser hits one more target', rarity: 'epic', weight: 5, maxCopies: 2, effect: { kind: 'behaviour', hook: 'laser-split', params: { beams: 1 } }, needs: { weapons: laser } },
   { id: 'shatter', name: 'Shatter', text: 'Slowed enemies take 35% more damage', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'shatter', params: { bonus: 0.35 } }, needs: { weapons: cryo } },
-  { id: 'tenth-shot', name: 'Tenth shot', text: 'Every 10th missile or rocket is huge and hits 8 times as hard', rarity: 'epic', weight: 4, maxCopies: 1, effect: { kind: 'behaviour', hook: 'tenth-shot', params: { every: 10, multiplier: 8 } } },
-  { id: 'lock-blast', name: 'Marked for scrap', text: 'Locked enemies explode when destroyed', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'lock-blast', params: { radius: 70, share: 0.5 } } },
+  { id: 'tenth-shot', name: 'Tenth shot', text: 'Every 10th weapon shot deals 8× damage', rarity: 'epic', weight: 4, maxCopies: 1, effect: { kind: 'behaviour', hook: 'tenth-shot', params: { every: 10, multiplier: 8 } } },
+  { id: 'lock-blast', name: 'Marked for scrap', text: 'Direct kills on locked enemies cause an explosion', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'lock-blast', params: { radius: 70, share: 0.5 } } },
   { id: 'armour-break', name: 'Armour breaker', text: 'Target Lock strips all armour', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'armour-break', params: {} } },
-  { id: 'execute', name: 'Finisher', text: 'Enemies below 15% health are destroyed at once', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'execute', params: { share: 0.15 } } },
-  { id: 'repulse', name: 'Repulsor', text: 'A hit on the base throws every enemy back', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'repulse', params: { distance: 150, cooldown: 480 } } },
+  { id: 'execute', name: 'Finisher', text: 'Hits finish non-bosses below 15% health', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'execute', params: { share: 0.15 } } },
+  { id: 'repulse', name: 'Repulsor', text: 'Push enemies back on contact damage, once per 8 s', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'repulse', params: { distance: 150, cooldown: 480 } } },
   { id: 'repair', name: 'Repair crew', text: '+20 base health, and repairs 4 after every wave', rarity: 'common', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'repair', params: { max: 20, perWave: 4 } } },
   { id: 'last-stand', name: 'Last stand', text: 'Below 30% base health, all damage doubles', rarity: 'legendary', weight: 2, maxCopies: 1, effect: { kind: 'behaviour', hook: 'last-stand', params: { below: 0.3, multiplier: 2 } }, needs: { minLevel: 5 } },
+  { id: 'giant-hunter', name: 'Giant hunter', text: '+35% damage to bosses', rarity: 'rare', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'boss-damage', amount: 0.35 } },
+  { id: 'quick-charge', name: 'Quick charge', text: '+30% skill recharge rate', rarity: 'rare', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'skill-rate', amount: 0.3 } },
+
+  hook('lock-echo', 'Lock echo', 'Target Lock stays on for 1 s after release', 'rare', { ticks: 60 }),
+  hook('reserve-rack', 'Reserve rack', 'Release Target Lock to fire 6 missiles, once per 5 s', 'epic', { missiles: 6, damage: 10, cooldown: 300 }, { weapons: seeker }),
+  hook('conductive', 'Conductive dust', 'Blasts jump to 3 enemies for 25% damage', 'epic', { share: 0.25, targets: 3 }, { weapons: rocket }),
+  hook('emergency-weld', 'Emergency weld', 'Repair 8 after the first base hit each wave', 'rare', { heal: 8 }),
+  hook('spare-heart', 'Spare heart', 'Survive one fatal hit with 20 health', 'legendary', { hp: 20 }),
+  hook('counterweight', 'Counterweight', 'Base hits fire 12 missiles, once per 6 s', 'epic', { missiles: 12, damage: 8, cooldown: 360 }),
+  hook('pressure-valve', 'Pressure valve', 'Every 5 s at full charge, hit all enemies for 60', 'legendary', { every: 300, damage: 60 }),
+  hook('salvage', 'Salvage rain', 'Gain 8 Energy every 20 kills', 'rare', { every: 20, energy: 8 }),
+  hook('blackout', 'Blackout', 'Every 30 kills freeze non-bosses for 1 s', 'epic', { every: 30, ticks: 60 }),
+  hook('undertow', 'Undertow', 'Weapon impacts pull nearby enemies in by 35', 'rare', { pull: 35 }, { weapons: seeker }),
+  hook('ice-shards', 'Splinter storm', 'Direct kills on frozen enemies fire 8 shards', 'epic', { count: 8, damage: 6 }, { weapons: cryo }),
+  hook('thermal-debt', 'Thermal debt', 'Thawing deals 40 damage', 'rare', { damage: 40 }, { weapons: cryo }),
+  hook('deep-crater', 'Deep crater', 'Blasts repeat at 60% power after 0.75 s', 'epic', { share: 0.6 }, { weapons: rocket }),
+  hook('hot-swap', 'Hot swap', 'Laser kills keep the beam hot for 2 s', 'rare', { ticks: 120 }, { weapons: laser }),
+  hook('hunter', 'Hunter tax', 'Every 12th kill sends a drone if the kill was direct', 'rare', { every: 12, damage: 20 }, { weapons: seeker }),
+  hook('opening-salvo', 'Opening salvo', 'Start each wave with 10 missiles', 'epic', { missiles: 10, damage: 10 }),
+
+  mod('seeker-missiles', 'backfill', 'Backfill', 'Every 4th Seeker deals triple damage', { every: 4, everyMul: 3 }),
+  mod('seeker-missiles', 'buckshot', 'Buckshot', 'Each Seeker releases 2 extra small missiles', { minis: 2, miniDamage: 2 }, 'epic'),
+  mod('seeker-missiles', 'needle', 'Needle tips', 'Seekers pierce 2 more enemies', { pierce: 2 }),
+  mod('seeker-missiles', 'static', 'Static trail', 'Seekers jump to one more target', { jumps: 1 }),
+
+  mod('lance-laser', 'afterimage', 'Afterimage', 'Laser burns targets for +8 damage per second', { burnDps: 8, burnTicks: 120 }),
+  mod('lance-laser', 'prism-scar', 'Prism scar', 'Laser hits pierce 2 more enemies', { pierce: 2 }),
+  mod('lance-laser', 'flare-tip', 'Flare tip', 'Every 10th laser pulse deals 5× damage', { every: 10, everyMul: 5 }),
+  mod('lance-laser', 'wide-aperture', 'Wide aperture', 'Laser sweeps a narrow cone', { cone: 0.995 }, 'epic'),
+
+  mod('siege-rocket', 'sidewind', 'Sidewind', 'Fire 1 more rocket per volley', { count: 1 }, 'epic'),
+  mod('siege-rocket', 'furnace-rain', 'Furnace rain', 'Rockets scatter 5 more small missiles', { minis: 5, miniDamage: 4 }),
+  mod('siege-rocket', 'vacuum-shell', 'Vacuum shell', 'Rockets pull enemies 100 units closer', { pull: 100 }),
+  mod('siege-rocket', 'delayed-fuse', 'Delayed fuse', 'Rocket blasts leave 2 more timed mines', { mines: 2, mineDamage: 12 }),
+
+  mod('cryo-beam', 'cold-wake', 'Cold wake', 'Cryo hits spread cold in a wider area', { splash: 60 }),
+  mod('cryo-beam', 'ice-coffin', 'Ice coffin', 'Cryo gains bursts of freezing cold', { freezeEvery: 120, freezeTicks: 45 }, 'epic', { freezeEvery: 0.5 }),
+  mod('cryo-beam', 'winter-circuit', 'Winter circuit', 'Cryo jumps to 2 more enemies', { jumps: 2 }),
+  mod('cryo-beam', 'ice-fan', 'Ice fan', 'Cryo gains 1 beam and 20% longer slows', { beams: 1 }, 'epic', { slowTicks: 1.2 }),
+
+  mod('scorch-jet', 'firebreak', 'Firebreak', 'Scorch fires 1 more cone', { beams: 1 }, 'epic'),
+  mod('scorch-jet', 'firestorm', 'Firestorm', 'Scorch hits jump to 2 more targets', { jumps: 2 }),
+  mod('scorch-jet', 'updraft', 'Updraft', 'Scorch pulls enemies into its flames', { pull: 10 }),
+  mod('scorch-jet', 'ember', 'Flying embers', 'Each flame hit fires 1 more small missile', { minis: 1, miniDamage: 1 }),
+
+  mod('rail-driver', 'crossfire', 'Crossfire', 'Rail Driver fires down 1 more line', { count: 1 }, 'epic'),
+  mod('rail-driver', 'shrapnel', 'Shrapnel', 'Each rail hit fires 3 more small missiles', { minis: 3, miniDamage: 3 }),
+  mod('rail-driver', 'rail-mines', 'Track layers', 'Each rail hit leaves 2 more mines', { mines: 2, mineDamage: 8 }),
+  mod('rail-driver', 'brake', 'Brake pads', 'Rail hits slow targets', { slow: 0.35, slowTicks: 90 }),
+
+  mod('arc-coil', 'twin-poles', 'Twin poles', 'Arc Coil fires 1 more bolt', { count: 1 }, 'epic'),
+  mod('arc-coil', 'arc-fork', 'Forked path', 'Arc Coil jumps 3 more times', { jumps: 3 }),
+  mod('arc-coil', 'spark-gap', 'Spark gap', 'Arc Coil pierces 2 more enemies', { pierce: 2 }),
+  mod('arc-coil', 'surge', 'Power surge', 'Every 3rd bolt hits 4 times as hard', { every: 3, everyMul: 4 }),
+
+  mod('gravity-charge', 'satellites', 'Satellites', 'Gravity blasts fire 4 more small missiles', { minis: 4, miniDamage: 4 }),
+  mod('gravity-charge', 'event-horizon', 'Event horizon', 'Gravity wells freeze trapped enemies in bursts', { freezeEvery: 60, freezeTicks: 45 }),
+  mod('gravity-charge', 'fault', 'Fault line', 'Gravity blasts leave 2 more mines', { mines: 2, mineDamage: 10 }),
+  mod('gravity-charge', 'binary', 'Binary orbit', 'Fire 1 more Gravity Charge', { count: 1 }, 'epic'),
+
+  mod('shield-pylon', 'shockwave', 'Shockwave', 'Repeat shield bursts for 60% extra damage', { echo: 0.6 }, 'epic'),
+  mod('shield-pylon', 'firewall', 'Firewall', 'Shield bursts leave a ring of fire', { burnDps: 12, burnTicks: 120 }),
+  mod('shield-pylon', 'scrap-trap', 'Scrap trap', 'Shield bursts leave 3 more mines', { mines: 3, mineDamage: 10 }),
+  mod('shield-pylon', 'rebound', 'Rebound', 'Shield bursts fire 8 more small missiles', { minis: 8, miniDamage: 6 }),
 ];
