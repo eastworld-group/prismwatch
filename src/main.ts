@@ -1,11 +1,11 @@
 import './ui/page.css';
 import { SPEEDS } from './contracts/ids';
-import { keeperArt } from './art/registry';
+import { robotArt } from './art/registry';
 import { toSvg } from './art/svg';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 const letter = (i: number) => String.fromCharCode(65 + i);
-const wicks = keeperArt.filter((a) => a.name === 'Wick');
+const wicks = robotArt.filter((a) => a.name === 'Rook');
 
 app.innerHTML = `
   <h1>Prismwatch</h1>
