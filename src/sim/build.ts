@@ -4,12 +4,26 @@ import type { Build } from './run';
 
 const weaponDefs = new Map(WEAPONS.map((w) => [w.id, w]));
 
+/**
+ * The same behaviour can come from a card, a module and the base with different numbers. Combat multiplies by `copies`,
+ * so the stored numbers are the average. Whole numbers stay whole, because some of them count kills or ticks.
+ */
+function merge(old: { copies: number; params: Readonly<Record<string, number>> } | undefined, params: Readonly<Record<string, number>>) {
+  if (!old) return { copies: 1, params };
+  const next: Record<string, number> = {};
+  for (const [k, v] of Object.entries(params)) {
+    const before = old.params[k] ?? v, mean = (before * old.copies + v) / (old.copies + 1);
+    next[k] = Number.isInteger(before) && Number.isInteger(v) ? Math.round(mean) : mean;
+  }
+  return { copies: old.copies + 1, params: next };
+}
+
 /** Adds one card or permanent upgrade to a build. Weapons, ranks and fusions change the run itself, so the draft handles those. */
 export function applyEffect(build: Build, effect: CardEffect): void {
   switch (effect.kind) {
     case 'stat': build.stats[effect.stat] += effect.amount; break;
     case 'flat': build.flats[effect.flat] += effect.amount; break;
-    case 'behaviour': build.hooks.set(effect.hook, { copies: (build.hooks.get(effect.hook)?.copies ?? 0) + 1, params: effect.params }); break;
+    case 'behaviour': build.hooks.set(effect.hook, merge(build.hooks.get(effect.hook), effect.params)); break;
     case 'weapon': {
       let mods = build.weapons.get(effect.weapon);
       if (!mods) build.weapons.set(effect.weapon, (mods = { add: {}, mul: {} }));
@@ -57,7 +71,8 @@ export function weaponStats(build: Build, weapon: WeaponId, rank: number): Reado
   let stats = build.cache.get(key);
   if (!stats) {
     const base = weaponDefs.get(weapon)!.ranks[rank - 1]!.stats, mods = build.weapons.get(weapon);
-    const next: Record<string, number> = { ...base };
+    // Every weapon has a power of 1 unless its data says otherwise, so levels can add to it.
+    const next: Record<string, number> = { power: 1, ...base };
     if (mods) {
       for (const [k, v] of Object.entries(mods.add)) next[k] = (next[k] ?? 0) + v;
       for (const [k, v] of Object.entries(mods.mul)) if (next[k] !== undefined) next[k] *= v;
