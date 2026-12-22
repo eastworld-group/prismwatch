@@ -4,7 +4,7 @@ import {
   robotCost, robotLevelEffect, weaponCost, weaponLevelEffect,
 } from '../data';
 import { Rng } from '../sim/rng';
-import { achievementCount, countRun } from './counts';
+import { achievementCount, countRun, waveReached } from './counts';
 import { cleanSettings, fromText, newSave, readSave, storeSave, toText, type Box } from './save';
 
 type Draftable = { -readonly [K in keyof Save]: Save[K] };
@@ -169,7 +169,9 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
   const s: Draftable = { ...save }, unlocks: Unlock[] = [], parts: { label: string; amount: number }[] = [];
   const { stage, endless, ascension } = r.config, before = FEATURES.filter((f) => hasFeature(save, f));
   const firstWin = r.won && !endless && !save.stagesWon.includes(stage), wasNewest = stage === newest(save);
-  const waves = Math.min(r.wavesCleared, endless ? ECONOMY.endlessWaves : 15), scale = (1 + ECONOMY.perStage * (stage - 1)) * (1 + ECONOMY.perAscension * ascension);
+  const waves = Math.min(r.wavesCleared, endless ? ECONOMY.endlessWaves : 15), furthest = Math.max(1, ...save.stagesWon);
+  // Endless is equally hard wherever it is played, so it pays by how far the campaign has gone, not by the place.
+  const scale = (1 + ECONOMY.perStage * ((endless ? furthest : stage) - 1)) * (1 + ECONOMY.perAscension * ascension);
   const add = (label: string, amount: number) => { const n = Math.round(amount); if (n > 0) parts.push({ label, amount: n }); };
   add('Run finished', ECONOMY.base * scale);
   add(`${waves} ${waves === 1 ? 'wave' : 'waves'}`, waves * ECONOMY.perWave * scale);
@@ -179,7 +181,7 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
 
   s.runs++;
   let newBest: boolean;
-  if (endless) { newBest = r.wavesCleared > s.bestEndless; s.bestEndless = Math.max(s.bestEndless, r.wavesCleared); }
+  if (endless) { newBest = waveReached(r) > s.bestEndless; s.bestEndless = Math.max(s.bestEndless, waveReached(r)); }
   else { newBest = r.wavesCleared > (s.bestWave[stage] ?? 0); s.bestWave = { ...s.bestWave, [stage]: Math.max(s.bestWave[stage] ?? 0, r.wavesCleared) }; }
   if (!endless && wasNewest) s.losses = r.won ? 0 : s.losses + 1;
   if (firstWin) {
@@ -252,19 +254,30 @@ function payAchievements(s: Draftable) {
 export function createMeta(box: Box): Meta {
   const first = readSave(box);
   let save = first.save ?? newSave(), info = infoFor(save), readable = first.readable, saved = readable;
-  /** Another tab may have played on since. Changes always build on the newest save, never on an old copy. */
+  /** The number of the last save known to be on the device, and every change made since that is not there yet. */
+  let stored = first.save?.revision ?? (readable ? 0 : -1), waiting: ((save: Save) => Save | null)[] = [];
+  const use = (next: Save) => { save = { ...next, revision: Math.max(0, stored) + 1 }; };
+  /** Another tab may have played on. Then its save is the base, and what could not be stored here is done again on top. */
   const sync = () => {
     const now = readSave(box);
-    // Storage that refused at the start may hold a save we have never seen. Once it opens, that one wins.
-    if (now.save && (now.save.revision > save.revision || (!readable && now.readable))) { save = now.save; info = infoFor(save); }
     readable ||= now.readable;
-  };
-  const commit = (next: Save) => {
-    save = { ...next, revision: save.revision + 1 };
+    if (!now.save || now.save.revision <= stored) return;
+    save = now.save;
+    stored = now.save.revision;
+    for (const change of waiting) { const next = change(save); if (next) use(next); }
     info = infoFor(save);
+  };
+  const commit = (change: (save: Save) => Save | null): boolean => {
+    const next = change(save);
+    if (!next) return false;
+    use(next);
+    info = infoFor(save);
+    waiting.push(change);
     // Never write over something that could not be read.
     saved = readable && storeSave(box, save);
+    if (saved) { stored = save.revision; waiting = []; }
     meta.onChange?.();
+    return true;
   };
   const meta: Meta = {
     get save() { return save; },
@@ -273,18 +286,19 @@ export function createMeta(box: Box): Meta {
     onChange: null,
     act(action) {
       sync();
-      const next = apply(save, action);
-      if (!next) return false;
-      const s: Draftable = { ...next };
-      if (action.kind !== 'reset') payAchievements(s);
-      commit(s);
-      return true;
+      return commit((from) => {
+        const next = apply(from, action);
+        if (!next) return null;
+        const s: Draftable = { ...next };
+        if (action.kind !== 'reset') payAchievements(s);
+        return s;
+      });
     },
     runConfig: (options) => runConfig(save, options),
     finish(result) {
       sync();
-      const { save: next, rewards } = finishRun(save, result);
-      commit(next);
+      const { rewards } = finishRun(save, result);
+      commit((from) => finishRun(from, result).save);
       return rewards;
     },
     exportText: () => toText(save),
@@ -293,8 +307,7 @@ export function createMeta(box: Box): Meta {
       if (!found) return false;
       // It takes the next number here, whatever number it had on the other device.
       sync();
-      commit(found);
-      return true;
+      return commit(() => found);
     },
   };
   return meta;

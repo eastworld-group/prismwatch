@@ -4,8 +4,8 @@ import { FixedClock } from '../render/clock';
 export interface SessionOptions {
   readonly createSim: CreateSim;
   readonly newRun: () => RunConfig;
-  readonly speed: Speed;
-  readonly autoLock: boolean;
+  /** Read at the start of every run, since the player can change them in the menu. */
+  readonly settings: () => { readonly speed: Speed; readonly autoLock: boolean };
   /** Called once when a run is won or lost. */
   readonly onResult: (result: RunResult) => void;
   readonly onLeave: () => void;
@@ -21,8 +21,8 @@ export interface SessionOptions {
 export class Session {
   private sim!: Sim;
   private readonly clock = new FixedClock();
-  private speed: Speed;
-  private autoLock: boolean;
+  private speed: Speed = 1;
+  private autoLock = false;
   private paused = false;
   private fingerDown = false;
   private seq = 0;
@@ -33,8 +33,6 @@ export class Session {
   private ui: GameUi | null = null;
 
   constructor(private readonly options: SessionOptions) {
-    this.speed = options.speed;
-    this.autoLock = options.autoLock;
     this.begin();
   }
 
@@ -74,6 +72,7 @@ export class Session {
   }
 
   private begin(): void {
+    ({ speed: this.speed, autoLock: this.autoLock } = this.options.settings());
     this.sim = this.options.createSim(this.options.newRun());
     this.commands = [];
     this.seq = 0;

@@ -7,7 +7,7 @@ const config: RunConfig = { seed: 7, stage: 1, robot: 'rook', loadout: ['seeker-
 
 function play(speed: Speed) {
   const results: RunResult[] = [];
-  const session = new Session({ createSim: createFakeSim, newRun: () => config, speed, autoLock: false, onResult: (r) => results.push(r), onLeave() {} });
+  const session = new Session({ createSim: createFakeSim, newRun: () => config, settings: () => ({ speed, autoLock: false }), onResult: (r) => results.push(r), onLeave() {} });
   const view = { onFrame: null, onAim: null, fps: 60, ready: Promise.resolve(), reset() {}, destroy() {}, prepare: () => Promise.resolve() } as GameView;
   const ui: GameUi = { update() {}, reset() {}, destroy() {} };
   session.attach(view, ui);
@@ -56,5 +56,13 @@ describe('Session', () => {
     session.actions.setPaused(false);
     session.actions.send({ kind: 'auto-focus', enabled: true });
     expect(session.replay().commands).toEqual([{ kind: 'auto-focus', enabled: true, tick: 10, seq: 0 }]);
+  });
+
+  it('reads speed and Auto-Lock again for every run, so a change in the menu counts', () => {
+    let settings: { speed: Speed; autoLock: boolean } = { speed: 1, autoLock: false };
+    const session = new Session({ createSim: createFakeSim, newRun: () => config, settings: () => settings, onResult() {}, onLeave() {} });
+    settings = { speed: 4, autoLock: true };
+    session.actions.restart();
+    expect(session.replay().commands).toEqual([{ kind: 'auto-focus', enabled: true, tick: 0, seq: 0 }]);
   });
 });

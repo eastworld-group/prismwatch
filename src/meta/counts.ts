@@ -3,11 +3,14 @@ import { WEAPONS } from '../data';
 
 const colour = new Map(WEAPONS.map((w) => [w.id, w.colour]));
 
+/** The wave a run ended in. Someone who falls in wave 20 did reach wave 20. */
+export const waveReached = (r: RunResult): number => r.wavesCleared + (r.won ? 0 : 1);
+
 /** Everything a finished run adds up to. Orders, achievements and lifetime counts read these names. */
 export function countRun(r: RunResult): Record<string, number> {
   const counts: Record<string, number> = {
     runs: 1, wins: r.won ? 1 : 0, kills: r.kills, elites: r.elites, bosses: r.bosses.length, blocked: r.blocked, waves: r.wavesCleared,
-    fusions: r.fusions.length, cards: r.cards.length, healthy: r.won && r.hp > 80 ? 1 : 0, endlessWave: r.config.endless ? r.wavesCleared : 0,
+    fusions: r.fusions.length, cards: r.cards.length, healthy: r.won && r.hp > 80 ? 1 : 0, endlessWave: r.config.endless ? waveReached(r) : 0,
   };
   for (const [weapon, damage] of Object.entries(r.damageByWeapon)) {
     counts[`damage:${weapon}`] = Math.round(damage);

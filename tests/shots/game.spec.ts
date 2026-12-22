@@ -185,3 +185,32 @@ test('once opened it plays without a connection', async ({ page, context, browse
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
   await expect.poll(async () => (await state(page)).enemies, { timeout: 8000 }).toBeGreaterThan(0);
 });
+
+test('says so when the browser refuses to store progress', async ({ page }) => {
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('refused'); }; });
+  await open(page);
+  await page.evaluate(() => window.meta.act({ kind: 'seen', id: 'x' }));
+  await expect(page.locator('#notice')).toContainText('not saving');
+});
+
+test('a robot that fails to load leaves the player in the menu, and settings made there count', async ({ page }) => {
+  await open(page);
+  await winStages(page, 2);
+  await page.evaluate(() => {
+    window.session.actions.setPaused(true);
+    window.menu.showHome();
+    window.meta.act({ kind: 'pick-robot', robot: 'juno' });
+    window.meta.act({ kind: 'settings', settings: { speed: 4, autoFocus: true } });
+    const real = Image.prototype.decode;
+    Image.prototype.decode = () => Promise.reject(new Error('broken'));
+    window.addEventListener('mend', () => { Image.prototype.decode = real; });
+  });
+  await press(page, 'Play');
+  await expect(page.locator('#notice')).toContainText('could not be loaded');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('mend')));
+  await press(page, 'Play');
+  await expect(page.locator('#notice')).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByRole('button', { name: 'Speed x4' })).toBeVisible();
+  expect(await page.evaluate(() => window.session.state.focus && window.session.replay().commands[0]?.kind)).toBe('auto-focus');
+});

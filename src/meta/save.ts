@@ -57,10 +57,14 @@ export function clean(value: unknown): Save | null {
   for (const id of robotIds) if (stagesWon.includes(ROBOT_UNLOCK[id])) robots[id] ??= 1;
   for (const id of weaponIds) if (stagesWon.includes(WEAPON_UNLOCK[id])) weapons[id] ??= { level: 1, traits: [] };
   const loadout = known<WeaponId>(v['loadout'], weaponIds).filter((id) => weapons[id]).slice(0, ECONOMY.slots);
+  // Always as many weapons as fit, in two colours or more. Otherwise the player could never change it again.
+  const owned = weaponIds.filter((id) => weapons[id]), colourOf = (id: WeaponId) => WEAPONS.find((w) => w.id === id)!.colour, size = Math.min(ECONOMY.slots, owned.length);
+  for (const id of owned) if (loadout.length < size && !loadout.includes(id)) loadout.push(id);
+  if (new Set(loadout.map(colourOf)).size < 2) loadout[size - 1] = owned.find((id) => colourOf(id) !== colourOf(loadout[0]!))!;
   const modules = known(v['modules'], MODULES.map((m) => m.id)), offer = known(v['moduleOffer'], MODULES.map((m) => m.id)).filter((id) => !modules.includes(id));
   // A node without the one before it is dropped, so the tree is always reachable.
-  const owned = new Set(known(v['tree'], TREE.map((n) => n.id)));
-  const tree = TREE.filter((n) => { const ok = owned.has(n.id) && (n.step === 1 || owned.has(`${n.branch}-${n.step - 1}`)); if (!ok) owned.delete(n.id); return ok; }).map((n) => n.id);
+  const nodes = new Set(known(v['tree'], TREE.map((n) => n.id)));
+  const tree = TREE.filter((n) => { const ok = nodes.has(n.id) && (n.step === 1 || nodes.has(`${n.branch}-${n.step - 1}`)); if (!ok) nodes.delete(n.id); return ok; }).map((n) => n.id);
   const orders = (Array.isArray(v['orders']) ? v['orders'] : []).map(object).filter((o) => ORDERS.some((d) => d.id === o['id'])).slice(0, 3)
     .map((o): OrderState => ({ id: o['id'] as string, progress: whole(o['progress'], 0, BIG, 0) }));
   const robot = robotIds.find((id) => id === v['robot'] && robots[id]) ?? 'rook';
@@ -68,7 +72,7 @@ export function clean(value: unknown): Save | null {
   return {
     version: SAVE_VERSION, revision: whole(v['revision'], 0, 1e12, 0), scrap: whole(v['scrap'], 0, BIG, 0), runs: whole(v['runs'], 0, BIG, 0),
     stagesWon, bestWave: numbers(v['bestWave']), bestEndless: whole(v['bestEndless'], 0, BIG, 0),
-    robot, robots, weapons, loadout: loadout.length ? loadout : fresh.loadout, tree, modules,
+    robot, robots, weapons, loadout, tree, modules,
     equipped: known(v['equipped'], modules).slice(0, 3), moduleOffer: offer.length ? offer.slice(0, 3) : null,
     mastery: numbers(v['mastery']), orders, ordersDone: whole(v['ordersDone'], 0, BIG, 0), achievements: strings(v['achievements']), counts: numbers(v['counts']),
     losses: whole(v['losses'], 0, 1000, 0), ascensionBest, ascension: whole(v['ascension'], 0, Math.min(10, ascensionBest + 1), 0), seen: strings(v['seen']), settings: cleanSettings(v['settings']),

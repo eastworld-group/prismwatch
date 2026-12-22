@@ -66,7 +66,7 @@ Rivetmaw (pistons and jaws), Spindle Nest (hatches swarms), Kilnback (welds itse
 | Base | 40 upgrades in 5 branches | Stage 2 |
 | Modules | 24 to find, up to 3 equipped, most with a drawback | Run 5 |
 | Mastery | Bronze, silver and gold for every robot and weapon | Run 9 |
-| Endless | No last wave. Keeps your best | Stage 3 |
+| Endless | No last wave. Keeps your best. Pays by how far the campaign has gone | Stage 3 |
 | Ascension | 10 harder versions of the whole campaign, each with one new rule | Stage 10 |
 
 **What keeps it fair.** Everything is earned by playing. There is nothing to buy, no timer, no energy limit, no daily chore and no penalty for stopping. Weapon, robot and base upgrades refund in full, so trying things is free. After a loss on the newest stage, damage there rises 10% per loss until it is won.

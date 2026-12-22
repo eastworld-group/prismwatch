@@ -14,39 +14,37 @@ const params = new URLSearchParams(location.search);
 const stage = document.querySelector<HTMLElement>('#stage')!;
 const message = document.querySelector<HTMLElement>('#message')!;
 
-/** Private browsing can refuse storage. The game still works then, it just forgets. */
-function storage(): Box {
-  try { localStorage.setItem('prismwatch.probe', '1'); localStorage.removeItem('prismwatch.probe'); return localStorage; } catch {
-    const memory = new Map<string, string>();
-    return { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } };
-  }
-}
+/** Private browsing can refuse storage, even by throwing when it is named. The save handles that and says so. */
+const storage: Box = { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) };
 
-/** Shown while progress cannot be stored, so nobody finds out by losing it. */
-function warnUnsaved(show: boolean): void {
-  let note = document.querySelector<HTMLElement>('#unsaved');
-  if (!show) { note?.remove(); return; }
-  if (note) return;
-  note = document.createElement('p');
-  note.id = 'unsaved';
-  note.setAttribute('role', 'status');
-  note.textContent = 'This browser is not saving your progress. Copy your save in Settings.';
-  stage.append(note);
+/** A line over everything. An empty text takes it away. */
+function notice(text: string): void {
+  let note = document.querySelector<HTMLElement>('#notice');
+  if (!text) { note?.remove(); return; }
+  if (!note) {
+    note = document.createElement('p');
+    note.id = 'notice';
+    note.setAttribute('role', 'status');
+    stage.append(note);
+  }
+  if (note.textContent !== text) note.textContent = text;
 }
+/** Shown while progress cannot be stored, so nobody finds out by losing it. */
+const UNSAVED = 'This browser is not saving your progress. Copy your save in Settings.';
 
 async function start(): Promise<void> {
   if (await startOffline()) return;
-  const meta = createMeta(storage()), audio: GameAudio = createAudio();
+  const meta = createMeta(storage), audio: GameAudio = createAudio();
   const { createGameView, setViewSettings } = await import('./render/game');
   let where: { stage: StageId; endless: boolean } = { stage: 1, endless: false };
   const newRun = (): RunConfig => meta.runConfig({ ...where, seed: params.has('seed') ? Number(params.get('seed')) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0]! });
 
   const session = new Session({
-    createSim, newRun, speed: meta.save.settings.speed, autoLock: meta.save.settings.autoFocus,
+    createSim, newRun, settings: () => ({ speed: meta.save.settings.speed, autoLock: meta.save.settings.autoFocus }),
     onSettings: ({ speed, autoLock }) => { meta.act({ kind: 'settings', settings: { speed, autoFocus: autoLock } }); },
     onFrame: (frame) => {
       audio.frame(frame);
-      audio.setScene(frame.state.boss ? 'boss' : 'battle');
+      if (!menu.visible) audio.setScene(frame.state.boss ? 'boss' : 'battle');
     },
     onResult: (result) => {
       // Saved at once, so closing the game now loses nothing.
@@ -63,20 +61,28 @@ async function start(): Promise<void> {
     audio.setVolumes(s.sound, s.music);
     setViewSettings({ shake: s.shake, flashes: s.flashes, effects: s.effects });
   };
+  const status = () => notice(meta.saved ? '' : UNSAVED);
   let starting = false;
   const play = async (next: StageId, endless: boolean) => {
-    if (starting) return;
+    if (starting || !meta.info.stages.some((s) => s.id === next && s.open) || (endless && !meta.info.features.endless)) return;
     starting = true;
     try {
       where = { stage: next, endless };
       await view.prepare(meta.save.robot, meta.save.robots[meta.save.robot] ?? 1, STAGES.find((s) => s.id === next)?.look ?? 'night');
       menu.hide();
       session.actions.restart();
+      status();
+      // The player may have left while the robot was loading.
+      if (document.hidden) session.actions.setPaused(true);
+    } catch {
+      if (!menu.visible) menu.showHome();
+      notice('That robot could not be loaded. Try again.');
     } finally { starting = false; }
   };
   const menu = createMenu(stage, meta, { play: (id, endless) => { void play(id, endless); }, sound: (name: UiSound) => audio.ui(name) });
-  meta.onChange = () => { settings(); warnUnsaved(!meta.saved); };
+  meta.onChange = () => { settings(); status(); };
   settings();
+  status();
 
   await view.ready;
   await view.prepare(meta.save.robot, meta.save.robots[meta.save.robot] ?? 1, 'night');

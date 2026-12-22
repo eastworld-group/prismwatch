@@ -111,7 +111,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   function start(stage: number, endless: boolean): void {
     home.choose(stage, endless);
     sound('tap');
-    hide();
+    // The game hides the menu once the battle is ready, so a robot that fails to load leaves the player here.
     actions.play(stage, endless);
   }
 

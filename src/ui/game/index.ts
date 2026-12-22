@@ -63,7 +63,7 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
 
   // ---------- Tips ----------
   const learned = new Set<string>();
-  const known = (id: TipId) => learned.has(id) || memory?.save.seen.includes(id) === true;
+  const known = (id: TipId) => (memory ? memory.save.seen.includes(id) : learned.has(id));
   const setTip = setText(tip), showTip = setShown(tip);
   showTip(false);
 

@@ -28,7 +28,8 @@ export interface Home extends Screen {
 export function createHome(ctx: Ctx): Home {
   const { meta } = ctx;
   let stage: StageId | null = null, endless = false, intro: ReturnType<typeof unexplained> = null, note = '';
-  const current = () => stage ?? frontier(meta);
+  // A loaded or deleted save can close what was chosen before.
+  const current = () => meta.info.stages.find((s) => s.open && s.id === stage)?.id ?? frontier(meta);
 
   const stepper = (label: string, svg: string, enabled: boolean, onPress: () => void, key: string) => {
     const el = keyed(button('pm-step', onPress, pic(svg)), key);
@@ -49,7 +50,7 @@ export function createHome(ctx: Ctx): Home {
       : h('div', 'pm-stage-words',
         h('span', 'pm-eyebrow', `Stage ${id}`, here?.won ? h('span', 'pm-won', pic(ICONS.check), 'Won') : null),
         h('h2', '', stageName(id)),
-        h('span', 'pm-facts', boss ? h('span', 'pm-boss', pic(ICONS.boss), boss) : null, h('span', '', here?.won ? '' : here?.best ? `Best: wave ${here.best}` : 'Not played yet')));
+        h('span', 'pm-facts', boss ? h('span', 'pm-boss', pic(ICONS.boss), boss) : null, h('span', '', here?.won ? '' : save.bestWave[id] !== undefined ? `Best: wave ${save.bestWave[id] + 1}` : 'Not played yet')));
     return h('div', 'pm-stage',
       h('div', 'pm-stage-row', stepper('Earlier stage', ICONS.left, at > 0, () => move(-1), 'stage-prev'), words, stepper('Later stage', ICONS.right, at >= 0 && at < open.length - 1, () => move(1), 'stage-next')),
       info.stages.length > 1 && !endless ? pips : null);
@@ -82,6 +83,7 @@ export function createHome(ctx: Ctx): Home {
     choose(next, noEnd) { stage = next; endless = noEnd; },
     enter() { intro = unexplained(meta, 'home'); note = ''; },
     draw() {
+      if (!meta.info.features.endless) endless = false;
       const { save, info } = meta, robot = ROBOTS.find((r) => r.id === save.robot)!, level = save.robots[save.robot] ?? 1, tab = upgradeTab(meta), ready = badge(meta, tab);
       const goal = goalBar(info.next);
       const goalRow = openTabs(meta).length > 1

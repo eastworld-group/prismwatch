@@ -118,7 +118,7 @@ describe('saves', () => {
   });
   it('repairs impossible values and drops unknown ids', () => {
     const s = clean({ ...newSave(), scrap: -5, robot: 'ghost', robots: { rook: 99, ghost: 3 }, loadout: ['ghost', 'lance-laser'], tree: ['armour-1', 'armour-3', 'x'], modules: ['boiler', 'boiler'], equipped: ['crowbar'], stagesWon: [1, 1, 77], ascension: 9 })!;
-    expect(s).toMatchObject({ scrap: 0, robot: 'rook', robots: { rook: 10 }, loadout: ['lance-laser'], tree: ['armour-1'], modules: ['boiler'], equipped: [], stagesWon: [1], ascension: 1 });
+    expect(s).toMatchObject({ scrap: 0, robot: 'rook', robots: { rook: 10 }, loadout: ['lance-laser', 'seeker-missiles', 'siege-rocket', 'cryo-beam', 'rail-driver'], tree: ['armour-1'], modules: ['boiler'], equipped: [], stagesWon: [1], ascension: 1 });
     expect(clean({ version: 99 })).toBeNull();
     expect(unpack(pack(s))).toEqual(s);
   });
@@ -190,5 +190,32 @@ describe('never losing progress', () => {
     const other = createMeta(box());
     expect(other.importText(m.exportText())).toBe(true);
     expect(other.save.seen).toEqual(['⚙ é']);
+  });
+  it('does its own unsaved changes again on top of what another tab stored', () => {
+    const b = box(), stuck = createMeta(b), other = createMeta(b);
+    b.full = true;
+    stuck.act(speed); stuck.act({ kind: 'settings', settings: { shake: false } });
+    b.full = false;
+    other.finish(result(other.save, 1, true));
+    stuck.act({ kind: 'settings', settings: { flashes: false } });
+    expect(loadSave(b)).toMatchObject({ runs: 1, stagesWon: [1], settings: { speed: 4, shake: false, flashes: false } });
+  });
+  it('fills an imported loadout that is too small or has one colour', () => {
+    const m = createMeta(box());
+    expect(m.importText(text({ stagesWon: [1], loadout: ['lance-laser'] }))).toBe(true);
+    expect(m.save.loadout).toHaveLength(5);
+    expect(m.info.loadoutProblem(m.save.loadout)).toBeNull();
+  });
+});
+
+describe('Endless pay', () => {
+  const endless = (save: Save, stage: StageId) => finishRun(save, result(save, stage, false, 19, { config: runConfig(save, { stage, endless: true, seed: 1 }) }));
+  it('does not depend on where it is played', () => {
+    expect(endless(rich(), 1).rewards.parts[1]).toEqual(endless(rich(), 10).rewards.parts[1]);
+  });
+  it('counts the wave the player fell in as reached', () => {
+    const { save } = endless(rich(), 3);
+    expect(save.bestEndless).toBe(20);
+    expect(save.achievements).toContain('endless-20');
   });
 });

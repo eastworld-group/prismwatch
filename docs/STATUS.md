@@ -1,33 +1,31 @@
 # Status
 
-**Phase 1 is approved. Phase 2 is in progress.**
+**All 5 phases are built, tested and live.** What is left is a real phone and real ears.
 
-## Works
-- `npm run check` (types, lint, unit tests, build, side by side) and `npm run shots` (Chromium at 540x960, WebKit at iPhone size)
-- Contracts in `src/contracts/`, pure-sim lint rules with tests, fixed 60-tick clock for x1, x2 and x4
-- Live preview: two versions of Rook side by side, and a missile and laser test with hold-to-lock and a frame rate readout
-- `npm run deploy`: checks, then publishes to the `gh-pages` branch
+## In the game
+- 10 stages with 15 waves each, 6 bosses with attacks you can stop, Endless, 10 Ascension levels
+- 6 robots to unlock, each with its own skill, 10 levels and 4 looks
+- 9 weapons with 20 levels and permanent traits, 105 cards, 3 colour fusions, 9 weapon pairs
+- 40 base upgrades, 24 modules, orders, 37 achievements, mastery
+- Saves on the device, copy and load as text, settings, sound and music, offline play, Home Screen icon
+- Nothing costs money. There are no ads, timers or daily chores
 
-## Does not exist yet
-- The game. `src/render/skyTest.ts` is a phone check with no waves, cards or losing, and will be replaced
-- `npm run bots` (Phase 2)
+## Last full test (2026-12-23)
+- `npm run check`: types, lint, build and 294 unit tests pass
+- `npm run shots`: 21 browser tests pass in Chromium and WebKit, 3 skipped where an engine cannot do them
+- `npm run bots`: 1,000 seeds with 4 ways of playing. Stage 1 on a new save: random cards 21.5%, sensible 87.6%, sensible with Auto-Lock 95.2%, expert 99.4%
+- `npm run bots -- --career 40`: 40 of 40 beat the campaign, at run 23 / 25 / 28 (min, median, max). Longest losing streak 6
+- Endless ends by itself: about wave 90 with everything maxed
+- 4 fixed runs give the same fingerprint in Node, Chromium and WebKit
+- `npm audit`: 0 known problems
 
-## Waiting for the human
-- Frame rate and game steps from the phone at x1 and x4
+## Not tested
+- Frame rate, heat and touch on a real iPhone
+- How the sound sounds. Only its loudness was measured
+- A real person's difficulty. Bots do not get tired or distracted
+- Moving a live player from one version to the next
 
-## Decided
-- **The human picked Robot B** (drawn by Codex) as Rook, 2026-12-23. Robot A is in git history
-- Phase 2 uses 4 weapons instead of 3: Seeker Missiles, Lance Laser, Siege Rocket, Cryo Beam. Missiles are the heart of the theme, and this covers all three colours, so every fusion can be tested
-- **Theme change by the human, 2026-12-23:** robots and missile defense, close to Galaxy Defense in style, with everything upgradeable. The lighthouse and its Keepers are gone (the two Wicks are in git history). Names, art and screens stay our own
-- Design changes and settled disagreements: `docs/GDD.md`. Reviews: `docs/reports/`
-- TypeScript is 6.0.3, because typescript-eslint does not support 7 yet
-- `npm run shots` needs the graphics chip flags in `playwright.config.ts`. Without them Chromium is about 4 times slower
-- No PWA plugin: it brought 4 audit warnings. Offline support is written in Phase 5
-- Publishing uses a branch, not GitHub Actions, because the GitHub sign-in lacks the `workflow` permission. To switch: the human runs `gh auth refresh -h github.com -s workflow`, then the lead adds the workflow
-- `.claude/settings.json` with allow rules was not created. Only the human should grant those
-
-## On this Mac
-- git and python3 stop until the human accepts Xcode's licence (`sudo xcodebuild -license`). Until then, prefix commands with `DEVELOPER_DIR=/Library/Developer/CommandLineTools`
-
-## Next: Phase 2
-Grey-box fun: one stage, 3 turrets, 3 enemies, cards, Focus, x1/x2/x4. The lead owns the scene that connects sim, clock and input.
+## Good to know
+- git and python3 on this Mac stop until the human accepts Xcode's licence. Prefix commands with `DEVELOPER_DIR=/Library/Developer/CommandLineTools`
+- Publishing uses the `gh-pages` branch, because the GitHub sign-in lacks the `workflow` permission
+- How to add content: `docs/ADDING.md`. Design: `docs/GDD.md`. Reviews: `docs/reports/`
