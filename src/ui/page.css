@@ -21,3 +21,4 @@ body {
 @supports (height: 100dvh) { #stage { --screen-h: 100dvh; } }
 #stage canvas { display: block; touch-action: none; }
 #message { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; color: var(--dim); }
+#unsaved { position: absolute; z-index: 90; inset: calc(env(safe-area-inset-top) + 8px) 12px auto; margin: 0; padding: 10px 14px; border-radius: 10px; background: #5a1f16; color: #ffe9dc; font-size: 15px; text-align: center; pointer-events: none; }

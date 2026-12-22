@@ -39,7 +39,7 @@ export const WEAPON_UNLOCK: Readonly<Record<WeaponId, StageId>> = {
 };
 /** One new system at a time. */
 export const FEATURE_UNLOCK: Readonly<Record<Feature, { readonly runs?: number; readonly stage?: StageId; readonly title: string; readonly text: string }>> = {
-  upgrades: { runs: 1, title: 'Workshop open', text: 'Spend Scrap to make your robot and weapons stronger for good' },
+  upgrades: { runs: 1, title: 'Workshop', text: 'Spend Scrap to make your robot and weapons stronger for good' },
   orders: { runs: 2, title: 'Orders', text: 'Three small goals that pay Scrap. A new one arrives when you finish one' },
   loadout: { stage: 1, title: 'Loadout', text: 'Choose which weapons can appear in a run' },
   base: { stage: 2, title: 'Base upgrades', text: 'Five branches that make every run easier' },
@@ -98,10 +98,10 @@ const steps = (id: string, count: string, text: (n: string) => string, list: rea
 /** One-time goals. Counts come from the save's lifetime counts or its present state. */
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
   ...steps('kills', 'kills', (n) => `Destroy ${n} machines`, [['First shift', 100, 20], ['Clean skies', 1000, 40], ['Wrecking yard', 5000, 80], ['Nothing gets through', 20000, 150]]),
-  ...steps('bosses', 'bosses', (n) => `Destroy ${n} bosses`, [['Bigger they are', 1, 40], ['Giant hunter', 10, 80], ['Boss of bosses', 40, 150]]),
-  ...steps('stages', 'stages', (n) => `Win ${n} stages`, [['City holds', 1, 30], ['On the map', 3, 50], ['Halfway home', 5, 80], ['Last one standing', 10, 200]]),
+  ...steps('bosses', 'bosses', (n) => (n === '1' ? 'Destroy a boss' : `Destroy ${n} bosses`), [['Bigger they are', 1, 40], ['Giant hunter', 10, 80], ['Boss of bosses', 40, 150]]),
+  ...steps('stages', 'stages', (n) => (n === '1' ? 'Win a stage' : `Win ${n} stages`), [['City holds', 1, 30], ['On the map', 3, 50], ['Halfway home', 5, 80], ['Last one standing', 10, 200]]),
   ...steps('blocked', 'blocked', (n) => `Stop ${n} boss attacks`, [['Not today', 5, 30], ['Steady hands', 40, 80], ['Untouchable', 150, 150]]),
-  ...steps('fusions', 'fusions', (n) => `Make ${n} fusions`, [['Mixed signals', 1, 20], ['Full spectrum', 25, 60], ['Pure light', 100, 120]]),
+  ...steps('fusions', 'fusions', (n) => (n === '1' ? 'Make a fusion' : `Make ${n} fusions`), [['Mixed signals', 1, 20], ['Full spectrum', 25, 60], ['Pure light', 100, 120]]),
   ...steps('elites', 'elites', (n) => `Destroy ${n} elites`, [['Core collector', 10, 30], ['Core hoarder', 80, 100]]),
   ...steps('robots', 'robots', (n) => `Own ${n} robots`, [['New friend', 2, 40], ['Garage band', 4, 80], ['Full hangar', 6, 200]]),
   ...steps('robotMax', 'robotMax', (n) => `Raise a robot to level ${n}`, [['New plating', 4, 30], ['Heavy frame', 7, 60], ['Final form', 10, 120]]),

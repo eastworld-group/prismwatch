@@ -1,7 +1,7 @@
 import type { BossAttackDef, BossDef } from '../../contracts/content';
 import { FIELD_H, FIELD_W, type BossId, type EntityId } from '../../contracts/ids';
 import type { SimState } from '../../contracts/sim';
-import * as data from '../../data';
+import { BOSSES } from '../../data';
 import type { Arcs } from './arcs';
 import { STATIC, STRIKE } from './arcs';
 import type { Atlas } from './atlas';
@@ -12,8 +12,7 @@ import { BOSS_TINT, ease, Rig, RIGS, type Pose } from './rigs';
 import type { Lettering } from './text';
 import { Shout, Warnings } from './warnings';
 
-// The bosses' numbers are written by another worker. Without them every attack lands as a blow on the city.
-export const bossDefs: BossDef[] = [...((data as unknown as { BOSSES?: readonly BossDef[] }).BOSSES ?? [])];
+export const bossDefs: BossDef[] = [...BOSSES];
 const words = (id: string) => id.replace(/-/g, ' ').toUpperCase();
 const attackOf = (boss: BossId, id: string): BossAttackDef | undefined => {
   const def = bossDefs.find((d) => d.id === boss);

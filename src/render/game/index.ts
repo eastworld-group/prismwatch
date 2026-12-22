@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
-import * as registry from '../../art/registry';
-import type { CharacterArt } from '../../contracts/art';
+import { getRobotArt, type Tier } from '../../art/registry';
 import { FIELD_H, FIELD_W, type RobotId } from '../../contracts/ids';
 import type { GameView } from '../../contracts/view';
 import { lookNamed } from './city';
@@ -8,14 +7,11 @@ import { AimInput } from './input';
 import { clamp, settings } from './paint';
 import { BattleScene, type Outfit } from './scene';
 
-type Tier = 0 | 1 | 2 | 3;
-// The six robots are drawn by another worker. Until they arrive everyone looks like the first drawing there is.
-const drawn = (registry as unknown as { getRobotArt?: (id: RobotId, tier: Tier) => CharacterArt }).getRobotArt;
 const tierOf = (level: number): Tier => (level >= 10 ? 3 : level >= 7 ? 2 : level >= 4 ? 1 : 0);
 
 function outfit(robot: RobotId, level: number, look: string): Outfit | null {
-  const tier = tierOf(level), art = drawn?.(robot, tier) ?? registry.robotArt[0];
-  return art ? { art, key: `${art.id}:${robot}:${tier}`, look: lookNamed(look) } : null;
+  const tier = tierOf(level);
+  return { art: getRobotArt(robot, tier), key: `${robot}:${tier}`, look: lookNamed(look) };
 }
 
 /** What the player may turn down. It works at once, also in the middle of a battle. `effects` fades weapon light from 0.3 to 1, never enemies or warnings. */

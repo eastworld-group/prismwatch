@@ -1,16 +1,17 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import type { Menu, Meta, RunResult } from '../../src/contracts';
 import type { Session } from '../../src/game/session';
 
-declare global { interface Window { session: Session } }
+declare global { interface Window { session: Session; meta: Meta; menu: Menu } }
 
 const HARMLESS = 'Ignored attempt to cancel a touchcancel event';
 
-async function open(page: Page, query = 'seed=11'): Promise<string[]> {
+async function open(page: Page, query = 'test&seed=11'): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith(HARMLESS)) errors.push(m.text()); });
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  await page.goto(`./?test&${query}`);
+  await page.goto(`./?${query}`);
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
   return errors;
 }
@@ -74,4 +75,101 @@ test('a finger held through the end of a wave cannot pick a card', async ({ page
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(200);
   expect(await state(page)).toMatchObject({ phase: 'draft', cards: 0 });
+});
+
+const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).first().tap();
+/** Pays out made-up wins, so the later screens have something to show. */
+const winStages = (page: Page, count: number) => page.evaluate((n) => {
+  for (let stage = 1; stage <= n; stage++) {
+    const config = window.meta.runConfig({ stage, endless: false, seed: stage });
+    const result: RunResult = { won: true, wavesCleared: 15, ticks: 20000, level: 12, kills: 300, hp: 60, damageByWeapon: { 'seeker-missiles': 9000, 'lance-laser': 7000 }, fusions: ['yellow'], cards: ['power'], elites: 2, bosses: ['rivetmaw'], blocked: 3, config };
+    window.meta.finish(result);
+  }
+}, count);
+
+test('losing pays out, upgrades can be bought, and all of it is still there after a reload', async ({ page }, info) => {
+  const errors = await open(page, 'seed=11&test');
+  await page.evaluate(() => { (window.session.state as { hp: number }).hp = 1; window.session.actions.setSpeed(4); });
+  // Nobody shoots back: the first thing that lands ends the run.
+  await expect.poll(async () => {
+    const s = await state(page);
+    if (s.phase === 'draft') await page.evaluate(() => window.session.actions.send({ kind: 'skip' }));
+    if (s.phase === 'combat') await page.evaluate(() => { (window.session.state as { hp: number }).hp = 1; });
+    return s.phase;
+  }, { timeout: 40_000, intervals: [50] }).toBe('lost');
+  await expect(page.locator('.pm-results')).toBeVisible({ timeout: 8000 });
+  await page.waitForTimeout(3500);
+  await page.screenshot(shot(info, 'results'));
+  const scrap = await page.evaluate(() => window.meta.save.scrap);
+  expect(scrap).toBeGreaterThan(0);
+  await press(page, /^Upgrade/);
+  await page.waitForTimeout(500);
+  await page.screenshot(shot(info, 'upgrade'));
+  expect(await page.evaluate(() => window.meta.act({ kind: 'level-weapon', weapon: 'seeker-missiles' }))).toBe(true);
+  await page.goto('./?seed=11');
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.screenshot(shot(info, 'home'));
+  await open(page);
+  expect(await page.evaluate(() => [window.meta.save.runs, window.meta.save.weapons['seeker-missiles']?.level, window.meta.save.scrap])).toEqual([1, 2, scrap - 20]);
+  expect(errors).toEqual([]);
+});
+
+test('every menu opens once the campaign has gone far enough, and a new robot can fight', async ({ page }, info) => {
+  const errors = await open(page);
+  await winStages(page, 6);
+  await page.evaluate(() => { window.session.actions.setPaused(true); window.menu.showHome(); });
+  for (const tab of ['Robots', 'Weapons', 'Base', 'Modules', 'Goals', 'Battle']) {
+    await press(page, new RegExp(`^${tab}`));
+    await page.waitForTimeout(450);
+    await page.screenshot(shot(info, `menu-${tab.toLowerCase()}`));
+  }
+  expect(await page.evaluate(() => window.meta.act({ kind: 'pick-robot', robot: 'juno' }))).toBe(true);
+  await press(page, 'Play');
+  await expect.poll(async () => (await state(page)).enemies, { timeout: 12_000 }).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.session.replay().config.robot)).toBe('juno');
+  await page.screenshot(shot(info, 'juno'));
+  expect(errors).toEqual([]);
+});
+
+for (const [stage, boss] of [[1, 'rivetmaw'], [6, 'siege-parliament']] as const) test(`a full stage ${stage} run reaches ${boss} and ends`, async ({ page }, info) => {
+  test.setTimeout(150_000);
+  const errors = await open(page);
+  if (stage > 1) {
+    await winStages(page, stage - 1);
+    await page.evaluate((id) => { window.session.actions.setPaused(true); window.menu.showHome(); void id; }, stage);
+    await press(page, 'Play');
+    await expect.poll(async () => page.evaluate(() => window.session.replay().config.stage), { timeout: 10_000 }).toBe(stage);
+  }
+  // A tireless player: takes the first card, locks on by itself, and cannot lose.
+  await page.evaluate(() => {
+    window.session.actions.setSpeed(4);
+    window.session.actions.send({ kind: 'auto-focus', enabled: true });
+    window.setInterval(() => {
+      const s = window.session.state as { phase: string; hp: number; maxHp: number };
+      if (s.phase === 'draft') window.session.actions.send({ kind: 'pick', index: 0 });
+      else if (s.phase === 'combat') { s.hp = s.maxHp; window.session.actions.send({ kind: 'skill' }); }
+    }, 60);
+  });
+  await expect.poll(() => page.evaluate(() => window.session.state.boss?.boss ?? null), { timeout: 110_000 }).toBe(boss);
+  for (let i = 1; i <= 3; i++) {
+    await page.waitForFunction(() => window.session.state.boss?.attack || window.session.state.phase !== 'combat', null, { timeout: 30_000 });
+    await page.waitForTimeout(500);
+    await page.screenshot(shot(info, `${boss}-${i}`));
+    await page.waitForTimeout(3000);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('once opened it plays without a connection', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Playwright cannot cut the connection for a WebKit service worker.');
+  await open(page);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await expect.poll(async () => (await state(page)).enemies, { timeout: 8000 }).toBeGreaterThan(0);
 });

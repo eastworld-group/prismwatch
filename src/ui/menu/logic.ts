@@ -1,4 +1,4 @@
-import type { BossDef, Feature, Meta, Save, StageDef, StageId, WeaponId } from '../../contracts';
+import type { Feature, Meta, Save, StageDef, StageId, WeaponId } from '../../contracts';
 import * as data from '../../data';
 
 /** Reads the save and the rules for the screens. No page here, so it can be tested on its own. Prices and limits come from `meta.info`. */
@@ -33,16 +33,13 @@ export const upgradeTab = (known: Known): Tab => (['modules', 'robots', 'weapons
 
 // ---------- Stages ----------
 
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const stageDef = (id: StageId): StageDef | undefined => data.STAGES.find((s) => s.id === id);
 export const stageName = (id: StageId): string => stageDef(id)?.name ?? `Stage ${id}`;
 export const stageLook = (id: StageId): StageDef['look'] => stageDef(id)?.look ?? 'night';
 export function stageBoss(id: StageId): string | null {
   const boss = [...(stageDef(id)?.waves ?? [])].reverse().find((w) => w.boss)?.boss;
   if (!boss) return null;
-  // The boss list joins src/data with the bosses themselves.
-  const { BOSSES } = data as { BOSSES?: readonly BossDef[] };
-  return BOSSES?.find((b) => b.id === boss)?.name ?? boss.split('-').map(capital).join(' ');
+  return data.BOSSES.find((b) => b.id === boss)?.name ?? null;
 }
 /** The stage to play next: the newest one not won yet, or the last. */
 export const frontier = ({ info }: Known): StageId => (info.stages.find((s) => s.open && !s.won) ?? info.stages.filter((s) => s.open).at(-1))?.id ?? 1;

@@ -44,7 +44,7 @@ function nextGoal(s: Save): Goal {
   const cheapest = prices[0];
   if (cheapest && s.scrap < cheapest.cost) return { text: cheapest.text, have: s.scrap, need: cheapest.cost };
   const soon = FEATURES.map((f) => FEATURE_UNLOCK[f]).find((u) => u.runs !== undefined && u.runs > s.runs && u.runs - s.runs <= 2);
-  if (soon) return { text: `${soon.title} opens`, have: s.runs, need: soon.runs! };
+  if (soon) return { text: `Next to open: ${soon.title}`, have: s.runs, need: soon.runs! };
   if (stage) {
     const reward = [...ROBOTS.filter((r) => ROBOT_UNLOCK[r.id] === stage).map((r) => r.name), ...WEAPONS.filter((w) => WEAPON_UNLOCK[w.id] === stage).map((w) => w.name)];
     return { text: `Win stage ${stage}${reward.length ? ` to get ${reward.join(' and ')}` : ''}`, have: s.bestWave[stage] ?? 0, need: 15 };

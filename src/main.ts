@@ -1,48 +1,100 @@
 import './ui/page.css';
-import type { RunConfig, Speed, WeaponId } from './contracts';
-import { SPEEDS } from './contracts/ids';
+import type { GameAudio, RunConfig, StageId, UiSound } from './contracts';
+import { createAudio } from './audio';
+import { STAGES } from './data';
 import { Session } from './game/session';
+import { createMeta } from './meta';
+import { startOffline } from './offline';
+import type { Box } from './meta/save';
 import { createSim } from './sim';
 import { createGameUi } from './ui/game';
+import { createMenu } from './ui/menu';
 
-const LOADOUT: readonly WeaponId[] = ['seeker-missiles', 'lance-laser', 'siege-rocket', 'cryo-beam'];
-const STORE = 'prismwatch.settings';
 const params = new URLSearchParams(location.search);
-
-function loadSettings(): { speed: Speed; autoLock: boolean } {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE) ?? '{}') as { speed?: unknown; autoLock?: unknown };
-    return { speed: SPEEDS.find((s) => s === saved.speed) ?? 1, autoLock: saved.autoLock === true };
-  } catch {
-    return { speed: 1, autoLock: false };
-  }
-}
-
-const newRun = (): RunConfig => ({
-  seed: params.has('seed') ? Number(params.get('seed')) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0]!,
-  stage: 1, robot: 'rook', loadout: LOADOUT, effects: [], endless: false, robotLevel: 1, ascension: 0,
-});
-
 const stage = document.querySelector<HTMLElement>('#stage')!;
 const message = document.querySelector<HTMLElement>('#message')!;
 
+/** Private browsing can refuse storage. The game still works then, it just forgets. */
+function storage(): Box {
+  try { localStorage.setItem('prismwatch.probe', '1'); localStorage.removeItem('prismwatch.probe'); return localStorage; } catch {
+    const memory = new Map<string, string>();
+    return { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } };
+  }
+}
+
+/** Shown while progress cannot be stored, so nobody finds out by losing it. */
+function warnUnsaved(show: boolean): void {
+  let note = document.querySelector<HTMLElement>('#unsaved');
+  if (!show) { note?.remove(); return; }
+  if (note) return;
+  note = document.createElement('p');
+  note.id = 'unsaved';
+  note.setAttribute('role', 'status');
+  note.textContent = 'This browser is not saving your progress. Copy your save in Settings.';
+  stage.append(note);
+}
+
 async function start(): Promise<void> {
+  if (await startOffline()) return;
+  const meta = createMeta(storage()), audio: GameAudio = createAudio();
+  const { createGameView, setViewSettings } = await import('./render/game');
+  let where: { stage: StageId; endless: boolean } = { stage: 1, endless: false };
+  const newRun = (): RunConfig => meta.runConfig({ ...where, seed: params.has('seed') ? Number(params.get('seed')) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0]! });
+
   const session = new Session({
-    createSim, newRun, ...loadSettings(),
-    onResult: (result) => ui.showResult(result), onLeave: () => session.actions.restart(),
-    onSettings: (settings) => {
-      // Private browsing can refuse storage. The game still works, it just forgets.
-      try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch { /* nothing to do */ }
+    createSim, newRun, speed: meta.save.settings.speed, autoLock: meta.save.settings.autoFocus,
+    onSettings: ({ speed, autoLock }) => { meta.act({ kind: 'settings', settings: { speed, autoFocus: autoLock } }); },
+    onFrame: (frame) => {
+      audio.frame(frame);
+      audio.setScene(frame.state.boss ? 'boss' : 'battle');
     },
+    onResult: (result) => {
+      // Saved at once, so closing the game now loses nothing.
+      const rewards = meta.finish(result);
+      // A dying boss gets its moment before the numbers come.
+      window.setTimeout(() => { audio.setScene('menu'); menu.showResult(result, rewards); }, result.won ? 3400 : 1500);
+    },
+    onLeave: () => { audio.setScene('menu'); menu.showHome(); },
   });
-  const { createGameView } = await import('./render/game');
-  const view = createGameView(stage);
-  const ui = createGameUi(stage, session.actions);
+
+  const view = createGameView(stage), ui = createGameUi(stage, session.actions, meta);
+  const settings = () => {
+    const s = meta.save.settings;
+    audio.setVolumes(s.sound, s.music);
+    setViewSettings({ shake: s.shake, flashes: s.flashes, effects: s.effects });
+  };
+  let starting = false;
+  const play = async (next: StageId, endless: boolean) => {
+    if (starting) return;
+    starting = true;
+    try {
+      where = { stage: next, endless };
+      await view.prepare(meta.save.robot, meta.save.robots[meta.save.robot] ?? 1, STAGES.find((s) => s.id === next)?.look ?? 'night');
+      menu.hide();
+      session.actions.restart();
+    } finally { starting = false; }
+  };
+  const menu = createMenu(stage, meta, { play: (id, endless) => { void play(id, endless); }, sound: (name: UiSound) => audio.ui(name) });
+  meta.onChange = () => { settings(); warnUnsaved(!meta.saved); };
+  settings();
+
   await view.ready;
+  await view.prepare(meta.save.robot, meta.save.robots[meta.save.robot] ?? 1, 'night');
   session.attach(view, ui);
+  // The very first launch goes straight into battle. After that, home.
+  if (meta.save.runs === 0 || params.has('test')) await play(1, false);
+  else { session.actions.setPaused(true); menu.showHome(); }
+
+  const wake = () => audio.unlock();
+  for (const kind of ['pointerup', 'touchend', 'keydown'] as const) window.addEventListener(kind, wake, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    audio.setSuspended(document.hidden);
+    // Never lose a run to a phone call.
+    if (document.hidden && !menu.visible) session.actions.setPaused(true);
+  });
   message.remove();
   document.documentElement.dataset['ready'] = 'true';
-  if (params.has('test')) Object.assign(window, { session });
+  if (params.has('test')) Object.assign(window, { session, meta, menu });
 }
 
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
