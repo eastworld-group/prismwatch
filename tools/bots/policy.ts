@@ -41,7 +41,7 @@ export function useSkill({ skill, enemies, boss }: Readonly<SimState>) {
 /** Points at what lands soonest, a little ahead of it, with a thumb that is `slip` radians off. */
 export function aim({ enemies: e, boss, weapons: [main] }: Readonly<SimState>, rng: Rng, slip: number): CommandBody | undefined {
   const mark = boss?.attack?.marks.find(m => m.lit < m.need);
-  let x = 0, y = 0;
+  let x: number, y: number;
   if (mark) ({ x, y } = mark);
   else {
     let best = -1, soonest = Infinity;

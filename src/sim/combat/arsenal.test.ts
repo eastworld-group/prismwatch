@@ -29,14 +29,14 @@ it('Scorch Jet aims at the nearest target, covers only its cone and keeps burnin
 
 it('Rail Driver hits the whole line once and draws to the edge, then waits 100 ticks', () => {
   const run = arena('rail-driver');
-  for (const y of [600, 300, 100]) addEnemy(run, gun.x, y);
+  for (const y of [600, 300, 100]) addEnemy(run, gun.x, y, 1000);
   addEnemy(run, gun.x + 40, 300);
   for (let i = 0; i < 100; i++) step(run);
-  const hp = 100 - 23 * (1 + TUNING.lock.bonus);
+  const hp = 1000 - WEAPONS.find(w => w.id === 'rail-driver')!.ranks[0]!.stats.damage! * (1 + TUNING.lock.bonus);
   expect([...run.state.enemies.hp.slice(0, 4)]).toEqual([hp, hp, hp, 100]);
   expect(run.events.filter(e => e.kind === 'arc')).toMatchObject([{ rail: true, from: gun, to: { x: gun.x, y: 0 } }]);
   step(run);
-  expect(run.state.enemies.hp[0]).toBe(2 * hp - 100);
+  expect(run.state.enemies.hp[0]).toBe(2 * hp - 1000);
 });
 
 it('Arc Coil draws the first strike, each jump and the separate magenta chain', () => {

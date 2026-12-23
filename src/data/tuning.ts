@@ -15,7 +15,7 @@ export const TUNING = {
   eliteWaveHp: 1.35,
   /** A share of an armoured enemy's hit always gets through. */
   minHitShare: 0.2,
-  baseHp: 70,
+  baseHp: 85,
   /** Enemies crossing this line hit the base. */
   baseLine: 850,
   energyPerPoint: 1,
