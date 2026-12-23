@@ -109,6 +109,20 @@ it('lets a bomb through to the city when the shot is not ready', () => {
   expect(run.state.hp).toBeCloseTo(hp - run.state.maxHp * THREATS.bombHit);
 });
 
+it('takes the same share of the city on every stage', () => {
+  const lost = (stage: number) => {
+    const run = field('rusty', false);
+    (run.state.config as { stage: number }).stage = stage;
+    run.state.hp = run.state.maxHp = 1000;
+    addThreat(run, 'bomb', 200);
+    steps(run, Math.ceil((TUNING.baseLine + 30) / THREATS.bombFall) + 2);
+    expect(run.bombs.landed).toBe(1);
+    return 1000 - run.state.hp;
+  };
+  expect(lost(30)).toBeCloseTo(1000 * THREATS.bombHit);
+  expect(lost(30)).toBeCloseTo(lost(1));
+});
+
 it('pays for a courier, and a beacon weakens what weapons do until it is gone', () => {
   const run = field(), s = run.state;
   addEnemy(run, 100, 700, 1000);

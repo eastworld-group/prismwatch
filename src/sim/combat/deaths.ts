@@ -5,7 +5,7 @@ import { fused } from './fusions';
 import { blast, ignite } from './ground';
 import { atLeast, worth } from './power';
 import { launch, launchFromRack, salvo } from './launch';
-import { absorb, onBaseHit } from './skills';
+import { absorb, hitGrowth, onBaseHit } from './skills';
 import { freeze } from './statuses';
 import { seekers, target } from './targeting';
 import { alight, WALL } from './state';
@@ -104,7 +104,7 @@ export function baseHits(run: Battle) {
     const contact = def.contactDamage * (e.elite[first] ? ELITE.contactDamage : 1);
     const x = e.x[first]!, points = e.points[first]!;
     run.removeEnemy(first);
-    const amount = absorb(run, contact, x);
+    const amount = absorb(run, contact * hitGrowth(run), x);
     resolveDeaths(run);
     // Stopped by the barrier: as good as shot down, so a shield never costs the player cards.
     if (!amount) { run.draft.gainEnergy(run, points); continue; }

@@ -12,7 +12,7 @@ import { BEAM_PERIOD, chill, setAlight } from './statuses';
 import { definitions, seekers, target } from './targeting';
 
 const { gun } = TUNING;
-export { absorb, onBaseHit, onWaveStart, tickSkill, useSkill } from './skills';
+export { absorb, hitGrowth, onBaseHit, onWaveStart, tickSkill, useSkill } from './skills';
 
 function strike(run: Battle, slot: number, i: number, amount: number, stats: Stats, bursts = true, alignedHits = 0) {
   const e = run.state.enemies;

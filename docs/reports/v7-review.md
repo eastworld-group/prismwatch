@@ -33,3 +33,4 @@ Codex read the new rules, a Claude subagent read Codex's screens.
 | On stage 28 a player who killed one machine in the whole run still beat it: late hits were weak, and the barrier swallowed the first four waves | Fixed: hits grow faster with the stage and the barrier feels it. A run that kills nothing now ends around wave 4 to 7 everywhere |
 | Cold and pushes held machines in the air for ever | Fixed: they lose their grip |
 | The leftover crowd shielded the last boss | Fixed: it pulls back |
+| A bomb takes a share of the city, and the new growth of late hits multiplied that share again: more than half the city for one bomb on stage 30. The check before publishing stopped it | Fixed, with a test, and every late stage measured again |

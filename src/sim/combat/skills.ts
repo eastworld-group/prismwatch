@@ -34,12 +34,11 @@ function burst(run: Battle, broken: boolean) {
   aftermath(run, Math.max(slot, 0), TUNING.gun.x, TUNING.gun.y, -1, amount, stats, radius);
 }
 
-/** How much harder every hit on the city is on this stage. */
+/** How much harder a hit on the city is on this stage. Not for bombs: they take a share of the city, which has grown already. */
 export const hitGrowth = (run: Battle) => 1 + TUNING.hitGrowth.step * Math.max(0, run.state.config.stage - TUNING.hitGrowth.from);
 
-/** What is left of a hit after the barrier. It feels the full strength of late hits too, or it would swallow whole waves. */
-export function absorb(run: Battle, hit: number, x: number): number {
-  const amount = hit * hitGrowth(run);
+/** What is left of a hit after the barrier. The barrier feels the full strength of late hits, or it would swallow whole waves. */
+export function absorb(run: Battle, amount: number, x: number): number {
   const { state: s, combat: { progress } } = run;
   const b = s.barrier;
   if (!b || amount <= 0) return amount;

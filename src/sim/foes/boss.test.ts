@@ -20,7 +20,7 @@ function play(stage: number, strength = 0.95) {
   const run = fight(stage, strength * TUNING.stageHp[stage - 1]! * TUNING.bossHp[stage - 1]!);
   const s = run.state;
   // Late cities have about 1000 health, and a barrier and repairs that this one lacks.
-  if (stage > 10) s.hp = s.maxHp = 1500;
+  if (stage > 10) s.hp = s.maxHp = 1000;
   // Bring a second damage source against bosses that learn the main gun.
   if (BOSSES[stage - 1]!.traits?.some(t => t.kind === 'adapt')) {
     s.weapons.push({ weapon: 'cryo-beam', rank: 4, cooldown: 0, targets: [], ramp: 0, end: null });

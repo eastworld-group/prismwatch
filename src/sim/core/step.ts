@@ -7,7 +7,7 @@ import { burnCraters, fireTurrets } from '../combat/turrets';
 import { flyProjectiles } from '../combat/projectiles';
 import { advanceEnemies } from '../foes/fall';
 import { expireSlows } from '../combat/statuses';
-import { absorb, fireWeapons, onBaseHit, onWaveStart, tickSkill, useSkill } from '../combat/weapons';
+import { absorb, fireWeapons, hitGrowth, onBaseHit, onWaveStart, tickSkill, useSkill } from '../combat/weapons';
 import { drivePower, tickPower } from '../combat/power';
 import { driveSkill, familyClocks } from '../combat/families';
 import { flyThreats, planThreats, spawnThreats } from '../foes/threats';
@@ -59,7 +59,7 @@ function applyDraft(run: Battle) {
 function hitBase(run: Battle, amount: number, x: number, by: HurtBy) {
   const s = run.state;
   if (!s.hp) return;
-  amount = absorb(run, amount, x);
+  amount = absorb(run, by === 'bomb' ? amount : amount * hitGrowth(run), x);
   if (amount <= 0) return;
   hurt(run, amount, by);
   onBaseHit(run);
