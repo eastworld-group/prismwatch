@@ -1,17 +1,12 @@
-import type { PartSlot } from '../../contracts';
 import { outfitKey } from '../../art/registry';
-import { PARTS, RUSTY_MAX } from '../../data';
 import { button, h, pic } from '../game/dom';
-import { ICONS } from '../game/icons';
 import { living } from './art';
-import { gearIcon, PART_ICONS } from './gearIcons';
 import { buyNext } from './growth';
-import { familyOf, mark, mustChoose, robotDef, stageLook, tierOf, unexplained } from './logic';
-import { FLOAT_MS, amount, buyButton, counter, introLine, keyed, levelTrack, pips, price, replay, type Ctx, type Screen } from './parts';
-import { partSheet } from './partSheet';
+import { mustChoose, robotDef, stageLook, unexplained } from './logic';
+import { offer } from './offer';
+import { FLOAT_MS, amount, buyButton, introLine, keyed, replay, type Ctx, type Screen } from './parts';
 import { nextView } from './road';
 import { sky, type Stages } from './stage';
-import { wallStrip } from './wall';
 
 const svg = (box: string, inner: string, fit = '') => `<svg viewBox="${box}" ${fit} focusable="false">${inner}</svg>`;
 /** The workshop, its door open to the stage that comes next. */
@@ -26,35 +21,24 @@ export interface Home extends Screen {
   cheer(gain: number): void;
 }
 
-export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | null): Home {
+/** Three things and no more: the robot, one upgrade, Play. Everything else has its own page. */
+export function createHome(ctx: Ctx, stages: Stages): Home {
   const { meta } = ctx;
   let intro: ReturnType<typeof unexplained> = null, wears = '', seen = '';
 
   // The robot stays on the page between draws, so it never stops breathing.
-  const robot = keyed(button('pm-robot', () => { ctx.sound('tap'); ctx.go('paths'); }), 'robot'), left = h('div', 'pm-side-slots'), right = h('div', 'pm-side-slots right'), number = h('strong'), floats = h('span', 'pm-floats');
-  const power = counter(number, meta.info.power), plaque = h('div', 'pm-power', h('span', '', pic(ICONS.energy), 'Power'), number, floats);
-  plaque.setAttribute('role', 'img');
-  const wall = pic(WALL, 'pm-wall'), door = h('div', 'pm-door'), hero = h('div', 'pm-hero', door, wall, h('span', 'pm-lamp'), pic(PAD, 'pm-pad'), robot, plaque, left, right);
+  const robot = keyed(button('pm-robot', () => { ctx.sound('tap'); ctx.go('paths'); }), 'robot'), floats = h('span', 'pm-floats');
+  const door = h('div', 'pm-door'), hero = h('div', 'pm-hero', door, pic(WALL, 'pm-wall'), h('span', 'pm-lamp'), pic(PAD, 'pm-pad'), robot, floats);
 
-  /** Says what the part does and what it gives now. Its own name waits on the sheet. */
-  function slot(id: PartSlot, name: string, stat: string): HTMLElement {
-    const { info } = meta, part = info.parts[id], ready = info.affordable.parts.includes(id), sheet = partSheet(ctx, id);
-    const art = h('span', 'pm-slot-art', pic(part.gear ? gearIcon(familyOf(part.gear).id) : PART_ICONS[id]), part.gear ? pips(tierOf(part.gear)) : null);
-    const el = keyed(button(`pm-slot ${ready ? 'ready' : ''} ${part.gear ? 'worn' : ''} ${openPart() === sheet.id ? 'on' : ''}`, () => { ctx.sound('tap'); ctx.sheet(sheet); },
-      h('span', 'pm-slot-name', h('strong', '', part.now), h('span', '', stat)), art, h('span', 'pm-slot-foot', h('span', '', mark(part.level)), part.cost === null ? h('span', '', 'Top') : price(part.cost)),
-      part.better ? h('span', 'pm-better', pic(ICONS.ascension)) : null), `slot-${id}`);
-    if (part.gear) el.dataset['tier'] = String(tierOf(part.gear));
-    el.setAttribute('aria-label', `${name}, ${stat} ${part.now}, ${mark(part.level)}${part.cost === null ? '' : `, next one ${part.cost} coins`}${ready ? ', can be bought' : ''}${part.better ? ', better gear waits' : ''}`);
+  /** What the coins are best spent on now. When nothing can be paid, what the player is saving for. */
+  function upgrade(): HTMLElement | null {
+    if (mustChoose(meta)) return keyed(button('pw-plate pw-main pm-choose', () => { ctx.sound('tap'); ctx.choosePath(); }, h('strong', '', 'Choose a path')), 'offer');
+    const best = offer(ctx, 'offer'), next = nextView(meta), { cost } = meta.info.robot;
+    const words = (title: string, text: string) => h('span', 'pm-offer-words', h('strong', '', title), h('span', '', text));
+    const el = best ? buyButton(ctx, words(best.title, best.gain), `Buy ${best.title}, ${best.gain}`, best.cost, () => best.buy(), 'offer')
+      : next && cost !== null ? buyButton(ctx, words(next.title, `${amount(cost - meta.save.coins)} more coins`), `Buy ${next.title}`, cost, () => buyNext(ctx), 'offer') : null;
+    el?.classList.add('pm-offer');
     return el;
-  }
-
-  function levelButton(): HTMLElement {
-    const { info } = meta, { level, max, cost, path } = info.robot, next = nextView(meta), name = robotDef(info.robot.id).name, before = path ? RUSTY_MAX : 0;
-    if (mustChoose(meta)) return keyed(button('pw-plate pw-main pm-choose', () => { ctx.sound('tap'); ctx.choosePath(); }, h('strong', '', 'Choose a path'), h('span', '', `${name} is ready to become something`)), 'level');
-    const words = h('span', 'pm-level-words', h('strong', '', next ? next.title : `${name}, complete`),
-      h('span', '', next ? next.text : 'The final machine. Another path is waiting'), levelTrack(level - before, max - before, info.robot.road.filter((s) => s.kind === 'look' || s.kind === 'fork').map((s) => s.level - before)));
-    if (cost !== null) { const el = buyButton(ctx, words, `Buy ${next!.title}`, cost, () => buyNext(ctx), 'level'); el.classList.add('pm-level-up'); return el; }
-    return keyed(h('div', 'pm-level-up full', words), 'level');
   }
 
   /** A run that was left in the middle comes first. */
@@ -69,27 +53,16 @@ export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | nu
     enter() { intro = unexplained(meta, 'home'); },
     cheer(gain) {
       replay(robot, 'hop');
-      replay(plaque, 'bump');
-      const text = h('i', '', `+${amount(gain)}`);
+      const text = h('i', '', `+${amount(gain)} Power`);
       setTimeout(() => text.remove(), FLOAT_MS);
       floats.replaceChildren(text);
     },
     draw() {
-      const { info } = meta, key = outfitKey(info.outfit);
+      const { info } = meta, key = outfitKey(info.outfit), look = stageLook(stages.stage);
       if (key !== wears) { wears = key; robot.replaceChildren(living(info.outfit)); }
-      const look = stageLook(stages.stage);
       if (look !== seen) { seen = look; door.replaceChildren(sky(look, 0.9)); }
-      robot.setAttribute('aria-label', `${robotDef(meta.info.robot.id).name}. See everything it can become`);
-      power.to(info.power);
-      plaque.setAttribute('aria-label', `Power ${amount(info.power)}`);
-      PARTS.forEach((p, i) => {
-        const side = i % 2 ? right : left, at = Math.floor(i / 2), old = side.children[at], el = slot(p.slot, p.name, p.stat);
-        if (old) old.replaceWith(el); else side.append(el);
-      });
-      const under = [introLine(intro), wallStrip(ctx), levelButton(), stages.card()].filter((n) => n !== null);
-      // The sheet covers these.
-      for (const n of under) n.inert = openPart() !== null;
-      return { body: [hero, ...under], foot: playButtons() };
+      robot.setAttribute('aria-label', `${robotDef(info.robot.id).name}. See everything it can become`);
+      return { body: [hero, introLine(intro), upgrade(), stages.line()], foot: playButtons() };
     },
   };
 }

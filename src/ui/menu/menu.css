@@ -4,7 +4,7 @@
 .pm-ui [data-tier="4"] { --t: #bd8dff; --t-deep: #432e6b; } .pm-ui [data-tier="5"] { --t: #ffc13d; --t-deep: #64470f; }
 .pm-fit { position: absolute; inset: 0; font: 400 var(--size)/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .pm-frame, .pm-results { position: absolute; inset: 0; isolation: isolate; display: flex; flex-direction: column; gap: .5em; padding: calc(var(--st) + .35em) calc(var(--sr) + .7em) calc(var(--sb) + .35em) calc(var(--sl) + .7em); }
-.pm-ui :is(h1, h2, h3, strong, dd, em), .pm-eyebrow, .pm-tab, .pm-badge, .pm-price, .pm-goal-count, .pm-mode, .pm-buy, .pm-letter, .pm-back, .pm-quiet, .pm-coins, .pm-count, .pm-worn, .pm-by, .pm-slot, .pm-float, .pm-floats, .pm-robot-tag, .pm-road-node, .pm-odds, .pm-tap, .pm-new, .pm-power { font-family: "DIN Alternate", Bahnschrift, "Roboto Condensed", sans-serif-condensed, system-ui, sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pm-ui :is(h1, h2, h3, strong, dd, em), .pm-eyebrow, .pm-tab, .pm-page, .pm-where, .pm-badge, .pm-price, .pm-goal-count, .pm-mode, .pm-buy, .pm-letter, .pm-back, .pm-quiet, .pm-coins, .pm-count, .pm-worn, .pm-by, .pm-float, .pm-floats, .pm-robot-tag, .pm-road-node, .pm-odds, .pm-tap, .pm-new, .pm-power { font-family: "DIN Alternate", Bahnschrift, "Roboto Condensed", sans-serif-condensed, system-ui, sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pm-ui h1 { font-size: 1.5em; line-height: 1.1; }
 .pm-ui h2 { font-size: 1.45em; }
 .pm-ui h3 { margin: 0; line-height: 1.25; }
@@ -45,8 +45,11 @@
 .pm-ui .pm-tab { position: relative; min-height: max(50px, 3.5em); display: grid; justify-items: center; align-content: center; gap: .1em; font-size: max(12px, .9em); color: var(--dim); box-shadow: inset 0 2px 0 var(--edge-dim); }
 .pm-tab .pw-pic { font-size: 1.75em; opacity: .75; }
 .pm-ui .pm-tab.on { color: var(--bone); background: linear-gradient(#1c3740, transparent); box-shadow: inset 0 3px 0 var(--lamp); } .pm-tab.on .pw-pic { opacity: 1; }
-.pm-tab .pm-badge { position: absolute; top: .4em; left: calc(50% + .75em); font-size: .88em; } .pm-tab .pm-badge.new { padding: 0 .25em; }
 .pm-dot { position: absolute; top: .5em; left: calc(50% + 1.1em); width: .6em; height: .6em; background: var(--lamp); transform: rotate(45deg); }
+
+/* The pages of one group, side by side. */
+.pm-pages { display: grid; grid-template-columns: repeat(var(--tabs), minmax(0, 1fr)); background: var(--deep); box-shadow: inset 0 0 0 1px var(--edge-dim); }
+.pm-ui .pm-page { position: relative; min-height: 44px; color: var(--dim); } .pm-ui .pm-page.on { background: #2c4c56; color: var(--bone); box-shadow: inset 0 -3px 0 var(--lamp); } .pm-page .pm-dot { top: .45em; left: auto; right: .55em; width: .5em; height: .5em; }
 
 /* ---------- Things to buy ---------- */
 .pm-buy { display: inline-flex; align-items: center; justify-content: center; gap: .6em; padding: 0 .9em; font-size: 1.08em; }
@@ -78,7 +81,7 @@
 .sheeted .pm-sheet { animation: pm-slide .2s ease-out; } @keyframes pm-slide { from { transform: translateY(40%); opacity: 0; } }
 .pm-sheet-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; min-height: 2.6em; } .pm-ui .pm-sheet-head h2 { font-size: 1.7em; line-height: 1.05; outline: none; } .pm-sheet-head p { line-height: 1.2; } .pm-sheet-head .pm-gear { margin-right: .8em; font-size: .88em; }
 .pm-close { margin: -.3em -.3em -.3em 0; display: grid; place-items: center; font-size: 1.3em; }
-.pm-frame.sheeted:not([data-place=home])::after { content: ""; position: absolute; inset: 0; background: rgb(5 14 17 / .72); } .pm-frame .pm-sheet { z-index: 4; }
+.pm-frame.sheeted::after { content: ""; position: absolute; inset: 0; background: rgb(5 14 17 / .72); } .pm-frame .pm-sheet { z-index: 4; }
 .pm-sheet .pm-scroll { gap: .6em; margin: 0 -.8em; padding: 0 .8em; }
 
 .pm-float { position: absolute; z-index: 5; top: calc(var(--st) + 2.3em); left: 50%; translate: -50% 0; padding: .1em .7em; background: #07161a; box-shadow: inset 0 -2px 0 var(--lamp); color: var(--lamp); font-size: 1.35em; white-space: nowrap; pointer-events: none; animation: pm-rise 1.1s ease-out forwards; }

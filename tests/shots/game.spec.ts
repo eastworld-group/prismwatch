@@ -120,7 +120,7 @@ test('losing pays out, upgrades can be bought, and all of it is still there afte
   await page.screenshot(shot(info, 'results'));
   const before = await page.evaluate(() => ({ coins: window.meta.save.coins, power: window.meta.info.power, cost: window.meta.info.parts.barrel.cost! }));
   expect(before.coins).toBeGreaterThanOrEqual(before.cost);
-  await press(page, /^Upgrade/);
+  await press(page, 'Home');
   await page.waitForTimeout(700);
   await page.screenshot(shot(info, 'upgrade'));
   expect(await page.evaluate(() => window.meta.act({ kind: 'level-part', slot: 'barrel' }))).toBe(true);
@@ -148,7 +148,7 @@ test('every menu opens once the campaign has gone far enough, and a new robot ca
   const errors = await open(page);
   await winStages(page, 6);
   await page.evaluate(() => { window.session.actions.setPaused(true); window.menu.showHome(); });
-  for (const tab of ['Crates', 'Weapons', 'Upgrades', 'Goals', 'Robot']) {
+  for (const tab of ['Rewards', 'Goals', 'Crates', 'Upgrades', 'Path', 'Parts', 'Weapons', 'Wall', 'Home']) {
     await press(page, new RegExp(`^${tab}`));
     await page.waitForTimeout(450);
     await page.screenshot(shot(info, `menu-${tab.toLowerCase()}`));
@@ -271,7 +271,7 @@ test('a path chosen in a hurry leaves a menu that still works', async ({ page },
   await page.evaluate(() => {
     // As fast as nobody can tap: level 5, the chooser and the answer before the hop is over.
     const hit = (name: string) => { const el = [...document.querySelectorAll<HTMLElement & { onPress?: () => void }>('.pm-ui .pw-btn')].find((b) => b.textContent!.includes(name) && b.offsetParent); if (!el?.onPress) throw new Error(name); el.onPress(); };
-    hit('A coat of paint'); hit('Choose a path'); hit('Missile'); hit('Rebuild Rusty');
+    hit('Upgrades'); hit('Path'); hit('NextA coat of paint'); hit('Choose a path'); hit('Missile'); hit('Rebuild Rusty');
   });
   await page.waitForTimeout(3600);
   await expect(page.locator('.pm-choice-page')).toBeHidden();
@@ -281,6 +281,22 @@ test('a path chosen in a hurry leaves a menu that still works', async ({ page },
   await expect(page.locator('.pm-frame')).toHaveAttribute('data-place', 'paths');
   await page.screenshot(shot(info, 'after-path'));
   expect(errors).toEqual([]);
+});
+
+test('home shows one upgrade, one place and Play, and never scrolls', async ({ page }) => {
+  await open(page);
+  await own(page, { runs: 4, rusty: 3, coins: 60 });
+  await page.waitForTimeout(500);
+  const names = () => page.locator('.pm-frame .pw-btn:visible').evaluateAll((all) => all.map((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').split(/[.,]/)[0]!));
+  const seen = await names();
+  expect(seen).toHaveLength(8);
+  expect(seen).toEqual(expect.arrayContaining(['Settings', 'Stage 1', 'Play', 'Upgrades', 'Home', 'Rewards']));
+  for (const [width, height, textSize] of [[375, 548, 'normal'], [390, 664, 'large'], [320, 568, 'large']] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((size) => { window.meta.act({ kind: 'settings', settings: { textSize: size } }); window.menu.showHome(); }, textSize);
+    await page.waitForTimeout(300);
+    expect(await page.locator('.pm-frame > .pm-scroll').evaluate((el) => el.scrollHeight - el.clientHeight), `${width}x${height} ${textSize}`).toBeLessThanOrEqual(1);
+  }
 });
 
 test('a double tap buys or merges once', async ({ page }) => {
@@ -313,9 +329,9 @@ test('results open only the crates of this run, and one at a time is fine', asyn
   await expect(page.locator('.pm-found-list .crates')).toHaveCount(0);
   expect(await crates()).toEqual({ ...had, salvage: 2 });
   await page.waitForTimeout(500);
-  await press(page, /^Upgrade$/);
+  await press(page, 'Home');
   await page.waitForTimeout(500);
-  await press(page, /^Crates/);
+  await press(page, /^Rewards/);
   await page.waitForTimeout(500);
   await page.locator('.pm-crate').first().getByRole('button', { name: 'Open' }).tap();
   await page.waitForTimeout(500);

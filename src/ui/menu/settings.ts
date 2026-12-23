@@ -98,6 +98,7 @@ export function createSettings(ctx: Ctx, onReset: () => void): Screen {
       const { settings } = meta.save;
       return {
         body: [
+          keyed(button('pw-plate pw-side pm-help', () => { ctx.sound('tap'); ctx.guide('run'); }, pic(ICONS.guide), 'How to play'), 'guide'),
           group('Battle',
             choice('Speed', settings.speed, SPEEDS.map((v) => [v, `x${v}`] as const), (speed) => set({ speed })),
             toggle('autoAim', 'Auto-aim', 'Turns the gun for you, slower and weaker than by hand'),

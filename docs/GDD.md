@@ -5,7 +5,7 @@
 **The promise.** You own a pathetic robot. The city sends it out anyway. Every run makes it visibly better, until it is a walking arsenal of the kind *you* chose.
 
 ## The loop
-1. **Home.** Your robot stands in the middle, its six parts around it, each with a price. A big Play button.
+1. **Home.** Three things: your robot, the one upgrade the coins are best spent on, and a big Play button. Three buttons below: Upgrades (path, parts, weapons, wall), Home, Rewards (crates, goals). A dot means something new or a reward to take, never just that something can be bought.
 2. **Run.** Missiles and machines fall on the city. The gun always fires; you turn it. Kills give Energy, Energy gives card picks at the end of a wave. Waves are 20 s, the boss is wave 15.
 3. **Lose or win**, get coins, gear and crates. Never nothing.
 4. **Buy**: the next thing on the robot's road, a part, a weapon, a wall gun, a merge. See it on the robot. Go again.

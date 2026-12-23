@@ -3,16 +3,20 @@ import * as data from '../../data';
 
 /** Reads the save and the rules for the screens. No page here, so it can be tested on its own. Prices and limits come from `meta.info`. */
 
-export type Tab = 'paths' | 'weapons' | 'home' | 'crates' | 'goals';
+export type Tab = 'paths' | 'parts' | 'weapons' | 'wall' | 'home' | 'crates' | 'goals';
 export type Known = Pick<Meta, 'save' | 'info'>;
-export const TABS: readonly Tab[] = ['paths', 'weapons', 'home', 'crates', 'goals'];
+/** Three buttons at the bottom, never more. Pages of one group share a switch at the top. */
+export type Group = 'upgrades' | 'home' | 'rewards';
+export const GROUPS: Readonly<Record<Group, readonly Tab[]>> = { upgrades: ['paths', 'parts', 'weapons', 'wall'], home: ['home'], rewards: ['crates', 'goals'] };
+export const groupOf = (tab: Tab): Group => (Object.keys(GROUPS) as Group[]).find((g) => GROUPS[g].includes(tab))!;
+export const TABS: readonly Tab[] = Object.values(GROUPS).flat();
 
 /** Which features live on which tab. A tab shows once one of them is open. */
 const TAB_FEATURES: Readonly<Record<Tab, readonly Feature[]>> = {
-  paths: ['path'], weapons: ['weapons'], home: ['endless', 'ascension'], crates: ['crates'], goals: ['orders', 'patrol'],
+  paths: ['path'], parts: [], weapons: ['weapons'], wall: ['turrets'], home: ['endless', 'ascension'], crates: ['crates'], goals: ['orders', 'patrol'],
 };
-/** The upgrade tree is there from the first day, so everybody sees how far it goes. */
-export const openTabs = ({ info }: Known): Tab[] => TABS.filter((t) => t === 'home' || t === 'paths' || TAB_FEATURES[t].some((f) => info.features[f]));
+/** The upgrade tree and the parts are there from the first day, so everybody sees how far it goes. */
+export const openTabs = ({ info }: Known): Tab[] => TABS.filter((t) => t === 'home' || t === 'paths' || t === 'parts' || TAB_FEATURES[t].some((f) => info.features[f]));
 
 export const seenId = (feature: Feature) => `feature-${feature}`;
 /** The first open feature of a tab that was never explained. */
@@ -30,12 +34,24 @@ export const cratesOwned = (save: Save): number => Object.values(save.crates).re
 export function badge(known: Known, tab: Tab, now: number): number {
   const { save, info } = known;
   switch (tab) {
-    case 'home': return info.affordable.parts.length + info.affordable.turrets.length;
+    case 'home': return 0;
+    case 'parts': return info.affordable.parts.length;
+    case 'wall': return info.affordable.turrets.length;
     case 'paths': return info.affordable.robot || canChoose(known) ? 1 : 0;
     case 'weapons': return info.features.weapons ? info.affordable.weapons.length : 0;
     case 'crates': return info.features.crates ? cratesOwned(save) : 0;
     case 'goals': return info.features.patrol && info.patrol(now).full ? 1 : 0;
   }
+}
+
+/** Whether a page gets its dot: for something new, or a reward to take. What can be bought is offered at home, so it needs none. */
+export const calls = (known: Known, tab: Tab, now: number): boolean => unexplained(known, tab) !== null || (groupOf(tab) === 'rewards' && badge(known, tab, now) > 0);
+export const waits = (known: Known, group: Group, now: number): boolean =>
+  openTabs(known).some((t) => GROUPS[group].includes(t) && calls(known, t, now));
+/** The page a button at the bottom opens: something new first, then a reward to take, then the page seen last. */
+export function landing(known: Known, group: Group, last: Tab | undefined, now: number): Tab {
+  const tabs = openTabs(known).filter((t) => GROUPS[group].includes(t));
+  return tabs.find((t) => unexplained(known, t)) ?? (group === 'rewards' ? tabs.find((t) => badge(known, t, now) > 0) : undefined) ?? tabs.find((t) => t === last) ?? tabs[0]!;
 }
 
 // ---------- Robots and paths ----------
@@ -107,7 +123,7 @@ export interface Buy { readonly action: MetaAction; readonly title: string; read
 export function bestBuy({ save, info }: Known): Buy | null {
   const all: (Omit<Buy, 'power' | 'cost'> & { cost: number | null })[] = [
     { action: { kind: 'level-robot' }, title: info.robot.next?.title ?? '', gain: ROBOT_GAIN, cost: info.robot.cost },
-    ...data.PARTS.map((p) => ({ action: { kind: 'level-part', slot: p.slot } as const, title: `${p.name} ${mark(info.parts[p.slot].level + 1)}`, gain: `${p.stat} ${info.parts[p.slot].after}`, cost: info.parts[p.slot].cost })),
+    ...data.PARTS.map((p) => ({ action: { kind: 'level-part', slot: p.slot } as const, title: `${p.name} ${mark(info.parts[p.slot].level + 1)}`, gain: `${p.stat} ${info.parts[p.slot].now} to ${info.parts[p.slot].after}`, cost: info.parts[p.slot].cost })),
     ...info.affordable.weapons.map((id) => ({ action: { kind: 'level-weapon', weapon: id } as const, title: `${weaponDef(id).name} ${mark((save.weapons[id]?.level ?? 1) + 1)}`, gain: WEAPON_GAIN, cost: info.weaponCost(id) })),
     ...info.turrets.filter((t) => info.affordable.turrets.includes(t.id)).map((t) => ({ action: t.level ? { kind: 'level-turret', turret: t.id } as const : { kind: 'buy-turret', turret: t.id } as const, title: t.level ? `${turretDef(t.id).name} ${mark(t.level + 1)}` : turretDef(t.id).name, gain: t.level ? `${t.after} strength` : turretDef(t.id).text, cost: t.cost })),
   ];

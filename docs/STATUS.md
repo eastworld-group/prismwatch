@@ -5,6 +5,7 @@
 ## In the game
 - One robot, Rusty, made of scrap. Coins buy everything: 4 repairs, then one of 3 paths (Missile, Laser, Blade), then one of 2 robots, one of 2 main guns and one of 2 purposes. 24 builds, 6 final machines, one tree that shows all of it
 - What is bought shows on the robot: main gun, carried weapons, purpose, gear. Every robot moves in its own way
+- A calm home: the robot, the one upgrade the coins are best spent on, and Play. Everything else is under Upgrades and Rewards
 - Cards name the weapon they improve, what it is good for, and the numbers before and after. A tap on a weapon makes it the Focus, and every later choice has a card for it
 - 6 guns for the city wall on 4 pads, 20 levels each
 - 10 stages of 15 waves, each with its own sky and its own boss, and a small boss halfway. Then Endless and 10 Ascension levels
@@ -14,8 +15,8 @@
 - Nothing costs money. No ads, no energy, no daily chores
 
 ## Last full test (2026-12-23)
-- `npm run check`: types, lint, build and 593 unit tests pass
-- `npm run shots`: 39 browser tests in Chromium and WebKit. 3 skipped where an engine cannot do them
+- `npm run check`: types, lint, build and 596 unit tests pass
+- `npm run shots`: 41 browser tests in Chromium and WebKit. 3 skipped where an engine cannot do them
 - Reviews: Codex read Claude's code (14 findings), Claude read Codex's (8 findings). 21 fixed. See `docs/reports/v3-review.md`
 - `npm run bots`: 24 simulated players for each way of playing, from an empty save (lowest / middle / highest)
 

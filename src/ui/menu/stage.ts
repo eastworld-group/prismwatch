@@ -44,7 +44,8 @@ export interface Stages {
   readonly endless: boolean;
   /** Follows a finished run, so Play means what the player just did, or the stage it opened. */
   choose(stage: StageId, endless: boolean): void;
-  card(): HTMLElement;
+  /** Where Play leads, in one line. A tap opens the map. */
+  line(): HTMLElement;
 }
 
 export function createStages(ctx: Ctx): Stages {
@@ -76,6 +77,7 @@ export function createStages(ctx: Ctx): Stages {
           info.features.ascension ? h('div', 'pm-ascension', stepper('Lower Ascension', ICONS.left, save.ascension > 0, () => ascension(-1), 'asc-down'),
             h('span', '', pic(ICONS.ascension), `Ascension ${save.ascension}`), stepper('Higher Ascension', ICONS.right, true, () => ascension(1), 'asc-up')) : null,
           note ? h('p', 'pm-note', note) : null,
+          isEndless() ? null : waveLine(ctx, current(), info.stages.find((s) => s.id === current())!.best),
           info.features.endless ? row('endless', null, isEndless(), true, 'Endless', save.bestEndless ? `Best: wave ${save.bestEndless}` : 'No final wave. How far can you get?', null, () => pick(current(), true)) : null,
           ...info.stages.map((s) => {
             const left = info.milestones(s.id).filter((m) => !m.done).length, boss = stageBoss(s.id);
@@ -91,18 +93,12 @@ export function createStages(ctx: Ctx): Stages {
     get stage() { return current(); },
     get endless() { return isEndless(); },
     choose(next, noEnd) { stage = next; endless = noEnd; },
-    card() {
-      const { save, info } = meta, id = current(), open = info.stages.filter((s) => s.open), at = open.findIndex((s) => s.id === id), here = open[at]!, boss = stageBoss(id), noEnd = isEndless();
-      const move = (by: number) => { stage = open[at + by]!.id; endless = false; ctx.sound('tap'); ctx.refresh(); };
-      const words = keyed(button('pm-stage-words', () => { ctx.sound('tap'); ctx.sheet(map()); },
-        h('span', 'pm-eyebrow', noEnd ? 'Endless' : `Stage ${id}`, !noEnd && info.features.ascension && save.ascension ? `, Ascension ${save.ascension}` : null, here.won && !noEnd ? pic(ICONS.check) : null),
-        h('strong', 'pm-stage-name', stageName(id)),
-        h('span', 'pm-facts', noEnd ? (save.bestEndless ? `Best: wave ${save.bestEndless}` : 'How far can you get?') : h('span', 'pm-boss', pic(ICONS.boss), boss ?? 'No boss'),
-          noEnd ? null : h('span', '', here.best ? `Best: ${here.best} of ${WAVES}` : 'No waves held yet'))), 'map');
-      words.setAttribute('aria-label', `${noEnd ? 'Endless' : `Stage ${id}`}, ${stageName(id)}. Choose another`);
-      return h('section', 'pm-stage',
-        h('div', 'pm-stage-row', stepper('Earlier stage', ICONS.left, at > 0, () => move(-1), 'stage-prev'), words, stepper('Later stage', ICONS.right, at < open.length - 1, () => move(1), 'stage-next')),
-        noEnd ? null : waveLine(ctx, id, here.best));
+    line() {
+      const { save, info } = meta, id = current(), noEnd = isEndless(), where = noEnd ? 'Endless' : `Stage ${id}`;
+      const el = keyed(button('pm-where', () => { ctx.sound('tap'); ctx.sheet(map()); },
+        h('strong', '', where), h('span', '', stageName(id), info.features.ascension && save.ascension && !noEnd ? `, Ascension ${save.ascension}` : null), pic(ICONS.right)), 'map');
+      el.setAttribute('aria-label', `${where}, ${stageName(id)}. Choose another`);
+      return el;
     },
   };
 }

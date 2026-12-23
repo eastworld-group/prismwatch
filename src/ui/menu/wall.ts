@@ -3,24 +3,32 @@ import { TURRET_LOOKS, turretSvg } from '../../art/turrets';
 import { TURRET_MAX, TURRETS } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { mark, stageName, turretDef } from './logic';
-import { buyButton, keyed, levelTrack, type Ctx, type Sheet } from './parts';
+import { mark, stageName, turretDef, unexplained } from './logic';
+import { buyButton, introLine, keyed, levelTrack, type Ctx, type Screen, type Sheet } from './parts';
 
 const art = (id: TurretId, level: number, className = '') => pic(turretSvg(id, level), `pm-turret ${className}`);
 export const turretPic = (id: TurretId, level = 1) => art(id, level);
 
 /** Four places on the city wall, two on each side of the robot, as in battle. */
-export function wallStrip(ctx: Ctx): HTMLElement | null {
+export function createWall(ctx: Ctx): Screen {
+  let intro: ReturnType<typeof unexplained> = null;
+  return {
+    title: 'Wall guns',
+    enter() { intro = unexplained(ctx.meta, 'wall'); },
+    draw: () => ({ body: [introLine(intro), h('p', 'pm-dim', 'Tap a place to buy or change its gun. They fire on their own.'), wallPads(ctx)] }),
+  };
+}
+
+function wallPads(ctx: Ctx): HTMLElement {
   const { info } = ctx.meta;
-  if (!info.features.turrets) return null;
   const pads = info.pads.map(({ turret, opensAt }, i) => {
     const level = info.turrets.find((t) => t.id === turret)?.level ?? 1, ready = opensAt === null && (turret ? info.affordable.turrets.includes(turret) : info.affordable.turrets.length > 0 || info.turrets.some((t) => t.level && t.pad === null));
     const el = keyed(button(`pm-wall-pad ${ready ? 'ready' : ''} ${opensAt === null ? '' : 'closed'}`, () => { ctx.sound('tap'); ctx.sheet(wallSheet(ctx, i)); },
-      turret && opensAt === null ? art(turret, level) : pic(opensAt === null ? ICONS.skip : ICONS.padlock), h('span', '', opensAt !== null ? `Win stage ${opensAt}` : turret ? mark(level).replace(' ', '\u00a0') : 'Add a gun')), `pad-${i}`);
+      turret && opensAt === null ? art(turret, level) : pic(opensAt === null ? ICONS.skip : ICONS.padlock), h('span', '', opensAt !== null ? `Win stage ${opensAt}` : turret ? h('strong', '', turretDef(turret).name) : 'Add a gun', opensAt === null && turret ? h('span', 'pm-dim', mark(level)) : null)), `pad-${i}`);
     el.setAttribute('aria-label', opensAt !== null ? `Wall place ${i + 1}. Win ${stageName(opensAt)} to open it` : turret ? `${turretDef(turret).name}, ${mark(level)}` : `Wall place ${i + 1}, empty`);
     return el;
   });
-  return h('div', 'pm-wall-strip', h('strong', '', 'City wall'), ...pads);
+  return h('div', 'pm-wall-pads', ...pads);
 }
 
 /** One place on the wall: every gun for it, and a page for each that shows what it grows into. */

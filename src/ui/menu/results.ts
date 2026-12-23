@@ -4,11 +4,10 @@ import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { damageRows } from '../game/logic';
 import { living } from './art';
-import { COIN, CRATE_ART, PART_ICONS } from './gearIcons';
-import { buyNext } from './growth';
-import { bestBuy, mustChoose, pieceView, robotDef, runTitle, stageLook, stageName, WAVES } from './logic';
+import { COIN, CRATE_ART } from './gearIcons';
+import { mustChoose, pieceView, robotDef, runTitle, stageLook, stageName, WAVES } from './logic';
 import { amount, buyButton, calm, counter, cratePic, gearArt, goalBar, group, keyed, replay, weaponPic, type Ctx } from './parts';
-import { nextView } from './road';
+import { offer } from './offer';
 import { turretPic } from './wall';
 import { sky, waveLine } from './stage';
 
@@ -38,24 +37,16 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
 
   /** The best thing to do with the coins, one tap away. */
   function advise(): void {
-    const { save } = meta, buy = bestBuy(meta);
+    const { save } = meta, best = offer(ctx, 'best');
     purse.replaceChildren(pic(COIN), h('strong', '', amount(save.coins)), h('span', 'pm-dim', 'in your pocket'));
     if (mustChoose(meta)) {
       advice.replaceChildren(h('h2', 'pm-group-title', `${robotDef('rusty').name} is ready`), keyed(button('pw-plate pw-main pm-choose', leave(() => { onHome(); ctx.choosePath(); }), h('strong', '', 'Choose a path'), h('span', '', 'Missile, laser or blade')), 'best'));
       return;
     }
-    if (!buy) { advice.replaceChildren(h('p', 'pm-dim', save.coins < 10 ? 'All spent. Your next run is stronger for it.' : 'Saving up for the next upgrade')); return; }
-    const { action } = buy, title = action.kind === 'level-robot' ? nextView(meta)!.title : buy.title;
-    const icon = action.kind === 'level-part' ? pic(PART_ICONS[action.slot]) : action.kind === 'level-weapon' ? weaponPic(action.weapon) : action.kind === 'level-turret' || action.kind === 'buy-turret' ? turretPic(action.turret) : pic(ICONS.robots);
-    const press = () => {
-      if (robot) replay(robot, 'hop');
-      ctx.burst('best');
-      if (action.kind === 'level-robot') buyNext(ctx); else ctx.act(action, 'level-up');
-      // The next best thing now lies under the same thumb.
-      ctx.guard();
-    };
+    if (!best) { advice.replaceChildren(h('p', 'pm-dim', save.coins < 10 ? 'All spent. Your next run is stronger for it.' : 'Saving up for the next upgrade')); return; }
     advice.replaceChildren(h('h2', 'pm-group-title', 'You can afford this now'),
-      h('div', 'pm-best', icon, h('div', '', h('strong', '', title), h('span', 'pm-dim', buy.gain), h('span', 'pm-by', `+${amount(buy.power)} Power`)), buyButton(ctx, 'Buy', title, buy.cost, press, 'best')));
+      h('div', 'pm-best', best.art, h('div', '', h('strong', '', best.title), h('span', 'pm-dim', best.gain), h('span', 'pm-by', `+${amount(best.power)} Power`)),
+        buyButton(ctx, 'Buy', best.title, best.cost, () => { if (robot) replay(robot, 'hop'); best.buy(); }, 'best')));
   }
 
   /** Something still ahead. What can be bought or opened right now has its own button here. */
@@ -108,7 +99,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       const again = opened ? button('pw-plate pw-main', leave(() => onPlay(Number(opened.id), false)), 'Next stage') : button('pw-plate pw-main', leave(() => onPlay(stage, endless)), 'Play again');
       el.replaceChildren(
         h('header', 'pm-result-head', sky(stageLook(stage)), robot, h('div', '', h('p', 'pm-eyebrow', endless ? 'Endless' : `Stage ${stage}, ${stageName(stage)}`), heading, h('p', '', line), rewards.newBest ? h('span', 'pm-new', 'New best') : null)),
-        scroll, h('div', 'pm-foot pm-spend', purse, advice), h('div', 'pm-foot-row pm-ways', button('pw-plate pw-side', leave(onHome), 'Upgrade'), again));
+        scroll, h('div', 'pm-foot pm-spend', purse, advice), h('div', 'pm-foot-row pm-ways', button('pw-plate pw-side', leave(onHome), 'Home'), again));
       advise();
       el.hidden = false;
       scroll.scrollTop = 0;
