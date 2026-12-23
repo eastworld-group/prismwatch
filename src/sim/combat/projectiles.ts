@@ -6,7 +6,8 @@ import { damage } from './damage';
 import { trace } from './rays';
 import { directHit, fused } from './fusions';
 import { aftermath, blast, gravity } from './ground';
-import { statsOf, type Stats } from './state';
+import { wallImpact } from './turrets';
+import { WALL, statsOf, type Stats } from './state';
 import { radiusOf, seekers, target } from './targeting';
 
 function trackedEnemy(run: Battle, i: number, retarget: boolean, aimed: boolean): number {
@@ -17,7 +18,8 @@ function trackedEnemy(run: Battle, i: number, retarget: boolean, aimed: boolean)
     slot = e.id.indexOf(id);
     if (slot >= e.count) slot = -1;
   }
-  if (slot < 0 || e.hp[slot]! <= 0 || e.y[slot]! < 0) {
+  const outside = p.source[i]! >= WALL && (e.x[slot]! < 0 || e.x[slot]! > FIELD_W || e.y[slot]! > FIELD_H);
+  if (slot < 0 || e.hp[slot]! <= 0 || e.y[slot]! < 0 || outside) {
     slot = retarget ? target(run, seekers, undefined, 0, aimed) : -1;
     p.target[i] = slot < 0 ? 0 : e.id[slot]!;
   }
@@ -33,6 +35,11 @@ function impact(run: Battle, i: number, enemy: number, kind: ProjectileKind, sta
   const { projectiles: p } = run.state;
   const x = p.aimX[i]!, y = p.aimY[i]!, rank = p.rank[i]!;
   const amount = p.damage[i]!, source = p.source[i]!;
+  if (source >= WALL) {
+    wallImpact(run, source, enemy, x, y, amount, alignedHits);
+    run.removeShot(i);
+    return;
+  }
   if (p.secondary[i]) {
     if (enemy >= 0) damage(run, source, enemy, amount, true);
     if (kind === 'drone' && --run.combat.lives[i]! > 0) {
@@ -67,12 +74,13 @@ function coast(run: Battle, i: number) {
 
 function slug(run: Battle, i: number, stats: Stats) {
   const { projectiles: p, enemies: e } = run.state;
-  const limit = 1 + Math.max(stats.pierce ?? 0, Number(fused(run, 'cyan')));
+  const wall = p.source[i]! >= WALL;
+  const limit = wall ? stats.pierce! : 1 + Math.max(stats.pierce ?? 0, Number(fused(run, 'cyan')));
   const vx = p.vx[i]!, vy = p.vy[i]!, { entry } = run.combat;
   let hits = trace(run, p.x[i]!, p.y[i]!, vx, vy, limit, true);
   if (!hits || entry[0]! > 1) return coast(run, i);
   // It is spent on the first enemy and carries on only a little way behind it.
-  if (run.slugs) run.slugs.hit++;
+  if (!wall && run.slugs) run.slugs.hit++;
   const furthest = entry[0]! + TUNING.slugCarry / Math.sqrt(vx * vx + vy * vy);
   while (entry[hits - 1]! > furthest) hits--;
   const first = run.combat.line[0]!;
@@ -93,7 +101,8 @@ export function flyProjectiles(run: Battle) {
     const drone = kind === 'drone';
     const wait = drone || (source < 0 && kind === 'missile');
     if (!stats || previous !== source || previousRank !== rank) {
-      stats = source < 0 ? weaponStats(run.build, 'seeker-missiles', 1) : statsOf(run, source, rank);
+      stats = source >= WALL ? run.turretStats[source - WALL]!
+        : source < 0 ? weaponStats(run.build, 'seeker-missiles', 1) : statsOf(run, source, rank);
       previous = source;
       previousRank = rank;
     }
@@ -103,7 +112,7 @@ export function flyProjectiles(run: Battle) {
     }
     const aimed = source === 0 && kind === 'missile';
     const searching = aimed && (!p.target[i] || rank >= 2);
-    const enemy = trackedEnemy(run, i, !lob && (searching || wait || rank >= 2), aimed);
+    const enemy = trackedEnemy(run, i, !lob && source < WALL && (searching || wait || rank >= 2), aimed);
     if (enemy < 0 && !lob) {
       if (searching) coast(run, i);
       else if (!wait) run.removeShot(i);

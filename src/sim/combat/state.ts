@@ -3,6 +3,9 @@ import { TUNING, WEAPONS } from '../../data';
 import type { Battle } from '../core/battle';
 import { weaponStats } from '../build';
 
+// Pool sources are unsigned. Weapon slots occupy the low half, wall guns the high half.
+export const WALL = 0x8000;
+
 export type Hit = { -readonly [K in keyof Extract<SimEvent, { kind: 'hit' }>]: Extract<SimEvent, { kind: 'hit' }>[K] };
 export type Stats = ReturnType<typeof weaponStats>;
 

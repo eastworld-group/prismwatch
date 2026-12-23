@@ -1,5 +1,6 @@
-import type { BossId, Command, RunConfig, SimEvent, SimState, WeaponId } from '../../contracts';
-import { ascensionRules, STAGES, TUNING } from '../../data';
+import type { BossId, Command, RunConfig, SimEvent, SimState, TurretId, WeaponId } from '../../contracts';
+import { ascensionRules, PATH_AT, STAGES, TUNING } from '../../data';
+import { createTurret, turretStats } from '../combat/turrets';
 import { Grid } from '../combat/grid';
 import { createCombat } from '../combat/state';
 import { Rng } from '../rng';
@@ -27,6 +28,8 @@ export interface Battle extends Run {
   /** Optional bot telemetry. Never used to decide gameplay. */
   slugs?: { fired: number; hit: number };
   repulseReady: number;
+  turretDamage: Partial<Record<TurretId, number>>;
+  turretStats: ReturnType<typeof turretStats>[];
   damage: Partial<Record<WeaponId, number>>;
   /** The same pool as state.ground. */
   fires: Fires;
@@ -56,17 +59,23 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
   const fires = { ...groundPool(), ...combat.patches };
   const events: SimEvent[] = [];
   const skill = skillOf(config), { flats } = build, hp = TUNING.baseHp + flats['base-hp'];
+  const turrets = (config.turrets ?? []).map(createTurret);
+  const uses = config.robotLevel >= PATH_AT.skillTwice ? 2 : 1;
   const state: Battle['state'] = {
     config, tick: 0, phase: 'combat', wave: 1, waveTick: 0,
     hp, maxHp: hp, level: 1, light: flats['start-energy'],
     lightNeeded: TUNING.energyFirstLevel + TUNING.energyPerLevel,
     picksOwed: 0, rerollsLeft: TUNING.rerolls + flats.rerolls, bansLeft: TUNING.bans + flats.bans, kills: 0,
     fusions: [], cards: [], draft: null, enemies, projectiles, ground: fires,
-    skill: skill && { id: skill.id, cooldown: 0, cooldownMax: skill.cooldown, active: 0 }, barrier: null, boss: null, cores: 0,
+    skill: skill && { id: skill.id, cooldown: 0, cooldownMax: skill.cooldown, active: 0, uses, usesMax: uses }, turrets, barrier: null, boss: null, cores: 0,
     aim: { x: TUNING.gun.x, y: 0, auto: false, handUntil: 0 }, coins: 0,
     weapons: [{ weapon: main, rank: 1, cooldown: 0, targets: [], ramp: 0,
       end: main === 'lance-laser' ? { x: TUNING.gun.x, y: 0 } : null }],
   };
+  // The hash enumerates state and combat progress. Keep the old shape for empty walls.
+  const turretDamage: Battle['turretDamage'] = {};
+  if (turrets.length) Object.assign(combat.progress, { turretDamage });
+  else Object.defineProperty(state, 'turrets', { enumerable: false });
   const rules = ascensionRules(config.ascension);
   const drop = remover(enemies);
   return {
@@ -75,7 +84,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     plan: config.endless ? [] : schedule(stage, combatRng, rules.hp), cursor: 0, nextId: 1,
     rules, growth: 1, bossClock: { start: 0, next: 0, rest: 0, sway: 0, jamSlot: -1, jamUntil: 0 },
     bolts: 0, moveShots: moveShots(projectiles),
-    shotCount: 0, repulseReady: 0, damage: {},
+    shotCount: 0, repulseReady: 0, damage: {}, turretDamage, turretStats: turrets.map(turretStats),
     skill, elites: 0, bosses: [], blocked: 0,
     combat,
     fires, removeFire: remover(fires), removeEnemy(i) { removeFoe(this, i, drop); }, removeShot: remover(projectiles),
