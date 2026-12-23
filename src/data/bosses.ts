@@ -1,7 +1,8 @@
 import type { BossAttackDef, BossDef } from '../contracts';
 
 export const BOSS = {
-  arrival: 90, swayTicks: 480, stun: 120, exposed: 1.5, refund: 60,
+  arrival: 90, swayTicks: 480, stun: 120, exposed: 1.5,
+  /** How much slower Auto-aim fills a mark. */
   autoFill: 0.5, secondAt: 0.5, slowShare: 0.5,
   overtime: 2400, escortInterval: 360, escort: 'scout', escortCount: 2,
   escortPoints: 70,

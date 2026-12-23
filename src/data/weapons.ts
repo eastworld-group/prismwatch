@@ -6,6 +6,16 @@ import type { WeaponDef } from '../contracts/content';
  */
 export const WEAPONS: readonly WeaponDef[] = [
   {
+    id: 'popgun', name: 'Popgun', colour: 'green', role: 'damage', range: 1100,
+    job: 'One barrel. It mostly works',
+    ranks: [
+      { text: 'Fires single slugs along your aim', stats: { power: 1, cooldown: 34, count: 1, damage: 5, speed: 13 } },
+      { text: 'A second barrel, taped on', behaviour: 'double', stats: { power: 1, cooldown: 34, count: 2, damage: 5, speed: 13 } },
+      { text: 'Heavier slugs, fired faster', stats: { power: 1, cooldown: 29, count: 2, damage: 7, speed: 14 } },
+      { text: 'Slugs go through 2 enemies', behaviour: 'pierce', stats: { power: 1, cooldown: 27, count: 2, damage: 8, speed: 15, pierce: 2 } },
+    ],
+  },
+  {
     id: 'seeker-missiles', name: 'Seeker Missiles', colour: 'green', role: 'damage', range: 900,
     job: 'Homing volleys that hunt',
     ranks: [

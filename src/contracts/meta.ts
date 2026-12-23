@@ -1,63 +1,101 @@
-import type { NodeId, RelicId, RobotId, StageId, WeaponId } from './ids';
+import type { CrateId, GearKey, PartSlot, PathId, RobotId, StageId, WeaponId } from './ids';
+import type { RoadStep } from './content';
 import type { Save, Settings } from './save';
 import type { RunConfig, RunResult } from './sim';
+import type { Outfit } from './view';
 
 export type MetaAction =
+  /** Only one that is owned. */
   | { readonly kind: 'pick-robot'; readonly robot: RobotId }
-  | { readonly kind: 'level-robot'; readonly robot: RobotId }
+  /** The first path is free once the starter is level 5. Its first robot is then in use. */
+  | { readonly kind: 'open-path'; readonly path: PathId }
+  /** Raises the starter, or the path of the robot in use. */
+  | { readonly kind: 'level-robot' }
+  | { readonly kind: 'level-part'; readonly slot: PartSlot }
+  /** Null takes it off. */
+  | { readonly kind: 'wear'; readonly slot: PartSlot; readonly gear: GearKey | null }
+  /** Three pieces of one slot and tier become one of the next tier. This piece decides the family. Uses spare pieces first, common families before rare finds. */
+  | { readonly kind: 'merge'; readonly gear: GearKey }
+  /** Every merge that is possible, and wears whatever is better than what is worn. */
+  | { readonly kind: 'merge-all' }
+  /** Wears the best piece in every slot. */
+  | { readonly kind: 'wear-best' }
+  | { readonly kind: 'buy-crate'; readonly crate: CrateId }
   | { readonly kind: 'level-weapon'; readonly weapon: WeaponId }
   | { readonly kind: 'trait'; readonly weapon: WeaponId; readonly index: number; readonly option: 0 | 1 }
-  | { readonly kind: 'loadout'; readonly loadout: readonly WeaponId[] }
-  | { readonly kind: 'buy-node'; readonly node: NodeId }
-  /** Everything spent on it comes back. */
-  | { readonly kind: 'refund'; readonly what: 'tree' | { readonly robot: RobotId } | { readonly weapon: WeaponId } }
-  | { readonly kind: 'take-module'; readonly module: RelicId }
-  | { readonly kind: 'equip'; readonly modules: readonly RelicId[] }
+  /** Weapons of other opened paths for the side slots of the path in use. */
+  | { readonly kind: 'sides'; readonly weapons: readonly WeaponId[] }
+  /** Every coin spent on it comes back. */
+  | { readonly kind: 'refund'; readonly what: { readonly path: PathId } | { readonly weapon: WeaponId } | { readonly part: PartSlot } }
+  | { readonly kind: 'claim-patrol'; readonly now: number }
   | { readonly kind: 'ascension'; readonly level: number }
   | { readonly kind: 'settings'; readonly settings: Partial<Settings> }
   | { readonly kind: 'seen'; readonly id: string }
   | { readonly kind: 'reset' };
 
-/** What the menus may show. Systems open one at a time. */
-export const FEATURES = ['upgrades', 'loadout', 'base', 'orders', 'modules', 'mastery', 'endless', 'ascension'] as const;
+/** What the menus may show. Systems open one at a time. Parts and the robot's own level are there from the start. */
+export const FEATURES = ['crates', 'orders', 'path', 'weapons', 'patrol', 'endless', 'ascension'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export interface Unlock {
-  readonly kind: 'stage' | 'robot' | 'weapon' | 'feature' | 'achievement' | 'order' | 'module-offer' | 'mastery';
+  readonly kind: 'stage' | 'feature' | 'achievement' | 'order' | 'crate';
   readonly id: string;
   readonly title: string;
   readonly text: string;
 }
 
 export interface Rewards {
-  readonly scrap: number;
-  /** Adds up to `scrap`. */
+  readonly coins: number;
+  /** Adds up to `coins`. */
   readonly parts: readonly { readonly label: string; readonly amount: number }[];
+  /** Loose gear found in the run. Already in the save. */
+  readonly gear: readonly GearKey[];
+  readonly crates: readonly { readonly crate: CrateId; readonly why: string }[];
   readonly unlocks: readonly Unlock[];
   readonly newBest: boolean;
-  /** Something always close: the next unlock or the cheapest useful upgrade. */
+  /** Something always close: the next milestone, unlock or useful upgrade. */
   readonly next: Goal;
 }
 export interface Goal { readonly text: string; readonly have: number; readonly need: number }
+
+export interface WeaponSlot {
+  readonly weapon: WeaponId | null;
+  readonly kind: 'main' | 'path' | 'side';
+  /** Path level that opens it, when it is still closed. */
+  readonly opensAt: number | null;
+}
 
 /** Prices and limits the menus show, so no rule is written twice. */
 export interface MetaInfo {
   readonly features: Readonly<Record<Feature, boolean>>;
   readonly stages: readonly { readonly id: StageId; readonly open: boolean; readonly won: boolean; readonly best: number }[];
-  /** Null at the top level or when not owned. */
-  robotCost(robot: RobotId): number | null;
+  /** One number for how strong the robot is. Goes up with every upgrade. */
+  readonly power: number;
+  /** What `power` would be after an action, or null when it is not allowed or cannot be paid. */
+  powerAfter(action: MetaAction): number | null;
+  readonly robots: readonly { readonly id: RobotId; readonly owned: boolean; readonly how: string }[];
+  /** Level, limit and next price of the robot in use. Price is null at the top. */
+  readonly robot: { readonly level: number; readonly max: number; readonly cost: number | null; readonly road: readonly RoadStep[]; readonly next: RoadStep | null };
+  readonly paths: readonly { readonly id: PathId; readonly level: number; readonly open: boolean; /** Price to open it. */ readonly cost: number; /** Why it cannot be opened, in words, or null. */ readonly blocked: string | null }[];
+  readonly parts: Readonly<Record<PartSlot, { readonly level: number; readonly max: number; readonly cost: number | null; /** Total bonus now and after one level, for "+20% → +30%". */ readonly now: string; readonly after: string; readonly gear: GearKey | null; /** A better piece is lying around. */ readonly better: boolean }>>;
+  readonly outfit: Outfit;
+  /** The five weapon slots of the robot in use. The starter has one. */
+  readonly slots: readonly WeaponSlot[];
+  /** Weapons that may go into a side slot now. */
+  readonly sideChoices: readonly WeaponId[];
   weaponCost(weapon: WeaponId): number | null;
-  /** Why a node cannot be bought, or null when it can. */
-  nodeBlocked(node: NodeId): 'owned' | 'order' | 'scrap' | null;
-  /** How to get a robot or weapon that is not owned yet. */
-  howToUnlock(id: RobotId | WeaponId): string;
-  readonly moduleSlots: number;
-  /** Colours missing or slots empty, in words, or null when the loadout is fine. */
-  loadoutProblem(loadout: readonly WeaponId[]): string | null;
-  readonly orders: readonly { readonly id: string; readonly text: string; readonly progress: number; readonly need: number; readonly scrap: number }[];
-  readonly achievements: readonly { readonly id: string; readonly name: string; readonly text: string; readonly have: number; readonly need: number; readonly scrap: number; readonly done: boolean }[];
-  /** How many upgrades can be bought right now, for a badge. */
-  readonly affordable: number;
+  canMerge(gear: GearKey): boolean;
+  readonly merges: number;
+  readonly crateCost: Readonly<Record<CrateId, number>>;
+  /** Prime crates until an Epic is certain. */
+  readonly pity: number;
+  patrol(now: number): { readonly coins: number; readonly full: boolean; readonly perHour: number };
+  /** Milestone crates of a stage: waves 5, 10 and 15. */
+  milestones(stage: StageId): readonly { readonly wave: number; readonly crate: CrateId; readonly done: boolean }[];
+  readonly orders: readonly { readonly id: string; readonly text: string; readonly progress: number; readonly need: number; readonly coins: number }[];
+  readonly achievements: readonly { readonly id: string; readonly name: string; readonly text: string; readonly have: number; readonly need: number; readonly coins: number; readonly done: boolean }[];
+  /** Upgrades that can be bought right now, for badges. */
+  readonly affordable: { readonly robot: boolean; readonly parts: readonly PartSlot[]; readonly weapons: readonly WeaponId[] };
   readonly next: Goal;
 }
 
@@ -69,6 +107,8 @@ export interface Meta {
   readonly saved: boolean;
   /** False when it is not allowed or cannot be paid. Nothing changes then. */
   act(action: MetaAction): boolean;
+  /** Opens one crate that is owned. Its gear is in the save before this returns. Null when there is none. */
+  openCrate(crate: CrateId): readonly GearKey[] | null;
   runConfig(options: { readonly stage: StageId; readonly endless: boolean; readonly seed: number }): RunConfig;
   /** Pays out a finished run and saves. Call once per run. */
   finish(result: RunResult): Rewards;
@@ -83,7 +123,7 @@ export interface MenuActions {
   /** A small sound for buttons, purchases and rewards. */
   sound(name: UiSound): void;
 }
-export type UiSound = 'tap' | 'back' | 'buy' | 'refuse' | 'level-up' | 'unlock' | 'count';
+export type UiSound = 'tap' | 'back' | 'buy' | 'refuse' | 'level-up' | 'unlock' | 'count' | 'merge' | 'crate' | 'evolve';
 
 /** Owned by src/ui/menu. Everything outside the battle. */
 export interface Menu {

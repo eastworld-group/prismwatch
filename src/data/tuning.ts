@@ -12,7 +12,7 @@ export const TUNING = {
   eliteWaveHp: 1.35,
   /** A share of an armoured enemy's hit always gets through. */
   minHitShare: 0.2,
-  baseHp: 100,
+  baseHp: 60,
   /** Enemies crossing this line hit the base. */
   baseLine: 850,
   energyPerPoint: 1,
@@ -23,19 +23,18 @@ export const TUNING = {
   skipRepair: 6,
   offers: 3,
   /** Where shots start, matching the robot drawing. */
-  gun: { x: 316, y: 786 },
-  racks: [{ x: 226, y: 780 }, { x: 216, y: 789 }, { x: 238, y: 784 }],
-  focus: {
-    bonus: 0.6,
-    autoShare: 0.7,
-    capacity: 240,
-    refillPerTick: 0.5,
-    /** An empty meter needs this share before the beam can start again. */
-    restartShare: 0.25,
-    /** Cosine of the beam's half angle, about 8.6 degrees. */
-    halfAngleCos: 0.98877,
-    /** Auto-Lock starts when the meter is full and runs until empty. */
+  gun: { x: 302, y: 815 },
+  racks: [{ x: 239, y: 810 }, { x: 232, y: 817 }, { x: 248, y: 813 }],
+  /** What the gun points at is Locked: it takes more damage and every weapon prefers it. Always on, never held. */
+  lock: {
+    bonus: 0.25,
+    /** Tangent of the cone's half angle, about 6 degrees. */
+    halfWidth: 0.105,
+    /** Auto-aim: how much of the way it turns each tick, its share of the bonus, and how long an aim by hand wins over it. */
+    autoTurn: 0.1, autoShare: 0.6, handTicks: 150,
   },
+  /** Waves after which somebody comes by. */
+  visitors: { 5: 'mechanic', 10: 'dealer' },
   maxEnemies: 512,
   maxProjectiles: 768,
   fusion: {

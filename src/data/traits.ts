@@ -13,6 +13,8 @@ function branches(weapon: WeaponId, ...pairs: [Pair, Pair, Pair, Pair]): TraitDe
 }
 
 export const TRAITS: Readonly<Record<WeaponId, readonly TraitDef[]>> = {
+  // The starter's gun is raised by the robot and its parts alone.
+  popgun: [],
   'seeker-missiles': branches('seeker-missiles',
     [['Side Racks', 'Fire two more missiles per volley', { count: 2 }],
       ['Needle Nose', 'Pierce three more enemies in line', { pierce: 3 }]],

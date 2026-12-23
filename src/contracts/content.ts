@@ -1,4 +1,4 @@
-import type { BossId, CardId, Colour, EnemyId, FusionColour, NodeId, RobotId, RelicId, SkillId, StageId, WeaponId } from './ids';
+import type { BossId, CardId, Colour, EnemyId, FusionColour, PartSlot, PathId, RobotId, SkillId, StageId, WeaponId } from './ids';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type Shape = 'triangle' | 'square' | 'circle';
@@ -29,7 +29,7 @@ export interface EnemyDef {
 }
 
 /** Multipliers start at 1 and add up: two +15% cards make 1.3. */
-export const STATS = ['damage', 'damage-red', 'damage-green', 'damage-blue', 'fire-rate', 'focus-bonus', 'focus-capacity', 'energy', 'splash-radius', 'slow-time', 'skill-rate', 'boss-damage'] as const;
+export const STATS = ['damage', 'damage-red', 'damage-green', 'damage-blue', 'fire-rate', 'lock-bonus', 'lock-width', 'energy', 'splash-radius', 'slow-time', 'skill-rate', 'boss-damage'] as const;
 export type StatId = (typeof STATS)[number];
 
 /** Whole amounts that start at 0 and add up. `repair` is health per wave, `offers` is extra cards per choice. */
@@ -54,7 +54,9 @@ export type CardEffect =
    * so `add: { pierce: 2 }` gives a missile a behaviour it never had. The names are listed in docs/tasks/p3-common.md.
    */
   | { readonly kind: 'weapon'; readonly weapon: WeaponId; readonly add?: Readonly<Record<string, number>>; readonly mul?: Readonly<Record<string, number>> }
-  /** Several at once. Used by modules, traits and pair cards. */
+  /** Things that happen once, at the moment a visitor's offer is taken. `heal` is a share of full health, `picks` are extra card choices, `rare` makes the next choice rare or better, `max` changes full health. */
+  | { readonly kind: 'deal'; readonly heal?: number; readonly max?: number; readonly coins?: number; readonly picks?: number; readonly rare?: number }
+  /** Several at once. Used by gear, traits, pair cards and visitors. */
   | { readonly kind: 'all'; readonly effects: readonly CardEffect[] };
 
 /** Permanent choice for one weapon at levels 5, 10, 15 and 20. Swapping between A and B is free. */
@@ -64,16 +66,54 @@ export interface TraitDef {
 }
 export interface TraitOption { readonly name: string; readonly text: string; readonly effect: CardEffect }
 
-export interface NodeDef {
-  readonly id: NodeId;
-  readonly branch: 'armour' | 'repair' | 'energy' | 'power' | 'command';
-  /** 1 to 8. A node needs the one before it in its branch. */
-  readonly step: number;
+/** One of the six places on the robot. Its level stays when the gear in it changes. */
+export interface PartDef {
+  readonly slot: PartSlot;
+  readonly name: string;
+  /** What it improves, in a word or two: "Damage". */
+  readonly stat: string;
+  readonly text: string;
+  /** What one level adds. */
+  readonly perLevel: CardEffect;
+  /** How one level reads: "+10%". */
+  readonly step: string;
+  /** What gear of each tier adds, common first. */
+  readonly perTier: readonly [CardEffect, CardEffect, CardEffect, CardEffect, CardEffect];
+  readonly tierText: readonly [string, string, string, string, string];
+}
+
+/** A kind of gear. The same family exists in all 5 tiers. */
+export interface GearDef {
+  readonly id: string;
+  readonly slot: PartSlot;
+  readonly name: string;
+  /** Works from Rare up. The second one replaces it at Legendary. */
+  readonly perks: readonly [{ readonly text: string; readonly effect: CardEffect }, { readonly text: string; readonly effect: CardEffect }];
+}
+
+/** A step on a robot's road. The player sees every one of them from the start. */
+export interface RoadStep {
+  readonly level: number;
+  readonly kind: 'weapon' | 'skill' | 'look' | 'side' | 'robot' | 'path';
+  readonly title: string;
+  readonly text: string;
+}
+
+export interface PathDef {
+  readonly id: PathId;
   readonly name: string;
   readonly text: string;
-  readonly cost: number;
-  readonly effect: CardEffect;
+  readonly colour: Colour;
+  /** The first robot opens with the path, the second at level 6. */
+  readonly robots: readonly [RobotId, RobotId];
+  /** The first is the main gun. They open at levels 1, 3 and 6. */
+  readonly weapons: readonly [WeaponId, WeaponId, WeaponId];
+  readonly road: readonly RoadStep[];
 }
+
+/** After waves 5 and 10 somebody comes by. */
+export const VISITORS = ['mechanic', 'dealer'] as const;
+export type Visitor = (typeof VISITORS)[number];
 
 export interface CardDef {
   readonly id: CardId;
@@ -83,6 +123,8 @@ export interface CardDef {
   readonly weight: number;
   readonly maxCopies: number;
   readonly effect: CardEffect;
+  /** Offered only by this visitor, never in a normal choice. */
+  readonly visitor?: Visitor;
   /** All must hold before the card can be offered, so no offer is dead. */
   readonly needs?: { readonly weapons?: readonly WeaponId[]; readonly colours?: readonly Colour[]; readonly cards?: readonly CardId[]; readonly minLevel?: number };
 }
@@ -90,21 +132,17 @@ export interface CardDef {
 export interface RobotDef {
   readonly id: RobotId;
   readonly name: string;
+  /** Null for the starter, which belongs to none yet. */
+  readonly path: PathId | null;
   readonly personality: string;
   readonly passive: { readonly text: string; readonly effect: CardEffect };
-  readonly skill: {
+  /** Null for the starter. */
+  readonly skill: null | {
     readonly id: SkillId; readonly name: string; readonly text: string; readonly cooldownTicks: number;
     readonly params: Readonly<Record<string, number>>;
-    /** Free at robot levels 4, 7 and 10. Later params replace earlier ones. */
+    /** Free at path levels 4, 7 and 10. Later params replace earlier ones. */
     readonly upgrades: readonly { readonly level: 4 | 7 | 10; readonly text: string; readonly params: Readonly<Record<string, number>>; readonly cooldownTicks?: number }[];
   };
-}
-
-export interface RelicDef {
-  readonly id: RelicId;
-  readonly name: string;
-  readonly text: string;
-  readonly effect: CardEffect;
 }
 
 export interface StageDef {

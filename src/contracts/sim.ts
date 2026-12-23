@@ -1,6 +1,6 @@
 import type { Command } from './commands';
 import type { SimEvent } from './events';
-import type { CardEffect } from './content';
+import type { CardEffect, Visitor } from './content';
 import type { BossId, CardId, EntityId, FusionColour, RobotId, SkillId, StageId, Tick, WeaponId } from './ids';
 
 export interface RunConfig {
@@ -11,16 +11,16 @@ export interface RunConfig {
   readonly robot: RobotId;
   /** 1 to 10. Sets the skill upgrades and the robot's look. */
   readonly robotLevel: number;
-  /** The first one is in hand when the run starts. */
+  /** The first is the main gun: in hand from the start, and it fires where the player aims. The others find their own targets. */
   readonly loadout: readonly WeaponId[];
-  /** Everything permanent: levels, traits, base, modules. The sim does not know where they came from. */
+  /** Everything permanent: levels, traits, parts, gear. The sim does not know where they came from. */
   readonly effects: readonly CardEffect[];
   /** 0 to 10. */
   readonly ascension: number;
 }
 
-/** `bolt` is an enemy shot that falls to the base. `drone` circles and hunts. `charge` pulls enemies in where it bursts. */
-export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket', 'charge', 'drone', 'bolt'] as const;
+/** `slug` flies straight along the aim. `bolt` is an enemy shot that falls to the base. `drone` circles and hunts. `charge` pulls enemies in where it bursts. */
+export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket', 'charge', 'drone', 'bolt', 'slug'] as const;
 export type ProjectileKind = (typeof PROJECTILE_KINDS)[number];
 
 /** Pooled entities as parallel arrays. Slots 0..count-1 are alive. A dead slot is filled by the last one. */
@@ -43,7 +43,9 @@ export interface EnemyPool extends Pool {
   readonly shield: Float64Array;
   /** Speed multiplier now, 1 is normal. */
   readonly slow: Float64Array;
-  /** 1 while lit by Focus. */
+  /** Sideways speed in units a tick, for enemies that fall at a slant. 0 for the rest. */
+  readonly vx: Float64Array;
+  /** 1 while Locked: inside the narrow cone the gun points along. */
   readonly lit: Uint8Array;
   readonly elite: Uint8Array;
 }
@@ -109,23 +111,25 @@ export interface WeaponState {
   targets: EntityId[];
   /** Lance Laser: how far the damage has ramped up, 0 to 1. */
   ramp: number;
+  /** Where the aimed beam of the main gun ends now, even when it hits nothing. Null for every other weapon. */
+  end: { x: number; y: number } | null;
 }
 
-export interface FocusState {
-  active: boolean;
-  /** The Auto-Lock toggle. Manual always wins while a finger is down. */
-  auto: boolean;
-  /** True while the beam that is on now was started by Auto-Lock. */
-  byAuto: boolean;
+/** The gun always points somewhere and always fires. It stays where the player left it. */
+export interface AimState {
+  /** The point it is turned to. Only the direction from TUNING.gun matters. */
   x: number;
   y: number;
-  /** Ticks of charge left in the meter. It drains while active and refills while not. */
-  light: number;
-  capacity: number;
+  /** The Auto-aim switch: the gun follows the lowest threat by itself. An aim by hand wins for a moment. */
+  auto: boolean;
+  /** Tick until which the player's own aim wins over Auto-aim. */
+  handUntil: Tick;
 }
 
 export interface DraftState {
   readonly level: number;
+  /** Someone who comes by after waves 5 and 10, or null for an ordinary level-up. */
+  readonly visitor: Visitor | null;
   offers: readonly CardId[];
 }
 
@@ -150,15 +154,18 @@ export interface SimState {
   kills: number;
   /** Ticks into the current wave. */
   waveTick: number;
-  focus: FocusState;
+  aim: AimState;
   weapons: WeaponState[];
   cards: CardId[];
   /** Set only while phase is 'draft'. */
   draft: DraftState | null;
-  skill: SkillState;
+  /** Null for the starter robot, which has none. */
+  skill: SkillState | null;
   /** Null until something raises one. */
   barrier: BarrierState | null;
   boss: BossState | null;
+  /** Coins found so far in this run. */
+  coins: number;
   /** Elites drop a core. The next card choice then holds only rare cards or better. */
   cores: number;
   readonly enemies: EnemyPool;
@@ -177,6 +184,8 @@ export interface RunResult {
   readonly cards: readonly CardId[];
   readonly elites: number;
   readonly bosses: readonly BossId[];
+  /** Coins found during the run: from elites, bosses and the dealer. */
+  readonly coins: number;
   /** Boss attacks stopped by aiming. */
   readonly blocked: number;
   readonly hp: number;
@@ -191,8 +200,7 @@ export interface Sim {
   /**
    * Advance exactly one tick. In 'draft' only draft commands apply and the tick does not move,
    * so a draft that opens at a wave's end in the middle of an x4 batch freezes the run at once.
-   * Opening a draft ends manual Focus and keeps the meter. Lighting it again needs a new 'focus-start',
-   * so a thumb lifted during the draft can never leave Target Lock on.
+   * The aim is kept through a draft.
    */
   step(): void;
   /** Events since the last drain, oldest first. Drain after every step so x4 loses none. */
