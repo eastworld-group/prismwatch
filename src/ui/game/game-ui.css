@@ -22,7 +22,7 @@
 :where(.pw-ui) :where(h1, h2, h3, p, ul, ol, dl, dd) { margin: 0; padding: 0; list-style: none; letter-spacing: 0; }
 :where(.pw-ui em) { font-style: normal; }
 /* Machine lettering from the fonts phones already have. */
-.pw-console, .pw-tool, .pw-act, .pw-skill, .pw-tip, .pw-tag, .pw-rarity, .pw-note, .pw-stat, .pw-ui h2, .pw-ui h3, .pw-ui em, .pw-main, .pw-side { font-family: "DIN Alternate", Bahnschrift, "Roboto Condensed", sans-serif-condensed, system-ui, sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pw-console, .pw-tool, .pw-act, .pw-skill, .pw-tip, .pw-tag, .pw-stat, .pw-ui h2, .pw-ui h3, .pw-ui em, .pw-main, .pw-side { font-family: "DIN Alternate", Bahnschrift, "Roboto Condensed", sans-serif-condensed, system-ui, sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* A plate is two cut layers: the edge, and the face just inside it. */
 .pw-plate {

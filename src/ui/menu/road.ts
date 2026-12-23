@@ -33,8 +33,8 @@ export function nextView({ save, info }: Known): StepView | null {
   const { next } = info.robot;
   if (!next) return null;
   const view = stepView(save.path, next, save.path ? branchOf(save, save.path) : 0);
-  // The small ones between two big ones say what they are worth.
-  return save.path === null || next.kind === 'power' ? { ...view, text: `${view.text}. ${ROBOT_GAIN}` } : view;
+  // Rusty's repairs are named for how they look, so the text says what they are worth.
+  return save.path === null ? { ...view, text: ROBOT_GAIN } : view;
 }
 
 /** Everything on a road, from the first purchase to the last, so the player always sees what is coming. */

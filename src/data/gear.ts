@@ -23,7 +23,7 @@ export const PARTS: readonly PartDef[] = [
   { slot: 'generator', name: 'Generator', stat: 'Energy', text: 'More card picks, and a faster robot skill', step: '+3%', perLevel: both(stat('energy', 0.03), stat('skill-rate', 0.03)),
     perTier: five([0.04, 0.08, 0.14, 0.22, 0.35], (n) => both(stat('energy', n), stat('skill-rate', n))), tierText: five([4, 8, 14, 22, 35], (n) => `+${n}% energy and skill speed`) },
   // The Lock bonus starts at 25%, so a fifth of it is 5 points.
-  { slot: 'optics', name: 'Optics', stat: 'Locked damage', text: 'More damage to whatever you aim at', step: '+5%', perLevel: stat('lock-bonus', 0.2),
+  { slot: 'optics', name: 'Optics', stat: 'Lock damage', text: 'More damage to whatever you aim at', step: '+5%', perLevel: stat('lock-bonus', 0.2),
     perTier: five([0.2, 0.4, 0.8, 1.4, 2.4], (n) => stat('lock-bonus', n)), tierText: five([5, 10, 20, 35, 60], (n) => `+${n}% to Locked enemies`) },
   { slot: 'toolkit', name: 'Toolkit', stat: 'Repair', text: 'Repairs the city after every wave', step: '+1', perLevel: flat('repair', 1),
     perTier: five([1, 2, 4, 6, 10], (n) => flat('repair', n)), tierText: five([1, 2, 4, 6, 10], (n) => `+${n} repair a wave`) },

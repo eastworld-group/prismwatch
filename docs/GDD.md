@@ -50,6 +50,7 @@ Barrel (damage), Loader (fire rate), Plating (city health), Generator (energy an
 
 ## In a run
 - Cards: ranks for your weapons, stats, behaviours, fusions of two colours. Every choice holds at least one card for a weapon you have. Rusty gets no Epic or Legendary cards.
+- Focus: the player can name one weapon during any pick. Every later choice then holds a card for it while one is left. Each card shows the weapon it improves, its purpose and real before and after numbers.
 - **The mechanic** comes after wave 5: a free gift. **The dealer** comes after wave 10: strong things for a piece of your health.
 - Colours still mix: red + green, green + blue, red + blue, each a fusion that changes every hit.
 

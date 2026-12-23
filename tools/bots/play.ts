@@ -25,7 +25,10 @@ export function simulate(createSim: CreateSim, bot: Bot, config: RunConfig, spee
     const result = sim.result();
     if (result) return result;
     const { tick } = s;
-    if (s.draft) sim.send({ tick, seq: seq++, kind: 'pick', card: sensible(s, s.draft.offers) });
+    if (s.draft) {
+      if (process.env.FOCUS && s.focus === null) sim.send({ tick, seq: seq++, kind: 'focus', weapon: s.config.loadout[0]! });
+      sim.send({ tick, seq: seq++, kind: 'pick', card: sensible(s, s.draft.offers) });
+    }
     else {
       if (tick % 60 === 0) checkState(s);
       if (bot === 'human') {

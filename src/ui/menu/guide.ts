@@ -105,6 +105,9 @@ export function createGuide(ctx: Ctx): Guide {
     const fusions = CARDS.filter((c) => c.effect.kind === 'fusion');
     return [
       h('p', 'pm-lead', 'Kills fill the energy bar. When it is full, you pick one of three cards for this run.'),
+      group('Make a plan',
+        fact(pic(ICONS.goals), 'Pick a focus', 'Tap one of your weapons above the cards. From then on every choice has a card for it, until it has them all.'),
+        fact(pic(ICONS.right), 'Read the numbers', 'Each card names the weapon it improves, what it is good for, and what changes: before, then after.')),
       group('What to look for',
         fact(pic(ICONS.weapons), 'The same weapon again', 'Each copy raises its rank. A weapon page shows what every rank adds.'),
         fact(pic(ICONS.battle), 'One colour', 'Many cards strengthen all green, red or blue weapons at once.'),
