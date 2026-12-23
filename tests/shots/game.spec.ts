@@ -294,7 +294,8 @@ test('home shows one upgrade, one place and Play, and never scrolls', async ({ p
   for (const [width, height, textSize] of [[375, 548, 'normal'], [390, 664, 'large'], [320, 568, 'large']] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate((size) => { window.meta.act({ kind: 'settings', settings: { textSize: size } }); window.menu.showHome(); }, textSize);
-    await page.waitForTimeout(300);
+    // The page slides in when it opens, and counts as taller until it has landed.
+    await page.evaluate(() => Promise.all([...document.querySelectorAll('.pm-frame > .pm-scroll > *')].flatMap((el) => el.getAnimations()).map((a) => a.finished)));
     expect(await page.locator('.pm-frame > .pm-scroll').evaluate((el) => el.scrollHeight - el.clientHeight), `${width}x${height} ${textSize}`).toBeLessThanOrEqual(1);
   }
 });
