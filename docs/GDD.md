@@ -81,10 +81,10 @@ Parts, robot purchases and the tree: at once. Crates: run 1. Missions: run 2. Wa
 | First run, sensible player | Reaches wave 3 to 6, then falls |
 | After every run in the first 10 | At least one upgrade can be bought |
 | Path chosen | Run 4 to 6 |
-| Stage 1 won | Run 4 to 8 |
+| Stage 1 won | Run 1 to 4 |
 | A plan against random picks | At least three times the wins |
 | The seven families | Each wins about as often as the others, with no family that is a trap |
-| Campaign beaten | Run 28 to 45, about the same on every path and robot |
+| Campaign beaten | Run 25 to 45, about the same on every path and robot |
 | Longest streak of losses with no new best wave | About 6 for the middle player |
 
 ## Rules that do not bend
