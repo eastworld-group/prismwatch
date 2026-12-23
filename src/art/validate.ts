@@ -1,11 +1,7 @@
 import { ART_H, ART_W, PART_NAMES, REQUIRED_PARTS, type CharacterArt } from '../contracts/art';
 
-/** A final machine has more than twice the plates of a new robot. Only one is ever loaded. */
-export const MAX_BYTES = 40_000;
-/** What six pieces of Legendary gear may add. */
-export const MAX_GEAR_BYTES = 16_000;
-/** What four carried weapons and a badge may add. */
-export const MAX_CARRIED_BYTES = 10_000;
+export const MAX_BYTES = 90_000;
+export const MAX_ITEM_BYTES = 24_000;
 
 /** A broken tag would only show up as a texture that fails to load on the phone. */
 function firstUnbalancedTag(svg: string): string | null {
@@ -27,18 +23,25 @@ export function validateArt(art: CharacterArt, limit = MAX_BYTES): string[] {
   if (new Set(names).size !== names.length) problems.push('duplicate part names');
   if (new Set(art.parts.map((p) => p.z)).size !== art.parts.length) problems.push('two parts share a z');
 
+  const used = new Set<string>();
+  const encoder = new TextEncoder();
   let bytes = 0;
   for (const p of art.parts) {
-    bytes += p.svg.length;
+    bytes += encoder.encode(p.svg).length;
     if (!PART_NAMES.includes(p.name)) problems.push(`unknown part: ${p.name}`);
     if (p.svg.trim() === '') problems.push(`${p.name}: empty`);
     if (/<svg|<script|<image|<text|<foreignObject|<style|<animate|<use/i.test(p.svg)) problems.push(`${p.name}: forbidden tag`);
-    if (/\son\w+=|https?:|data:|NaN|undefined/i.test(p.svg)) problems.push(`${p.name}: forbidden content`);
-    if (p.bleed && p.name !== 'wings') problems.push(`${p.name}: only the wings may leave the canvas`);
-    if ((p.bleed ?? 0) > 45) problems.push(`${p.name}: bleed over 45`);
-    if (p.pivot.x < 0 || p.pivot.x > ART_W || p.pivot.y < 0 || p.pivot.y > ART_H) problems.push(`${p.name}: pivot outside the canvas`);
-    const ids = [...p.svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1] ?? '');
-    for (const id of ids) if (!id.startsWith(art.id)) problems.push(`${p.name}: id "${id}" must start with "${art.id}"`);
+    if (/\son\w+=|https?:|data:|NaN|Infinity|undefined/i.test(p.svg)) problems.push(`${p.name}: forbidden content`);
+    const allowance = p.name === 'wings' ? 45 : p.name === 'back' ? 16 : 0;
+    const bleed = p.bleed ?? 0;
+    if (!(bleed >= 0 && bleed <= allowance)) problems.push(`${p.name}: bleed outside 0..${allowance}`);
+    if (!(p.pivot.x >= 0 && p.pivot.x <= ART_W && p.pivot.y >= 0 && p.pivot.y <= ART_H)) problems.push(`${p.name}: pivot outside the canvas`);
+    const ids = [...p.svg.matchAll(/\sid=["']([^"']+)["']/g)].map((m) => m[1] ?? '');
+    for (const id of ids) {
+      if (!id.startsWith(art.id)) problems.push(`${p.name}: id "${id}" must start with "${art.id}"`);
+      if (used.has(id)) problems.push(`${p.name}: duplicate id "${id}"`);
+      used.add(id);
+    }
     // Parts become separate textures, so a reference must resolve inside its own part.
     for (const m of p.svg.matchAll(/url\(\s*['"]?([^'")]*)['"]?\s*\)/g)) {
       const target = m[1] ?? '';
