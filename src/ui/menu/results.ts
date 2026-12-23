@@ -1,21 +1,22 @@
-import type { Rewards, RunResult, StageId, Unlock } from '../../contracts';
-import { bar, button, h, pic, type PressButton } from '../game/dom';
-import { ICONS, weaponIcon } from '../game/icons';
-import { damageRows, resultText, weaponDef } from '../game/logic';
-import { living, tierAt } from './art';
-import { sky } from './home';
-import { badge, stageLook, stageName, upgradeTab } from './logic';
-import { amount, goalBar, group, isRobot, weaponPic, type Ctx } from './parts';
+import type { CrateId, Goal, Rewards, RunResult, StageId, Unlock } from '../../contracts';
+import { CRATES } from '../../data';
+import { button, h, pic } from '../game/dom';
+import { ICONS } from '../game/icons';
+import { living } from './art';
+import { COIN, CRATE_ART, PART_ICONS } from './gearIcons';
+import { levelRobot } from './growth';
+import { bestBuy, mustChoose, pieceView, robotDef, runTitle, stageLook, stageName, WAVES } from './logic';
+import { amount, buyButton, calm, counter, cratePic, gearArt, goalBar, keyed, replay, weaponPic, type Ctx } from './parts';
+import { sky, waveLine } from './stage';
 
-const PART_MS = 230, ROW_MS = 200;
-const ROW_ICONS: Record<Unlock['kind'], string> = {
-  stage: ICONS.right, robot: ICONS.robots, weapon: ICONS.weapons, feature: ICONS.base, achievement: ICONS.goals, order: ICONS.check, 'module-offer': ICONS.modules, mastery: ICONS.mastery,
-};
-const isBig = (u: Unlock) => u.kind === 'robot' || u.kind === 'weapon';
+const PART_MS = 230, ROW_MS = 180;
+const ROW_ICONS: Record<Unlock['kind'], string> = { stage: ICONS.right, feature: ICONS.ascension, achievement: ICONS.goals, order: ICONS.check, crate: CRATE_ART.salvage };
 
 export interface Results {
   readonly el: HTMLElement;
   show(result: RunResult, rewards: Rewards): void;
+  /** Coins or gear have changed since. */
+  refresh(): void;
   /** Tap anywhere: everything still counting is counted. */
   skip(): void;
   stop(): void;
@@ -23,102 +24,95 @@ export interface Results {
 }
 
 export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: StageId, endless: boolean) => void): Results {
-  const el = h('div', 'pm-results');
+  const { meta } = ctx, el = h('div', 'pm-results'), advice = h('div', 'pm-advice'), purse = h('div', 'pm-purse');
   el.hidden = true;
   const heading = h('h1');
   heading.tabIndex = -1;
-  let timers: number[] = [], frame = 0, finish: (() => void) | null = null, big: Unlock[] = [];
+  let timers: number[] = [], finish: (() => void) | null = null, robot: HTMLElement | null = null, crateRow: HTMLElement | null = null;
   const later = (ms: number, run: () => void) => { timers.push(window.setTimeout(run, ms)); };
-  const stop = () => { timers.forEach((t) => clearTimeout(t)); timers = []; cancelAnimationFrame(frame); finish = null; };
+  const stop = () => { timers.forEach((t) => clearTimeout(t)); timers = []; finish = null; };
+  const leave = (run: () => void) => () => { stop(); run(); };
 
-  /** Robots and weapons get the whole screen, one after the other. Everything else is a line in the list. */
-  function showBig(): void {
-    const u = big.shift();
-    if (!u) return;
-    const { robots } = ctx.meta.save, robot = u.kind === 'robot' && isRobot(u.id, robots) ? u.id : null;
-    ctx.sound('unlock');
-    ctx.moment({
-      size: robot ? 'robot' : 'thing', eyebrow: robot ? 'A new robot' : 'A new weapon', title: u.title, text: u.text,
-      art: robot ? living(robot, tierAt(robot, robots[robot] ?? 1)) : weaponPic(u.id as never), button: 'Continue', then: showBig,
-    });
+  /** The best thing to do with the coins, one tap away. */
+  function advise(): void {
+    const { save } = meta, buy = bestBuy(meta);
+    purse.replaceChildren(pic(COIN), h('strong', '', amount(save.coins)), h('span', 'pm-dim', 'in your pocket'));
+    if (mustChoose(meta)) {
+      advice.replaceChildren(h('h2', 'pm-group-title', `${robotDef('rusty').name} is ready`), keyed(button('pw-plate pw-main pm-choose', leave(() => { onHome(); ctx.choosePath(); }), h('strong', '', 'Choose a path'), h('span', '', 'Missile, laser or storm')), 'best'));
+      return;
+    }
+    if (!buy) { advice.replaceChildren(h('p', 'pm-dim', 'Every coin is spent. Your next run is stronger for it.')); return; }
+    const { action } = buy;
+    const icon = action.kind === 'level-part' ? pic(PART_ICONS[action.slot]) : action.kind === 'level-weapon' ? weaponPic(action.weapon) : pic(ICONS.robots);
+    const press = () => {
+      if (robot) replay(robot, 'hop');
+      ctx.burst('best');
+      if (action.kind === 'level-robot') levelRobot(ctx); else ctx.act(action, 'level-up');
+    };
+    advice.replaceChildren(h('h2', 'pm-group-title', 'You can afford this now'),
+      h('div', 'pm-best', icon, h('div', '', h('strong', '', buy.title), h('span', 'pm-dim', buy.gain), h('span', 'pm-by', `+${amount(buy.power)} Power`)), buyButton(ctx, 'Buy', buy.title, buy.cost, press, 'best')));
   }
 
-  /** While something big is still to come, a press on any button only moves things along. */
-  const go = (run: () => void) => () => {
-    if (finish && big.length) { finish(); return; }
-    stop();
-    run();
-  };
+  /** Something still ahead. What can be bought or opened right now has its own button here. */
+  function nextGoal(goal: Goal, stage: StageId, endless: boolean): Goal | null {
+    if (goal.have < goal.need) return goal;
+    const next = endless ? undefined : meta.info.milestones(stage).find((m) => !m.done);
+    return next ? { text: `Clear wave ${next.wave} for a ${CRATES[next.crate].name}`, have: meta.info.stages.find((s) => s.id === stage)?.best ?? 0, need: next.wave } : null;
+  }
 
   return {
     el,
     show(result, rewards) {
       stop();
-      const { config } = result, text = resultText(result), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const opened = rewards.unlocks.find((u) => u.kind === 'stage'), small = rewards.unlocks.filter((u) => !isBig(u));
-      big = rewards.unlocks.filter(isBig);
-
-      heading.textContent = text.title;
-      const total = h('strong', 'pm-total-number', '0');
+      const { config } = result, { stage, endless } = config, opened = rewards.unlocks.find((u) => u.kind === 'stage');
+      heading.textContent = runTitle(result);
+      const total = h('strong', 'pm-total-number'), count = counter(total, 0, 0.16);
       const parts = rewards.parts.map((p) => h('li', 'wait', h('span', '', p.label), h('strong', '', `+${amount(p.amount)}`)));
-      const rows = small.map((u) => h('li', `pm-unlock wait ${u.kind}`, pic(ROW_ICONS[u.kind]), h('span', '', h('strong', '', u.title), h('span', 'pm-dim', u.text))));
-      const damage = damageRows(result.damageByWeapon);
-      const stat = (name: string, value: number) => h('div', '', h('dt', '', name), h('dd', '', amount(value)));
+      const crates = new Map<CrateId, number>();
+      for (const c of rewards.crates) crates.set(c.crate, (crates.get(c.crate) ?? 0) + 1);
+      const openAll = button('pw-plate pw-main pm-mini', () => { finish?.(); ctx.sound('tap'); ctx.openCrates(rewards.crates.map((c) => c.crate)); }, 'Open');
+      crateRow = crates.size ? h('li', 'crates wait', ...[...crates].map(([id, n]) => h('span', 'pm-found', cratePic(id), n > 1 ? h('span', 'pm-count', `x${n}`) : null)), h('span', 'pm-found-why', [...new Set(rewards.crates.map((c) => c.why))].join(', ')), openAll) : null;
+      const gear = rewards.gear.map((key) => { const v = pieceView(key), li = h('li', 'wait', gearArt(key), h('span', 'pm-tier-name', v.name)); li.dataset['tier'] = String(v.tier); return li; });
+      const rows = rewards.unlocks.filter((u) => u.kind !== 'crate').map((u) => h('li', 'pm-unlock wait', pic(ROW_ICONS[u.kind]), h('span', '', h('strong', '', u.title), h('span', 'pm-dim', u.text))));
 
-      const tab = upgradeTab(ctx.meta), ready = ctx.meta.info.affordable + badge(ctx.meta, 'modules');
-      const upgrade = button('pw-plate pw-side pm-upgrade', go(() => ctx.go(tab)), 'Upgrade', ready ? h('span', 'pm-badge', String(ready)) : null);
-      upgrade.setAttribute('aria-label', ready ? `Upgrade, ${ready} ready` : 'Upgrade');
-      const again: PressButton = opened
-        ? button('pw-plate pw-main pm-again', go(() => onPlay(Number(opened.id), false)), 'Next stage')
-        : button('pw-plate pw-main pm-again', go(() => onPlay(config.stage, config.endless)), 'Play again');
-      const home = button('pm-home', go(onHome), pic(ICONS.home));
-      home.setAttribute('aria-label', 'Home');
-
-      const art = living(config.robot, tierAt(config.robot, config.robotLevel), result.won ? 'cheer' : 'slump');
-      const report = damage.length ? group('Damage by weapon', h('ul', 'pw-damage', ...damage.map((r) => {
-          const b = bar('damage'), row = h('li', '', pic(weaponIcon(r.weapon)), h('span', '', r.name), h('em', '', `${r.amount}, ${r.percent}%`), b.el), colour = weaponDef(r.weapon)?.colour;
-          b.set(r.bar);
-          if (colour) row.dataset['colour'] = colour;
-          return row;
-        }))) : null;
-      report?.classList.add('wait');
+      robot = living(meta.info.outfit, result.won ? 'cheer' : 'slump');
+      const line = result.won ? `All ${WAVES} waves held` : endless ? `${result.wavesCleared} waves held` : `The city held ${result.wavesCleared} of ${WAVES} waves`;
       const scroll = h('div', 'pm-scroll',
-        h('section', 'pm-pay', h('div', 'pm-total', pic(ICONS.scrap), total, h('span', '', 'Scrap')), h('ul', 'pm-parts', ...parts)),
-        rows.length ? h('ul', 'pm-unlocks', ...rows) : null,
-        report);
+        endless ? null : waveLine(ctx, stage, result.wavesCleared, 0),
+        h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), h('ul', 'pm-parts', ...parts)),
+        crateRow || gear.length ? h('ul', 'pm-found-list', crateRow, ...gear) : null,
+        goalBar(nextGoal(rewards.next, stage, endless)),
+        rows.length ? h('ul', 'pm-unlocks', ...rows) : null);
       scroll.tabIndex = 0;
       scroll.setAttribute('role', 'region');
       scroll.setAttribute('aria-label', 'Run report');
       el.className = `pm-results ${result.won ? 'won' : 'lost'}`;
+      const again = opened ? button('pw-plate pw-main', leave(() => onPlay(Number(opened.id), false)), 'Next stage') : button('pw-plate pw-main', leave(() => onPlay(stage, endless)), 'Play again');
       el.replaceChildren(
-        h('header', 'pm-result-head', sky(stageLook(config.stage)), art, h('div', '', h('p', 'pm-eyebrow', config.endless ? 'Endless' : `Stage ${config.stage}, ${stageName(config.stage)}`), heading, h('p', '', text.line, rewards.newBest ? h('span', 'pw-tag', 'New best') : null)), home),
-        h('dl', 'pm-stats', stat('Kills', result.kills), stat('Level', result.level), stat('Attacks stopped', result.blocked)),
-        scroll,
-        h('div', 'pm-foot', goalBar(rewards.next), h('div', 'pm-foot-row', upgrade, again)));
+        h('header', 'pm-result-head', sky(stageLook(stage)), robot, h('div', '', h('p', 'pm-eyebrow', endless ? 'Endless' : `Stage ${stage}, ${stageName(stage)}`), heading, h('p', '', line), rewards.newBest ? h('span', 'pm-new', 'New best') : null)),
+        scroll, h('div', 'pm-foot pm-spend', purse, advice), h('div', 'pm-foot-row pm-ways', button('pw-plate pw-side', leave(onHome), 'Upgrade'), again));
+      advise();
       el.hidden = false;
       scroll.scrollTop = 0;
 
-      // Counts up part by part, then the small unlocks, then the big ones.
-      let shown = 0, target = 0;
-      const tick = () => {
-        shown = Math.min(target, shown + Math.max(1, (target - shown) * 0.2));
-        total.textContent = amount(Math.floor(shown));
-        if (shown < target) frame = requestAnimationFrame(tick);
-      };
-      finish = () => {
-        stop();
-        total.textContent = amount(rewards.scrap);
-        for (const row of [...parts, ...rows, report]) row?.classList.remove('wait');
-        showBig();
-      };
-      if (still) { finish(); return; }
-      parts.forEach((row, i) => later(350 + i * PART_MS, () => { row.classList.remove('wait'); ctx.sound('count'); target += rewards.parts[i]!.amount; cancelAnimationFrame(frame); tick(); }));
-      const after = 350 + parts.length * PART_MS + 150;
-      rows.forEach((row, i) => later(after + i * ROW_MS, () => { row.classList.remove('wait'); ctx.sound('count'); }));
-      later(after + rows.length * ROW_MS + 300, () => finish?.());
+      // The coins count up part by part, then the finds land, then what is new.
+      finish = () => { stop(); count.to(rewards.coins, true); for (const row of [...parts, crateRow, ...gear, ...rows]) row?.classList.remove('wait'); };
+      if (calm()) { finish(); return; }
+      let sum = 0, at = 450;
+      parts.forEach((row, i) => { later(at, () => { row.classList.remove('wait'); ctx.sound('count'); sum += rewards.parts[i]!.amount; count.to(sum); }); at += PART_MS; });
+      at += 200;
+      for (const row of [crateRow, ...gear, ...rows]) if (row) { later(at, () => { row.classList.remove('wait'); ctx.sound('count'); }); at += ROW_MS; }
+      later(at + 300, () => finish?.());
+    },
+    refresh() {
+      // Opened crates leave the list.
+      if (crateRow && Object.values(meta.save.crates).every((n) => n === 0)) { crateRow.remove(); crateRow = null; }
+      const key = document.activeElement instanceof HTMLElement ? document.activeElement.dataset['key'] : undefined;
+      advise();
+      if (key) advice.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });
     },
     skip() { finish?.(); },
-    stop() { stop(); big = []; el.hidden = true; el.replaceChildren(); },
+    stop() { stop(); robot = crateRow = null; el.hidden = true; el.replaceChildren(); },
     focus() { heading.focus({ preventScroll: true }); },
   };
 }
