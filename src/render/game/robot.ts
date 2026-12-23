@@ -1,5 +1,5 @@
-import Phaser from 'phaser';
-import { ART_H, ART_W, type CharacterArt } from '../../contracts/art';
+import type Phaser from 'phaser';
+import { ART_H, ART_W, type CharacterArt, type Motion, PART_NAMES } from '../../contracts/art';
 import type { Phase } from '../../contracts/sim';
 import { TUNING } from '../../data/tuning';
 import { loadArt, makePuppet, type Puppet } from '../artTextures';
@@ -9,7 +9,99 @@ import { clamp, lerp } from './paint';
 export const STAND = { x: 270, y: 905, height: 250, scale: 0.42 } as const;
 const S = STAND.scale;
 const K = STAND.height / ART_H;
-const UPPER = ['back', 'armBack', 'head', 'armFront', 'prop', 'glow'] as const;
+const GUN = ['prop', 'glow'] as const;
+const DROP = { head: 13, back: 5, armBack: 7, armFront: 9, body: 0 } as const;
+const DEFAULT: Motion = { base: 'stand', wings: 'still', weight: 1 };
+
+function joint() { return { x: 0, y: 0, turn: 0, sx: 1, sy: 1 }; }
+function poseBuffer() {
+  return { legs: joint(), wings: joint(), bodyX: 0, bodyY: 0, breath: 0, recoil: 0, hop: 0, squash: 0 };
+}
+
+interface Kicks {
+  gun: number;
+  rack: number;
+  skill: number;
+  /** Extra radians accumulated while firing, so slowing down never reverses a spin. */
+  spin: number;
+}
+
+/** Seconds, radians and puppet units. Pass a per-robot buffer to reuse the result on every draw. */
+export function robotPose(profile: Motion | undefined, time: number, lean: number, kicks: Kicks, cheer: number, slump: number, out = poseBuffer()) {
+  const { base, wings, weight } = profile ?? DEFAULT;
+  const light = 1 / Math.sqrt(weight), alive = 1 - slump;
+  const wave = Math.sin(time * 2.1 * light), jump = Math.abs(Math.sin(time * 6.4));
+  const fire = Math.min(1, Math.max(kicks.gun, kicks.rack));
+  const tilt = clamp(lean, -1, 1) * alive;
+  out.breath = wave * 0.9 * (1 - slump * 0.6);
+  out.recoil = light;
+  out.hop = cheer * jump * 15 * light;
+  out.squash = cheer * Math.max(0, 1 - jump * 3) * 0.045 / light;
+
+  const l = out.legs, w = out.wings;
+  l.x = l.turn = 0;
+  l.y = slump * 4;
+  l.sx = 1;
+  l.sy = 1 - slump * 0.06;
+  switch (base) {
+    case 'walk': {
+      const bend = Math.min(4, (fire * 2.4 * light + Math.abs(tilt) + 0.35 * (1 + wave))) * alive;
+      l.y += bend;
+      l.sy -= bend / 70;
+      l.sx += bend / 180;
+      l.turn = tilt * 0.025;
+      break;
+    }
+    case 'roll':
+      l.x = tilt * 2.5 + Math.sin(time * 56) * fire * light * alive;
+      l.turn = l.x * 0.014;
+      break;
+    case 'sway':
+      // Positive rotation carries the hem left as the hip moves right.
+      l.x = tilt * 2;
+      l.turn = tilt * 0.048 + wave * 0.018 * alive;
+      break;
+    case 'crawl':
+      l.x = Math.sin(time * 7) * 1.7 * alive;
+      l.turn = l.x * 0.022;
+      l.y -= Math.abs(l.x);
+      break;
+    case 'float':
+      l.y += Math.sin(time * 1.65) * 4 * alive;
+      break;
+  }
+  out.bodyX = l.x;
+  out.bodyY = base === 'float' ? slump * 4 + Math.sin(time * 1.65 - 0.32) * 4 * alive : l.y;
+
+  // Wing offsets are relative to the torso.
+  w.x = w.turn = 0;
+  w.y = slump * 9;
+  w.sx = 1 - slump * 0.45;
+  w.sy = 1 - slump * 0.27;
+  switch (wings) {
+    case 'beat': {
+      const beat = Math.sin(time * 17) * (1 + fire) * alive;
+      w.sx += beat * 0.045;
+      w.sy -= beat * 0.035;
+      w.y += beat * 1.5;
+      break;
+    }
+    case 'flicker':
+      w.sy += (Math.sin(time * 31) * 0.045 + Math.sin(time * 47) * 0.024) * alive;
+      w.sx -= Math.sin(time * 31) * 0.02 * alive;
+      break;
+    case 'spin':
+      w.turn = time * 0.55 + kicks.spin;
+      break;
+    case 'fan': {
+      const open = lerp(0.92 + Math.sin(time * 1.5) * 0.06, 1.09, Math.max(cheer, kicks.skill));
+      w.sx += (open - 1) * alive;
+      w.sy += (open - 1) * 0.45 * alive;
+      break;
+    }
+  }
+  return out;
+}
 /** The mouth of the gun when it points straight up, in the robot's own units. */
 const MOUTH = { x: (TUNING.gun.x - STAND.x) / S, y: (TUNING.gun.y - STAND.y) / S };
 /** How far the hand follows, so that the barrel lies on the line it fires along: 0 stays, 1 lies on it. */
@@ -17,14 +109,14 @@ const FOLLOW = 0.75;
 
 export class Robot {
   private readonly puppet: Puppet;
-  private readonly rest = new Map<string, { x: number; y: number }>();
+  private readonly rest = new Map<string, { x: number; y: number; sx: number; sy: number }>();
+  private readonly pose = poseBuffer();
+  private readonly kicks: Kicks = { gun: 0, rack: 0, skill: 0, spin: 0 };
   private readonly barrel: { x: number; y: number };
   readonly muzzle = { x: 0, y: 0 };
   /** Where the barrel points, in radians from straight up. */
   turn = 0;
   /** Kicks fall back to 0 on their own. */
-  private rack = 0;
-  private gun = 0;
   private hurt = 0;
   private sway = 0;
   private lean = 0;
@@ -40,7 +132,7 @@ export class Robot {
 
   private constructor(private readonly scene: Phaser.Scene, private readonly art: CharacterArt, private readonly key: string) {
     this.puppet = makePuppet(scene, art, STAND.height, key).setPosition(STAND.x, STAND.y).setDepth(6);
-    for (const [name, part] of this.puppet.parts) this.rest.set(name, { x: part.x, y: part.y });
+    for (const [name, part] of this.puppet.parts) this.rest.set(name, { x: part.x, y: part.y, sx: part.scaleX, sy: part.scaleY });
     const muzzle = art.sockets?.muzzle ?? { x: ART_W / 2, y: 20 }, hand = art.parts.find((p) => p.name === 'prop')?.pivot ?? muzzle;
     this.barrel = { x: (muzzle.x - hand.x) * K, y: (muzzle.y - hand.y) * K };
     this.draw(0, 0, 0, 0, 'combat');
@@ -53,11 +145,12 @@ export class Robot {
   }
 
   clear(): void {
-    this.rack = this.gun = this.hurt = this.lean = this.cheer = this.slump = 0;
+    this.kicks.skill = this.kicks.spin = this.kicks.rack = this.kicks.gun = this.hurt = this.lean = this.cheer = this.slump = 0;
   }
 
-  launch(heavy: boolean): void { this.rack = Math.min(1.6, Math.max(this.rack, heavy ? 1.6 : 0.8)); }
-  shoot(force = 1): void { this.gun = Math.max(this.gun, force); }
+  launch(heavy: boolean): void { this.kicks.rack = Math.min(1.6, Math.max(this.kicks.rack, heavy ? 1.6 : 0.8)); }
+  skill(): void { this.launch(true); this.kicks.skill = 1; }
+  shoot(force = 1): void { this.kicks.gun = Math.max(this.kicks.gun, force); }
   /** `force` 0 to 1. */
   flinch(force: number): void { this.hurt = Math.max(this.hurt, 0.45 + force * 0.55); this.sway = Math.random() < 0.5 ? -1 : 1; }
 
@@ -66,9 +159,9 @@ export class Robot {
     const { puppet, rest, barrel } = this, p = puppet.parts, prop = rest.get('prop'), shoulder = rest.get('armFront');
     if (!prop) return 0;
     const dx = Math.sin(aim), dy = -Math.cos(aim), along = dx * (prop.x - MOUTH.x) + dy * (prop.y - MOUTH.y), follow = FOLLOW * (1 - slump);
-    const kick = this.gun * 7, x = lerp(prop.x, MOUTH.x + dx * along, follow) - dx * kick, y = lerp(prop.y, MOUTH.y + dy * along, follow) - dy * kick + slump * 10;
+    const kick = this.kicks.gun * 7 * this.pose.recoil, x = lerp(prop.x, MOUTH.x + dx * along, follow) - dx * kick, y = lerp(prop.y, MOUTH.y + dy * along, follow) - dy * kick + slump * 10;
     const turn = lerp(aim - Math.atan2(barrel.x, -barrel.y), 0.42, slump) + shiver;
-    for (const name of ['prop', 'glow'] as const) { const part = p.get(name); if (part) { part.x += x - prop.x; part.y += y - prop.y; part.rotation = turn; } }
+    for (const name of GUN) { const part = p.get(name); if (part) { part.x += x - prop.x; part.y += y - prop.y; part.rotation = turn; } }
     const arm = p.get('armFront');
     if (arm && shoulder) arm.rotation = clamp(Math.atan2(y - shoulder.y, x - shoulder.x) - Math.atan2(prop.y - shoulder.y, prop.x - shoulder.x), -1.3, 1.3);
     return turn;
@@ -82,26 +175,42 @@ export class Robot {
     this.lean += (aim - this.lean) * ease;
     this.cheer += ((won ? 1 : 0) - this.cheer) * (1 - Math.exp(-7 * dt));
     this.slump += ((lost ? 1 : 0) - this.slump) * (1 - Math.exp(-3.2 * dt));
-    this.rack *= Math.exp(-10 * dt); this.gun *= Math.exp(-14 * dt); this.hurt *= Math.exp(-7 * dt);
-    const { cheer, slump, hurt } = this, breath = Math.sin(time * 2.1) * 0.9 * (1 - slump * 0.6);
-    const hop = cheer * Math.abs(Math.sin(time * 6.4)) * 15, jolt = hurt * this.sway;
-
+    const { kicks, cheer, slump } = this;
+    kicks.rack *= Math.exp(-10 * dt);
+    kicks.gun *= Math.exp(-14 * dt);
+    kicks.skill *= Math.exp(-3 * dt);
+    kicks.spin += dt * 3 * Math.min(1, Math.max(kicks.gun, kicks.rack, heat));
+    this.hurt *= Math.exp(-7 * dt);
+    const { hurt } = this, jolt = hurt * this.sway;
+    const pose = robotPose(this.art.motion, time, this.lean, kicks, cheer, slump, this.pose);
+    const { breath, hop, bodyX, bodyY } = pose;
     puppet.setPosition(STAND.x + jolt * 5 * S, STAND.y + (slump * 2 - hop) * S);
-    // It lands with weight: a little wider and lower at the bottom of each hop.
-    const squash = cheer * Math.max(0, 1 - hop / 5) * 0.045 + hurt * 0.03;
+    const squash = pose.squash + hurt * 0.03;
     puppet.setScale(S * (1 + squash), S * (1 - squash - slump * 0.035));
     puppet.rotation = jolt * 0.035 + cheer * Math.sin(time * 6.4) * 0.03;
 
-    const drop = { head: slump * 13 + hurt * 5, back: slump * 5, armBack: slump * 7, armFront: slump * 9, prop: 0, glow: 0 };
-    for (const name of UPPER) {
+    for (const name of PART_NAMES) {
       const part = p.get(name), at = rest.get(name);
-      if (part && at) part.setPosition(at.x, at.y + breath + drop[name]);
+      if (!part || !at) continue;
+      if (name === 'legs' || name === 'wings') {
+        const joint = pose[name], wings = name === 'wings';
+        part.setPosition(at.x + joint.x + (wings ? bodyX : 0), at.y + joint.y + (wings ? bodyY : 0));
+        // setDisplaySize already fitted the padded texture. Preserve both scale factors.
+        part.setScale(at.sx * joint.sx, at.sy * joint.sy);
+        part.rotation = joint.turn;
+      } else if (name === 'prop' || name === 'glow') {
+        // Keep the original gun track independent of the hips and breathing rate.
+        part.setPosition(at.x, at.y + Math.sin(time * 2.1) * 0.9 * (1 - slump * 0.6));
+      } else {
+        const lift = name === 'body' ? 0 : breath;
+        part.setPosition(at.x + bodyX, at.y + bodyY + lift + slump * DROP[name] + (name === 'head' ? hurt * 5 : 0));
+      }
     }
     const gunTurn = this.point(aim, slump, cheer * Math.sin(time * 6.4) * 0.08 + heat * Math.sin(time * 47) * 0.006), prop = p.get('prop');
     const head = p.get('head');
     if (head) { head.rotation = lerp(clamp(this.lean * 0.42, -0.24, 0.24), 0.3, slump) + jolt * 0.22 + cheer * Math.sin(time * 12.8) * 0.06; head.x += this.lean * 3; }
     const back = p.get('back');
-    if (back) { back.y += this.rack * 8; back.x -= this.rack * 2; back.rotation = -this.rack * 0.07; }
+    if (back) { const kick = kicks.rack * pose.recoil; back.y += kick * 8; back.x -= kick * 2; back.rotation = -kick * 0.07; }
     const fist = p.get('armBack');
     if (fist) fist.rotation = cheer * (1.95 + Math.sin(time * 12.8) * 0.2) + breath * 0.012 - slump * 0.14 - hurt * 0.2;
 
@@ -115,7 +224,10 @@ export class Robot {
     const red = hurt > 0.55;
     if (red !== this.tinted) {
       this.tinted = red;
-      for (const [name, part] of p) if (name !== 'glow') { if (red) part.setTint(0xff9c8c); else part.clearTint(); }
+      for (const name of PART_NAMES) {
+        const part = p.get(name);
+        if (part && name !== 'glow') { if (red) part.setTint(0xff9c8c); else part.clearTint(); }
+      }
     }
   }
 }

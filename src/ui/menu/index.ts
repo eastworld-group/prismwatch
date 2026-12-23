@@ -3,6 +3,7 @@ import './menu.css';
 import './home.css';
 import './screens.css';
 import './moments.css';
+import './living.css';
 import type { Menu, MenuActions, Meta } from '../../contracts';
 import { button, dialog, h, pic, watchSafeArea } from '../game/dom';
 import { ICONS } from '../game/icons';

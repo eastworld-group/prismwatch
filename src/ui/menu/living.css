@@ -1,0 +1,52 @@
+.pm-living { position: relative; display: block; --breath: calc(3.4s * var(--weight)); }
+.pm-living > svg { display: block; width: auto; height: 100%; overflow: visible; }
+/* The soles sit at 228 of 240. Keep them planted on the home pad. */
+.pm-hero .pm-robot > .pm-living { height: 100%; transform-origin: 50% 95%; transform: scale(var(--grow)); }
+
+.pm-living [data-part] { animation: pm-breathe var(--breath) ease-in-out infinite; }
+.pm-living :is([data-part=body], [data-part=legs], [data-part=wings]) { animation: none; }
+.pm-living [data-part=head] { animation: pm-look 7s ease-in-out infinite; }
+.pm-living [data-part=armBack] { animation-name: pm-fist; }
+.pm-living [data-part=glow] { animation: pm-breathe var(--breath) ease-in-out infinite, pm-glow 2.2s ease-in-out infinite; }
+@keyframes pm-breathe { 50% { transform: translateY(-1.8px); } }
+@keyframes pm-fist { 50% { transform: translateY(-1.8px) rotate(-3deg); } }
+@keyframes pm-look { 22%, 40% { transform: translateY(-1.5px) rotate(-5deg); } 60%, 82% { transform: translateY(-1px) rotate(5deg); } }
+@keyframes pm-glow { 50% { opacity: .45; } }
+
+.pm-living[data-base=walk] :is([data-part=legs], [data-part=body]) { animation: pm-knees var(--breath) ease-in-out infinite; }
+.pm-living[data-base=roll] [data-part=legs] { animation: pm-roll 3s ease-in-out infinite; }
+.pm-living[data-base=sway] [data-part=legs] { animation: pm-skirt 4s ease-in-out infinite; }
+.pm-living[data-base=crawl] [data-part=legs] { animation: pm-step 1.3s ease-in-out infinite; }
+.pm-living[data-base=float] > svg { animation: pm-hover 3.8s ease-in-out infinite; }
+.pm-living[data-base=float] [data-part=legs] { animation: pm-drift 3.8s ease-in-out infinite; }
+@keyframes pm-knees { 50% { transform: translateY(1px) scaleY(.987); } }
+@keyframes pm-roll { 25% { transform: translateX(2px) rotate(1deg); } 75% { transform: translateX(-2px) rotate(-1deg); } }
+@keyframes pm-skirt { 25% { transform: rotate(2.8deg); } 75% { transform: rotate(-2.8deg); } }
+@keyframes pm-step { 25% { transform: translate(1px,-1px) rotate(1.8deg); } 75% { transform: translate(-1px,-1px) rotate(-1.8deg); } }
+@keyframes pm-hover { 50% { transform: translateY(-6px); } }
+@keyframes pm-drift { 25% { transform: translateY(-1px); } 75% { transform: translateY(1px); } }
+
+.pm-living[data-wings=beat] [data-part=wings] { animation: pm-beat .42s ease-in-out infinite; }
+.pm-living[data-wings=flicker] [data-part=wings] { animation: pm-flame .32s linear infinite; }
+.pm-living[data-wings=spin] [data-part=wings] { animation: pm-spin-wings 12s linear infinite; }
+.pm-living[data-wings=fan] [data-part=wings] { animation: pm-fan 4.6s ease-in-out infinite; }
+@keyframes pm-beat { 50% { transform: translateY(-2px) scale(.93,1.05); } }
+@keyframes pm-flame { 22%, 75% { transform: scale(1.02,.95); opacity: .89; } 48% { transform: scale(.98,1.04); } }
+@keyframes pm-spin-wings { to { transform: rotate(1turn); } }
+@keyframes pm-fan { 0%, 100% { transform: scale(.87,.94); } 50% { transform: scale(1.02,1); } }
+
+.pm-living.cheer [data-part=legs] { animation: pm-tuck .62s ease-out 5; }
+.pm-living.cheer [data-part=wings] { animation: pm-spread .62s ease-out 5; }
+@keyframes pm-tuck { 45% { transform: scale(1.04,.92); } 90% { transform: scale(1.06,.94); } }
+@keyframes pm-spread { 20%, 58% { transform: scale(1.09,1.05); } }
+.pm-living.slump > svg, .pm-living.slump [data-part] { animation: none; }
+.pm-living.slump [data-part=head] { transform: translateY(9px) rotate(14deg); }
+.pm-living.slump [data-part=glow] { opacity: .15; }
+.pm-living.slump [data-part=prop] { transform: rotate(9deg); }
+.pm-living.slump [data-part=legs] { transform: translateY(4px) scaleY(.94); }
+.pm-living.slump [data-part=body] { transform: translateY(4px); }
+.pm-living.slump [data-part=wings] { transform: translateY(9px) scale(.55,.73); opacity: .75; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-living, .pm-living > svg, .pm-living [data-part], .pm-robot.hop { animation: none !important; }
+}

@@ -285,7 +285,7 @@ export class BattleScene extends Phaser.Scene {
         effects.airburst(e.x, crest(e.x), 9, 0.2);
         break;
       case 'skill':
-        this.skills.start(e.skill); robot.launch(true); this.jolt(0.55);
+        this.skills.start(e.skill); robot.skill(); this.jolt(0.55);
         break;
       case 'core': this.cores.drop(e.x, e.y); break;
       case 'boss-start': { const small = state.boss?.mini ?? false; bosses.start(e.boss, e.id, small); if (!small) this.banner.clear(); break; }
