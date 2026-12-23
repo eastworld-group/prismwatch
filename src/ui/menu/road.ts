@@ -1,30 +1,41 @@
-import type { PathId, RoadStep, RobotId } from '../../contracts';
+import type { PathId, RoadStep, Save } from '../../contracts';
+import { PATH_AT } from '../../data';
 import { h, pic } from '../game/dom';
 import { ICONS, skillIcon } from '../game/icons';
-import { portrait, shadowOf } from './art';
+import { portrait } from './art';
 import { SIDE_SLOT } from './gearIcons';
-import { pathDef, robotDef, ROBOT_GAIN, roadLevels, stepWeapon } from './logic';
+import { branchOf, pathDef, roadLevels, robotAt, robotDef, stepWeapon, weaponDef } from './logic';
 import { weaponPic } from './parts';
 
-/** Every step of a road, from the first to the last, so the player always sees what is coming. */
-export function roadList(path: PathId | null, level: number, robot: RobotId): HTMLElement {
-  const { skill } = robotDef(robot);
+export interface StepView { readonly title: string; readonly text: string; art(): HTMLElement }
 
-  function step(s: RoadStep): HTMLElement {
-    const weapon = stepWeapon(path, s), up = skill?.upgrades.find((u) => u.level === s.level), has = s.level <= level;
-    let art = pic(SIDE_SLOT), { title, text } = s;
-    if (weapon) art = weaponPic(weapon);
-    else if (s.kind === 'skill' && skill) { art = pic(skillIcon(skill.id)); title = `Skill: ${skill.name}`; ({ text } = skill); }
-    else if (s.kind === 'look') { art = has ? portrait(robot, s.level) : shadowOf(robot, s.level); if (skill && up) text = `New look. ${skill.name}: ${up.text}`; }
-    else if (s.kind === 'robot' && path) { const second = pathDef(path).robots[1]; art = has ? portrait(second, s.level) : shadowOf(second, s.level); title = `Second robot: ${s.title}`; }
-    else if (s.kind === 'path') art = pic(ICONS.ascension);
-    return h('div', 'pm-road-step', h('span', 'pm-road-art', art), h('div', '', h('strong', '', title), h('span', '', text)));
+/** One thing to buy, in words and a picture. The robot chosen at the first fork changes some of them. */
+export function stepView(path: PathId | null, s: RoadStep, branch: 0 | 1): StepView {
+  const robot = robotAt(path, s.level, branch), { skill } = robotDef(robot), up = skill?.upgrades.find((u) => u.level === s.level);
+  const weapon = stepWeapon(path, s, branch), third = path && pathDef(path).weapons[2][branch], fork = path && pathDef(path).forks.find((f) => f.level === s.level);
+  const view = (art: () => HTMLElement, title = s.title, text = s.text): StepView => ({ title, text, art });
+  if (weapon) return path && s.level === PATH_AT.weapons[2] ? view(() => weaponPic(weapon), weaponDef(weapon).name, 'Your third weapon. It finds its own targets') : view(() => weaponPic(weapon));
+  switch (s.kind) {
+    case 'skill': return skill ? view(() => pic(skillIcon(skill.id)), `Skill: ${skill.name}`, skill.text) : view(() => pic(ICONS.energy));
+    case 'look': return view(() => portrait(robot, s.level), s.title, skill && up ? `New look. ${skill.name}: ${up.text}` : s.text);
+    case 'evolve': return view(() => (path ? portrait(robot, s.level) : pic(ICONS.ascension)));
+    case 'side': return view(() => pic(SIDE_SLOT));
+    case 'fork': return view(() => (s.level === PATH_AT.forks[0] ? portrait(robot, s.level) : s.level === PATH_AT.forks[1] && path ? weaponPic(pathDef(path).weapons[0]) : pic(ICONS.goals)), s.title, fork ? `${fork.options[0].name} or ${fork.options[1].name}. ${s.text}` : s.text);
+    case 'power':
+      if (s.level === PATH_AT.skillTwice && skill) return view(() => pic(skillIcon(skill.id)), s.title, `${skill.name} can store two uses`);
+      return view(() => (s.level === PATH_AT.headStart && third ? weaponPic(third) : pic(ICONS.energy)));
+    default: return view(() => pic(ICONS.energy));
   }
+}
 
-  return h('section', 'pm-road-box', h('p', 'pm-dim', `Every level: ${ROBOT_GAIN}`),
-    h('ol', 'pm-road', ...roadLevels(path, level).map((r) => {
-      const el = h('li', r.state, h('span', 'pm-road-node', r.state === 'done' ? pic(ICONS.check) : String(r.level)), h('div', 'pm-road-steps', ...(r.steps.length ? r.steps.map(step) : [h('span', 'pm-road-plain', ROBOT_GAIN)])));
-      el.setAttribute('aria-label', `Level ${r.level}${r.state === 'done' ? ', reached' : r.state === 'next' ? ', next' : ''}`);
-      return el;
+/** Everything on a road, from the first purchase to the last, so the player always sees what is coming. */
+export function roadList(save: Save, path: PathId | null, level: number): HTMLElement {
+  const branch = path ? branchOf(save, path) : 0;
+  return h('ol', 'pm-road', ...roadLevels(path, level).map((r) => {
+    const el = h('li', r.state, h('span', 'pm-road-node', r.state === 'done' ? pic(ICONS.check) : null), h('div', 'pm-road-steps', ...r.steps.map((s) => {
+      const v = stepView(path, s, branch);
+      return h('div', 'pm-road-step', h('span', 'pm-road-art', v.art()), h('div', '', h('strong', '', v.title), h('span', '', v.text)));
     })));
+    return el;
+  }));
 }

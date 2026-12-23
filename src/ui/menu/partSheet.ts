@@ -4,7 +4,7 @@ import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { PART_ICONS } from './gearIcons';
 import { families } from './guide';
-import { alike, mergedKey, partDef, piecesOf, pieceView, tierOf } from './logic';
+import { alike, mark, mergedKey, partDef, piecesOf, pieceView, tierOf } from './logic';
 import { buyButton, gearArt, gearTile, keyed, levelTrack, powerGain, type Ctx, type Sheet } from './parts';
 
 /** From this tier on a merge is worth the whole screen. */
@@ -46,17 +46,17 @@ export function partSheet(ctx: Ctx, slot: PartSlot, start: GearKey | null = null
     id: `part-${slot}`, title: def.name,
     head() {
       const { gear, level, max } = meta.info.parts[slot];
-      return { art: gear ? gearArt(gear) : h('span', 'pm-gear', pic(PART_ICONS[slot])), line: h('p', '', `Level ${level} of ${max}. `, h('span', 'pm-dim', def.text)) };
+      return { art: gear ? gearArt(gear) : h('span', 'pm-gear', pic(PART_ICONS[slot])), line: h('p', '', `${mark(level)} of ${max}. `, h('span', 'pm-dim', def.text)) };
     },
     draw() {
       const { save, info } = meta, part = info.parts[slot], pieces = piecesOf(save, slot);
       if (!pieces.some((p) => p.key === chosen)) chosen = part.gear ?? pieces[0]?.key ?? null;
-      const upgrade = part.cost === null ? h('p', 'pm-state', 'Top level') : buyButton(ctx, 'Upgrade', `Upgrade ${def.name} to level ${part.level + 1}`, part.cost,
+      const upgrade = part.cost === null ? h('p', 'pm-state', 'Fully upgraded') : buyButton(ctx, 'Upgrade', `Upgrade ${def.name} to ${mark(part.level + 1)}`, part.cost,
         () => { ctx.burst(`slot-${slot}`, 'change'); ctx.act({ kind: 'level-part', slot }, 'level-up'); }, 'upgrade');
       return [
         h('div', 'pm-up',
           keyed(h('div', 'pm-change', h('span', 'pm-dim', def.stat), h('strong', '', part.now), ...(part.cost === null ? [] : [pic(ICONS.right), h('strong', 'after', part.after)])), 'change'), upgrade),
-        part.cost === null ? null : h('p', 'pm-top', h('span', '', `Level ${part.max}`), h('strong', '', `${def.stat} ${part.top}`), levelTrack(part.level, part.max, [part.max])),
+        part.cost === null ? null : h('p', 'pm-top', h('span', '', mark(part.max)), h('strong', '', `${def.stat} ${part.top}`), levelTrack(part.level, part.max, [part.max])),
         pieces.length
           ? h('section', 'pm-group',
             h('div', 'pm-tiles row', ...pieces.map((p) => gearTile(p.key, { count: p.count, worn: p.key === part.gear, on: p.key === chosen, merges: info.canMerge(p.key), press: () => { chosen = p.key; ctx.sound('tap'); ctx.refresh(); } }))),

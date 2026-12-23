@@ -1,15 +1,16 @@
 import type { PartSlot } from '../../contracts';
 import { outfitKey } from '../../art/registry';
-import { PARTS } from '../../data';
+import { PARTS, RUSTY_MAX } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { living } from './art';
 import { gearIcon, PART_ICONS } from './gearIcons';
-import { levelRobot } from './growth';
-import { familyOf, mustChoose, robotDef, ROBOT_GAIN, stageLook, tierOf, unexplained } from './logic';
+import { buyNext } from './growth';
+import { familyOf, mark, mustChoose, robotDef, stageLook, tierOf, unexplained } from './logic';
 import { FLOAT_MS, amount, buyButton, counter, introLine, keyed, levelTrack, pips, price, replay, type Ctx, type Screen } from './parts';
 import { partSheet } from './partSheet';
 import { sky, type Stages } from './stage';
+import { wallStrip } from './wall';
 
 const svg = (box: string, inner: string, fit = '') => `<svg viewBox="${box}" ${fit} focusable="false">${inner}</svg>`;
 /** The workshop, its door open to the stage that comes next. */
@@ -29,7 +30,7 @@ export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | nu
   let intro: ReturnType<typeof unexplained> = null, wears = '', seen = '';
 
   // The robot stays on the page between draws, so it never stops breathing.
-  const robot = keyed(button('pm-robot', () => { ctx.sound('tap'); ctx.guide('robots'); }), 'robot'), left = h('div', 'pm-side-slots'), right = h('div', 'pm-side-slots right'), number = h('strong'), floats = h('span', 'pm-floats');
+  const robot = keyed(button('pm-robot', () => { ctx.sound('tap'); ctx.go('paths'); }), 'robot'), left = h('div', 'pm-side-slots'), right = h('div', 'pm-side-slots right'), number = h('strong'), floats = h('span', 'pm-floats');
   const power = counter(number, meta.info.power), plaque = h('div', 'pm-power', h('span', '', pic(ICONS.energy), 'Power'), number, floats);
   plaque.setAttribute('role', 'img');
   const wall = pic(WALL, 'pm-wall'), door = h('div', 'pm-door'), hero = h('div', 'pm-hero', door, wall, h('span', 'pm-lamp'), pic(PAD, 'pm-pad'), robot, plaque, left, right);
@@ -38,19 +39,19 @@ export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | nu
     const { info } = meta, part = info.parts[id], ready = info.affordable.parts.includes(id), sheet = partSheet(ctx, id);
     const art = h('span', 'pm-slot-art', pic(part.gear ? gearIcon(familyOf(part.gear).id) : PART_ICONS[id]), part.gear ? pips(tierOf(part.gear)) : null);
     const el = keyed(button(`pm-slot ${ready ? 'ready' : ''} ${part.gear ? 'worn' : ''} ${openPart() === sheet.id ? 'on' : ''}`, () => { ctx.sound('tap'); ctx.sheet(sheet); },
-      h('span', 'pm-slot-name', name), art, h('span', 'pm-slot-foot', h('strong', '', `Lv ${part.level}`), part.cost === null ? h('span', '', 'Top') : price(part.cost)),
+      h('span', 'pm-slot-name', name), art, h('span', 'pm-slot-foot', h('strong', '', mark(part.level)), part.cost === null ? h('span', '', 'Top') : price(part.cost)),
       part.better ? h('span', 'pm-better', pic(ICONS.ascension)) : null), `slot-${id}`);
     if (part.gear) el.dataset['tier'] = String(tierOf(part.gear));
-    el.setAttribute('aria-label', `${name}, level ${part.level}${part.cost === null ? '' : `, next level ${part.cost} coins`}${ready ? ', can be bought' : ''}${part.better ? ', better gear waits' : ''}`);
+    el.setAttribute('aria-label', `${name}, ${mark(part.level)}${part.cost === null ? '' : `, next one ${part.cost} coins`}${ready ? ', can be bought' : ''}${part.better ? ', better gear waits' : ''}`);
     return el;
   }
 
   function levelButton(): HTMLElement {
-    const { save, info } = meta, { level, max, cost, next } = info.robot, name = robotDef(save.robot).name;
+    const { info } = meta, { level, max, cost, next, path } = info.robot, name = robotDef(info.robot.id).name, before = path ? RUSTY_MAX : 0;
     if (mustChoose(meta)) return keyed(button('pw-plate pw-main pm-choose', () => { ctx.sound('tap'); ctx.choosePath(); }, h('strong', '', 'Choose a path'), h('span', '', `${name} is ready to become something`)), 'level');
-    const words = h('span', 'pm-level-words', h('strong', '', cost === null ? `${name}, level ${level}` : `Raise ${name} to level ${level + 1}`),
-      h('span', '', next ? `At level ${next.level}: ${next.title.toLowerCase()}` : cost === null ? 'The end of its road' : ROBOT_GAIN), levelTrack(level, max, info.robot.road.map((s) => s.level)));
-    if (cost !== null) { const el = buyButton(ctx, words, `Raise ${name} to level ${level + 1}`, cost, () => levelRobot(ctx), 'level'); el.classList.add('pm-level-up'); return el; }
+    const words = h('span', 'pm-level-words', h('strong', '', next ? next.title : `${name}, complete`),
+      h('span', '', next ? next.text : 'The final machine. Another path is waiting'), levelTrack(level - before, max - before, info.robot.road.filter((s) => s.kind === 'look' || s.kind === 'fork').map((s) => s.level - before)));
+    if (cost !== null) { const el = buyButton(ctx, words, `Buy ${next!.title}`, cost, () => buyNext(ctx), 'level'); el.classList.add('pm-level-up'); return el; }
     return keyed(h('div', 'pm-level-up full', words), 'level');
   }
 
@@ -69,14 +70,14 @@ export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | nu
       if (key !== wears) { wears = key; robot.replaceChildren(living(info.outfit)); }
       const look = stageLook(stages.stage);
       if (look !== seen) { seen = look; door.replaceChildren(sky(look, 0.9)); }
-      robot.setAttribute('aria-label', `${robotDef(meta.save.robot).name}. See what it can become`);
+      robot.setAttribute('aria-label', `${robotDef(meta.info.robot.id).name}. See everything it can become`);
       power.to(info.power);
       plaque.setAttribute('aria-label', `Power ${amount(info.power)}`);
       PARTS.forEach((p, i) => {
         const side = i % 2 ? right : left, at = Math.floor(i / 2), old = side.children[at], el = slot(p.slot, p.name);
         if (old) old.replaceWith(el); else side.append(el);
       });
-      const under = [introLine(intro), levelButton(), stages.card()].filter((n) => n !== null);
+      const under = [introLine(intro), wallStrip(ctx), levelButton(), stages.card()].filter((n) => n !== null);
       // The sheet covers these.
       for (const n of under) n.inert = openPart() !== null;
       return { body: [hero, ...under], foot: h('div', '', keyed(button('pw-plate pw-main pm-play', () => ctx.play(), 'Play'), 'play')) };

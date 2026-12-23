@@ -4,9 +4,10 @@ import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { living } from './art';
 import { COIN, CRATE_ART, PART_ICONS } from './gearIcons';
-import { levelRobot } from './growth';
+import { buyNext } from './growth';
 import { bestBuy, mustChoose, pieceView, robotDef, runTitle, stageLook, stageName, WAVES } from './logic';
 import { amount, buyButton, calm, counter, cratePic, gearArt, goalBar, keyed, replay, weaponPic, type Ctx } from './parts';
+import { turretPic } from './wall';
 import { sky, waveLine } from './stage';
 
 const PART_MS = 230, ROW_MS = 180;
@@ -38,16 +39,16 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
     const { save } = meta, buy = bestBuy(meta);
     purse.replaceChildren(pic(COIN), h('strong', '', amount(save.coins)), h('span', 'pm-dim', 'in your pocket'));
     if (mustChoose(meta)) {
-      advice.replaceChildren(h('h2', 'pm-group-title', `${robotDef('rusty').name} is ready`), keyed(button('pw-plate pw-main pm-choose', leave(() => { onHome(); ctx.choosePath(); }), h('strong', '', 'Choose a path'), h('span', '', 'Missile, laser or storm')), 'best'));
+      advice.replaceChildren(h('h2', 'pm-group-title', `${robotDef('rusty').name} is ready`), keyed(button('pw-plate pw-main pm-choose', leave(() => { onHome(); ctx.choosePath(); }), h('strong', '', 'Choose a path'), h('span', '', 'Missile, laser or blade')), 'best'));
       return;
     }
     if (!buy) { advice.replaceChildren(h('p', 'pm-dim', save.coins < 10 ? 'All spent. Your next run is stronger for it.' : 'Saving up for the next upgrade')); return; }
     const { action } = buy;
-    const icon = action.kind === 'level-part' ? pic(PART_ICONS[action.slot]) : action.kind === 'level-weapon' ? weaponPic(action.weapon) : pic(ICONS.robots);
+    const icon = action.kind === 'level-part' ? pic(PART_ICONS[action.slot]) : action.kind === 'level-weapon' ? weaponPic(action.weapon) : action.kind === 'level-turret' || action.kind === 'buy-turret' ? turretPic(action.turret) : pic(ICONS.robots);
     const press = () => {
       if (robot) replay(robot, 'hop');
       ctx.burst('best');
-      if (action.kind === 'level-robot') levelRobot(ctx); else ctx.act(action, 'level-up');
+      if (action.kind === 'level-robot') buyNext(ctx); else ctx.act(action, 'level-up');
       // The next best thing now lies under the same thumb.
       ctx.guard();
     };

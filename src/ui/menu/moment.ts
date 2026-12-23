@@ -1,7 +1,7 @@
 import type { GearTier } from '../../contracts';
-import { button, dialog, h, pic, type PressButton } from '../game/dom';
+import { button, dialog, h, type PressButton } from '../game/dom';
 
-export interface MomentChoice { readonly letter: string; readonly name: string; readonly text: string; readonly icon: string; readonly pick: () => void }
+export interface MomentChoice { readonly letter: string; readonly name: string; readonly text: string; readonly art: HTMLElement; readonly pick: () => void }
 
 /** A big step forward gets the whole screen: a new robot, a new look, a new weapon, a rare piece. */
 export interface Moment {
@@ -45,7 +45,7 @@ export function createMoment(sound: () => void, closed: () => void): MomentView 
     if (!now) closed();
   };
   const choice = (c: MomentChoice): PressButton => button('pw-plate pm-choice', () => { sound(); close(c.pick); },
-    h('span', 'pm-letter', c.letter), pic(c.icon), h('span', 'pm-choice-text', h('strong', '', c.name), h('span', '', c.text)));
+    h('span', 'pm-letter', c.letter), h('span', 'pm-choice-art', c.art), h('span', 'pm-choice-text', h('strong', '', c.name), h('span', '', c.text)));
   return {
     el,
     show(m) {

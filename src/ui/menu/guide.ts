@@ -1,22 +1,23 @@
-import type { PathId, RobotId, WeaponId } from '../../contracts';
-import { CARDS, CRATES, DRAFT, GEAR, PART_MAX, PARTS, PATH_AT, PATHS, PERK_TIERS, RUSTY_MAX, STAGES, TIER_NAMES, TRAITS, WEAPON_MAX, WEAPONS } from '../../data';
+import type { RobotId, WeaponId } from '../../contracts';
+import { CARDS, CRATES, DRAFT, GEAR, PART_MAX, PARTS, PATH_AT, PATHS, PERK_TIERS, RUSTY_MAX, STAGES, TIER_NAMES, TRAITS, TURRET_MAX, WEAPON_MAX, WEAPONS } from '../../data';
 import { lookTier } from '../../art/registry';
 import { button, h, pic } from '../game/dom';
 import { ICONS, shapeSvg, skillIcon } from '../game/icons';
 import { portrait } from './art';
 import { gearIcon, PART_ICONS } from './gearIcons';
-import { robotDef, ROBOT_GAIN, roadLevels, stageBoss, stageName, WAVES, weaponAt } from './logic';
+import { mark, pathDef, robotDef, roadLevels, stageBoss, stageName, turretDef, WAVES, weaponAt } from './logic';
 import { group, keyed, weaponName, weaponPic, type Ctx, type Screen } from './parts';
+import { turretPic } from './wall';
 
-export type Chapter = 'run' | 'robots' | 'parts' | 'weapons' | 'cards';
-const CHAPTERS: readonly (readonly [Chapter, string])[] = [['run', 'A run'], ['robots', 'Robots'], ['parts', 'Parts'], ['weapons', 'Weapons'], ['cards', 'Cards']];
+export type Chapter = 'run' | 'robots' | 'parts' | 'weapons' | 'guns' | 'cards';
+const CHAPTERS: readonly (readonly [Chapter, string])[] = [['run', 'A run'], ['robots', 'Robots'], ['parts', 'Parts'], ['weapons', 'Weapons'], ['guns', 'Wall'], ['cards', 'Cards']];
 
 export interface Guide extends Screen { open(chapter: Chapter): void }
 
-/** Every level at which a robot changes its looks. */
+/** Every purchase that changes how a robot looks. */
 export function looks(robot: RobotId): number[] {
-  const { path } = robotDef(robot), out: number[] = [], seen = new Set<number>();
-  for (const { level } of roadLevels(path, 0)) { const tier = lookTier(robot, level); if (!seen.has(tier)) { seen.add(tier); out.push(level); } }
+  const { path } = robotDef(robot), out: number[] = [], seen = new Set<number>(), second = path !== null && pathDef(path).robots[1] === robot;
+  for (const { level } of roadLevels(path, 0)) { const tier = lookTier(robot, level); if (level < (second ? PATH_AT.forks[0] : 0) || seen.has(tier)) continue; seen.add(tier); out.push(level); }
   return out;
 }
 
@@ -43,37 +44,46 @@ export function createGuide(ctx: Ctx): Guide {
     ];
   }
 
-  function line(robot: RobotId, level: number, owned: boolean): HTMLElement {
-    const def = robotDef(robot), { path } = def, all = looks(robot), now = owned ? all.filter((l) => l <= level).at(-1) : undefined, end = all.at(-1)!;
+  function line(robot: RobotId): HTMLElement {
+    const { save, info } = meta, def = robotDef(robot), { path } = def, all = looks(robot), level = path ? save.paths[path] ?? 0 : save.rusty, on = info.robot.id === robot;
+    const now = on ? all.filter((l) => l <= level).at(-1) : undefined, end = all.at(-1)!;
     const box = h('section', 'pm-line', h('h3', '', def.name, h('span', 'pm-dim', def.personality)),
-      h('div', 'pm-line-looks', ...all.map((l) => {
-        const has = owned && l <= level;
-        return h('div', `pm-line-look ${has ? 'has' : ''} ${l === now ? 'now' : ''}`, portrait(robot, l), h('span', '', l === now ? 'You are here' : l === end ? `Final, level ${l}` : `Level ${l}`));
-      })),
-      path === null ? null : h('p', '', def.passive.text));
-    if (def.skill) box.append(h('p', 'pm-line-skill', pic(skillIcon(def.skill.id)), h('span', '', h('strong', '', def.skill.name), ` ${def.skill.text}. At level ${def.skill.upgrades.at(-1)!.level}: ${def.skill.upgrades.at(-1)!.text.toLowerCase()}`)));
+      h('div', 'pm-line-looks', ...all.map((l) => h('div', `pm-line-look ${on && l <= level ? 'has' : ''} ${l === now ? 'now' : ''}`, portrait(robot, l), h('span', '', l === now ? 'You are here' : path && l === end ? 'Final machine' : '')))),
+      path === null ? null : h('p', '', `${def.passive.text}.`));
+    if (def.skill) box.append(h('p', 'pm-line-skill', pic(skillIcon(def.skill.id)), h('span', '', h('strong', '', def.skill.name), ` ${def.skill.text}. In the end: ${def.skill.upgrades.at(-1)!.text.toLowerCase()}`)));
     return box;
   }
 
   function robots(): HTMLElement[] {
-    const { save, info } = meta, owned = (id: RobotId) => info.robots.find((r) => r.id === id)!.owned, level = (path: PathId | null) => (path ? save.paths[path] ?? 0 : save.rusty);
     return [
-      h('p', 'pm-lead', `You start with a pile of scrap. At level ${RUSTY_MAX} it takes one of three paths, and each path has its own robots. ${ROBOT_GAIN} every level.`),
-      line('rusty', save.rusty, true),
+      h('p', 'pm-lead', `Everybody starts with the same pile of scrap. Coins buy every step: first ${RUSTY_MAX - 1} repairs, then one of three paths, and halfway down a path one of two robots.`),
+      line('rusty'),
       ...PATHS.map((p) => {
-        const el = group(`${p.name} path`, h('p', 'pm-dim', p.text), ...p.robots.map((r) => line(r, level(p.id), owned(r))));
+        const el = group(`${p.name} path`, h('p', 'pm-dim', p.text), ...p.robots.map(line));
         el.dataset['colour'] = p.colour;
         return el;
       }),
-      h('p', 'pm-dim', 'You can open every path in the end, and swap robots whenever you like.'),
+      h('p', 'pm-dim', 'You can own every path in the end, and switch whenever you like.'),
+    ];
+  }
+
+  function guns(): HTMLElement[] {
+    const { info } = meta;
+    return [
+      h('p', 'pm-lead', `Guns for the city wall. They fire on their own while you aim. There is room for ${info.pads.length}, and stages open the places.`),
+      ...info.turrets.map((t) => {
+        const def = turretDef(t.id);
+        return h('section', 'pm-arm', h('div', 'pm-arm-head', turretPic(t.id, TURRET_MAX), h('div', '', h('strong', 'pm-name', def.name), h('span', 'pm-dim', def.text), h('span', 'pm-arm-end', `${t.level ? `Yours is ${mark(t.level)}: ${t.now}. ` : ''}${mark(TURRET_MAX)}: ${t.top} strength`))),
+          h('ol', 'pm-ranks pm-turret-steps', ...def.steps.map((s) => h('li', (t.level ?? 0) >= s.level ? 'done' : '', h('strong', '', mark(s.level)), ` ${s.text}`))));
+      }),
     ];
   }
 
   function parts(): HTMLElement[] {
     const { info } = meta;
     return [
-      h('p', 'pm-lead', `Six parts, ${PART_MAX} levels each. Each part also wears one piece of gear from crates.`),
-      h('div', 'pm-ends', ...PARTS.map((p) => h('div', 'pm-end', pic(PART_ICONS[p.slot]), h('span', 'pm-end-words', h('strong', '', p.name), h('span', 'pm-dim', p.text)), h('span', 'pm-end-now', info.parts[p.slot].now), h('span', 'pm-end-top', h('em', '', `Level ${PART_MAX}`), h('strong', '', info.parts[p.slot].top))))),
+      h('p', 'pm-lead', `Six parts, each with ${PART_MAX - 1} upgrades. Each part also wears one piece of gear from crates.`),
+      h('div', 'pm-ends', ...PARTS.map((p) => h('div', 'pm-end', pic(PART_ICONS[p.slot]), h('span', 'pm-end-words', h('strong', '', p.name), h('span', 'pm-dim', p.text)), h('span', 'pm-end-now', info.parts[p.slot].now), h('span', 'pm-end-top', h('em', '', mark(PART_MAX)), h('strong', '', info.parts[p.slot].top))))),
       group('Gear', h('p', 'pm-dim', `Three pieces alike merge into one of the next tier. Gear changes how a run plays from ${TIER_NAMES[PERK_TIERS[0] - 1]} on. The best odds are in the ${CRATES.prime.name.toLowerCase()}.`),
         ...PARTS.map((p) => families(p.slot))),
     ];
@@ -82,10 +92,11 @@ export function createGuide(ctx: Ctx): Guide {
   function weapons(): HTMLElement[] {
     const { save } = meta;
     return [
-      h('p', 'pm-lead', `Each weapon goes to level ${WEAPON_MAX}, and lets you choose a trait at levels ${TRAITS['seeker-missiles'].map((t) => t.level).join(', ')}.`),
-      ...[...PATHS.flatMap((p) => p.weapons.map((id, i) => [id, `${p.name} path, level ${PATH_AT.weapons[i]}`] as const))].map(([id, where]) => {
+      h('p', 'pm-lead', `Each weapon goes to ${mark(WEAPON_MAX)}, and lets you choose a trait at ${TRAITS['seeker-missiles'].map((t) => mark(t.level)).join(', ')}.`),
+      ...[...new Set(PATHS.flatMap((p) => p.weapons.flat()))].map((id) => {
+        const where = `On the ${PATHS.filter((p) => p.weapons.flat().includes(id)).map((p) => p.name.toLowerCase()).join(' and ')} path`;
         const at = save.weapons[id]?.level ?? null;
-        return h('section', 'pm-arm', h('div', 'pm-arm-head', weaponPic(id), h('div', '', weaponName(id), h('span', 'pm-dim', WEAPONS.find((w) => w.id === id)!.job), h('span', 'pm-arm-end', `${at === null ? where : `Yours is level ${at}: ${weaponAt(at)}`}. Level ${WEAPON_MAX}: ${weaponAt(WEAPON_MAX)}`))), traitList(id));
+        return h('section', 'pm-arm', h('div', 'pm-arm-head', weaponPic(id), h('div', '', weaponName(id), h('span', 'pm-dim', WEAPONS.find((w) => w.id === id)!.job), h('span', 'pm-arm-end', `${at === null ? where : `Yours is ${mark(at)}: ${weaponAt(at)}`}. ${mark(WEAPON_MAX)}: ${weaponAt(WEAPON_MAX)}`))), traitList(id));
       }),
     ];
   }
@@ -112,7 +123,7 @@ export function createGuide(ctx: Ctx): Guide {
         el.setAttribute('aria-pressed', String(id === chapter));
         return el;
       }));
-      return { body: [tabs, ...{ run, robots, parts, weapons, cards }[chapter]()] };
+      return { body: [tabs, ...{ run, robots, parts, weapons, guns, cards }[chapter]()] };
     },
   };
 }

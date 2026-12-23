@@ -191,7 +191,7 @@ describe('tips', () => {
     expect(tips.update(draft, 0)).toBeTruthy();
     tips.update({ ...state(), cards: ['power'] }, 1);
     expect(tips.update(draft, 2)).toBe('');
-    const boss = { id: 1, boss: 'rivetmaw' as const, second: false, stunned: 0, attack: {
+    const boss = { id: 1, boss: 'rivetmaw' as const, second: false, mini: false, stunned: 0, attack: {
       id: 'charge', tick: 1, warnTicks: 60, marks: [{ x: 0, y: 0, radius: 8, lit: 0, need: 5 }],
     } };
     expect(tips.update({ ...state(), boss }, 3)).toBe('Point at the marks');
@@ -202,8 +202,9 @@ describe('tips', () => {
 
 describe('robot skill', () => {
   it('fills the ring while it charges and counts whole seconds', () => {
-    const skill = { active: 0, cooldown: 0, cooldownMax: 1200 } as Parameters<typeof skillView>[0];
-    expect(skillView(skill)).toEqual({ mode: 'ready', share: 1, seconds: 0 });
+    const skill = { active: 0, cooldown: 0, cooldownMax: 1200, uses: 0, usesMax: 1 } as Parameters<typeof skillView>[0];
+    expect(skillView({ ...skill, uses: 1 })).toEqual({ mode: 'ready', share: 1, seconds: 0 });
+    expect(skillView({ ...skill, uses: 1, usesMax: 2, cooldown: 600 })).toEqual({ mode: 'ready', share: 0.5, seconds: 0 });
     expect(skillView({ ...skill, cooldown: 1200 })).toMatchObject({ mode: 'charging', share: 0 });
     expect(skillView({ ...skill, cooldown: 1 })).toMatchObject({ mode: 'charging', seconds: 1 });
     expect(skillView({ ...skill, cooldown: 900, active: 60 }).mode).toBe('active');

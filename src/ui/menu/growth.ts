@@ -1,44 +1,65 @@
 import type { Outfit, PathId, RoadStep } from '../../contracts';
+import { PATH_AT } from '../../data';
 import { pic } from '../game/dom';
-import { skillIcon } from '../game/icons';
+import { effectIcon } from '../game/icons';
 import { living, portrait } from './art';
-import { SIDE_SLOT } from './gearIcons';
-import { mustChoose, pathDef, robotDef, stepWeapon } from './logic';
-import { calm, weaponPic, type Ctx } from './parts';
+import { branchOf, mustChoose, pathDef, robotDef } from './logic';
+import { calm, type Ctx } from './parts';
 import type { Moment } from './moment';
+import { stepView } from './road';
 
 /** Long enough to see the robot hop before the screen changes. */
 const HOP_MS = 750;
+export const LETTERS = ['A', 'B'] as const;
 
-function stepMoment({ meta }: Ctx, step: RoadStep, before: Outfit, then: () => void): Moment {
-  const { outfit } = meta.info, robot = robotDef(outfit.robot), { path, skill } = robot;
-  const base = { eyebrow: `${robot.name}, level ${step.level}`, title: step.title, text: step.text, button: 'Continue', then };
-  const weapon = stepWeapon(path, step), up = skill?.upgrades.find((u) => u.level === step.level);
-  if (weapon) return { ...base, size: 'thing', art: weaponPic(weapon) };
-  if (step.kind === 'robot' && path) return { ...base, size: 'robot', eyebrow: 'A new robot', art: living({ ...outfit, robot: pathDef(path).robots[1] }) };
-  if (step.kind === 'skill' && skill) return { ...base, size: 'thing', title: skill.name, text: `${skill.text}. Your robot's own skill, one big button in battle.`, art: pic(skillIcon(skill.id)) };
-  if (step.kind === 'side') return { ...base, size: 'thing', art: pic(SIDE_SLOT) };
-  return { ...base, size: 'robot', text: skill && up ? `${skill.name}: ${up.text}` : step.text, before: portrait(before.robot, before.level), art: living(outfit) };
+/** Two ways to go. Nothing is lost by either, since a fork can be switched for free. */
+function forkMoment(ctx: Ctx, path: PathId, index: 0 | 1 | 2, then: () => void): Moment {
+  const { meta } = ctx, fork = pathDef(path).forks[index], { level } = meta.info.robot;
+  return {
+    size: 'thing', eyebrow: `${robotDef(meta.info.robot.id).name} can change`, title: fork.title, text: 'You can switch later for free.', art: living(meta.info.outfit), button: '', then,
+    choices: fork.options.map((o, i) => ({
+      letter: LETTERS[i]!, name: o.name, text: o.text, art: index === 0 ? portrait(pathDef(path).robots[i as 0 | 1], level) : pic(effectIcon(o.effect)),
+      pick: () => switchFork(ctx, path, index, i as 0 | 1),
+    })),
+  };
 }
 
-/** Raises the robot in use, then shows whatever its road holds at that level. */
-export function levelRobot(ctx: Ctx, ...bursts: string[]): void {
+/** Changes a fork. Becoming the other robot is worth the whole screen. */
+export function switchFork(ctx: Ctx, path: PathId, index: 0 | 1 | 2, option: 0 | 1): void {
+  const { meta } = ctx, from = meta.info.outfit;
+  if (branchOf(meta.save, path) === option && index === 0) return;
+  if (!ctx.act({ kind: 'fork', path, index, option }, index === 0 ? 'evolve' : 'tap') || index !== 0 || meta.save.path !== path) return;
+  const { outfit } = meta.info, robot = robotDef(outfit.robot);
+  ctx.moment({ size: 'robot', eyebrow: `${pathDef(path).name} path`, title: robot.name, text: `${robot.personality}. ${robot.passive.text}.`, art: living(outfit), evolves: living(from), button: `Hello, ${robot.name}` });
+}
+
+function stepMoment(ctx: Ctx, step: RoadStep, before: Outfit, then: () => void): Moment {
+  const { meta } = ctx, { outfit } = meta.info, robot = robotDef(outfit.robot), { path } = meta.save, fork = PATH_AT.forks.findIndex((l) => l === step.level);
+  if (path && step.kind === 'fork' && fork >= 0) return forkMoment(ctx, path, fork as 0 | 1 | 2, then);
+  const view = stepView(path, step, path ? branchOf(meta.save, path) : 0), final = path !== null && step.level === PATH_AT.final;
+  if (step.kind !== 'look') return { size: 'thing', eyebrow: `New for ${robot.name}`, title: view.title, text: view.text, art: view.art(), button: 'Continue', then };
+  return {
+    size: 'robot', eyebrow: final ? 'The final machine' : robot.name, title: final ? `${robot.name}, complete` : view.title, text: view.text, button: 'Continue', then, art: living(outfit),
+    ...(final ? { evolves: living(before) } : { before: portrait(before.robot, before.level) }),
+  };
+}
+
+/** Buys the next thing on the road, then shows it. */
+export function buyNext(ctx: Ctx, ...bursts: string[]): void {
   const { meta } = ctx, before = meta.info.outfit;
   ctx.burst('level', ...bursts);
   if (!ctx.act({ kind: 'level-robot' }, 'level-up')) return;
-  const { level, road } = meta.info.robot, steps = road.filter((s) => s.level === level && s.kind !== 'path');
+  // More power is felt, not announced.
+  const { level, road } = meta.info.robot, steps = road.filter((s) => s.level === level && (s.kind !== 'power' || level > PATH_AT.evolve));
   const next = () => { const s = steps.shift(); if (s) { ctx.sound('unlock'); ctx.moment(stepMoment(ctx, s, before, next)); } };
   const choice = mustChoose(meta) && before.robot === 'rusty';
   if (steps.length || choice) window.setTimeout(() => (choice ? ctx.choosePath() : next()), calm() ? 0 : HOP_MS);
 }
 
-/** The first path rebuilds Rusty before the player's eyes. Later ones bring a robot of their own. */
+/** The first path rebuilds Rusty before the player's eyes. Later ones are ways of being, side by side. */
 export function openPath(ctx: Ctx, path: PathId): void {
-  const { meta } = ctx, from = meta.info.outfit, first = mustChoose(meta), def = pathDef(path), robot = robotDef(def.robots[0]);
-  if (!ctx.act({ kind: 'open-path', path }, first ? 'evolve' : 'unlock')) return;
+  const { meta } = ctx, from = meta.info.outfit, def = pathDef(path), robot = robotDef(def.robots[0]);
+  if (!ctx.act({ kind: 'open-path', path }, 'evolve')) return;
   ctx.go('home');
-  ctx.moment({
-    size: 'robot', eyebrow: `${def.name} robot`, title: robot.name, text: `${robot.personality}. ${def.road[0]!.text}.`, art: living(meta.info.outfit), button: first ? `Hello, ${robot.name}` : 'Continue',
-    ...(first ? { evolves: living(from) } : {}),
-  });
+  ctx.moment({ size: 'robot', eyebrow: `${def.name} path`, title: robot.name, text: `${robot.personality}. ${def.road[1]!.text}.`, art: living(meta.info.outfit), evolves: living(from), button: `Hello, ${robot.name}` });
 }

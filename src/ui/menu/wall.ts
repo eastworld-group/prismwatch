@@ -1,0 +1,69 @@
+import type { TurretId } from '../../contracts';
+import { TURRET_LOOKS, turretSvg } from '../../art/turrets';
+import { TURRET_MAX, TURRETS } from '../../data';
+import { button, h, pic } from '../game/dom';
+import { ICONS } from '../game/icons';
+import { mark, stageName, turretDef } from './logic';
+import { buyButton, keyed, levelTrack, type Ctx, type Sheet } from './parts';
+
+const art = (id: TurretId, level: number, className = '') => pic(turretSvg(id, level), `pm-turret ${className}`);
+export const turretPic = (id: TurretId, level = 1) => art(id, level);
+
+/** Four places on the city wall, two on each side of the robot, as in battle. */
+export function wallStrip(ctx: Ctx): HTMLElement | null {
+  const { info } = ctx.meta;
+  if (!info.features.turrets) return null;
+  const pads = info.pads.map(({ turret, opensAt }, i) => {
+    const level = info.turrets.find((t) => t.id === turret)?.level ?? 1, ready = opensAt === null && (turret ? info.affordable.turrets.includes(turret) : info.affordable.turrets.length > 0 || info.turrets.some((t) => t.level && t.pad === null));
+    const el = keyed(button(`pm-wall-pad ${ready ? 'ready' : ''} ${opensAt === null ? '' : 'closed'}`, () => { ctx.sound('tap'); ctx.sheet(wallSheet(ctx, i)); },
+      turret && opensAt === null ? art(turret, level) : pic(opensAt === null ? ICONS.skip : ICONS.padlock), h('span', '', opensAt !== null ? `Win stage ${opensAt}` : turret ? mark(level) : 'Add a gun')), `pad-${i}`);
+    el.setAttribute('aria-label', opensAt !== null ? `Wall place ${i + 1}. Win ${stageName(opensAt)} to open it` : turret ? `${turretDef(turret).name}, ${mark(level)}` : `Wall place ${i + 1}, empty`);
+    return el;
+  });
+  return h('div', 'pm-wall-strip', h('strong', '', 'City wall'), ...pads);
+}
+
+/** One place on the wall: every gun for it, and a page for each that shows what it grows into. */
+export function wallSheet(ctx: Ctx, pad: number): Sheet {
+  const { meta } = ctx;
+  let open: TurretId | null = meta.info.pads[pad]!.turret;
+  const show = (id: TurretId | null) => { open = id; ctx.sound(id ? 'tap' : 'back'); ctx.refresh(); };
+  const buy = (id: TurretId, fresh: boolean) => {
+    ctx.burst(`pad-${pad}`, 'turret');
+    if (!ctx.act({ kind: fresh ? 'buy-turret' : 'level-turret', turret: id }, fresh ? 'unlock' : 'level-up')) return;
+    if (fresh && meta.info.pads[pad]!.opensAt === null) ctx.act({ kind: 'place', pad, turret: id });
+    open = id;
+    const { level } = meta.info.turrets.find((t) => t.id === id)!, step = turretDef(id).steps.find((s) => s.level === level);
+    ctx.refresh();
+    if (step) ctx.moment({ size: 'thing', eyebrow: `${turretDef(id).name} ${mark(step.level)}`, title: step.text, text: 'A new look too. You will see it on the wall.', art: art(id, step.level), before: art(id, step.level - 1), button: 'Continue' });
+  };
+
+  function row(id: TurretId): HTMLElement {
+    const t = meta.info.turrets.find((x) => x.id === id)!, def = turretDef(id), where = t.pad === pad ? 'Here' : t.pad !== null ? `On place ${t.pad + 1}` : t.level ? 'Not on the wall' : null;
+    const el = keyed(button('pm-row-main', () => show(id), art(id, t.level ?? 1), h('span', 'pm-row-words', h('strong', 'pm-name', def.name), h('span', '', def.text), h('span', 'pm-dim', t.level ? `${mark(t.level)}. ${where}` : `Ends with: ${def.steps.at(-1)!.text.toLowerCase()}`))), `turret-${id}`);
+    return h('li', `pm-row ${t.pad === pad ? 'on' : ''}`, el, t.level ? null : h('span', 'pm-row-acts', buyButton(ctx, 'Buy', def.name, t.cost!, () => buy(id, true), `buy-${id}`)));
+  }
+
+  function page(id: TurretId): (HTMLElement | null)[] {
+    const t = meta.info.turrets.find((x) => x.id === id)!, def = turretDef(id), level = t.level ?? 0, closed = meta.info.pads[pad]!.opensAt !== null;
+    const upgrade = t.cost === null ? h('p', 'pm-state', pic(ICONS.check), 'Fully upgraded') : buyButton(ctx, level ? 'Upgrade' : 'Buy', level ? `Upgrade ${def.name}` : def.name, t.cost, () => buy(id, !level), 'upgrade');
+    const put = level && !closed ? keyed(button('pw-plate pw-side', () => { ctx.burst(`pad-${pad}`); ctx.act({ kind: 'place', pad, turret: t.pad === pad ? null : id }, t.pad === pad ? 'back' : 'tap'); }, t.pad === pad ? 'Take off the wall' : 'Put it here'), 'put') : null;
+    return [
+      keyed(button('pm-back', () => show(null), pic(ICONS.left), 'All wall guns'), 'back'),
+      h('div', 'pm-turret-grows', ...TURRET_LOOKS.map((l) => h('span', l <= Math.max(1, level) ? 'has' : '', art(id, l), h('em', '', mark(l))))),
+      h('div', 'pm-up', keyed(h('div', 'pm-change', h('span', 'pm-dim', 'Strength'), ...(level ? [h('strong', '', t.now)] : []), ...(t.cost === null || !level ? [] : [pic(ICONS.right), h('strong', 'after', t.after)]), ...(level ? [] : [h('strong', '', `up to ${t.top}`)])), 'turret'), upgrade),
+      levelTrack(level, TURRET_MAX, def.steps.map((s) => s.level)),
+      h('ol', 'pm-ranks pm-turret-steps', ...def.steps.map((s) => h('li', level >= s.level ? 'done' : '', h('strong', '', mark(s.level)), ` ${s.text}`))),
+      put,
+    ];
+  }
+
+  return {
+    id: `pad-${pad}`, title: 'Wall guns',
+    head() {
+      const { opensAt } = meta.info.pads[pad]!;
+      return { art: h('span', 'pm-node-pic', open ? art(open, meta.info.turrets.find((t) => t.id === open)!.level ?? 1) : pic(ICONS.base)), line: h('p', '', opensAt === null ? open ? turretDef(open).text : 'They fire on their own while you aim' : `Win ${stageName(opensAt)} to open this place`) };
+    },
+    draw: () => (open ? page(open) : [h('ul', 'pm-rows', ...TURRETS.map((t) => row(t.id)))]),
+  };
+}

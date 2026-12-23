@@ -244,6 +244,6 @@ export function resultText(result: Pick<RunResult, 'won' | 'wavesCleared'> & { r
 /** `share` fills the ring: how ready it is. `seconds` is 0 when ready. */
 export function skillView(skill: NonNullable<SimState['skill']>): { mode: 'ready' | 'active' | 'charging'; share: number; seconds: number } {
   if (skill.active > 0) return { mode: 'active', share: 1, seconds: Math.ceil(skill.active / TICKS_PER_SECOND) };
-  if (skill.cooldown <= 0) return { mode: 'ready', share: 1, seconds: 0 };
+  if (skill.uses > 0) return { mode: 'ready', share: skill.uses < skill.usesMax ? barSteps(skill.cooldownMax - skill.cooldown, skill.cooldownMax, 100) : 1, seconds: 0 };
   return { mode: 'charging', share: barSteps(skill.cooldownMax - skill.cooldown, skill.cooldownMax, 100), seconds: Math.ceil(skill.cooldown / TICKS_PER_SECOND) };
 }

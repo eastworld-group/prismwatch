@@ -56,9 +56,9 @@ function waveTrack() {
 
 const RING = 2 * Math.PI * 28;
 function skillButton(onPress: () => void) {
-  const icon = h('span', 'pw-skill-icon'), text = h('span', 'pw-skill-text');
+  const icon = h('span', 'pw-skill-icon'), text = h('span', 'pw-skill-text'), stored = h('span', 'pw-skill-uses');
   const dial = pic(`<svg viewBox="0 0 64 64" focusable="false"><circle class="track" cx="32" cy="32" r="28"/><circle class="fill" cx="32" cy="32" r="28" stroke-dasharray="${RING.toFixed(1)}"/></svg>`, 'pw-dial');
-  const el = button('pw-skill', onPress, dial, icon, text), fill = dial.querySelector<SVGElement>('.fill')!;
+  const el = button('pw-skill', onPress, dial, icon, text, stored), fill = dial.querySelector<SVGElement>('.fill')!;
   let name = '';
   const label = () => el.setAttribute('aria-label', el.dataset['mode'] === 'ready' ? `${name}, ready` : el.dataset['mode'] === 'active' ? `${name}, working` : `${name}, charging`);
   return {
@@ -72,6 +72,8 @@ function skillButton(onPress: () => void) {
     setMode: memo((mode: string) => { el.dataset['mode'] = mode; el.setAttribute('aria-disabled', String(mode !== 'ready')); label(); }),
     setShare: memo((share: number) => { fill.style.strokeDashoffset = (RING * (1 - share)).toFixed(1); }),
     setText: setText(text),
+    /** Dots under the picture, once there is room for more than one use. */
+    setUses: memo((uses: string) => { const [have, max] = uses.split('/').map(Number) as [number, number]; stored.replaceChildren(...(max > 1 ? Array.from({ length: max }, (_, i) => h('i', i < have ? 'on' : '')) : [])); }),
   };
 }
 
@@ -140,7 +142,7 @@ export function createHud(actions: UiActions): Hud {
   return {
     top, pause, bottom, alarm, useSkill,
     update(state, info) {
-      setWave(`${state.boss ? 'Boss' : 'Wave'} ${state.wave}`);
+      setWave(`${state.boss && !state.boss.mini ? 'Boss' : 'Wave'} ${state.wave}`);
       track.setWave(state.wave);
       track.setProgress(barSteps(state.waveTick, TUNING.waveTicks, 20));
 
@@ -170,6 +172,7 @@ export function createHud(actions: UiActions): Hud {
         skill.setMode(s.mode);
         skill.setShare(s.share);
         skill.setText(s.seconds || '');
+        skill.setUses(`${state.skill.uses}/${state.skill.usesMax}`);
       }
       setSpeed(info.speed);
       setAuto(state.aim.auto);

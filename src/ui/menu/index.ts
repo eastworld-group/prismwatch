@@ -26,7 +26,7 @@ import { createWeapons } from './weapons';
 
 type Place = Tab | 'settings' | 'guide';
 const isSide = (place: Place): place is 'settings' | 'guide' => place === 'settings' || place === 'guide';
-const TAB_NAMES: Record<Tab, string> = { paths: 'Paths', weapons: 'Weapons', home: 'Robot', crates: 'Crates', goals: 'Goals' };
+const TAB_NAMES: Record<Tab, string> = { paths: 'Upgrades', weapons: 'Weapons', home: 'Robot', crates: 'Crates', goals: 'Goals' };
 const TAB_ICONS: Record<Tab, string> = { paths: ICONS.ascension, weapons: ICONS.weapons, home: ICONS.robots, crates: CRATE_ART.salvage, goals: ICONS.goals };
 /** A tap meant for the battle must not land on a result, nor one meant for a button on what it opens. */
 const RESULT_PAUSE = 450, MOMENT_PAUSE = 350, EVOLVE_PAUSE = 2300, CRATE_PAUSE = 250;
@@ -207,7 +207,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     toTop = false;
     const screen = screens[place], { body: parts, foot: action } = screen.draw();
     frame.dataset['place'] = place;
-    title.textContent = place === 'home' ? robotDef(meta.save.robot).name : screen.title;
+    title.textContent = place === 'home' ? robotDef(meta.info.robot.id).name : screen.title;
     coins.to(meta.save.coins);
     purse.setAttribute('aria-label', `${amount(meta.save.coins)} coins`);
     drawSide(); drawTabs();

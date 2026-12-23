@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { GearKey } from '../../contracts';
-import { CRATES, GEAR, PARTS, PATHS, PATH_MAX, RUSTY_MAX, STAGES, WEAPONS } from '../../data';
+import { CRATES, GEAR, PARTS, PATHS, PATH_AT, PATH_MAX, RUSTY_MAX, STAGES, WEAPONS } from '../../data';
 import { fakeMeta, fakeSave } from './fakeMeta';
-import { alike, badge, bestBuy, crateQueue, frontier, mergedKey, mustChoose, nextTrait, openTabs, piecesOf, pieceView, roadLevels, runTitle, seenId, stageBoss, stageName, stepWeapon, traitRows, unexplained, whereTo } from './logic';
+import { alike, badge, bestBuy, crateQueue, frontier, mergedKey, mustChoose, nextTrait, openTabs, piecesOf, pieceView, roadLevels, robotAt, runTitle, seenId, stageBoss, stageName, stepWeapon, traitRows, unexplained, whereTo } from './logic';
 
-const chosen = { runs: 5, rusty: RUSTY_MAX, robot: 'rook', paths: { missile: 1 } } as const;
+const chosen = { runs: 5, rusty: RUSTY_MAX, path: 'missile', paths: { missile: PATH_AT.evolve } } as const;
 
 describe('tabs', () => {
-  it('shows a new player only the robot, and grows with the save', () => {
-    expect(openTabs(fakeMeta())).toEqual(['home']);
-    expect(openTabs(fakeMeta({ runs: 1 }))).toEqual(['home', 'crates']);
+  it('shows a new player the robot and what it can become, and grows with the save', () => {
+    expect(openTabs(fakeMeta())).toEqual(['paths', 'home']);
+    expect(openTabs(fakeMeta({ runs: 1 }))).toEqual(['paths', 'home', 'crates']);
     expect(openTabs(fakeMeta(chosen))).toEqual(['paths', 'weapons', 'home', 'crates', 'goals']);
   });
   it('explains a feature once', () => {
@@ -19,7 +19,8 @@ describe('tabs', () => {
   });
   it('counts only what waits now', () => {
     expect(badge(fakeMeta(), 'home', 0)).toBe(0);
-    expect(badge(fakeMeta({ coins: 5000 }), 'home', 0)).toBe(PARTS.length + 1);
+    expect(badge(fakeMeta({ coins: 5000 }), 'home', 0)).toBe(PARTS.length);
+    expect(badge(fakeMeta({ coins: 5000 }), 'paths', 0)).toBe(1);
     expect(badge(fakeMeta({ crates: { salvage: 2, prime: 1 } }), 'crates', 0)).toBe(0);
     expect(badge(fakeMeta({ runs: 1, crates: { salvage: 2, prime: 1 } }), 'crates', 0)).toBe(3);
     const patrol = fakeMeta({ stagesWon: [1], patrolSince: 1 });
@@ -31,15 +32,19 @@ describe('paths', () => {
   it('asks for a path once, when the starter is done growing', () => {
     expect([mustChoose(fakeMeta({ rusty: RUSTY_MAX - 1 })), mustChoose(fakeMeta({ rusty: RUSTY_MAX })), mustChoose(fakeMeta(chosen))]).toEqual([false, true, false]);
   });
-  it('shows every level of a road, with one next step', () => {
-    const road = roadLevels('missile', 3);
-    expect(road).toHaveLength(PATH_MAX);
-    expect(road.filter((r) => r.state === 'next').map((r) => r.level)).toEqual([4]);
+  it('shows every purchase of a road, with one next step', () => {
+    const road = roadLevels('missile', 8);
+    expect(road).toHaveLength(PATH_MAX - RUSTY_MAX);
+    expect(road.filter((r) => r.state === 'next').map((r) => r.level)).toEqual([9]);
+    expect(road.every((r) => r.steps.length > 0)).toBe(true);
     expect(road.flatMap((r) => r.steps)).toHaveLength(PATHS[0]!.road.length);
     expect(roadLevels('missile', 0)[0]!.state).toBe('next');
   });
   it('knows which weapon each step hands out', () => {
-    for (const p of PATHS) expect(p.road.flatMap((s) => stepWeapon(p.id, s) ?? [])).toEqual(p.weapons);
+    for (const p of PATHS) for (const branch of [0, 1] as const) {
+      expect(p.road.flatMap((s) => stepWeapon(p.id, s, branch) ?? [])).toEqual([p.weapons[0], p.weapons[1], p.weapons[2][branch]]);
+      expect([robotAt(p.id, PATH_AT.evolve, branch), robotAt(p.id, PATH_MAX, branch)]).toEqual([p.robots[0], p.robots[branch]]);
+    }
   });
 });
 

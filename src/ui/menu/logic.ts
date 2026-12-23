@@ -1,4 +1,4 @@
-import type { CrateId, Feature, GearDef, GearKey, GearTier, Meta, MetaAction, PartDef, PartSlot, PathDef, PathId, RoadStep, RobotDef, RobotId, RunResult, Save, StageDef, StageId, WeaponId } from '../../contracts';
+import type { CrateId, Feature, GearDef, GearKey, GearTier, Meta, MetaAction, PartDef, PartSlot, PathDef, PathId, RoadStep, RobotDef, RobotId, RunResult, Save, StageDef, StageId, TurretDef, TurretId, WeaponId } from '../../contracts';
 import * as data from '../../data';
 
 /** Reads the save and the rules for the screens. No page here, so it can be tested on its own. Prices and limits come from `meta.info`. */
@@ -11,7 +11,8 @@ export const TABS: readonly Tab[] = ['paths', 'weapons', 'home', 'crates', 'goal
 const TAB_FEATURES: Readonly<Record<Tab, readonly Feature[]>> = {
   paths: ['path'], weapons: ['weapons'], home: ['endless', 'ascension'], crates: ['crates'], goals: ['orders', 'patrol'],
 };
-export const openTabs = ({ info }: Known): Tab[] => TABS.filter((t) => t === 'home' || TAB_FEATURES[t].some((f) => info.features[f]));
+/** The upgrade tree is there from the first day, so everybody sees how far it goes. */
+export const openTabs = ({ info }: Known): Tab[] => TABS.filter((t) => t === 'home' || t === 'paths' || TAB_FEATURES[t].some((f) => info.features[f]));
 
 export const seenId = (feature: Feature) => `feature-${feature}`;
 /** The first open feature of a tab that was never explained. */
@@ -22,14 +23,15 @@ export function unexplained({ save, info }: Known, tab: Tab): { feature: Feature
 
 /** The starter is done growing and waits for a path. */
 export const mustChoose = ({ save, info }: Known): boolean => info.features.path && Object.keys(save.paths).length === 0;
+export const canChoose = (known: Known): boolean => mustChoose(known) && known.info.paths.some((p) => p.cost <= known.save.coins);
 export const cratesOwned = (save: Save): number => Object.values(save.crates).reduce((sum, n) => sum + n, 0);
 
 /** How many things on a tab wait for the player right now. */
 export function badge(known: Known, tab: Tab, now: number): number {
   const { save, info } = known;
   switch (tab) {
-    case 'home': return info.affordable.parts.length + (info.affordable.robot ? 1 : 0);
-    case 'paths': return mustChoose(known) ? 1 : 0;
+    case 'home': return info.affordable.parts.length + info.affordable.turrets.length;
+    case 'paths': return info.affordable.robot || canChoose(known) ? 1 : 0;
     case 'weapons': return info.features.weapons ? info.affordable.weapons.length : 0;
     case 'crates': return info.features.crates ? cratesOwned(save) : 0;
     case 'goals': return info.features.patrol && info.patrol(now).full ? 1 : 0;
@@ -42,19 +44,26 @@ export const robotDef = (id: RobotId): RobotDef => data.ROBOTS.find((r) => r.id 
 export const pathDef = (id: PathId): PathDef => data.PATHS.find((p) => p.id === id)!;
 
 export interface RoadLevel { readonly level: number; readonly state: 'done' | 'next' | 'later'; readonly steps: readonly RoadStep[] }
-/** Every level of a road, also the ones without a mark. A path that is not open yet has level 0. */
+/** Every purchase on a road, in order. A path starts after the last one of Rusty. A path that is not owned has level 0. */
 export const roadLevels = (path: PathId | null, level: number): RoadLevel[] =>
-  Array.from({ length: path ? data.PATH_MAX : data.RUSTY_MAX }, (_, i) => i + 1).map((l) => ({
-    level: l, state: l <= level ? 'done' : l === level + 1 ? 'next' : 'later', steps: (path ? pathDef(path).road : data.RUSTY_ROAD).filter((s) => s.level === l),
+  Array.from({ length: path ? data.PATH_MAX - data.RUSTY_MAX : data.RUSTY_MAX }, (_, i) => i + (path ? data.PATH_AT.evolve : 1)).map((l) => ({
+    level: l, state: l <= level ? 'done' : l === level + 1 || (level === 0 && l === data.PATH_AT.evolve) ? 'next' : 'later', steps: (path ? pathDef(path).road : data.RUSTY_ROAD).filter((s) => s.level === l),
   }));
 /** The weapon a step on a path hands out. The data lists both in the same order. */
-export function stepWeapon(path: PathId | null, step: RoadStep): WeaponId | null {
+export function stepWeapon(path: PathId | null, step: RoadStep, branch: 0 | 1 = 0): WeaponId | null {
   if (step.kind !== 'weapon') return null;
-  return path ? pathDef(path).weapons[pathDef(path).road.filter((s) => s.kind === 'weapon').indexOf(step)] ?? null : 'popgun';
+  return path ? weaponsOf(path, branch)[data.PATH_AT.weapons.findIndex((l) => l === step.level)] ?? null : 'popgun';
 }
+export const weaponsOf = (path: PathId, branch: 0 | 1): WeaponId[] => { const [main, second, last] = pathDef(path).weapons; return [main, second, last[branch]]; };
+/** What was chosen at the first fork. Before it, the path is always its first robot. */
+export const branchOf = (save: Save, path: PathId): 0 | 1 => save.forks[path]?.[0] ?? 0;
+export const robotAt = (path: PathId | null, level: number, branch: 0 | 1): RobotId => (path ? pathDef(path).robots[level >= data.PATH_AT.forks[0] ? branch : 0] : 'rusty');
 
 // ---------- Gear ----------
 
+export const turretDef = (id: TurretId): TurretDef => data.TURRETS.find((t) => t.id === id)!;
+/** How far a part, weapon or wall gun has come. Everything is bought, so nothing here is called a level. */
+export const mark = (n: number) => `Mk ${n}`;
 export const partDef = (slot: PartSlot): PartDef => data.PARTS.find((p) => p.slot === slot)!;
 export const tierOf = (key: GearKey): GearTier => Number(key.split(':')[1]) as GearTier;
 export const familyOf = (key: GearKey): GearDef => data.GEAR.find((g) => g.id === key.split(':')[0])!;
@@ -97,9 +106,10 @@ export interface Buy { readonly action: MetaAction; readonly title: string; read
 /** The upgrade that gives the most Power for its price, among those that can be paid now. */
 export function bestBuy({ save, info }: Known): Buy | null {
   const all: (Omit<Buy, 'power' | 'cost'> & { cost: number | null })[] = [
-    { action: { kind: 'level-robot' }, title: `${robotDef(save.robot).name} level ${info.robot.level + 1}`, gain: ROBOT_GAIN, cost: info.robot.cost },
-    ...data.PARTS.map((p) => ({ action: { kind: 'level-part', slot: p.slot } as const, title: `${p.name} level ${info.parts[p.slot].level + 1}`, gain: `${p.stat} ${info.parts[p.slot].after}`, cost: info.parts[p.slot].cost })),
-    ...info.affordable.weapons.map((id) => ({ action: { kind: 'level-weapon', weapon: id } as const, title: `${weaponDef(id).name} level ${(save.weapons[id]?.level ?? 1) + 1}`, gain: WEAPON_GAIN, cost: info.weaponCost(id) })),
+    { action: { kind: 'level-robot' }, title: info.robot.next?.title ?? '', gain: ROBOT_GAIN, cost: info.robot.cost },
+    ...data.PARTS.map((p) => ({ action: { kind: 'level-part', slot: p.slot } as const, title: `${p.name} ${mark(info.parts[p.slot].level + 1)}`, gain: `${p.stat} ${info.parts[p.slot].after}`, cost: info.parts[p.slot].cost })),
+    ...info.affordable.weapons.map((id) => ({ action: { kind: 'level-weapon', weapon: id } as const, title: `${weaponDef(id).name} ${mark((save.weapons[id]?.level ?? 1) + 1)}`, gain: WEAPON_GAIN, cost: info.weaponCost(id) })),
+    ...info.turrets.filter((t) => info.affordable.turrets.includes(t.id)).map((t) => ({ action: t.level ? { kind: 'level-turret', turret: t.id } as const : { kind: 'buy-turret', turret: t.id } as const, title: t.level ? `${turretDef(t.id).name} ${mark(t.level + 1)}` : turretDef(t.id).name, gain: t.level ? `${t.after} strength` : turretDef(t.id).text, cost: t.cost })),
   ];
   let best: Buy | null = null;
   for (const b of all) {
