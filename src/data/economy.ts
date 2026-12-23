@@ -29,7 +29,7 @@ export const ECONOMY = {
   /** Found on the field. */
   perElite: 10, perBoss: 25,
   /** Each stage after the first pays this much more. */
-  perStage: 0.3,
+  perStage: 0.2,
   /** Elites and bosses of one run that leave a piece of gear. */
   piecesFromElites: 6,
   perAscension: 0.15,
@@ -47,6 +47,10 @@ export const ECONOMY = {
   /** Coins gathered while away. It fills up and then waits, so nothing is ever missed by not coming back sooner. */
   patrol: { hours: 8, perHour: 8, perStage: 4 },
 } as const;
+
+/** Every lost try makes the robot stronger on that stage, until it is won. Hard stays hard, but nobody is stuck. A try counts from this wave on. */
+export const LESSON = { damage: 0.06, most: 20, fromWave: 3 } as const;
+export const lessonOf = (losses = 0): number => LESSON.damage * Math.min(LESSON.most, losses);
 
 export const starPay = (stage: StageId): number => Math.round(ECONOMY.star * (1 + ECONOMY.perStage * (stage - 1)));
 

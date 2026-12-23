@@ -62,6 +62,8 @@ test('a wave ends in a card choice, and a picked card counts', async ({ page, br
   await page.waitForTimeout(700);
   await page.screenshot(shot(info, 'cards'));
   const before = await state(page);
+  // Every card shows its rendered picture, not the flat stand-in.
+  await expect.poll(() => page.locator('.pw-art img').evaluateAll((all) => all.length > 0 && all.every((img) => (img as HTMLImageElement).naturalWidth === 336))).toBe(true);
   const card = page.locator('.pw-card').first();
   // Playwright's WebKit misplaces the mouse on this Mac. Taps land correctly.
   await (browserName === 'webkit' ? card.tap() : card.click());

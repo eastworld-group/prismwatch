@@ -1,33 +1,35 @@
 # Status
 
-**The fourth version is built and live.** The player said two things about the third: the upgrades did not feel different from each other, and the hands should have nothing to do. Now the robot fights by itself and the game is choosing upgrades, as a plan.
+**The fifth version is built.** A player finished the ten stages of the fourth in about 4 hours and asked for a harder and more rewarding game. A strict look at the whole game found why a loss felt empty: whoever fell behind got no cards, so the run was decided before it began.
 
-## In the game
-- One robot, Rusty, made of scrap. Coins buy everything: 4 repairs, then one of 3 paths (Missile, Laser, Blade), then one of 2 robots, one of 2 main guns and one of 2 purposes. 24 builds, 6 final machines, one tree that shows all of it
-- What is bought shows on the robot: main gun, carried weapons, purpose, gear. Every robot moves in its own way
-- A calm home: the robot, the one upgrade the coins are best spent on, and Play. Everything else is under Upgrades and Rewards
-- The robot does everything in a battle: it turns, fires, stops boss attacks, fires Power Shots at bombs and crowds, and uses its skill
-- Cards show one big word, their own picture and one sentence. Seven families: the third card of a colour opens a power, the sixth makes it huge
-- Three stars on every stage. The second asks for a plan, the third for a city at full health
-- Six parts, each with an ability at levels 5, 15 and 25
-- 6 guns for the city wall on 4 pads, 20 levels each
-- 10 stages of 15 waves, each with its own sky and its own boss, and a small boss halfway. Then Endless and 10 Ascension levels
-- A run left in the middle can be continued, even after the game was closed
-- Three soundtracks on one dark theme
-- Missions, 41 achievements, a patrol, crates, merging, a guide. Offline play, saves on the device, copy and load as text
-- Nothing costs money. No ads, no energy, no daily chores
+## New in this version
+- 30 stages in 3 chapters. Chapter 2 gives every stage a twist, chapter 3 gives two at once. Every first win leaves a trophy that lasts
+- Every wave survived gives a card, at most three at once. Losing runs now hold 7 to 30 cards instead of 0 to 5
+- A lost run says what broke through and which colours to try. Every lost try gives 6% more damage on that stage, until it is won
+- After chapter 1 the player chooses a colour that every run starts with
+- Rendered cards: depth, metal, glass, light and shadow, each family in its own setting. Rare cards have a gold frame. No two cards share word, picture and weapon
+- The seven colours were measured and balanced. Ice won far more than the others
+- Late battles are readable: machines above effects, few numbers, a red mark on what is about to land
+- Fuller first waves. Parts to level 60, weapons to 40, 47 achievements
 
-## Last full test (2026-12-23)
-- `npm run check`: types, lint, build and 628 unit tests, with the speed test on its own
-- `npm run shots`: 41 browser tests in Chromium and WebKit. 3 skipped where an engine cannot do them. On a computer that was busy with other work, 3 of them ran out of time and passed when run again
-- Reviews: Codex read Claude's code, a Claude subagent read Codex's. See `docs/reports/v4-review.md`
-- Simulated careers from an empty save, 21 players: stage 1 won in run 2, stage 5 in run 10, all ten stages in about run 25 (middle player)
-- In the same situations, cards picked with a plan win 38% of runs, random cards 11%
+## Already there
+- One robot, Rusty, made of scrap, 3 paths, 24 builds, 6 final machines. What is bought shows on the robot
+- The robot does everything in a battle. The game is choosing upgrades with a plan
+- 6 guns for the city wall, three stars a stage, Endless, 10 Ascension levels, missions, patrol, crates, three soundtracks
+- Runs can be continued. Offline play. Nothing costs money, no ads, no energy, no daily chores
+
+## Last full test (@DATE@)
+@TESTS@
 
 ## Not tested
 - Frame rate, heat and touch on a real iPhone
 - How the sound sounds. Only its loudness was measured
-- A real person's difficulty. Simulated players do not get tired or distracted
+- A real person's difficulty. Simulated players buy the best upgrade every time and do not get tired
+
+## Known limits, best next steps
+- Every run has the same rhythm of 15 waves. A choice between two roads (hard with a rare card, or calm) would break it up
+- The ten bosses come back in chapters 2 and 3 with harder rules, not as new ones
+- A full run is about 28 card choices. That is many
 
 ## Good to know
 - Progress from the second version carries over. Storm became Blade. The old save stays on the device, untouched

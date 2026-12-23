@@ -1,5 +1,5 @@
 import type { FamilyId, StageDef, StageId } from '../../contracts';
-import { CARDS, CHAPTERS, FAMILIES, STAR_GOALS, starPay, STARTERS } from '../../data';
+import { CARDS, CHAPTERS, FAMILIES, lessonOf, STAR_GOALS, starPay, STARTERS } from '../../data';
 import { paintCity } from '../../render/game/city';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
@@ -124,7 +124,9 @@ export function createStages(ctx: Ctx): Stages {
             const choose = s.open ? keyed(button('pw-plate pw-main', () => pick(s.id, false), `Choose stage ${s.id}`), `choose-${s.id}`)
               : h('p', 'pm-dim', `Win stage ${s.id - 1} to open`);
             const twists = stageTwists(s.id).map((t) => t.name).join(' and ');
+            const lesson = Math.round(100 * lessonOf(save.losses[s.id]));
             const detail = h('div', 'pm-place-detail', twistList(s.id),
+              lesson ? h('p', 'pm-prize', pic(ICONS.battle), h('span', '', h('strong', '', 'Lessons '), `+${lesson}% damage here until you win`)) : null,
               h('p', 'pm-prize', pic(ICONS.goals), h('span', '', h('strong', '', s.won ? 'Trophy won ' : 'Trophy '), stageTrophy(s.id))), goals,
               h('p', 'pm-dim', s.stars.every(Boolean) ? 'All stars earned' : `${starPay(s.id)} coins per new star · All three earn a Prime crate`), choose);
             const place = row(`stage-${s.id}`, stageLook(s.id), !isEndless() && s.id === current(),

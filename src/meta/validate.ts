@@ -7,7 +7,7 @@ import { cleanTurrets } from './turrets';
 
 export function newSave(): Save {
   return {
-    version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], stars: {}, bestWave: {}, bestEndless: 0,
+    version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], stars: {}, bestWave: {}, losses: {}, bestEndless: 0,
     path: null, rusty: 1, paths: {}, weapons: {}, sides: {}, forks: {}, turrets: {}, pads: [null, null, null, null],
     parts: byPart(() => ({ level: 1, gear: null })), gear: {}, crates: { salvage: 0, prime: 0 },
     opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
@@ -110,7 +110,7 @@ export function clean(v: unknown): Save | null {
   if (record(v) && v.version === 2) v = fromV2(v);
   if (!record(v) || v.version !== SAVE_VERSION) return null;
   const s: Draft = newSave();
-  if (!Object.entries(s).every(([key, value]) => key === 'stars' || key === 'colour' || v[key] === undefined || sameShape(v[key], value))) return null;
+  if (!Object.entries(s).every(([key, value]) => key === 'stars' || key === 'losses' || key === 'colour' || v[key] === undefined || sameShape(v[key], value))) return null;
   if (!Object.keys(s.parts).some(slot => record(fields(v.parts)[slot]))) return null;
   s.revision = whole(v.revision, 1e12);
   s.coins = whole(v.coins);
@@ -123,6 +123,7 @@ export function clean(v: unknown): Save | null {
   }));
   s.bestWave = Object.fromEntries(STAGES.filter(d => finite(fields(v.bestWave)[d.id]))
     .map(d => [d.id, whole(fields(v.bestWave)[d.id], d.waves.length)]));
+  s.losses = Object.fromEntries(STAGES.filter(d => !s.stagesWon.includes(d.id) && whole(fields(v.losses)[d.id])).map(d => [d.id, whole(fields(v.losses)[d.id])]));
   s.bestEndless = whole(v.bestEndless);
   garage(v, s);
   cleanTurrets(s, fields(v.turrets), array(v.pads));

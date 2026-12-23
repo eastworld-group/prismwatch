@@ -56,7 +56,7 @@ const all: readonly CardDef[] = [
 
   // Any weapon can carry these, so every family is open to every robot.
   hook('burn-rounds', 'Fire rounds', 'Your shots set machines on fire', 'rare', { share: 0.22, ticks: 120 }),
-  hook('ice-rounds', 'Ice rounds', 'Your shots slow what they hit by 30%', 'rare', { slow: 0.3, slowTicks: 60 }),
+  hook('ice-rounds', 'Ice rounds', 'Your shots slow what they hit by 25%', 'rare', { slow: 0.25, slowTicks: 60 }),
   hook('shock-rounds', 'Shock rounds', 'Your shots jump to 2 more machines for 40%', 'rare', { share: 0.4, jumps: 2, range: 125 }),
   hook('blast-rounds', 'Blast rounds', 'Your shots burst and hurt what is close, for 50%', 'rare', { share: 0.5, radius: 54 }),
   hook('escort', 'Escort drone', 'A drone flies along and fires a missile every second', 'rare', { every: 60, count: 1, seconds: 0.35 }),
@@ -67,7 +67,7 @@ const all: readonly CardDef[] = [
   { id: 'power-big', name: 'Big one', text: 'Power Shots are 35% wider and hit 25% harder', rarity: 'common', weight: 6, maxCopies: 2, effect: both(stat('power-size', 0.35), stat('power-damage', 0.25)) },
   { id: 'power-quick', name: 'Fast charge', text: 'The Power Shot charges 40% faster', rarity: 'common', weight: 6, maxCopies: 2, effect: stat('power-rate', 0.4) },
   hook('power-fan', 'Triple shot', 'A Power Shot fires 2 more to the sides, at 60%', 'rare', { spread: 0.24, share: 0.6 }),
-  hook('power-freeze', 'Cold shot', 'A Power Shot freezes what it hits for 2 s, bosses not', 'rare', { ticks: 120 }),
+  hook('power-freeze', 'Cold shot', 'A Power Shot freezes what it hits for 1.5 s. Not for bosses', 'rare', { ticks: 90 }),
   hook('power-burn', 'Napalm', 'A Power Shot leaves burning ground for 3 s', 'rare', { share: 0.35, ticks: 180 }),
   hook('power-pull', 'Black hole', 'A Power Shot drags machines into its blast', 'rare', { reach: 1.9, pull: 90 }),
   hook('power-echo', 'Double tap', 'A Power Shot goes off again for 60%', 'rare', { share: 0.6 }),

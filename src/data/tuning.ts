@@ -11,8 +11,8 @@ export const TUNING = {
   picksPerWave: 3,
   /** On top of the numbers in bosses.ts. */
   bossHp: 2.6,
-  /** Enemy and boss health on each stage. Steepest early, where upgrades are cheapest. */
-  stageHp: [1.6, 32, 42, 96, 113, 211, 525, 865, 3000, 3340, 11000, 18000, 19000, 20000, 25000, 31200, 39000, 48800, 61000, 76200, 95200, 119000, 148800, 186000, 232500, 290600, 363200, 454000, 567500, 709400],
+  /** Enemy and boss health on each stage, measured with simulated careers. Not a smooth line: some stages have harder machines, so they get less health. */
+  stageHp: [1.6, 29, 110, 180, 270, 400, 680, 1100, 3100, 8000, 34000, 62000, 90000, 72000, 105000, 135000, 250000, 220000, 165000, 210000, 400000, 280000, 680000, 880000, 1000000, 1150000, 2100000, 2500000, 2500000, 3500000],
   /** Waves with an elite. */
   eliteWaveHp: 1.35,
   /** A share of an armoured enemy's hit always gets through. */

@@ -3,16 +3,16 @@ import { ascensionRules } from './ascension';
 
 /** Every machine meets the same rules on a stage. The words are what the player plans with. */
 export const TWISTS: readonly TwistDef[] = [
-  { id: 'rush', name: 'Rush', text: 'Machines fall 25% faster', helps: ['ice', 'force'] },
-  { id: 'horde', name: 'Horde', text: 'Many more machines, each a little weaker', helps: ['blast', 'shock'] },
-  { id: 'plated', name: 'Plated', text: 'Machines wear an extra shield, bosses do not', helps: ['fire', 'force'] },
-  { id: 'elites', name: 'Elites', text: 'An elite in every wave before the boss', helps: ['ice', 'force'] },
-  { id: 'dry', name: 'No repairs', text: 'Repairs do 80% less', helps: ['city', 'ice'] },
-  { id: 'bombs', name: 'Bombs', text: 'Three times as many bombs', helps: ['blast', 'city'] },
-  { id: 'menders', name: 'Fast repair', text: 'Menders heal twice as often', helps: ['fire', 'blast'] },
-  { id: 'fury', name: 'Fury', text: 'Boss attacks come faster and hit harder', helps: ['city', 'fire'] },
-  { id: 'packs', name: 'Boss pack', text: 'Three small bosses instead of one', helps: ['fire', 'shock'] },
-  { id: 'brood', name: 'Brood', text: 'What splits comes back twice as tough', helps: ['blast', 'ice'] },
+  { id: 'rush', name: 'Rush', text: 'Machines fall 25% faster', helps: ['ice', 'city'] },
+  { id: 'horde', name: 'Horde', text: 'Many more machines, each a little weaker', helps: ['fire', 'blast'] },
+  { id: 'plated', name: 'Plated', text: 'Machines wear an extra shield, bosses do not', helps: ['ice', 'fire'] },
+  { id: 'elites', name: 'Elites', text: 'An elite in every wave before the boss', helps: ['ice', 'fire'] },
+  { id: 'dry', name: 'No repairs', text: 'Repairs do 80% less', helps: ['ice', 'city'] },
+  { id: 'bombs', name: 'Bombs', text: 'Three times as many bombs', helps: ['force', 'blast'] },
+  { id: 'menders', name: 'Fast repair', text: 'Menders heal twice as often', helps: ['ice', 'city'] },
+  { id: 'fury', name: 'Fury', text: 'Boss attacks come faster and hit harder', helps: ['force', 'city'] },
+  { id: 'packs', name: 'Boss pack', text: 'Three small bosses instead of one', helps: ['fire', 'force'] },
+  { id: 'brood', name: 'Brood', text: 'What splits comes back twice as tough', helps: ['force', 'blast'] },
 ];
 
 /** Ascension and the twists of a stage together. Where both change a number, the harder one counts. */

@@ -1,5 +1,5 @@
 import type { CardEffect, PartDef, RunConfig, Save } from '../contracts';
-import { CHAPTERS, ECONOMY, FINAL_DAMAGE, PARTS, PATH_AT, PATHS, PERK_TIERS, STAGES, STARTERS, TRAITS, TUNING, TURRET, robotLevelEffect, weaponLevelEffect } from '../data';
+import { CHAPTERS, ECONOMY, FINAL_DAMAGE, PARTS, PATH_AT, PATHS, PERK_TIERS, lessonOf, STAGES, STARTERS, TRAITS, TUNING, TURRET, robotLevelEffect, weaponLevelEffect } from '../data';
 import { pieces } from './gear';
 import { currentPath, robotInfo, slots } from './progression';
 import { armed } from './turrets';
@@ -58,7 +58,10 @@ function build(s: Save) {
 export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | 'endless'>): RunConfig {
   // One card of the chosen colour for each finished chapter, two at most.
   const start = s.colour ? STARTERS[s.colour].filter((_, i) => s.stagesWon.includes(CHAPTERS[i]!.last)) : [];
-  return { ...options, ...build(s), start, ascension: options.endless ? 0 : s.ascension };
+  const made = build(s), lesson = options.endless ? 0 : lessonOf(s.losses[options.stage]);
+  // A share of everything bought, like the final machine.
+  const effects = lesson ? [...made.effects, { kind: 'stat', stat: 'damage', amount: lesson * (1 + made.effects.reduce((sum, e) => sum + damageIn(e), 0)) } as const] : made.effects;
+  return { ...options, ...made, effects, start, ascension: options.endless ? 0 : s.ascension };
 }
 
 function loadoutPower(s: Save): number {

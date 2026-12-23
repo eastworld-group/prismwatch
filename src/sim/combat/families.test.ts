@@ -50,7 +50,7 @@ it('unlocks a power at exactly three and six cards', () => {
   expect(run.events.flatMap(e => e.kind === 'family' ? [[e.family, e.step]] : [])).toEqual([['swarm', 0], ['swarm', 1]]);
 });
 
-it.each([['ice', 240], ['shock', 180], ['blast', 360], ['swarm', 120]] as const)('%s strikes by its own clock', (family, every) => {
+it.each([['ice', 300], ['shock', 180], ['blast', 360], ['swarm', 120]] as const)('%s strikes by its own clock', (family, every) => {
   const run = field();
   take(run, family, 3);
   for (let n = 0; n < 6; n++) addEnemy(run, 200 + n * 20, 150, 1e6);
@@ -58,7 +58,7 @@ it.each([['ice', 240], ['shock', 180], ['blast', 360], ['swarm', 120]] as const)
   const e = run.state.enemies, hurt = () => Array.from(e.hp.subarray(0, 6)).filter(hp => hp < 1e6).length;
   expect(hurt()).toBe(0);
   steps(run, family === 'swarm' ? 140 : 2);
-  if (family === 'ice') expect(Array.from(e.frozenUntil.subarray(0, 6)).filter(Boolean)).toHaveLength(4);
+  if (family === 'ice') expect(Array.from(e.frozenUntil.subarray(0, 6)).filter(Boolean)).toHaveLength(3);
   else expect(hurt()).toBeGreaterThanOrEqual(family === 'swarm' ? 1 : 4);
 });
 
@@ -69,10 +69,10 @@ it('makes first hits hard, burning machines spread fire, and raises a shield', (
   take(run, 'force', 3);
   damage(run, 0, 1, 10, false);
   const plain = 1000 - run.state.enemies.hp[0]!;
-  expect(1000 - run.state.enemies.hp[1]!).toBeCloseTo(plain + 250);
+  expect(1000 - run.state.enemies.hp[1]!).toBeCloseTo(plain + 300);
   // Once each, also for a machine whose shield took it.
   damage(run, 0, 1, 10, false);
-  expect(1000 - run.state.enemies.hp[1]!).toBeCloseTo(2 * plain + 250);
+  expect(1000 - run.state.enemies.hp[1]!).toBeCloseTo(2 * plain + 300);
 
   const hot = field();
   take(hot, 'fire', 3); effect(hot, 'burn-rounds');
@@ -85,7 +85,7 @@ it('makes first hits hard, burning machines spread fire, and raises a shield', (
   const safe = field();
   take(safe, 'city', 3);
   step(safe);
-  expect(safe.state.barrier!.hp).toBeCloseTo(150);
+  expect(safe.state.barrier!.hp).toBeCloseTo(200);
 });
 
 it('lets any weapon burn, slow, jump and burst', () => {
@@ -97,7 +97,7 @@ it('lets any weapon burn, slow, jump and burst', () => {
     directHit(run, 0, 0, 10);
     return run;
   };
-  expect(shot('ice-rounds').state.enemies.slow[0]).toBeCloseTo(0.7);
+  expect(shot('ice-rounds').state.enemies.slow[0]).toBeCloseTo(0.75);
   expect(shot('shock-rounds').state.enemies.hp[1]).toBeLessThan(1000);
   expect(shot('blast-rounds').state.enemies.hp[1]).toBeLessThan(1000);
   const run = shot('burn-rounds'), hp = run.state.enemies.hp[0]!;

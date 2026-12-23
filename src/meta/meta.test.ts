@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CardEffect, CardId, MetaAction, RunResult, Save } from '../contracts';
-import { ECONOMY, levelCost, partCost, STAGES, starPay, STAR_FAMILY, STAR_GOALS, MILESTONES, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, turretCost, TURRET_MAX, TURRETS, TRAITS, WEAPON_MAX, robotLevelEffect, weaponLevelEffect } from '../data';
+import { LESSON, ECONOMY, levelCost, partCost, STAGES, starPay, STAR_FAMILY, STAR_GOALS, MILESTONES, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, turretCost, TURRET_MAX, TURRETS, TRAITS, WEAPON_MAX, robotLevelEffect, weaponLevelEffect } from '../data';
 import { apply, createMeta, finishRun, runConfig } from './index';
 import { infoFor } from './info';
 import { clean, loadSave, newSave, pack, toText, type Box } from './save';
@@ -210,6 +210,19 @@ describe('a career', () => {
     expect(act(out.save, { kind: 'ascension', level: 2 }).ascension).toBe(2);
   });
 
+  it('learns from every lost try on a stage, and forgets it with the win', () => {
+    const share = (e: CardEffect): number => e.kind === 'all' ? e.effects.reduce((sum, x) => sum + share(x), 0) : e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0;
+    const damage = (s: Save, stage = 2) => runConfig(s, { ...options, stage }).effects.reduce((sum, e) => sum + share(e), 1);
+    const start = rich({ stagesWon: [1] }), lose = (s: Save, waves = 6) => finishRun(s, { ...result(s, waves, { won: false }), config: runConfig(s, { ...options, stage: 2 }) }).save;
+    expect(lose(start, LESSON.fromWave - 1).losses).toEqual({});
+    const twice = lose(lose(start));
+    expect(twice.losses).toEqual({ 2: 2 });
+    expect(damage(twice) / damage(start)).toBeCloseTo(1 + 2 * LESSON.damage);
+    expect(damage(twice, 1)).toBeCloseTo(damage(start, 1));
+    expect(damage({ ...start, losses: { 2: 500 } }) / damage(start)).toBeCloseTo(1 + LESSON.most * LESSON.damage);
+    expect(clean(JSON.parse(JSON.stringify(twice)))!.losses).toEqual({ 2: 2 });
+    expect(finishRun(twice, { ...result(twice, 15, { won: true }), config: runConfig(twice, { ...options, stage: 2 }) }).save.losses).toEqual({});
+  });
   it('pays a trophy with a first win, and starts runs in the chosen colour after a chapter', () => {
     const start = newSave(), first = finishRun(start, result(start, 15, { won: true }));
     expect(first.rewards.unlocks).toContainEqual({ kind: 'trophy', id: '1', title: 'Boss trophy', text: `${STAGES[0]!.trophy.text}, for good` });

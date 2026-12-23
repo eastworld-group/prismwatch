@@ -1,5 +1,5 @@
 import type { CrateId, Goal, Rewards, RunResult, StageId, TurretId, Unlock, WeaponId } from '../../contracts';
-import { CRATES } from '../../data';
+import { CRATES, LESSON, lessonOf } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { damageRows } from '../game/logic';
@@ -79,7 +79,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       const gear = rewards.gear.map((key) => { const v = pieceView(key), li = h('li', 'wait', gearArt(key), h('span', 'pm-tier-name', v.name)); li.dataset['tier'] = String(v.tier); return li; });
       const rows = rewards.unlocks.filter((u) => u.kind !== 'crate' && u.kind !== 'trophy').map((u) => h('li', 'pm-unlock wait', pic(ROW_ICONS[u.kind]), h('span', '', h('strong', '', u.title), h('span', 'pm-dim', u.text))));
 
-      const damage = damageRows(result), fell = result.won ? null : beatenBy(result);
+      const damage = damageRows(result), fell = result.won ? null : beatenBy(result), lesson = result.won || endless ? 0 : lessonOf(meta.save.losses[stage]);
       robot = living(meta.info.outfit, result.won ? 'cheer' : 'slump');
       const line = result.won ? `All ${WAVES} waves held` : endless ? `${result.wavesCleared} waves held` : `The city held ${result.wavesCleared} of ${WAVES} waves`;
       // On short screens keep the breakdown available without pushing rewards below the fold, and say that there is news in it.
@@ -95,6 +95,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
         // A lost run says what broke through and what to try. The stars can wait for a win.
         fell ? h('section', 'pm-fell', h('span', '', h('span', 'pm-dim', 'What broke through'), h('strong', '', fell.name), h('span', 'pm-dim', `${fell.percent}% of the damage to the city`)), h('span', 'pm-helps', h('span', 'pm-dim', 'Try'), ...fell.helps.map(sign)))
           : rewards.stars.length ? starGoals(rewards.stars) : null,
+        lesson ? h('p', 'pm-prize new', pic(ICONS.battle), h('span', '', h('strong', '', result.wavesCleared >= LESSON.fromWave && meta.save.losses[stage]! <= LESSON.most ? 'Lesson learned' : 'Lessons'), `+${Math.round(lesson * 100)}% damage on this stage until you win`)) : null,
         ...rewards.unlocks.filter((u) => u.kind === 'trophy').map((u) => h('p', 'pm-prize new', pic(ICONS.goals), h('span', '', h('strong', '', u.title), u.text))),
         endless ? null : waveLine(ctx, stage, result.wavesCleared, 0),
         h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),

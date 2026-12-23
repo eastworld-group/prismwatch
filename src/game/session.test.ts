@@ -116,8 +116,8 @@ describe('Session', () => {
 type Game = ReturnType<typeof play>;
 
 const campaign: RunConfig = {
-  ...config, robotLevel: 10,
-  effects: [{ kind: 'flat', flat: 'base-hp', amount: 10000 }, { kind: 'flat', flat: 'rerolls', amount: 3 }],
+  ...config, robotLevel: 10, stage: 2,
+  effects: [{ kind: 'stat', stat: 'damage', amount: 3 }, { kind: 'flat', flat: 'base-hp', amount: 10000 }, { kind: 'flat', flat: 'rerolls', amount: 3 }],
 };
 
 function advance({ session, frames }: Game) {

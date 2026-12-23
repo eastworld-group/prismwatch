@@ -4,7 +4,7 @@ Almost everything is data. Change a file in `src/data/`, then run `npm run check
 
 | To add | Edit | Also needed |
 |---|---|---|
-| A card | `src/data/cards.ts` | Its word and family in `src/data/words.ts`. A new word needs a picture in `src/ui/game/pictures.ts` |
+| A card | `src/data/cards.ts` | Its word and family in `src/data/words.ts`. A new word needs a picture in `src/ui/game/pictures.ts`. Then run `node tools/cards/render.mjs`, which gives all pictures depth and light (a test fails without it) |
 | A family power | `src/data/families.ts` | A hook, if it does something new |
 | A weapon pair | `src/data/pairs.ts` | Nothing |
 | A weapon trait | `src/data/traits.ts` | Nothing |

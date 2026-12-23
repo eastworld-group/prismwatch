@@ -1,5 +1,5 @@
 import { FEATURES, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CHAPTERS, CRATES, ECONOMY, FEATURE_UNLOCK, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
+import { CHAPTERS, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
 import { countRun, fillOrders, orderById, payAchievements, waveReached } from './counts';
 import { looseGear, receive } from './gear';
 import { nextGoal } from './info';
@@ -51,6 +51,8 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
     const previous = s.bestWave[stage] ?? 0;
     newBest = r.wavesCleared > previous;
     s.bestWave = { ...s.bestWave, [stage]: Math.max(previous, r.wavesCleared) };
+    if (r.won) s.losses = Object.fromEntries(Object.entries(s.losses).filter(([id]) => Number(id) !== stage));
+    else if (!s.stagesWon.includes(stage) && r.wavesCleared >= LESSON.fromWave) s.losses = { ...s.losses, [stage]: (s.losses[stage] ?? 0) + 1 };
     for (const { wave, crate } of MILESTONES) {
       const id = `${stage}:${wave}`;
       if (wave > r.wavesCleared || s.milestones.includes(id)) continue;

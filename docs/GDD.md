@@ -6,7 +6,7 @@
 
 ## The loop
 1. **Home.** Three things: your robot, the one upgrade the coins are best spent on, and a big Play button. Three buttons below: Upgrades (path, parts, weapons, wall), Home, Rewards (crates, goals). A dot means something new or a reward to take, never just that something can be bought.
-2. **Run.** Missiles and machines fall on the city. The robot fights by itself. Kills give Energy, Energy gives card picks at the end of a wave. Waves are 20 s, the boss is wave 15.
+2. **Run.** Missiles and machines fall on the city. The robot fights by itself. Kills give Energy, Energy gives card picks at the end of a wave. Every wave survived gives at least one card, so whoever falls behind still gets choices. At most three at once: the rest waits for the next wave, and nothing is lost before the boss. Waves are 20 s, the boss is wave 15.
 3. **Lose or win**, get coins, gear and crates. Never nothing.
 4. **Buy**: the next thing on the robot's road, a part, a weapon, a wall gun, a merge. See it on the robot. Go again.
 
@@ -20,7 +20,7 @@ A run can be left in the middle, also by closing the page, and goes on later. A 
 - **Bosses** show marks before an attack, and the robot fills them.
 
 ## Upgrades: seven families
-The strategy is in the picks. Every card shows one big word, its own picture and one short sentence, and nearly every card has a colour.
+The strategy is in the picks. Every card shows one big word, its own picture and one short sentence, and nearly every card has a colour. The pictures are rendered with depth, material and light, in the setting of their family. Rare cards have a gold frame. No two cards share word, picture and weapon, and a level-up shows a different number than the cards of the same weapon.
 
 | Family | With 3 cards | With 6 cards |
 |---|---|---|
@@ -96,9 +96,9 @@ Parts, robot purchases and the tree: at once. Crates: run 1. Missions: run 2. Wa
 | Path chosen | Run 4 to 6 |
 | Stage 1 won | Run 2 to 6 |
 | A plan against random picks | At least three times the wins |
-| The seven families | Each wins about as often as the others, with no family that is a trap |
+| The seven families | Each wins about as often as the others, with no family that is a trap and none that is always best |
 | Campaign beaten | Run 25 to 45, about the same on every path and robot |
-| Longest streak of losses with no new best wave | About 6 for the middle player |
+| Longest streak of losses with no new best wave | About 15 for the middle player, and never a wall: every lost try gives 6% more damage on that stage, up to 120%, until it is won |
 
 ## Rules that do not bend
 - The sim is pure, seeded and stepped at 60 ticks a second. Same seed and commands, same run on every engine.
