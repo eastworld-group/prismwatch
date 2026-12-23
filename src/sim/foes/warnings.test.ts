@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { FIELD_W } from '../../contracts';
-import { ASCENSION, BOSS, BOSSES, TUNING } from '../../data';
+import { ASCENSION, BOSS, BOSSES, CHAPTERS, TUNING } from '../../data';
 import { createBattle, type Battle } from '../core/battle';
 import { config, stub } from '../core/fixtures';
 import { hash } from '../core/hash';
@@ -60,10 +60,10 @@ it.each(attacks.filter(a => a.stage >= 7))('applies a missed $id exactly once', 
   const run = warn(id);
   const { boss } = run.state;
   point(run, 0, TUNING.gun.y - 60);
-  advance(run, attack.warnTicks - 1);
+  advance(run, boss!.attack!.warnTicks - 1);
   expect(boss).toMatchObject({ attack: null, stunned: 0 });
   expect(run.events.filter(e => e.kind === 'boss-attack')).toMatchObject([{ attack: id, stopped: false }]);
-  expect(run.state.hp).toBe(TUNING.baseHp - (attack.hit.damage ?? 0));
+  expect(run.state.hp).toBe(TUNING.baseHp - (attack.hit.damage ?? 0) * run.rules.bossDamage);
   if (attack.hit.spawn) {
     expect(run.events.filter(e => e.kind === 'spawn' && e.enemy === attack.hit.spawn!.enemy)).toHaveLength(attack.hit.spawn.count);
   }
@@ -174,12 +174,14 @@ it.each([false, true])('lets every lamp pass one fixed aim through the gap (seco
   expect(run.blocked).toBe(1);
 });
 
-it('requires all three simultaneous Crownfall marks to avoid the hardest hit', () => {
+it('requires all three simultaneous Crownfall marks to avoid the hardest hit in chapter one', () => {
   const run = warn('crownfall');
   const { marks, warnTicks } = run.state.boss!.attack!;
   expect(marks.map(m => m.open)).toEqual([true, true, true]);
   const damage = attacks.find(a => a.id === 'crownfall')!.attack.hit.damage!;
-  for (const { id, attack } of attacks) if (id !== 'crownfall') expect(attack.hit.damage ?? 0).toBeLessThan(damage);
+  for (const { id, attack, stage } of attacks) {
+    if (stage <= CHAPTERS[0]!.last && id !== 'crownfall') expect(attack.hit.damage ?? 0).toBeLessThan(damage);
+  }
   for (const mark of marks.slice(0, 2)) {
     for (let i = 0; i < mark.need; i++) point(run, mark.x, mark.y);
   }

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ASCENSION, BOSS, BOSSES, CARDS, ECONOMY, STAGES, TUNING } from '../../data';
+import { ASCENSION, BOSS, BOSSES, CARDS, ECONOMY, restingTrait, STAGES, TUNING } from '../../data';
 import { damage } from '../combat/damage';
 import { createBattle } from '../core/battle';
 import { config, stub } from '../core/fixtures';
@@ -34,7 +34,8 @@ it.each(STAGES)('stage $id keeps spawning and advancing waves until the mini lea
   for (let n = BOSS.arrival; n < TUNING.waveTicks; n++) step(run);
   expect(s).toMatchObject({ wave: 9, waveTick: 0, phase: 'combat' });
   for (let n = TUNING.waveTicks; n < BOSS.miniTicks - 1; n++) step(run);
-  expect(s.boss).toMatchObject({ id, second: false });
+  expect(s.boss).toMatchObject({ id, second: false, trait: restingTrait() });
+  expect(run.events.some(ev => ev.kind === 'boss-trait')).toBe(false);
   expect(run.events.some(ev => ev.kind === 'spawn' && ev.tick > 8 * TUNING.waveTicks)).toBe(true);
   const warnings = run.events.filter(ev => ev.kind === 'boss-warning');
   expect(warnings.length).toBeGreaterThan(1);
@@ -70,14 +71,14 @@ it('pays one elite core, offers rare or better, and keeps the wave running on a 
   }
 });
 
-it('rotates through all ten Endless bosses before repeating and advances after each kill', () => {
+it('rotates through all Endless bosses before repeating and advances after each kill', () => {
   const run = createBattle({ ...config, endless: true }, stub);
   const s = run.state;
   for (let n = 1; n <= BOSSES.length + 1; n++) {
     s.wave = n * TUNING.waves;
     step(run);
     expect(s.boss).toMatchObject({ boss: BOSSES[(n - 1) % BOSSES.length]!.id, mini: false });
-    damage(run, 0, 0, 1e20, false);
+    damage(run, 0, 0, s.enemies.maxHp[0]! * 2, false);
     step(run);
     expect(s).toMatchObject({ boss: null, phase: 'combat', wave: n * TUNING.waves + 1, waveTick: 0 });
   }

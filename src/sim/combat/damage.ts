@@ -2,6 +2,7 @@ import type { Colour, FusionColour } from '../../contracts';
 import { ELITE, ENEMIES, THREATS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { hitScale } from '../foes/boss';
+import { recordBossHit } from '../foes/bossTraits';
 import { definitions } from './targeting';
 import { alight, isBoss, statsOf, type Hit } from './state';
 
@@ -29,7 +30,7 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   const local = statsOf(run, source);
   const boss = isBoss(run, i);
   let raw = base * stats.damage * stats[colourStat[primary]] * (local.power ?? 1);
-  raw *= hitScale(run, i);
+  raw *= hitScale(run, i, run.piercing ? undefined : weapon);
   if (state.skill?.active && run.skill) {
     const { id } = state.skill;
     if (id === 'overdrive' || id === 'eclipse') raw *= run.skill.params.damage!;
@@ -61,6 +62,7 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   const execute = Math.max(hooks.get('execute')?.params.share ?? 0, local.execute ?? 0);
   e.hp[i] = !boss && after < execute * e.maxHp[i]! ? 0 : Math.max(0, after);
   const amount = before - e.hp[i]! + absorbed;
+  if (boss && run.bossClock.traits) recordBossHit(run, weapon, amount, absorbed);
   if (run.piercing) run.powerDamage += amount;
   else run.damage[weapon] = (run.damage[weapon] ?? 0) + amount;
   report(run, i, amount, colour ?? primary, focused, hit < raw * 0.5);

@@ -11,6 +11,7 @@ import { moveShots, groundPool, enemyPool, projectilePool, remover, type Enemies
 import { removeFoe } from '../foes/enemies';
 import type { Spawn } from './spawning';
 import { shotKind } from '../combat/power';
+import type { TraitClock } from '../foes/bossTraits';
 import type { ThreatPlan } from '../foes/threats';
 
 export interface Battle extends Run {
@@ -32,7 +33,7 @@ export interface Battle extends Run {
   growth: number;
   /** Health the city lost, by what took it. */
   hurtBy: { [K in HurtBy]?: number };
-  bossClock: { start: number; next: number; rest: number; sway: number; jamSlot: number; jamUntil: number };
+  bossClock: { start: number; next: number; rest: number; sway: number; jamSlot: number; jamUntil: number; traits?: TraitClock };
   bolts: number;
   moveShots: ReturnType<typeof moveShots>;
   nextId: number;
