@@ -2,7 +2,7 @@ import { FIELD_W, PROJECTILE_KINDS, type ProjectileKind } from '../../contracts'
 import { COMBAT, TUNING } from '../../data';
 import { weaponStats } from '../build';
 import type { Battle } from '../core/battle';
-import { statsOf, type Stats } from './state';
+import { WALL, statsOf, type Stats } from './state';
 import { seekers, target } from './targeting';
 
 export function shotDamage(run: Battle, source: number, stats: Stats, amount: number) {
@@ -16,18 +16,20 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
   rank: number, x: number, y: number, secondary = false, lives = 1, dirX = 0, dirY = 0) {
   const { projectiles: p, enemies: e, tick, weapons } = run.state;
   if (kind === 'drone' || kind === 'mini-missile') secondary = true;
-  const stats = secondary ? weaponStats(run.build, 'seeker-missiles', 1) : statsOf(run, source, rank);
-  if (!secondary) amount = shotDamage(run, source, stats, amount);
-  run.emit({ tick, kind: 'fire', slot: source, weapon: weapons[source]!.weapon, target: e.id[enemy] ?? 0 });
+  const wall = source >= WALL;
+  const stats = wall ? run.turretStats[source - WALL]! : secondary ? weaponStats(run.build, 'seeker-missiles', 1) : statsOf(run, source, rank);
+  if (!wall && !secondary) amount = shotDamage(run, source, stats, amount);
+  if (!wall) run.emit({ tick, kind: 'fire', slot: source, weapon: weapons[source]!.weapon, target: e.id[enemy] ?? 0 });
   if (p.count === p.capacity) {
     let newest = -1;
     for (let j = 0; j < p.count; j++) {
+      if ((wall || p.source[j]! >= WALL) && p.source[j] !== source) continue;
       if (PROJECTILE_KINDS[p.kind[j]!] !== 'bolt' && (newest < 0 || p.id[j]! > p.id[newest]!)) newest = j;
     }
     if (newest >= 0) p.damage[newest]! += amount * lives;
     return;
   }
-  if (kind === 'slug' && run.slugs) run.slugs.fired++;
+  if (!wall && kind === 'slug' && run.slugs) run.slugs.fired++;
   const i = p.count++;
   const speed = kind === 'drone' ? COMBAT.droneSpeed : stats.speed!;
   p.id[i] = run.nextId++;

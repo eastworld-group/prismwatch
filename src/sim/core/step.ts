@@ -3,6 +3,7 @@ import { TUNING, WAVE } from '../../data';
 import { baseHits, resolveDeaths } from '../combat/deaths';
 import { aimCommand, periodicEffects, updateAim } from '../combat/aim';
 import { burn } from '../combat/ground';
+import { burnCraters, fireTurrets } from '../combat/turrets';
 import { flyProjectiles } from '../combat/projectiles';
 import { advanceEnemies } from '../foes/fall';
 import { expireSlows } from '../combat/statuses';
@@ -115,7 +116,9 @@ export function step(run: Battle) {
   expireSlows(run);
   support(run);
   fireWeapons(run);
+  if (s.turrets.length) fireTurrets(run);
   flyProjectiles(run);
+  if (s.turrets.length && run.fires.count) burnCraters(run);
   burn(run);
   const hadBoss = !!s.boss;
   resolveDeaths(run);
