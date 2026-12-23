@@ -67,6 +67,10 @@ it('Auto-aim turns to a low enemy it can reach and leaves one it cannot', () => 
   for (let n = 0; n < 60; n++) updateAim(run);
   expect([...e.lit.slice(0, 2)]).toEqual([0, 1]);
   run.removeEnemy(low);
+  // Level with the gun and right on it: there is no direction to turn to.
+  addEnemy(run, gun.x, gun.y, 1000);
+  updateAim(run);
+  expect([aim.x, aim.y].every(Number.isFinite)).toBe(true);
   const high = addEnemy(run, 300, 200);
   for (let n = 0; n < 60; n++) updateAim(run);
   expect(e.lit[high]).toBe(1);

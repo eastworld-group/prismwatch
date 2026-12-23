@@ -1,31 +1,38 @@
 # Status
 
-**All 5 phases are built, tested and live.** What is left is a real phone and real ears.
+**The second version is built and live.** It follows what the player said about the first one: no holding, a wider view, a weak robot at the start, a home, and a path to grow along. Why each change was made: `docs/research/v2.md`.
 
 ## In the game
-- 10 stages with 15 waves each, 6 bosses with attacks you can stop, Endless, 10 Ascension levels
-- 6 robots to unlock, each with its own skill, 10 levels and 4 looks
-- 9 weapons with 20 levels and permanent traits, 105 cards, 3 colour fusions, 9 weapon pairs
-- 40 base upgrades, 24 modules, orders, 37 achievements, mastery
-- Saves on the device, copy and load as text, settings, sound and music, offline play, Home Screen icon
-- Nothing costs money. There are no ads, timers or daily chores
+- The gun fires by itself. A slide turns it, a tap points it, and it stays where you leave it. Auto-aim is optional and a little weaker
+- Small robot, high sky. Missiles fall, smoke, and mark the place where they will land
+- Home first: your robot, its Power, 6 parts with 30 levels, and the next step always in sight
+- Rusty is weak and taped together. At level 5 he is rebuilt along a path: Missile, Laser or Storm. Each has 2 robots, 10 levels, its own weapons and its own skill. Changing later gives every coin back
+- 10 weapons with 20 levels, 18 pieces of gear in 5 tiers that show on the robot, 2 kinds of crate with the odds written on them, merging
+- 117 cards, 9 weapon pairs, 3 fusions, 10 stages of 15 waves, 6 bosses, Endless, 10 Ascension levels
+- Missions, 41 achievements, a patrol that earns while you are away
+- Saves on the device, copy and load as text, sound and music, offline play, Home Screen icon
+- Nothing costs money. No ads, no energy, no daily chores
 
 ## Last full test (2026-12-23)
-- `npm run check`: types, lint, build and 294 unit tests pass
-- `npm run shots`: 21 browser tests pass in Chromium and WebKit, 3 skipped where an engine cannot do them
-- `npm run bots`: 1,000 seeds with 4 ways of playing. Stage 1 on a new save: random cards 21.5%, sensible 87.6%, sensible with Auto-Lock 95.2%, expert 99.4%
-- `npm run bots -- --career 40`: 40 of 40 beat the campaign, at run 23 / 25 / 28 (min, median, max). Longest losing streak 6
-- Endless ends by itself: about wave 90 with everything maxed
-- 4 fixed runs give the same fingerprint in Node, Chromium and WebKit
-- `npm audit`: 0 known problems
+- `npm run check`: types, lint, build and 333 unit tests pass
+- `npm run shots`: 33 browser tests pass in Chromium and WebKit
+- `npm run bots`: 48 simulated players for each way of playing, from an empty save (lowest / middle / highest)
+
+| | Turns the gun by hand | Auto-aim | Never touches the battle |
+|---|---|---|---|
+| Wave reached in the first run | 3 / 4 / 6 | 3 / 3 / 6 | 2 / 2 / 3 |
+| Stage 1 won in run | 4 / 5 / 6 | 5 / 7 / 10 | 12 / 17 / 26 |
+| All 10 stages won in run | 24 / 31 / 38 | 27 / 33 / 39 | 33 of 48 within 60 runs |
+
+- After each of the first 10 runs there was always something to buy
 
 ## Not tested
 - Frame rate, heat and touch on a real iPhone
 - How the sound sounds. Only its loudness was measured
-- A real person's difficulty. Bots do not get tired or distracted
-- Moving a live player from one version to the next
+- A real person's difficulty. Simulated players do not get tired or distracted
 
 ## Good to know
+- Progress from the first version is not carried over, only its settings. The old save stays on the device, untouched
 - git and python3 on this Mac stop until the human accepts Xcode's licence. Prefix commands with `DEVELOPER_DIR=/Library/Developer/CommandLineTools`
 - Publishing uses the `gh-pages` branch, because the GitHub sign-in lacks the `workflow` permission
 - How to add content: `docs/ADDING.md`. Design: `docs/GDD.md`. Reviews: `docs/reports/`

@@ -37,7 +37,7 @@ function steer(run: Battle) {
     for (let i = 0; i < e.count; i++) {
       if (e.hp[i]! <= 0 || e.y[i]! < 0) continue;
       // Too low at the side for the gun to reach. Something else can still be saved.
-      if (Math.abs(e.x[i]! - gun.x) > widest * (gun.y - e.y[i]!)) continue;
+      if (e.y[i]! >= gun.y || Math.abs(e.x[i]! - gun.x) > widest * (gun.y - e.y[i]!)) continue;
       if (best < 0 || e.y[i]! > e.y[best]! || (e.y[i] === e.y[best] && e.id[i]! < e.id[best]!)) best = i;
     }
     if (best >= 0) {

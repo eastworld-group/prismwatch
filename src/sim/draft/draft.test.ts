@@ -334,3 +334,16 @@ it('reserves a weapon card among three fusions when all weapons are maxed', () =
     draft.command(r, { kind: 'skip' });
   }
 });
+
+it('never offers a card that would weaken the same rule from worn gear', () => {
+  const only = CARDS.find(c => c.effect.kind === 'behaviour' && c.effect.hook === 'tenth-shot')!;
+  const seen = (worn: boolean) => {
+    const run = makeRun();
+    exhaust(run, only.id);
+    if (worn) applyEffect(run.build, { kind: 'behaviour', hook: 'tenth-shot', params: { every: 9, multiplier: 8 } });
+    draft.open(run);
+    // With nothing left to offer there is no draft at all.
+    return run.state.draft?.offers.includes(only.id) ?? false;
+  };
+  expect([seen(false), seen(true)]).toEqual([true, false]);
+});
