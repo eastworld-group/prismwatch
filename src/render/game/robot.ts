@@ -4,6 +4,7 @@ import type { Phase, RunConfig } from '../../contracts/sim';
 import { TUNING } from '../../data/tuning';
 import { loadArt, makePuppet, type Puppet } from '../artTextures';
 import { AIM_LIMIT } from './aim';
+import { Mounts } from './mounts';
 import { clamp, lerp } from './paint';
 
 /** Where the robot stands. It is posed at `height` and drawn at `scale` of that. Its muzzle and racks then land on TUNING.gun and TUNING.racks. */
@@ -27,6 +28,9 @@ const K = STAND.height / ART_H;
 const GUN = ['prop', 'glow'] as const;
 const DROP = { head: 13, back: 5, armBack: 7, armFront: 9, body: 0 } as const;
 const DEFAULT: Motion = { base: 'stand', wings: 'still', weight: 1 };
+
+/** How high above the wall a flyer hangs, in puppet units. He lands when the city is lost. */
+const HOVER = 14;
 
 function joint() { return { x: 0, y: 0, turn: 0, sx: 1, sy: 1 }; }
 function poseBuffer() {
@@ -82,11 +86,14 @@ export function robotPose(profile: Motion | undefined, time: number, lean: numbe
       l.y -= Math.abs(l.x);
       break;
     case 'float':
-      l.y += Math.sin(time * 1.65) * 4 * alive;
+      // He hangs in the air: up when he fires his pack, drifting towards what he aims at.
+      l.y += (Math.sin(time * 1.65) * 4 - HOVER) * alive;
+      l.x = tilt * 7;
+      l.turn = tilt * 0.05 + Math.sin(time * 1.65 - 0.6) * 0.025 * alive;
       break;
   }
   out.bodyX = l.x;
-  out.bodyY = base === 'float' ? slump * 4 + Math.sin(time * 1.65 - 0.32) * 4 * alive : l.y;
+  out.bodyY = base === 'float' ? slump * 4 + (Math.sin(time * 1.65 - 0.32) * 4 - HOVER) * alive : l.y;
 
   // Wing offsets are relative to the torso.
   w.x = w.turn = 0;
@@ -129,6 +136,7 @@ export class Robot {
   private readonly kicks: Kicks = { gun: 0, rack: 0, skill: 0, spin: 0 };
   private readonly barrel: { x: number; y: number };
   private stand: { x: number; y: number } = STAND;
+  readonly mounts: Mounts;
   place(turrets: RunConfig['turrets']): void { this.stand = partnerStand(turrets); }
 
   angleTo(x: number, y: number): number {
@@ -150,26 +158,29 @@ export class Robot {
   static async load(scene: Phaser.Scene, art: CharacterArt, key: string, ratio: number, partner = false): Promise<Robot> {
     const scale = partner ? PARTNER_SCALE : STAND.scale;
     await loadArt(scene, art, K * scale * ratio, key);
-    return new Robot(scene, art, key, scale);
+    return new Robot(scene, art, key, scale, ratio);
   }
 
-  private constructor(private readonly scene: Phaser.Scene, private readonly art: CharacterArt, private readonly key: string, private readonly scale: number) {
+  private constructor(private readonly scene: Phaser.Scene, private readonly art: CharacterArt, private readonly key: string, private readonly scale: number, ratio: number) {
     if (scale === PARTNER_SCALE) this.stand = LEFT;
     this.puppet = makePuppet(scene, art, STAND.height, key).setPosition(STAND.x, STAND.y).setDepth(scale === PARTNER_SCALE ? 5.9 : 6);
     for (const [name, part] of this.puppet.parts) this.rest.set(name, { x: part.x, y: part.y, sx: part.scaleX, sy: part.scaleY });
     const muzzle = art.sockets?.muzzle ?? { x: ART_W / 2, y: 20 }, hand = art.parts.find((p) => p.name === 'prop')?.pivot ?? muzzle;
     this.barrel = { x: (muzzle.x - hand.x) * K, y: (muzzle.y - hand.y) * K };
+    this.mounts = new Mounts(scene, this.puppet, K, K * scale * ratio);
     this.draw(0, 0, 0, 0, 'combat');
   }
 
   /** Takes the drawing and its textures away, to make room for another robot. */
   destroy(): void {
+    this.mounts.clear();
     this.puppet.destroy();
     for (const part of this.art.parts) this.scene.textures.remove(`${this.key}:${part.name}`);
   }
 
   clear(): void {
     this.turn = this.kicks.skill = this.kicks.spin = this.kicks.rack = this.kicks.gun = this.hurt = this.lean = this.cheer = this.slump = 0;
+    this.mounts.clear();
   }
 
   launch(heavy: boolean): void { this.kicks.rack = Math.min(1.6, Math.max(this.kicks.rack, heavy ? 1.6 : 0.8)); }
@@ -235,6 +246,7 @@ export class Robot {
     if (head) { head.rotation = lerp(clamp(this.lean * 0.42, -0.24, 0.24), 0.3, slump) + jolt * 0.22 + cheer * Math.sin(time * 12.8) * 0.06; head.x += this.lean * 3; }
     const back = p.get('back');
     if (back) { const kick = kicks.rack * pose.recoil; back.y += kick * 8; back.x -= kick * 2; back.rotation = -kick * 0.07; }
+    this.mounts.draw(dt, bodyX, bodyY, kicks.rack * pose.recoil * 8);
     const fist = p.get('armBack');
     if (fist) fist.rotation = cheer * (1.95 + Math.sin(time * 12.8) * 0.2) + breath * 0.012 - slump * 0.14 - hurt * 0.2;
 

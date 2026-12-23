@@ -6,7 +6,11 @@ import { lookNamed } from './city';
 import { clamp, settings } from './paint';
 import { BattleScene, type Costume } from './scene';
 
-const costume = (outfit: Outfit, look: string): Costume => ({ art: getOutfitArt(outfit), key: outfitKey(outfit), partner: outfit.partner, look: lookNamed(look) });
+const costume = (outfit: Outfit, look: string): Costume => {
+  // In battle the weapons are bolted on one by one, as the run hands them out.
+  const bare: Outfit = { ...outfit, weapons: [] };
+  return { art: getOutfitArt(bare), key: outfitKey(bare), partner: outfit.partner, look: lookNamed(look) };
+};
 /** Shown until the first `prepare`. */
 const BARE: Outfit = {
   form: 1, robot: null, side: null, build: null,

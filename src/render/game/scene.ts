@@ -504,6 +504,7 @@ export class BattleScene extends Phaser.Scene {
       this.roadAge += quick;
     }
 
+    if (state.phase !== 'draft') robot.mounts.carry(state.weapons, 1, this.partnerSlot, this.calm);
     robot.draw(this.clock, dt, angleTo(state.aim.x, state.aim.y), this.beams.heat, state.phase, this.entrance);
 
     const mid = (FIELD_H - extent.sky) / 2, tall = FIELD_H + extent.sky, rim = (tint: number, alpha: number) => layers.screen.sprite(atlas.edge, FIELD_W / 2, mid, (FIELD_W + 30) / atlas.edge.w, (tall + 30) / atlas.edge.h, 0, tint, alpha);

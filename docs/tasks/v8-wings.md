@@ -30,3 +30,15 @@ Tier 4: folded on the pack, only spar, gearbox and first panels. Tier 5: half op
 
 ## Prove it
 Look at `shots/forms.png` and `shots/finals.png` after every round, at full size and as silhouettes. Hard questions: Can I name the suit from the black outline alone? Are builds 0 and 1 different at a glance? Would an engineer believe the hinge? Does anything still look like a feather? At least four rounds. Extend `art.test.ts`: twelve different wing outlines, four tiers each different.
+
+## After the first round: twelve good ideas, not yet wings
+- **Root and height.** Both wings grow from one yoke across his shoulder blades. The near wing now starts at the hip and reads as a tool on his belt. Spars leave from behind the shoulders, y 85 to 105, go outward and up on the left, outward and slightly up on the right, passing behind the arm and below the gun.
+- **Size.** Form 7 spans nearly the whole width with bleed 45 (the limit is now 45). Form 6: 36, form 5: 24, form 4 folded inside the canvas. At form 7 the wings are the largest thing in the picture and he still reads first, because they are darker behind him.
+- **One pair.** Left and right are the same machine seen in perspective, balanced around his spine.
+- **Glory.** The last form needs its moment: lit working ends, prism edge, one shape that rises above his head on the left side.
+
+## Upgrades you can see during a run
+Weapons picked in a run get bolted onto him and grow. Export from `registry.ts`:
+`getMountArt(weapon: WeaponId, rank: 1 | 2 | 3 | 4 | 5): { svg: string; box: 60 }`, a 60 x 60 drawing, foot of the bracket at (30, 54), pointing up. All twelve weapons, each clear at 14 pixels. Every rank adds a visible piece: 1 bare device on a bracket, 2 second barrel or coil, 3 enamel casing and gauge, 4 brass and a larger head, 5 lit and hot. Same engineering style as the wings.
+And `MOUNT_SPOTS`: six places in art coordinates with a small turn, in filling order, that stay clear of face, gun and flames in both poses (left bottle top, right bottle top, near shoulder, far shoulder, belt left, belt right). Weapons already in the outfit take the first places.
+Test: valid svg, five different drawings for each weapon, no two weapons alike.
