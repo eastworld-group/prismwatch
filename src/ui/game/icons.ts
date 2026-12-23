@@ -1,4 +1,4 @@
-import { COLOUR_SHAPE, type CardDef, type CardEffect, type Colour, type FlatId, type FusionColour, type HookId, type NodeDef, type SkillId, type StatId, type WeaponId } from '../../contracts';
+import { COLOUR_SHAPE, type CardDef, type CardEffect, type Colour, type FlatId, type FusionColour, type HookId, type Visitor, type SkillId, type StatId, type WeaponId } from '../../contracts';
 
 /**
  * Icons on a 32 grid, in the robot's materials: b is worn bone, o is ochre, s is steel, d is a dark gap,
@@ -27,6 +27,8 @@ export const shapeSvg = (colour: Colour): string => `<svg class="pw-shape" data-
 const core = (colour: Colour) => svg(RING + `<g class="e" transform="translate(9.500 9.200) scale(.82)">${SHAPES[colour]}</g>`);
 
 const WEAPON_ICONS: Record<WeaponId, string> = {
+  popgun: svg(at(15, 17, 1, p('s', 'M-4-8H4V6H-4Z') + p('b', 'M-6-10H6V-6H-6ZM-7 1H7V9H-7Z') +
+    p('d', 'M-6 4H2V6H-6Z') + p('o', 'M-5-4H5V-1H-5Z') + p('e', 'M-2-16H2V-12H-2ZM3 3H6V7H3Z'), 34)),
   'seeker-missiles': svg(at(7, 18, .86, MISSILE, -10) + at(25, 18, .86, MISSILE, 10) + at(16, 14, 1.080, MISSILE)),
   'lance-laser': svg(line('e', 'M16 18V2', 4) + p('w', 'M15 2h2V18h-2Z') + p('b', 'M9 15h4v6h6v-6h4V26H9Z') + p('s', 'M6 24H26V30H6Z') + p('d', 'M11 26h10v2H11Z')),
   'siege-rocket': svg(at(16, 16, 1.45, MISSILE, 45)),
@@ -55,8 +57,8 @@ const STAT_ICONS: Record<StatId, string> = {
   'damage-green': core('green'),
   'damage-blue': core('blue'),
   'fire-rate': svg(at(10.500, 17, 1.100, MISSILE) + line('e', 'M19 13 24 8 29 13M19 20 24 15 29 20M19 27 24 22 29 27', 3)),
-  'focus-bonus': svg(BRACKETS + p('e', 'M16 8 24 16 16 24 8 16Z') + p('w', 'M16 13 19 16 16 19 13 16Z')),
-  'focus-capacity': svg(p('s', 'M12 2H20V5H25V30H7V5H12Z') + p('d', 'M10 8H22V27H10Z') + p('e', 'M11.500 9.500H20.500V13.500H11.500ZM11.500 15.200H20.500V19.200H11.500ZM11.500 21H20.500V25.500H11.500Z')),
+  'lock-bonus': svg(BRACKETS + p('e', 'M16 8 24 16 16 24 8 16Z') + p('w', 'M16 13 19 16 16 19 13 16Z')),
+  'lock-width': svg(line('s', 'M14 29 3 4M18 29 29 4', 3) + LOCK_MARK),
   energy: svg(p('s', 'M13.500 2H18.500L19.300 6 22.600 7.400 26 5.200 28.800 8.500 26.500 12 27.500 15 31 16.500 30 21 26 21.500 23.500 24.500 24 28.500 19.500 30 17 27H14L11.500 30 7.500 28.300 8 24.200 5.800 21.500 2 21 1.200 16.500 5 14.500 6 11.400 4 8 7.200 4.800 10.700 7Z') + p('d', 'M16 8 24 16 16 24 8 16Z') + p('e', 'M18 9.500 11.500 17H15.500L14 22.500 20.500 15H16.500Z')),
   'splash-radius': svg(at(16, 16, .72, BLAST) + line('s', 'M10 3.500 3.500 3.500 3.500 10M22 3.500H28.500V10M28.500 22V28.500H22M10 28.500H3.500V22', 2.8)),
 };
@@ -118,7 +120,7 @@ export const weaponIcon = (id: WeaponId): string => WEAPON_ICONS[id] ?? UNKNOWN;
 
 export const skillIcon = (id: SkillId): string => SKILL_ICONS[id];
 
-/** What an upgrade does, whatever gives it: a card, a module, a trait or a base node. */
+
 export function effectIcon(e: CardEffect | null | undefined): string {
   switch (e?.kind) {
     case 'build': case 'rank': case 'weapon': return weaponIcon(e.weapon);
@@ -126,6 +128,10 @@ export function effectIcon(e: CardEffect | null | undefined): string {
     case 'stat': return STAT_ICONS[e.stat];
     case 'flat': return FLAT_ICONS[e.flat];
     case 'behaviour': return HOOK_ICONS[e.hook] ?? UNKNOWN;
+    case 'deal':
+      if (e.heal) return HOOK_ICONS.repair;
+      if (e.coins) return ICONS.coins;
+      return e.rare ? ICONS.core : FLAT_ICONS.offers;
     case 'all': return effectIcon(e.effects[0]);
     default: return UNKNOWN;
   }
@@ -133,6 +139,10 @@ export function effectIcon(e: CardEffect | null | undefined): string {
 export const cardIcon = (card: CardDef | null): string => effectIcon(card?.effect);
 
 export const ICONS = {
+  coins: svg('<circle class="o" cx="16" cy="16" r="14"/><circle class="e" cx="16" cy="15" r="12"/>' +
+    p('o', 'M16 5 26 15 16 25 6 15Z') + p('w', 'M16 9 22 15 16 21 10 15Z')),
+  mechanic: svg(p('b', WRENCH)),
+  dealer: svg(p('e', 'M16 1 29 16 16 31 3 16Z') + p('d', 'M16 10 21 16 16 22 11 16Z')),
   pause: svg(p('b', 'M8 6H13.500V26H8ZM18.500 6H24V26H18.500Z')),
   energy: svg(p('e', 'M19 1 6 18H14L11 31 26 13H17.500Z')),
   held: svg(p('s', SHIELD) + p('d', 'M16 6.300 24 9.200V16C24 20.700 21 24 16 26.300 11 24 8 20.700 8 16V9.200Z') + p('e', 'M10.500 15.500 13 13 15.300 15.300 20 10 22.500 12.500 15.300 20.500Z')),
@@ -161,4 +171,24 @@ export const ICONS = {
   mastery: svg(p('s', 'M8 2H14L18 13H12ZM24 2H18L14 13H20Z') + p('o', 'M16 11A9 9 0 1 1 15.900 11Z') + p('d', 'M16 15A5 5 0 1 1 15.900 15Z') + p('e', 'M16 17 19 20 16 23 13 20Z')),
 } as const;
 
-export const BRANCH_ICONS: Record<NodeDef['branch'], string> = { armour: FLAT_ICONS['base-hp'], repair: svg(p('b', WRENCH)), energy: ICONS.energy, power: STAT_ICONS.damage, command: ICONS.lock };
+export const BRANCH_ICONS = { armour: FLAT_ICONS['base-hp'], repair: svg(p('b', WRENCH)), energy: ICONS.energy, power: STAT_ICONS.damage, command: ICONS.lock };
+
+
+export const PORTRAITS: Record<Visitor, string> = {
+  mechanic: svg(
+    p('s', 'M4 48V41L16 35H32L44 41V48ZM5 18H43V31H5Z') +
+    p('b', 'M9 15H39V32L32 39H16L9 32Z') +
+    p('d', 'M11 19H37V28L34 30H14L11 27ZM18 33H30V35H18Z') +
+    p('e', 'M15 22H20V27H15ZM28 22H33V27H28Z') +
+    p('o', 'M9 16V11L17 4H31L39 11V16ZM12 37L18 40V48H12ZM36 37L30 40V48H36Z') +
+    p('e', 'M5 14H43V18H5ZM20 2H28V14H20Z') +
+    p('w', 'M21 3H23V12H21ZM6 14H19V16H6Z') +
+    at(33, 34, .44, p('b', WRENCH), -20), 48),
+  dealer: svg(
+    '<path fill="#77658d" d="M2 48V40L9 34 5 22 12 8 26 2 39 11 44 28 39 35 46 41V48Z"/>' +
+    p('d', 'M9 24 19 12 34 16 40 25 34 36 24 42 13 35Z') +
+    p('e', 'M13 21L22 24V27H16ZM35 21L26 24V27H32Z') +
+    p('b', 'M19 31H31L24 35Z') +
+    '<path fill="#ad92cc" d="M5 22 12 8 26 2 19 9ZM2 34 20 41 24 48H16ZM46 34 28 41 24 48H32Z"/>' +
+    p('o', 'M24 4 29 9 24 14 19 9Z') + p('w', 'M24 6 27 9 24 12 21 9Z'), 48),
+};

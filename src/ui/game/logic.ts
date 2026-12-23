@@ -1,4 +1,4 @@
-import { TICKS_PER_SECOND, type CardDef, type Colour, type FocusState, type FusionColour, type Rarity, type RunResult, type SimState, type WeaponDef, type WeaponId } from '../../contracts';
+import { TICKS_PER_SECOND, type CardDef, type Colour, type FusionColour, type Rarity, type RunResult, type SimState, type WeaponDef, type WeaponId } from '../../contracts';
 import { CARDS, TUNING, WEAPONS } from '../../data';
 
 /** Everything here is free of the page, so it can be tested on its own. */
@@ -154,6 +154,7 @@ export interface CardView {
   readonly text: string;
   /** Short line under the name: "Rank 2 to 3", "New weapon", "Have 1 of 4". */
   readonly note: string;
+  readonly price?: string;
   readonly rarity: Rarity;
   readonly colours: readonly Colour[];
   readonly def: CardDef | null;
@@ -170,11 +171,21 @@ function cardColours(card: CardDef): readonly Colour[] {
   return [...new Set((card.needs?.weapons ?? []).flatMap((id) => weaponDef(id)?.colour ?? []))];
 }
 
+const names = new Map([
+  ['Marked for scrap', 'Marked to burst'], ['Scrap trap', 'Mine trap'],
+  ['Sharp lock', 'Sharp aim'], ['Lock echo', 'Stay Locked'],
+]);
+const cardName = (def: CardDef) => names.get(def.name) ?? def.name;
+const cardText = (text: string) => text.replace(/\bbase\b/g, 'city').replace(/\bBase\b/g, 'City').replace('The Lock cone', 'Your aim cone');
+
 export function cardView(id: string, build: Build): CardView {
   const def = cardById.get(id);
   if (!def) return { id, name: capital(id.replaceAll('-', ' ')), text: '', note: '', rarity: 'common', colours: [], def: null, hint: null };
-  const base = { id, name: def.name, text: def.text, rarity: def.rarity, colours: cardColours(def), def, hint: fusionHint(def, build) };
+  const base = { id, name: cardName(def), text: cardText(def.text), rarity: def.rarity, colours: cardColours(def), def, hint: fusionHint(def, build) };
   const e = def.effect;
+  if (e.kind === 'deal' && e.max && e.max < 0) {
+    return { ...base, note: '', price: `Lose ${Math.round(-100 * e.max)}% of full health`, text: base.text.replace(/^Lose .*?\.\s+/, '') };
+  }
   if (e.kind === 'build') return { ...base, note: 'New weapon' };
   if (e.kind === 'rank') {
     const weapon = weaponDef(e.weapon), from = rankOf(build, e.weapon);
@@ -192,7 +203,10 @@ export function takenCards(cards: readonly string[]): { id: string; name: string
     const kind = cardById.get(id)?.effect.kind;
     if (kind !== 'build' && kind !== 'rank' && kind !== 'fusion') counts.set(id, (counts.get(id) ?? 0) + 1);
   }
-  return [...counts].map(([id, count]) => ({ id, name: cardById.get(id)?.name ?? id, count, def: cardById.get(id) ?? null }));
+  return [...counts].map(([id, count]) => {
+    const def = cardById.get(id) ?? null;
+    return { id, name: def ? cardName(def) : id, count, def };
+  });
 }
 
 // ---------- Readouts ----------
@@ -201,15 +215,9 @@ const share = (value: number, of: number) => (of > 0 ? Math.min(1, Math.max(0, v
 /** Whole steps, so a bar only touches the page when it moves by something you can see. */
 export const barSteps = (value: number, of: number, steps = 200): number => Math.round(share(value, of) * steps) / steps;
 
-export const baseIsLow = (hp: number, maxHp: number): boolean => share(hp, maxHp) < 0.3;
-/** Never shows 0 while the base still stands. */
+export const cityIsLow = (hp: number, maxHp: number): boolean => share(hp, maxHp) < 0.3;
+/** Never shows 0 while the city still stands. */
 export const shownHp = (hp: number): number => Math.max(0, Math.ceil(hp));
-
-export type LockMode = 'on' | 'auto' | 'ready' | 'charging';
-export function lockMode(focus: Pick<FocusState, 'active' | 'byAuto' | 'light' | 'capacity'>): LockMode {
-  if (focus.active) return focus.byAuto ? 'auto' : 'on';
-  return focus.light < focus.capacity * TUNING.focus.restartShare ? 'charging' : 'ready';
-}
 
 /** 950, 1.2k, 34k, 1.2m */
 export function shortNumber(n: number): string {
@@ -232,35 +240,10 @@ export function resultText(result: Pick<RunResult, 'won' | 'wavesCleared'> & { r
   return result.won ? { title: 'Won', line: `All ${TUNING.waves} waves beaten`, wave } : { title: 'Lost', line: `You reached wave ${wave} of ${TUNING.waves}`, wave };
 }
 
-// ---------- First-run tips ----------
-
-export type TipId = 'tip-ring' | 'tip-aim' | 'tip-pick';
-type Playing = Pick<SimState, 'phase' | 'boss' | 'focus' | 'cards'>;
-/** Shown one at a time until the player has done the thing once. */
-export const TIPS: Readonly<Record<TipId, string>> = {
-  'tip-ring': 'Hold on the ring to stop the attack',
-  'tip-aim': 'Hold the sky to aim',
-  'tip-pick': 'Tap one. It lasts for this run',
-};
-export function tipFor(state: Playing, seen: (id: TipId) => boolean): TipId | null {
-  if (state.phase === 'draft') return seen('tip-pick') ? null : 'tip-pick';
-  if (state.phase !== 'combat') return null;
-  // The ring is only there while an attack is announced.
-  if (state.boss) return state.boss.attack && !seen('tip-ring') ? 'tip-ring' : null;
-  return seen('tip-aim') ? null : 'tip-aim';
-}
-/** What the player has just shown they can do. */
-export function tipLearned(state: Playing, tip: TipId): boolean {
-  if (tip === 'tip-aim') return state.focus.active && !state.focus.byAuto;
-  if (tip === 'tip-pick') return state.cards.length > 0;
-  const { boss } = state;
-  return boss !== null && (boss.stunned > 0 || (boss.attack !== null && boss.attack.marks.length > 0 && boss.attack.marks.every((m) => m.lit >= m.need)));
-}
-
 // ---------- Robot skill ----------
 
 /** `share` fills the ring: how ready it is. `seconds` is 0 when ready. */
-export function skillView(skill: SimState['skill']): { mode: 'ready' | 'active' | 'charging'; share: number; seconds: number } {
+export function skillView(skill: NonNullable<SimState['skill']>): { mode: 'ready' | 'active' | 'charging'; share: number; seconds: number } {
   if (skill.active > 0) return { mode: 'active', share: 1, seconds: Math.ceil(skill.active / TICKS_PER_SECOND) };
   if (skill.cooldown <= 0) return { mode: 'ready', share: 1, seconds: 0 };
   return { mode: 'charging', share: barSteps(skill.cooldownMax - skill.cooldown, skill.cooldownMax, 100), seconds: Math.ceil(skill.cooldown / TICKS_PER_SECOND) };

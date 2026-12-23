@@ -1,5 +1,9 @@
 import type { RenderFrame, SimEvent } from '../contracts';
+import { ENEMIES, TUNING } from '../data';
 import { bar, loops, rate, sound, type Effect, type Scene } from './synth';
+
+const warhead = ENEMIES.findIndex(e => e.id === 'warhead');
+const whistleLine = TUNING.baseLine * 2 / 3;
 
 function cue(e: SimEvent): Effect | undefined {
   switch (e.kind) {
@@ -7,12 +11,14 @@ function cue(e: SimEvent): Effect | undefined {
     case 'arc': return e.rail ? 'rail-driver' : 'arc-coil';
     case 'barrier': return e.broke ? 'break' : 'barrier';
     case 'splash': return e.radius < 55 ? 'small' : e.radius < 90 ? 'medium' : 'large';
-    case 'death': return e.elite ? 'elite' : 'death';
+    case 'base-hit': return e.enemy === 'warhead' ? 'thud' : 'base-hit';
+    case 'death':
+      if (e.enemy === 'warhead' && e.y < whistleLine) return 'crack';
+      return e.elite ? 'elite' : 'death';
     case 'boss-attack': return e.stopped ? 'stopped' : 'breach';
     case 'boss-second': return 'boss-start';
     case 'run-end': return e.won ? 'win' : 'loss';
     case 'skill': return e.skill;
-    case 'focus': return e.state;
     case 'spawn': case 'draft-close': return;
     default: return e.kind;
   }
@@ -26,11 +32,11 @@ interface Voice {
   clean(): void;
 }
 
-const quiet = new Set<Effect>(['hit', 'small', 'death', 'count', 'tap', 'ready']);
+const quiet = new Set<Effect>(['hit', 'small', 'death', 'count', 'tap']);
 const duck = new Set<Effect>(['fusion', 'boss-warning', 'boss-death']);
 const held = new Set<Effect>(loops);
 const spacing: Partial<Record<Effect, number>> = {
-  hit: .15, death: .076, small: .085, medium: .12, large: .17,
+  whistle: 0, crack: .09, thud: .15, hit: .15, death: .076, small: .085, medium: .12, large: .17,
 };
 
 export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
@@ -90,6 +96,10 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
   function play(key: Effect, count = 1, loop = false) {
     const now = ctx.currentTime;
     if (now - (last.get(key) ?? -1) < (spacing[key] ?? .055)) return;
+    if (key === 'whistle') {
+      let occupied = 0;
+      for (const v of active) if (v.key === key && ++occupied >= heights.length) return;
+    }
     let data = buffers.get(key);
     if (!data) buffers.set(key, data = buffer(sound(key)));
     const special = duck.has(key);
@@ -104,15 +114,45 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
     }
     v.src.loop = loop;
     v.src.playbackRate.value = special || loop ? 1 : .977 + Math.random()*.046;
+    if (key === 'whistle' && !loop) v.src.playbackRate.setTargetAtTime(.5, now, .7);
     v.gain.gain.value = loop ? 0 : 1 + Math.min(.48, (count-1)*.08);
     if (loop) v.gain.gain.setTargetAtTime(1, now, .014);
     v.src.start();
     return v;
   }
 
+  // Follow the two closest warheads by height. Kills can shuffle pool slots every tick.
+  const heights = [0, 0];
+  function whistles(enemies: RenderFrame['state']['enemies'] | undefined) {
+    heights.fill(0);
+    if (enemies) for (let i = 0; i < enemies.count; i++) {
+      const y = enemies.y[i]!;
+      if (enemies.kind[i] !== warhead || y < whistleLine) continue;
+      if (y > heights[0]!) { heights[1] = heights[0]!; heights[0] = y; }
+      else if (y > heights[1]!) heights[1] = y;
+    }
+    let playing = 0;
+    for (const v of active) {
+      if (v.key !== 'whistle' || !v.src.loop || v.priority < 0) continue;
+      const y = heights[playing++];
+      if (y) tune(v, y);
+      else fade(v, .045);
+    }
+    while (heights[playing]) {
+      const v = play('whistle', 1, true);
+      if (!v) break;
+      tune(v, heights[playing++]!);
+    }
+  }
+
+  function tune(v: Voice, y: number) {
+    const fall = (y - whistleLine) / (TUNING.baseLine - whistleLine);
+    v.src.playbackRate.setTargetAtTime(1.35 - .88 * fall, ctx.currentTime, .04);
+  }
+
   function frame({state: s, events, paused}: RenderFrame) {
     seed = s.config.seed;
-    danger = Math.min(1, (s.wave-1)/14 + .72*(1-s.hp/s.maxHp));
+    danger = Math.min(1, (s.wave-1)/Math.max(1, TUNING.waves-1) + .72*(1-s.hp/s.maxHp));
     batch.clear();
     for (const event of events) {
       const k = cue(event);
@@ -122,11 +162,12 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
     if (s.cards.length > cards && !batch.has('fusion')) play('pick');
     cards = s.cards.length;
     const live = !paused && s.phase === 'combat';
+    whistles(live ? s.enemies : undefined);
     for (const k of loops) {
-      const w = s.weapons.find(w => w.weapon === k && w.targets.length);
+      const w = s.weapons.find(w => w.weapon === k && (w.targets.length || w.end));
       let current: Voice | undefined;
       for (const v of active) if (v.key === k && v.src.loop && v.priority >= 0) current = v;
-      if (live && (k === 'hum' ? s.focus.active : w || batch.has(k))) {
+      if (live && (w || batch.has(k))) {
         current ??= play(k, 1, true);
         if (current && k === 'lance-laser')
           current.src.playbackRate.setTargetAtTime(1 + .86*(w?.ramp ?? 0), ctx.currentTime, .036);
