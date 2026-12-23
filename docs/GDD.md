@@ -52,7 +52,7 @@ The field is still 540 x 960 units, but everything on it is about 30% smaller, s
 | Blade | Lines, up close | Nix | Buzz Blade, Gravity Charge, Rail Driver |
 | | | Bram | Buzz Blade, Scorch Jet, Shield Pylon |
 
-From tier S he becomes one of **twelve types**: Rocket, Boulder, Swarm, Lightning, Laser, Fire, Prism, Frost, Blade, Gravity, Saw or Fortress. See `ITEMS.md`.
+**The weapon item decides how he fights**, from the first tier on. Twelve weapons are won from bosses and can be swapped for free. Each stands for one of **twelve types**: Rocket, Boulder, Swarm, Lightning, Laser, Fire, Prism, Frost, Blade, Gravity, Saw or Fortress. See `ITEMS.md`.
 
 The third weapon comes with a weapon of tier S. The side path adds a small weapon of another path. The six suits were measured against each other at every tier (`EVEN` in `src/data/items.ts`): the choice is about taste, not about the right answer.
 

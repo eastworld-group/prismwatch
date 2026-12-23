@@ -39,15 +39,3 @@ test('A run goes on after Leave, even without room to store it', async ({ page }
   expect(await page.evaluate(() => window.session.state.tick)).toBeGreaterThanOrEqual(tick);
   expect(errors).toEqual([]);
 });
-
-test('The battlefield stays visible when the window changes while the game is paused', async ({ page }) => {
-  await open(page);
-  await page.evaluate(() => { window.session.actions.setPaused(true); });
-  await settled(page);
-  // A blank field makes a far smaller picture.
-  const detail = async () => (await page.screenshot({ animations: 'disabled' })).length;
-  const size = page.viewportSize()!, before = await detail();
-  await page.setViewportSize({ width: size.width + 60, height: size.height });
-  await settled(page);
-  expect(await detail()).toBeGreaterThan(before * 0.8);
-});

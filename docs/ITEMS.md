@@ -15,11 +15,13 @@ The goal: one brass steam robot with a rope-tied rocket who grows into one of **
 
 - Always one question, always two answers (three at the start), each with a picture and one line. Every answer changes how he fights **and** how he looks.
 - **Never by surprise**: a bar shows how many of the six items are ready, the player presses the button, and the next forms are visible from the first day as dark outlines.
-- **No regrets**: any choice can be changed later for coins (`changeCost`). Items, levels and form stay.
+- **No regrets**: weapons are swapped for nothing, at any time (see the rack below). Only the side path costs coins to change (`changeCost`). Items, levels and form stay.
 - Every step of the road pays a bonus for good (`FORMS`).
 
-## Twelve types
-The final build decides what kind of fighter he is. Six types bring the weapon of the backpack to the front: it becomes the main gun, and the old gun goes on his back.
+## Twelve weapons, twelve types
+**The weapon item decides how Rusty fights.** There are twelve. The first comes with the path. The first win on a stage of `GUN_STAGES` brings the weapon of its boss, the last one on stage 15. The rack shows all twelve, where the missing ones are, and what each does. A swap is free, keeps the tier and every level, and brings path, suit and backpack along. So a player can take the right weapon for a stage without starting over.
+
+The weapon also decides the type. Six types bring the weapon of the backpack to the front: it becomes the main gun, and the old gun goes on his back.
 
 | Suit | Type | Main gun | How it fights |
 |---|---|---|---|
@@ -36,7 +38,7 @@ The final build decides what kind of fighter he is. Six types bring the weapon o
 | Bram | **Saw** | Buzz Blade | One huge, slow saw |
 | | **Fortress** | Buzz Blade | Wall guns twice as strong, a tougher city |
 
-`EVEN_BUILD` in `src/data/items.ts` holds the strength of each type, measured with simulated runs.
+`EVEN` in `src/data/items.ts` holds the strength of each type, measured with simulated runs.
 
 ## The items
 1. **Six places, six body parts**: weapon (the arm that shoots), backpack, armour (body and legs), core (the light in the chest), helmet (head), glove (the other arm).
