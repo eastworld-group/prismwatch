@@ -160,7 +160,7 @@ test('every menu opens once the campaign has gone far enough, and a new robot ca
   expect(errors).toEqual([]);
 });
 
-for (const [stage, boss] of [[1, 'rivetmaw'], [6, 'siege-parliament']] as const) test(`a full stage ${stage} run reaches ${boss} and ends`, async ({ page }, info) => {
+for (const [stage, boss] of [[1, 'rivetmaw'], [6, 'siege-parliament'], [7, 'shuttlewight'], [10, 'hollow-crown']] as const) test(`a full stage ${stage} run reaches ${boss} and ends`, async ({ page }, info) => {
   test.setTimeout(110_000);
   const errors = await open(page);
   if (stage > 1) {
@@ -171,14 +171,14 @@ for (const [stage, boss] of [[1, 'rivetmaw'], [6, 'siege-parliament']] as const)
   }
   // A tireless player: takes the first card and cannot lose. Everything before the boss is run through without drawing.
   await page.evaluate(() => {
-    const run = window.session as unknown as { state: { phase: string; hp: number; maxHp: number; tick: number; boss: unknown; draft: { offers: string[] } | null }; stepOnce(): void; actions: Session['actions'] };
+    const run = window.session as unknown as { state: { phase: string; hp: number; maxHp: number; tick: number; boss: { mini: boolean } | null; draft: { offers: string[] } | null }; stepOnce(): void; actions: Session['actions'] };
     const help = () => {
       const s = run.state;
       if (s.phase === 'draft') run.actions.send({ kind: 'pick', card: s.draft!.offers[0]! });
       else if (s.phase === 'combat') { s.hp = s.maxHp; if (s.tick % 60 === 0) run.actions.send({ kind: 'skill' }); }
     };
     run.actions.send({ kind: 'auto-aim', enabled: true });
-    for (let n = 0; n < 60_000 && !run.state.boss; n++) { help(); if (run.state.phase === 'combat') run.stepOnce(); }
+    for (let n = 0; n < 60_000 && (!run.state.boss || run.state.boss.mini); n++) { help(); if (run.state.phase === 'combat') run.stepOnce(); }
     window.setInterval(help, 60);
   });
   expect(await page.evaluate(() => window.session.state.boss?.boss)).toBe(boss);
@@ -239,7 +239,7 @@ test('a robot that fails to load leaves the player in the menu, and settings mad
   await press(page, 'Play');
   await expect(page.locator('#notice')).toHaveCount(0, { timeout: 10_000 });
   await expect(page.getByRole('button', { name: 'Speed x4' })).toBeVisible();
-  expect(await page.evaluate(() => window.session.replay().commands[0]?.kind)).toBe('auto-aim');
+  expect(await page.evaluate(() => window.session.replay().commands.slice(0, 2).map((c) => c.kind))).toEqual(['speed', 'auto-aim']);
 });
 
 /** Moves the player to another point in the campaign, then shows home. */
