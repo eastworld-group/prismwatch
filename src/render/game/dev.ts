@@ -3,11 +3,12 @@
 // &aim=DEGREES from straight up &main=popgun|lance-laser|rail-driver|seeker-missiles &gear=0..5
 // NAME: play fall landing burst volley beam elite crowd stress fusion won lost kinds foes tethers
 //       weapon&w=scorch-jet|rail-driver|arc-coil|gravity-charge|shield-pylon|siege-rocket  ground drones bolts wild core arrive
-//       boss&boss=rivetmaw&attack=clamp&half=1|2&hp=0.8&wind=0.6&lit=0.5   strike|stopped (&boss &attack &half)  enter second death stun
+//       boss&boss=rivetmaw&attack=clamp&half=1|2&hp=0.8&wind=0.6&lit=0.5&real=0&mini   strike|stopped (&boss &attack &half)  enter second death stun
 //       skill&skill=eclipse
 // &turrets=missile-rack:20,cold-lamp:5 puts guns on the wall, from the left. In play they shoot.  &main=buzz-blade&blades=2&width=60 throws saws in play
 import type { EnemyId, EnemyPool, GearTier, ProjectileKind, ProjectilePool, RobotId, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, TurretId, WeaponId } from '../../contracts';
 import { GROUND_KINDS, PROJECTILE_KINDS } from '../../contracts/sim';
+import { BOSS } from '../../data/bosses';
 import { ENEMIES } from '../../data/enemies';
 import { TUNING } from '../../data/tuning';
 import { TURRET, TURRETS } from '../../data/turrets';
@@ -191,20 +192,23 @@ function saws(): void {
 // ---------- Bosses ----------
 const boss = bossDefs.find((b) => b.id === query.get('boss')) ?? bossDefs[0]!, second = num('half', 1) === 2;
 const attack = [...boss.attacks, ...boss.second.attacks].find((a) => a.id === query.get('attack')) ?? boss.attacks[0]!;
-const flip = second && !boss.second.attacks.includes(attack) ? -1 : 1;
+const flip = second ? -1 : 1;
 let hulk = 0;
+const mini = query.has('mini'), size = mini ? BOSS.miniSize : 1;
 function raise(share: number): void {
   const i = enemy(kindOf(boss.id), 270, boss.y, 1000, false, share);
   hulk = E.id[i]!;
-  state.boss = { boss: boss.id, id: hulk, second, stunned: 0, attack: null, mini: query.has('mini') };
+  state.boss = { boss: boss.id, id: hulk, second, stunned: 0, attack: null, mini };
 }
 function warn(wind: number, lit: number): void {
-  const x = E.x[0]!, y = E.y[0]!, n = attack.marks.length;
-  state.boss!.attack = { id: attack.id, warnTicks: attack.warnTicks, tick: Math.round(wind * attack.warnTicks), rule: 'all', real: 0, marks: attack.marks.map((m, i) => ({ x: x + m.x * flip, y: y + m.y, radius: m.radius, need: m.need, lit: Math.round(Math.max(0, Math.min(1, lit * n - i)) * m.need), open: true })) };
+  const x = E.x[0]!, y = E.y[0]!, n = attack.marks.length, to = (from: number, end: number | undefined) => from + ((end ?? from) - from) * wind;
+  state.boss!.attack = { id: attack.id, warnTicks: attack.warnTicks, tick: Math.round(wind * attack.warnTicks), rule: attack.rule ?? 'all', real: num('real', 0), marks: attack.marks.map((m, i) => ({
+    x: x + to(m.x, m.to?.x) * flip * size, y: y + to(m.y, m.to?.y) * size, radius: m.radius * size, need: m.need, lit: Math.round(Math.max(0, Math.min(1, lit * n - i)) * m.need), open: !m.open || (wind >= m.open[0] && wind < m.open[1]),
+  })) };
 }
 function bossTick(t: number): void {
   const tick = state.tick, b = state.boss;
-  if (hulk && b) { E.prevX[0] = E.x[0]!; E.prevY[0] = E.y[0]!; E.x[0] = 270 + Math.sin(t * 0.013) * 24; }
+  if (hulk && b) { E.prevX[0] = E.x[0]!; E.prevY[0] = E.y[0]!; E.x[0] = 270 + Math.sin(t * 0.013) * boss.sway * 0.8; }
   if (scene === 'boss' && b) {
     if (query.has('wind')) warn(num('wind', 0.6), num('lit', 0));
     else { const c = t % 240; if (c === 30) emit({ tick, kind: 'boss-warning', attack: attack.id, ticks: attack.warnTicks }); if (c >= 30 && c < 180) warn((c - 30) / 150, num('lit', 0) * Math.max(0, (c - 70) / 100)); if (c === 180) { const done = num('lit', 0) >= 1; b.attack = null; b.stunned = done ? 50 : 0; emit({ tick, kind: 'boss-attack', attack: attack.id, stopped: done, x: E.x[0]!, y: E.y[0]! }); } if (b.stunned > 0) b.stunned--; }
@@ -218,7 +222,7 @@ function bossTick(t: number): void {
   if (scene === 'stun') b!.stunned = 60;
   if (scene === 'enter') { if (t === 1) emit({ tick, kind: 'boss-start', boss: boss.id, id: hulk }); E.y[0] = -boss.radius + (boss.y + boss.radius) * Math.min(1, t / 90); }
   if (scene === 'second' && t === 40) { b!.second = true; emit({ tick, kind: 'boss-second' }); }
-  if (scene === 'death' && t === 40) { const x = E.x[0]!, y = E.y[0]!; emit({ tick, kind: 'death', id: hulk, enemy: boss.id, x, y, light: 70, elite: false }); emit({ tick, kind: 'boss-death', boss: boss.id, x, y }); drop(E, 0); state.boss = null; }
+  if (scene === 'death' && t === 40) { const x = E.x[0]!, y = E.y[0]!; emit({ tick, kind: 'death', id: hulk, enemy: boss.id, x, y, light: 70, elite: mini }); if (!mini) emit({ tick, kind: 'boss-death', boss: boss.id, x, y }); drop(E, 0); state.boss = null; }
 }
 
 const start = () => {

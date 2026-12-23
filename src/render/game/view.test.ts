@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BossState, EnemyPool, ProjectilePool } from '../../contracts/sim';
+import type { BossState, EnemyPool, ProjectilePool, SimState } from '../../contracts/sim';
+import { BOSS, BOSSES } from '../../data/bosses';
 import { ENEMIES } from '../../data/enemies';
 import { TUNING } from '../../data/tuning';
 import { TURRET } from '../../data/turrets';
 import { Aim, AIM_LIMIT, angleTo } from './aim';
+import { Arcs } from './arcs';
 import type { Atlas } from './atlas';
+import { Bosses } from './bosses';
 import { CHUNKS, Effects, POPS, SPARKS } from './effects';
 import { Enemies } from './enemies';
 import { PUFFS } from './fallers';
@@ -34,18 +37,84 @@ const base = () => ({ count: 0, capacity: 8, id: new Uint32Array(8), kind: new U
 const enemyPool = (): EnemyPool => ({ ...base(), hp: f().fill(10), maxHp: f().fill(10), shield: f(), slow: f().fill(1), vx: f(), lit: new Uint8Array(8), elite: new Uint8Array(8) });
 const shotPool = (): ProjectilePool => ({ ...base(), vx: f(), vy: f().fill(-5), target: new Uint32Array(8), damage: f() });
 
+type Attack = NonNullable<BossState['attack']>;
+type AttackMark = Attack['marks'][number];
+
 describe('boss warnings', () => {
-  const warned = (lit: number): BossState => ({ boss: 'rivetmaw', id: 1, second: false, stunned: 0, attack: { id: 'cannon', warnTicks: 120, tick: 60, marks: [{ x: 120, y: 260, radius: 36, need: 30, lit }, { x: 420, y: 260, radius: 36, need: 30, lit: 30 }] } });
+  const spot = (x: number, more: Partial<AttackMark> = {}): AttackMark => ({ x, y: 260, radius: 36, need: 30, lit: 0, open: true, ...more });
+  const warned = (marks: AttackMark[], more: Partial<Attack> = {}): BossState => ({ boss: 'rivetmaw', id: 1, second: false, stunned: 0, mini: false, attack: { id: 'cannon', warnTicks: 120, tick: 60, rule: 'all', real: 0, marks, ...more } });
+  const setup = () => { const it = board(), effects = new Effects(atlas, it.layers.fx, it.layers.bodies); return { ...it, warnings: new Warnings(atlas, it.layers, effects, new Lettering(atlas)) }; };
+  const ahead = { x: TUNING.gun.x, y: 0 };
+  const word = (seen: Record<string, Seen[]>) => seen['warn']!.filter((q) => q.pic.startsWith('small:')).map((q) => q.pic.slice(6)).join('');
 
   it('are drawn on the top layer only, and leave their places behind for the blow', () => {
-    const { layers, seen } = board(), effects = new Effects(atlas, layers.fx, layers.bodies), warnings = new Warnings(atlas, layers, effects, new Lettering(atlas));
-    warnings.draw(warned(10), 270, 210, 92, 5, 0, 1, 0.016);
+    const { seen, warnings } = setup();
+    warnings.draw(warned([spot(120, { lit: 10 }), spot(420, { lit: 30 })]), ahead, 270, 210, 92, 270, 5, 0, 1, 0.016);
     expect(seen['warn']!.length).toBeGreaterThan(0);
     for (const [name, list] of Object.entries(seen)) if (name !== 'warn') expect(list, name).toHaveLength(0);
     expect(seen['warn']!.filter((q) => q.pic === 'tick').map((q) => q.x)).toEqual([425]);
     expect(warnings.places().map((m) => m.x)).toEqual([125, 425]);
-    warnings.draw(null, 270, 210, 92, 0, 0, 1, 0.016);
+    warnings.draw(null, ahead, 270, 210, 92, 270, 0, 0, 1, 0.016);
     expect(warnings.centre()).toBeNull();
+  });
+
+  it('send the eye to the open mark, and say to wait when none is open', () => {
+    const { seen, wipe, warnings } = setup(), draw = (a: boolean, b: boolean) => { wipe(); warnings.draw(warned([spot(150, { open: a }), spot(390, { open: b })]), ahead, 270, 210, 92, 270, 0, 0, 1, 0.1); };
+    const gripped = () => seen['warn']!.filter((q) => q.pic === 'lock2').map((q) => q.x);
+    draw(true, false); expect(gripped()).toEqual([150]); expect(word(seen)).toBe('AIM');
+    draw(false, true); expect(gripped()).toEqual([390]);
+    const next = setup();
+    next.warnings.draw(warned([spot(150, { open: false })]), ahead, 270, 210, 92, 270, 0, 0, 1, 0.1);
+    expect(word(next.seen)).toBe('WAIT');
+  });
+
+  it('draw the mirrored line through the mark when the gun points at its reflection', () => {
+    const { seen, warnings } = setup(), middle = 300, mark = spot(446), { gun } = TUNING, x = 2 * middle - mark.x;
+    const aim = { x: gun.x + (x - gun.x) * 1.5, y: gun.y + (mark.y - gun.y) * 1.5 };
+    warnings.draw(warned([mark], { rule: 'mirror' }), aim, middle, 210, 92, middle, 0, 0, 1, 1);
+    const ghost = seen['warn']!.find((q) => q.pic === 'ghost')!, dots = seen['warn']!.filter((q) => q.pic === 'disc' && Math.abs(q.x - mark.x) > 5 && q.y > mark.y + 40);
+    expect(ghost.x).toBe(2 * middle - gun.x);
+    expect(dots.length).toBeGreaterThan(20);
+    for (const d of dots) expect((d.x - ghost.x) / (gun.y - d.y)).toBeCloseTo((mark.x - ghost.x) / (gun.y - mark.y), 3);
+  });
+
+  it('show the real one only at the start, and give nothing away after that', () => {
+    const { seen, wipe, warnings } = setup(), draw = (tick: number) => { wipe(); warnings.draw(warned([spot(120), spot(270), spot(420)], { rule: 'true-one', real: 2, tick }), ahead, 270, 210, 40, 270, 0, 0, 1, 0.3); };
+    const round = (x: number) => seen['warn']!.filter((q) => Math.abs(q.x - x) < 60 && Math.abs(q.y - 260) < 50).map((q) => `${q.pic} ${Math.round(q.x - x)} ${Math.round(q.y)}`);
+    draw(12); expect(round(420)).not.toEqual(round(120)); expect(word(seen)).toBe('THISONE');
+    draw(60); draw(61);
+    expect(round(420)).toEqual(round(120)); expect(word(seen)).toBe('');
+  });
+});
+
+describe('bosses', () => {
+  const setup = () => {
+    const it = board(), effects = new Effects(atlas, it.layers.fx, it.layers.bodies), stage = { jolt: vi.fn(), wash: vi.fn(), hold: vi.fn(), alarm: vi.fn() };
+    return { ...it, stage, enemies: new Enemies(atlas, it.layers), bosses: new Bosses(atlas, it.layers, effects, new Arcs(atlas, it.layers), new Lettering(atlas), stage) };
+  };
+  const field = (boss: BossState, y: number): SimState => {
+    const enemies = enemyPool(); enemies.count = 1; enemies.id[0] = 1; enemies.x[0] = enemies.prevX[0] = 270; enemies.y[0] = enemies.prevY[0] = y; enemies.elite[0] = boss.mini ? 1 : 0;
+    return { boss, enemies, aim: { x: 350, y: 100, auto: false, handUntil: 0 } } as unknown as SimState;
+  };
+
+  it('all draw every attack, large and small, and one that nobody has drawn yet', () => {
+    for (const def of BOSSES) for (const mini of [false, true]) for (const attack of [...def.attacks, ...def.second.attacks, { ...def.attacks[0]!, id: 'something-new' }]) for (const second of mini ? [false] : [false, true]) {
+      const { seen, enemies, bosses } = setup(), size = mini ? BOSS.miniSize : 1;
+      const state = field({ boss: def.id, id: 1, second, stunned: 0, mini, attack: { id: attack.id, warnTicks: 100, tick: 0, rule: attack.rule ?? 'all', real: 0, marks: attack.marks.map((m) => ({ x: 270 + m.x * size, y: def.y + m.y * size, radius: m.radius * size, need: m.need, lit: 3, open: true })) } }, def.y);
+      for (let i = 0; i < 100; i += 9) { state.boss!.attack!.tick = i; enemies.draw(state.enemies, 1, i / 60, 0.05, 1, 1); bosses.draw(state, enemies, i / 60, 0.05); }
+      expect(seen['bodies']!.length, `${def.id} ${attack.id}`).toBeGreaterThan(30);
+      for (const list of Object.values(seen)) expect(list.every((q) => Number.isFinite(q.x) && Number.isFinite(q.y)), `${def.id} ${attack.id}`).toBe(true);
+    }
+  });
+
+  it('let the small one come without a card, and end with a small bang', () => {
+    const { seen, wipe, stage, enemies, bosses } = setup(), state = field({ boss: 'shuttlewight', id: 1, second: false, stunned: 0, mini: true, attack: null }, 190);
+    const frame = () => { wipe(); enemies.draw(state.enemies, 1, 1, 0.05, 1, 1); bosses.draw(state, enemies, 1, 0.05); }, loud = () => Object.values(seen).flat().filter((q) => q.pic.startsWith('big:'));
+    bosses.start('shuttlewight', 1, true); frame(); frame();
+    expect(bosses.small).toBe(true); expect(loud()).toHaveLength(0); expect(seen['bodies']!.length).toBeGreaterThan(30);
+    bosses.die(270, 190); state.boss = null; state.enemies.count = 0;
+    for (let i = 0; i < 80; i++) { frame(); expect(loud()).toHaveLength(0); }
+    expect(bosses.ending).toBe(false); expect(stage.wash).not.toHaveBeenCalled();
   });
 });
 

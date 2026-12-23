@@ -258,7 +258,7 @@ export class BattleScene extends Phaser.Scene {
       case 'death': {
         const v = this.enemies.find(e.id);
         this.streak = Math.min(1, this.streak + (e.elite ? 0.25 : 0.045));
-        if (v?.boss) { v.dead = true; break; }
+        if (v?.boss) { v.dead = true; if (bosses.small) bosses.die(e.x, e.y); break; }
         if (!v || v.dead) { effects.burst(e.x, e.y, 6, 200, 0.3, 4, AMBER); break; }
         v.dead = true;
         if (v.falls && !v.elite) { effects.airburst(v.x, v.y, v.size, 1 - clamp(v.y / TUNING.baseLine, 0, 1)); break; }
@@ -288,7 +288,7 @@ export class BattleScene extends Phaser.Scene {
         this.skills.start(e.skill); robot.launch(true); this.jolt(0.55);
         break;
       case 'core': this.cores.drop(e.x, e.y); break;
-      case 'boss-start': bosses.start(e.boss, e.id); this.banner.clear(); break;
+      case 'boss-start': { const small = state.boss?.mini ?? false; bosses.start(e.boss, e.id, small); if (!small) this.banner.clear(); break; }
       case 'boss-warning': bosses.warning(); break;
       case 'boss-attack': bosses.struck(e.attack, e.stopped, e.x, e.y); if (!e.stopped) robot.flinch(0.6); break;
       case 'boss-second': bosses.half(); break;
