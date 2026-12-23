@@ -25,7 +25,7 @@ function rocketShape(c: Ctx, w: number, h: number, nose: string, band: string): 
 
 export type PicName =
   | 'solid' | 'soft' | 'glow' | 'flare' | 'spark' | 'ring' | 'shock' | 'chunk' | 'smoke' | 'edge' | 'word'
-  | 'missile' | 'mini-missile' | 'rocket' | 'charge' | 'drone' | 'bolt' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
+  | 'missile' | 'mini-missile' | 'rocket' | 'charge' | 'drone' | 'bolt' | 'slug' | 'scar' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
   | 'flame' | 'swirl' | 'disc' | 'cell' | 'shard' | 'crystal' | 'mine' | 'frost' | 'corona' | 'shield' | 'star' | 'tick' | 'core' | 'plus'
   | EnemyPic | BossPic | `n${number}` | `b${number}` | `big:${string}` | `small:${string}`;
 export type Atlas = Readonly<Record<PicName, Pic>>;
@@ -52,6 +52,19 @@ function shotShapes(): Spec<PicName>[] {
       c.lineJoin = 'round'; trace(c, spike); c.lineWidth = 5; c.strokeStyle = '#0a0308'; c.stroke(); c.fillStyle = '#ff2f2a'; c.fill();
       trace(c, spike); c.lineWidth = 1.2; c.strokeStyle = '#ffb29a'; c.stroke();
       poly(c, whole([[0, -11], [-3, -2], [-5, 2], [0, 6]]), 1, '#ffb347'); disc(c, 0, -0.5, 3, '#fff');
+    } },
+    // A fat brass slug.
+    { name: 'slug', w: 14, h: 20, draw: (c) => {
+      c.beginPath(); c.roundRect(-5, -8.5, 10, 17, [5, 5, 2, 2]); c.lineWidth = 3; c.strokeStyle = '#120c04'; c.stroke(); c.fillStyle = '#ffd36a'; c.fill();
+      c.fillStyle = '#fff6d0'; c.beginPath(); c.roundRect(-3, -6.5, 4, 11, 2); c.fill(); box(c, -5, 5, 10, 3.2, '#c8782a');
+    } },
+    // A bite out of the roofs: ragged, black, with bent girders sticking out.
+    { name: 'scar', w: 84, h: 56, draw: (c) => {
+      c.save(); c.scale(1, 0.62); radial(c, 41, [[0, 'rgba(6,5,9,.9)'], [0.62, 'rgba(6,5,9,.62)'], [1, 'rgba(6,5,9,0)']]); c.restore();
+      poly(c, [[-31, -3], [-24, -13], [-18, -8], [-12, -18], [-6, -10], [1, -15], [7, -7], [13, -17], [19, -8], [27, -12], [31, -1], [25, 9], [15, 7], [8, 15], [-1, 10], [-9, 16], [-17, 9], [-27, 10]], 1, '#08070b');
+      for (const line of [[[-20, -4], [-25, -19], [-20, -24]], [[-3, -6], [-1, -21]], [[16, -5], [22, -20], [27, -21]]] as const) { stroke(c, line, 2.6, '#08070b'); stroke(c, line, 1.1, '#5c5258'); }
+      poly(c, [[-19, -1], [-9, -7], [0, -3], [11, -6], [19, 1], [8, 5], [-2, 3], [-12, 6]], 1, '#3a1410');
+      stroke(c, [[-16, 0], [-8, -3], [0, 1], [9, -2], [16, 2]], 1.6, '#ff7a34');
     } },
     { name: 'mine', w: 26, h: 26, draw: (c) => { gear(c, 12, 6, '#3c5a4a', '#0b1812', '#0b1812'); radial(c, 5.5, [[0, '#fff'], [0.4, '#8dffae'], [1, 'rgba(60,190,100,.2)']]); } },
   ];
@@ -172,8 +185,8 @@ function specs(measure: (font: string, text: string) => number, ratio: number): 
   ];
   list.push(...shotShapes(), ...lightShapes(), ...enemySpecs(), ...bossSpecs(ratio), ...lettering(measure));
   LOCK_SIZE.forEach((r, i) => list.push({ name: `lock${i as 0 | 1 | 2 | 3}`, w: r * 2 + 8, h: r * 2 + 8, draw: (c) => {
-    const arm = 5 + r * 0.24;
-    for (const [width, colour] of [[4.6, 'rgba(6,20,34,.75)'], [2.4, '#fff']] as const) {
+    const arm = 3 + r * 0.17;
+    for (const [width, colour] of [[3.4, 'rgba(6,20,34,.7)'], [1.6, '#fff']] as const) {
       c.lineWidth = width; c.strokeStyle = colour; c.lineCap = 'square';
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
         c.beginPath(); c.moveTo(sx * r, sy * (r - arm)); c.lineTo(sx * r, sy * r); c.lineTo(sx * (r - arm), sy * r); c.stroke();

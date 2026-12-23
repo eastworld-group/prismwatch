@@ -1,11 +1,10 @@
 import { TICKS_PER_SECOND } from '../../contracts';
-import { COMBAT, ELITE, ENEMIES, TUNING } from '../../data';
+import { COMBAT, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { damage } from './damage';
 import { isBoss, type Stats } from './state';
 
 export const BEAM_PERIOD = COMBAT.beamPeriod;
-const speedPerTick = ENEMIES.map(enemy => enemy.speed / TICKS_PER_SECOND);
 const cyanSlow = 1 - TUNING.fusion.cyan.slow;
 
 export function refreshSlow(run: Battle, i: number) {
@@ -60,15 +59,5 @@ export function expireSlows(run: Battle) {
       const debt = run.build.hooks.get('thermal-debt');
       if (debt) damage(run, b.thawSource[i]!, i, debt.params.damage! * debt.copies, true);
     }
-  }
-}
-
-export function advanceEnemies(run: Battle) {
-  const e = run.state.enemies;
-  for (let i = 0; i < e.count; i++) {
-    e.prevX[i] = e.x[i]!;
-    e.prevY[i] = e.y[i]!;
-    const speed = speedPerTick[e.kind[i]!]! * (e.elite[i] ? ELITE.speed : 1);
-    e.y[i]! += speed * e.slow[i]!;
   }
 }

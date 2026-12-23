@@ -1,10 +1,11 @@
-import type { CardDef, HookId, Rarity } from '../contracts/content';
+import type { CardDef, HookId, Rarity, Visitor } from '../contracts/content';
 import type { WeaponId } from '../contracts/ids';
 import { PAIRS } from './pairs';
 import { WEAPONS } from './weapons';
 
 const weaponCards: CardDef[] = WEAPONS.flatMap((w): CardDef[] => [
-  { id: `build-${w.id}`, name: w.name, text: w.ranks[0]!.text, rarity: 'rare', weight: 10, maxCopies: 1, effect: { kind: 'build', weapon: w.id } },
+  // The starter's gun is always in hand and never a side weapon.
+  ...(w.id === 'popgun' ? [] : [{ id: `build-${w.id}`, name: w.name, text: w.ranks[0]!.text, rarity: 'rare', weight: 10, maxCopies: 1, effect: { kind: 'build', weapon: w.id } } satisfies CardDef]),
   // The draft shows the text of the rank this card would reach.
   { id: `rank-${w.id}`, name: `${w.name} upgrade`, text: 'Raises this weapon by one rank', rarity: 'rare', weight: 11, maxCopies: 3, effect: { kind: 'rank', weapon: w.id }, needs: { weapons: [w.id] } },
 ]);
@@ -26,22 +27,25 @@ function mod(weapon: WeaponId, id: string, name: string, text: string, add: Reco
     effect: { kind: 'weapon', weapon, add, mul }, needs: { weapons: [weapon] } };
 }
 
+const visit = (visitor: Visitor, id: string, name: string, text: string, deal: Omit<Extract<CardDef['effect'], { kind: 'deal' }>, 'kind'>): CardDef =>
+  ({ id, name, text, visitor, rarity: 'rare', weight: 0, maxCopies: 1, effect: { kind: 'deal', ...deal } });
+
 export const CARDS: readonly CardDef[] = [
   ...weaponCards,
   ...PAIRS,
 
   // Offered as soon as two colours reach the fusion rank. Never left to luck.
-  { id: 'fusion-yellow', name: 'Yellow fusion', text: 'Direct kills explode for 35% of enemy max health', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'yellow' }, needs: { colours: ['red', 'green'] } },
-  { id: 'fusion-cyan', name: 'Cyan fusion', text: 'Direct hits slow and pierce for 40% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'cyan' }, needs: { colours: ['green', 'blue'] } },
-  { id: 'fusion-magenta', name: 'Magenta fusion', text: 'Direct hits jump twice for 35% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'magenta' }, needs: { colours: ['red', 'blue'] } },
+  { id: 'fusion-yellow', name: 'Yellow fusion', text: 'Direct kills explode for 20% of enemy max health', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'yellow' }, needs: { colours: ['red', 'green'] } },
+  { id: 'fusion-cyan', name: 'Cyan fusion', text: 'Direct hits slow and pierce for 60% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'cyan' }, needs: { colours: ['green', 'blue'] } },
+  { id: 'fusion-magenta', name: 'Magenta fusion', text: 'Direct hits jump twice for 50% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'magenta' }, needs: { colours: ['red', 'blue'] } },
 
   { id: 'power', name: 'Reactor boost', text: '+15% damage', rarity: 'common', weight: 8, maxCopies: 4, effect: { kind: 'stat', stat: 'damage', amount: 0.15 } },
   { id: 'red-core', name: 'Red core', text: '+30% red damage', rarity: 'common', weight: 6, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-red', amount: 0.3 }, needs: { colours: ['red'] } },
   { id: 'green-core', name: 'Green core', text: '+30% green damage', rarity: 'common', weight: 6, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-green', amount: 0.3 }, needs: { colours: ['green'] } },
   { id: 'blue-core', name: 'Blue core', text: '+45% blue damage', rarity: 'common', weight: 5, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-blue', amount: 0.45 }, needs: { colours: ['blue'] } },
   { id: 'fast-loader', name: 'Fast loader', text: '+18% fire rate', rarity: 'common', weight: 7, maxCopies: 3, effect: { kind: 'stat', stat: 'fire-rate', amount: 0.18 } },
-  { id: 'sharp-lock', name: 'Sharp lock', text: '+30% to the Target Lock damage bonus', rarity: 'common', weight: 7, maxCopies: 3, effect: { kind: 'stat', stat: 'focus-bonus', amount: 0.3 } },
-  { id: 'big-battery', name: 'Big battery', text: 'Target Lock lasts 35% longer', rarity: 'common', weight: 6, maxCopies: 2, effect: { kind: 'stat', stat: 'focus-capacity', amount: 0.35 } },
+  { id: 'sharp-lock', name: 'Sharp lock', text: '+12% damage to Locked enemies', rarity: 'common', weight: 7, maxCopies: 3, effect: { kind: 'stat', stat: 'lock-bonus', amount: 0.48 } },
+  { id: 'wide-lock', name: 'Wide eye', text: 'Your aim cone is 35% wider', rarity: 'common', weight: 6, maxCopies: 2, effect: { kind: 'stat', stat: 'lock-width', amount: 0.35 } },
   { id: 'scavenger', name: 'Scavenger', text: '+15% energy from kills', rarity: 'common', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'energy', amount: 0.15 } },
   { id: 'wide-blast', name: 'Wide blast', text: 'Every explosion is 25% wider', rarity: 'common', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'splash-radius', amount: 0.25 }, needs: { weapons: rocket } },
 
@@ -51,22 +55,22 @@ export const CARDS: readonly CardDef[] = [
   { id: 'laser-split', name: 'Splitter lens', text: 'The laser hits one more target', rarity: 'epic', weight: 5, maxCopies: 2, effect: { kind: 'behaviour', hook: 'laser-split', params: { beams: 1 } }, needs: { weapons: laser } },
   { id: 'shatter', name: 'Shatter', text: 'Slowed enemies take 35% more damage', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'shatter', params: { bonus: 0.35 } }, needs: { weapons: cryo } },
   { id: 'tenth-shot', name: 'Tenth shot', text: 'Every 10th weapon shot deals 8× damage', rarity: 'epic', weight: 4, maxCopies: 1, effect: { kind: 'behaviour', hook: 'tenth-shot', params: { every: 10, multiplier: 8 } } },
-  { id: 'lock-blast', name: 'Marked for scrap', text: 'Direct kills on locked enemies cause an explosion', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'lock-blast', params: { radius: 70, share: 0.5 } } },
-  { id: 'armour-break', name: 'Armour breaker', text: 'Target Lock strips all armour', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'armour-break', params: {} } },
+  { id: 'lock-blast', name: 'Marked for scrap', text: 'Direct kills on Locked enemies cause an explosion', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'lock-blast', params: { radius: 70, share: 0.5 } } },
+  { id: 'armour-break', name: 'Armour breaker', text: 'Locked enemies lose all armour', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'armour-break', params: {} } },
   { id: 'execute', name: 'Finisher', text: 'Hits finish non-bosses below 15% health', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'execute', params: { share: 0.15 } } },
-  { id: 'repulse', name: 'Repulsor', text: 'A hit on the base throws enemies back, every 8 s', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'repulse', params: { distance: 150, cooldown: 480 } } },
-  { id: 'repair', name: 'Repair crew', text: '+20 base health, and repairs 4 after every wave', rarity: 'common', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'repair', params: { max: 20, perWave: 4 } } },
-  { id: 'last-stand', name: 'Last stand', text: 'Below 30% base health, all damage doubles', rarity: 'legendary', weight: 2, maxCopies: 1, effect: { kind: 'behaviour', hook: 'last-stand', params: { below: 0.3, multiplier: 2 } }, needs: { minLevel: 5 } },
+  { id: 'repulse', name: 'Repulsor', text: 'A hit on the city throws enemies back, every 8 s', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'repulse', params: { distance: 150, cooldown: 480 } } },
+  { id: 'repair', name: 'Repair crew', text: '+20 city health, and repairs 4 after every wave', rarity: 'common', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'repair', params: { max: 20, perWave: 4 } } },
+  { id: 'last-stand', name: 'Last stand', text: 'Below 30% city health, all damage doubles', rarity: 'legendary', weight: 2, maxCopies: 1, effect: { kind: 'behaviour', hook: 'last-stand', params: { below: 0.3, multiplier: 2 } }, needs: { minLevel: 5 } },
   { id: 'giant-hunter', name: 'Giant hunter', text: '+35% damage to bosses', rarity: 'rare', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'boss-damage', amount: 0.35 } },
   { id: 'quick-charge', name: 'Quick charge', text: '+30% skill recharge rate', rarity: 'rare', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'skill-rate', amount: 0.3 } },
 
-  hook('lock-echo', 'Lock echo', 'Target Lock stays on for 1 s after release', 'rare', { ticks: 60 }),
-  hook('reserve-rack', 'Reserve rack', 'Release Target Lock to fire 6 missiles, once per 5 s', 'epic', { missiles: 6, damage: 10, cooldown: 300 }, { weapons: seeker }),
+  hook('lock-echo', 'Lock echo', 'Enemies stay Locked 1 s after you aim away', 'rare', { ticks: 60 }),
+  hook('reserve-rack', 'Reserve rack', '6 missiles at Locked enemies every 5 s', 'epic', { missiles: 6, damage: 10, cooldown: 300 }),
   hook('conductive', 'Conductive dust', 'Blasts jump to 3 enemies for 25% damage', 'epic', { share: 0.25, targets: 3 }, { weapons: rocket }),
-  hook('emergency-weld', 'Emergency weld', 'Repair 8 after the first base hit each wave', 'rare', { heal: 8 }),
+  hook('emergency-weld', 'Emergency weld', 'Repair 8 after the first city hit each wave', 'rare', { heal: 8 }),
   hook('spare-heart', 'Spare heart', 'Survive one fatal hit with 20 health', 'legendary', { hp: 20 }),
-  hook('counterweight', 'Counterweight', 'Base hits fire 12 missiles, once per 6 s', 'epic', { missiles: 12, damage: 8, cooldown: 360 }),
-  hook('pressure-valve', 'Pressure valve', 'Every 5 s at full charge, hit all enemies for 60', 'legendary', { every: 300, damage: 60 }),
+  hook('counterweight', 'Counterweight', 'City hits fire 12 missiles, once per 6 s', 'epic', { missiles: 12, damage: 8, cooldown: 360 }),
+  hook('pressure-valve', 'Pressure valve', 'Every 5 s a pulse hits all enemies for 60', 'legendary', { every: 300, damage: 60 }),
   hook('salvage', 'Salvage rain', 'Gain 8 Energy every 20 kills', 'rare', { every: 20, energy: 8 }),
   hook('blackout', 'Blackout', 'Every 30 kills freeze non-bosses for 1 s', 'epic', { every: 30, ticks: 60 }),
   hook('undertow', 'Undertow', 'Weapon impacts pull nearby enemies in by 35', 'rare', { pull: 35 }, { weapons: seeker }),
@@ -76,6 +80,12 @@ export const CARDS: readonly CardDef[] = [
   hook('hot-swap', 'Hot swap', 'Laser kills keep the beam hot for 2 s', 'rare', { ticks: 120 }, { weapons: laser }),
   hook('hunter', 'Hunter tax', 'Every 12th kill launches a hunter drone', 'rare', { every: 12, damage: 20 }, { weapons: seeker }),
   hook('opening-salvo', 'Opening salvo', 'Start each wave with 10 missiles', 'epic', { missiles: 10, damage: 10 }),
+
+  mod('popgun', 'rubber-slugs', 'Rubber slugs', 'Slugs bounce to 1 more enemy', { jumps: 1, jumpShare: 0.7 }),
+  mod('popgun', 'hollow-points', 'Hollow points', 'Slugs burst on impact', { splash: 34 }),
+  mod('popgun', 'big-nails', 'Big nails', 'Slugs go through 1 more enemy', { pierce: 1 }),
+  mod('popgun', 'lucky-shot', 'Lucky shot', 'Every 5th slug hits 4 times as hard', { every: 5, everyMul: 4 }),
+  mod('popgun', 'third-barrel', 'Third barrel', 'Fires 1 more slug. The tape holds', { count: 1 }),
 
   mod('seeker-missiles', 'backfill', 'Backfill', 'Every 4th Seeker deals triple damage', { every: 4, everyMul: 3 }),
   mod('seeker-missiles', 'buckshot', 'Buckshot', 'Each Seeker releases 2 extra small missiles', { minis: 2, miniDamage: 2 }, 'epic'),
@@ -121,4 +131,13 @@ export const CARDS: readonly CardDef[] = [
   mod('shield-pylon', 'firewall', 'Firewall', 'Shield bursts leave a ring of fire', { burnDps: 12, burnTicks: 120 }),
   mod('shield-pylon', 'scrap-trap', 'Scrap trap', 'Shield bursts leave 3 more mines', { mines: 3, mineDamage: 10 }),
   mod('shield-pylon', 'rebound', 'Rebound', 'Shield bursts fire 8 more small missiles', { minis: 8, miniDamage: 6 }),
+
+  // After wave 5. A friend, so nothing here has a price.
+  visit('mechanic', 'patch-up', 'Patch the walls', 'Repairs 40% of the city', { heal: 0.4 }),
+  visit('mechanic', 'open-hood', 'Open the hood', '2 extra card picks right now', { picks: 2 }),
+  visit('mechanic', 'good-parts', 'The good parts', 'Your next pick is Rare or better', { picks: 1, rare: 1 }),
+  // After wave 10. Not a friend.
+  visit('dealer', 'shady-core', 'Shady core', 'Lose 20% of full health. 2 picks, Rare or better', { max: -0.2, picks: 2, rare: 2 }),
+  visit('dealer', 'loose-change', 'Loose change', '60 coins to take home', { coins: 60 }),
+  visit('dealer', 'hot-goods', 'Hot goods', 'Lose 10% of full health. 3 extra picks', { max: -0.1, picks: 3 }),
 ];

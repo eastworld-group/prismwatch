@@ -1,5 +1,5 @@
 import type { Atlas } from './atlas';
-import { clamp, extent, type Layers, noise, WHITE } from './paint';
+import { clamp, extent, type Layers, noise, WHITE, WORLD } from './paint';
 
 const SLOTS = 72;
 export const LIGHTNING = 0, RAIL = 1, STRIKE = 2, STATIC = 3;
@@ -18,7 +18,7 @@ export class Arcs {
 
   clear(): void { for (const s of this.slots) s.life = 0; }
 
-  add(kind: number, x0: number, y0: number, x1: number, y1: number, tint: number, width = 1): void {
+  add(kind: number, x0: number, y0: number, x1: number, y1: number, tint: number, width = WORLD): void {
     const s = this.slots[this.next]!;
     this.next = (this.next + 1) % SLOTS;
     if (kind === RAIL && y1 <= 2 && y1 < y0) {
@@ -47,7 +47,7 @@ export class Arcs {
   private bolt(s: Arc, f: number, busy: boolean): void {
     const { fx, foeLight } = this.layers, { soft, glow, flare } = this.atlas, on = s.kind === STATIC ? foeLight : fx;
     const dx = s.x1 - s.x0, dy = s.y1 - s.y0, d = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / d, ny = dx / d;
-    const parts = clamp(Math.round(d / (busy ? 34 : 19)), 2, 16), wide = clamp(d * 0.17, 7, 34), shape = (Math.floor(s.age * 28) % 2) * 50 + s.seed;
+    const parts = clamp(Math.round(d / (busy ? 34 : 19)), 2, 16), wide = clamp(d * 0.17, 5, 26), shape = (Math.floor(s.age * 28) % 2) * 50 + s.seed;
     const alpha = (f < 0.55 ? 1 : 1 - (f - 0.55) / 0.45) * (Math.floor(s.age * 56) % 3 === 2 ? 0.55 : 1), w = s.width * (1 - f * 0.4);
     let px = s.x0, py = s.y0;
     const fork = parts > 4 ? 1 + Math.floor(noise(shape) * (parts - 2)) : -1;
@@ -75,12 +75,12 @@ export class Arcs {
     fx.line(soft, s.x0, s.y0, s.x1, s.y1, (34 + 60 * slash) * w, (34 + 80 * slash) * w, s.tint, 0.9 * fade, 0.8 * fade);
     fx.line(soft, s.x0, s.y0, s.x1, s.y1, (8 + 22 * slash) * w, (8 + 28 * slash) * w, 0xe6ffee, Math.min(1, fade * 1.6), Math.min(1, fade * 1.3));
     if (slash > 0) { fx.sprite(glow, s.x0, s.y0, 2.6 * slash, 2.6 * slash, 0, s.tint, slash); fx.line(soft, s.x0, s.y0, s.x1, s.y1, 15 * w, 17 * w, WHITE, slash, slash); }
-    const parts = Math.min(34, Math.round(d / 30)), grow = 3 + 15 * Math.sqrt(f);
+    const parts = Math.min(34, Math.round(d / 30)), grow = (3 + 15 * Math.sqrt(f)) * w;
     for (const side of [-1, 1]) {
       let px = s.x0, py = s.y0;
       for (let i = 1; i <= parts; i++) {
         const g = i / parts, off = Math.sin(g * d * 0.05 + f * 3) * grow * side, qx = s.x0 + dx * g + nx * off, qy = s.y0 + dy * g + ny * off;
-        fx.line(soft, px, py, qx, qy, 5, 5, 0x9dffb8, fade, fade);
+        fx.line(soft, px, py, qx, qy, 5 * w, 5 * w, 0x9dffb8, fade, fade);
         px = qx; py = qy;
       }
     }

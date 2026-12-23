@@ -14,6 +14,7 @@ export function enemyPool() {
   return {
     ...positions(n),
     hp: new Float64Array(n), maxHp: new Float64Array(n), shield: new Float64Array(n),
+    vx: new Float64Array(n), landingX: new Float64Array(n), lockUntil: new Uint32Array(n),
     slow: new Float64Array(n).fill(1), lit: new Uint8Array(n), elite: new Uint8Array(n),
     points: new Uint16Array(n), timer: new Float64Array(n), durability: new Float64Array(n),
     cryoUntil: new Uint32Array(n), cryoSlow: new Float64Array(n),

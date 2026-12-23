@@ -1,5 +1,5 @@
 import { FLATS, STATS, type CardEffect, type FlatId, type HookId, type RobotDef, type RunConfig, type StatId, type WeaponId } from '../contracts';
-import { ROBOTS, WEAPONS } from '../data';
+import { PATH_AT, ROBOTS, WEAPONS } from '../data';
 import type { Build } from './run';
 
 const weaponDefs = new Map(WEAPONS.map((w) => [w.id, w]));
@@ -61,6 +61,7 @@ export function createBuild(config: RunConfig): Build {
 /** The robot's skill at this level. */
 export function skillOf(config: RunConfig) {
   const { skill } = robotOf(config);
+  if (!skill || config.robotLevel < PATH_AT.skill) return null;
   let cooldown = skill.cooldownTicks, params: Record<string, number> = { ...skill.params };
   for (const up of skill.upgrades) if (config.robotLevel >= up.level) {
     params = { ...params, ...up.params };
@@ -71,12 +72,12 @@ export function skillOf(config: RunConfig) {
 
 /** A weapon's numbers at this rank with every change applied. Missing stats read as undefined. Cached until the build changes. */
 export function weaponStats(build: Build, weapon: WeaponId, rank: number): Readonly<Record<string, number>> {
-  const key = `${weapon}:${rank}`;
+  const key = weaponDefs.get(weapon)!.ranks[rank - 1]!.stats;
   let stats = build.cache.get(key);
   if (!stats) {
-    const base = weaponDefs.get(weapon)!.ranks[rank - 1]!.stats, mods = build.weapons.get(weapon);
+    const mods = build.weapons.get(weapon);
     // Every weapon has a power of 1 unless its data says otherwise, so levels can add to it.
-    const next: Record<string, number> = { power: 1, ...base };
+    const next: Record<string, number> = { power: 1, ...key };
     if (mods) {
       for (const [k, v] of Object.entries(mods.add)) next[k] = (next[k] ?? 0) + v;
       for (const [k, v] of Object.entries(mods.mul)) if (next[k] !== undefined) next[k] *= v;

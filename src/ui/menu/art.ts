@@ -1,43 +1,38 @@
-import type { RobotId } from '../../contracts';
-import { getRobotArt } from '../../art/registry';
+import type { Outfit, RobotId } from '../../contracts';
+import { getOutfitArt, getRobotArt, lookTier } from '../../art/registry';
 import { sortedParts, svgDataUri, toSvg, wrapSvg } from '../../art/svg';
-import { ROBOTS } from '../../data';
 import { h } from '../game/dom';
 
-export type Tier = 0 | 1 | 2 | 3;
-
-/** The look changes at the levels that also improve the skill. */
-export const lookLevels = (id: RobotId): readonly number[] => ROBOTS.find((r) => r.id === id)?.skill.upgrades.map((u) => u.level) ?? [];
-export const tierAt = (id: RobotId, level: number): Tier => lookLevels(id).filter((l) => level >= l).length as Tier;
-
 const uris = new Map<string, string>();
-function uri(id: RobotId, tier: Tier, silhouette: boolean): string {
-  const key = `${id}${tier}${silhouette}`;
+function uri(id: RobotId, level: number, silhouette: boolean): string {
+  const tier = lookTier(id, level), key = `${id}${tier}${silhouette}`;
   let found = uris.get(key);
   if (!found) uris.set(key, (found = svgDataUri(toSvg(getRobotArt(id, tier), { silhouette }))));
   return found;
 }
 
 /** A still picture. An image keeps its gradient names to itself, so many can share a page. */
-export function portrait(id: RobotId, tier: Tier, className = ''): HTMLImageElement {
+export function portrait(id: RobotId, level: number, className = ''): HTMLImageElement {
   const img = h('img', `pm-portrait ${className}`);
-  img.src = uri(id, tier, false);
+  img.src = uri(id, level, false);
   img.alt = '';
   img.draggable = false;
   return img;
 }
 
-/** Only the outline, for a robot not met yet. */
-export function shadowOf(id: RobotId, tier: Tier = 0, className = ''): HTMLElement {
+/** Only the outline, for what is still to come. */
+export function shadowOf(id: RobotId, level = 1, className = ''): HTMLElement {
   const el = h('span', `pm-shadow ${className}`);
-  el.style.setProperty('--shape', `url("${uri(id, tier, true)}")`);
+  el.style.setProperty('--shape', `url("${uri(id, level, true)}")`);
   el.setAttribute('aria-hidden', 'true');
   return el;
 }
 
-/** The robot in parts that breathe, look around and glow. menu.css moves them around the joints set here. */
-export function living(id: RobotId, tier: Tier, className = ''): HTMLElement {
-  const parts = sortedParts(getRobotArt(id, tier)).map((p) => `<g data-part="${p.name}" style="transform-origin:${p.pivot.x}px ${p.pivot.y}px${p.blend === 'add' ? ';mix-blend-mode:screen' : ''}">${p.svg}</g>`);
+export const bare = (robot: RobotId, level: number): Outfit => ({ robot, level, gear: { barrel: 0, loader: 0, plating: 0, generator: 0, optics: 0, toolkit: 0 } });
+
+/** The robot in parts that breathe, look around and glow. The styles move them around the joints set here. */
+export function living(outfit: Outfit, className = ''): HTMLElement {
+  const parts = sortedParts(getOutfitArt(outfit)).map((p) => `<g data-part="${p.name}" style="transform-origin:${p.pivot.x}px ${p.pivot.y}px${p.blend === 'add' ? ';mix-blend-mode:screen' : ''}">${p.svg}</g>`);
   const el = h('span', `pm-living ${className}`);
   el.innerHTML = wrapSvg(parts.join(''));
   el.setAttribute('aria-hidden', 'true');

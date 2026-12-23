@@ -1,6 +1,6 @@
 import { GROUND_KINDS, type GroundPool } from '../../contracts/sim';
 import type { Atlas } from './atlas';
-import { arc, clamp, GREEN, ICE, type Layers, noise, WHITE } from './paint';
+import { arc, clamp, GREEN, ICE, type Layers, noise, WHITE, WORLD } from './paint';
 
 const FIRE = GROUND_KINDS.indexOf('fire'), FROST = GROUND_KINDS.indexOf('frost'), PULL = GROUND_KINDS.indexOf('pull');
 
@@ -62,7 +62,7 @@ export class Ground {
   private mine(x: number, y: number, r: number, seed: number, time: number, left: number): void {
     const { ground, shots, trails } = this.layers, { solid, mine, glow } = this.atlas, blink = Math.sin(time * (left < 60 ? 30 : 7) + seed) > 0.2 ? 1 : 0.25, bob = Math.sin(time * 2.4 + seed) * 2;
     for (let i = 0; i < 12; i++) { const a = i * 0.5236 + time * 0.4; arc(ground, solid, x, y, r - 1.5, r, a, a + 0.26, 1, GREEN, 0.34); }
-    shots.sprite(mine, x, y + bob, 1, 1, time * 0.6 + seed, WHITE, 1);
-    trails.sprite(glow, x, y + bob, 0.36, 0.36, 0, GREEN, blink);
+    shots.sprite(mine, x, y + bob, WORLD, WORLD, time * 0.6 + seed, WHITE, 1);
+    trails.sprite(glow, x, y + bob, 0.26, 0.26, 0, GREEN, blink);
   }
 }

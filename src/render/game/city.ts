@@ -7,9 +7,13 @@ export const OVERSCAN = 20;
 /** The most sky that can lie above the field: a 9:20 screen. */
 export const SKY_MAX = 240;
 /** Top of the painted picture, and where the picture of the lit windows starts. */
-export const PAINT_TOP = -SKY_MAX - OVERSCAN, LIGHTS_TOP = 630;
+export const PAINT_TOP = -SKY_MAX - OVERSCAN, LIGHTS_TOP = 730;
+/** Top of the wall the robot stands on. */
+const WALL = 903;
 
 export type LookName = 'night' | 'dusk' | 'ice' | 'furnace' | 'void';
+/** The buildings are small and low, so the sky above them is far and wide. The rows below are written at full size. */
+const BUILT = 0.5;
 const L = -OVERSCAN, R = FIELD_W + OVERSCAN, W = R - L;
 
 /** One row of buildings: ground line, lowest and highest roof, wall, roof edge, window colour, share of lit windows. */
@@ -140,38 +144,45 @@ export function paintCity(scene: Phaser.Scene, key: string, lights: string, name
   }
   look.scene(c, rnd);
 
-  look.rows.forEach(([base, low, high, colour, edge, window, lit], index) => {
+  // The far side of the city, half lost in the air.
+  c.fillStyle = look.rows[0][3]; c.globalAlpha = 0.42;
+  for (let x = L; x < R;) { const w = 5 + rnd() * 9, h = 14 + rnd() * rnd() * 64; c.fillRect(x, 872 - h, w, h + 20); if (rnd() < 0.12) c.fillRect(x + w / 2, 872 - h - 12, 0.8, 12); x += w + (rnd() < 0.2 ? 3 : 0); }
+  c.globalAlpha = 1;
+
+  look.rows.forEach(([ground, low, high, colour, edge, window, lit], index) => {
     let x = L;
+    // The rows stand closer together than they are written, down at the wall.
+    const base = 912 - (912 - ground) * 0.7;
     while (x < R) {
-      const w = 24 + rnd() * 38, h = low + rnd() * rnd() * (high - low), top = base - h;
+      const w = 13 + rnd() * 21, h = (low + rnd() * rnd() * (high - low)) * BUILT, top = base - h;
       c.fillStyle = colour; c.fillRect(x, top, w, FIELD_H + OVERSCAN - top); l.clearRect(x, top, w, FIELD_H + OVERSCAN - top);
-      c.fillStyle = edge; c.fillRect(x, top, w, 1.5);
-      if (rnd() < 0.4) { c.fillStyle = colour; c.fillRect(x + w * 0.3, top - 12, w * 0.34, 12); }
-      look.roof?.(c, x, top, w, rnd, index === 0);
+      c.fillStyle = edge; c.fillRect(x, top, w, 1.2);
+      if (rnd() < 0.4) { c.fillStyle = colour; c.fillRect(x + w * 0.3, top - 6, w * 0.34, 6); }
+      if (look.roof) { c.save(); c.translate(x, top); c.scale(BUILT, BUILT); look.roof(c, 0, 0, w / BUILT, rnd, index === 0); c.restore(); }
       if (rnd() < 0.34) {
-        const mast = 14 + rnd() * 26;
-        c.fillStyle = colour; c.fillRect(x + w * 0.5, top - mast, 1.6, mast);
-        c.fillStyle = '#ff6a55'; c.fillRect(x + w * 0.5 - 0.7, top - mast - 1, 3, 3);
+        const mast = 7 + rnd() * 14;
+        c.fillStyle = colour; c.fillRect(x + w * 0.5, top - mast, 1, mast);
+        c.fillStyle = '#ff6a55'; c.fillRect(x + w * 0.5 - 0.7, top - mast - 1, 2, 2);
       }
-      for (let wy = top + 8; wy < base + 24; wy += 9) for (let wx = x + 5; wx < x + w - 6; wx += 7) {
+      for (let wy = top + 4.5; wy < base + 16; wy += 5.4) for (let wx = x + 3; wx < x + w - 3.5; wx += 4.4) {
         const dice = rnd();
-        if (dice < lit) { c.fillStyle = window; c.globalAlpha = 0.35 + rnd() * 0.65; c.fillRect(wx, wy, 3, 4.5); c.globalAlpha = 1; }
+        if (dice < lit) { c.fillStyle = window; c.globalAlpha = 0.35 + rnd() * 0.65; c.fillRect(wx, wy, 1.8, 2.7); c.globalAlpha = 1; }
         // More people switch their lights on when the robot is winning.
-        if (dice < lit * 3) { l.fillStyle = 'rgba(255,255,255,.22)'; l.fillRect(wx - 1.6, wy - 1.6, 6.2, 7.7); l.fillStyle = 'rgba(255,255,255,.95)'; l.fillRect(wx, wy, 3, 4.5); }
+        if (dice < lit * 3) { l.fillStyle = 'rgba(255,255,255,.22)'; l.fillRect(wx - 1.2, wy - 1.2, 4.2, 5.1); l.fillStyle = 'rgba(255,255,255,.95)'; l.fillRect(wx, wy, 1.8, 2.7); }
       }
-      x += w + (rnd() < 0.3 ? 5 : 0);
+      x += w + (rnd() < 0.3 ? 3 : 0);
     }
     if (index === 1) blob(c, 270, 900, 330, look.glow);
   });
 
   // The wall the robot stands on.
-  const [high, mid, deep, line, mark] = look.wall, wall = c.createLinearGradient(0, 918, 0, FIELD_H + OVERSCAN);
+  const [high, mid, deep, line, mark] = look.wall, wall = c.createLinearGradient(0, WALL, 0, FIELD_H + OVERSCAN);
   wall.addColorStop(0, high); wall.addColorStop(0.25, mid); wall.addColorStop(1, deep);
-  c.fillStyle = wall; c.fillRect(L, 918, W, 80); l.clearRect(L, 918, W, 80);
-  c.fillStyle = line; c.fillRect(L, 918, W, 2.5);
+  c.fillStyle = wall; c.fillRect(L, WALL, W, 90); l.clearRect(L, WALL, W, 90);
+  c.fillStyle = line; c.fillRect(L, WALL, W, 2);
   c.fillStyle = 'rgba(4,8,14,.5)';
-  for (let x = L; x < R; x += 45) c.fillRect(x, 921, 2, 60);
+  for (let x = L; x < R; x += 32) c.fillRect(x, WALL + 2, 1.4, 70);
   c.fillStyle = mark;
-  for (let x = L + 18; x < R; x += 45) c.fillRect(x, 928, 10, 3);
+  for (let x = L + 13; x < R; x += 32) c.fillRect(x, WALL + 7, 7, 2);
   scene.textures.addCanvas(key, canvas); scene.textures.addCanvas(lights, lamp);
 }

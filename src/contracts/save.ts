@@ -1,10 +1,12 @@
-import type { NodeId, RelicId, RobotId, Speed, StageId, WeaponId } from './ids';
+import type { CrateId, GearKey, PartSlot, PathId, RobotId, Speed, StageId, WeaponId } from './ids';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export interface Settings {
   readonly speed: Speed;
-  readonly autoFocus: boolean;
+  readonly autoAim: boolean;
+  /** How far the gun turns for the same slide of the thumb, 0.5 to 2. */
+  readonly aimSpeed: number;
   readonly sound: number;
   readonly music: number;
   readonly vibration: boolean;
@@ -16,40 +18,46 @@ export interface Settings {
   readonly leftHanded: boolean;
 }
 
-/** An order is a small goal that pays Scrap. Three are active, and a finished one is replaced at once. No timers. */
+/** A mission is a small goal that pays coins. Three are active, and a finished one is replaced at once. No timers. */
 export interface OrderState { readonly id: string; readonly progress: number }
 
-export interface SaveV1 {
-  readonly version: 1;
+export interface SaveV2 {
+  readonly version: 2;
   /** Goes up on every write. The higher valid copy wins when loading. */
   readonly revision: number;
-  readonly scrap: number;
+  readonly coins: number;
   readonly runs: number;
   readonly stagesWon: readonly StageId[];
   readonly bestWave: Readonly<Partial<Record<StageId, number>>>;
   readonly bestEndless: number;
+  /** The robot in use. */
   readonly robot: RobotId;
-  /** Owned robots and their level, 1 to 10. */
-  readonly robots: Readonly<Partial<Record<RobotId, number>>>;
-  /** Owned weapons: level 1 to 20, and A (0) or B (1) for each trait reached. */
+  /** The starter's level, 1 to 5. */
+  readonly rusty: number;
+  /** Level of every opened path, 1 to 10. Both robots of a path share it. Empty until the starter reaches level 5. */
+  readonly paths: Readonly<Partial<Record<PathId, number>>>;
+  /** Weapon levels, 1 to 20, and A (0) or B (1) for each trait reached. Kept for every weapon ever owned. */
   readonly weapons: Readonly<Partial<Record<WeaponId, { readonly level: number; readonly traits: readonly (0 | 1)[] }>>>;
-  /** The first starts in hand. */
-  readonly loadout: readonly WeaponId[];
-  readonly tree: readonly NodeId[];
-  readonly modules: readonly RelicId[];
-  readonly equipped: readonly RelicId[];
-  /** Three modules to choose one from, waiting for the player. */
-  readonly moduleOffer: readonly RelicId[] | null;
-  /** Waves survived with each. Pays cosmetic marks. */
-  readonly mastery: Readonly<Record<string, number>>;
+  /** Extra weapons from other opened paths, in the side slots of each path. */
+  readonly sides: Readonly<Partial<Record<PathId, readonly WeaponId[]>>>;
+  readonly parts: Readonly<Record<PartSlot, { readonly level: number; readonly gear: GearKey | null }>>;
+  /** Every piece owned, worn ones included. */
+  readonly gear: Readonly<Partial<Record<GearKey, number>>>;
+  readonly crates: Readonly<Record<CrateId, number>>;
+  /** Crates opened in all. Also seeds what the next one holds. */
+  readonly opened: number;
+  /** Prime crates since the last Epic. */
+  readonly sinceEpic: number;
+  /** Milestone crates already paid, as "stage:wave". */
+  readonly milestones: readonly string[];
+  /** When the patrol was last emptied, in milliseconds, or 0 before it opens. */
+  readonly patrolSince: number;
   readonly orders: readonly OrderState[];
   readonly ordersDone: number;
   /** One-time goals already paid. */
   readonly achievements: readonly string[];
   /** Lifetime counts that achievements read. */
   readonly counts: Readonly<Record<string, number>>;
-  /** Losses in a row on the newest stage. Each gives a little damage there until it is won. */
-  readonly losses: number;
   readonly ascension: number;
   readonly ascensionBest: number;
   /** Hints and unlock notices already shown. */
@@ -57,8 +65,8 @@ export interface SaveV1 {
   readonly settings: Settings;
 }
 
-export type Save = SaveV1;
+export type Save = SaveV2;
 
 export const DEFAULT_SETTINGS: Settings = {
-  speed: 1, autoFocus: false, sound: 0.8, music: 0.6, vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false,
+  speed: 1, autoAim: false, aimSpeed: 1, sound: 0.8, music: 0.6, vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false,
 };

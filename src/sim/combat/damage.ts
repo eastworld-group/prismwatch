@@ -30,15 +30,15 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   const boss = isBoss(run, i);
   let raw = base * stats.damage * stats[colourStat[primary]] * (local.power ?? 1);
   raw *= hitScale(run, i);
-  if (state.skill.active) {
+  if (state.skill?.active && run.skill) {
     const { id } = state.skill;
     if (id === 'overdrive' || id === 'eclipse') raw *= run.skill.params.damage!;
     if (id === 'deep-freeze' && e.frozenUntil[i]! > state.tick) raw *= 1 + run.skill.params.bonus!;
   }
   const focused = !!e.lit[i];
   if (focused) {
-    const share = state.focus.byAuto ? TUNING.focus.autoShare : 1;
-    raw *= 1 + TUNING.focus.bonus * stats['focus-bonus'] * share;
+    const share = state.aim.auto && state.tick >= state.aim.handUntil ? TUNING.lock.autoShare : 1;
+    raw *= 1 + TUNING.lock.bonus * stats['lock-bonus'] * share;
   }
   const shatter = hooks.get('shatter');
   if (shatter && e.slow[i]! < 1) raw *= 1 + shatter.params.bonus! * shatter.copies;

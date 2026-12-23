@@ -15,15 +15,24 @@ export type Colour = 'red' | 'green' | 'blue';
 export type FusionColour = 'yellow' | 'cyan' | 'magenta';
 
 export type WeaponId =
+  | 'popgun'
   | 'lance-laser' | 'siege-rocket' | 'scorch-jet'
   | 'seeker-missiles' | 'rail-driver' | 'arc-coil'
   | 'cryo-beam' | 'gravity-charge' | 'shield-pylon';
 export type BossId = 'rivetmaw' | 'spindle-nest' | 'kilnback' | 'splitjaw' | 'hail-cabinet' | 'siege-parliament';
 /** Bosses live in the enemy pool too, so weapons need no special case. */
-export type EnemyId = 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber' | BossId;
-export type RobotId = 'rook' | 'juno' | 'hive' | 'isla' | 'bram' | 'nix';
+/** `warhead` and `dart` are falling missiles: they come down at a slant, speed up, and blow up on the city. */
+export type EnemyId = 'warhead' | 'dart' | 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber' | BossId;
+export type RobotId = 'rusty' | 'rook' | 'juno' | 'hive' | 'isla' | 'bram' | 'nix';
 export type SkillId = 'barrage' | 'overdrive' | 'swarm' | 'deep-freeze' | 'bulwark' | 'eclipse';
 export type CardId = string;
-export type RelicId = string;
-export type NodeId = string;
+/** What the starter robot can grow into. Each path has 3 weapons of its own and 2 robots. */
+export type PathId = 'missile' | 'laser' | 'storm';
+/** The six places on the robot that can be upgraded and wear gear. */
+export type PartSlot = 'barrel' | 'loader' | 'plating' | 'generator' | 'optics' | 'toolkit';
+/** Common, Good, Rare, Epic, Legendary. */
+export type GearTier = 1 | 2 | 3 | 4 | 5;
+/** Family and tier, for example "long-barrel:2". Equal keys are equal gear, so an inventory is only counts. */
+export type GearKey = `${string}:${GearTier}`;
+export type CrateId = 'salvage' | 'prime';
 export type StageId = number;

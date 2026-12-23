@@ -5,13 +5,13 @@ export interface SessionOptions {
   readonly createSim: CreateSim;
   readonly newRun: () => RunConfig;
   /** Read at the start of every run, since the player can change them in the menu. */
-  readonly settings: () => { readonly speed: Speed; readonly autoLock: boolean };
+  readonly settings: () => { readonly speed: Speed; readonly autoAim: boolean };
   /** Called once when a run is won or lost. */
   readonly onResult: (result: RunResult) => void;
   readonly onLeave: () => void;
   /** Every frame, for sound. The events are borrowed. */
   readonly onFrame?: (frame: RenderFrame) => void;
-  readonly onSettings?: (settings: { speed: Speed; autoLock: boolean }) => void;
+  readonly onSettings?: (settings: { speed: Speed; autoAim: boolean }) => void;
 }
 
 /**
@@ -22,9 +22,8 @@ export class Session {
   private sim!: Sim;
   private readonly clock = new FixedClock();
   private speed: Speed = 1;
-  private autoLock = false;
+  private autoAim = false;
   private paused = false;
-  private fingerDown = false;
   private seq = 0;
   private commands: Command[] = [];
   private readonly events: SimEvent[] = [];
@@ -39,7 +38,7 @@ export class Session {
   readonly actions: UiActions = {
     send: (body) => {
       this.send(body);
-      if (body.kind === 'auto-focus') { this.autoLock = body.enabled; this.saved(); }
+      if (body.kind === 'auto-aim') { this.autoAim = body.enabled; this.saved(); }
     },
     setSpeed: (speed) => { this.speed = speed; this.saved(); },
     setPaused: (paused) => { this.paused = paused; this.clock.reset(); },
@@ -54,7 +53,8 @@ export class Session {
   attach(view: GameView, ui: GameUi): void {
     this.view = view;
     this.ui = ui;
-    view.onAim = (kind, x, y) => this.aim(kind, x, y);
+    // The view reports a new aim only when the player has turned the gun. It stays there by itself.
+    view.onAim = (x, y) => { if (this.sim.state.phase === 'combat' && !this.paused) this.send({ kind: 'aim', x: Math.round(x), y: Math.round(y) }); };
     view.onFrame = (seconds) => this.frame(seconds);
   }
 
@@ -72,20 +72,19 @@ export class Session {
   }
 
   private begin(): void {
-    ({ speed: this.speed, autoLock: this.autoLock } = this.options.settings());
+    ({ speed: this.speed, autoAim: this.autoAim } = this.options.settings());
     this.sim = this.options.createSim(this.options.newRun());
     this.commands = [];
     this.seq = 0;
     this.events.length = 0;
     this.paused = false;
-    this.fingerDown = false;
     this.resultShown = false;
     this.clock.reset();
-    if (this.autoLock) this.send({ kind: 'auto-focus', enabled: true });
+    if (this.autoAim) this.send({ kind: 'auto-aim', enabled: true });
   }
 
   private saved(): void {
-    this.options.onSettings?.({ speed: this.speed, autoLock: this.autoLock });
+    this.options.onSettings?.({ speed: this.speed, autoAim: this.autoAim });
   }
 
   private send(body: CommandBody): void {
@@ -97,33 +96,19 @@ export class Session {
     if (this.sim.state.phase === 'draft') this.stepOnce();
   }
 
-  private aim(kind: 'start' | 'move' | 'end', x: number, y: number): void {
-    if (kind === 'end') {
-      if (this.fingerDown) this.send({ kind: 'focus-end' });
-      this.fingerDown = false;
-      return;
-    }
-    if (this.sim.state.phase !== 'combat' || this.paused) return;
-    // A finger held through a draft must lift and press again.
-    if (kind === 'start') this.fingerDown = true;
-    if (this.fingerDown) this.send({ kind: kind === 'start' ? 'focus-start' : 'focus-aim', x: Math.round(x), y: Math.round(y) });
-  }
-
+  /** False ends the frame here: a draft has opened, or a boss begins to warn and the rest must run at x1. */
   private stepOnce(): boolean {
-    const before = this.sim.state.phase;
+    const { state } = this.sim, warned = !!state.boss?.attack;
     this.sim.step();
     this.sim.drainEvents(this.events);
-    if (before === 'combat' && this.sim.state.phase === 'draft') this.fingerDown = false;
-    return this.sim.state.phase === 'combat';
+    return state.phase === 'combat' && (warned || !state.boss?.attack);
   }
 
   private frame(seconds: number): RenderFrame {
     const state = this.sim.state;
     if (!this.paused && state.phase === 'combat') {
-      // Aiming by hand at x4 is too fast to follow, so the clock drops to x1 while a finger holds the beam.
-      const byHand = this.fingerDown && state.focus.active && !state.focus.byAuto;
-      // A boss warning does the same: it needs a human answer.
-      this.clock.speed = byHand || state.boss?.attack ? 1 : this.speed;
+      // A boss warning needs a human answer, so it always runs at x1.
+      this.clock.speed = state.boss?.attack ? 1 : this.speed;
       this.clock.advance(seconds, () => this.stepOnce());
     } else this.clock.reset();
 

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { SimEvent } from '../../contracts';
-import { TUNING } from '../../data';
+import { ECONOMY, TUNING } from '../../data';
 import { createSimWith } from './create';
 import { config, stub } from './fixtures';
 
@@ -8,10 +8,10 @@ const create = createSimWith(stub);
 
 function replay(batch: number, seed: number) {
   const sim = create({ ...config, seed });
-  sim.send({ tick: 110, seq: 4, kind: 'focus-end' });
-  sim.send({ tick: 70, seq: 3, kind: 'focus-aim', x: 140, y: 150 });
-  sim.send({ tick: 70, seq: 2, kind: 'focus-start', x: 280, y: 150 });
-  sim.send({ tick: 0, seq: 1, kind: 'auto-focus', enabled: true });
+  sim.send({ tick: 110, seq: 4, kind: 'auto-aim', enabled: false });
+  sim.send({ tick: 70, seq: 3, kind: 'aim', x: 140, y: 150 });
+  sim.send({ tick: 70, seq: 2, kind: 'aim', x: 280, y: 150 });
+  sim.send({ tick: 0, seq: 1, kind: 'auto-aim', enabled: true });
   const events: SimEvent[] = [];
   const hashes = [];
   let seq = 5;
@@ -43,11 +43,11 @@ it('starts with one weapon, applies seq order, drains once and rejects stale sta
   const sim = create(config);
   expect(sim.state.weapons).toMatchObject([{ weapon: config.loadout[0], rank: 1 }]);
   expect(sim.result()).toBeNull();
-  sim.send({ tick: 0, seq: 2, kind: 'focus-aim', x: 90, y: 20 });
-  sim.send({ tick: 0, seq: 1, kind: 'focus-start', x: 45, y: 30 });
+  sim.send({ tick: 0, seq: 2, kind: 'aim', x: 90, y: 20 });
+  sim.send({ tick: 0, seq: 1, kind: 'aim', x: 45, y: 30 });
   sim.step();
-  expect(sim.state.focus).toMatchObject({ active: true, x: 90, y: 20 });
-  expect(() => sim.send({ tick: 0, seq: 3, kind: 'focus-end' })).toThrow(/past/);
+  expect(sim.state.aim).toMatchObject({ x: 90, y: 20 });
+  expect(() => sim.send({ tick: 0, seq: 3, kind: 'auto-aim', enabled: false })).toThrow(/past/);
   const events: SimEvent[] = [];
   sim.drainEvents(events);
   expect(events[0]).toMatchObject({ kind: 'wave-start', tick: 0 });
@@ -56,15 +56,15 @@ it('starts with one weapon, applies seq order, drains once and rejects stale sta
   expect(events).toHaveLength(n);
 });
 
-it('keeps charge, drops manual lock and freezes at a wave break until a same-tick draft command', () => {
+it('keeps aim and freezes at a wave break until a same-tick draft command', () => {
   const sim = create({ ...config, effects: [{ kind: 'stat', stat: 'damage', amount: 10 }] });
   const end = TUNING.waveTicks;
-  sim.send({ tick: end - 4, seq: 0, kind: 'focus-start', x: 240, y: 75 });
+  sim.send({ tick: end - 4, seq: 0, kind: 'aim', x: 240, y: 75 });
   for (let i = 0; i < end; i++) sim.step();
   expect(sim.state).toMatchObject({ tick: end, phase: 'draft', wave: 1, picksOwed: 1 });
-  expect(sim.state.focus).toMatchObject({ light: TUNING.focus.capacity - 4, active: false });
+  expect(sim.state.aim).toMatchObject({ x: 240, y: 75 });
   const frozen = sim.hash();
-  sim.send({ tick: end, seq: 1, kind: 'focus-start', x: 250, y: 90 });
+  sim.send({ tick: end, seq: 1, kind: 'aim', x: 250, y: 90 });
   for (let i = 0; i < 4; i++) sim.step();
   expect(sim.hash()).toBe(frozen);
   sim.send({ tick: end, seq: 2, kind: 'skip' });
@@ -72,12 +72,13 @@ it('keeps charge, drops manual lock and freezes at a wave break until a same-tic
   expect(sim.state).toMatchObject({ tick: end, phase: 'combat', wave: 2, waveTick: 0 });
   sim.step();
   expect(sim.state.tick).toBe(end + 1);
-  expect(sim.state.focus.active).toBe(false);
+  expect(sim.state.aim).toMatchObject({ x: 240, y: 75 });
 });
 
 it.each([true, false])('runs to a terminal result and stays there (win = %s)', won => {
   const sim = create({ ...config, loadout: ['lance-laser'], effects: [{ kind: 'stat', stat: 'damage', amount: won ? 10000 : -1 }] });
   const events: SimEvent[] = [];
+  sim.send({ kind: 'auto-aim', tick: 0, seq: 0, enabled: true });
   for (let i = 0; i < 25000 && !sim.result(); i++) {
     if (sim.state.phase === 'draft') sim.send({ tick: sim.state.tick, seq: i, kind: 'skip' });
     sim.step();
@@ -90,6 +91,7 @@ it.each([true, false])('runs to a terminal result and stays there (win = %s)', w
     expect(sim.result()?.ticks).toBe(death.tick + 1);
     expect(sim.result()?.bosses).toEqual(['rivetmaw']);
     expect(sim.result()?.elites).toBe(2);
+    expect(sim.result()?.coins).toBe(2 * ECONOMY.perElite + ECONOMY.perBoss);
     expect(events.filter(e => e.kind === 'core')).toHaveLength(2);
     expect(sim.result()?.wavesCleared).toBe(TUNING.waves);
     expect(sim.result()?.damageByWeapon['lance-laser']).toBeGreaterThan(0);
@@ -109,14 +111,15 @@ it('accepts weapons and fusions added in a draft and attributes all hit damage t
       if (state.weapons.length > 1) return;
       state.weapons[0]!.rank = 4;
       for (const weapon of config.loadout.slice(1)) {
-        state.weapons.push({ weapon, rank: 4, cooldown: 0, ramp: 0, targets: [] });
+        state.weapons.push({ weapon, rank: 4, cooldown: 0, ramp: 0, end: null, targets: [] });
       }
       state.fusions.push('magenta', 'yellow', 'cyan');
     },
   });
-  const sim = mixed(config);
+  // Strong enough to win for certain: this checks the sums, not the balance.
+  const sim = mixed({ ...config, effects: [{ kind: 'stat', stat: 'damage', amount: 60 }] });
   const events: SimEvent[] = [];
-  sim.send({ kind: 'auto-focus', tick: 0, seq: 0, enabled: true });
+  sim.send({ kind: 'auto-aim', tick: 0, seq: 0, enabled: true });
   for (let i = 1; i < 25000 && !sim.result(); i++) {
     if (sim.state.phase === 'draft') sim.send({ tick: sim.state.tick, seq: i, kind: 'skip' });
     sim.step();

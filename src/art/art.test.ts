@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterArt } from '../contracts/art';
+import type { GearTier, PartSlot } from '../contracts/ids';
+import type { Outfit } from '../contracts/view';
 import { ROBOTS } from '../data/robots';
+import { SLOTS } from './gear';
 import { TIERS } from './kit';
-import { getRobotArt, robotArt } from './registry';
+import { getOutfitArt, getRobotArt, outfitKey, robotArt } from './registry';
 import { toSvg } from './svg';
-import { validateArt } from './validate';
+import { MAX_BYTES, MAX_GEAR_BYTES, validateArt } from './validate';
 
 const good: CharacterArt = {
   id: 't', name: 'T', author: 'claude', idea: 'test',
@@ -52,10 +55,45 @@ describe('robot art', () => {
           expect(art.parts.map((p) => [p.name, p.pivot, p.z])).toEqual(tiers[0]!.parts.map((p) => [p.name, p.pivot, p.z]));
         }
       });
-      it('is a different drawing at every tier', () => {
+      it('is a different drawing at every look it can reach', () => {
         const drawings = tiers.map((art) => toSvg({ ...art, id: 'x' }, { silhouette: true }));
-        expect(new Set(drawings).size).toBe(TIERS.length);
+        // Rusty is rebuilt into another robot before his last look.
+        expect(new Set(drawings).size).toBe(id === 'rusty' ? 3 : TIERS.length);
       });
     });
   }
+});
+
+const GEAR_TIERS: readonly GearTier[] = [1, 2, 3, 4, 5];
+const wearing = (tier: (slot: PartSlot) => GearTier | 0): Outfit['gear'] => ({ barrel: tier('barrel'), loader: tier('loader'), plating: tier('plating'), generator: tier('generator'), optics: tier('optics'), toolkit: tier('toolkit') });
+const HOLDS: Readonly<Record<PartSlot, string>> = { barrel: 'prop', loader: 'prop', plating: 'body', generator: 'back', optics: 'head', toolkit: 'body' };
+
+describe('robots with gear on', () => {
+  // A piece never depends on another, so full sets and single pieces cover every mix.
+  it.each(ROBOTS.map((r) => r.id))('%s wears a full set of every tier at every look', (robot) => {
+    for (const level of [1, 3, 4, 5, 7, 10]) for (const tier of [0, ...GEAR_TIERS] as const) {
+      const outfit = { robot, level, gear: wearing(() => tier) }, art = getOutfitArt(outfit);
+      expect(validateArt(art, MAX_BYTES + MAX_GEAR_BYTES), art.id).toEqual([]);
+      expect(art.id).toBe(outfitKey(outfit));
+    }
+  });
+  it.each(ROBOTS.map((r) => r.id))('%s shows each piece on the part that carries it, different at every tier', (robot) => {
+    const bare = getOutfitArt({ robot, level: 1, gear: wearing(() => 0) });
+    for (const slot of SLOTS) {
+      const drawings = GEAR_TIERS.map((tier) => {
+        const parts = getOutfitArt({ robot, level: 1, gear: wearing((s) => (s === slot ? tier : 0)) }).parts;
+        const changed = parts.filter((p, i) => p.name !== 'glow' && p.svg !== bare.parts[i]!.svg);
+        expect(changed.map((p) => p.name)).toEqual([HOLDS[slot]]);
+        return changed[0]!.svg;
+      });
+      expect(new Set(drawings).size).toBe(GEAR_TIERS.length);
+    }
+  });
+  it('gives one key to one look, whatever the order of the slots', () => {
+    const gear = { ...wearing(() => 0), barrel: 2, optics: 5 } as const;
+    const backwards = Object.fromEntries(Object.entries(gear).reverse()) as unknown as Outfit['gear'];
+    expect(outfitKey({ robot: 'rook', level: 4, gear })).toBe(outfitKey({ robot: 'rook', level: 6, gear: backwards }));
+    expect(outfitKey({ robot: 'rook', level: 4, gear })).not.toBe(outfitKey({ robot: 'rook', level: 7, gear }));
+    expect(outfitKey({ robot: 'rook', level: 4, gear })).not.toBe(outfitKey({ robot: 'rook', level: 4, gear: { ...gear, optics: 4 } }));
+  });
 });

@@ -1,0 +1,48 @@
+import { button, dialog, h, pic } from '../game/dom';
+import { ICONS } from '../game/icons';
+import { fill, keyed, type Sheet } from './parts';
+
+export interface SheetView {
+  readonly el: HTMLElement;
+  /** What is open now, or null. */
+  readonly id: string | null;
+  show(sheet: Sheet | null): void;
+  draw(): void;
+  focus(): void;
+}
+
+/** A panel over the lower half. It keeps its height, so a button in it stays under the thumb. */
+export function createSheet(onClose: () => void): SheetView {
+  const { el, heading } = dialog('pm-sheet', 'pm-sheet-title', '');
+  const close = button('pm-close', onClose, pic(ICONS.ban)), body = h('div', 'pm-scroll'), art = h('span'), line = h('div');
+  close.setAttribute('aria-label', 'Close');
+  el.append(h('header', 'pm-sheet-head', art, h('div', '', heading, line), close), body);
+  let now: Sheet | null = null;
+  const view: SheetView = {
+    el,
+    get id() { return now?.id ?? null; },
+    show(sheet) {
+      const fresh = sheet?.id !== now?.id;
+      now = sheet;
+      el.hidden = !sheet;
+      if (!fresh || !sheet) return;
+      keyed(el, 'sheet');
+      body.replaceChildren();
+      body.scrollTop = 0;
+    },
+    draw() {
+      if (!now) return;
+      heading.textContent = now.title;
+      const head = now.head?.();
+      art.replaceChildren(...(head ? [head.art] : []));
+      line.replaceChildren(...(head ? [head.line] : []));
+      const top = body.scrollTop, row = body.querySelector('.pm-tiles.row')?.scrollLeft ?? 0;
+      fill(body, now.draw().filter((n) => n !== null));
+      body.scrollTop = top;
+      const tiles = body.querySelector('.pm-tiles.row');
+      if (tiles) tiles.scrollLeft = row;
+    },
+    focus() { heading.focus({ preventScroll: true }); },
+  };
+  return view;
+}

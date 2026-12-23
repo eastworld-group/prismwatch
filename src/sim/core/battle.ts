@@ -1,4 +1,4 @@
-import { FIELD_W, type BossId, type Command, type RunConfig, type SimEvent, type SimState, type WeaponId } from '../../contracts';
+import type { BossId, Command, RunConfig, SimEvent, SimState, WeaponId } from '../../contracts';
 import { ascensionRules, STAGES, TUNING } from '../../data';
 import { Grid } from '../combat/grid';
 import { createCombat } from '../combat/state';
@@ -23,8 +23,6 @@ export interface Battle extends Run {
   bolts: number;
   moveShots: ReturnType<typeof moveShots>;
   nextId: number;
-  fingerDown: boolean;
-  depleted: boolean;
   shotCount: number;
   repulseReady: number;
   damage: Partial<Record<WeaponId, number>>;
@@ -41,7 +39,6 @@ export interface Battle extends Run {
   // Scratch space, valid only between spawning and base hits.
   grid: Grid;
   selected: Uint8Array;
-  visited: Uint16Array;
   deaths: { count: number; enemy: Uint16Array; source: Uint16Array; secondary: Uint8Array };
 }
 
@@ -50,8 +47,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
   if (!stage || !config.loadout.length) throw new Error('Expected a stage and a starting weapon');
   const combatRng = new Rng(config.seed);
   const build = draft.createBuild(config);
-  const capacity = TUNING.focus.capacity * build.stats['focus-capacity'];
-  // weapons
+  const main = config.loadout[0]!;
   const combat = createCombat();
   const enemies = { ...enemyPool(), ...combat.burns };
   const projectiles = { ...projectilePool(), lives: combat.lives };
@@ -64,9 +60,10 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     lightNeeded: TUNING.energyFirstLevel + TUNING.energyPerLevel,
     picksOwed: 0, rerollsLeft: TUNING.rerolls + flats.rerolls, bansLeft: TUNING.bans + flats.bans, kills: 0,
     fusions: [], cards: [], draft: null, enemies, projectiles, ground: fires,
-    skill: { id: skill.id, cooldown: 0, cooldownMax: skill.cooldown, active: 0 }, barrier: null, boss: null, cores: 0,
-    focus: { active: false, auto: false, byAuto: false, x: FIELD_W / 2, y: 0, light: capacity, capacity },
-    weapons: [{ weapon: config.loadout[0]!, rank: 1, cooldown: 0, targets: [], ramp: 0 }],
+    skill: skill && { id: skill.id, cooldown: 0, cooldownMax: skill.cooldown, active: 0 }, barrier: null, boss: null, cores: 0,
+    aim: { x: TUNING.gun.x, y: 0, auto: false, handUntil: 0 }, coins: 0,
+    weapons: [{ weapon: main, rank: 1, cooldown: 0, targets: [], ramp: 0,
+      end: main === 'lance-laser' ? { x: TUNING.gun.x, y: 0 } : null }],
   };
   const rules = ascensionRules(config.ascension);
   const drop = remover(enemies);
@@ -76,12 +73,11 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     plan: config.endless ? [] : schedule(stage, combatRng, rules.hp), cursor: 0, nextId: 1,
     rules, growth: 1, bossClock: { start: 0, next: 0, rest: 0, sway: 0, jamSlot: -1, jamUntil: 0 },
     bolts: 0, moveShots: moveShots(projectiles),
-    fingerDown: false, depleted: false, shotCount: 0, repulseReady: 0, damage: {},
+    shotCount: 0, repulseReady: 0, damage: {},
     skill, elites: 0, bosses: [], blocked: 0,
     combat,
     fires, removeFire: remover(fires), removeEnemy(i) { removeFoe(this, i, drop); }, removeShot: remover(projectiles),
     grid: new Grid(enemies), selected: new Uint8Array(enemies.capacity),
-    visited: new Uint16Array(TUNING.fusion.magenta.jumps + 1),
     deaths: {
       count: 0, enemy: new Uint16Array(enemies.capacity),
       source: new Uint16Array(enemies.capacity), secondary: new Uint8Array(enemies.capacity),

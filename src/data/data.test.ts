@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOOKS, STATS } from '../contracts/content';
 import { FIELD_W, TICKS_PER_SECOND } from '../contracts';
-import { ASCENSION, ascensionRules, BOSSES, CARDS, ENEMIES, STAGES, TUNING, WEAPONS } from './index';
+import { ASCENSION, ascensionRules, BOSSES, CARDS, CRATES, ECONOMY, ENEMIES, GEAR, partCost, PARTS, PATHS, ROBOTS, STAGES, rustyCost, TUNING, WEAPONS } from './index';
 
 const points = Object.fromEntries(ENEMIES.map((e) => [e.id, e.points]));
 
@@ -18,29 +18,20 @@ describe('content', () => {
     });
   });
 
-  it.each(BOSSES)('$name fits a thumb and the plain Lock meter even at maximum ascension', boss => {
+  it.each(BOSSES)('$name leaves time to aim even at maximum ascension', boss => {
     const { warningCut } = ascensionRules(ASCENSION.length);
     const reaction = 0.4 * TICKS_PER_SECOND;
-    for (const second of [false, true]) {
-      const cycle = second ? [...boss.attacks, ...boss.second.attacks] : boss.attacks;
-      let spent = 0, quiet = 0;
-      for (const attack of cycle) {
-        const warning = attack.warnTicks - warningCut;
-        const aim = attack.marks.reduce((sum, mark) => sum + mark.need, 0);
-        expect(warning).toBeGreaterThanOrEqual(90);
-        expect(aim).toBeGreaterThan(0);
-        // Even allowing another reaction interval to move between targets.
-        expect(aim + attack.marks.length * reaction).toBeLessThanOrEqual(warning);
-        for (const mark of attack.marks) {
-          expect(Math.abs(mark.x) + boss.sway + mark.radius).toBeLessThanOrEqual(FIELD_W / 2);
-          expect(boss.y + mark.y).toBeGreaterThan(mark.radius);
-        }
-        spent += aim;
-        quiet += Math.round(attack.restTicks * (second ? boss.second.rest : 1));
+    for (const attack of [...boss.attacks, ...boss.second.attacks]) {
+      const warning = attack.warnTicks - warningCut;
+      const aim = attack.marks.reduce((sum, mark) => sum + mark.need, 0);
+      expect(warning).toBeGreaterThanOrEqual(90);
+      expect(aim).toBeGreaterThan(0);
+      // Even allowing another reaction interval to move between targets.
+      expect(aim + attack.marks.length * reaction).toBeLessThanOrEqual(warning);
+      for (const mark of attack.marks) {
+        expect(Math.abs(mark.x) + boss.sway + mark.radius).toBeLessThanOrEqual(FIELD_W / 2);
+        expect(boss.y + mark.y).toBeGreaterThan(mark.radius);
       }
-      // No refunds or leftover warning time needed to repeat the cycle.
-      expect(spent).toBeLessThanOrEqual(TUNING.focus.capacity);
-      expect(spent).toBeLessThanOrEqual(quiet * TUNING.focus.refillPerTick);
     }
   });
 
@@ -70,5 +61,16 @@ describe('content', () => {
     for (const s of stats) expect(STATS).toContain(s);
     for (const h of hooks) expect(HOOKS).toContain(h);
     expect(stats.length).toBeLessThanOrEqual(CARDS.length / 2);
+  });
+  it('gives every path 3 weapons and 2 robots of its own, and every part 3 families of gear', () => {
+    const weapons = PATHS.flatMap((p) => p.weapons), robots = PATHS.flatMap((p) => p.robots);
+    expect(new Set(weapons).size).toBe(WEAPONS.length - 1);
+    expect(new Set(robots).size).toBe(ROBOTS.length - 1);
+    for (const p of PATHS) for (const id of p.robots) expect(ROBOTS.find((r) => r.id === id)?.path).toBe(p.id);
+    for (const part of PARTS) expect(GEAR.filter((g) => g.slot === part.slot)).toHaveLength(3);
+    for (const c of Object.values(CRATES)) expect(c.odds.reduce((a, b) => a + b)).toBe(100);
+  });
+  it('pays enough for a first upgrade even when the very first run ends in wave 1', () => {
+    expect(ECONOMY.base).toBeGreaterThanOrEqual(Math.max(partCost(2), rustyCost(2)));
   });
 });

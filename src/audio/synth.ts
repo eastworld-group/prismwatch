@@ -2,7 +2,7 @@ import type { GameAudio } from '../contracts';
 
 export const rate = 24000;
 export type Scene = Parameters<GameAudio['setScene']>[0];
-export const loops = ['lance-laser', 'cryo-beam', 'scorch-jet', 'hum'] as const;
+export const loops = ['lance-laser', 'cryo-beam', 'scorch-jet'] as const;
 
 // Hz, length (ms), level (%), final Hz, breath (0..1), offset and attack (ms).
 type Note = [number, number, number, number?, number?, number?, number?];
@@ -12,6 +12,9 @@ const blast = (ms: number, level: number): Note[] =>
   [[400, ms, level, 75, .43], [2600, ms * .74, level, 300, 1]];
 
 const scores = {
+  popgun: [[315, 104, 12, 142, .18], [1460, 27, 5, 490, .91]],
+  thud: [[238, 610, 24, 68], [362, 370, 13, 157, .32, 12], [1910, 420, 15, 176, 1]],
+  crack: [[4200, 83, 17, 1480, .9], [2470, 135, 10, 890, .35], [790, 182, 8, 275, .54, 19]],
   'seeker-missiles': [[360, 186, 10, 1360, .53], [1800, 220, 9, 350, 1]],
   'siege-rocket': [[190, 380, 15, 550, .6], ...blast(210, 10)],
   'rail-driver': [[2550, 61, 15, 190, .45], [730, 245, 7, 140], [3900, 180, 10, 450, 1, 29]],
@@ -25,8 +28,6 @@ const scores = {
   'base-hit': [[322, 380, 17, 136, .2], [301, 420, 12, 128, 0, 85]],
   barrier: [[1175, 260, 9, 821], [587, 271, 8]],
   break: [[1410, 355, 14, 215, .55], ...chime([1175, 784, 466, 220], 43, 238)],
-  start: [[294, 161, 11, 880], ...chime([880], 0, 230, 8, 84)],
-  end: [[880, 173, 9, 294]], ready: chime([588, 880], 43, 165, 5),
   barrage: [0, 85, 170, 255, 340].map((t, i): Note => [790+i*230, 320, 19, 130, .63, t]),
   overdrive: [[147, 760, 14, 1175, .08, 0, 220], [220, 790, 10, 1760, 0, 0, 210]],
   swarm: Array.from({length: 12}, (_, i): Note => [273+i*50, 245, 7, 940-i*53, .2, i*39]),
@@ -52,11 +53,14 @@ const scores = {
   tap: [[870, 68, 8, 620]], back: [[586, 119, 8, 292]],
   buy: chime([740, 988], 52, 242), refuse: [[246, 169, 9, 168, .23]],
   'level-up': chime([440, 554, 659, 880]), unlock: chime([587, 880, 740, 1175], 88, 620),
+  merge: [[370, 230, 9, 740], [1110, 230, 9, 740], ...chime([740, 1109, 1480], 43, 450, 9, 140)],
+  crate: [[620, 70, 12, 260, .6], [410, 165, 15, 158, .33, 79], ...chime([587, 880, 1175], 66, 530, 9, 178)],
+  evolve: [[147, 710, 13, 587, .2, 0, 110], ...chime([294, 440, 587, 740, 880, 1175], 86, 990, 11, 220)],
   count: [[1319, 46, 5, 1570]],
 } satisfies Record<string, Note[]>;
 
-export type Effect = keyof typeof scores | typeof loops[number];
-export const effects = [...Object.keys(scores), ...loops] as Effect[];
+export type Effect = keyof typeof scores | typeof loops[number] | 'whistle';
+export const effects = [...Object.keys(scores), ...loops, 'whistle'] as Effect[];
 
 function random(seed: number) {
   return () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
@@ -106,7 +110,7 @@ export function sound(key: Effect) {
       case 'lance-laser': return .043*s(220*t + .6*s(440*t)) + .014*s(447*t);
       case 'cryo-beam': return .016*(s(880*t) + s(883*t) + .6*s(1319*t))*(.8+.2*s(5*t));
       case 'scorch-jet': return (.12*wind + .02*s(159*t))*(.8+.18*s(9*t));
-      default: return .032*s(294*t) + .017*s(441*t + .6*s(4*t));
+      default: return .014*s(880*t + .55*s(6*t)) + .004*s(1760*t) + .009*wind;
     }
   });
 }

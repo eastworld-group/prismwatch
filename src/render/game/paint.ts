@@ -21,9 +21,9 @@ export interface Painter {
 
 /** The drawing order of the battle, back to front. Light layers add to what is under them. */
 export interface Layers {
-  /** Patches on the field, and the dark of an eclipse. Behind everything that moves. */
+  /** Scars, patches on the field, smoke trails, and the dark of an eclipse. Behind everything that moves. */
   readonly ground: Painter;
-  /** Light behind the enemies: target lock, elite glow, engines. */
+  /** Light behind the enemies: the aim, elite glow, engines. */
   readonly under: Painter;
   readonly bodies: Painter;
   /** Light: trails. Fades with the effects setting. */
@@ -42,6 +42,12 @@ export interface Layers {
   /** Boss warnings. Nothing is ever drawn over them. */
   readonly warn: Painter;
 }
+
+/**
+ * How large everything on the field is drawn: shots, beams, sparks, numbers, wall. The field stays 540 x 960, so
+ * smaller things leave more sky. Bosses, skills and blasts with a true radius do not use it.
+ */
+export const WORLD = 0.7;
 
 /** What the player may turn down. Warnings and enemies ignore all of it. */
 export const settings = { shake: true, flashes: true, effects: 1 };

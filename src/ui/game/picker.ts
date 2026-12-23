@@ -1,7 +1,7 @@
-import type { SimState, UiActions } from '../../contracts';
+import type { SimState, UiActions, Visitor } from '../../contracts';
 import { TUNING } from '../../data';
 import { button, h, memo, pic, setClass, setText, type PressButton } from './dom';
-import { ICONS, cardIcon, shapeSvg } from './icons';
+import { ICONS, PORTRAITS, cardIcon, shapeSvg } from './icons';
 import { RARITIES, cardView, type CardView } from './logic';
 
 /** If the run ignores a choice, the cards come back to life after this long. */
@@ -21,6 +21,15 @@ export interface Picker {
   reset(): void;
 }
 
+const guests = {
+  mechanic: { name: 'The mechanic', talk: 'Pick one. This one’s on me.' },
+  dealer: { name: 'The dealer', talk: 'How much can your city spare?' },
+};
+
+function numbers(text: string) {
+  return text.split(/([+]?\d+(?:\.\d+)?(?:%|×|st|nd|rd|th)?)/).map((part, i) => i % 2 ? h('b', '', part) : part);
+}
+
 function cardButton(view: CardView, onPress: () => void): PressButton {
   const rarity = RARITIES[view.rarity];
   const marks = h('span', 'pw-marks', ...Array.from({ length: rarity.marks }, () => h('i')));
@@ -29,9 +38,10 @@ function cardButton(view: CardView, onPress: () => void): PressButton {
   const el = button('pw-card pw-plate', onPress,
     h('span', 'pw-bay', pic(cardIcon(view.def))),
     h('span', 'pw-card-body',
-      h('span', 'pw-card-top', h('span', 'pw-rarity', marks, rarity.label), view.note ? h('span', 'pw-note', view.note) : null),
+      h('span', 'pw-card-top', h('span', 'pw-rarity', marks, rarity.label), view.note ? h('span', 'pw-note', ...numbers(view.note)) : null),
       h('strong', 'pw-name', view.colours.length ? shapes : null, view.name),
-      h('span', 'pw-text', view.text),
+      h('span', 'pw-text', ...numbers(view.text)),
+      view.price ? h('span', 'pw-price', ...numbers(view.price)) : null,
       hint));
   el.dataset['rarity'] = view.rarity;
   if (view.colours.length === 1) el.dataset['colour'] = view.colours[0];
@@ -62,16 +72,20 @@ export function createPicker(actions: UiActions): Picker {
   const ban = tool(ICONS.ban, 'Ban', () => { if (!waiting) setBanning(!banning); });
   const skip = tool(ICONS.skip, 'Skip', () => choose(null, () => actions.send({ kind: 'skip' })));
   skip.setLeft(`Repair ${TUNING.skipRepair}`);
-  const el = h('section', 'pw-picker', h('header', 'pw-pick-head', title, sub), cards, h('div', 'pw-acts', reroll.el, ban.el, skip.el));
+  const portrait = h('span', 'pw-portrait');
+  const actionsRow = h('div', 'pw-acts', reroll.el, ban.el, skip.el);
+  const el = h('section', 'pw-picker', h('header', 'pw-pick-head', portrait, title, sub), cards, actionsRow);
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-labelledby', title.id);
   el.hidden = true;
 
+  let visitor: Visitor | null = null;
   let held = false, level = 0, tip = '';
   const setSub = setText(sub), setTitle = setText(title), markHeld = setClass(el, 'held');
   const words = () => {
-    setTitle(banning ? 'Ban a card' : 'Pick a card');
-    setSub(held ? 'Lift your thumb first' : banning ? 'Gone for this run' : tip || `Level ${level}`);
+    const guest = visitor && guests[visitor];
+    setTitle(guest ? guest.name : banning ? 'Ban a card' : 'Pick a card');
+    setSub(held ? 'Lift your thumb first' : banning ? 'Gone for this run' : guest?.talk || tip || `Level ${level}`);
     markHeld(held || (tip !== '' && !banning));
   };
   const setBanning = (on: boolean) => {
@@ -100,11 +114,16 @@ export function createPicker(actions: UiActions): Picker {
       if (waiting && now - waitingSince > GIVE_UP_MS) awake();
       setLeft(state.rerollsLeft);
       setBans(state.bansLeft);
-      const { offers } = state.draft;
-      const next = `${state.draft.level}|${state.picksOwed}|${state.cards.length}|${offers.join()}`;
+      const { offers, visitor: guest } = state.draft;
+      const next = `${guest}|${state.draft.level}|${state.picksOwed}|${state.cards.length}|${offers.join()}`;
       if (next === key && !el.hidden) return false;
       key = next;
       level = state.draft.level;
+      visitor = guest;
+      el.classList.toggle('visiting', !!visitor);
+      reroll.el.hidden = ban.el.hidden = !!visitor;
+      portrait.hidden = !visitor;
+      if (visitor) portrait.replaceChildren(pic(PORTRAITS[visitor]));
       awake();
       cards.replaceChildren(...offers.map((id) => {
         const card = cardButton(cardView(id, state), () => {

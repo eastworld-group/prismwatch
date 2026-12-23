@@ -14,9 +14,9 @@ vi.mock('../../data', async original => {
   return { ...data, CARDS: [...data.CARDS, gated] };
 });
 
-const loadout = WEAPONS.map(w => w.id);
+const loadout: WeaponId[] = ['seeker-missiles', 'lance-laser', 'cryo-beam', 'siege-rocket', 'arc-coil'];
 function weapon(weapon: WeaponId, rank = 1) {
-  return { weapon, rank, cooldown: 0, targets: [], ramp: 0 };
+  return { weapon, rank, cooldown: 0, targets: [], ramp: 0, end: null };
 }
 
 function makeRun(seed = 1, weapons = loadout, level = 2, picksOwed = 1) {
@@ -26,7 +26,7 @@ function makeRun(seed = 1, weapons = loadout, level = 2, picksOwed = 1) {
     config, tick: 1200, wave: 1, waveTick: 1200, kills: 0, phase: 'combat', hp: 50, maxHp: 100,
     light: 0, lightNeeded: TUNING.energyFirstLevel + level * TUNING.energyPerLevel, level, picksOwed, cards: [], fusions: [],
     weapons: [weapon(weapons[0]!)], draft: null, rerollsLeft: TUNING.rerolls, bansLeft: TUNING.bans,
-    focus: { active: false, auto: false, byAuto: false, x: 0, y: 0, light: 10, capacity: 288 },
+    aim: { x: TUNING.gun.x, y: 0, auto: false, handUntil: 0 }, coins: 0,
     enemies: { count: 0, kind: new Uint16Array(1) } as SimState['enemies'], projectiles: {} as SimState['projectiles'], ground: {} as SimState['ground'],
     skill: { id: 'barrage', cooldown: 0, cooldownMax: 1, active: 0 }, barrier: null, boss: null, cores: 0,
   };
@@ -49,11 +49,11 @@ function exhaust(run: Run, ...except: string[]) {
 
 it('applies passive and permanent stats additively and pays several levels without opening', () => {
   const run = makeRun(1, loadout, 1, 0);
-  const build = draft.createBuild({ ...run.state.config, effects: [{ kind: 'stat', stat: 'energy', amount: 0.5 }, { kind: 'stat', stat: 'focus-capacity', amount: 0.1 }] });
-  expect(build.stats['focus-capacity']).toBeCloseTo(1.3);
+  const build = draft.createBuild({ ...run.state.config, effects: [{ kind: 'stat', stat: 'energy', amount: 0.5 }, { kind: 'stat', stat: 'splash-radius', amount: 0.1 }] });
+  expect(build.stats['splash-radius']).toBeCloseTo(1.25);
   expect(build.stats.damage).toBe(1);
   draft.gainEnergy({ ...run, build }, 23);
-  expect(run.state).toMatchObject({ light: 1.5, lightNeeded: 17, level: 4, picksOwed: 3, phase: 'combat', draft: null });
+  expect(run.state).toMatchObject({ light: 34.5 - 3 * TUNING.energyFirstLevel - 6 * TUNING.energyPerLevel, lightNeeded: TUNING.energyFirstLevel + 4 * TUNING.energyPerLevel, level: 4, picksOwed: 3, phase: 'combat', draft: null });
   draft.open(run);
   draft.command(run, { kind: 'pick', card: builds(run)[0]! });
   expect(run.state.draft?.level).toBe(3);
@@ -170,7 +170,7 @@ it('rerolls without repeats, bans in place for the run and ignores invalid or sp
     draft.command(r, { kind: 'reroll' });
     const second = offers(r);
     const repeats = second.filter(id => first.includes(id));
-    // Nine weapons leave enough other choices that a reroll never repeats one.
+    // The five-weapon loadout leaves enough choices for a fresh roll.
     expect(repeats).toEqual([]);
     const card = second[0]!;
     const hash = draft.hash(r, 123);
@@ -214,14 +214,14 @@ it('uses every fresh option before repeating a card in a small pool', () => {
   }
 });
 
-it('stacks hooks and adds the new health and charge immediately', () => {
+it('stacks hooks and adds the new health and lock width immediately', () => {
   const r = makeRun(1, loadout, 4, 4);
-  exhaust(r, 'repair', 'big-battery');
+  exhaust(r, 'repair', 'wide-lock');
   draft.open(r);
-  for (const card of ['repair', 'big-battery', 'repair', 'big-battery']) draft.command(r, { kind: 'pick', card });
+  for (const card of ['repair', 'wide-lock', 'repair', 'wide-lock']) draft.command(r, { kind: 'pick', card });
   expect(r.build.hooks.get('repair')).toEqual({ copies: 2, params: { max: 20, perWave: 4 } });
-  expect(r.state).toMatchObject({ hp: 90, maxHp: 140, focus: { light: 178, capacity: 456 } });
-  expect(r.build.stats['focus-capacity']).toBeCloseTo(1.9);
+  expect(r.state).toMatchObject({ hp: 90, maxHp: 140 });
+  expect(r.build.stats['lock-width']).toBeCloseTo(1.7);
 });
 
 it('covers all hooks and gives every weapon four personal choices beyond builds and ranks', () => {
@@ -230,7 +230,7 @@ it('covers all hooks and gives every weapon four personal choices beyond builds 
   const hooks = CARDS.flatMap(c => c.effect.kind === 'behaviour' ? [c.effect.hook] : []);
   expect(new Set(hooks)).toEqual(new Set(HOOKS));
   expect(CARDS.filter(c => ['weapon', 'behaviour', 'all'].includes(c.effect.kind)).length).toBeGreaterThanOrEqual(50);
-  for (const w of loadout) {
+  for (const { id: w } of WEAPONS) {
     expect(CARDS.filter(c => c.effect.kind === 'weapon' && c.effect.weapon === w && c.needs?.weapons?.includes(w)).length)
       .toBeGreaterThanOrEqual(4);
   }
@@ -322,4 +322,28 @@ it('keeps permanent reroll and ban adjustments above the lower bound', () => {
   ] });
   expect(TUNING.rerolls + flats.rerolls).toBe(0);
   expect(TUNING.bans + flats.bans).toBe(0);
+});
+
+it('reserves a weapon card among three fusions when all weapons are maxed', () => {
+  const r = makeRun(1, ['rail-driver', 'lance-laser', 'cryo-beam'], 10, 3);
+  r.state.weapons = r.state.config.loadout.map(id => weapon(id, 4));
+  draft.open(r);
+  for (let n = 0; n < 3; n++) {
+    expect(offers(r).some(id => byId.get(id)!.needs?.weapons?.length)).toBe(true);
+    expect(offers(r).filter(id => id.startsWith('fusion-'))).toHaveLength(2);
+    draft.command(r, { kind: 'skip' });
+  }
+});
+
+it('never offers a card that would weaken the same rule from worn gear', () => {
+  const only = CARDS.find(c => c.effect.kind === 'behaviour' && c.effect.hook === 'tenth-shot')!;
+  const seen = (worn: boolean) => {
+    const run = makeRun();
+    exhaust(run, only.id);
+    if (worn) applyEffect(run.build, { kind: 'behaviour', hook: 'tenth-shot', params: { every: 9, multiplier: 8 } });
+    draft.open(run);
+    // With nothing left to offer there is no draft at all.
+    return run.state.draft?.offers.includes(only.id) ?? false;
+  };
+  expect([seen(false), seen(true)]).toEqual([true, false]);
 });

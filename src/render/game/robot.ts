@@ -1,20 +1,27 @@
 import Phaser from 'phaser';
 import { ART_H, ART_W, type CharacterArt } from '../../contracts/art';
 import type { Phase } from '../../contracts/sim';
-import { loadArt, makePuppet, swingArm, type Puppet } from '../artTextures';
+import { TUNING } from '../../data/tuning';
+import { loadArt, makePuppet, type Puppet } from '../artTextures';
 import { clamp, lerp } from './paint';
 
 /** Where the robot stands. It is posed at `height` and drawn at `scale` of that. Its muzzle and racks then land on TUNING.gun and TUNING.racks. */
-export const STAND = { x: 270, y: 915, height: 250, scale: 0.6 } as const;
+export const STAND = { x: 270, y: 905, height: 250, scale: 0.42 } as const;
 const S = STAND.scale;
 const K = STAND.height / ART_H;
 const UPPER = ['back', 'armBack', 'head', 'armFront', 'prop', 'glow'] as const;
+/** The mouth of the gun when it points straight up, in the robot's own units. */
+const MOUTH = { x: (TUNING.gun.x - STAND.x) / S, y: (TUNING.gun.y - STAND.y) / S };
+/** How far the hand follows, so that the barrel lies on the line it fires along: 0 stays, 1 lies on it. */
+const FOLLOW = 0.75;
 
 export class Robot {
   private readonly puppet: Puppet;
   private readonly rest = new Map<string, { x: number; y: number }>();
   private readonly barrel: { x: number; y: number };
   readonly muzzle = { x: 0, y: 0 };
+  /** Where the barrel points, in radians from straight up. */
+  turn = 0;
   /** Kicks fall back to 0 on their own. */
   private rack = 0;
   private gun = 0;
@@ -36,7 +43,7 @@ export class Robot {
     for (const [name, part] of this.puppet.parts) this.rest.set(name, { x: part.x, y: part.y });
     const muzzle = art.sockets?.muzzle ?? { x: ART_W / 2, y: 20 }, hand = art.parts.find((p) => p.name === 'prop')?.pivot ?? muzzle;
     this.barrel = { x: (muzzle.x - hand.x) * K, y: (muzzle.y - hand.y) * K };
-    this.draw(0, 0, null, 0, 'combat');
+    this.draw(0, 0, 0, 0, 'combat');
   }
 
   /** Takes the drawing and its textures away, to make room for another robot. */
@@ -54,11 +61,25 @@ export class Robot {
   /** `force` 0 to 1. */
   flinch(force: number): void { this.hurt = Math.max(this.hurt, 0.45 + force * 0.55); this.sway = Math.random() < 0.5 ? -1 : 1; }
 
-  /** `aim` is the angle from straight up that it should face, or null for nothing to face. `heat` lights the muzzle. */
-  draw(time: number, dt: number, aim: number | null, heat: number, phase: Phase): void {
+  /** Turns the barrel to `aim`, moves the hand so the shot leaves close to its true line, and lets the arm reach for the hand. Returns the turn of the gun. */
+  private point(aim: number, slump: number, shiver: number): number {
+    const { puppet, rest, barrel } = this, p = puppet.parts, prop = rest.get('prop'), shoulder = rest.get('armFront');
+    if (!prop) return 0;
+    const dx = Math.sin(aim), dy = -Math.cos(aim), along = dx * (prop.x - MOUTH.x) + dy * (prop.y - MOUTH.y), follow = FOLLOW * (1 - slump);
+    const kick = this.gun * 7, x = lerp(prop.x, MOUTH.x + dx * along, follow) - dx * kick, y = lerp(prop.y, MOUTH.y + dy * along, follow) - dy * kick + slump * 10;
+    const turn = lerp(aim - Math.atan2(barrel.x, -barrel.y), 0.42, slump) + shiver;
+    for (const name of ['prop', 'glow'] as const) { const part = p.get(name); if (part) { part.x += x - prop.x; part.y += y - prop.y; part.rotation = turn; } }
+    const arm = p.get('armFront');
+    if (arm && shoulder) arm.rotation = clamp(Math.atan2(y - shoulder.y, x - shoulder.x) - Math.atan2(prop.y - shoulder.y, prop.x - shoulder.x), -1.3, 1.3);
+    return turn;
+  }
+
+  /** `aim` is the angle from straight up at which the gun points. `heat` lights the muzzle. */
+  draw(time: number, dt: number, aim: number, heat: number, phase: Phase): void {
     const { puppet, rest } = this, p = puppet.parts;
     const ease = 1 - Math.exp(-11 * dt), won = phase === 'won', lost = phase === 'lost';
-    this.lean += ((aim === null ? Math.sin(time * 0.8) * 0.12 : aim) - this.lean) * ease;
+    this.turn = aim;
+    this.lean += (aim - this.lean) * ease;
     this.cheer += ((won ? 1 : 0) - this.cheer) * (1 - Math.exp(-7 * dt));
     this.slump += ((lost ? 1 : 0) - this.slump) * (1 - Math.exp(-3.2 * dt));
     this.rack *= Math.exp(-10 * dt); this.gun *= Math.exp(-14 * dt); this.hurt *= Math.exp(-7 * dt);
@@ -72,22 +93,11 @@ export class Robot {
     puppet.rotation = jolt * 0.035 + cheer * Math.sin(time * 6.4) * 0.03;
 
     const drop = { head: slump * 13 + hurt * 5, back: slump * 5, armBack: slump * 7, armFront: slump * 9, prop: 0, glow: 0 };
-    const arm = clamp(this.lean * 0.12, -0.1, 0.1) - this.gun * 0.05 + heat * Math.sin(time * 47) * 0.006 + slump * 0.2 - cheer * 0.1;
-    if (p.has('armFront')) swingArm(puppet, arm);
     for (const name of UPPER) {
       const part = p.get(name), at = rest.get(name);
-      if (!part || !at) continue;
-      // swingArm has just placed the gun and its light. Everything else starts from rest.
-      if (name !== 'prop' && name !== 'glow') part.setPosition(at.x, at.y);
-      part.y += breath + drop[name];
+      if (part && at) part.setPosition(at.x, at.y + breath + drop[name]);
     }
-    const gunTurn = clamp(this.lean * 0.16, -0.12, 0.12) + slump * 0.42 + cheer * Math.sin(time * 6.4) * 0.08, prop = p.get('prop');
-    for (const name of ['prop', 'glow'] as const) {
-      const part = p.get(name);
-      if (!part) continue;
-      part.rotation = gunTurn;
-      part.x -= Math.sin(gunTurn) * this.gun * 7; part.y += Math.cos(gunTurn) * this.gun * 7 + slump * 10;
-    }
+    const gunTurn = this.point(aim, slump, cheer * Math.sin(time * 6.4) * 0.08 + heat * Math.sin(time * 47) * 0.006), prop = p.get('prop');
     const head = p.get('head');
     if (head) { head.rotation = lerp(clamp(this.lean * 0.42, -0.24, 0.24), 0.3, slump) + jolt * 0.22 + cheer * Math.sin(time * 12.8) * 0.06; head.x += this.lean * 3; }
     const back = p.get('back');

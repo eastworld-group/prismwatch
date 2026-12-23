@@ -1,49 +1,22 @@
 import type { Colour, FusionColour } from '../../contracts';
-import { COMBAT, ELITE, TUNING } from '../../data';
+import { COMBAT, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { damage } from './damage';
 import { statsOf, type Stats } from './state';
 import { chill, refreshSlow, setAlight } from './statuses';
-import { definitions, radii } from './targeting';
+import { trace } from './rays';
+import { definitions } from './targeting';
 
 const { cyan, magenta } = TUNING.fusion;
 
 export function fused(run: Battle, colour: FusionColour) {
   const { skill, fusions } = run.state;
-  return fusions.includes(colour) || (skill.id === 'eclipse' && skill.active > 0);
+  return fusions.includes(colour) || (skill?.id === 'eclipse' && skill.active > 0);
 }
 
 function slow(run: Battle, i: number) {
   run.state.enemies.cyanUntil[i] = run.state.tick + Math.ceil(cyan.slowTicks * run.build.stats['slow-time']);
   refreshSlow(run, i);
-}
-
-// Collect bodies on the ray in distance order, breaking ties by stable entity id.
-export function trace(run: Battle, x: number, y: number, dx: number, dy: number, limit: number, includeOrigin = false) {
-  const { line } = run.combat;
-  const e = run.state.enemies;
-  const lengthSquared = dx * dx + dy * dy;
-  let count = 0;
-  for (let i = 0; i < e.count; i++) {
-    if (e.hp[i]! <= 0 || e.y[i]! < 0) continue;
-    const ox = e.x[i]! - x, oy = e.y[i]! - y;
-    const forward = ox * dx + oy * dy;
-    if (forward < 0 || (!includeOrigin && forward === 0)) continue;
-    const cross = ox * dy - oy * dx;
-    const radius = radii[e.kind[i]!]! * (e.elite[i] ? ELITE.radius : 1);
-    if (cross * cross > radius * radius * lengthSquared) continue;
-    let j = count;
-    while (j > 0) {
-      const prev = line[j - 1]!;
-      const distance = (e.x[prev]! - x) * dx + (e.y[prev]! - y) * dy;
-      if (distance < forward || (distance === forward && e.id[prev]! < e.id[i]!)) break;
-      if (j < limit) line[j] = prev;
-      j--;
-    }
-    if (j < limit) line[j] = i;
-    count = Math.min(limit, count + 1);
-  }
-  return count;
 }
 
 export function jump(run: Battle, source: number, x: number, y: number, first: number, amount: number,
@@ -76,7 +49,7 @@ export function jump(run: Battle, source: number, x: number, y: number, first: n
   }
 }
 
-export function directHit(run: Battle, source: number, i: number, base: number, stats = statsOf(run, source)) {
+export function directHit(run: Battle, source: number, i: number, base: number, stats = statsOf(run, source), alignedHits = 0) {
   const e = run.state.enemies;
   const x = e.x[i]!, y = e.y[i]!;
   damage(run, source, i, base, false);
@@ -85,9 +58,9 @@ export function directHit(run: Battle, source: number, i: number, base: number, 
   const cold = fused(run, 'cyan');
   if (cold) slow(run, i);
   if (cold || stats.pierce) {
-    const count = trace(run, x, y, x - TUNING.gun.x, y - TUNING.gun.y, Math.max(cold ? 1 : 0, stats.pierce ?? 0));
+    const count = alignedHits ? alignedHits - 1 : trace(run, x, y, x - TUNING.gun.x, y - TUNING.gun.y, Math.max(cold ? 1 : 0, stats.pierce ?? 0));
     for (let j = 0; j < count; j++) {
-      const next = run.combat.line[j]!;
+      const next = run.combat.line[j + (alignedHits ? 1 : 0)]!;
       if (cold && !j) {
         damage(run, source, next, base * cyan.pierceShare, true, 'cyan');
         slow(run, next);

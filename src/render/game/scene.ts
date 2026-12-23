@@ -6,19 +6,21 @@ import type { Phase } from '../../contracts/sim';
 import type { RenderFrame } from '../../contracts/view';
 import { TUNING } from '../../data/tuning';
 import { Arcs, LIGHTNING, RAIL } from './arcs';
+import { Aim, angleTo } from './aim';
 import { makeAtlas, type Atlas } from './atlas';
-import { Barrier } from './barrier';
+import { Barrier, crest } from './barrier';
 import { Beams } from './beams';
 import { Bosses, type Stage } from './bosses';
 import { LIGHTS_TOP, OVERSCAN, PAINT_TOP, paintCity, SKY_MAX, type LookName } from './city';
 import { Effects } from './effects';
-import { BLOOD, Enemies, type EnemyView } from './enemies';
+import { BLOOD, Enemies } from './enemies';
 import { Ground } from './ground';
 import { Banner, DamageNumbers } from './numbers';
-import { AMBER, BLUE, clamp, extent, GREEN, ICE, type Layers, LIGHT, RED, settings, WHITE } from './paint';
+import { AMBER, BLUE, clamp, extent, GREEN, ICE, type Layers, LIGHT, RED, settings, WHITE, WORLD } from './paint';
 import { QuadLayer } from './quads';
 import { Robot, STAND } from './robot';
-import { BOLT, CHARGE, DRONE, Shots } from './shots';
+import { Scars } from './scars';
+import { BOLT, CHARGE, DRONE, Shots, SLUG } from './shots';
 import { Cores, Skills } from './skills';
 import { Lettering } from './text';
 
@@ -36,7 +38,8 @@ export interface BattleHooks {
   ready(): void;
   failed(error: unknown): void;
 }
-export interface Outfit { readonly art: CharacterArt; readonly key: string; readonly look: LookName }
+/** Everything that has to be loaded for one battle. */
+export interface Costume { readonly art: CharacterArt; readonly key: string; readonly look: LookName }
 
 /** Draws one battle. It reads the frame it is given and keeps only what it needs to look alive. */
 export class BattleScene extends Phaser.Scene {
@@ -47,6 +50,8 @@ export class BattleScene extends Phaser.Scene {
   private shots!: Shots;
   private effects!: Effects;
   private beams!: Beams;
+  private aim!: Aim;
+  private scars!: Scars;
   private arcs!: Arcs;
   private ground!: Ground;
   private barrier!: Barrier;
@@ -84,7 +89,7 @@ export class BattleScene extends Phaser.Scene {
   /** No full-screen flashes. */
   private get calm(): boolean { return this.still.matches || !settings.flashes; }
 
-  constructor(private readonly first: Outfit, private readonly ratio: number, private readonly hooks: BattleHooks) {
+  constructor(private readonly first: Costume, private readonly ratio: number, private readonly hooks: BattleHooks) {
     super('battle');
   }
 
@@ -96,7 +101,7 @@ export class BattleScene extends Phaser.Scene {
     this.atlas = makeAtlas(this, ATLAS, this.ratio);
     const layer = (capacity: number, depth: number, light: boolean) => new QuadLayer(this, ATLAS, capacity, depth, light);
     this.layers = {
-      ground: layer(900, 0.5, false), under: layer(2000, 1, true), bodies: layer(3200, 2, false), trails: layer(6600, 3, true), shots: layer(900, 4, false),
+      ground: layer(1700, 0.5, false), under: layer(2000, 1, true), bodies: layer(3200, 2, false), trails: layer(6600, 3, true), shots: layer(900, 4, false),
       fx: layer(5200, 5, true), foeLight: layer(1600, 5.4, true), foes: layer(1400, 5.5, false), marks: layer(1500, 7, false), screen: layer(SCREENS, 8, true), warn: layer(1600, 9, false),
     };
     this.all = Object.values(this.layers);
@@ -105,6 +110,8 @@ export class BattleScene extends Phaser.Scene {
     this.shots = new Shots(atlas, layers);
     this.effects = new Effects(atlas, layers.fx, layers.bodies);
     this.beams = new Beams(atlas, layers, this.effects);
+    this.aim = new Aim(atlas, layers);
+    this.scars = new Scars(atlas, layers);
     this.arcs = new Arcs(atlas, layers);
     this.ground = new Ground(atlas, layers);
     this.barrier = new Barrier(atlas, layers, this.effects);
@@ -125,7 +132,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Changes the robot, the sky, or neither. Calls wait for each other. */
-  dress(next: Outfit): Promise<void> {
+  dress(next: Costume): Promise<void> {
     const change = async () => {
       if (next.look !== this.worn.look) {
         const key = `city-${next.look}`, lights = `lights-${next.look}`, old = this.worn.look;
@@ -154,7 +161,7 @@ export class BattleScene extends Phaser.Scene {
 
   reset(): void {
     if (!this.running) return;
-    for (const part of [this.enemies, this.shots, this.effects, this.beams, this.arcs, this.barrier, this.skills, this.cores, this.bosses, this.numbers, this.banner, this.robot]) part.clear();
+    for (const part of [this.enemies, this.shots, this.effects, this.beams, this.scars, this.arcs, this.barrier, this.skills, this.cores, this.bosses, this.numbers, this.banner, this.robot]) part.clear();
     this.waiting.length = 0;
     this.hold = this.shake = this.alarm = this.wash = this.wall = this.streak = 0;
     this.sinceHold = 9;
@@ -163,8 +170,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Quads drawn in the last frame, for the test page. */
-  get quads(): number {
-    return this.all.reduce((sum, l) => sum + l.used, 0);
+  get quads(): Record<string, number> {
+    return Object.fromEntries(Object.entries(this.layers).map(([name, l]) => [name, l.used]));
   }
 
   override update(): void {
@@ -186,7 +193,7 @@ export class BattleScene extends Phaser.Scene {
     if (!frame) {
       this.enemies.clear(); this.shots.clear();
       this.effects.draw(dt);
-      this.robot.draw(this.clock, dt, null, 0, 'combat');
+      this.robot.draw(this.clock, dt, 0, 0, 'combat');
       return;
     }
     this.measure(frame, seconds);
@@ -199,7 +206,7 @@ export class BattleScene extends Phaser.Scene {
     this.eliteDied = false;
   }
 
-  /** `frame.speed` is what the player chose. The run can go slower than that, for example while aiming by hand. */
+  /** `frame.speed` is what the player chose. The run can go slower than that, for example during a boss warning. */
   private measure({ state, speed, paused }: RenderFrame, seconds: number): void {
     const ran = state.tick - this.lastTick;
     if (this.lastTick < 0 || ran < 0) this.pace = speed;
@@ -234,9 +241,12 @@ export class BattleScene extends Phaser.Scene {
         break;
       case 'arc':
         if (e.rail) {
-          this.arcs.add(RAIL, e.from.x, e.from.y, e.to.x, e.to.y, LIGHT[e.colour] ?? GREEN);
+          this.arcs.add(RAIL, robot.muzzle.x, robot.muzzle.y, e.to.x, e.to.y, LIGHT[e.colour] ?? GREEN);
           this.jolt(0.16);
-        } else this.arcs.add(LIGHTNING, e.from.x, e.from.y, e.to.x, e.to.y, LIGHT[e.colour] ?? WHITE, e.from.y > TUNING.gun.y - 12 ? 1.25 : 0.9);
+        } else {
+          const own = e.from.x === TUNING.gun.x && e.from.y === TUNING.gun.y, from = own ? robot.muzzle : e.from;
+          this.arcs.add(LIGHTNING, from.x, from.y, e.to.x, e.to.y, LIGHT[e.colour] ?? WHITE, (own ? 1.25 : 0.9) * WORLD);
+        }
         break;
       case 'death': {
         const v = this.enemies.find(e.id);
@@ -244,7 +254,8 @@ export class BattleScene extends Phaser.Scene {
         if (v?.boss) { v.dead = true; break; }
         if (!v || v.dead) { effects.burst(e.x, e.y, 6, 200, 0.3, 4, AMBER); break; }
         v.dead = true;
-        effects.death(e.x, v.y, v.size, v.elite, v.body, this.enemies.scaleOf(v), v.turn, BLOOD[v.shape] ?? AMBER);
+        if (v.falls && !v.elite) { effects.airburst(v.x, v.y, v.size, 1 - clamp(v.y / TUNING.baseLine, 0, 1)); break; }
+        effects.death(v.x, v.y, v.size, v.elite, v.body, this.enemies.scaleOf(v), v.turn, BLOOD[v.shape] ?? AMBER);
         if (v.elite) { this.eliteDied = true; this.jolt(0.55); }
         break;
       }
@@ -257,10 +268,14 @@ export class BattleScene extends Phaser.Scene {
         this.wall = 1;
         robot.flinch(force);
         this.jolt(0.3 + force * 0.5);
+        if (!e.enemy) { effects.sting(e.x, TUNING.baseLine); break; }
+        effects.impact(e.x, TUNING.baseLine + 8, force);
+        this.scars.hit(e.x, force);
         break;
       }
       case 'barrier':
         if (e.broke) { this.barrier.burst(); this.flood(BLUE, 0.6); this.jolt(0.6); } else { this.barrier.struck(e.x); this.jolt(0.1); }
+        effects.airburst(e.x, crest(e.x), 9, 0.2);
         break;
       case 'skill':
         this.skills.start(e.skill); robot.launch(true); this.jolt(0.55);
@@ -274,16 +289,13 @@ export class BattleScene extends Phaser.Scene {
       case 'fusion': {
         const tint = LIGHT[e.colour] ?? WHITE, { calm } = this;
         this.flood(tint, 1);
-        effects.pop(atlas.shock, STAND.x, STAND.y - 130, 0.6, calm ? 2.4 : 11, 0.8, tint, 1, 0.2);
-        effects.pop(atlas.glow, STAND.x, STAND.y - 130, 2, calm ? 3 : 7, 0.7, tint, 1, 0.15);
-        effects.burst(STAND.x, STAND.y - 130, 40, 900, 0.7, 7, tint);
+        effects.pop(atlas.shock, STAND.x, STAND.y - 55, 0.6, calm ? 2.4 : 11, 0.8, tint, 1, 0.2);
+        effects.pop(atlas.glow, STAND.x, STAND.y - 55, 2, calm ? 3 : 7, 0.7, tint, 1, 0.15);
+        effects.burst(STAND.x, STAND.y - 55, 40, 900, 0.7, 7, tint);
         break;
       }
       case 'wave-start':
         this.banner.show(e.wave);
-        break;
-      case 'focus':
-        if (e.state === 'ready') effects.pop(atlas.flare, robot.muzzle.x, robot.muzzle.y, 0.4, 1.1, 0.3, 0xbfe4ff, 1, 0.3);
         break;
       default:
         break;
@@ -292,18 +304,23 @@ export class BattleScene extends Phaser.Scene {
 
   /** Every weapon has its own flash at the muzzle. What leaves the racks gets one in `launched`. */
   private fire(weapon: string): void {
-    const { effects, robot, atlas } = this, { x, y } = robot.muzzle;
+    const { effects, robot, atlas } = this, { x, y } = robot.muzzle, back = robot.turn + Math.PI / 2, W = WORLD;
     switch (weapon) {
+      case 'popgun':
+        robot.shoot(1.5);
+        effects.pop(atlas.star, x, y, 1.1 * W, 2 * W, 0.09, 0xfff0c0, 1, 0.4, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.5 * W, 1 * W, 0.13, AMBER, 1, 0.2);
+        for (let i = 0; i < 2; i++) effects.pop(atlas.smoke, x + Math.sin(robot.turn) * (4 + i * 7), y - Math.cos(robot.turn) * (4 + i * 7), 0.16, 0.44 - i * 0.1, 0.42, 0xc3ccd2, 0.6, 0.05, this.layers.bodies, i * 2);
+        break;
       case 'lance-laser': case 'scorch-jet': robot.shoot(); break;
-      case 'cryo-beam': robot.shoot(0.5); effects.pop(atlas.star, x, y, 0.6, 1.8, 0.2, ICE, 1, 0.2); break;
+      case 'cryo-beam': robot.shoot(0.5); effects.pop(atlas.star, x, y, 0.6 * W, 1.8 * W, 0.2, ICE, 1, 0.2); break;
       case 'rail-driver':
         robot.shoot(2.6);
-        effects.pop(atlas.flare, x, y, 1.6, 4.2, 0.16, WHITE, 1, 0.3); effects.pop(atlas.glow, x, y, 1.4, 2.8, 0.22, GREEN, 1, 0.2); effects.pop(atlas.shock, x, y, 0.2, 1, 0.3, 0xc9ffd8, 1, 0.2);
-        effects.jet(x, y, 12, 560, 0.35, 5, GREEN, Math.PI / 2, 2.2); effects.pop(atlas.smoke, x, y + 10, 0.5, 1.7, 0.7, 0x9fb4bb, 0.6, 0.1, this.layers.bodies);
+        effects.pop(atlas.flare, x, y, 1.6 * W, 4.2 * W, 0.16, WHITE, 1, 0.3); effects.pop(atlas.glow, x, y, 1.4 * W, 2.8 * W, 0.22, GREEN, 1, 0.2); effects.pop(atlas.shock, x, y, 0.2 * W, W, 0.3, 0xc9ffd8, 1, 0.2);
+        effects.jet(x, y, 12, 560 * W, 0.35, 5 * W, GREEN, back, 2.2); effects.pop(atlas.smoke, x, y, 0.5 * W, 1.7 * W, 0.7, 0x9fb4bb, 0.6, 0.1, this.layers.bodies);
         break;
-      case 'arc-coil': robot.shoot(0.6); effects.pop(atlas.star, x, y, 1.4, 2.6, 0.12, 0xd6ffe0, 1, 0.3, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.6, 1.2, 0.16, GREEN, 1, 0.2); break;
-      case 'gravity-charge': robot.shoot(1.3); effects.pop(atlas.ring, x, y, 0.9, 0.12, 0.26, BLUE, 1, 0.4); effects.pop(atlas.glow, x, y, 0.6, 1.3, 0.2, BLUE, 1, 0.2); break;
-      case 'shield-pylon': effects.pop(atlas.shock, STAND.x, STAND.y - 40, 0.4, 3, 0.5, BLUE, 0.7, 0.1); break;
+      case 'arc-coil': robot.shoot(0.6); effects.pop(atlas.star, x, y, 1.4 * W, 2.6 * W, 0.12, 0xd6ffe0, 1, 0.3, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.6 * W, 1.2 * W, 0.16, GREEN, 1, 0.2); break;
+      case 'gravity-charge': robot.shoot(1.3); effects.pop(atlas.ring, x, y, 0.9 * W, 0.12 * W, 0.26, GREEN, 1, 0.4); effects.pop(atlas.glow, x, y, 0.6 * W, 1.3 * W, 0.2, GREEN, 1, 0.2); break;
+      case 'shield-pylon': effects.pop(atlas.shock, STAND.x, STAND.y - 40, 0.3, 2.4, 0.5, BLUE, 0.7, 0.1); break;
       default: robot.launch(weapon === 'siege-rocket');
     }
   }
@@ -317,18 +334,19 @@ export class BattleScene extends Phaser.Scene {
 
     this.glow(dt);
     this.skills.draw(state.skill, this.clock, dt);
+    this.scars.draw(this.clock, dt);
     this.ground.draw(state.ground, field);
     this.wallLine(state.hp / (state.maxHp || 1), dt);
-    this.beams.cone(state.focus, this.clock, dt);
+    if (combat) this.aim.draw(state.aim, robot.muzzle, this.enemies.locked, !state.aim.auto || state.tick < state.aim.handUntil, state.weapons.some((w) => w.end), this.clock, dt);
     const boss = this.bosses.idOf(state);
     // The boss is drawn from the last place its picture had, then its escort in front of it.
     this.bosses.draw(state, this.enemies, field, dt);
-    this.enemies.draw(state.enemies, frame.alpha, field, quick, this.leaving, calm ? 0.35 : this.pace < 1.5 ? 0.9 : 0.6, boss);
-    this.shots.draw(state.projectiles, frame.alpha, quick, this.launched);
+    this.enemies.draw(state.enemies, frame.alpha, field, quick, calm ? 0.35 : this.pace < 1.5 ? 0.9 : 0.6, boss);
+    this.shots.draw(state.projectiles, frame.alpha, quick, this.launched, robot.muzzle);
     if (combat) this.beams.draw(state.weapons, this.enemies, robot.muzzle, this.clock, dt);
-    else { this.beams.target = 0; this.beams.heat = 0; }
+    else this.beams.heat = 0;
     this.arcs.draw(quick);
-    this.barrier.draw(state.barrier, state.skill.id === 'bulwark' && state.skill.active > 0, this.clock, dt);
+    this.barrier.draw(state.barrier, state.skill?.id === 'bulwark' && state.skill.active > 0, this.clock, dt);
     this.cores.draw(this.clock, dt);
     if (!this.bosses.ending) this.aftermath(state.phase, dt);
     effects.draw(quick);
@@ -336,13 +354,11 @@ export class BattleScene extends Phaser.Scene {
     // The banner waits behind a card choice, so it is not missed.
     if (combat) this.banner.draw(quick);
 
-    const { gun } = TUNING, look = this.enemies.find(this.beams.target);
-    const at = state.focus.active ? state.focus : look;
-    robot.draw(this.clock, dt, at ? Math.atan2(at.x - gun.x, gun.y - at.y) : null, state.focus.active ? Math.max(0.7, this.beams.heat) : this.beams.heat, state.phase);
+    robot.draw(this.clock, dt, angleTo(state.aim.x, state.aim.y), this.beams.heat, state.phase);
 
     const mid = (FIELD_H - extent.sky) / 2, tall = FIELD_H + extent.sky, rim = (tint: number, alpha: number) => layers.screen.sprite(atlas.edge, FIELD_W / 2, mid, (FIELD_W + 30) / atlas.edge.w, (tall + 30) / atlas.edge.h, 0, tint, alpha);
     if (this.alarm > 0) {
-      if (!calm) rim(0xff2a1c, this.alarm * this.alarm * 0.95);
+      if (!calm) rim(0xff2a1c, this.alarm * this.alarm * 0.75);
       this.alarm = Math.max(0, this.alarm - dt * 1.6);
     }
     if (this.wash > 0) {
@@ -374,8 +390,8 @@ export class BattleScene extends Phaser.Scene {
     const { under } = this.layers, { soft } = this.atlas, y = TUNING.baseLine, weak = health < 0.3;
     const tint = weak ? RED : health < 0.6 ? AMBER : 0x55d0d8;
     const glow = 0.3 + (weak ? 0.2 + 0.2 * Math.sin(this.clock * 7) : 0) + this.wall * 0.7;
-    under.line(soft, -20, y, FIELD_W + 20, y, 22 + this.wall * 40, 22 + this.wall * 40, this.wall > 0.3 ? RED : tint, glow, glow);
-    under.line(soft, -20, y, FIELD_W + 20, y, 3, 3, this.wall > 0.3 ? 0xffd0c4 : tint, 0.4 + glow, 0.4 + glow);
+    under.line(soft, -20, y, FIELD_W + 20, y, (22 + this.wall * 40) * WORLD, (22 + this.wall * 40) * WORLD, this.wall > 0.3 ? RED : tint, glow, glow);
+    under.line(soft, -20, y, FIELD_W + 20, y, 3 * WORLD, 3 * WORLD, this.wall > 0.3 ? 0xffd0c4 : tint, 0.4 + glow, 0.4 + glow);
     this.wall = Math.max(0, this.wall - dt * 3.2);
   }
 
@@ -386,20 +402,15 @@ export class BattleScene extends Phaser.Scene {
     if (this.next > 0) return;
     this.next = phase === 'won' ? 0.42 : 0.3;
     if (phase === 'won') { this.streak = 1; this.effects.firework(70 + Math.random() * 400, 120 + Math.random() * 380, FIREWORKS[Math.floor(Math.random() * FIREWORKS.length)]!); }
-    else this.effects.puff(STAND.x + (Math.random() - 0.5) * 110, STAND.y - 190);
+    else this.effects.puff(STAND.x + (Math.random() - 0.5) * 46, STAND.y - 80);
   }
-
-  /** An enemy that is gone without being destroyed, low on the screen, has hit the wall. */
-  private readonly leaving = (v: EnemyView): void => {
-    if (v.y > TUNING.baseLine - 70) this.effects.breach(v.x, TUNING.baseLine, v.size, RED);
-  };
 
   private readonly launched = (x: number, y: number, kind: number): void => {
     if (kind === BOLT) { this.enemies.fired(x, y); this.effects.pop(this.atlas.glow, x, y, 1.6, 0.4, 0.25, 0xff5a2a, 1, 0.2); return; }
-    // Only what leaves the robot. Small missiles are born in the sky.
-    if (y < TUNING.gun.y - 40) return;
-    if (kind === CHARGE) this.effects.pop(this.atlas.glow, x, y, 0.4, 1, 0.2, BLUE, 1, 0.2);
+    // Only what leaves the robot. Small missiles are born in the sky. A slug's flash comes with its shot.
+    if (y < TUNING.gun.y - 40 || kind === SLUG) return;
+    if (kind === CHARGE) this.effects.pop(this.atlas.glow, x, y, 0.3, 0.7, 0.2, BLUE, 1, 0.2);
     else this.effects.launch(x, y, kind === 2, kind === 2 ? RED : GREEN);
-    if (kind === DRONE) this.effects.burst(x, y, 2, 180, 0.2, 3, GREEN);
+    if (kind === DRONE) this.effects.burst(x, y, 2, 130, 0.2, 2.2, GREEN);
   };
 }

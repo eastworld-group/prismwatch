@@ -29,13 +29,14 @@ it('Scorch Jet aims at the nearest target, covers only its cone and keeps burnin
 
 it('Rail Driver hits the whole line once and draws to the edge, then waits 100 ticks', () => {
   const run = arena('rail-driver');
-  for (const y of [600, 300, 100]) addEnemy(run, gun.x, y);
+  for (const y of [600, 300, 100]) addEnemy(run, gun.x, y, 1000);
   addEnemy(run, gun.x + 40, 300);
   for (let i = 0; i < 100; i++) step(run);
-  expect([...run.state.enemies.hp.slice(0, 4)]).toEqual([77, 77, 77, 100]);
+  const hp = 1000 - WEAPONS.find(w => w.id === 'rail-driver')!.ranks[0]!.stats.damage! * (1 + TUNING.lock.bonus);
+  expect([...run.state.enemies.hp.slice(0, 4)]).toEqual([hp, hp, hp, 100]);
   expect(run.events.filter(e => e.kind === 'arc')).toMatchObject([{ rail: true, from: gun, to: { x: gun.x, y: 0 } }]);
   step(run);
-  expect(run.state.enemies.hp[0]).toBe(54);
+  expect(run.state.enemies.hp[0]).toBe(2 * hp - 1000);
 });
 
 it('Arc Coil draws the first strike, each jump and the separate magenta chain', () => {
@@ -71,7 +72,7 @@ it('Gravity Charge picks a crowd, draws it in for 90 ticks and only then bursts'
   run.state.tick++;
   burn(run);
   expect(ground.count).toBe(0);
-  expect([...e.hp.slice(0, 4)]).toEqual([100, 88, 88, 88]);
+  expect([...e.hp.slice(0, 4)]).toEqual([100, 94, 94, 94]);
 });
 
 it('Shield Pylon caps charge, absorbs only what it has and bursts once within 220 units', () => {
@@ -114,9 +115,15 @@ function fight(weapon: WeaponId, effect?: CardEffect) {
     addEnemy(run, x, y, 1000);
   }
   e.maxHp[0] = 10000;
+  run.state.aim.x = 316;
+  run.state.aim.y = 680;
   for (let tick = 0; tick < 260; tick++) {
     run.state.tick = tick;
-    if (tick === 80) e.lit[5] = 1;
+    if (tick === 80) {
+      e.lit[5] = 1;
+      run.state.aim.x = 155;
+      run.state.aim.y = 650;
+    }
     expireSlows(run);
     run.grid.rebuild();
     fireWeapons(run);
@@ -133,6 +140,7 @@ function fight(weapon: WeaponId, effect?: CardEffect) {
 it('all 72 original trait options change a fixed fight, independently of their build data', () => {
   const names = new Set<string>();
   for (const { id } of WEAPONS) {
+    if (id === 'popgun') continue;
     const plain = fight(id);
     expect(TRAITS[id].map(t => t.level)).toEqual([5, 10, 15, 20]);
     for (const { options } of TRAITS[id]) {
@@ -153,10 +161,13 @@ it('applies local power to direct and secondary hits and counts empowered shots 
     add: { every: 2, everyMul: 3, splash: 40 }, mul: { power: 2, speed: 100 },
   });
   addEnemy(run, 220, 200);
-  addEnemy(run, 250, 200);
+  addEnemy(run, 190, 200);
   step(run);
-  expect([...run.state.enemies.hp.slice(0, 2)]).toEqual([50, 50]);
-  expect(run.damage['seeker-missiles']).toBe(100);
+  // The second shot of three is empowered, so five shots' worth lands on both, at double power, Locked or splashed.
+  const [a, b] = run.state.enemies.hp;
+  expect(a).toBe(b);
+  expect(100 - a!).toBeCloseTo(10 * WEAPONS.find(w => w.id === 'seeker-missiles')!.ranks[0]!.stats.damage!);
+  expect(run.damage['seeker-missiles']).toBeCloseTo(200 - a! - b!);
 });
 
 it('keeps burns with a swapped enemy and never transfers them to a new spawn', () => {

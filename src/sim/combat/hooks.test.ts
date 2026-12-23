@@ -18,39 +18,34 @@ function equip(run: Battle, hook: HookId, params: Record<string, number>) {
   applyEffect(run.build, { kind: 'behaviour', hook, params });
 }
 
-it('lock-echo keeps the cone lit after release, never longer than the hold, and never recharges meanwhile', () => {
+it('keeps only previously Locked enemies lit for the echo duration', () => {
   const run = arena();
   equip(run, 'lock-echo', { ticks: 3 });
-  addEnemy(run, TUNING.gun.x, 240, 1e6);
-  const hold = (from: number, ticks: number) => {
-    send(run, { kind: 'focus-start', tick: from, seq: 1, x: TUNING.gun.x, y: 240 });
-    send(run, { kind: 'focus-end', tick: from + ticks, seq: 2 });
-  };
-  hold(0, 5);
-  hold(20, 1);
-  const lit: number[] = [];
-  for (let i = 0; i < 24; i++) {
-    const before = run.state.focus.light;
+  addEnemy(run, TUNING.gun.x, 240);
+  addEnemy(run, 110, 240);
+  send(run, { kind: 'aim', tick: 1, seq: 1, x: 510, y: 240 });
+  for (let n = 0; n < 5; n++) {
     step(run);
-    if (run.state.focus.active) expect(run.state.focus.light).toBeLessThanOrEqual(before);
-    if (run.state.enemies.lit[0]) lit.push(i);
+    expect([...run.state.enemies.lit.slice(0, 2)]).toEqual([Number(n < 4), 0]);
   }
-  expect(lit).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 20, 21]);
 });
 
-it('reserve-rack fires on release and respects its cooldown', () => {
+it('sends every reserve missile to Locked enemies only, once per cooldown', () => {
   const run = arena();
-  equip(run, 'reserve-rack', { missiles: 6, damage: 5, cooldown: 100 });
-  addEnemy(run, TUNING.gun.x, 240, 1e6);
-  for (const tick of [0, 4]) {
-    send(run, { kind: 'focus-start', tick, seq: 1, x: TUNING.gun.x, y: 240 });
-    send(run, { kind: 'focus-end', tick: tick + 1, seq: 2 });
-  }
-  for (let i = 0; i < 6; i++) step(run);
-  expect(run.state.projectiles.count).toBe(6);
+  equip(run, 'reserve-rack', { missiles: 6, damage: 5, cooldown: 3 });
+  addEnemy(run, 100, 400);
+  for (let n = 0; n < 3; n++) step(run);
+  expect(run.state.projectiles.count).toBe(0);
+  addEnemy(run, TUNING.gun.x, 240);
+  for (let n = 0; n < 5; n++) step(run);
+  const p = run.state.projectiles;
+  expect(p.count).toBe(6);
+  expect([...p.target.slice(0, p.count)]).toEqual(Array(6).fill(2));
+  step(run);
+  expect(p.count).toBe(12);
 });
 
-it('pressure-valve pulses only after consecutive ticks at full charge', () => {
+it('pulses on schedule with and without a lock', () => {
   const run = arena('shield-pylon');
   equip(run, 'pressure-valve', { every: 2, damage: 12 });
   addEnemy(run, 100, 400);
@@ -58,10 +53,10 @@ it('pressure-valve pulses only after consecutive ticks at full charge', () => {
   expect(run.state.enemies.hp[0]).toBe(100);
   step(run);
   expect(run.state.enemies.hp[0]).toBe(88);
-  run.state.focus.light = 0;
+  send(run, { kind: 'aim', tick: 2, seq: 1, x: 100, y: 400 });
   step(run);
   step(run);
-  expect(run.state.enemies.hp[0]).toBe(88);
+  expect(run.state.enemies.hp[0]).toBe(88 - 12 * (1 + TUNING.lock.bonus));
 });
 
 it('opening-salvo fires each wave, emergency-weld repairs its first breach and counterweight waits', () => {
@@ -106,7 +101,8 @@ it('salvage, blackout and hunter pay on the kill threshold', () => {
   expect(run.state.projectiles.count).toBe(0);
   damage(run, 0, 0, 100, false);
   resolveDeaths(run);
-  expect(run.state.light).toBe(7);
+  // 7 Energy in all, and the next level took its share.
+  expect(run.state).toMatchObject({ light: 7 - TUNING.energyFirstLevel - TUNING.energyPerLevel, level: 2 });
   expect(run.state.enemies.frozenUntil[0]).toBe(20);
   expect(PROJECTILE_KINDS[run.state.projectiles.kind[0]!]).toBe('drone');
 });

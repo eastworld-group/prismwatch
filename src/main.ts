@@ -40,8 +40,8 @@ async function start(): Promise<void> {
   const newRun = (): RunConfig => meta.runConfig({ ...where, seed: params.has('seed') ? Number(params.get('seed')) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0]! });
 
   const session = new Session({
-    createSim, newRun, settings: () => ({ speed: meta.save.settings.speed, autoLock: meta.save.settings.autoFocus }),
-    onSettings: ({ speed, autoLock }) => { meta.act({ kind: 'settings', settings: { speed, autoFocus: autoLock } }); },
+    createSim, newRun, settings: () => ({ speed: meta.save.settings.speed, autoAim: meta.save.settings.autoAim }),
+    onSettings: ({ speed, autoAim }) => { meta.act({ kind: 'settings', settings: { speed, autoAim } }); },
     onFrame: (frame) => {
       audio.frame(frame);
       if (!menu.visible) audio.setScene(frame.state.boss ? 'boss' : 'battle');
@@ -60,6 +60,7 @@ async function start(): Promise<void> {
     const s = meta.save.settings;
     audio.setVolumes(s.sound, s.music);
     setViewSettings({ shake: s.shake, flashes: s.flashes, effects: s.effects });
+    view.aimSpeed = s.aimSpeed;
   };
   const status = () => notice(meta.saved ? '' : UNSAVED);
   let starting = false;
@@ -68,7 +69,7 @@ async function start(): Promise<void> {
     starting = true;
     try {
       where = { stage: next, endless };
-      await view.prepare(meta.save.robot, meta.save.robots[meta.save.robot] ?? 1, STAGES.find((s) => s.id === next)?.look ?? 'night');
+      await view.prepare(meta.info.outfit, STAGES.find((s) => s.id === next)?.look ?? 'night');
       menu.hide();
       session.actions.restart();
       status();
@@ -85,10 +86,10 @@ async function start(): Promise<void> {
   status();
 
   await view.ready;
-  await view.prepare(meta.save.robot, meta.save.robots[meta.save.robot] ?? 1, 'night');
+  await view.prepare(meta.info.outfit, 'night');
   session.attach(view, ui);
-  // The very first launch goes straight into battle. After that, home.
-  if (meta.save.runs === 0 || params.has('test')) await play(1, false);
+  // Home first, always: this is your robot, and this is what it could become.
+  if (params.has('test')) await play(1, false);
   else { session.actions.setPaused(true); menu.showHome(); }
 
   const wake = () => audio.unlock();

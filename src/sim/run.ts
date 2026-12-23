@@ -1,4 +1,4 @@
-import type { CommandBody, FlatId, HookId, SimEvent, SimState, StatId, WeaponId } from '../contracts';
+import type { CommandBody, FlatId, HookId, SimEvent, SimState, StatId, Visitor, WeaponId } from '../contracts';
 import type { Rng } from './rng';
 
 /** Totals of every card and permanent upgrade. src/sim/build.ts writes it, combat reads it. */
@@ -11,7 +11,7 @@ export interface Build {
   readonly hooks: Map<HookId, { copies: number; params: Readonly<Record<string, number>> }>;
   /** Changes to single weapons. Read them through `weaponStats`. */
   readonly weapons: Map<WeaponId, { add: Record<string, number>; mul: Record<string, number> }>;
-  readonly cache: Map<string, Readonly<Record<string, number>>>;
+  readonly cache: Map<Readonly<Record<string, number>>, Readonly<Record<string, number>>>;
 }
 
 /** Shared by the two halves of the sim: src/sim/core with src/sim/combat, and src/sim/draft. */
@@ -30,8 +30,8 @@ export interface Draft {
   createBuild(config: SimState['config']): Build;
   /** Pays energy for a kill. May raise level and picksOwed. Never opens a draft. */
   gainEnergy(run: Run, points: number): void;
-  /** Called when a wave ends with picksOwed above 0. Sets phase 'draft' and the offers, and emits 'draft-open'. */
-  open(run: Run): void;
+  /** At wave end a visitor goes before any owed picks. */
+  open(run: Run, visitor?: Visitor): void;
   /**
    * Applies pick, ban, reroll or skip. Anything invalid is ignored. After a pick or skip it opens the next
    * owed draft, or clears `draft`, sets phase 'combat' and emits 'draft-close'.

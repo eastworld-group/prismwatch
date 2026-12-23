@@ -1,16 +1,17 @@
-import type { Feature, Meta, Save, StageDef, StageId, WeaponId } from '../../contracts';
+import type { CrateId, Feature, GearDef, GearKey, GearTier, Meta, MetaAction, PartDef, PartSlot, PathDef, PathId, RoadStep, RobotDef, RobotId, RunResult, Save, StageDef, StageId, WeaponId } from '../../contracts';
 import * as data from '../../data';
 
 /** Reads the save and the rules for the screens. No page here, so it can be tested on its own. Prices and limits come from `meta.info`. */
 
-export type Tab = 'home' | 'robots' | 'weapons' | 'base' | 'modules' | 'goals';
-type Known = Pick<Meta, 'save' | 'info'>;
+export type Tab = 'paths' | 'weapons' | 'home' | 'crates' | 'goals';
+export type Known = Pick<Meta, 'save' | 'info'>;
+export const TABS: readonly Tab[] = ['paths', 'weapons', 'home', 'crates', 'goals'];
 
 /** Which features live on which tab. A tab shows once one of them is open. */
 const TAB_FEATURES: Readonly<Record<Tab, readonly Feature[]>> = {
-  home: ['endless', 'ascension'], robots: ['upgrades'], weapons: ['upgrades', 'loadout'], base: ['base'], modules: ['modules'], goals: ['orders', 'mastery'],
+  paths: ['path'], weapons: ['weapons'], home: ['endless', 'ascension'], crates: ['crates'], goals: ['orders', 'patrol'],
 };
-export const openTabs = ({ info }: Known): Tab[] => (Object.keys(TAB_FEATURES) as Tab[]).filter((t) => t === 'home' || TAB_FEATURES[t].some((f) => info.features[f]));
+export const openTabs = ({ info }: Known): Tab[] => TABS.filter((t) => t === 'home' || TAB_FEATURES[t].some((f) => info.features[f]));
 
 export const seenId = (feature: Feature) => `feature-${feature}`;
 /** The first open feature of a tab that was never explained. */
@@ -19,52 +20,125 @@ export function unexplained({ save, info }: Known, tab: Tab): { feature: Feature
   return feature ? { feature, ...data.FEATURE_UNLOCK[feature] } : null;
 }
 
-/** How many things on a tab can be had right now. The same things `info.affordable` counts. */
-export function badge({ save, info }: Known, tab: Tab): number {
-  const canPay = (cost: number | null) => cost !== null && cost <= save.scrap;
-  if (tab === 'modules') return save.moduleOffer ? 1 : 0;
-  if (!info.features.upgrades) return 0;
-  if (tab === 'robots') return canPay(info.robotCost(save.robot)) ? 1 : 0;
-  if (tab === 'weapons') return save.loadout.filter((id) => canPay(info.weaponCost(id))).length;
-  return tab === 'base' && info.features.base ? data.TREE.filter((n) => info.nodeBlocked(n.id) === null).length : 0;
+/** The starter is done growing and waits for a path. */
+export const mustChoose = ({ save, info }: Known): boolean => info.features.path && Object.keys(save.paths).length === 0;
+export const cratesOwned = (save: Save): number => Object.values(save.crates).reduce((sum, n) => sum + n, 0);
+
+/** How many things on a tab wait for the player right now. */
+export function badge(known: Known, tab: Tab, now: number): number {
+  const { save, info } = known;
+  switch (tab) {
+    case 'home': return info.affordable.parts.length + (info.affordable.robot ? 1 : 0);
+    case 'paths': return mustChoose(known) ? 1 : 0;
+    case 'weapons': return info.features.weapons ? info.affordable.weapons.length : 0;
+    case 'crates': return info.features.crates ? cratesOwned(save) : 0;
+    case 'goals': return info.features.patrol && info.patrol(now).full ? 1 : 0;
+  }
 }
-/** Where "Upgrade" leads: something waiting to be taken, else the first tab with something to buy. */
-export const upgradeTab = (known: Known): Tab => (['modules', 'robots', 'weapons', 'base'] as const).find((t) => openTabs(known).includes(t) && badge(known, t) > 0) ?? 'weapons';
+
+// ---------- Robots and paths ----------
+
+export const robotDef = (id: RobotId): RobotDef => data.ROBOTS.find((r) => r.id === id)!;
+export const pathDef = (id: PathId): PathDef => data.PATHS.find((p) => p.id === id)!;
+
+export interface RoadLevel { readonly level: number; readonly state: 'done' | 'next' | 'later'; readonly steps: readonly RoadStep[] }
+/** Every level of a road, also the ones without a mark. A path that is not open yet has level 0. */
+export const roadLevels = (path: PathId | null, level: number): RoadLevel[] =>
+  Array.from({ length: path ? data.PATH_MAX : data.RUSTY_MAX }, (_, i) => i + 1).map((l) => ({
+    level: l, state: l <= level ? 'done' : l === level + 1 ? 'next' : 'later', steps: (path ? pathDef(path).road : data.RUSTY_ROAD).filter((s) => s.level === l),
+  }));
+/** The weapon a step on a path hands out. The data lists both in the same order. */
+export function stepWeapon(path: PathId | null, step: RoadStep): WeaponId | null {
+  if (step.kind !== 'weapon') return null;
+  return path ? pathDef(path).weapons[pathDef(path).road.filter((s) => s.kind === 'weapon').indexOf(step)] ?? null : 'popgun';
+}
+
+// ---------- Gear ----------
+
+export const partDef = (slot: PartSlot): PartDef => data.PARTS.find((p) => p.slot === slot)!;
+export const tierOf = (key: GearKey): GearTier => Number(key.split(':')[1]) as GearTier;
+export const familyOf = (key: GearKey): GearDef => data.GEAR.find((g) => g.id === key.split(':')[0])!;
+export const tierName = (tier: GearTier): string => data.TIER_NAMES[tier - 1]!;
+
+export interface PieceView { readonly key: GearKey; readonly slot: PartSlot; readonly tier: GearTier; readonly name: string; readonly tierName: string; readonly stat: string; /** What it does to a run now, or from which tier it will. */ readonly perk: { readonly text: string; readonly from: string | null } }
+export function pieceView(key: GearKey): PieceView {
+  const family = familyOf(key), tier = tierOf(key), [first, second] = data.PERK_TIERS;
+  return {
+    key, tier, slot: family.slot, name: family.name, tierName: tierName(tier), stat: partDef(family.slot).tierText[tier - 1]!,
+    perk: { text: family.perks[tier >= second ? 1 : 0].text, from: tier >= first ? null : tierName(first) },
+  };
+}
+
+/** What lies around for one slot, best first. */
+export function piecesOf(save: Save, slot: PartSlot): { key: GearKey; count: number }[] {
+  return (Object.entries(save.gear) as [GearKey, number][]).filter(([key, count]) => count > 0 && familyOf(key).slot === slot)
+    .map(([key, count]) => ({ key, count })).sort((a, b) => tierOf(b.key) - tierOf(a.key) || (a.key < b.key ? -1 : 1));
+}
+/** Pieces that can merge with this one, itself included. */
+export const alike = (save: Save, key: GearKey): number => piecesOf(save, familyOf(key).slot).filter((p) => tierOf(p.key) === tierOf(key)).reduce((sum, p) => sum + p.count, 0);
+export const mergedKey = (key: GearKey): GearKey => `${familyOf(key).id}:${(tierOf(key) + 1) as GearTier}`;
+
+/** Where the pieces of a crate went. `before` is what was worn when it was still shut. */
+export function whereTo(pieces: readonly GearKey[], before: Save['parts'], after: Save): string[] {
+  const told = new Set<PartSlot>();
+  return pieces.map((key) => {
+    const { slot } = familyOf(key);
+    if (after.parts[slot].gear === key && before[slot].gear !== key && !told.has(slot)) { told.add(slot); return 'Worn now'; }
+    return alike(after, key) >= data.MERGE && tierOf(key) < data.TIER_NAMES.length ? 'Can merge' : 'In the bag';
+  });
+}
+
+/** Every crate that is owned, the plain ones first, so the best comes last. */
+export const crateQueue = (save: Save): CrateId[] => (Object.keys(data.CRATES) as CrateId[]).flatMap((id) => Array<CrateId>(save.crates[id]).fill(id));
+
+// ---------- What to buy ----------
+
+export interface Buy { readonly action: MetaAction; readonly title: string; readonly gain: string; readonly cost: number; readonly power: number }
+/** The upgrade that gives the most Power for its price, among those that can be paid now. */
+export function bestBuy({ save, info }: Known): Buy | null {
+  const all: (Omit<Buy, 'power' | 'cost'> & { cost: number | null })[] = [
+    { action: { kind: 'level-robot' }, title: `${robotDef(save.robot).name} level ${info.robot.level + 1}`, gain: ROBOT_GAIN, cost: info.robot.cost },
+    ...data.PARTS.map((p) => ({ action: { kind: 'level-part', slot: p.slot } as const, title: `${p.name} level ${info.parts[p.slot].level + 1}`, gain: `${p.stat} ${info.parts[p.slot].after}`, cost: info.parts[p.slot].cost })),
+    ...info.affordable.weapons.map((id) => ({ action: { kind: 'level-weapon', weapon: id } as const, title: `${weaponDef(id).name} level ${(save.weapons[id]?.level ?? 1) + 1}`, gain: WEAPON_GAIN, cost: info.weaponCost(id) })),
+  ];
+  let best: Buy | null = null;
+  for (const b of all) {
+    const after = b.cost === null || b.cost > save.coins ? null : info.powerAfter(b.action);
+    if (after === null) continue;
+    const buy: Buy = { ...b, cost: b.cost!, power: after - info.power };
+    if (!best || buy.power / buy.cost > best.power / best.cost) best = buy;
+  }
+  return best;
+}
+
+const percent = (n: number) => `${Math.round(n * 100)}%`;
+export const ROBOT_GAIN = `+${percent(data.ECONOMY.robot.damage)} damage, +${data.ECONOMY.robot.baseHp} city health`;
+export const WEAPON_GAIN = `+${percent(data.ECONOMY.weaponPower)} damage`;
 
 // ---------- Stages ----------
 
+export const WAVES = data.TUNING.waves;
 const stageDef = (id: StageId): StageDef | undefined => data.STAGES.find((s) => s.id === id);
 export const stageName = (id: StageId): string => stageDef(id)?.name ?? `Stage ${id}`;
 export const stageLook = (id: StageId): StageDef['look'] => stageDef(id)?.look ?? 'night';
 export function stageBoss(id: StageId): string | null {
   const boss = [...(stageDef(id)?.waves ?? [])].reverse().find((w) => w.boss)?.boss;
-  if (!boss) return null;
-  return data.BOSSES.find((b) => b.id === boss)?.name ?? null;
+  return boss ? data.BOSSES.find((b) => b.id === boss)?.name ?? null : null;
 }
 /** The stage to play next: the newest one not won yet, or the last. */
 export const frontier = ({ info }: Known): StageId => (info.stages.find((s) => s.open && !s.won) ?? info.stages.filter((s) => s.open).at(-1))?.id ?? 1;
 
-// ---------- Loadout ----------
-
-/** One weapon out, another in. A weapon already in the loadout changes places instead. */
-export function swapped(loadout: readonly WeaponId[], slot: number, weapon: WeaponId): WeaponId[] {
-  const next = [...loadout], from = next.indexOf(weapon), out = next[slot];
-  if (from >= 0 && out) next[from] = out;
-  next[slot] = weapon;
-  return next;
+/** The headline of a finished run. A loss says how far it got, never that it was bad. */
+export function runTitle({ won, wavesCleared, config }: Pick<RunResult, 'won' | 'wavesCleared'> & { readonly config: Pick<RunResult['config'], 'endless'> }): string {
+  return won ? 'City saved' : `Wave ${config.endless ? wavesCleared + 1 : Math.min(WAVES, wavesCleared + 1)}`;
 }
 
-// ---------- Traits and mastery ----------
+// ---------- Weapons ----------
 
+export const weaponDef = (id: WeaponId) => data.WEAPONS.find((w) => w.id === id)!;
 export function traitRows(save: Save, weapon: WeaponId) {
   const level = save.weapons[weapon]?.level ?? 0, picked = save.weapons[weapon]?.traits ?? [];
   return data.TRAITS[weapon].map((t, index) => ({ index, level: t.level, options: t.options, open: level >= t.level, chosen: level >= t.level ? picked[index] ?? 0 : null }));
 }
 /** The next trait level above this one, or null. */
 export const nextTrait = (weapon: WeaponId, level: number): number | null => data.TRAITS[weapon].find((t) => t.level > level)?.level ?? null;
-
-export function masteryView(save: Save, id: string) {
-  const waves = save.mastery[id] ?? 0, marks = data.MASTERY.filter((m) => waves >= m.waves).length;
-  const next = data.MASTERY[marks];
-  return { waves, marks, name: marks ? data.MASTERY[marks - 1]!.name : null, next: next ?? null };
-}
