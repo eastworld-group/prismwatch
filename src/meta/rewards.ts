@@ -1,5 +1,5 @@
 import { FEATURES, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CRATES, ECONOMY, FEATURE_UNLOCK, MILESTONES, STAGES, TUNING, PROGRESSION } from '../data';
+import { CRATES, ECONOMY, FEATURE_UNLOCK, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
 import { countRun, fillOrders, orderById, payAchievements, waveReached } from './counts';
 import { looseGear, receive } from './gear';
 import { nextGoal } from './info';
@@ -27,6 +27,19 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
   if (r.won) add('Victory', ECONOMY.win * scale);
   if (firstWin) add('First win here', ECONOMY.firstWin * scale);
   add('Found in battle', r.coins);
+
+  const stars = endless ? [] : STAR_GOALS.map(({ text, met }, i) => {
+    const owned = save.stars[stage]?.includes(i) ?? false;
+    const fresh = !owned && met(r);
+    return { text, have: owned || fresh, fresh };
+  });
+  const earned = stars.filter(star => star.fresh).length;
+  if (earned) {
+    const owned = stars.flatMap((star, i) => star.have ? [i] : []);
+    s.stars = { ...s.stars, [stage]: owned };
+    add(earned === 1 ? '1 star' : `${earned} stars`, earned * starPay(stage));
+    if (owned.length === STAR_GOALS.length) award('prime', `All stars on stage ${stage}`);
+  }
 
   const gear = looseGear(seed, Math.floor(r.wavesCleared / ECONOMY.wavesPerPiece) + r.elites);
   receive(s, gear);
@@ -78,5 +91,5 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
   const done = payAchievements(s);
   add('Achievements', done.reduce((sum, a) => sum + a.coins, 0));
   for (const a of done) unlocks.push({ kind: 'achievement', id: a.id, title: a.name, text: a.text });
-  return { save: s, rewards: { coins: s.coins - save.coins, parts, gear, crates, unlocks, newBest, next: nextGoal(s) } };
+  return { save: s, rewards: { coins: s.coins - save.coins, parts, gear, crates, unlocks, stars, newBest, next: nextGoal(s) } };
 }

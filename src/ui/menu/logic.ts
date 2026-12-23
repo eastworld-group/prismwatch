@@ -78,9 +78,14 @@ export const robotAt = (path: PathId | null, level: number, branch: 0 | 1): Robo
 // ---------- Gear ----------
 
 export const turretDef = (id: TurretId): TurretDef => data.TURRETS.find((t) => t.id === id)!;
-/** How far a part, weapon or wall gun has come. Everything is bought, so nothing here is called a level. */
+/** Weapon and wall gun upgrades use marks. */
 export const mark = (n: number) => `Mk ${n}`;
 export const partDef = (slot: PartSlot): PartDef => data.PARTS.find((p) => p.slot === slot)!;
+export function partProgress(part: PartDef, level: number) {
+  const owned = part.marks.filter(m => m.level <= level), next = part.marks[owned.length];
+  const start = owned.at(-1)?.level ?? 0;
+  return { owned, next, progress: next ? (level - start) / (next.level - start) : 1, ready: next?.level === level + 1 };
+}
 export const tierOf = (key: GearKey): GearTier => Number(key.split(':')[1]) as GearTier;
 export const familyOf = (key: GearKey): GearDef => data.GEAR.find((g) => g.id === key.split(':')[0])!;
 export const tierName = (tier: GearTier): string => data.TIER_NAMES[tier - 1]!;
@@ -123,7 +128,11 @@ export interface Buy { readonly action: MetaAction; readonly title: string; read
 export function bestBuy({ save, info }: Known): Buy | null {
   const all: (Omit<Buy, 'power' | 'cost'> & { cost: number | null })[] = [
     { action: { kind: 'level-robot' }, title: info.robot.next?.title ?? '', gain: ROBOT_GAIN, cost: info.robot.cost },
-    ...data.PARTS.map((p) => ({ action: { kind: 'level-part', slot: p.slot } as const, title: `${p.name} ${mark(info.parts[p.slot].level + 1)}`, gain: `${p.stat} ${info.parts[p.slot].now} to ${info.parts[p.slot].after}`, cost: info.parts[p.slot].cost })),
+    ...data.PARTS.map((p) => {
+      const { level, now, after, cost } = info.parts[p.slot];
+      const ability = p.marks.find(m => m.level === level + 1);
+      return { action: { kind: 'level-part', slot: p.slot } as const, title: `${p.name} Lv ${level + 1}`, gain: ability?.text ?? `${p.stat} ${now} to ${after}`, cost };
+    }),
     ...info.affordable.weapons.map((id) => ({ action: { kind: 'level-weapon', weapon: id } as const, title: `${weaponDef(id).name} ${mark((save.weapons[id]?.level ?? 1) + 1)}`, gain: WEAPON_GAIN, cost: info.weaponCost(id) })),
     ...info.turrets.filter((t) => info.affordable.turrets.includes(t.id)).map((t) => ({ action: t.level ? { kind: 'level-turret', turret: t.id } as const : { kind: 'buy-turret', turret: t.id } as const, title: t.level ? `${turretDef(t.id).name} ${mark(t.level + 1)}` : turretDef(t.id).name, gain: t.level ? `${t.after} strength` : turretDef(t.id).text, cost: t.cost })),
   ];

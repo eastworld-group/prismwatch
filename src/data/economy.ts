@@ -1,6 +1,14 @@
 import type { CardEffect } from '../contracts/content';
 import type { StageId, WeaponId } from '../contracts/ids';
 import type { Feature } from '../contracts/meta';
+import type { RunResult } from '../contracts/sim';
+
+/** Their positions are the goal numbers stored in a save. */
+export const STAR_GOALS = [
+  { text: 'Win', met: (r: RunResult) => r.won },
+  { text: 'Let no bomb through', met: (r: RunResult) => r.won && r.bombs.landed === 0 },
+  { text: 'Win with half the city standing', met: (r: RunResult) => r.won && r.hp >= r.maxHp / 2 },
+] as const;
 
 /** Prices, pay and unlocks. Nothing costs money, nothing is lost by losing. */
 export const ECONOMY = {
@@ -9,6 +17,10 @@ export const ECONOMY = {
   perWave: 10,
   win: 40,
   firstWin: 80,
+  /** Once per goal, scaled by stage. */
+  star: 60,
+  /** Extra Power for unlocking a part ability, even on the starter robot. */
+  partMarkPower: 5,
   perBlocked: 3,
   /** Found on the field. */
   perElite: 10, perBoss: 25,
@@ -30,6 +42,8 @@ export const ECONOMY = {
   patrol: { hours: 8, perHour: 8, perStage: 4 },
 } as const;
 
+export const starPay = (stage: StageId): number => Math.round(ECONOMY.star * (1 + ECONOMY.perStage * (stage - 1)));
+
 /** Missions, loose gear and what the home screen suggests. `goodChance`: how often a loose piece is Good and not Common. */
 export const PROGRESSION = {
   activeMissions: 3,
@@ -50,7 +64,7 @@ export const RUSTY_MAX = 5, PATH_MAX = 20, WEAPON_MAX = 20, TURRET_MAX = 20;
 export const FEATURE_UNLOCK: Readonly<Record<Feature, { readonly runs?: number; readonly stage?: StageId; readonly rusty?: number; readonly path?: true; readonly title: string; readonly text: string }>> = {
   crates: { runs: 1, title: 'Crates', text: 'Open them for gear. Three alike make one better' },
   orders: { runs: 2, title: 'Missions', text: 'Three small goals that pay coins. A new one arrives when you finish one' },
-  turrets: { runs: 3, title: 'Wall guns', text: 'Buy guns for the city wall. They fire on their own while you aim' },
+  turrets: { runs: 3, title: 'Wall guns', text: 'Buy guns for the city wall. They fire on their own' },
   path: { rusty: 5, title: 'Paths', text: 'Choose what Rusty becomes: missile, laser or blade' },
   weapons: { path: true, title: 'Weapons', text: 'Raise the weapons of your path, and choose how they grow' },
   patrol: { stage: 1, title: 'Patrol', text: 'Your robot gathers coins while you are away' },
@@ -77,7 +91,7 @@ export const ORDERS: readonly OrderDef[] = [
   { id: 'elites-3', text: 'Destroy 3 elites', count: 'elites', need: 3, coins: 30 },
   { id: 'missile-damage', text: 'Deal 6,000 damage with Seeker Missiles', count: 'damage:seeker-missiles', need: 6000, coins: 30, weapon: 'seeker-missiles' },
   { id: 'fusion-2', text: 'Make 2 fusions', count: 'fusions', need: 2, coins: 25 },
-  { id: 'block-4', text: 'Stop 4 boss attacks by aiming', count: 'blocked', need: 4, coins: 35 },
+  { id: 'block-4', text: 'Stop 4 boss attacks', count: 'blocked', need: 4, coins: 35 },
   { id: 'picks-15', text: 'Take 15 cards in one run', count: 'cards', need: 15, coins: 30, oneRun: true },
   { id: 'laser-damage', text: 'Deal 6,000 damage with Lance Laser', count: 'damage:lance-laser', need: 6000, coins: 30, weapon: 'lance-laser' },
   { id: 'win-1', text: 'Win a run', count: 'wins', need: 1, coins: 30 },

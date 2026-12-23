@@ -51,12 +51,30 @@ describe('gear', () => {
     expect(out.parts.barrel.gear).toBe('thumper:3');
   });
 
+  it('keeps the optics perk alongside Power Shot levels, gear damage and all three abilities', () => {
+    const base = newSave();
+    const save: Save = {
+      ...base, gear: { 'opera-glasses:3': 1 },
+      parts: { ...base.parts, optics: { level: 25, gear: 'opera-glasses:3' } },
+    };
+    expect(infoFor(save).parts.optics).toMatchObject({ now: '+227%', after: '+235%', top: '+267%' });
+    const { effects } = runConfig(save, { stage: 1, endless: false, seed: 1 });
+    expect(effects).toEqual(expect.arrayContaining([
+      { kind: 'stat', stat: 'power-damage', amount: 1.92 },
+      { kind: 'stat', stat: 'power-damage', amount: 0.35 },
+      { kind: 'stat', stat: 'lock-width', amount: 0.3 },
+      { kind: 'stat', stat: 'power-size', amount: 0.2 },
+      { kind: 'behaviour', hook: 'power-echo', params: { share: 0.35 } },
+      { kind: 'behaviour', hook: 'power-chain', params: { refund: 0.6 } },
+    ]));
+  });
+
   it('adds level and gear totals and replaces the Rare perk at Legendary', () => {
     const s = bag({ 'long-barrel:5': 1 }, 'long-barrel:5');
     const info = infoFor(s);
     expect(info.parts.barrel).toMatchObject({ now: '+120%', after: '+130%' });
     expect(info.parts.plating.after).toBe('+8');
-    expect(info.parts.optics.after).toBe('+5%');
+    expect(info.parts.optics.after).toBe('+8%');
     expect(info.parts.generator.after).toBe('+3%');
     expect(info.outfit.gear.barrel).toBe(5);
     const { effects } = runConfig(s, { stage: 1, endless: false, seed: 1 });

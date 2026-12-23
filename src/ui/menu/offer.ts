@@ -1,7 +1,7 @@
 import { pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { PART_ICONS } from './gearIcons';
-import { buyNext } from './growth';
+import { buyNext, buyPart } from './growth';
 import { bestBuy } from './logic';
 import { weaponPic, type Ctx } from './parts';
 import { nextView } from './road';
@@ -21,7 +21,9 @@ export function offer(ctx: Ctx, burst: string): Offer | null {
     ...buy, art, title: robot ? nextView(meta)!.title : buy.title,
     buy() {
       ctx.burst(burst);
-      if (robot) buyNext(ctx); else ctx.act(action, 'level-up');
+      if (robot) buyNext(ctx);
+      else if (action.kind === 'level-part') buyPart(ctx, action.slot);
+      else ctx.act(action, 'level-up');
       // The next best thing now lies under the same thumb.
       ctx.guard();
     },

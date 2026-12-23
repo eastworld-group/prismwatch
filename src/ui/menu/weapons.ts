@@ -7,7 +7,7 @@ import { SIDE_SLOT } from './gearIcons';
 import { branchOf, mark, nextTrait, traitRows, unexplained, weaponAt, weaponDef, weaponsOf, WEAPON_GAIN } from './logic';
 import { buyButton, group, introLine, keyed, levelTrack, weaponName, weaponPic, type Ctx, type Drawn, type Screen, type Sheet } from './parts';
 
-const KINDS: Record<WeaponSlot['kind'], string> = { main: 'Main gun, fires where you aim', path: 'Finds its own targets', side: 'From another path' };
+const KINDS: Record<WeaponSlot['kind'], string> = { main: 'Main gun, tracks targets', path: 'Finds its own targets', side: 'From another path' };
 
 export function createWeapons(ctx: Ctx): Screen {
   const { meta } = ctx;
@@ -58,7 +58,7 @@ export function createWeapons(ctx: Ctx): Screen {
     if (!id) return h('li', 'pm-row', h('span', 'pm-row-main', pic(SIDE_SLOT), h('span', 'pm-row-words', h('strong', 'pm-name', 'Side slot, empty'), h('span', 'pm-dim', change ? 'Room for one more weapon' : 'Buy another path to fill it'))), change);
     const level = save.weapons[id]?.level ?? null, cost = info.weaponCost(id), trait = level === null ? null : nextTrait(id, level), def = weaponDef(id);
     const main = keyed(button('pm-row-main', () => show(id), weaponPic(id), h('span', 'pm-row-words', weaponName(id), h('span', 'pm-dim', KINDS[slot.kind]),
-      level === null ? h('span', 'pm-dim', 'Grows with the robot and its Barrel') : levelTrack(level, WEAPON_MAX, traitRows(save, id).map((t) => t.level)),
+      level === null ? h('span', 'pm-dim', 'Grows with the robot and its Firepower') : levelTrack(level, WEAPON_MAX, traitRows(save, id).map((t) => t.level)),
       level === null ? null : h('span', '', trait ? `${mark(level)}. New trait at ${mark(trait)}` : mark(level)))), `weapon-${id}`);
     main.disabled = level === null;
     const buy = cost !== null && level !== null ? buyButton(ctx, 'Upgrade', `Upgrade ${def.name} to ${mark(level + 1)}`, cost, () => levelUp(id), `buy-${id}`) : null;

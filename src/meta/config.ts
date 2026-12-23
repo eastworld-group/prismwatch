@@ -43,6 +43,7 @@ function build(s: Save) {
   for (const part of PARTS) {
     const { level, gear } = s.parts[part.slot];
     if (level > 1) effects.push(scaled(part.perLevel, level - 1));
+    for (const mark of part.marks) if (level >= mark.level) effects.push(mark.effect);
     if (!gear) continue;
     const { family, tier } = pieces.get(gear)!;
     effects.push(part.perTier[tier - 1]!);
@@ -92,7 +93,11 @@ export function power(s: Save): number {
     if (id !== s.path) best = Math.max(best, loadoutPower({ ...s, path: id }));
   }
   for (const level of Object.values(s.turrets)) points += level;
-  for (const { level, gear } of Object.values(s.parts)) points += level - 1 + (gear ? pieces.get(gear)!.tier : 0);
+  for (const { slot, marks } of PARTS) {
+    const { level, gear } = s.parts[slot];
+    points += level - 1 + (gear ? pieces.get(gear)!.tier : 0);
+    for (const mark of marks) if (level >= mark.level) points += ECONOMY.partMarkPower;
+  }
   for (const w of Object.values(s.weapons)) points += w.level - 1;
   return best + points;
 }

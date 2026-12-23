@@ -9,6 +9,7 @@ import { mustChoose, pieceView, robotDef, runTitle, stageLook, stageName, WAVES 
 import { amount, buyButton, calm, counter, cratePic, gearArt, goalBar, group, keyed, replay, weaponPic, type Ctx } from './parts';
 import { offer } from './offer';
 import { turretPic } from './wall';
+import { starGoals } from './stars';
 import { sky, waveLine } from './stage';
 
 const PART_MS = 230, ROW_MS = 180;
@@ -81,9 +82,18 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       const damage = damageRows(result);
       robot = living(meta.info.outfit, result.won ? 'cheer' : 'slump');
       const line = result.won ? `All ${WAVES} waves held` : endless ? `${result.wavesCleared} waves held` : `The city held ${result.wavesCleared} of ${WAVES} waves`;
+      // On short screens keep the breakdown available without pushing rewards below the fold.
+      const more = button('pw-plate pw-side pm-report-toggle', () => {
+        finish?.();
+        const expanded = scroll.classList.toggle('expanded');
+        more.setAttribute('aria-expanded', String(expanded));
+        more.textContent = expanded ? 'Hide details' : 'Run details';
+      }, 'Run details');
+      more.setAttribute('aria-expanded', 'false');
       const scroll = h('div', 'pm-scroll',
+        rewards.stars.length ? starGoals(rewards.stars) : null,
         endless ? null : waveLine(ctx, stage, result.wavesCleared, 0),
-        h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), h('ul', 'pm-parts', ...parts)),
+        h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),
         crateRow || gear.length ? h('ul', 'pm-found-list', crateRow, ...gear) : null,
         goalBar(nextGoal(rewards.next, stage, endless)),
         rows.length ? h('ul', 'pm-unlocks', ...rows) : null,
@@ -95,7 +105,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       scroll.tabIndex = 0;
       scroll.setAttribute('role', 'region');
       scroll.setAttribute('aria-label', 'Run report');
-      el.className = `pm-results ${result.won ? 'won' : 'lost'}`;
+      el.className = `pm-results ${endless ? 'endless' : 'campaign'} ${result.won ? 'won' : 'lost'}`;
       const again = opened ? button('pw-plate pw-main', leave(() => onPlay(Number(opened.id), false)), 'Next stage') : button('pw-plate pw-main', leave(() => onPlay(stage, endless)), 'Play again');
       el.replaceChildren(
         h('header', 'pm-result-head', sky(stageLook(stage)), robot, h('div', '', h('p', 'pm-eyebrow', endless ? 'Endless' : `Stage ${stage}, ${stageName(stage)}`), heading, h('p', '', line), rewards.newBest ? h('span', 'pm-new', 'New best') : null)),
