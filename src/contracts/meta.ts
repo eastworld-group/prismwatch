@@ -146,7 +146,9 @@ export interface MetaInfo {
   /** How many merges are possible now. */
   readonly merges: number;
   readonly crateCost: Readonly<Record<CrateId, number>>;
-  /** Prime chests until a piece of the tier `SURE` is certain. */
+  /** Chests get better with progress. `better`: how many stages must be won for the next level, or null at the best. `odds`: chance of each tier in percent, lowest first. `sure`: the tier that `pity` promises. */
+  readonly chests: { readonly level: number; readonly better: number | null; readonly odds: Readonly<Record<CrateId, readonly number[]>>; readonly sure: ItemTier };
+  /** Prime chests until a piece of the tier `chests.sure` is certain. */
   readonly pity: number;
   patrol(now: number): { readonly coins: number; readonly full: boolean; readonly perHour: number };
   /** The crates a stage pays the first time each of these waves is cleared. */

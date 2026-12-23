@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { TUNING } from '../../data';
+import { TUNING, WEAPONS } from '../../data';
 import { addEnemy, arena, hook } from '../core/fixtures';
 import { step } from '../core/step';
 import { flyProjectiles } from './projectiles';
@@ -112,7 +112,8 @@ it('cluster splashes once and a rank-four burst creates two minis for the next t
 });
 
 it('aims twin rockets at the densest group and leaves damaging ground for the stated duration', () => {
-  const run = arena('siege-rocket', 4);
+  const run = arena('siege-rocket', 4), { damage, burnDps } = WEAPONS.find(w => w.id === 'siege-rocket')!.ranks[3]!.stats as { damage: number; burnDps: number };
+  const left = 500 - 2 * damage;
   for (const x of [40, 200, 290, 380]) addEnemy(run, x, 350, 500);
   run.grid.rebuild();
   fireWeapons(run);
@@ -122,14 +123,14 @@ it('aims twin rockets at the densest group and leaves damaging ground for the st
   p.x.fill(290);
   p.y.fill(350);
   flyProjectiles(run);
-  expect([...run.state.enemies.hp.slice(0, 4)]).toEqual([500, 458, 458, 458]);
+  expect([...run.state.enemies.hp.slice(0, 4)]).toEqual([500, left, left, left]);
   expect(run.fires.count).toBe(2);
   for (let tick = 0; tick < 140; tick++) {
     run.state.tick = tick;
     burn(run);
   }
   expect(run.fires.count).toBe(0);
-  expect(run.state.enemies.hp[1]).toBeCloseTo(458 - 2 * 7 * 140 / 60);
+  expect(run.state.enemies.hp[1]).toBeCloseTo(left - 2 * burnDps * 140 / 60);
 });
 
 it('merges overflow into the newest living shot even if that shot moved slots', () => {

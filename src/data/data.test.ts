@@ -144,7 +144,7 @@ describe('content', () => {
   });
 
   it('never offers less than certainty: every table of chances adds up to 100, and later stages drop better items', () => {
-    for (const c of Object.values(CRATES)) expect(c.odds.reduce((a, b) => a + b)).toBe(100);
+    for (const c of Object.values(CRATES)) for (const odds of c.odds) expect(odds.reduce((a, b) => a + b)).toBe(100);
     const worth = STAGES.map(({ id }) => { const odds = dropOdds(id); expect(odds.reduce((a, b) => a + b)).toBe(100); return odds.reduceRight((sum, chance) => sum * MERGE + chance, 0); });
     expect(worth).toEqual([...worth].sort((a, b) => a - b));
     expect(new Set(STAGES.slice(0, SETS.length).map((s) => huntOf(s.id)))).toEqual(new Set(SETS));

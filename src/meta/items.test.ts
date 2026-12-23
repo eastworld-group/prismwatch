@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SETS, SLOTS, WAYS, type CrateId, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId } from '../contracts';
-import { CRATES, FORMS, HERO, itemKey, lessonOf, SET_DEFS, SIDE_POWER, SURE } from '../data';
+import { SETS, SLOTS, WAYS, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId } from '../contracts';
+import { CRATES, FORMS, HERO, itemKey, lessonOf, SET_DEFS, SIDE_POWER, STAGES, SURE } from '../data';
 import { outfit, power } from './config';
 import { tierOf } from './items';
 import { apply, runConfig } from './index';
@@ -19,15 +19,16 @@ function full(set: SetId, tier: ItemTier) {
 }
 
 describe('crates', () => {
-  it.each<CrateId>(['prime', 'salvage'])('matches %s odds over 20,000 openings before pity', crate => {
-    const n = 20000, def = CRATES[crate], counts = def.odds.map(() => 0);
-    const s = { ...newSave(), crates: { prime: 1, salvage: 1 } };
+  it.each([0, 1, 2, 3, 4, 5].flatMap(level => (['prime', 'salvage'] as const).map(crate => [crate, level] as const)))('matches %s odds at chest level %i over 20,000 openings before pity', (crate, level) => {
+    const n = 20000, def = CRATES[crate], odds = def.odds[level]!, counts = odds.map(() => 0);
+    const s = { ...newSave(), stagesWon: STAGES.slice(0, level * 5).map(d => d.id), crates: { prime: 1, salvage: 1 } };
     for (let opened = 0; opened < n; opened++) {
       const { drops } = openCrate({ ...s, opened }, crate)!;
       for (const key of drops) counts[tierOf(key) - 1]!++;
     }
     expect(counts.reduce((a, b) => a + b)).toBe(n * def.pieces);
-    def.odds.forEach((chance, i) => {
+    expect(infoFor(s).chests).toMatchObject({ level: level + 1, better: level < 5 ? level * 5 + 5 : null });
+    odds.forEach((chance, i) => {
       const percent = 100 * counts[i]! / (n * def.pieces);
       if (!chance) expect(percent).toBe(0);
       else expect(Math.abs(percent - chance)).toBeLessThan(0.8);
@@ -42,7 +43,7 @@ describe('crates', () => {
     expect(Object.values(first.save.worn)).toContain(first.drops[0]);
     let forced = 0;
     while (s.crates.prime > 0) {
-      const out = openCrate(s, 'prime')!, epic = out.drops.some(k => tierOf(k) >= SURE);
+      const out = openCrate(s, 'prime')!, epic = out.drops.some(k => tierOf(k) >= SURE[0]!);
       expect(out.save.sinceEpic).toBe(epic ? 0 : s.sinceEpic + 1);
       if (s.sinceEpic === pity - 1) { forced++; expect(epic).toBe(true); }
       s = out.save;

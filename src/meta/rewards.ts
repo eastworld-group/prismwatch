@@ -1,5 +1,5 @@
 import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemTier, type SetId, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CHAPTERS, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
+import { CHAPTERS, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
 import { countRun, fillOrders, orderById, payAchievements, waveReached } from './counts';
 import { Rng } from '../sim/rng';
 import { receive, shaped } from './items';
@@ -24,12 +24,12 @@ function drop(rng: Rng, own: SetId | null, set: SetId, tier: ItemTier) {
 
 export function openCrate(save: Save, crate: CrateId) {
   if (!Object.hasOwn(CRATES, crate) || !save.crates[crate]) return null;
-  const def = CRATES[crate], rng = new Rng(save.opened), drops: ItemKey[] = [];
+  const def = CRATES[crate], level = chestLevel(save.stagesWon.length), best = SURE[level]!, rng = new Rng(save.opened), drops: ItemKey[] = [];
   let sure = false;
   for (let i = 0; i < def.pieces; i++) {
-    let tier = rollTier(rng, def.odds);
-    if (def.pity && save.sinceEpic + 1 >= def.pity && !sure && i === def.pieces - 1) tier = Math.max(tier, SURE) as ItemTier;
-    sure ||= tier >= SURE;
+    let tier = rollTier(rng, def.odds[level]!);
+    if (def.pity && save.sinceEpic + 1 >= def.pity && !sure && i === def.pieces - 1) tier = Math.max(tier, best) as ItemTier;
+    sure ||= tier >= best;
     drops.push(drop(rng, ownSet(save), SETS[rng.int(SETS.length)]!, tier));
   }
   const s: Draft = {

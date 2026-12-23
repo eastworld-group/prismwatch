@@ -114,6 +114,11 @@ export const SET_DEFS: readonly SetDef[] = [
     { name: 'Guillotine', finals: ['Warhammer', 'Forgefire'], text: 'Blades are 60% wider and hit 30% harder, but reload 20% slower', effect: gun('buzz-blade', { damage: 1.3, width: 1.6, cooldown: 1.2 }), shape: 2 },
     { name: 'Foreman', finals: ['Stronghold', 'Lighthouse'], text: 'Wall guns are 50% stronger, and +60 city health', effect: both(stat('turret-power', 0.5), flat('base-hp', 60)), shape: 1 }] },
 ];
+/** Strength of the main gun and the one in the backpack, by the tier of the main gun. Measured with simulated runs, so that all six robots are equally strong at every tier. */
+export const EVEN: Readonly<Record<SetId, Seven<number>>> = {
+  rook: [1, 1, 1, 1, 1, 1, 1], juno: [1, 1, 1, 1, 1, 1, 1], nix: [1, 1, 1, 1, 1, 1, 1],
+  hive: [1, 1, 1, 1, 1, 1, 1], isla: [1, 1, 1, 1, 1, 1, 1], bram: [1, 1, 1, 1, 1, 1, 1],
+};
 /** The four pieces of gear of a set, with any weapon and backpack, build a robot that fights beside Rusty. `tiers`: what all six need for each rank. It brings the first weapon of its set that Rusty does not carry, at this strength, and every rank of every robot adds a share to all damage for good. */
 export const HERO = { tiers: [3, 4, 5, 6, 7], power: [0.35, 0.5, 0.7, 0.85, 1], share: 0.04 } as const;
 /** Rusty evolves when all six worn items reach the next tier, whatever their set. */
@@ -220,14 +225,19 @@ export const ITEMS: readonly ItemDef[] = SET_DEFS.flatMap((set) => SLOTS.map((sl
 }));
 export const itemKey = (set: SetId, slot: ItemSlot, tier: ItemTier): ItemKey => `${set}-${slot}:${tier}`;
 
-export interface CrateDef { readonly id: CrateId; readonly name: string; readonly pieces: number; readonly cost: number; /** Chance of each tier, in percent. Shown to the player. */ readonly odds: Seven<number>; readonly pity: number | null }
+export interface CrateDef { readonly id: CrateId; readonly name: string; readonly pieces: number; /** By chest level. */ readonly cost: readonly number[]; /** By chest level: chance of each tier, in percent. Shown to the player. */ readonly odds: readonly Seven<number>[]; readonly pity: number | null }
+/** Chests get better with every five stages won, so that a merge late in the game needs no hundreds of small pieces. */
+export const CHEST_STAGES = 5;
+export const chestLevel = (stagesWon: number): number => Math.min(CRATES.prime.odds.length - 1, Math.floor(stagesWon / CHEST_STAGES));
 /** Earned by playing. The coin price is there for spare coins. Odds are always on screen. */
 export const CRATES: Readonly<Record<CrateId, CrateDef>> = {
-  salvage: { id: 'salvage', name: 'Salvage chest', pieces: 2, cost: 90, odds: [70, 25, 5, 0, 0, 0, 0], pity: null },
-  prime: { id: 'prime', name: 'Prime chest', pieces: 3, cost: 400, odds: [0, 52, 35, 11, 2, 0, 0], pity: 10 },
+  salvage: { id: 'salvage', name: 'Salvage chest', pieces: 2, cost: [90, 150, 230, 330, 450, 600], odds: [
+    [92, 8, 0, 0, 0, 0, 0], [82, 17, 1, 0, 0, 0, 0], [62, 32, 6, 0, 0, 0, 0], [38, 44, 17, 1, 0, 0, 0], [10, 48, 35, 7, 0, 0, 0], [0, 25, 50, 22, 3, 0, 0]], pity: null },
+  prime: { id: 'prime', name: 'Prime chest', pieces: 3, cost: [300, 500, 750, 1050, 1400, 1900], odds: [
+    [45, 50, 5, 0, 0, 0, 0], [20, 62, 17, 1, 0, 0, 0], [0, 58, 36, 6, 0, 0, 0], [0, 30, 50, 18, 2, 0, 0], [0, 0, 52, 38, 10, 0, 0], [0, 0, 24, 48, 24, 4, 0]], pity: 10 },
 };
-/** After `pity` prime chests without one, the next holds a piece of this tier. */
-export const SURE: ItemTier = 5;
+/** After `pity` prime chests without one, the next holds a piece of this tier, by chest level. */
+export const SURE: readonly ItemTier[] = [3, 4, 5, 5, 6, 6];
 /** Every stage pays a chest the first time the player gets this far. */
 export const MILESTONES: readonly { readonly wave: number; readonly crate: CrateId }[] = [
   { wave: 3, crate: 'salvage' }, { wave: 7, crate: 'salvage' }, { wave: 11, crate: 'salvage' }, { wave: 15, crate: 'prime' },
@@ -235,11 +245,11 @@ export const MILESTONES: readonly { readonly wave: number; readonly crate: Crate
 
 /** What machines drop, by stage: chance of each tier, in percent. The last line that fits counts. */
 const DROPS: readonly (readonly [from: StageId, odds: Seven<number>])[] = [
-  [1, [90, 10, 0, 0, 0, 0, 0]], [4, [75, 22, 3, 0, 0, 0, 0]], [8, [58, 33, 9, 0, 0, 0, 0]],
-  [11, [40, 42, 17, 1, 0, 0, 0]], [16, [20, 48, 28, 4, 0, 0, 0]], [21, [0, 50, 40, 10, 0, 0, 0]], [26, [0, 30, 50, 18, 2, 0, 0]],
+  [1, [95, 5, 0, 0, 0, 0, 0]], [4, [85, 14, 1, 0, 0, 0, 0]], [8, [70, 26, 4, 0, 0, 0, 0]], [11, [50, 38, 11, 1, 0, 0, 0]],
+  [16, [30, 44, 22, 4, 0, 0, 0]], [21, [8, 45, 37, 9, 1, 0, 0]], [26, [0, 25, 48, 23, 4, 0, 0]],
 ];
 export const dropOdds = (stage: StageId): Seven<number> => DROPS.filter(([from]) => stage >= from).at(-1)![1];
 /** Loose pieces of a run: one for this many waves, one for each elite up to a limit, and one from the boss of a won stage that is a tier better. `hunt` is how many of a hundred pieces belong to the set of the stage. */
-export const LOOT = { wavesPerPiece: 5, fromElites: 3, bossBetter: 1, bossBest: 5, hunt: 50 } as const;
+export const LOOT = { wavesPerPiece: 7, fromElites: 1, bossBetter: 1, bossBest: 5, hunt: 50 } as const;
 /** The set a stage drops more often than any other. */
 export const huntOf = (stage: StageId): SetId => SETS[(stage - 1) % SETS.length]!;

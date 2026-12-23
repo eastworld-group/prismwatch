@@ -1,5 +1,5 @@
 import { FAMILY_IDS, SETS, SLOTS, WAYS, type Ask, type Form, type MetaAction, type Save } from '../contracts';
-import { ASCENSION, changeCost, CRATES, FORMS, itemKey, slotCost, turretCost } from '../data';
+import { ASCENSION, changeCost, chestLevel, CRATES, FORMS, itemKey, slotCost, turretCost } from '../data';
 import { fillOrders } from './counts';
 import { buildHero, formInfo, merge, nextHero, pieces, receive, reshape, wearBest } from './items';
 import { ownSet } from './road';
@@ -87,7 +87,7 @@ export function apply(save: Save, action: MetaAction): Save | null {
     case 'merge-all': if (!merge(s)) return null; break;
     case 'buy-crate': {
       const { crate } = action;
-      if (!hasFeature(s, 'crates') || !Object.hasOwn(CRATES, crate) || !pay(CRATES[crate].cost)) return null;
+      if (!hasFeature(s, 'crates') || !Object.hasOwn(CRATES, crate) || !pay(CRATES[crate].cost[chestLevel(s.stagesWon.length)]!)) return null;
       s.crates = { ...s.crates, [crate]: s.crates[crate] + 1 };
       break;
     }

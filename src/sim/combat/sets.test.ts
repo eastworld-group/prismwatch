@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { CardEffect, SetId } from '../../contracts';
-import { ITEMS, SET_DEFS, TUNING } from '../../data';
+import { SET_DEFS, TUNING } from '../../data';
 import { createBattle } from '../core/battle';
 import { addEnemy, config, hook, stub } from '../core/fixtures';
 import { draft } from '../draft';
@@ -10,8 +10,8 @@ import { fireWeapons } from './weapons';
 const { gun } = TUNING;
 
 const set = (id: SetId) => SET_DEFS.find(s => s.id === id)!;
-/** What the weapon of a set becomes at tier A. */
-const rebuilt = (id: SetId): CardEffect => ITEMS.find(i => i.set === id && i.slot === 'gun')!.perks.find(p => p.tier === 4 && p.effect)!.effect!;
+/** The first of the two final builds. */
+const rebuilt = (id: SetId): CardEffect => set(id).builds[0].effect;
 
 function fight(id: SetId, change = false) {
   const run = createBattle({ ...config, loadout: [set(id).weapons[0]], effects: change ? [rebuilt(id)] : [] }, stub);
@@ -44,7 +44,7 @@ it.each([['rook', 'hive'], ['juno', 'isla'], ['nix', 'bram']] as const)('%s and 
   }
 });
 
-it('Flock doubles even extra launchers and Harpoon carries damage through a target on a longer reload', () => {
+it('Swarm doubles even extra launchers and Siege carries damage through a target on a longer reload', () => {
   function volley(id: SetId, change = false) {
     const run = fight(id, change);
     hook(run, 'extra-missiles');
@@ -76,7 +76,7 @@ it('Needle doubles heat gain and Fan adds a weaker beam', () => {
   expect(fan.hit).toBeCloseTo(base.hit * 0.65);
 });
 
-it('Pair adds another blade and Guillotine cuts a wider path with a heavier, slower throw', () => {
+it('Twin adds another blade and Guillotine cuts a wider path with a heavier, slower throw', () => {
   function cut(id: SetId, change = false) {
     const run = fight(id, change);
     fireWeapons(run);

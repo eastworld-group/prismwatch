@@ -1,5 +1,5 @@
 import { FEATURES, SETS, SLOTS, type Feature, type Form, type Goal, type ItemKey, type MetaInfo, type Save, type StageId } from '../contracts';
-import { ACHIEVEMENTS, CRATES, HERO, MILESTONES, SET_DEFS, SLOT_MAX, SLOT_DEFS, STAGES, STAR_GOALS, PROGRESSION } from '../data';
+import { ACHIEVEMENTS, CHEST_STAGES, chestLevel, CRATES, HERO, MILESTONES, SET_DEFS, SLOT_MAX, SLOT_DEFS, STAGES, SURE, STAR_GOALS, PROGRESSION } from '../data';
 import { apply } from './actions';
 import { arsenal, bonus, outfit, power, wornSets } from './config';
 import { achievementCount, orderById } from './counts';
@@ -56,7 +56,7 @@ export function nextGoal(s: Save, { slots, form, heroes, merges } = inventory(s)
 }
 
 export function infoFor(s: Save): MetaInfo {
-  const wall = turretInfo(s), items = inventory(s), look = outfit(s);
+  const chest = chestLevel(s.stagesWon.length), wall = turretInfo(s), items = inventory(s), look = outfit(s);
   const affordable = (cost: number | null) => cost !== null && cost <= s.coins;
   const slotIndex = (key: ItemKey) => SLOTS.indexOf(pieces.get(key)!.slot);
   const keys = Object.keys(s.bag) as ItemKey[];
@@ -78,7 +78,8 @@ export function infoFor(s: Save): MetaInfo {
       const count = s.bag[item]!, worn = s.worn[pieces.get(item)!.slot] === item;
       return { item, count, worn, spare: count - Number(worn), merges: canMerge(s, item) };
     }),
-    crateCost: { salvage: CRATES.salvage.cost, prime: CRATES.prime.cost },
+    crateCost: { salvage: CRATES.salvage.cost[chest]!, prime: CRATES.prime.cost[chest]! },
+    chests: { level: chest + 1, better: chest + 1 < CRATES.prime.odds.length ? (chest + 1) * CHEST_STAGES : null, odds: { salvage: CRATES.salvage.odds[chest]!, prime: CRATES.prime.odds[chest]! }, sure: SURE[chest]! },
     pity: CRATES.prime.pity! - s.sinceEpic, patrol: now => patrol(s, now), milestones: stage => milestones(s, stage),
     orders: s.orders.map(o => {
       const { text, need, coins } = orderById.get(o.id)!;

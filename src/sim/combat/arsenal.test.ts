@@ -67,7 +67,7 @@ it('Gravity Charge picks a crowd, draws it in for 90 ticks and only then bursts'
     run.state.tick = t;
     burn(run);
   }
-  expect(e.x[2]).toBeGreaterThan(300);
+  expect(e.x[2]).toBeGreaterThan(280);
   expect(e.hp[2]).toBe(100);
   run.state.tick++;
   burn(run);

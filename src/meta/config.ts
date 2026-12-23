@@ -1,5 +1,5 @@
 import { SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type WeaponId } from '../contracts';
-import { CHAPTERS, ECONOMY, FORMS, GUN_AT, HERO, lessonOf, OWN_SLOTS, SET_DEFS, SIDE_POWER, SLOT_DEFS, STAGES, STARTERS, TUNING, TURRET } from '../data';
+import { CHAPTERS, ECONOMY, EVEN, FORMS, GUN_AT, HERO, lessonOf, OWN_SLOTS, SET_DEFS, SIDE_POWER, SLOT_DEFS, STAGES, STARTERS, TUNING, TURRET } from '../data';
 import { pieces, ranks, setOf, tierOf } from './items';
 import { buildDef, ownSet, sideWay } from './road';
 import { bySlot } from './progression';
@@ -69,6 +69,10 @@ function build(s: Save, lesson = 0, rating = false) {
   const look = outfit(s), guns = arsenal(look), effects: CardEffect[] = [], end = buildDef(s), side = look.weapons[2];
   if (side) effects.push({ kind: 'weapon', weapon: side, mul: { power: SIDE_POWER } });
   if (end && look.items.gun) effects.push(end.effect);
+  if (look.items.gun && !rating) {
+    const { set, tier } = look.items.gun, even = EVEN[set][tier - 1]!;
+    if (even !== 1) for (const weapon of sets.get(set)!.weapons.slice(0, 2)) if (guns.loadout.includes(weapon)) effects.push({ kind: 'weapon', weapon, mul: { power: even } });
+  }
   let share = lesson + ranks(s) * HERO.share;
   // Perks on the four support items and set bonuses vary by set. In the
   // rating, give each one credit as an ability, independent of its effect.
