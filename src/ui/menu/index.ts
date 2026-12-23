@@ -4,36 +4,36 @@ import './home.css';
 import './screens.css';
 import './moments.css';
 import './living.css';
+import './items.css';
 import type { Menu, MenuActions, Meta } from '../../contracts';
 import { button, dialog, h, pic, watchSafeArea } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { wirePresses } from '../game/presses';
-import { createChoice } from './choice';
+import { createFirstGun } from './firstGun';
 import { createCrates } from './crates';
-import { COIN, CRATE_ART } from './gearIcons';
+import { COIN, CRATE_ART } from './icons';
 import { createGoals } from './goals';
 import { createGuide } from './guide';
 import { createHome } from './home';
-import { calls, groupOf, GROUPS, landing, mustChoose, openTabs, robotDef, seenId, unexplained, waits, type Group, type Tab } from './logic';
+import { calls, groupOf, GROUPS, landing, mustChoose, openTabs, seenId, unexplained, waits, type Group, type Tab } from './logic';
 import { createMoment } from './moment';
 import { createOpening } from './opening';
 import { FLOAT_MS, amount, counter, fill, keyed, replay, type Ctx, type Screen } from './parts';
-import { createPartList } from './partList';
-import { createPaths } from './paths';
+import { createItems } from './items';
+import { createRobots } from './robots';
 import { createResults } from './results';
 import { createSettings } from './settings';
 import { createSheet } from './sheet';
 import { createStages } from './stage';
 import { createWall } from './wall';
-import { createWeapons } from './weapons';
 
 type Place = Tab | 'settings' | 'guide';
 const isSide = (place: Place): place is 'settings' | 'guide' => place === 'settings' || place === 'guide';
-const TAB_NAMES: Record<Tab, string> = { paths: 'Path', parts: 'Parts', weapons: 'Weapons', wall: 'Wall', home: 'Home', crates: 'Crates', goals: 'Goals' };
-const GROUP_NAMES: Record<Group, string> = { upgrades: 'Upgrades', home: 'Home', rewards: 'Rewards' };
-const GROUP_ICONS: Record<Group, string> = { upgrades: ICONS.ascension, home: ICONS.robots, rewards: CRATE_ART.salvage };
+const TAB_NAMES: Record<Tab, string> = { items: 'Items', robots: 'Robots', wall: 'Wall', home: 'Home', crates: 'Chests', goals: 'Goals' };
+const GROUP_NAMES: Record<Group, string> = { rusty: 'Rusty', home: 'Home', rewards: 'Rewards' };
+const GROUP_ICONS: Record<Group, string> = { rusty: ICONS.ascension, home: ICONS.robots, rewards: CRATE_ART.salvage };
 /** A tap meant for the battle must not land on a result, nor one meant for a button on what it opens. */
-const RESULT_PAUSE = 450, MOMENT_PAUSE = 350, EVOLVE_PAUSE = 2300, CRATE_PAUSE = 250;
+const RESULT_PAUSE = 450, MOMENT_PAUSE = 350, CRATE_PAUSE = 250;
 /** How often the open patrol screen looks for new coins. */
 const PATROL_LOOK = 5000;
 
@@ -98,7 +98,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       if (moment.el.hidden) pressed = active instanceof HTMLElement ? active.dataset['key'] ?? '' : '';
       buzz(30);
       moment.show(m);
-      settle(m.evolves ? EVOLVE_PAUSE : MOMENT_PAUSE);
+      settle(MOMENT_PAUSE);
     },
     ask(question, run) {
       ask.heading.textContent = question.title;
@@ -113,20 +113,19 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     openCrates(queue, opened) { opening.show(queue, opened); settle(CRATE_PAUSE); },
     guard: () => presses.rearm(),
     chooseColour() { ctx.sheet(stages.map()); },
-    choosePath(path) {
-      // Also called a moment after a level, when the player may have chosen already or left.
+    chooseGun() {
       if (root.hidden || !choice.el.hidden || !mustChoose(meta)) return;
-      sheet.show(null); choice.show(path); settle(CRATE_PAUSE);
+      sheet.show(null); choice.show(); settle(CRATE_PAUSE);
     },
     burst(...keys) { bursts.push(...keys); },
     toTop() { toTop = true; },
   };
   const opening = createOpening(ctx, () => { settle(200); draw(); });
-  const choice = createChoice(ctx, () => { settle(); draw(); });
+  const choice = createFirstGun(ctx, () => { settle(); draw(); });
   const stages = createStages(ctx), home = createHome(ctx, stages);
   const guide = createGuide(ctx);
   const screens: Record<Place, Screen> = {
-    home, guide, paths: createPaths(ctx), parts: createPartList(ctx), wall: createWall(ctx), weapons: createWeapons(ctx), crates: createCrates(ctx), goals: createGoals(ctx),
+    home, guide, items: createItems(ctx), robots: createRobots(ctx, stages), wall: createWall(ctx), crates: createCrates(ctx), goals: createGoals(ctx),
     settings: createSettings(ctx, () => { stages.choose(1, false); go('home'); }),
   };
   const results = createResults(ctx, () => go('home'), start);
@@ -214,12 +213,12 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
 
   function drawSide(): void {
     if (place === 'home') {
-      const gear = keyed(button('pm-cog', () => { sound('tap'); go('settings'); }, pic(ICONS.settings)), 'settings');
-      gear.setAttribute('aria-label', 'Settings');
-      side.replaceChildren(gear);
+      const settings = keyed(button('pm-cog', () => { sound('tap'); go('settings'); }, pic(ICONS.settings)), 'settings');
+      settings.setAttribute('aria-label', 'Settings');
+      side.replaceChildren(settings);
     } else if (isSide(place)) side.replaceChildren(keyed(button('pw-plate pw-side pm-mini', () => { sound('back'); go(before); }, 'Done'), 'done'));
     // One tap from any upgrade to the next run.
-    else side.replaceChildren(keyed(actions.waiting() ? button('pw-plate pw-main pm-mini', () => ctx.resume(), 'Go on') : button('pw-plate pw-main pm-mini', () => ctx.play(), 'Play'), 'play'));
+    else side.replaceChildren(keyed(actions.waiting() ? button('pw-plate pw-side pm-mini', () => ctx.resume(), 'Go on') : button('pw-plate pw-side pm-mini', () => ctx.play(), 'Play'), 'play'));
   }
 
   function draw(): void {
@@ -232,7 +231,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     drawSide(); drawTabs();
     const screen = screens[place], { body: parts, foot: action } = screen.draw();
     frame.dataset['place'] = place;
-    title.textContent = place === 'home' ? robotDef(meta.info.robot.id).name : pages.hidden || isSide(place) ? screen.title : GROUP_NAMES[groupOf(place)];
+    title.textContent = pages.hidden || isSide(place) ? screen.title : GROUP_NAMES[groupOf(place)];
     coins.to(meta.save.coins);
     purse.setAttribute('aria-label', `${amount(meta.save.coins)} coins`);
     fill(body, parts.filter((p) => p !== null));

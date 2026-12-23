@@ -1,13 +1,13 @@
-import type { CrateId, Goal, Rewards, RunResult, StageId, TurretId, Unlock, WeaponId } from '../../contracts';
+import type { CrateId, Goal, ItemKey, Rewards, RunResult, StageId, TurretId, Unlock, WeaponId } from '../../contracts';
 import { CRATES, LESSON, lessonOf } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { damageRows } from '../game/logic';
-import { living } from './art';
-import { COIN, CRATE_ART } from './gearIcons';
-import { beatenBy, mustChoose, pieceView, robotDef, runTitle, stageLook, stageName, wantsColour, WAVES } from './logic';
-import { amount, buyButton, calm, counter, cratePic, gearArt, goalBar, group, keyed, replay, weaponPic, type Ctx } from './parts';
-import { offer } from './offer';
+import { itemArt, living } from './art';
+import { COIN, CRATE_ART } from './icons';
+import { beatenBy, mustChoose, runTitle, stageLook, stageName, wantsColour, WAVES } from './logic';
+import { amount, calm, counter, cratePic, goalBar, group, keyed, weaponPic, type Ctx } from './parts';
+import { betterFind, itemDef, pieceView } from './inventory';
 import { turretPic } from './wall';
 import { starGoals } from './stars';
 import { sign, sky, waveLine } from './stage';
@@ -18,7 +18,7 @@ const ROW_ICONS: Record<Unlock['kind'], string> = { trophy: ICONS.goals, stage: 
 export interface Results {
   readonly el: HTMLElement;
   show(result: RunResult, rewards: Rewards): void;
-  /** Coins or gear have changed since. */
+  /** Coins or items have changed since. */
   refresh(): void;
   /** Tap anywhere: everything still counting is counted. */
   skip(): void;
@@ -27,27 +27,33 @@ export interface Results {
 }
 
 export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: StageId, endless: boolean) => void): Results {
-  const { meta } = ctx, el = h('div', 'pm-results'), advice = h('div', 'pm-advice'), purse = h('div', 'pm-purse');
+  const { meta } = ctx, el = h('div', 'pm-results'), advice = h('div', 'pm-advice');
   el.hidden = true;
   const heading = h('h1');
+  let finds: readonly ItemKey[] = [];
   heading.tabIndex = -1;
   let timers: number[] = [], finish: (() => void) | null = null, robot: HTMLElement | null = null, crateRow: HTMLElement | null = null, drawCrates: (() => void) | null = null;
   const later = (ms: number, run: () => void) => { timers.push(window.setTimeout(run, ms)); };
   const stop = () => { timers.forEach((t) => clearTimeout(t)); timers = []; finish = null; };
   const leave = (run: () => void) => () => { stop(); run(); };
 
-  /** The best thing to do with the coins, one tap away. */
   function advise(): void {
-    const { save } = meta, best = offer(ctx, 'best');
-    purse.replaceChildren(pic(COIN), h('strong', '', amount(save.coins)), h('span', 'pm-dim', 'in your pocket'));
-    if (mustChoose(meta)) {
-      advice.replaceChildren(h('h2', 'pm-group-title', `${robotDef('rusty').name} is ready`), keyed(button('pw-plate pw-main pm-choose', leave(() => { onHome(); ctx.choosePath(); }), h('strong', '', 'Choose a path'), h('span', '', 'Missile, laser or blade')), 'best'));
-      return;
-    }
-    if (!best) { advice.replaceChildren(h('p', 'pm-dim', save.coins < 10 ? 'All spent. Your next run is stronger for it.' : 'Saving up for the next upgrade')); return; }
-    advice.replaceChildren(h('h2', 'pm-group-title', 'You can afford this now'),
-      h('div', 'pm-best', best.art, h('div', '', h('strong', '', best.title), h('span', 'pm-dim', best.gain), h('span', 'pm-by', `+${amount(best.power)} Power`)),
-        buyButton(ctx, 'Buy', best.title, best.cost, () => { if (robot) replay(robot, 'hop'); best.buy(); }, 'best')));
+    const better = betterFind(meta, finds);
+    const wear = better ? keyed(button('pw-plate pw-main pm-wear-find', () => {
+      finish?.();
+      if (ctx.act({ kind: 'wear', slot: itemDef(better).slot, item: better }, 'unlock', true)) {
+        const fresh = living(meta.info.outfit, 'cheer');
+        robot?.replaceWith(fresh);
+        robot = fresh;
+        ctx.guard();
+        advise();
+      }
+    }, h('span', '', itemDef(better).name), h('strong', '', 'Wear it')), 'wear-it') : null;
+    const choose = mustChoose(meta) ? keyed(button('pw-plate pw-main pm-choose', leave(() => {
+      onHome(); ctx.chooseGun();
+    }), 'Choose a weapon'), 'choose-gun') : null;
+    advice.replaceChildren(...[wear, choose].filter(b => b !== null));
+    advice.hidden = !wear && !choose;
   }
 
   /** Something still ahead. What can be bought or opened right now has its own button here. */
@@ -69,6 +75,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       const left = [...rewards.crates];
       const openAll = button('pw-plate pw-main pm-mini', () => { finish?.(); ctx.sound('tap'); ctx.openCrates(left.map((c) => c.crate), (n) => { left.splice(0, n); }); }, 'Open');
       crateRow = left.length ? h('li', 'crates wait') : null;
+      if (crateRow) crateRow.inert = true;
       drawCrates = () => {
         const crates = new Map<CrateId, number>();
         for (const c of left) crates.set(c.crate, (crates.get(c.crate) ?? 0) + 1);
@@ -76,14 +83,20 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
         crateRow?.replaceChildren(...[...crates].map(([id, n]) => h('span', 'pm-found', cratePic(id), n > 1 ? h('span', 'pm-count', `x${n}`) : null)), h('span', 'pm-found-why', [...new Set(left.map((c) => c.why))].join(', ')), openAll);
       };
       drawCrates();
-      const gear = rewards.gear.map((key) => { const v = pieceView(key), li = h('li', 'wait', gearArt(key), h('span', 'pm-tier-name', v.name)); li.dataset['tier'] = String(v.tier); return li; });
+      finds = rewards.items;
+      const items = finds.map((key, i) => {
+        const v = pieceView(key), boss = result.won && !endless && i === finds.length - 1;
+        const li = h('li', `pm-find wait${boss ? ' boss' : ''}`, itemArt(key), h('strong', 'pm-tier-name', v.name));
+        li.dataset['tier'] = String(v.tier);
+        return li;
+      });
       const rows = rewards.unlocks.filter((u) => u.kind !== 'crate' && u.kind !== 'trophy').map((u) => h('li', 'pm-unlock wait', pic(ROW_ICONS[u.kind]), h('span', '', h('strong', '', u.title), h('span', 'pm-dim', u.text))));
 
       const damage = damageRows(result), fell = result.won ? null : beatenBy(result), lesson = result.won || endless ? 0 : lessonOf(meta.save.losses[stage]);
       robot = living(meta.info.outfit, result.won ? 'cheer' : 'slump');
       const line = result.won ? `All ${WAVES} waves held` : endless ? `${result.wavesCleared} waves held` : `The city held ${result.wavesCleared} of ${WAVES} waves`;
       // On short screens keep the breakdown available without pushing rewards below the fold, and say that there is news in it.
-      const news = rows.length + gear.length, closed = news ? `Run details, ${news} new` : 'Run details';
+      const news = rows.length, closed = news ? `Run details, ${news} new` : 'Run details';
       const more = button('pw-plate pw-side pm-report-toggle', () => {
         finish?.();
         const expanded = scroll.classList.toggle('expanded');
@@ -92,14 +105,14 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       }, closed);
       more.setAttribute('aria-expanded', 'false');
       const scroll = h('div', 'pm-scroll',
+        h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),
+        crateRow || items.length ? h('ul', 'pm-found-list', ...items, crateRow) : null,
         // A lost run says what broke through and what to try. The stars can wait for a win.
         fell ? h('section', 'pm-fell', h('span', '', h('span', 'pm-dim', 'What broke through'), h('strong', '', fell.name), h('span', 'pm-dim', `${fell.percent}% of the damage to the city`)), h('span', 'pm-helps', h('span', 'pm-dim', 'Try'), ...fell.helps.map(sign)))
           : rewards.stars.length ? starGoals(rewards.stars) : null,
         lesson ? h('p', 'pm-prize new', pic(ICONS.battle), h('span', '', h('strong', '', result.wavesCleared >= LESSON.fromWave && meta.save.losses[stage]! <= LESSON.most ? 'Lesson learned' : 'Lessons'), `+${Math.round(lesson * 100)}% damage on this stage until you win`)) : null,
         ...rewards.unlocks.filter((u) => u.kind === 'trophy').map((u) => h('p', 'pm-prize new', pic(ICONS.goals), h('span', '', h('strong', '', u.title), u.text))),
         endless ? null : waveLine(ctx, stage, result.wavesCleared, 0),
-        h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),
-        crateRow || gear.length ? h('ul', 'pm-found-list', crateRow, ...gear) : null,
         goalBar(nextGoal(rewards.next, stage, endless)),
         rows.length ? h('ul', 'pm-unlocks', ...rows) : null,
         damage.length ? group('What did the damage', h('ul', 'pm-damage', ...damage.slice(0, 6).map((d) => {
@@ -114,18 +127,23 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       const again = wantsColour(meta) ? button('pw-plate pw-main', leave(() => { onHome(); ctx.chooseColour(); }), 'Choose your colour') : opened ? button('pw-plate pw-main', leave(() => onPlay(Number(opened.id), false)), 'Next stage') : button('pw-plate pw-main', leave(() => onPlay(stage, endless)), 'Play again');
       el.replaceChildren(
         h('header', 'pm-result-head', sky(stageLook(stage)), robot, h('div', '', h('p', 'pm-eyebrow', endless ? 'Endless' : `Stage ${stage}, ${stageName(stage)}`), heading, h('p', '', line), rewards.newBest ? h('span', 'pm-new', 'New best') : null)),
-        scroll, h('div', 'pm-foot pm-spend', purse, advice), h('div', 'pm-foot-row pm-ways', button('pw-plate pw-side', leave(onHome), 'Home'), again));
+        scroll, advice, h('div', 'pm-foot-row pm-ways', button('pw-plate pw-side', leave(onHome), 'Home'), again));
       advise();
       el.hidden = false;
       scroll.scrollTop = 0;
 
-      // The coins count up part by part, then the finds land, then what is new.
-      finish = () => { stop(); count.to(rewards.coins, true); for (const row of [...parts, crateRow, ...gear, ...rows]) row?.classList.remove('wait'); };
+      // Keep the name and the action under wraps until the drops turn over.
+      const reveal = (row: HTMLElement) => { row.classList.remove('wait'); row.inert = false; };
+      advice.inert = true;
+      advice.classList.add('wait');
+      finish = () => { stop(); scroll.classList.add('revealed'); count.to(rewards.coins, true); for (const row of [...parts, crateRow, ...items, ...rows, advice]) if (row) reveal(row); };
       if (calm()) { finish(); return; }
       let sum = 0, at = 450;
       parts.forEach((row, i) => { later(at, () => { row.classList.remove('wait'); ctx.sound('count'); sum += rewards.parts[i]!.amount; count.to(sum); }); at += PART_MS; });
-      at += 200;
-      for (const row of [crateRow, ...gear, ...rows]) if (row) { later(at, () => { row.classList.remove('wait'); ctx.sound('count'); }); at += ROW_MS; }
+      if (!parts.length) count.to(rewards.coins);
+      at += 120;
+      later(at + items.length * ROW_MS, () => reveal(advice));
+      for (const row of [...items, crateRow, ...rows]) if (row) { later(at, () => { reveal(row); ctx.sound('count'); }); at += ROW_MS; }
       later(at + 300, () => finish?.());
     },
     refresh() {
@@ -135,7 +153,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       if (key) advice.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });
     },
     skip() { finish?.(); },
-    stop() { stop(); robot = crateRow = drawCrates = null; el.hidden = true; el.replaceChildren(); },
+    stop() { stop(); finds = []; robot = crateRow = drawCrates = null; el.hidden = true; el.replaceChildren(); },
     focus() { heading.focus({ preventScroll: true }); },
   };
 }

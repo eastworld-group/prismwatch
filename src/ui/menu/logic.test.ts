@@ -1,122 +1,132 @@
 import { describe, expect, it } from 'vitest';
-import type { GearKey } from '../../contracts';
-import { CRATES, GEAR, PARTS, PATHS, PATH_AT, PATH_MAX, RUSTY_MAX, STAGES, WEAPONS } from '../../data';
-import { fakeMeta, fakeSave } from './fakeMeta';
-import { alike, badge, beatenBy, bestBuy, crateQueue, frontier, groupOf, landing, mergedKey, mustChoose, nextTrait, openTabs, partProgress, piecesOf, pieceView, roadLevels, robotAt, runTitle, seenId, stageBoss, stageBossTraits, stageName, stepWeapon, TABS, traitRows, unexplained, waits, whereTo } from './logic';
+import { DEFAULT_SETTINGS, SAVE_VERSION, type ItemKey, type MetaInfo, type Save } from '../../contracts';
+import { ITEMS, itemKey, STAGES, TIER_NAMES } from '../../data';
+import { bagGains, bagRows, betterFind, huntStage, levelView, mergeView, pieceView, setBonuses, suggestion } from './inventory';
+import { beatenBy, crateQueue, frontier, itemSeen, landing, openTabs, runTitle, seenId, stageBoss, stageBossTraits, stageName, waits, type Known } from './logic';
 
-const chosen = { runs: 5, rusty: RUSTY_MAX, path: 'missile', paths: { missile: PATH_AT.evolve } } as const;
+const levels = { gun: 1, pack: 1, armour: 1, core: 1, helmet: 1, glove: 1 };
+const empty = { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null };
+const save: Save = {
+  version: SAVE_VERSION, revision: 0, coins: 50, runs: 0, stagesWon: [], bestWave: {}, losses: {}, bestEndless: 0, stars: {}, turrets: {}, pads: [],
+  levels, worn: empty, bag: {}, armed: false, heroes: {}, partner: null, goal: 'rook', crates: { salvage: 0, prime: 0 }, opened: 0,
+  sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [], counts: {}, colour: null,
+  ascension: 0, ascensionBest: 0, seen: [], settings: DEFAULT_SETTINGS,
+};
+const features = { crates: false, gun: false, orders: false, heroes: false, turrets: false, patrol: false, endless: false, colour: false, ascension: false };
+const max = { level: 60, max: 60, cost: null, now: '+59', after: '+59', top: '+59', item: null, better: null };
+const slots = { gun: max, pack: max, armour: max, core: max, helmet: max, glove: max };
+const stages = (open: number) => STAGES.map(({ id }) => ({ id, open: id <= open, won: id < open, best: 0, stars: [] }));
 
-describe('tabs', () => {
-  it('shows a new player the robot and what it can become, and grows with the save', () => {
-    expect(openTabs(fakeMeta())).toEqual(['paths', 'parts', 'home']);
-    expect(openTabs(fakeMeta({ runs: 1 }))).toEqual(['paths', 'parts', 'home', 'crates']);
-    expect(openTabs(fakeMeta(chosen))).toEqual(['paths', 'parts', 'weapons', 'wall', 'home', 'crates', 'goals']);
+function known(overrides: Partial<MetaInfo> = {}, progress: Partial<Save> = {}): Known {
+  return { save: { ...save, ...progress }, info: {
+    features, slots, power: 100, powerAfter: () => null, stages: stages(1), sets: [], bag: [], heroes: [], heroBonus: '+0%',
+    outfit: { items: empty, weapons: [], partner: null }, loadout: [], turrets: [], pads: [], merges: 0,
+    crateCost: { salvage: 0, prime: 0 }, pity: 1, patrol: () => ({ coins: 0, full: false, perHour: 0 }), milestones: () => [],
+    orders: [], achievements: [], affordable: { slots: [], turrets: [] }, next: { text: 'Win stage 1', have: 0, need: 1 },
+    ...overrides,
+  } };
+}
+const entry = (item: ItemKey, count = 1, worn = false, merges = false) => ({ item, count, worn, spare: count - Number(worn), merges });
+
+describe('pages', () => {
+  it('opens features independently', () => {
+    expect(openTabs(known())).toEqual(['items', 'home']);
+    expect(openTabs(known({ features: { ...features, heroes: true } }))).toEqual(['items', 'robots', 'home']);
+    expect(openTabs(known({ features: { ...features, turrets: true, crates: true, orders: true } }))).toEqual(['items', 'wall', 'home', 'crates', 'goals']);
   });
-  it('explains a feature once', () => {
-    expect(unexplained(fakeMeta(), 'crates')).toBeNull();
-    expect(unexplained(fakeMeta({ runs: 1 }), 'crates')?.feature).toBe('crates');
-    expect(unexplained(fakeMeta({ runs: 1, seen: [seenId('crates')] }), 'crates')).toBeNull();
+  it('marks new items until inspected without marking things that only cost coins', () => {
+    const bag = [entry('rook-gun:1')];
+    expect(waits(known({ bag }), 'rusty', 0)).toBe(true);
+    expect(waits(known({ bag, affordable: { slots: ['gun'], turrets: [] } }, { seen: [itemSeen('rook-gun:1')] }), 'rusty', 0)).toBe(false);
   });
-  it('counts only what waits now', () => {
-    expect(badge(fakeMeta(), 'home', 0)).toBe(0);
-    expect(badge(fakeMeta({ coins: 5000 }), 'home', 0)).toBe(0);
-    expect(badge(fakeMeta({ coins: 5000 }), 'parts', 0)).toBe(PARTS.length);
-    expect(badge(fakeMeta({ coins: 5000 }), 'paths', 0)).toBe(1);
-    expect(badge(fakeMeta({ crates: { salvage: 2, prime: 1 } }), 'crates', 0)).toBe(0);
-    expect(badge(fakeMeta({ runs: 1, crates: { salvage: 2, prime: 1 } }), 'crates', 0)).toBe(3);
-    const patrol = fakeMeta({ stagesWon: [1], patrolSince: 1 });
-    expect([badge(patrol, 'goals', 2), badge(patrol, 'goals', 1e9)]).toEqual([0, 1]);
+  it('opens a waiting chest first, and saves the best for last', () => {
+    const state = known({ features: { ...features, crates: true, orders: true } }, {
+      seen: [seenId('crates'), seenId('orders')], crates: { prime: 1, salvage: 2 },
+    });
+    expect(landing(state, 'rewards', 'goals', 0)).toBe('crates');
+    expect(crateQueue(state.save)).toEqual(['salvage', 'salvage', 'prime']);
   });
 });
 
-describe('the three buttons at the bottom', () => {
-  const met = ['crates', 'orders', 'turrets', 'path', 'weapons'].map((f) => `feature-${f}`);
-  it('hold every page once', () => {
-    expect(new Set(TABS).size).toBe(TABS.length);
-    expect(TABS.map(groupOf)).toEqual(['upgrades', 'upgrades', 'upgrades', 'upgrades', 'home', 'rewards', 'rewards']);
+describe('one next step', () => {
+  const better: MetaInfo['slots'] = { ...slots, gun: { ...max, better: 'juno-gun:1' }, armour: { ...max, better: 'nix-armour:2' } };
+  const prices: MetaInfo['slots'] = { ...slots, gun: { ...max, level: 4, cost: 20 }, pack: { ...max, level: 1, cost: 10 },
+    armour: { ...max, level: 5, cost: 32, now: '+40', after: '+48' } };
+  const powerAfter: MetaInfo['powerAfter'] = a => a.kind !== 'level-slot' || a.slot === 'pack' ? null : a.slot === 'gun' ? 104 : 108;
+
+  it('offers the free weapon before merging, then wearing', () => {
+    const info = { features: { ...features, gun: true }, slots: better, merges: 4 };
+    expect(suggestion(known(info)).kind).toBe('choose');
+    expect(suggestion(known(info, { armed: true })).title).toBe('Merge 4');
+    expect(suggestion(known({ slots: better })).title).toBe('Wear 2 better items');
   });
-  it('get a dot for news and rewards, never for coins to spend', () => {
-    expect(waits(fakeMeta({ coins: 5000 }), 'upgrades', 0)).toBe(false);
-    expect(waits(fakeMeta({ runs: 1 }), 'rewards', 0)).toBe(true);
-    const calm = { ...chosen, coins: 5000, seen: met };
-    expect([waits(fakeMeta(calm), 'upgrades', 0), waits(fakeMeta(calm), 'rewards', 0)]).toEqual([false, false]);
-    expect(waits(fakeMeta({ ...calm, crates: { salvage: 1, prime: 0 } }), 'rewards', 0)).toBe(true);
+  it('compares power gained per coin and skips refused actions', () => {
+    expect(suggestion(known({ slots: prices, powerAfter }))).toMatchObject({
+      kind: 'level-slot', slot: 'armour', title: 'Armour to level 6', cost: 32, gain: 'City health +40 to +48',
+    });
+    expect(suggestion(known({ slots: prices, powerAfter }, { coins: 20 }))).toMatchObject({ slot: 'gun' });
   });
-  it('open what is new, then what can be taken, then the page seen last', () => {
-    const calm = { ...chosen, seen: met };
-    expect(landing(fakeMeta({ ...calm, seen: met.filter((f) => f !== 'feature-turrets') }), 'upgrades', 'parts', 0)).toBe('wall');
-    expect(landing(fakeMeta({ ...calm, crates: { salvage: 1, prime: 0 } }), 'rewards', 'goals', 0)).toBe('crates');
-    expect([landing(fakeMeta(calm), 'rewards', 'goals', 0), landing(fakeMeta(calm), 'upgrades', undefined, 0)]).toEqual(['goals', 'paths']);
+  it('gives a shortfall or the next goal at the cap', () => {
+    expect(suggestion(known({ slots: prices }, { coins: 8 }))).toMatchObject({ kind: 'wait', text: '2 more coins' });
+    expect(suggestion(known())).toMatchObject({ kind: 'wait', title: 'Win stage 1' });
+  });
+  it('shows every unlocked set bonus', () => {
+    expect(setBonuses(known({ sets: [{ set: 'rook', pieces: 3 }, { set: 'juno', pieces: 3 }] }).info)).toHaveLength(2);
+    expect(setBonuses(known({ sets: [{ set: 'rook', pieces: 6 }] }).info)[0]).toMatch(/blast.*boss/);
   });
 });
 
-describe('paths', () => {
-  it('asks for a path once, when the starter is done growing', () => {
-    expect([mustChoose(fakeMeta({ rusty: RUSTY_MAX - 1 })), mustChoose(fakeMeta({ rusty: RUSTY_MAX })), mustChoose(fakeMeta(chosen))]).toEqual([false, true, false]);
+describe('bag and sheet', () => {
+  it('sorts spare copies by tier then place without changing info', () => {
+    const bag = [entry('rook-glove:2'), entry('nix-core:7', 1, true), entry('juno-pack:2', 3, true), entry('rook-armour:5')];
+    const rows = bagRows(known({ bag }).info);
+    expect(rows.map(b => [b.item, b.spare])).toEqual([['rook-armour:5', 1], ['juno-pack:2', 2], ['rook-glove:2', 1]]);
+    expect(bag[0]!.item).toBe('rook-glove:2');
   });
-  it('shows every purchase of a road, with one next step', () => {
-    const road = roadLevels('missile', 8);
-    expect(road).toHaveLength(PATH_MAX - RUSTY_MAX);
-    expect(road.filter((r) => r.state === 'next').map((r) => r.level)).toEqual([9]);
-    expect(road.every((r) => r.steps.length > 0)).toBe(true);
-    expect(road.flatMap((r) => r.steps)).toHaveLength(PATHS[0]!.road.length);
-    expect(roadLevels('missile', 0)[0]!.state).toBe('next');
-  });
-  it('knows which weapon each step hands out', () => {
-    for (const p of PATHS) for (const branch of [0, 1] as const) {
-      expect(p.road.flatMap((s) => stepWeapon(p.id, s, branch) ?? [])).toEqual([p.weapons[0], p.weapons[1], p.weapons[2][branch]]);
-      expect([robotAt(p.id, PATH_AT.evolve, branch), robotAt(p.id, PATH_MAX, branch)]).toEqual([p.robots[0], p.robots[branch]]);
+  it('keeps all perk lines including multiple unlocks at one tier', () => {
+    for (const item of ITEMS) {
+      const v = pieceView(itemKey(item.set, item.slot, 3));
+      expect(v.perks).toEqual(item.perks.map(p => ({ letter: TIER_NAMES[p.tier - 1], open: p.tier <= 3, text: p.text })));
     }
+    expect(pieceView('rook-armour:3')).toMatchObject({ name: 'Castle Plate', bonus: '+45 city health' });
+    expect(levelView(known({ slots: { ...slots, armour: { ...max, level: 5 } } }).info, 'armour').next?.level).toBe(15);
   });
-});
-
-describe('gear', () => {
-  const gear = { 'thumper:1': 2, 'long-barrel:1': 1, 'long-barrel:3': 1, 'boiler:2': 1 } as const;
-  it('sorts the pieces of a slot and counts what can merge', () => {
-    const save = fakeSave({ gear });
-    expect(piecesOf(save, 'barrel').map((p) => p.key)).toEqual(['long-barrel:3', 'long-barrel:1', 'thumper:1']);
-    expect([alike(save, 'thumper:1'), alike(save, 'boiler:2')]).toEqual([3, 1]);
-    expect(mergedKey('thumper:1')).toBe('thumper:2');
+  it('previews only matching spares, and changes the set of the result', () => {
+    const bag = [entry('nix-gun:1', 1, true), entry('rook-gun:1', 2, false, true), entry('juno-gun:1', 1, false, true), entry('rook-pack:1'), entry('rook-gun:2')];
+    const { info } = known({ bag });
+    expect(mergeView(info, 'juno-gun:1')).toMatchObject({
+      inputs: ['rook-gun:1', 'rook-gun:1', 'juno-gun:1'], choices: ['rook-gun:1', 'juno-gun:1'], output: 'juno-gun:2',
+    });
+    expect(mergeView(info, 'rook-gun:1')?.output).toBe('rook-gun:2');
+    expect(mergeView(info, 'rook-gun:7')).toBeNull();
   });
-  it('says from which tier a perk works, and has words for every piece', () => {
-    expect(pieceView('thumper:1').perk.from).toBe('Rare');
-    expect(pieceView('thumper:3').perk).toEqual({ text: GEAR.find((g) => g.id === 'thumper')!.perks[0].text, from: null });
-    expect(pieceView('thumper:5').perk.text).toBe(GEAR.find((g) => g.id === 'thumper')!.perks[1].text);
-    for (const g of GEAR) for (const t of [1, 2, 3, 4, 5]) expect(pieceView(`${g.id}:${t}` as GearKey).stat).toBeTruthy();
+  it('counts a worn copy only if spares run out', () => {
+    const worn = entry('nix-gun:1', 1, true, true);
+    const preview = (n: number) => mergeView(known({ bag: [worn, entry('rook-gun:1', n, false, true)] }).info, worn.item);
+    expect(preview(2)?.inputs).toContain(worn.item);
+    expect(preview(3)?.inputs).not.toContain(worn.item);
+    expect(preview(3)?.output).toBe('nix-gun:2');
   });
-  it('tells where the pieces of a crate went', () => {
-    const before = fakeSave().parts, after = fakeSave({ gear, parts: { ...before, barrel: { level: 1, gear: 'thumper:1' } } });
-    expect(whereTo(['thumper:1', 'thumper:1', 'boiler:2'], before, after)).toEqual(['Worn now', 'Can merge', 'In the bag']);
+  it('counts only net additions to the bag, best last', () => {
+    expect(bagGains([entry('rook-gun:3'), entry('juno-core:1', 3)], [entry('rook-gun:3', 3), entry('juno-core:2')]))
+      .toEqual([{ item: 'juno-core:2', count: 1 }, { item: 'rook-gun:3', count: 2 }]);
   });
-  it('opens the best crates last', () => { expect(crateQueue(fakeSave({ crates: { prime: 1, salvage: 2 } }))).toEqual(['salvage', 'salvage', Object.keys(CRATES).at(-1)]); });
-});
-
-describe('part milestones', () => {
-  it.each(PARTS)('tracks progress toward each $name ability and shows completed marks', p => {
-    expect(partProgress(p, 4)).toMatchObject({ progress: 0.8, ready: true, next: p.marks[0], owned: [] });
-    expect(partProgress(p, 10)).toMatchObject({ progress: 0.5, ready: false, next: p.marks[1], owned: [p.marks[0]] });
-    expect(partProgress(p, 24)).toMatchObject({ progress: 0.9, ready: true, next: p.marks[2] });
-    expect(partProgress(p, 55)).toEqual({ progress: 1, ready: false, next: undefined, owned: p.marks });
+  it('offers to wear a better find only while it is still in the bag', () => {
+    const state = known({ bag: [entry('rook-gun:3'), entry('juno-core:2', 1, true)] }, { armed: true });
+    expect(betterFind({ ...state, save }, ['rook-gun:3'])).toBeUndefined();
+    expect(betterFind(state, ['juno-core:2'])).toBeUndefined();
+    expect(betterFind(state, ['rook-gun:3', 'juno-core:2'])).toBe('rook-gun:3');
   });
-
-  it('suggests the ability and names it before buying', () => {
-    const meta = fakeMeta({ coins: 100, parts: { ...fakeSave().parts, loader: { level: 4, gear: null } } });
-    expect(bestBuy(meta)).toMatchObject({ action: { kind: 'level-part', slot: 'loader' }, gain: 'Every wave opens with 6 missiles' });
-  });
-});
-
-describe('the best buy', () => {
-  it('is nothing for the poor, and always something that can be paid', () => {
-    expect(bestBuy(fakeMeta())).toBeNull();
-    const meta = fakeMeta({ coins: 13 }), buy = bestBuy(meta)!;
-    expect(buy.cost).toBeLessThanOrEqual(13);
-    expect(buy.power).toBeGreaterThan(0);
-    expect(meta.act(buy.action)).toBe(true);
+  it('finds the latest open hunt, or none', () => {
+    const { info } = known({ stages: stages(7) });
+    expect(huntStage(info, 'rook')).toBe(7);
+    expect(huntStage(info, 'juno')).toBe(2);
+    expect(huntStage(known().info, 'bram')).toBe(0);
   });
 });
 
 describe('stages', () => {
-  it('points at the first stage not won', () => { expect(frontier(fakeMeta({ stagesWon: [1, 2] }))).toBe(3); });
+  it('points at the first stage not won', () => { expect(frontier(known({ stages: stages(3) }))).toBe(3); });
   it('has a name for any stage, and a boss only where there is one', () => {
     expect(stageName(1)).toBe(STAGES[0]!.name);
     expect(stageName(99)).toBe('Stage 99');
@@ -128,16 +138,6 @@ describe('stages', () => {
   it('titles a loss by the wave it reached', () => {
     expect(runTitle({ won: false, wavesCleared: 4, config: { endless: false } })).toBe('Wave 5');
     expect(runTitle({ won: true, wavesCleared: 15, config: { endless: false } })).toBe('City saved');
-  });
-});
-
-describe('traits', () => {
-  it('keeps every trait closed at level 1, and ends after the last one', () => {
-    const save = fakeSave();
-    for (const w of WEAPONS) {
-      expect(traitRows(save, w.id).every((r) => !r.open && r.chosen === null), w.id).toBe(true);
-      expect(nextTrait(w.id, 99)).toBeNull();
-    }
   });
 });
 

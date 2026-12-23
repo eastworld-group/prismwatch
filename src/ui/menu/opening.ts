@@ -1,8 +1,10 @@
-import type { CrateId, GearKey } from '../../contracts';
+import type { CrateId, ItemKey } from '../../contracts';
 import { CRATES } from '../../data';
 import { button, dialog, h } from '../game/dom';
-import { pieceView, tierOf, whereTo } from './logic';
-import { calm, cratePic, gearArt, replay, type Ctx } from './parts';
+import { pieceView, tierOf } from './inventory';
+import { itemArt } from './art';
+import { merge } from './moment';
+import { calm, cratePic, replay, type Ctx } from './parts';
 
 /** From this tier on a piece stops the show for a moment. */
 const RARE = 3;
@@ -39,9 +41,9 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
       button('pm-quiet', () => done(), 'Keep it for later'));
   }
 
-  /** The gear is in the save before anything moves, so closing the game here loses nothing. */
+  /** The loot is in the save before anything moves, so closing the game here loses nothing. */
   function open(count: number): void {
-    const before = ctx.meta.save.parts, last = queue[0]!, pieces: GearKey[] = [];
+    const last = queue[0]!, pieces: ItemKey[] = [];
     for (const id of queue.splice(0, count)) pieces.push(...(ctx.meta.openCrate(id) ?? []));
     tell?.(count);
     if (!pieces.length) { done(); return; }
@@ -49,18 +51,22 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
     ctx.sound('crate');
     // The best comes last.
     pieces.sort((a, b) => tierOf(a) - tierOf(b));
-    const places = whereTo(pieces, before, ctx.meta.save);
+    const { bag } = ctx.meta.info;
+    const places = pieces.map(k => {
+      const piece = bag.find(b => b.item === k);
+      return piece?.worn ? 'Worn now' : piece?.merges ? 'Can merge' : 'In the bag';
+    });
     const tiles = pieces.map((key, i) => {
-      const v = pieceView(key), li = h('li', 'wait', gearArt(key), h('strong', 'pm-tier-name', v.name), h('span', '', v.tierName), h('em', places[i] === 'Worn now' ? 'worn' : '', places[i]!));
+      const v = pieceView(key), li = h('li', 'wait', itemArt(key), h('strong', 'pm-tier-name', v.name), h('span', '', v.tierName), h('em', places[i] === 'Worn now' ? 'worn' : '', places[i]!));
       li.dataset['tier'] = String(v.tier);
       return li;
     });
     const grid = h('ul', `pm-loot ${pieces.length > 6 ? 'many' : ''}`, ...tiles), scroll = h('div', 'pm-scroll', grid), foot = h('div', 'pm-foot-row wait', ...buttons());
     // Not to be pressed before it can be seen.
     foot.inert = true;
-    heading.textContent = count > 1 ? `${count} crates` : CRATES[last].name;
+    heading.textContent = count > 1 ? `${count} chests` : CRATES[last].name;
     el.dataset['state'] = 'open';
-    el.replaceChildren(h('header', '', heading, h('p', 'pm-dim', `${pieces.length} pieces of gear`)), h('span', 'pm-rays'), h('div', `pm-opening-stage small ${pieces.length > 6 ? 'many' : ''}`, cratePic(last, 'open')), scroll, foot);
+    el.replaceChildren(h('header', '', heading, h('p', 'pm-dim', `${pieces.length} items`)), h('span', 'pm-rays'), h('div', `pm-opening-stage small ${pieces.length > 6 ? 'many' : ''}`, cratePic(last, 'open')), scroll, foot);
 
     // By its place in the grid: while it flies in, the piece itself is somewhere else.
     const show = (li: HTMLElement) => { scroll.scrollTop = li.offsetTop + li.offsetHeight - scroll.clientHeight; };
@@ -86,9 +92,9 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
 
   function buttons(): HTMLElement[] {
     const { merges } = ctx.meta.info;
-    if (queue.length) return [button('pw-plate pw-side', () => done(), 'Done'), button('pw-plate pw-main', () => { ctx.sound('tap'); shut(); }, `Next crate, ${queue.length} left`)];
+    if (queue.length) return [button('pw-plate pw-side', () => done(), 'Done'), button('pw-plate pw-main', () => { ctx.sound('tap'); shut(); }, `Next chest, ${queue.length} left`)];
     return [
-      ...(merges ? [button('pw-plate pw-side', () => { view.hide(); ctx.burst('bag'); ctx.act({ kind: 'merge-all' }, 'merge'); closed(); }, `Merge all, ${merges}`)] : []),
+      ...(merges ? [button('pw-plate pw-side', () => { view.hide(); closed(); merge(ctx); }, `Merge all, ${merges}`)] : []),
       button('pw-plate pw-main', done, 'Done'),
     ];
   }
