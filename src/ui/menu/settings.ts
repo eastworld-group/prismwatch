@@ -38,7 +38,9 @@ export function createSettings(ctx: Ctx, onReset: () => void): Screen {
   };
 
   const choice = <T extends string | number>(label: string, now: T, options: readonly (readonly [T, string])[], pick: (v: T) => void) => {
-    const box = h('div', 'pm-setting', h('span', 'pm-setting-words', h('strong', '', label)), h('span', 'pm-switch', ...options.map(([v, name]) => {
+    // Long names need the whole line, with the label above them.
+    const long = options.reduce((n, [, name]) => n + name.length, 0) > 18;
+    const box = h('div', `pm-setting ${long ? 'long' : ''}`, h('span', 'pm-setting-words', h('strong', '', label)), h('span', 'pm-switch', ...options.map(([v, name]) => {
       const el = keyed(button(`pm-mode ${v === now ? 'on' : ''}`, () => pick(v), name), `set-${label}-${v}`);
       el.setAttribute('aria-pressed', String(v === now));
       el.setAttribute('aria-label', `${label}: ${name}`);
