@@ -1,5 +1,5 @@
 import { FIELD_W } from '../../contracts';
-import { ENEMIES, FOES } from '../../data';
+import { ECONOMY, ENEMIES, FOES } from '../../data';
 import type { Battle } from '../core/battle';
 import { kinds, spawnEnemy } from '../core/spawning';
 import { shootBolt } from './bolts';
@@ -16,12 +16,14 @@ export function removeFoe(run: Battle, i: number, drop: (i: number) => void) {
   if (e.hp[i]! > 0) return drop(i);
   const x = e.x[i]!, y = e.y[i]!, tick = s.tick;
   if (e.elite[i]) {
+    s.coins += ECONOMY.perElite;
     s.cores++;
     s.picksOwed++;
     run.emit({ tick, kind: 'core', x, y });
   }
   if (s.boss && s.boss.id === e.id[i]) {
     const boss = s.boss.boss;
+    s.coins += ECONOMY.perBoss;
     run.bosses.push(boss);
     run.emit({ tick, kind: 'boss-death', boss, x, y });
     s.boss = null;
@@ -70,7 +72,6 @@ export function support(run: Battle) {
 export function moveFoes(run: Battle) {
   const { rules, state: { enemies: e } } = run;
   for (let i = 0; i < e.count; i++) {
-    if (e.elite[i]) e.y[i]! += (e.y[i]! - e.prevY[i]!) * (rules.eliteSpeed - 1);
     const def = ENEMIES[e.kind[i]!]!;
     switch (def.id) {
       case 'warden': {

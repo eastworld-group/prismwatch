@@ -1,14 +1,15 @@
-import { PROJECTILE_KINDS, type ProjectileKind } from '../../contracts';
-import { COMBAT, ELITE } from '../../data';
+import { FIELD_H, FIELD_W, PROJECTILE_KINDS, type ProjectileKind } from '../../contracts';
+import { COMBAT } from '../../data';
 import { weaponStats } from '../build';
 import type { Battle } from '../core/battle';
 import { damage } from './damage';
-import { directHit } from './fusions';
+import { trace } from './rays';
+import { directHit, fused } from './fusions';
 import { aftermath, blast, gravity } from './ground';
 import { statsOf, type Stats } from './state';
-import { radii, seekers, target } from './targeting';
+import { radiusOf, seekers, target } from './targeting';
 
-function trackedEnemy(run: Battle, i: number, retarget: boolean): number {
+function trackedEnemy(run: Battle, i: number, retarget: boolean, aimed: boolean): number {
   const { enemies: e, projectiles: p } = run.state;
   const id = p.target[i]!;
   let slot = id ? p.targetSlot[i]! : -1;
@@ -17,7 +18,7 @@ function trackedEnemy(run: Battle, i: number, retarget: boolean): number {
     if (slot >= e.count) slot = -1;
   }
   if (slot < 0 || e.hp[slot]! <= 0 || e.y[slot]! < 0) {
-    slot = retarget ? target(run, seekers) : -1;
+    slot = retarget ? target(run, seekers, undefined, 0, aimed) : -1;
     p.target[i] = slot < 0 ? 0 : e.id[slot]!;
   }
   if (slot >= 0) {
@@ -28,7 +29,7 @@ function trackedEnemy(run: Battle, i: number, retarget: boolean): number {
   return slot;
 }
 
-function impact(run: Battle, i: number, enemy: number, kind: ProjectileKind, stats: Stats) {
+function impact(run: Battle, i: number, enemy: number, kind: ProjectileKind, stats: Stats, alignedHits = 0) {
   const { projectiles: p } = run.state;
   const x = p.aimX[i]!, y = p.aimY[i]!, rank = p.rank[i]!;
   const amount = p.damage[i]!, source = p.source[i]!;
@@ -46,12 +47,33 @@ function impact(run: Battle, i: number, enemy: number, kind: ProjectileKind, sta
     gravity(run, source, x, y, amount, rank);
     return;
   }
-  if (enemy >= 0) directHit(run, source, enemy, amount, stats);
+  if (enemy >= 0) directHit(run, source, enemy, amount, stats, alignedHits);
   aftermath(run, source, x, y, enemy, amount, stats);
   const cluster = run.build.hooks.get('cluster-warheads')?.params;
   if (kind === 'missile' && cluster) {
     blast(run, source, x, y, cluster.radius! * run.build.stats['splash-radius'], amount * cluster.share!, 'green', enemy);
   }
+}
+
+function coast(run: Battle, i: number) {
+  const p = run.state.projectiles;
+  p.prevX[i] = p.x[i]!;
+  p.prevY[i] = p.y[i]!;
+  const x = p.x[i]! + p.vx[i]!, y = p.y[i]! + p.vy[i]!;
+  p.x[i] = x;
+  p.y[i] = y;
+  if (x < 0 || x > FIELD_W || y < 0 || y > FIELD_H) run.removeShot(i);
+}
+
+function slug(run: Battle, i: number, stats: Stats) {
+  const { projectiles: p, enemies: e } = run.state;
+  const limit = 1 + Math.max(stats.pierce ?? 0, Number(fused(run, 'cyan')));
+  const hits = trace(run, p.x[i]!, p.y[i]!, p.vx[i]!, p.vy[i]!, limit, true);
+  if (!hits || run.combat.entry[0]! > 1) return coast(run, i);
+  const first = run.combat.line[0]!;
+  p.aimX[i] = e.x[first]!;
+  p.aimY[i] = e.y[first]!;
+  impact(run, i, first, 'slug', stats, hits);
 }
 
 export function flyProjectiles(run: Battle) {
@@ -65,19 +87,26 @@ export function flyProjectiles(run: Battle) {
     const lob = kind === 'rocket' || kind === 'charge';
     const drone = kind === 'drone';
     const wait = drone || (source < 0 && kind === 'missile');
-    const enemy = trackedEnemy(run, i, !lob && (wait || rank >= 2));
-    if (enemy < 0 && !lob) {
-      if (!wait) run.removeShot(i);
-      continue;
-    }
     if (!stats || previous !== source || previousRank !== rank) {
       stats = source < 0 ? weaponStats(run.build, 'seeker-missiles', 1) : statsOf(run, source, rank);
       previous = source;
       previousRank = rank;
     }
+    if (kind === 'slug') {
+      slug(run, i, stats);
+      continue;
+    }
+    const aimed = source === 0 && kind === 'missile';
+    const searching = aimed && (!p.target[i] || rank >= 2);
+    const enemy = trackedEnemy(run, i, !lob && (searching || wait || rank >= 2), aimed);
+    if (enemy < 0 && !lob) {
+      if (searching) coast(run, i);
+      else if (!wait) run.removeShot(i);
+      continue;
+    }
     const dx = p.aimX[i]! - p.x[i]!, dy = p.aimY[i]! - p.y[i]!;
     const distance = Math.sqrt(dx * dx + dy * dy);
-    const radius = enemy < 0 ? 0 : radii[e.kind[enemy]!]! * (e.elite[enemy] ? ELITE.radius : 1);
+    const radius = enemy < 0 ? 0 : radiusOf(e, enemy);
     const speed = drone ? COMBAT.droneSpeed : stats.speed!;
     if (distance <= radius + speed) {
       impact(run, i, enemy, kind, stats);

@@ -17,7 +17,7 @@ it('subtracts armour per hit, respects the minimum share, and strips armour only
   expect(e.hp[0]).toBeCloseTo(99.8 - 10 + 2 * ELITE.armour);
   e.lit[0] = 1;
   damage(run, 0, 0, 10, false);
-  expect(e.hp[0]).toBeCloseTo(92.8 - 16);
+  expect(e.hp[0]).toBeCloseTo(92.8 - 10 * (1 + TUNING.lock.bonus));
   expect(run.events.at(-1)).toMatchObject({ armoured: false, focused: true });
 });
 
@@ -27,10 +27,10 @@ it('combines colour, global damage, manual lock, stacked shatter and last stand 
   addEnemy(run, 300, 300, 1000, 'hulk');
   run.build.stats.damage = 1.15;
   run.build.stats['damage-red'] = 1.3;
-  run.build.stats['focus-bonus'] = 1.3;
+  run.build.stats['lock-bonus'] = 1.3;
   hook(run, 'shatter', 2);
   hook(run, 'last-stand');
-  run.state.hp = 30;
+  run.state.hp = 0.3 * run.state.maxHp;
   damage(run, 0, 0, 10, false);
   expect(run.damage['lance-laser']).toBeCloseTo(10 * 1.15 * 1.3 - 2);
   run.state.hp--;
@@ -38,7 +38,7 @@ it('combines colour, global damage, manual lock, stacked shatter and last stand 
   e.slow[0] = 0.5;
   const before = e.hp[0]!;
   damage(run, 0, 0, 10, false);
-  expect(before - e.hp[0]!).toBeCloseTo(10 * 1.15 * 1.3 * (1 + 0.6 * 1.3) * 1.7 * 2 - 2);
+  expect(before - e.hp[0]!).toBeCloseTo(10 * 1.15 * 1.3 * (1 + TUNING.lock.bonus * 1.3) * 1.7 * 2 - 2);
 });
 
 it('executes strictly below threshold and awards energy once for a kill, never for elite contact', () => {
@@ -86,13 +86,13 @@ it('repulses all survivors on first contact, then observes the cooldown', () => 
 it('repairs for each copy at wave end without overhealing or resurrecting', () => {
   const run = arena();
   hook(run, 'repair', 2);
-  run.state.hp = 85;
+  run.state.hp = run.state.maxHp - 15;
   run.state.waveTick = TUNING.waveTicks - 1;
   step(run);
-  expect(run.state.hp).toBe(93);
+  expect(run.state.hp).toBe(run.state.maxHp - 7);
   run.state.waveTick = TUNING.waveTicks - 1;
   step(run);
-  expect(run.state.hp).toBe(100);
+  expect(run.state.hp).toBe(run.state.maxHp);
   run.state.waveTick = TUNING.waveTicks - 1;
   run.state.hp = 1;
   addEnemy(run, 270, TUNING.baseLine);

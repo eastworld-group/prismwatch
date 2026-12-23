@@ -17,12 +17,13 @@ export function raiseBarrier(run: Battle, hp: number, max: number) {
 
 function burst(run: Battle, broken: boolean) {
   const { state: s, combat: { progress } } = run;
-  const bulwark = s.skill.id === 'bulwark' && (s.skill.active > 0 || !broken);
+  const bulwark = s.skill?.id === 'bulwark' && (s.skill.active > 0 || !broken);
   const slot = broken ? s.weapons.findIndex(w => w.weapon === pylon.id) : -1;
-  const stats = slot >= 0 ? statsOf(run, slot) : run.skill.params;
-  const amount = (slot >= 0 ? stats.burst! : 0) + (bulwark ? run.skill.params.burst! : 0);
+  if (slot < 0 && !bulwark) return;
+  const stats = slot >= 0 ? statsOf(run, slot) : run.skill!.params;
+  const amount = (slot >= 0 ? stats.burst! : 0) + (bulwark ? run.skill!.params.burst! : 0);
   progress.temporaryHp = 0;
-  if (bulwark) s.skill.active = 0;
+  if (bulwark) s.skill!.active = 0;
   if (!amount) return;
   // Contact can occur after movement or removal, outside the usual grid window.
   run.grid.rebuild();
@@ -77,18 +78,19 @@ export function onWaveStart(run: Battle) {
   progress.wave = s.wave;
   const opening = run.build.hooks.get('opening-salvo');
   if (opening) salvo(run, opening.params.missiles! * opening.copies, opening.params.damage!);
-  const wave = run.skill.params.wave;
+  const wave = run.skill?.params.wave;
   if (wave) raiseBarrier(run, wave, wave);
 }
 
 function cooldown(run: Battle) {
-  return Math.ceil(run.skill.cooldown / run.build.stats['skill-rate']);
+  return Math.ceil(run.skill!.cooldown / run.build.stats['skill-rate']);
 }
 
 export function useSkill(run: Battle) {
-  const { state: s, skill: { params: p }, combat: { progress } } = run;
+  const { state: s, combat: { progress } } = run;
   const { skill, enemies: e } = s;
-  if (s.phase !== 'combat' || skill.cooldown > 0) return;
+  if (s.phase !== 'combat' || !skill || !run.skill || skill.cooldown > 0) return;
+  const p = run.skill.params;
   skill.cooldown = skill.cooldownMax = cooldown(run);
   skill.active = p.ticks ?? 0;
   run.emit({ tick: s.tick, kind: 'skill', skill: skill.id });
@@ -121,8 +123,10 @@ export function useSkill(run: Battle) {
 
 // Called after damage on each combat tick. A duration includes the activation tick.
 export function tickSkill(run: Battle) {
-  const { state: s, combat: { progress }, skill: { params: p } } = run;
+  const { state: s, combat: { progress } } = run;
   const skill = s.skill;
+  if (!skill || !run.skill) return;
+  const p = run.skill.params;
   const max = cooldown(run);
   if (skill.cooldownMax !== max) {
     skill.cooldown = Math.ceil(skill.cooldown * max / skill.cooldownMax);

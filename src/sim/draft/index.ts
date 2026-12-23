@@ -1,16 +1,16 @@
-import type { CardDef, CardId, Colour, SimState } from '../../contracts';
+import type { CardDef, CardId, Colour, SimState, Visitor } from '../../contracts';
 import { CARDS, DRAFT, ENEMIES, PAIRS, STAGES, TUNING, WEAPONS } from '../../data';
 import { applyEffect, createBuild, weaponStats } from '../build';
 import type { Draft, Run } from '../run';
 
-const history = new WeakMap<SimState, { first: boolean; core: boolean; shown: CardId[]; banned: Set<CardId> }>();
+const history = new WeakMap<SimState, { first: boolean; core: boolean; bonus: number; shown: CardId[]; banned: Set<CardId> }>();
 const weapons = new Map(WEAPONS.map(w => [w.id, w]));
 const cards = new Map(CARDS.map(c => [c.id, c]));
 
 function record(s: SimState) {
   let entry = history.get(s);
   if (!entry) {
-    entry = { first: true, core: false, shown: [], banned: new Set() };
+    entry = { first: true, core: false, bonus: 0, shown: [], banned: new Set() };
     history.set(s, entry);
   }
   return entry;
@@ -19,7 +19,8 @@ function record(s: SimState) {
 const pairs = new Set(PAIRS.map(c => c.id));
 const fusions = CARDS.filter(c => c.effect.kind === 'fusion');
 const growth = (c: CardDef) => c.effect.kind === 'build' || c.effect.kind === 'rank';
-const fits = (c: CardDef) => c.effect.kind === 'fusion' || (!growth(c) && !!c.needs?.weapons?.length);
+const personal = (c: CardDef) => !growth(c) && !!c.needs?.weapons?.length;
+const fits = (c: CardDef) => c.effect.kind === 'fusion' || personal(c);
 
 // Armour can disappear from a stage before the final draft. Surviving
 // enemies from earlier waves are still valid targets.
@@ -37,7 +38,7 @@ function eligible({ state: s, build }: Run) {
   const { banned, core } = record(s);
   const ranks = new Map(s.weapons.map(w => [w.weapon, w.rank]));
   const colours = new Map<Colour, number>();
-  let freeze = build.hooks.has('blackout') || s.skill.id === 'deep-freeze';
+  let freeze = build.hooks.has('blackout') || s.skill?.id === 'deep-freeze';
   let direct = false;
   for (const { weapon, rank } of s.weapons) {
     const colour = weapons.get(weapon)!.colour;
@@ -49,7 +50,8 @@ function eligible({ state: s, build }: Run) {
   for (const id of s.cards) copies.set(id, (copies.get(id) ?? 0) + 1);
   const final = !s.config.endless && s.wave >= TUNING.waves - 1;
 
-  const pool = CARDS.filter(({ id, effect, needs, maxCopies, rarity }) => {
+  const pool = CARDS.filter(({ id, effect, needs, maxCopies, rarity, visitor }) => {
+    if (visitor || (s.config.robot === 'rusty' && (rarity === 'epic' || rarity === 'legendary'))) return false;
     if (core && rarity === 'common') return false;
     if (banned.has(id) || (copies.get(id) ?? 0) >= maxCopies) return false;
     if (s.level < (needs?.minLevel ?? 0) || needs?.cards?.some(c => !copies.has(c))) return false;
@@ -66,7 +68,7 @@ function eligible({ state: s, build }: Run) {
         const stats = weaponStats(build, effect.weapon, ranks.get(effect.weapon)!);
         return !effect.add?.pierce || (stats.pierce ?? 0) < TUNING.maxEnemies;
       }
-      case 'stat': return effect.stat !== 'energy' || !final;
+      case 'stat': return (effect.stat !== 'energy' || !final) && (effect.stat !== 'skill-rate' || !!s.skill);
       case 'behaviour': {
         const h = effect.hook;
         if (h === 'armour-break' && !hasArmour(s)) return false;
@@ -117,7 +119,7 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
 
   // Keep a progression slot even when several recipes unlock together. Rotate
   // overflow in least-recently-shown order so an ignored recipe cannot starve another.
-  const reserve = Number(!offers.some(growth) && available.some(growth));
+  const needGrowth = !offers.some(growth) && available.some(growth);
   const recipes = pool.filter(c => !c.weight && !keep.includes(c.id))
     .sort((a, b) => entry.shown.indexOf(a.id) - entry.shown.indexOf(b.id));
   function offerRecipe(card: CardDef) {
@@ -126,7 +128,9 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
     entry.shown.push(card.id);
   }
   const pair = recipes.find(c => pairs.has(c.id));
-  if (pair && !offers.some(c => pairs.has(c.id)) && offers.length < limit - reserve) offerRecipe(pair);
+  if (pair && !offers.some(c => pairs.has(c.id)) && offers.length < limit - Number(needGrowth)) offerRecipe(pair);
+  const needPersonal = !needGrowth && !offers.some(growth) && !offers.some(personal) && available.some(personal);
+  const reserve = Number(needGrowth || needPersonal);
   for (const c of recipes) {
     if (offers.length >= limit - reserve) break;
     if (c.effect.kind === 'fusion') offerRecipe(c);
@@ -137,6 +141,7 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
     for (let n = offers.filter(build).length; n < DRAFT.openingBuilds && offers.length < limit - reservedFit; n++) draw(build);
   }
   if (!offers.some(growth)) draw(growth);
+  if (needPersonal) draw(personal);
   if (!offers.some(fits)) draw(fits);
   while (offers.length < limit && available.length) draw(() => true);
   return offers.map(c => c.id);
@@ -148,7 +153,7 @@ function pick(run: Run, id: CardId) {
   s.cards.push(id);
   switch (effect.kind) {
     case 'build':
-      s.weapons.push({ weapon: effect.weapon, rank: 1, cooldown: 0, ramp: 0, targets: [] });
+      s.weapons.push({ weapon: effect.weapon, rank: 1, cooldown: 0, ramp: 0, targets: [], end: null });
       break;
     case 'rank':
       s.weapons.find(w => w.weapon === effect.weapon)!.rank++;
@@ -157,14 +162,17 @@ function pick(run: Run, id: CardId) {
       s.fusions.push(effect.colour);
       run.emit({ tick: s.tick, kind: 'fusion', colour: effect.colour });
       break;
-    case 'stat':
-      applyEffect(build, effect);
-      if (effect.stat === 'focus-capacity') {
-        const extra = TUNING.focus.capacity * effect.amount;
-        s.focus.capacity += extra;
-        s.focus.light += extra;
-      }
+    case 'deal': {
+      const change = Math.round(s.maxHp * (effect.max ?? 0));
+      const heal = Math.round(s.maxHp * (effect.heal ?? 0));
+      s.maxHp = Math.max(1, s.maxHp + change);
+      s.hp = Math.min(s.maxHp, Math.max(1, s.hp + change + heal));
+      s.coins += effect.coins ?? 0;
+      s.picksOwed += effect.picks ?? 0;
+      s.cores += effect.rare ?? 0;
+      record(s).bonus += Math.max(0, (effect.picks ?? 0) - (effect.rare ?? 0));
       break;
+    }
     case 'behaviour': {
       applyEffect(build, effect);
       if (effect.hook === 'repair') {
@@ -181,20 +189,26 @@ function skip(s: SimState) {
   s.hp = Math.min(s.maxHp, s.hp + TUNING.skipRepair);
 }
 
-function open(run: Run) {
+function show(run: Run, level: number, offers: CardId[], visitor: Visitor | null) {
   const s = run.state;
+  s.phase = 'draft';
+  s.draft = { level, offers, visitor };
+  run.emit({ kind: 'draft-open', tick: s.tick, level, visitor });
+}
+
+function open(run: Run, visitor?: Visitor) {
+  const s = run.state;
+  if (visitor) return show(run, s.level, CARDS.filter(c => c.visitor === visitor).map(c => c.id), visitor);
   while (s.picksOwed > 0) {
-    // Core picks do not advance the Energy level.
-    const level = s.level - s.picksOwed + Math.max(1, s.cores);
-    record(s).core = s.cores > 0;
-    if (s.cores > 0) s.cores--;
+    // Cores and visitor picks come first and do not advance the Energy level.
+    const entry = record(s);
+    const free = s.cores + entry.bonus;
+    const level = s.level - s.picksOwed + Math.max(1, free);
+    entry.core = s.cores > 0;
+    if (entry.core) s.cores--;
+    else if (entry.bonus) entry.bonus--;
     const offers = deal(run);
-    if (offers.length) {
-      s.phase = 'draft';
-      s.draft = { level, offers };
-      run.emit({ kind: 'draft-open', tick: s.tick, level });
-      return;
-    }
+    if (offers.length) return show(run, level, offers, null);
     skip(s);
     record(s).first = false;
     s.picksOwed--;
@@ -229,7 +243,8 @@ export const draft: Draft = {
     const s = run.state;
     const current = s.draft;
     if (s.phase !== 'draft' || !current) return;
-    const { offers } = current;
+    const { offers, visitor } = current;
+    if (visitor && (command.kind === 'ban' || command.kind === 'reroll')) return;
     switch (command.kind) {
       case 'reroll':
         if (s.rerollsLeft <= 0) return;
@@ -257,8 +272,10 @@ export const draft: Draft = {
         break;
       default: return;
     }
-    record(s).first = false;
-    s.picksOwed--;
+    if (!visitor) {
+      record(s).first = false;
+      s.picksOwed--;
+    }
     open(run);
   },
 
@@ -267,6 +284,7 @@ export const draft: Draft = {
     if (!entry) return h;
     if (!entry.first) h = Math.imul(h ^ -1, 16777619);
     if (entry.core) h = Math.imul(h ^ -2, 16777619);
+    h = Math.imul(h ^ entry.bonus, 16777619);
     for (const id of entry.shown) h = Math.imul(h ^ ~CARDS.indexOf(cards.get(id)!), 16777619);
     for (const id of entry.banned) {
       h = Math.imul(h ^ (CARDS.indexOf(cards.get(id)!) + 1), 16777619);

@@ -9,13 +9,13 @@ const now = () => performance.now();
 
 it('averages less than 0.5 ms a step with 400 enemies and 600 projectiles', () => {
   const run = arena('seeker-missiles', 4);
-  const { enemies, projectiles, weapons, focus, fusions } = run.state;
+  const { enemies, projectiles, weapons, aim, fusions } = run.state;
   weapons.push(
-    { weapon: 'siege-rocket', rank: 4, cooldown: 0, targets: [], ramp: 0 },
-    { weapon: 'lance-laser', rank: 4, cooldown: 0, targets: [], ramp: 0 },
-    { weapon: 'cryo-beam', rank: 4, cooldown: 0, targets: [], ramp: 0 },
+    { weapon: 'siege-rocket', rank: 4, cooldown: 0, targets: [], ramp: 0, end: null },
+    { weapon: 'lance-laser', rank: 4, cooldown: 0, targets: [], ramp: 0, end: null },
+    { weapon: 'cryo-beam', rank: 4, cooldown: 0, targets: [], ramp: 0, end: null },
   );
-  focus.auto = true;
+  aim.auto = true;
   fusions.push('yellow', 'cyan', 'magenta');
   for (let i = 0; i < 400; i++) addEnemy(run, 40 + (i % 20) * 24, Math.floor(i / 20) * 38, 1e8);
 

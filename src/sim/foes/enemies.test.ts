@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { PROJECTILE_KINDS } from '../../contracts';
+import { FIELD_W, PROJECTILE_KINDS } from '../../contracts';
 import { FOES, TUNING } from '../../data';
 import { damage } from '../combat/damage';
 import { resolveDeaths } from '../combat/deaths';
@@ -12,6 +12,7 @@ import { moveFoes } from './enemies';
 it('regrows only the Warden shield after three continuous seconds without a hit', () => {
   const run = arena();
   run.build.stats.damage = 0;
+  run.state.aim.x = 0;
   const e = run.state.enemies;
   spawnEnemy(run, kinds.get('warden')!, 100, 240, 5, false, 90);
   expect([e.hp[0], e.shield[0]]).toEqual([50, 50]);
@@ -51,7 +52,7 @@ it('mends the most damaged neighbour in range and leaves a more distant casualty
   run.build.stats.damage = 0;
   const e = run.state.enemies;
   addEnemy(run, 100, 100, 100, 'mender');
-  for (const x of [120, 240, 260]) addEnemy(run, x, 100);
+  for (const x of [120, 220, 260]) addEnemy(run, x, 100);
   e.hp.set([100, 80, 40, 10]);
   for (let i = 0; i < FOES.healTicks; i++) step(run);
   expect(e.hp[2]).toBeGreaterThan(40);
@@ -109,4 +110,29 @@ it('keeps bombers below a boss, so its marks stay clear', () => {
   run.state.boss = null;
   fall(60);
   expect(e.y[0]).toBe(FOES.bomberYUnderBoss);
+});
+
+it.each(['warhead', 'dart'] as const)('%s accelerates on a fixed slant and reaches the chosen x even after a slow', enemy => {
+  const run = arena('shield-pylon');
+  const { enemies: e, weapons } = run.state;
+  weapons[0]!.cooldown = 1e6;
+  const start = 400;
+  spawnEnemy(run, kinds.get(enemy)!, 100, start);
+  const landing = e.landingX[0]!;
+  expect(e.vx[0]).not.toBe(0);
+  expect(Math.abs(landing - start)).toBeLessThanOrEqual(FOES.slant);
+  expect(landing).toBeGreaterThanOrEqual(FOES.margin);
+  expect(landing).toBeLessThanOrEqual(FIELD_W - FOES.margin);
+  step(run);
+  const dx = e.vx[0]!, dy = e.y[0]! - e.prevY[0]!;
+  expect(dx).not.toBe(0);
+  e.slow[0] = 0.5;
+  step(run);
+  expect(e.vx[0]).toBeCloseTo(dx / 2);
+  expect(e.y[0]! - e.prevY[0]!).toBeCloseTo(dy / 2);
+  e.slow[0] = 1;
+  for (let t = 0; t < TUNING.waveTicks && e.y[0]! < TUNING.baseLine / 2; t++) step(run);
+  expect(e.y[0]! - e.prevY[0]!).toBeGreaterThan(dy);
+  for (let t = 0; t < TUNING.waveTicks && e.count; t++) step(run);
+  expect(run.events.find(event => event.kind === 'base-hit')).toMatchObject({ enemy, x: landing });
 });

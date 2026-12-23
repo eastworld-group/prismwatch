@@ -1,10 +1,11 @@
-import { FIELD_H, FIELD_W, TICKS_PER_SECOND, type WeaponDef, type WeaponState } from '../../contracts';
+import { TICKS_PER_SECOND, type WeaponDef, type WeaponState } from '../../contracts';
 import { COMBAT, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { isJammed } from '../foes/boss';
-import { directHit, trace } from './fusions';
+import { directHit, fused } from './fusions';
+import { edge, trace } from './rays';
 import { aftermath } from './ground';
-import { launchFromRack, shotDamage } from './launch';
+import { launch, launchFromRack, shotDamage } from './launch';
 import { raiseBarrier } from './skills';
 import { statsOf, type Stats } from './state';
 import { BEAM_PERIOD, chill, setAlight } from './statuses';
@@ -13,37 +14,45 @@ import { definitions, seekers, target } from './targeting';
 const { gun } = TUNING;
 export { absorb, onBaseHit, onWaveStart, tickSkill, useSkill } from './skills';
 
-function strike(run: Battle, slot: number, i: number, amount: number, stats: Stats, bursts = true) {
+function strike(run: Battle, slot: number, i: number, amount: number, stats: Stats, bursts = true, alignedHits = 0) {
   const e = run.state.enemies;
   const x = e.x[i]!, y = e.y[i]!;
-  directHit(run, slot, i, amount, stats);
+  directHit(run, slot, i, amount, stats, alignedHits);
   if (bursts) aftermath(run, slot, x, y, i, amount, stats);
 }
 
-function instant(run: Battle, slot: number, i: number, stats: Stats, def: WeaponDef) {
+function instant(run: Battle, slot: number, i: number, stats: Stats, def: WeaponDef, dx: number, dy: number) {
   const { tick, enemies: e } = run.state;
   const amount = shotDamage(run, slot, stats, stats.damage!);
-  const x = e.x[i]!, y = e.y[i]!;
-  run.emit({ tick, kind: 'fire', slot, weapon: def.id, target: e.id[i]! });
+  run.emit({ tick, kind: 'fire', slot, weapon: def.id, target: e.id[i] ?? 0 });
   if (def.id === 'arc-coil') {
-    run.emit({ tick, kind: 'arc', from: gun, to: { x, y }, colour: def.colour, rail: false });
+    run.emit({ tick, kind: 'arc', from: gun, to: { x: e.x[i]!, y: e.y[i]! }, colour: def.colour, rail: false });
     strike(run, slot, i, amount, stats);
     return;
   }
-  const dx = x - gun.x;
-  const dy = x === gun.x && y === gun.y ? -1 : y - gun.y;
-  const scale = Math.min(dx ? (dx > 0 ? FIELD_W - gun.x : -gun.x) / dx : Infinity,
-    dy ? (dy > 0 ? FIELD_H - gun.y : -gun.y) / dy : Infinity);
+  if (!dx && !dy) dy = -1;
+  const scale = edge(dx, dy);
   const to = { x: gun.x + scale * dx, y: gun.y + scale * dy };
   run.emit({ tick, kind: 'arc', from: gun, to, colour: def.colour, rail: true });
   const count = trace(run, gun.x, gun.y, dx, dy, e.count, true);
   // Each strike may itself trace a cyan pierce.
-  const { rail, line } = run.combat;
-  for (let j = 0; j < count; j++) rail[j] = line[j]!;
+  const { victims, line } = run.combat;
+  for (let j = 0; j < count; j++) victims[j] = line[j]!;
   for (let j = 0; j < count; j++) {
-    const victim = rail[j]!;
+    const victim = victims[j]!;
     if (e.hp[victim]! > 0) strike(run, slot, victim, amount, stats, j < COMBAT.burstsPerShot);
   }
+}
+
+function volleyTarget(run: Battle, def: WeaponDef, radius: number, main: boolean, first: number, shot: number) {
+  const { enemies: e } = run.state;
+  // With no lock, the entire main volley converges on the enemy nearest the aim line.
+  if (main && shot && (first < 0 || !e.lit[first])) return first;
+  const spread = def === seekers || def.id === 'rail-driver' || def.id === 'arc-coil';
+  const i = target(run, def, spread ? run.selected : undefined, radius, main);
+  if (!spread || !shot || (i >= 0 && (!main || e.lit[i]))) return i;
+  run.selected.fill(0, 0, e.count);
+  return main ? first : target(run, def);
 }
 
 function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: Stats, rate: number) {
@@ -57,32 +66,58 @@ function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats
   const extra = run.build.hooks.get('extra-missiles');
   const count = stats.count! + (def === seekers && extra ? extra.params.count! * extra.copies : 0);
   const radius = (stats.splash ?? 0) * run.build.stats['splash-radius'];
-  const e = run.state.enemies;
-  const spread = def === seekers || def.id === 'rail-driver' || def.id === 'arc-coil';
+  const { enemies: e, aim } = run.state;
+  const main = slot === 0 && (def === seekers || def.id === 'rail-driver' || def.id === 'popgun');
   run.selected.fill(0, 0, e.count);
+  let first = -1;
   for (let j = 0; j < count; j++) {
-    let i = target(run, def, spread ? run.selected : undefined, radius);
-    if (i < 0 && spread && j) {
-      run.selected.fill(0, 0, e.count);
-      i = target(run, def);
+    let i = -1;
+    if (!main || def === seekers) {
+      i = volleyTarget(run, def, radius, main, first, j);
+      if (!j) first = i;
+      if (i < 0 && !main) break;
+      if (i >= 0) {
+        run.selected[i] = 1;
+        w.targets.push(e.id[i]!);
+      }
     }
-    if (i < 0) break;
-    run.selected[i] = 1;
-    w.targets.push(e.id[i]!);
-    if (def.id === 'rail-driver' || def.id === 'arc-coil') instant(run, slot, i, stats, def);
-    else launchFromRack(run, slot, i, stats.damage!, j);
+    const dx = (main ? aim.x : e.x[i]!) - gun.x;
+    const dy = (main ? aim.y : e.y[i]!) - gun.y;
+    const offset = j - (count - 1) / 2;
+    if (def.id === 'popgun') {
+      const spacing = offset * 9 / Math.max(1, Math.sqrt(dx * dx + dy * dy));
+      launch(run, slot, 'slug', i, stats.damage!, w.rank, gun.x - dy * spacing, gun.y + dx * spacing,
+        false, 1, dx, dx || dy ? dy : -1);
+    } else if (main && def === seekers) {
+      const fan = offset * TUNING.lock.halfWidth;
+      launch(run, slot, 'missile', i, stats.damage!, w.rank, gun.x, gun.y, false, 1, dx - dy * fan, dy + dx * fan);
+    } else if (def.id === 'rail-driver' || def.id === 'arc-coil') {
+      const fan = main ? Math.ceil(j / 2) * (j % 2 ? 1 : -1) * TUNING.lock.halfWidth : 0;
+      instant(run, slot, i, stats, def, dx - dy * fan, dy + dx * fan);
+    } else launchFromRack(run, slot, i, stats.damage!, j);
   }
-  w.cooldown = w.targets.length ? w.cooldown + stats.cooldown! : 0;
+  w.cooldown = main || w.targets.length ? w.cooldown + stats.cooldown! : 0;
 }
 
-function beamTarget(run: Battle, slot: number, i: number, stats: Stats, fire: boolean, amount: number) {
+function beamTarget(run: Battle, slot: number, i: number, stats: Stats, fire: boolean, amount: number, alignedHits = 0) {
   run.selected[i] = 1;
   run.state.weapons[slot]!.targets.push(run.state.enemies.id[i]!);
-  if (fire) strike(run, slot, i, amount, stats, run.state.weapons[slot]!.targets.length <= COMBAT.burstsPerShot);
+  if (fire) strike(run, slot, i, amount, stats, run.state.weapons[slot]!.targets.length <= COMBAT.burstsPerShot, alignedHits);
   else {
     chill(run, slot, i, stats);
     if (stats.burnDps) setAlight(run, slot, i, stats);
   }
+}
+
+function aimedBeam(run: Battle, w: WeaponState, stats: Stats) {
+  const { aim } = run.state;
+  const dx = aim.x - gun.x, dy = aim.y - gun.y;
+  const through = stats.pierce ?? 0;
+  const count = trace(run, gun.x, gun.y, dx, dy, 1 + Math.max(through, Number(fused(run, 'cyan'))), true, 8);
+  const distance = count > through ? run.combat.entry[through]! : edge(dx, dy);
+  w.end!.x = gun.x + dx * distance;
+  w.end!.y = gun.y + dy * distance;
+  return count;
 }
 
 function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: Stats, rate: number) {
@@ -90,6 +125,7 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
   const laser = def.id === 'lance-laser';
   const split = run.build.hooks.get('laser-split');
   const count = (stats.beams ?? 1) + (laser && split ? split.params.beams! * split.copies : 0);
+  const aimed = laser && slot === 0;
   const previous = w.targets[0];
   const hot = laser && tick < run.combat.progress.hotUntil;
   run.selected.fill(0, 0, e.count);
@@ -99,7 +135,12 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
   if (fire) wait[slot]! += BEAM_PERIOD;
   wait[slot]! -= rate;
   for (let j = 0; j < count; j++) {
-    const i = target(run, def, run.selected);
+    const hits = aimed && !j ? aimedBeam(run, w, stats) : 0;
+    if (aimed && !j && !hits) {
+      if (!hot) w.ramp = 0;
+      continue;
+    }
+    const i = hits ? run.combat.line[0]! : target(run, def, run.selected, 0, aimed);
     if (i < 0) break;
     const id = e.id[i]!;
     if (laser && j === 0) {
@@ -112,7 +153,12 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
       run.emit({ tick, kind: 'fire', slot, weapon: w.weapon, target: id });
       amount = shotDamage(run, slot, stats, amount);
     }
-    beamTarget(run, slot, i, stats, fire, amount);
+    beamTarget(run, slot, i, stats, fire, amount, hits);
+    for (let k = 1; k < hits && k <= (stats.pierce ?? 0); k++) {
+      const other = run.combat.line[k]!;
+      run.selected[other] = 1;
+      w.targets.push(e.id[other]!);
+    }
     if (!stats.cone) continue;
     const ax = e.x[i]! - gun.x, ay = e.y[i]! - gun.y;
     const threshold = (ax * ax + ay * ay) * stats.cone * stats.cone;
@@ -129,7 +175,7 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
 
 export function fireWeapons(run: Battle) {
   const { weapons, skill } = run.state;
-  const rate = run.build.stats['fire-rate'] * (skill.id === 'overdrive' && skill.active ? run.skill.params.rate! : 1);
+  const rate = run.build.stats['fire-rate'] * (skill?.id === 'overdrive' && skill.active ? run.skill!.params.rate! : 1);
   for (let slot = 0; slot < weapons.length; slot++) {
     if (isJammed(run, slot)) continue;
     const w = weapons[slot]!;

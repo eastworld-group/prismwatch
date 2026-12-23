@@ -1,6 +1,7 @@
 import type { EnemyId, HookId, RunConfig, WeaponId } from '../../contracts';
-import { CARDS, ENEMIES, TUNING } from '../../data';
+import { CARDS, ENEMIES } from '../../data';
 import { createBuild } from '../build';
+import { draft } from '../draft';
 import type { Draft } from '../run';
 import { createBattle, type Battle } from './battle';
 
@@ -10,32 +11,10 @@ export const config: RunConfig = {
 };
 
 export const stub: Draft = {
-  // Without the robot's passive, so tests see plain numbers.
+  ...draft,
   createBuild(c) {
-    const build = createBuild(c);
-    build.stats['focus-capacity'] = 1 + c.effects.reduce((sum, e) => sum + (e.kind === 'stat' && e.stat === 'focus-capacity' ? e.amount : 0), 0);
-    return build;
+    return createBuild({ ...c, robot: 'rusty' });
   },
-  gainEnergy({ state, build }, points) {
-    state.light += points * TUNING.energyPerPoint * build.stats.energy;
-    if (state.light >= state.lightNeeded) {
-      state.light -= state.lightNeeded;
-      state.picksOwed++;
-      state.level++;
-      state.lightNeeded += TUNING.energyPerLevel;
-    }
-  },
-  open({ state }) {
-    state.phase = 'draft';
-    state.draft = { level: state.level, offers: ['power'] };
-  },
-  command({ state }, c) {
-    if (c.kind === 'skip' && --state.picksOwed === 0) {
-      state.draft = null;
-      state.phase = 'combat';
-    }
-  },
-  hash: (_, h) => h,
 };
 
 export function arena(weapon: WeaponId = 'lance-laser', rank = 1) {

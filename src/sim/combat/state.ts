@@ -24,13 +24,13 @@ export function createCombat() {
     // Pool columns are already hashed with their entities. Only these timers and counters remain.
     progress: {
       counters: new Uint32Array(WEAPONS.length), beamWait: new Float64Array(WEAPONS.length),
-      lockUntil: 0, reserveReady: 0, counterReady: 0, hotUntil: 0, fullTicks: 0,
-      weldedWave: 0, saves: 0, held: 0, drones: 0, wave: 0, salvos: 0, nextSalvo: 0, temporaryHp: 0,
+      rackTicks: 0, valveTicks: 0, counterReady: 0, hotUntil: 0,
+      weldedWave: 0, saves: 0, drones: 0, wave: 0, salvos: 0, nextSalvo: 0, temporaryHp: 0,
     },
     /** This tick's hit events by enemy and colour. A crowd in a blast reports one number each, not hundreds. */
     hits: { tick: -1, seen: new Map<number, Hit>() },
     // Scratch arrays are reused for every shot.
-    chained: new Uint8Array(n), line: new Uint16Array(n), rail: new Uint16Array(n),
+    chained: new Uint8Array(n), line: new Uint16Array(n), entry: new Float64Array(n), victims: new Uint16Array(n),
   };
 }
 

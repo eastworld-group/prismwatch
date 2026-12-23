@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { FIELD_W, type RobotId } from '../../contracts';
 import { COMBAT, TUNING } from '../../data';
 import { createBattle } from '../core/battle';
-import { addEnemy, config, stub } from '../core/fixtures';
+import { addEnemy, config } from '../core/fixtures';
+import { draft } from '../draft';
 import { send, step } from '../core/step';
 import { damage } from './damage';
 import { resolveDeaths } from './deaths';
@@ -11,7 +12,7 @@ import { flyProjectiles } from './projectiles';
 import { absorb, tickSkill, useSkill } from './skills';
 
 function pilot(robot: RobotId, level = 10) {
-  const run = createBattle({ ...config, robot, robotLevel: level }, stub);
+  const run = createBattle({ ...config, robot, robotLevel: level }, draft);
   run.cursor = run.plan.length;
   return run;
 }
@@ -22,18 +23,19 @@ it('Barrage obeys combat, cooldown and skill rate, and sends a second salvo acro
   run.build.stats['skill-rate'] = 1.5;
   run.state.phase = 'draft';
   useSkill(run);
-  expect(skill.cooldown).toBe(0);
+  expect(skill!.cooldown).toBe(0);
   run.state.phase = 'combat';
   for (const seq of [1, 2]) send(run, { kind: 'skill', tick: 0, seq });
   step(run);
-  expect(skill.cooldownMax).toBe(1000);
+  expect(skill!.cooldownMax).toBe(1000);
   expect(run.events.filter(e => e.kind === 'skill')).toHaveLength(1);
-  expect(p.count).toBe(34);
+  const missiles = run.skill!.params.missiles!;
+  expect(p.count).toBe(missiles + 4);
   expect(p.x[0]).toBeLessThan(10);
   expect(p.x[33]).toBeGreaterThan(FIELD_W - 10);
   for (let i = 1; i < COMBAT.salvoDelay; i++) step(run);
-  expect(p.count).toBe(68);
-  expect(skill.cooldown).toBe(1000 - COMBAT.salvoDelay);
+  expect(p.count).toBe(2 * missiles + 4);
+  expect(skill!.cooldown).toBe(1000 - COMBAT.salvoDelay);
 });
 
 it('Overdrive accelerates a live reload, amplifies hits and extends on a kill', () => {
@@ -48,7 +50,7 @@ it('Overdrive accelerates a live reload, amplifies hits and extends on a kill', 
   damage(run, 0, 0, 80, false);
   resolveDeaths(run);
   expect(s.kills).toBe(1);
-  expect(s.skill.active).toBe(424);
+  expect(s.skill!.active).toBe(424);
 });
 
 it('Swarm drones wait through an empty field, reacquire and spend exactly two lives', () => {
@@ -57,8 +59,8 @@ it('Swarm drones wait through an empty field, reacquire and spend exactly two li
   useSkill(run);
   flyProjectiles(run);
   expect(p.count).toBe(45);
-  addEnemy(run, 220, 780, 1);
-  addEnemy(run, 220, 780, 1000);
+  addEnemy(run, 240, 810, 1);
+  addEnemy(run, 240, 810, 1000);
   flyProjectiles(run);
   resolveDeaths(run);
   expect(p.count).toBe(45);
@@ -76,7 +78,7 @@ it('Deep Freeze applies upgraded damage and frozen bonus, then expires', () => {
   expect(e.hp[0]).toBeCloseTo(500 - 40 * 1.15 * 1.4);
   expect(e.frozenUntil[0]).toBe(210);
   for (let i = 0; i < 210; i++) tickSkill(run);
-  expect(run.state.skill.active).toBe(0);
+  expect(run.state.skill!.active).toBe(0);
 });
 
 it('Bulwark spends temporary health first and bursts on expiry without losing the wave barrier', () => {
@@ -101,7 +103,7 @@ it('Eclipse temporarily enables all fusions without granting permanent cards', (
   expect(run.events.filter(e => e.kind === 'hit').map(e => e.colour)).toEqual(
     expect.arrayContaining(['yellow', 'cyan', 'magenta']));
   expect(run.state.fusions).toEqual([]);
-  run.state.skill.active = 1;
+  run.state.skill!.active = 1;
   tickSkill(run);
   run.events.length = 0;
   directHit(run, 0, 0, 10);
