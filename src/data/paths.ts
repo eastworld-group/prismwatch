@@ -9,7 +9,7 @@ const all = (...effects: CardEffect[]): CardEffect => ({ kind: 'all', effects })
 const way = (name: string, text: string, effect: CardEffect): TraitOption => ({ name, text, effect });
 const none = all();
 const forks = (names: readonly [string, string], a: TraitOption, b: TraitOption, gunTitle: string, c: TraitOption, d: TraitOption, e: TraitOption, f: TraitOption): PathDef['forks'] =>
-  [{ level: 11, title: `${names[0]} or ${names[1]}?`, options: [a, b] }, { level: 16, title: gunTitle, options: [c, d] }, { level: 18, title: 'What is it for?', options: [e, f] }];
+  [{ level: 11, title: `${names[0]} or ${names[1]} kit?`, options: [a, b] }, { level: 16, title: gunTitle, options: [c, d] }, { level: 18, title: 'What is it for?', options: [e, f] }];
 
 type Named = readonly [title: string, text: string];
 /** Everything on a path is bought with coins, one thing after the other. Every purchase has a name, and the player sees the whole road from the first day. `level` counts what was bought. */
@@ -19,19 +19,19 @@ function road(evolve: Named, main: Named, second: Named, again: Named, third: Na
     step(6, 'weapon', ...main),
     step(7, 'skill', 'Robot skill', 'One big button for bad moments'),
     step(8, 'weapon', ...second),
-    step(9, 'look', 'Heavier armour', 'A new look and a stronger skill'),
-    step(10, 'side', 'Side slot', 'Carry a weapon from another path'),
+    step(9, 'look', 'Shoulder plates', 'A stronger skill'),
+    step(10, 'side', 'Tool belt', 'Carry a weapon from another path'),
     step(11, 'fork', ...again),
     step(12, 'weapon', ...third),
-    step(12, 'look', 'War frame', 'A new look and a stronger skill'),
-    step(13, 'side', 'Second side slot', 'Five weapons at once'),
-    step(14, 'power', 'Bigger reactor', 'More damage and a tougher city'),
-    step(15, 'look', 'Elite form', 'A new look and the best skill'),
+    step(12, 'look', 'Chest plate', 'A stronger skill'),
+    step(13, 'side', 'Backpack', 'Room for a fifth weapon'),
+    step(14, 'power', 'Bigger furnace', 'More damage and a tougher city'),
+    step(15, 'look', 'Iron boots', 'The best skill'),
     step(16, 'fork', 'Rebuild the main gun', 'Two ways to go. Switch whenever you like'),
     step(17, 'power', 'Skill, twice', 'The skill can store two uses'),
     step(18, 'fork', 'Pick a purpose', 'Two ways to go. Switch whenever you like'),
-    step(19, 'power', 'Head start', 'The third weapon starts every run at rank 2'),
-    step(20, 'look', 'The final machine', 'The last and greatest look, and 25% more damage'),
+    step(19, 'power', 'A sign of rank', 'The third weapon starts every run at rank 2'),
+    step(20, 'look', 'The masterpiece', 'Gold edges, and 25% more damage'),
   ];
 }
 
@@ -42,15 +42,15 @@ export const RUSTY_ROAD: readonly RoadStep[] = [
   step(3, 'look', 'Two matching feet', 'Rusty stops leaning'),
   step(4, 'power', 'A real battery', 'No more lemons'),
   step(5, 'look', 'A coat of paint', 'Rusty stands up straight'),
-  step(6, 'evolve', 'Choose your path', 'Missile, laser or blade'),
+  step(6, 'evolve', 'A real gun', 'Missile, laser or blade'),
 ];
 
 export const PATHS: readonly PathDef[] = [
   {
     id: 'missile', name: 'Missile', text: 'Volleys that hunt, rockets that flatten a crowd', colour: 'green',
     robots: ['rook', 'hive'], weapons: ['seeker-missiles', 'siege-rocket', ['gravity-charge', 'arc-coil']],
-    road: road(['Rook', 'A stubborn siege robot'], ['Seeker Missiles', 'Your new main gun. Volleys curve to their targets'], ['Siege Rocket', 'Slow, with a huge blast'],
-      ['Evolve again', 'Stay Rook for bigger blasts, or become Hive and let drones hunt'], ['Third weapon', 'Gravity Charge for Rook, Arc Coil for Hive']),
+    road: road(['Missile kit', 'A real launcher for the same old Rusty'], ['Seeker Missiles', 'Your new main gun. Volleys curve to their targets'], ['Siege Rocket', 'Slow, with a huge blast'],
+      ['Kit colours', 'Rook for bigger blasts, or Hive for drones that hunt'], ['Third weapon', 'Gravity Charge for Rook, Arc Coil for Hive']),
     forks: forks(['Rook', 'Hive'],
       way('Rook', 'Bigger blasts, and a barrage across the whole sky', none),
       way('Hive', 'More missiles, stronger green hits and hunting drones', none),
@@ -63,8 +63,8 @@ export const PATHS: readonly PathDef[] = [
   {
     id: 'laser', name: 'Laser', text: 'A beam that never stops. Melt them or freeze them', colour: 'red',
     robots: ['juno', 'isla'], weapons: ['lance-laser', 'cryo-beam', ['scorch-jet', 'gravity-charge']],
-    road: road(['Juno', 'A reckless racer rebuilt as a gunner'], ['Lance Laser', 'Your new main gun. A beam that burns hotter the longer it holds one target'], ['Cryo Beam', 'Slows whatever it touches'],
-      ['Evolve again', 'Stay Juno for heat and speed, or become Isla and freeze the sky'], ['Third weapon', 'Scorch Jet for Juno, Gravity Charge for Isla']),
+    road: road(['Laser kit', 'A real laser for the same old Rusty'], ['Lance Laser', 'Your new main gun. A beam that burns hotter the longer it holds one target'], ['Cryo Beam', 'Slows whatever it touches'],
+      ['Kit colours', 'Juno for heat and speed, or Isla to freeze the sky'], ['Third weapon', 'Scorch Jet for Juno, Gravity Charge for Isla']),
     forks: forks(['Juno', 'Isla'],
       way('Juno', 'Faster fire, more red damage, and an overdrive', none),
       way('Isla', 'Longer slows that make enemies weaker, and a deep freeze', none),
@@ -77,8 +77,8 @@ export const PATHS: readonly PathDef[] = [
   {
     id: 'blade', name: 'Blade', text: 'Spinning blades that slice through everything and come back', colour: 'blue',
     robots: ['nix', 'bram'], weapons: ['buzz-blade', 'arc-coil', ['rail-driver', 'shield-pylon']],
-    road: road(['Nix', 'All claws and edges, built from enemy scrap'], ['Buzz Blade', 'Your new main gun. A blade slices through a line, then comes back the same way'], ['Arc Coil', 'Lightning that jumps between enemies'],
-      ['Evolve again', 'Stay Nix for extra card choices, or become Bram and build a fortress'], ['Third weapon', 'Rail Driver for Nix, Shield Pylon for Bram']),
+    road: road(['Blade kit', 'A real saw for the same old Rusty'], ['Buzz Blade', 'Your new main gun. A blade slices through a line, then comes back the same way'], ['Arc Coil', 'Lightning that jumps between enemies'],
+      ['Kit colours', 'Nix for extra card choices, or Bram for a fortress'], ['Third weapon', 'Rail Driver for Nix, Shield Pylon for Bram']),
     forks: forks(['Nix', 'Bram'],
       way('Nix', 'One more card to choose from, and all three fusions at once', none),
       way('Bram', 'Wall guns are 40% stronger, a tougher city, and a barrier', none),

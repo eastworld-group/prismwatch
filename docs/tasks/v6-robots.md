@@ -36,7 +36,7 @@ They are right. Today painted Rusty (level 5) and Rook (level 6) share nothing. 
 | 16 | Rebuilt gun | the gun changes shape (`rebuild`, as today) |
 | 17 | Skill, twice | a second dish or siren beside the first |
 | 18 | Purpose | the badge (as today) and knee plates |
-| 19 | Rank | a crest, horns, crown or antennas on the bucket |
+| 19 | A sign of rank | a crest, horns, crown or antennas on the bucket |
 | 20 | The masterpiece | gold edges on the plates he has, the proudest face, and one grand thing behind him: castle wall, drone hive, flame wings, ice halo, blade fan or forge. The same Rusty stands in front of it, as large as before |
 
 Kits: `rook` stone and castle parts, green light. `hive` honey yellow, hexagons, drones. `juno` racing red, flames, roller skates under his boots. `isla` ice blue, scarf, frost. `nix` violet, hooded trickster, claws over the glove. `bram` blue steel and brass, blacksmith.
