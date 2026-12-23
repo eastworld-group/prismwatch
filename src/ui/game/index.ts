@@ -2,7 +2,7 @@ import './game-ui.css';
 import type { GameUi, Meta, UiActions } from '../../contracts';
 import { h, memo, setInert, setShown, setText, watchSafeArea } from './dom';
 import { createHud } from './hud';
-import { TIPS, tipFor, tipLearned, type TipId } from './logic';
+import { createTips } from './tips';
 import { createPauseMenu } from './panels';
 import { createPicker } from './picker';
 import { wirePresses } from './presses';
@@ -61,9 +61,7 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
     else if (document.activeElement instanceof HTMLElement && root.contains(document.activeElement)) document.activeElement.blur();
   };
 
-  // ---------- Tips ----------
-  const learned = new Set<string>();
-  const known = (id: TipId) => (memory ? memory.save.seen.includes(id) : learned.has(id));
+  const tips = createTips(memory);
   const setTip = setText(tip), showTip = setShown(tip);
   showTip(false);
 
@@ -77,23 +75,23 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
       setHand(memory?.save.settings.leftHanded ?? false);
       hud.update(state, info);
       const ended = state.phase === 'won' || state.phase === 'lost';
-      const freshCards = picker.update(state, performance.now());
+      const now = performance.now();
+      const freshCards = picker.update(state, now);
       const wantMenu = info.paused && !ended;
       if (wantMenu && menu.el.hidden) menu.show(state);
       else if (!wantMenu && !menu.el.hidden) menu.hide();
 
-      // A pick closes the draft at once, so every tip is checked, not only the one on screen.
-      for (const id of Object.keys(TIPS) as TipId[]) if (!known(id) && tipLearned(state, id)) { learned.add(id); memory?.act({ kind: 'seen', id }); }
-      const now = tipFor(state, known);
-      picker.setTip(now === 'tip-pick' ? TIPS[now] : '');
-      showTip(now !== null && now !== 'tip-pick');
-      if (now && now !== 'tip-pick') setTip(TIPS[now]);
+      const message = tips.update(state, now);
+      picker.setTip(picker.open ? message : '');
+      showTip(!picker.open && !wantMenu && !!message);
+      if (!picker.open) setTip(message);
       arrange(ended, freshCards);
     },
     reset() {
       menu.hide();
       picker.reset();
       hud.reset();
+      tips.reset();
       arrange(false, false);
     },
     destroy() {

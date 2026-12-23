@@ -34,7 +34,7 @@ export function createPauseMenu(actions: UiActions, rearm: () => void): PauseMen
     normal.hidden = what !== null;
     confirm.hidden = what === null;
     if (what) {
-      question.textContent = what === 'leave' ? 'Leave now? An unfinished run pays no Scrap.' : 'Lose this run and start over?';
+      question.textContent = what === 'leave' ? 'Leave now? An unfinished run pays no coins.' : 'Lose this run and start over?';
       sure.textContent = what === 'leave' ? 'Leave run' : 'Restart run';
       rearm();
     }
@@ -62,7 +62,7 @@ export function createPauseMenu(actions: UiActions, rearm: () => void): PauseMen
       const fusionList = h('ul', 'pw-list', ...fusions.map(({ recipe, done, ranks }) => {
         const [a, b] = recipe.parts;
         const row = h('li', done ? '' : 'off', pic(FUSION_ICONS[recipe.colour]),
-          h('span', '', h('strong', '', recipe.name), h('span', 'pw-row-text', done ? recipe.text : Math.min(...ranks) >= FUSION_RANK ? 'Ready: look for its card' : `Get both to rank ${FUSION_RANK}`)),
+          h('span', '', h('strong', '', recipe.name), h('span', 'pw-row-text', done ? recipe.text : Math.min(...ranks) >= FUSION_RANK ? 'Look for its card' : `Get both to rank ${FUSION_RANK}`)),
           done ? h('em', '', 'Active') : h('em', 'pw-need', pic(shapeSvg(a)), `${ranks[0]}/${FUSION_RANK}`, pic(shapeSvg(b)), `${ranks[1]}/${FUSION_RANK}`));
         return row;
       }));

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import type { RenderFrame } from '../contracts';
+import { ENEMIES, TUNING } from '../data';
 import { mixer } from './mixer';
 import { bar, effects, rate, sound, type Scene } from './synth';
 
@@ -16,7 +17,7 @@ function fake() {
     setTargetAtTime(v: number) { this.value = v; },
   });
   const source = () => ({
-    ...node(), onended: null as null | (() => void), playbackRate: param(),
+    ...node(), onended: null as null | (() => void), playbackRate: param(), buffer: {duration: 0},
     start() {}, stopped: false, stop() { this.stopped = true; },
   });
   const sources: ReturnType<typeof source>[] = [];
@@ -33,7 +34,7 @@ test('x4 groups bursts across frames and follows one continuous laser until paus
   const {ctx, sources, mix} = fake();
   const w = {weapon: 'lance-laser', targets: [7], ramp: 0};
   const f = {
-    state: {config: {seed: 4}, weapons: [w], focus: {}, phase: 'combat', cards: [], wave: 1, hp: 5, maxHp: 5},
+    state: {config: {seed: 4}, weapons: [w], phase: 'combat', cards: [], wave: 1, hp: 5, maxHp: 5},
     events: Array(500).fill({kind: 'hit'}),
   } as unknown as RenderFrame;
   mix.frame(f);
@@ -46,6 +47,40 @@ test('x4 groups bursts across frames and follows one continuous laser until paus
   expect(sources[0]!.playbackRate.value).toBeGreaterThan(1.5);
   mix.frame({...f, paused: true});
   expect(sources[0]!.stopped).toBe(true);
+});
+
+test('only the two closest warheads whistle in the last third, dropping in pitch until removed or paused', () => {
+  const {mix, sources} = fake();
+  const kind = ENEMIES.findIndex(e => e.id === 'warhead'), line = TUNING.baseLine;
+  const enemies = {count: 4, kind: [kind, kind, kind, ENEMIES.findIndex(e => e.id === 'dart')], y: [line*.66, 0, 0, line*.99]};
+  const f = {state: {config: {}, weapons: [], phase: 'combat', cards: [], enemies, wave: 1, hp: 5, maxHp: 5}, events: []} as unknown as RenderFrame;
+  mix.frame(f);
+  expect(sources).toHaveLength(0);
+  enemies.y = [.68, .8, .7, .99].map(y => y*line);
+  mix.frame(f);
+  const pitch = sources[0]!.playbackRate.value;
+  enemies.y[1] = line*.95;
+  mix.frame(f);
+  expect(sources).toHaveLength(2);
+  expect(sources[0]!.playbackRate.value).toBeLessThan(pitch);
+  enemies.count = 1;
+  mix.frame(f);
+  expect(sources.map(s => s.stopped)).toEqual([false, true]);
+  enemies.count = 4;
+  mix.frame(f);
+  expect(sources).toHaveLength(2);
+  mix.frame({...f, paused: true});
+  expect(sources.every(s => s.stopped)).toBe(true);
+});
+
+test('popgun, high intercept, low kill and city impact have distinct cues', () => {
+  const {mix, sources} = fake();
+  mix.frame({
+    state: {config: {}, weapons: [], phase: 'combat', cards: [], wave: 1, hp: 5, maxHp: 5},
+    events: [{kind: 'fire', weapon: 'popgun'}, {kind: 'death', enemy: 'warhead', y: 0},
+      {kind: 'death', enemy: 'warhead', y: TUNING.baseLine - 1}, {kind: 'base-hit', enemy: 'warhead'}],
+  } as unknown as RenderFrame);
+  expect(sources.map(s => s.buffer.duration)).toEqual((['popgun', 'crack', 'death', 'thud'] as const).map(k => sound(k).length/rate));
 });
 
 test('music shares the cap, oldest quiet voice goes first and ended voices detach', () => {
