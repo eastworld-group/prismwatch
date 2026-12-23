@@ -5,6 +5,7 @@ export * from './economy';
 export * from './enemies';
 export * from './items';
 export { BOSS_TRAITS } from './lateBosses';
+export * from './plans';
 export * from './power';
 export * from './families';
 export * from './words';

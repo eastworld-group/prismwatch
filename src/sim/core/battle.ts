@@ -1,5 +1,5 @@
 import type { BossId, Command, HurtBy, RoadId, RunConfig, SimEvent, SimState, TurretId, TwistId, WeaponId } from '../../contracts';
-import { GUN_AT, STAGES, stageRules, TUNING } from '../../data';
+import { GUN_AT, STAGES, stageRules, STRETCHES, TUNING } from '../../data';
 import { createTurret, turretStats } from '../combat/turrets';
 import { Grid } from '../combat/grid';
 import { createCombat } from '../combat/state';
@@ -48,6 +48,8 @@ export interface Battle extends Run {
   fires: Fires;
   /** The robot's skill at this level. */
   skill: ReturnType<typeof skillOf>;
+  /** The boss of the last wave has been on the field. */
+  metBoss: boolean;
   elites: number;
   bosses: BossId[];
   blocked: number;
@@ -66,6 +68,13 @@ export interface Battle extends Run {
   piercing: boolean;
   powerDamage: number;
   deaths: { count: number; enemy: Uint16Array; source: Uint16Array; secondary: Uint8Array };
+}
+
+/** Who comes when. Drawn apart from everything else, so a run plays the same whether anybody looks or not. */
+function stopsOf({ plans, seed }: RunConfig): SimState['stops'] {
+  if (!plans) return TUNING.visitors;
+  const rng = new Rng(seed ^ 0x3c6ef372), { pool, waves } = TUNING.guests, first = rng.int(pool.length), second = (first + 1 + rng.int(pool.length - 1)) % pool.length;
+  return { ...Object.fromEntries(STRETCHES.map(s => [s.from - 1, 'crossroads'])), 1: 'planner', [waves[0][rng.int(2)]!]: pool[first]!, [waves[1][rng.int(2)]!]: pool[second]! };
 }
 
 export function createBattle(config: RunConfig, draft: Draft): Battle {
@@ -87,7 +96,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     hp, maxHp: hp, level: 1, light: 0,
     lightNeeded: TUNING.energyFirstLevel + TUNING.energyPerLevel,
     picksOwed: flats['start-picks'], rerollsLeft: TUNING.rerolls + flats.rerolls, bansLeft: TUNING.bans + flats.bans, kills: 0,
-    fusions: [], cards: [], road: null, draft: null, enemies, projectiles, ground: fires,
+    fusions: [], cards: [], plan: null, stops: stopsOf(config), road: null, draft: null, enemies, projectiles, ground: fires,
     skill: skill && { id: skill.id, cooldown: 0, cooldownMax: Math.ceil(skill.cooldown / build.stats['skill-rate']), active: 0, uses: usesMax, usesMax },
     turrets, power: { kind: shotKind(config.robot), charge: 1, shots: 0, windup: 0, to: null, waited: 0, rush: 0, flights: [] }, threats: [], barrier: null, boss: null, cores: 0,
     aim: { x: TUNING.gun.x, y: 0, auto: false, handUntil: 0 }, coins: 0,
@@ -107,7 +116,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     rules, twists, roads: [], growth: config.endless ? TUNING.stageHp[config.stage - 1]! * TUNING.endlessStart : 1, hurtBy: {}, bossClock: { start: 0, next: 0, rest: 0, sway: 0, jamSlot: -1, jamUntil: 0 },
     bolts: 0, moveShots: moveShots(projectiles),
     shotCount: 0, repulseReady: 0, damage: {}, turretDamage, turretStats: turrets.map(turretStats),
-    skill, elites: 0, bosses: [], blocked: 0, bombs: { popped: 0, landed: 0 }, perfects: 0, threatRng: new Rng(config.seed ^ 0x51ed270b), threatPlan: [],
+    skill, metBoss: false, elites: 0, bosses: [], blocked: 0, bombs: { popped: 0, landed: 0 }, perfects: 0, threatRng: new Rng(config.seed ^ 0x51ed270b), threatPlan: [],
     combat,
     fires, removeFire: remover(fires), removeEnemy(i) { removeFoe(this, i, drop); }, removeShot: remover(projectiles),
     grid: new Grid(enemies), piercing: false, powerDamage: 0, selected: new Uint8Array(enemies.capacity),

@@ -36,7 +36,7 @@ export function startBoss(run: Battle) {
   const bossId = nest ? known[run.combatRng.int(known.length)]!.id : wave?.mini ?? wave?.boss;
   const def = s.config.endless && final ? BOSSES[(s.wave / TUNING.waves - 1) % BOSSES.length] : bossId && definitions.get(bossId);
   if (!def) return;
-  let hp = def.hp * run.rules.hp * TUNING.bossHp;
+  let hp = def.hp * run.rules.hp * TUNING.bossHp[s.config.stage - 1]!;
   if (s.config.endless) {
     // The first boss already includes 14 waves of growth.
     hp *= TUNING.stageHp[s.config.stage - 1]! * TUNING.endlessStart;
@@ -45,6 +45,8 @@ export function startBoss(run: Battle) {
   if (mini) hp *= BOSS.miniHp;
   const i = spawnEnemy(run, kinds.get(def.id)!, hp, FIELD_W / 2, 0, mini, -def.radius * (mini ? BOSS.miniSize : 1));
   const id = s.enemies.id[i]!;
+  // What earlier tries broke stays broken. Full health does not change, so the bar shows it.
+  if (final && !mini) { s.enemies.hp[i]! *= 1 - scarOf(run); run.metBoss = true; }
   s.boss = { id, boss: def.id, attack: null, stunned: 0, second: false, mini, trait: restingTrait() };
   const clock = run.bossClock;
   clock.start = s.tick;
@@ -52,6 +54,8 @@ export function startBoss(run: Battle) {
   clock.rest = clock.sway = clock.next = 0;
   run.emit({ tick: s.tick, kind: 'boss-start', boss: def.id, id });
 }
+
+const scarOf = ({ state: { config } }: Battle) => config.endless ? 0 : config.bossScar ?? 0;
 
 export function isBoss(run: Battle, i: number) {
   const boss = run.state.boss;
@@ -103,7 +107,7 @@ function resolve(run: Battle, i: number, def: BossDef, stopped: boolean, hitBase
     if (hit.spawn) escorts(run, i, hit.spawn.enemy, hit.spawn.count);
     // A boss that out-heals the player would stall the run, so overtime ends all mending.
     const mends = tick - clock.start + 1 < run.rules.overtime && e.hp[i]! > 0;
-    if (hit.heal && mends) e.hp[i] = Math.min(e.maxHp[i]!, e.hp[i]! + e.maxHp[i]! * hit.heal);
+    if (hit.heal && mends) e.hp[i] = Math.min(e.maxHp[i]! * (boss.mini ? 1 : 1 - scarOf(run)), e.hp[i]! + e.maxHp[i]! * hit.heal);
     if (hit.shield && mends) e.shield[i]! += e.maxHp[i]! * hit.shield;
     if (hit.jamTicks) {
       clock.jamSlot = run.combatRng.int(s.weapons.length);

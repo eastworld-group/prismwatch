@@ -35,6 +35,9 @@ export interface SaveV4 {
   readonly bestWave: Readonly<Partial<Record<StageId, number>>>;
   /** Lost tries on each stage not won yet. The robot learns from them. Missing in older saves. */
   readonly losses: Readonly<Partial<Record<StageId, number>>>;
+  /** Of the boss of each stage not won yet: the share of health it has lost for good, and the least it ever had left at the end of a run. Missing in older saves. */
+  readonly scars: Readonly<Partial<Record<StageId, number>>>;
+  readonly bossLeft: Readonly<Partial<Record<StageId, number>>>;
   readonly bestEndless: number;
   /** Stars earned on each stage, as the numbers of the goals in STAR_GOALS that were met, 0 to 2. Kept from different runs. Missing in older saves. */
   readonly stars: Readonly<Partial<Record<StageId, readonly number[]>>>;

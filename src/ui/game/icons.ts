@@ -152,6 +152,10 @@ export const ICONS = {
   coins: svg('<circle class="o" cx="16" cy="16" r="14"/><circle class="e" cx="16" cy="15" r="12"/>' +
     p('o', 'M16 5 26 15 16 25 6 15Z') + p('w', 'M16 9 22 15 16 21 10 15Z')),
   mechanic: svg(p('b', WRENCH)),
+  copier: svg(p('s', 'M5 8H20V24H5Z') + p('b', 'M12 12H27V28H12Z')),
+  smith: svg(p('s', 'M4 10H28L22 17H20V22H25V26H7V22H12V17H10Z')),
+  wreck: svg(p('s', 'M3 26 9 12 15 17 21 6 29 26Z') + p('e', 'M14 20H19V24H14Z')),
+  planner: svg(p('b', 'M5 5H27V27H5Z') + p('d', 'M9 10H23V13H9ZM9 16H19V19H9Z')),
   crossroads: svg(p('b', 'M14 30V18L5 9 8 6 16 14 24 6 27 9 18 18V30Z')),
   dealer: svg(p('e', 'M16 1 29 16 16 31 3 16Z') + p('d', 'M16 10 21 16 16 22 11 16Z')),
   pause: svg(p('b', 'M8 6H13.500V26H8ZM18.500 6H24V26H18.500Z')),
@@ -187,6 +191,10 @@ export const BRANCH_ICONS = { armour: FLAT_ICONS['base-hp'], repair: svg(p('b', 
 
 
 export const PORTRAITS: Record<Visitor, string> = {
+  copier: svg(p('s', 'M5 8H20V24H5Z') + p('b', 'M12 12H27V28H12Z')),
+  smith: svg(p('s', 'M4 10H28L22 17H20V22H25V26H7V22H12V17H10Z')),
+  wreck: svg(p('s', 'M3 26 9 12 15 17 21 6 29 26Z') + p('e', 'M14 20H19V24H14Z')),
+  planner: svg(p('b', 'M5 5H27V27H5Z') + p('d', 'M9 10H23V13H9ZM9 16H19V19H9Z')),
   crossroads: svg(p('b', 'M14 30V18L5 9 8 6 16 14 24 6 27 9 18 18V30Z')),
   mechanic: svg(
     p('s', 'M4 48V41L16 35H32L44 41V48ZM5 18H43V31H5Z') +

@@ -47,6 +47,12 @@ export function lessonOf(losses = 0): number {
   return n * (LESSON.damage + LESSON.more * n);
 }
 
+/** What a try breaks off the last boss stays off: this share of the damage of every try, up to a limit, until the stage is won. */
+export const SCAR = { keeps: 0.35, most: 0.6 } as const;
+
+/** From this run on, once a path is chosen, a run has a plan and changing guests. */
+export const PLANS_FROM = 3;
+
 export const starPay = (stage: StageId): number => Math.round(ECONOMY.star * (1 + ECONOMY.perStage * (stage - 1)));
 
 /** Missions and what the home screen suggests. */

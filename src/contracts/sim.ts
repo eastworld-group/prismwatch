@@ -1,7 +1,7 @@
 import type { Command } from './commands';
 import type { SimEvent } from './events';
 import type { CardEffect, Visitor } from './content';
-import type { BossId, CardId, EnemyId, EntityId, FusionColour, ItemTier, RoadId, RobotId, SkillId, Speed, StageId, Tick, TurretId, WeaponId } from './ids';
+import type { BossId, CardId, EnemyId, EntityId, FusionColour, ItemTier, PlanId, RoadId, RobotId, SkillId, Speed, StageId, Tick, TurretId, WeaponId } from './ids';
 
 export interface RunConfig {
   readonly seed: number;
@@ -21,6 +21,10 @@ export interface RunConfig {
   readonly start?: readonly CardId[];
   /** 0 to 10. */
   readonly ascension: number;
+  /** After the first wave the player picks a plan, and other guests come at other waves in every run. Off in the very first runs. */
+  readonly plans?: boolean;
+  /** Share of its health that the boss of this stage has lost for good in earlier tries. */
+  readonly bossScar?: number;
   /** Guns on the wall. Pads 0 and 1 stand left of the robot, 2 and 3 right of it. */
   readonly turrets: readonly { readonly turret: TurretId; readonly level: number; readonly pad: number }[];
 }
@@ -259,6 +263,10 @@ export interface SimState {
   aim: AimState;
   weapons: WeaponState[];
   cards: CardId[];
+  /** What this run is about, once chosen. */
+  plan: PlanId | null;
+  /** Who waits after which wave, 1 to 14. Known from the start. In Endless it repeats, except for the planner. */
+  readonly stops: Readonly<Partial<Record<number, Visitor>>>;
   /** The road taken, up to and including wave `until`. */
   road: { readonly id: RoadId; readonly from: number; readonly until: number } | null;
   /** Set only while phase is 'draft'. */
@@ -294,6 +302,8 @@ export interface RunResult {
   readonly cards: readonly CardId[];
   readonly elites: number;
   readonly bosses: readonly BossId[];
+  /** Share of its full health that the boss of the last wave had left: 0 when it fell, null or missing when the city never saw it, and in Endless. */
+  readonly bossLeft?: number | null;
   /** Coins found during the run: from elites, bosses and the dealer. */
   readonly coins: number;
   /** Boss attacks stopped by aiming. */

@@ -1,6 +1,7 @@
 import { FAMILY_IDS, type CardDef as Full, type HookId, type Rarity, type Visitor } from '../contracts/content';
 import type { WeaponId } from '../contracts/ids';
 import { PAIRS as RAW_PAIRS } from './pairs';
+import { PLANS } from './plans';
 import { ROADS } from './roads';
 import { wordOf } from './words';
 import { WEAPONS } from './weapons';
@@ -16,7 +17,7 @@ const weaponCards: CardDef[] = WEAPONS.flatMap((w): CardDef[] => [
 
 const seeker: WeaponId[] = ['seeker-missiles'], laser: WeaponId[] = ['lance-laser'], rocket: WeaponId[] = ['siege-rocket'], cryo: WeaponId[] = ['cryo-beam'];
 
-export const DRAFT = { maxOffers: 5, openingBuilds: 2, pairRank: 3, fusionWeight: 2.5, familyPull: 0.6, familyMost: 2.8 } as const;
+export const DRAFT = { maxOffers: 5, openingBuilds: 2, pairRank: 3, fusionWeight: 2.5, guestWorth: 2, familyPull: 0.6, familyMost: 2.8 } as const;
 
 /** A second copy of these is as good as the first, so every family can reach its sixth card with any robot. */
 const TWICE: readonly HookId[] = ['burn-rounds', 'ice-rounds', 'shock-rounds', 'blast-rounds', 'kindling', 'power-freeze', 'escort', 'hunter', 'bomb-heal'];
@@ -169,6 +170,7 @@ const all: readonly CardDef[] = [
   // A card that counts twice or three times, but fits only once, turns the rest into these.
   ...([...FAMILY_IDS, 'plain'] as const).map((family): CardDef => ({ id: `spare-${family}`, name: 'More power', text: '+20% damage', spare: true, rarity: 'common', weight: 0, maxCopies: 99, effect: stat('damage', 0.2) })),
   ...ROADS.map(({ id, name, text, hard }): CardDef => ({ id: `road-${id}`, name, text, visitor: 'crossroads', rarity: hard ? 'epic' : 'common', weight: 0, maxCopies: 1, effect: { kind: 'road', road: id } })),
+  ...PLANS.map(({ id, name, text, price, family }): CardDef => ({ id: `plan-${id}`, name, text: price ? `${text}. ${price}` : text, visitor: 'planner', rarity: family ? 'rare' : 'epic', weight: 0, maxCopies: 1, effect: { kind: 'plan', plan: id } })),
   visit('mechanic', 'patch-up', 'Patch the walls', 'Repairs 40% of the city', { heal: 0.4 }),
   visit('mechanic', 'open-hood', 'Open the hood', 'A card right now, and it counts double', { picks: 2 }),
   visit('mechanic', 'good-parts', 'The good parts', 'A card right now, Rare or better', { picks: 1, rare: 1 }),
@@ -176,6 +178,11 @@ const all: readonly CardDef[] = [
   visit('dealer', 'shady-core', 'Shady core', 'Lose 20% of full health. A Rare card that counts double', { max: -0.2, picks: 2, rare: 2 }),
   visit('dealer', 'loose-change', 'Loose change', '60 coins to take home', { coins: 60 }),
   visit('dealer', 'hot-goods', 'Hot goods', 'Lose 10% of full health. A card that counts three times', { max: -0.1, picks: 3 }),
+  // A machine that crashed in the street. Nobody is there to ask.
+  visit('wreck', 'wreck-grab', 'Grab and go', 'A card right now, and 30 coins', { picks: 1, coins: 30 }),
+  visit('wreck', 'wreck-carry', 'Carry it all', 'The city takes 25% damage. A card that counts three times', { hurt: 0.25, picks: 3 }),
+  { id: 'wreck-button', name: 'Press the button', text: '50%: a Rare card ×3. Otherwise 20% damage to the city', visitor: 'wreck', rarity: 'epic', weight: 0, maxCopies: 1,
+    effect: { kind: 'gamble', chance: 0.5, win: { kind: 'deal', picks: 3, rare: 3 }, lose: { kind: 'deal', hurt: 0.2 } } },
 ];
 
 export const CARDS: readonly Full[] = all.map(c => ({ ...c, ...wordOf(c.id) }));

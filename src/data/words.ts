@@ -1,4 +1,5 @@
 import type { FamilyId, WeaponId } from '../contracts';
+import { PLANS } from './plans';
 import { ROADS } from './roads';
 
 /** The one word a card leads with, and its family. */
@@ -39,6 +40,7 @@ const table: Record<FamilyId, Record<string, string>> = {
 };
 const plain: Record<string, string> = {
   'patch-up': 'Repair', 'open-hood': 'Card ×2', 'good-parts': 'Rare card', 'shady-core': 'Rare card ×2', 'loose-change': '60 coins', 'hot-goods': 'Card ×3',
+  'wreck-grab': 'Quick grab', 'wreck-carry': 'Heavy haul', 'wreck-button': 'Gamble',
 };
 
 const known = new Map<string, { word: string; family?: FamilyId }>(Object.entries(plain).map(([id, word]) => [id, { word }]));
@@ -52,6 +54,8 @@ export function wordOf(id: string): { word: string; family?: FamilyId } {
   if (id.startsWith('pair-')) return { word: 'Combo' };
   if (id.startsWith('fusion-')) return { word: 'Fusion' };
   if (id === 'spare-plain') return { word: 'Power' };
+  const plan = PLANS.find(p => `plan-${p.id}` === id);
+  if (plan) return { word: plan.name };
   if (id.startsWith('spare-')) return { word: 'Power', family: id.slice(6) as FamilyId };
   const road = ROADS.find(r => `road-${r.id}` === id);
   if (road) return { word: road.name };

@@ -1,5 +1,5 @@
 import { FIELD_W, type EnemyId, type StageDef } from '../../contracts';
-import { ELITE, ENEMIES, FOES, STAGES, TUNING, WAVE, waveBudget } from '../../data';
+import { CHAPTERS, ELITE, ENEMIES, FOES, STAGES, TUNING, WAVE, waveBudget } from '../../data';
 import { fallVelocity } from '../foes/fall';
 import type { Rng } from '../rng';
 import type { Battle } from './battle';
@@ -19,7 +19,7 @@ export const kinds = new Map(ENEMIES.map((def, i) => [def.id, i]));
 const regular = ENEMIES.filter(def => def.points > 0);
 
 /** How much tougher enemies get from this wave to the next. */
-export const waveGrowth = (wave: number) => wave < TUNING.hpGrowth.lateFrom ? TUNING.hpGrowth.early : TUNING.hpGrowth.late;
+export const waveGrowth = (stage: number, wave: number) => wave < TUNING.hpGrowth.lateFrom ? TUNING.hpGrowth.early : TUNING.hpGrowth.late[CHAPTERS.findIndex(c => stage <= c.last)]!;
 
 type Crowd = Pick<Battle['rules'], 'horde' | 'hordeHp' | 'elites'>;
 function appendWave(plan: Spawn[], rng: Rng, wave: Wave, start: number, growth: number, crowd?: Crowd) {
@@ -53,7 +53,7 @@ function appendWave(plan: Spawn[], rng: Rng, wave: Wave, start: number, growth: 
 export function stageGrowth(stage: number, wave: number) {
   let growth: number = TUNING.stageHp[stage - 1]!;
   if (stage === 1) growth *= TUNING.welcome[wave - 1] ?? 1;
-  for (let w = 1; w < wave; w++) growth *= waveGrowth(w);
+  for (let w = 1; w < wave; w++) growth *= waveGrowth(stage, w);
   return growth;
 }
 

@@ -42,6 +42,8 @@ export type SimEvent = { readonly tick: Tick } & (
   /** Its last wave is over. */
   | { readonly kind: 'road-paid'; readonly road: RoadId }
   | { readonly kind: 'boss-death'; readonly boss: BossId; readonly x: number; readonly y: number }
+  /** How a gamble at a visitor went. */
+  | { readonly kind: 'gamble'; readonly tick: Tick; readonly won: boolean }
   | { readonly kind: 'draft-open'; readonly level: number; readonly visitor: Visitor | null }
   | { readonly kind: 'draft-close' }
   | { readonly kind: 'fusion'; readonly colour: FusionColour }

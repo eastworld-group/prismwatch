@@ -1,5 +1,5 @@
 import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemTier, type SetId, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CHAPTERS, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MERGE, MILESTONES, OWN_SLOTS, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
+import { CHAPTERS, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MERGE, MILESTONES, OWN_SLOTS, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION, SCAR } from '../data';
 import { countRun, fillOrders, orderById, payAchievements, waveReached } from './counts';
 import { Rng } from '../sim/rng';
 import { pieces, receive, shaped } from './items';
@@ -101,13 +101,23 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
 
   const items = looseItems(s, r, payingStage);
   receive(s, items);
-  let newBest: boolean;
+  let newBest: boolean, boss: Rewards['boss'] = null;
   if (endless) {
     newBest = waveReached(r) > s.bestEndless;
     s.bestEndless = Math.max(s.bestEndless, waveReached(r));
   } else {
     const previous = s.bestWave[stage] ?? 0;
     newBest = r.wavesCleared > previous;
+    const without = (from: Save['scars']) => Object.fromEntries(Object.entries(from).filter(([id]) => Number(id) !== stage));
+    if (r.won) { s.scars = without(s.scars); s.bossLeft = without(s.bossLeft); }
+    else if (r.bossLeft != null && !s.stagesWon.includes(stage)) {
+      const old = s.scars[stage] ?? 0, before = s.bossLeft[stage] ?? null, left = r.bossLeft;
+      const scar = Math.min(SCAR.most, old + Math.max(0, 1 - (r.config.bossScar ?? 0) - left) * SCAR.keeps);
+      newBest ||= before === null || left < before;
+      s.scars = { ...s.scars, [stage]: scar };
+      s.bossLeft = { ...s.bossLeft, [stage]: Math.min(left, before ?? 1) };
+      boss = { left, before, scar };
+    }
     s.bestWave = { ...s.bestWave, [stage]: Math.max(previous, r.wavesCleared) };
     if (r.won) s.losses = Object.fromEntries(Object.entries(s.losses).filter(([id]) => Number(id) !== stage));
     else if (!s.stagesWon.includes(stage) && r.wavesCleared >= LESSON.fromWave) s.losses = { ...s.losses, [stage]: (s.losses[stage] ?? 0) + 1 };
@@ -155,5 +165,5 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
   const done = payAchievements(s);
   add('Achievements', done.reduce((sum, a) => sum + a.coins, 0));
   for (const a of done) unlocks.push({ kind: 'achievement', id: a.id, title: a.name, text: a.text });
-  return { save: s, rewards: { coins: s.coins - save.coins, parts, items, crates, unlocks, stars, newBest, next: nextGoal(s) } };
+  return { save: s, rewards: { coins: s.coins - save.coins, parts, items, crates, unlocks, stars, newBest, boss, next: nextGoal(s) } };
 }

@@ -28,6 +28,7 @@ function cue(e: SimEvent, counting: boolean): Effect | undefined {
     case 'family': return 'fusion';
     case 'road-paid': return 'coins';
     case 'road': return 'power-ready';
+    case 'gamble': return e.won ? 'coins' : 'breach';
     case 'boss-trait':
       if (e.trait === 'countdown') return !e.on ? 'break' : counting ? 'boss-warning' : 'breach';
       if (e.trait === 'plates' || e.trait === 'shell') return e.on ? 'barrier' : 'break';

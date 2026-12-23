@@ -28,7 +28,7 @@ it('spends each wave budget, packs swarmers, and applies elite wave HP to all ki
       expect(s.hp).toBeCloseTo(s.points * TUNING.hpPerPoint * TUNING.stageHp[0] * (TUNING.welcome[index] ?? 1) * growth * (wave.elite ? TUNING.eliteWaveHp : 1));
       if (ENEMIES[s.kind]!.id === 'swarmer') expect(spawns.some(p => p !== s && p.tick === s.tick)).toBe(true);
     }
-    growth *= index < TUNING.hpGrowth.lateFrom - 1 ? TUNING.hpGrowth.early : TUNING.hpGrowth.late;
+    growth *= index < TUNING.hpGrowth.lateFrom - 1 ? TUNING.hpGrowth.early : TUNING.hpGrowth.late[0];
   }
 });
 

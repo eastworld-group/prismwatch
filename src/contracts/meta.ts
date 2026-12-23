@@ -64,6 +64,8 @@ export interface Rewards {
   readonly crates: readonly { readonly crate: CrateId; readonly why: string }[];
   readonly unlocks: readonly Unlock[];
   readonly newBest: boolean;
+  /** When the boss of the stage was met and still stands: how much health it had left, the least before this run or null, and the share it starts the next try without. */
+  readonly boss: { readonly left: number; readonly before: number | null; readonly scar: number } | null;
   /** The three goals of the stage just played, or empty for Endless. `fresh`: earned for the first time in this run. */
   readonly stars: readonly { readonly text: string; readonly have: boolean; readonly fresh: boolean }[];
   /** Something always close: the next milestone, unlock or useful upgrade. */

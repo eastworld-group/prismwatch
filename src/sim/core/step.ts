@@ -76,7 +76,10 @@ function nextWave(run: Battle) {
   s.waveTick = 0;
 }
 
-const visitors: Partial<Record<number, Visitor>> = TUNING.visitors;
+function waiting({ state: s }: Battle): Visitor | undefined {
+  const visitor = s.stops[(s.wave - 1) % TUNING.waves + 1];
+  return visitor === 'planner' && s.plan ? undefined : visitor;
+}
 
 function finishTick(run: Battle, bossWave: boolean, cleared: boolean) {
   const s = run.state;
@@ -93,7 +96,7 @@ function finishTick(run: Battle, bossWave: boolean, cleared: boolean) {
   s.hp = Math.min(s.maxHp, s.hp + amount * run.rules.repair);
   leaveRoad(run);
   // Every wave ends in one choice. A wave survived is always worth one, or whoever falls behind stops growing and loses without a choice.
-  const visitor = visitors[(s.wave - 1) % TUNING.waves + 1];
+  const visitor = waiting(run);
   if (!visitor) s.picksOwed = Math.max(1, s.picksOwed);
   run.draft.open(run, visitor);
   nextWave(run);

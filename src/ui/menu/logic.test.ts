@@ -9,7 +9,7 @@ import { beatenBy, crateQueue, frontier, itemSeen, landing, openTabs, runTitle, 
 const levels = { gun: 1, pack: 1, armour: 1, core: 1, helmet: 1, glove: 1 };
 const empty = { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null };
 const save: Save = {
-  version: SAVE_VERSION, revision: 0, coins: 50, runs: 0, stagesWon: [], bestWave: {}, losses: {}, bestEndless: 0, stars: {}, turrets: {}, pads: [],
+  version: SAVE_VERSION, revision: 0, coins: 50, runs: 0, stagesWon: [], bestWave: {}, losses: {}, scars: {}, bossLeft: {}, bestEndless: 0, stars: {}, turrets: {}, pads: [],
   levels, worn: empty, bag: {}, form: 1, way: null, robot: null, side: null, build: null, heroes: {}, partner: null, goal: 'rook', crates: { salvage: 0, prime: 0 }, opened: 0,
   sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [], counts: {}, colour: null,
   ascension: 0, ascensionBest: 0, seen: [], settings: DEFAULT_SETTINGS,

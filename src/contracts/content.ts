@@ -1,4 +1,4 @@
-import type { BossId, CardId, Colour, EnemyId, FusionColour, ItemSlot, ItemTier, RoadId, RobotId, SetId, SkillId, StageId, TurretId, WayId, WeaponId } from './ids';
+import type { BossId, CardId, Colour, EnemyId, FusionColour, ItemSlot, ItemTier, PlanId, RoadId, RobotId, SetId, SkillId, StageId, TurretId, WayId, WeaponId } from './ids';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type Shape = 'triangle' | 'square' | 'circle';
@@ -48,6 +48,7 @@ export const HOOKS = ['extra-missiles', 'cluster-warheads', 'laser-split', 'tent
   'wildfire', 'frost', 'thunder', 'airstrike', 'wingmen', 'ambush', 'guard'] as const;
 export type HookId = (typeof HOOKS)[number];
 
+export interface DealEffect { readonly kind: 'deal'; readonly heal?: number; readonly hurt?: number; readonly max?: number; readonly coins?: number; readonly picks?: number; readonly rare?: number }
 export type CardEffect =
   | { readonly kind: 'build'; readonly weapon: WeaponId }
   | { readonly kind: 'rank'; readonly weapon: WeaponId }
@@ -60,10 +61,14 @@ export type CardEffect =
    * so `add: { pierce: 2 }` gives a missile a behaviour it never had. The names are listed in docs/tasks/p3-common.md.
    */
   | { readonly kind: 'weapon'; readonly weapon: WeaponId; readonly add?: Readonly<Record<string, number>>; readonly mul?: Readonly<Record<string, number>> }
-  /** Things that happen once, at the moment a visitor's offer is taken. `heal` is a share of full health, `picks` are extra card choices, `rare` makes the next choice rare or better, `max` changes full health. */
-  | { readonly kind: 'deal'; readonly heal?: number; readonly max?: number; readonly coins?: number; readonly picks?: number; readonly rare?: number }
+  /** Things that happen once, at the moment a visitor's offer is taken. `heal` is a share of full health, `picks` are extra card choices, `rare` makes the next choice rare or better, `max` changes full health, `hurt` takes a share of the health that is left. */
+  | DealEffect
   /** Which way the next waves go. Only at a crossroads. */
   | { readonly kind: 'road'; readonly road: RoadId }
+  /** What the run is about. Only from the planner. */
+  | { readonly kind: 'plan'; readonly plan: PlanId }
+  /** Won or lost by chance. Only from a visitor. */
+  | { readonly kind: 'gamble'; readonly chance: number; readonly win: DealEffect; readonly lose: DealEffect }
   /** Several at once. Used by gear, traits, pair cards and visitors. */
   | { readonly kind: 'all'; readonly effects: readonly CardEffect[] };
 
@@ -147,9 +152,26 @@ export interface TurretDef {
   readonly steps: readonly { readonly level: 5 | 10 | 15 | 20; readonly text: string; readonly stats: Readonly<Record<string, number>> }[];
 }
 
-/** Who or what waits after some waves, in place of cards. A crossroads offers two roads. TUNING.visitors says when. */
-export const VISITORS = ['mechanic', 'dealer', 'crossroads'] as const;
+/**
+ * Who or what waits after some waves, in place of cards. `SimState.stops` says when.
+ * A crossroads offers two roads, the planner three plans. The copier offers cards the run already holds, the smith ranks of its weapons.
+ */
+export const VISITORS = ['mechanic', 'dealer', 'copier', 'smith', 'wreck', 'planner', 'crossroads'] as const;
 export type Visitor = (typeof VISITORS)[number];
+
+export interface PlanDef {
+  readonly id: PlanId;
+  readonly name: string;
+  /** What it gives, and what it costs, or null when it costs nothing. */
+  readonly text: string;
+  readonly price: string | null;
+  /** Cards of this family come far more often, and each adds damage. Null for a trade. */
+  readonly family: FamilyId | null;
+  readonly effects: readonly CardEffect[];
+  /** Changes full city health by this share. */
+  readonly max?: number;
+  readonly rerolls?: number;
+}
 
 export const FAMILY_IDS = ['fire', 'ice', 'shock', 'blast', 'swarm', 'force', 'city'] as const;
 export type FamilyId = (typeof FAMILY_IDS)[number];

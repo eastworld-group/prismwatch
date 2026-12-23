@@ -27,6 +27,10 @@ export interface Picker {
 const guests = {
   mechanic: { name: 'The mechanic', talk: 'Pick one. This one’s on me.' },
   dealer: { name: 'The dealer', talk: 'How much can your city spare?' },
+  copier: { name: 'The copier', talk: 'One of your cards again, twice.' },
+  smith: { name: 'The smith', talk: 'Which weapon goes on the anvil?' },
+  wreck: { name: 'A wreck', talk: 'It fell in the street. Still warm.' },
+  planner: { name: 'Pick a plan', talk: 'What is this run about?' },
   crossroads: { name: 'Pick a road', talk: '' },
 };
 

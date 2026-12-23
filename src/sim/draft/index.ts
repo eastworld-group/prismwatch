@@ -1,5 +1,5 @@
-import type { CardDef, CardId, Colour, SimState, Visitor } from '../../contracts';
-import { CARDS, DRAFT, ENEMIES, familyCounts, PAIRS, stageRules, STAGES, TUNING, kindOf, WEAPONS } from '../../data';
+import type { CardDef, CardEffect, CardId, Colour, DealEffect, FamilyId, PlanId, SimState, Visitor } from '../../contracts';
+import { PLAN_FAMILY, PLANS, WEAPON_FAMILY, CARDS, DRAFT, ENEMIES, familyCounts, PAIRS, stageRules, STAGES, TUNING, kindOf, WEAPONS } from '../../data';
 import { joinFamily } from '../combat/families';
 import { applyEffect, createBuild, weaponStats } from '../build';
 import type { Draft, Run } from '../run';
@@ -19,6 +19,8 @@ function record(s: SimState) {
 
 const pairs = new Set(PAIRS.map(c => c.id));
 const fusions = CARDS.filter(c => c.effect.kind === 'fusion');
+const plans = new Map(PLANS.map(p => [p.id, p]));
+const planFamily = (s: SimState): FamilyId | null => s.plan && plans.get(s.plan)!.family;
 const growth = (c: CardDef) => c.effect.kind === 'build' || c.effect.kind === 'rank';
 const personal = (c: CardDef) => !growth(c) && !!c.needs?.weapons?.length;
 const fits = (c: CardDef) => c.effect.kind === 'fusion' || personal(c);
@@ -102,10 +104,11 @@ function eligible({ state: s, build }: Run) {
     const missing = c.needs!.colours!.filter(k => (colours.get(k) ?? 0) < TUNING.fusion.rank);
     if (missing.length === 1) ready.add(missing[0]!);
   }
-  const held = familyCounts(s.cards);
+  const held = familyCounts(s.cards), wanted = planFamily(s);
   function weight({ effect, weight, family }: CardDef) {
     // What is started comes back more often, so a plan can be followed.
     if (family && effect.kind !== 'build' && effect.kind !== 'rank') weight *= Math.min(DRAFT.familyMost, 1 + held[family] * DRAFT.familyPull);
+    if (family && family === wanted) weight *= PLAN_FAMILY.pull;
     return effect.kind === 'rank' && ranks.get(effect.weapon) === TUNING.fusion.rank - 1
       && ready.has(weapons.get(effect.weapon)!.colour) ? weight * DRAFT.fusionWeight : weight;
   }
@@ -117,14 +120,14 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
   const entry = record(run.state);
   const limit = Math.min(DRAFT.maxOffers, TUNING.offers + Math.max(0, run.build.flats.offers));
   const offers = keep.map(id => cards.get(id)!);
-  const available = pool.filter(c => c.weight > 0 && !keep.includes(c.id));
+  const available = pool.filter(c => c.weight > 0 && !keep.includes(c.id)), wanted = planFamily(run.state);
 
   function draw(matches: (card: CardDef) => boolean) {
     const choices = available.filter(matches);
     if (!choices.length || offers.length >= limit) return;
     const fresh = choices.filter(c => !avoid.includes(c.id));
-    const seen = fresh.length ? fresh : choices, kinds = new Set(offers.map(kindOf)), other = seen.filter(c => !kinds.has(kindOf(c)));
-    // Three cards that do three different kinds of thing.
+    const seen = fresh.length ? fresh : choices, kinds = new Set(offers.map(kindOf)), other = seen.filter(c => !kinds.has(kindOf(c)) || (wanted && c.family === wanted));
+    // Three cards that do three different kinds of thing. What the plan is about may come twice.
     const candidates = other.length ? other : seen;
     let roll = run.draftRng.float() * candidates.reduce((sum, c) => sum + weight(c), 0);
     const card = candidates.find(c => (roll -= weight(c)) < 0)!;
@@ -155,6 +158,7 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
     const reservedFit = Number(!offers.some(fits) && available.some(fits));
     for (let n = offers.filter(build).length; n < DRAFT.openingBuilds && offers.length < limit - reservedFit; n++) draw(build);
   }
+  if (wanted && !offers.some(c => c.family === wanted)) draw(c => c.family === wanted);
   if (!offers.some(growth)) draw(growth);
   if (needPersonal) draw(personal);
   if (!offers.some(fits)) draw(fits);
@@ -177,7 +181,9 @@ function pick(run: Run, id: CardId) {
   const { state: s, build } = run;
   const card = cards.get(id)!, { effect } = card;
   if (effect.kind === 'road') { run.takeRoad(effect.road); return; }
+  if (effect.kind === 'plan') { takePlan(run, effect.plan); return; }
   s.cards.push(id);
+  if (card.family && card.family === planFamily(s)) applyEffect(build, { kind: 'stat', stat: 'damage', amount: PLAN_FAMILY.damage });
   joinFamily(run, card);
   switch (effect.kind) {
     case 'build':
@@ -190,16 +196,11 @@ function pick(run: Run, id: CardId) {
       s.fusions.push(effect.colour);
       run.emit({ tick: s.tick, kind: 'fusion', colour: effect.colour });
       break;
-    case 'deal': {
-      const change = Math.round(s.maxHp * (effect.max ?? 0));
-      const heal = Math.round(s.maxHp * (effect.heal ?? 0) * mending(s));
-      s.maxHp = Math.max(1, s.maxHp + change);
-      s.hp = Math.min(s.maxHp, Math.max(1, s.hp + change + heal));
-      s.coins += effect.coins ?? 0;
-      s.picksOwed += effect.picks ?? 0;
-      s.cores += effect.rare ?? 0;
-      // These are dealt at once, before the next wave.
-      record(s).now = (effect.picks ?? 0);
+    case 'deal': strike(s, effect); break;
+    case 'gamble': {
+      const won = run.draftRng.float() < effect.chance;
+      run.emit({ kind: 'gamble', tick: s.tick, won });
+      strike(s, won ? effect.win : effect.lose);
       break;
     }
     case 'behaviour': {
@@ -212,6 +213,57 @@ function pick(run: Run, id: CardId) {
     }
     default: applyEffect(build, effect);
   }
+}
+
+function strike(s: SimState, { max = 0, heal = 0, hurt = 0, coins = 0, picks = 0, rare = 0 }: Omit<DealEffect, 'kind'>) {
+  resize(s, max);
+  s.hp = Math.min(s.maxHp, Math.max(1, Math.round(s.hp * (1 - hurt)) + Math.round(s.maxHp * heal * mending(s))));
+  s.coins += coins;
+  s.picksOwed += picks;
+  s.cores += rare;
+  // These are dealt at once, before the next wave.
+  record(s).now = picks;
+}
+function resize(s: SimState, share: number) {
+  const change = Math.round(s.maxHp * share);
+  s.maxHp = Math.max(1, s.maxHp + change);
+  s.hp = Math.min(s.maxHp, Math.max(1, s.hp + change));
+}
+
+function takePlan(run: Run, id: PlanId) {
+  const s = run.state, { effects, max, rerolls, family } = plans.get(id)!;
+  s.plan = id;
+  for (const effect of effects) applyEffect(run.build, effect);
+  if (max) resize(s, max);
+  s.rerollsLeft += rerolls ?? 0;
+  // Cards the run already holds count for the plan too.
+  if (family) applyEffect(run.build, { kind: 'stat', stat: 'damage', amount: PLAN_FAMILY.damage * familyCounts(s.cards)[family] });
+}
+
+/** Two families and a trade. The first family is one the robot is good at from the start, so there is always a plan that fits. */
+function planOffers({ state: s, draftRng: rng }: Run): CardId[] {
+  const take = <T>(from: T[]) => from.splice(rng.int(from.length), 1)[0]!;
+  const held = familyCounts(s.cards), own = [...new Set([...s.weapons.map(w => WEAPON_FAMILY[w.weapon]), ...PLANS.flatMap(p => p.family && held[p.family] ? [p.family] : [])])];
+  const first = take(own), second = take(PLANS.flatMap(p => p.family && p.family !== first ? [p.family] : []));
+  return [first, second, take(PLANS.filter(p => !p.family)).id].map(id => `plan-${id}`);
+}
+
+/** These gain nothing from a second copy, or would even lose by it. */
+const ONCE = ['every', 'everyMul', 'freezeEvery', 'freezeTicks', 'cone'];
+const repeats = (e: CardEffect): boolean => e.kind === 'stat' || (e.kind === 'weapon' && !e.mul && !Object.keys(e.add ?? {}).some(k => ONCE.includes(k))) || (e.kind === 'all' && e.effects.every(repeats));
+/** Up to three cards of this run that are worth having again, the best ones first. */
+function copies(run: Run): CardId[] {
+  const { state: s, draftRng: rng } = run, held = [...new Set(s.cards)].map(id => cards.get(id)!)
+    .filter(c => !c.spare && !c.visitor && !pairs.has(c.id) && (c.effect.kind === 'rank' ? canRank(s, c.effect.weapon) : repeats(c.effect) || (c.effect.kind === 'behaviour' && c.maxCopies > 1)));
+  const order = held.map(c => ({ c, by: RARITY.indexOf(c.rarity) + rng.float() * 2 })).sort((a, b) => b.by - a.by);
+  return order.slice(0, TUNING.offers).map(({ c }) => c.id);
+}
+const RARITY = ['common', 'rare', 'epic', 'legendary'];
+const canRank = (s: SimState, weapon: string) => { const w = s.weapons.find(x => x.weapon === weapon); return !!w && w.rank < weapons.get(w.weapon)!.ranks.length; };
+function ranksFor({ state: s, draftRng: rng }: Run): CardId[] {
+  const open = s.weapons.filter(w => canRank(s, w.weapon)).map(w => `rank-${w.weapon}`);
+  while (open.length > TUNING.offers) open.splice(rng.int(open.length), 1);
+  return open;
 }
 
 /** Visitors and skipped cards obey the stage too. */
@@ -230,8 +282,14 @@ function show(run: Run, level: number, offers: CardId[], visitor: Visitor | null
 
 function open(run: Run, visitor?: Visitor) {
   const s = run.state;
-  if (visitor === 'crossroads') return show(run, s.level, run.crossroads(), visitor);
-  if (visitor) return show(run, s.level, CARDS.filter(c => c.visitor === visitor).map(c => c.id), visitor);
+  if (visitor) {
+    const offers = visitor === 'crossroads' ? run.crossroads() : visitor === 'planner' ? planOffers(run)
+      : visitor === 'copier' ? copies(run) : visitor === 'smith' ? ranksFor(run) : [];
+    if (offers.length > 1 || (visitor === 'planner' || visitor === 'crossroads')) return show(run, s.level, offers, visitor, visitor === 'copier' || visitor === 'smith' ? DRAFT.guestWorth : 1);
+    // A copier with nothing to copy and a smith with nothing to do send the mechanic.
+    const guest = visitor === 'copier' || visitor === 'smith' ? 'mechanic' : visitor;
+    return show(run, s.level, CARDS.filter(c => c.visitor === guest).map(c => c.id), guest);
+  }
   if (s.picksOwed > 0) {
     const entry = record(s), worth = Math.min(entry.now || s.picksOwed, TUNING.cardsPerPick);
     // A core makes the whole choice rare, and one choice uses as many as it is worth.
@@ -302,7 +360,9 @@ export const draft: Draft = {
       }
       case 'pick':
         if (!offers.includes(command.card)) return;
-        pickAll(run, command.card, worth);
+        // The copier knows no limit. Everywhere else the rest of a card that fits only once becomes plain damage.
+        if (visitor === 'copier' && cards.get(command.card)!.effect.kind !== 'rank') for (let n = 0; n < worth; n++) pick(run, command.card);
+        else pickAll(run, command.card, worth);
         break;
       case 'skip':
         // There is no way around a crossroads: whoever does not choose takes the calm road.

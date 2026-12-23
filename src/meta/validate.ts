@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SETS, SLOTS, SPEEDS, TRACKS, WAYS, type Ask, type Form, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId, type Settings } from '../contracts';
-import { ACHIEVEMENTS, ASCENSION, CRATES, FORMS, HERO, itemKey, MILESTONES, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
+import { ACHIEVEMENTS, ASCENSION, CRATES, FORMS, HERO, itemKey, MILESTONES, SCAR, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
 import { fillOrders, orderById } from './counts';
 import { nextHero, pieces, reshape } from './items';
 import { bySlot, hasFeature, type Draft } from './progression';
@@ -7,7 +7,7 @@ import { cleanTurrets } from './turrets';
 
 export function newSave(): Save {
   return {
-    version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], stars: {}, bestWave: {}, losses: {}, bestEndless: 0,
+    version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], stars: {}, bestWave: {}, losses: {}, scars: {}, bossLeft: {}, bestEndless: 0,
     turrets: {}, pads: [null, null, null, null], levels: bySlot(() => 1), worn: bySlot(() => null),
     bag: {}, form: 1, way: null, robot: null, side: null, build: null, heroes: {}, partner: null, goal: 'hive', crates: { salvage: 0, prime: 0 },
     opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
@@ -163,6 +163,9 @@ export function clean(v: unknown): Save | null {
   s.bestWave = Object.fromEntries(STAGES.filter(d => finite(fields(v.bestWave)[d.id]))
     .map(d => [d.id, whole(fields(v.bestWave)[d.id], d.waves.length)]));
   s.losses = Object.fromEntries(STAGES.filter(d => !s.stagesWon.includes(d.id) && whole(fields(v.losses)[d.id])).map(d => [d.id, whole(fields(v.losses)[d.id])]));
+  const open = (from: unknown, max: number) => Object.fromEntries(STAGES.filter(d => !s.stagesWon.includes(d.id) && finite(fields(from)[d.id])).map(d => [d.id, range(fields(from)[d.id], 0, 0, max)]));
+  s.scars = open(v.scars, SCAR.most);
+  s.bossLeft = open(v.bossLeft, 1);
   s.bestEndless = whole(v.bestEndless);
   cleanTurrets(s, fields(v.turrets), array(v.pads));
   inventory(v, s);

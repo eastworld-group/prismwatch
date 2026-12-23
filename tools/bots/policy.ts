@@ -1,5 +1,5 @@
 import type { CardId, CommandBody, SimState } from '../../src/contracts';
-import { CARDS, FAMILIES, familyCounts, TUNING, WEAPONS } from '../../src/data';
+import { CARDS, FAMILIES, familyCounts, TUNING, WEAPON_FAMILY, WEAPONS } from '../../src/data';
 import type { Rng } from '../../src/sim/rng';
 
 const cards = new Map(CARDS.map(c => [c.id, c]));
@@ -7,6 +7,8 @@ const weapons = new Map(WEAPONS.map(w => [w.id, w]));
 const rarity = { common: 10, rare: 18, epic: 30, legendary: 46 };
 const role = { damage: 12, control: 6, defence: 3 };
 const { gun } = TUNING;
+
+const held0 = (s: Readonly<SimState>) => WEAPON_FAMILY[s.weapons[0]!.weapon];
 
 /** What a player who reads the cards would take. */
 export function sensible(s: Readonly<SimState>, offers: readonly CardId[]): CardId {
@@ -21,7 +23,10 @@ export function sensible(s: Readonly<SimState>, offers: readonly CardId[]): Card
     switch (effect.kind) {
       // The hard road pays, as long as the city can take it.
       case 'road': return card.rarity === 'common' ? 50 : s.hp < s.maxHp * 0.7 ? 20 : 80;
-      case 'deal': return id === 'patch-up' ? (weak ? 90 : 10) : id === 'open-hood' ? 60 : id === 'hot-goods' ? (weak ? 5 : 65) : 40;
+      // A plan that fits the weapon in hand, or the trade that hits hardest.
+      case 'plan': return effect.plan === held0(s) ? 70 : effect.plan === 'glass' ? 66 : effect.plan === 'treasure' ? 64 : 50;
+      case 'gamble': return weak ? 5 : 45;
+      case 'deal': return id === 'wreck-carry' ? (weak ? 5 : 65) : id === 'patch-up' ? (weak ? 90 : 10) : id === 'open-hood' ? 60 : id === 'hot-goods' ? (weak ? 5 : 65) : 40;
       case 'build': return 80 + role[weapons.get(effect.weapon)!.role];
       case 'fusion': return 100;
       case 'rank': {

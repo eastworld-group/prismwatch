@@ -6,11 +6,11 @@ export const TUNING = {
   waves: 15,
   hpPerPoint: 10,
   /** Gentle at first, so every run gets to build something. Then steeper than the cards grow, so a win is close and a loss comes late. */
-  hpGrowth: { early: 1.18, late: 1.42, lateFrom: 6 },
+  hpGrowth: { early: 1.18, late: [1.42, 1.42, 1.42], lateFrom: 6 },
   /** One choice after a wave, never more. It takes up to this many earned cards at once, and the card counts that often. The rest waits. */
   cardsPerPick: 3,
-  /** On top of the numbers in bosses.ts. */
-  bossHp: 2.6,
+  /** Boss health on each stage, on top of the numbers in bosses.ts and `stageHp`. */
+  bossHp: [2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6],
   /** Enemy and boss health on each stage, measured with simulated careers. Not a smooth line: some stages have harder machines, so they get less health. */
   stageHp: [10, 60, 150, 260, 320, 540, 880, 1200, 1600, 2200, 6000, 16000, 18000, 18500, 25000, 37000, 53000, 62000, 90000, 135000, 200000, 200000, 340000, 520000, 720000, 1150000, 2200000, 3800000, 4600000, 4900000],
   /** The first waves of stage 1 are weaker still, so that a very first run gets to build something. */
@@ -55,8 +55,10 @@ export const TUNING = {
   },
   /** How far behind the first enemy a slug can still hit another one. */
   slugCarry: 160,
-  /** Waves after which something else than cards waits. */
+  /** Waves after which something else than cards waits, in the very first runs and without plans. */
   visitors: { 3: 'crossroads', 5: 'mechanic', 7: 'crossroads', 10: 'dealer', 11: 'crossroads' },
+  /** With plans, two different guests come in every run, each at one of two waves. A short cut never leaves these out. */
+  guests: { pool: ['mechanic', 'dealer', 'copier', 'smith', 'wreck'], waves: [[4, 5], [8, 10]] },
   maxEnemies: 512,
   maxProjectiles: 768,
   fusion: {

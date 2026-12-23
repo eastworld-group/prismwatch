@@ -38,7 +38,7 @@ export function goalOf(effect: CardEffect): GoalId | null {
     case 'weapon': return goalOfNumbers(Object.keys({ ...effect.add, ...effect.mul }));
     case 'flat': return effect.flat === 'base-hp' || effect.flat === 'repair' ? 'city' : 'energy';
     case 'all': return 'more';
-    case 'deal': case 'road': return null;
+    case 'deal': case 'road': case 'plan': case 'gamble': return null;
   }
 }
 
@@ -56,7 +56,7 @@ export function targetOf(card: CardDef): string {
   if (card.id.startsWith('bomb-')) return 'Bombs';
   if (e.kind === 'all') return needs?.weapons ? needs.weapons.map((w) => weaponDef(w)?.name).join(' + ') : 'All weapons';
   if (e.kind === 'fusion') return 'All direct hits';
-  if (e.kind === 'deal') return '';
+  if (e.kind === 'deal' || e.kind === 'plan' || e.kind === 'gamble') return '';
   if (e.kind === 'stat' && e.stat.startsWith('damage-')) return `All ${e.stat.slice(7)} weapons`;
   switch (goalOf(e)) {
     case 'city': return 'City';
