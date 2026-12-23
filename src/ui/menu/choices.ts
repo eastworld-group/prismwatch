@@ -36,6 +36,7 @@ export function createChoices(ctx: Ctx, closed: () => void) {
     }, 'Choose one'), 'choose');
     confirm.disabled = true;
     const cards = row.nodes.map(({ name, text, action }, i) => {
+      const grown = ask === 'robot' ? info.road.forks[0].options[i]!.set : null;
       const look = roadOutfit(save, row.form, action);
       const card = keyed(button('pm-fork-card pw-plate', () => {
         selected = i as 0 | 1;
@@ -43,7 +44,7 @@ export function createChoices(ctx: Ctx, closed: () => void) {
         cards.forEach((other, j) => other.setAttribute('aria-pressed', String(j === i)));
         confirm.disabled = false;
         confirm.textContent = choiceLabel(ask, name);
-      }, living(look), h('strong', '', name), h('span', '', text)), `choice-${i}`);
+      }, h('span', 'pm-fork-looks', living(look), grown ? h('span', 'pm-dim', 'grows into') : null, grown ? portrait(grown, 4) : null), h('strong', '', name), h('span', '', text)), `choice-${i}`);
       card.setAttribute('aria-pressed', 'false');
       return card;
     });

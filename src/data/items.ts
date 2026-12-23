@@ -83,32 +83,32 @@ const SHARE = 0.25;
 
 /** Six sets. A weapon of a set makes Rusty fight like it, and 2 or 4 pieces of gear of a set pay a bonus. `weapons`: main gun, the one in the backpack, and the third, or the last one if that is already carried. */
 export const SET_DEFS: readonly SetDef[] = [
-  { id: 'rook', name: 'Rook', text: 'Castle walls and big blasts', shot: 'rocket', weapons: ['seeker-missiles', 'siege-rocket', 'arc-coil', 'gravity-charge'], bonuses: [
+  { id: 'rook', name: 'Rook', text: 'Huge blasts from a walking castle', shot: 'rocket', weapons: ['seeker-missiles', 'siege-rocket', 'arc-coil', 'gravity-charge'], bonuses: [
     { pieces: 2, text: 'Every blast is 25% wider', effect: stat('splash-radius', 0.25) },
     { pieces: 4, text: '+50% boss damage and +25% to all damage', effect: stat('boss-damage', 0.5), share: SHARE }], builds: [
     { name: 'Siege', finals: ['Sunlance', 'Ironfang'], text: 'Missiles pierce one more enemy and hit 60% harder, but reload 25% slower', effect: gun('seeker-missiles', { damage: 1.6, cooldown: 1.25 }, { pierce: 1 }), shape: 2 },
     { name: 'Bombard', finals: ['Volcano', 'Earthsplitter'], text: 'Every blast is 35% wider, and Siege Rockets are 50% stronger', effect: both(stat('splash-radius', 0.35), gun('siege-rocket', {}, { power: 0.5 })), shape: 1 }] },
-  { id: 'juno', name: 'Juno', text: 'Racing red. Heat and speed', shot: 'beam', weapons: ['lance-laser', 'scorch-jet', 'cryo-beam', 'gravity-charge'], bonuses: [
+  { id: 'juno', name: 'Juno', text: 'Fires fast and burns what comes close', shot: 'beam', weapons: ['lance-laser', 'scorch-jet', 'cryo-beam', 'gravity-charge'], bonuses: [
     { pieces: 2, text: 'All weapons fire 20% faster', effect: stat('fire-rate', 0.2) },
     { pieces: 4, text: '+35% red damage and +25% to all damage', effect: stat('damage-red', 0.35), share: SHARE }], builds: [
     { name: 'Needle', finals: ['Comet', 'Razorwind'], text: 'The beam heats up twice as fast', effect: gun('lance-laser', { rampTicks: 0.5 }), shape: 1 },
     { name: 'Inferno', finals: ['Meteor', 'Wildfire'], text: '+35% red damage, and the Scorch Jet is 50% stronger', effect: both(stat('damage-red', 0.35), gun('scorch-jet', {}, { power: 0.5 })), shape: 2 }] },
-  { id: 'nix', name: 'Nix', text: 'A hood, claws and sharp tricks', shot: 'disc', weapons: ['buzz-blade', 'rail-driver', 'arc-coil', 'gravity-charge'], bonuses: [
+  { id: 'nix', name: 'Nix', text: 'One more card to choose from, and a rail gun', shot: 'disc', weapons: ['buzz-blade', 'rail-driver', 'arc-coil', 'gravity-charge'], bonuses: [
     { pieces: 2, text: 'Finishes machines below 10% health', effect: hook('execute', { share: 0.1 }) },
     { pieces: 4, text: '2 more cards at the start and +25% to all damage', effect: flat('start-picks', 2), share: SHARE }], builds: [
     { name: 'Twin', finals: ['Night Hunter', 'Shadowflame'], text: 'One more blade per throw, each 80% as strong', effect: gun('buzz-blade', { damage: 0.8 }, { count: 1 }), shape: 1 },
     { name: 'Reaper', finals: ['Doomcaller', 'Eclipse'], text: 'Finishes machines below 15% health, and blades hit 20% harder', effect: both(hook('execute', { share: 0.15 }), gun('buzz-blade', { damage: 1.2 })), shape: 2 }] },
-  { id: 'hive', name: 'Hive', text: 'Honey yellow, and drones everywhere', shot: 'rocket', weapons: ['seeker-missiles', 'arc-coil', 'gravity-charge', 'siege-rocket'], bonuses: [
+  { id: 'hive', name: 'Hive', text: 'A cloud of missiles, and lightning', shot: 'rocket', weapons: ['seeker-missiles', 'arc-coil', 'gravity-charge', 'siege-rocket'], bonuses: [
     { pieces: 2, text: 'A drone flies along and fires missiles', effect: hook('escort', { every: 60, count: 1, seconds: 0.35 }) },
     { pieces: 4, text: '2 more drones and +25% to all damage', effect: hook('escort', { every: 60, count: 2, seconds: 0.35 }), share: SHARE }], builds: [
     { name: 'Swarm', finals: ['Firefly', 'Hornet'], text: 'Twice the missiles, each 58% as strong', effect: gun('seeker-missiles', { count: 2, damage: 0.58, miniDamage: 0.58 }), shape: 1 },
     { name: 'Queen', finals: ['Sun Queen', 'Mantis Queen'], text: '2 more drones fly along, and missiles hit 25% harder', effect: both(hook('escort', { every: 60, count: 2, seconds: 0.35 }), gun('seeker-missiles', { damage: 1.25 })), shape: 2 }] },
-  { id: 'isla', name: 'Isla', text: 'Frost and patience', shot: 'beam', weapons: ['lance-laser', 'cryo-beam', 'arc-coil', 'gravity-charge'], bonuses: [
+  { id: 'isla', name: 'Isla', text: 'Slows everything, and slowed machines break', shot: 'beam', weapons: ['lance-laser', 'cryo-beam', 'arc-coil', 'gravity-charge'], bonuses: [
     { pieces: 2, text: 'Slowed enemies take 25% more damage', effect: hook('shatter', { bonus: 0.25 }) },
     { pieces: 4, text: 'Slows last 50% longer and +25% to all damage', effect: stat('slow-time', 0.5), share: SHARE }], builds: [
     { name: 'Fan', finals: ['Aurora', 'Snowblade'], text: 'One more beam, each 65% as strong', effect: gun('lance-laser', { dps: 0.65 }, { beams: 1 }), shape: 2 },
     { name: 'Glacier', finals: ['Avalanche', 'Icebreaker'], text: 'Slowed enemies take 25% more damage, and slows last 30% longer', effect: both(hook('shatter', { bonus: 0.25 }), stat('slow-time', 0.3)), shape: 1 }] },
-  { id: 'bram', name: 'Bram', text: 'A blacksmith who holds the wall', shot: 'disc', weapons: ['buzz-blade', 'scorch-jet', 'shield-pylon', 'gravity-charge'], bonuses: [
+  { id: 'bram', name: 'Bram', text: 'A tougher city, and a forge flame', shot: 'disc', weapons: ['buzz-blade', 'scorch-jet', 'shield-pylon', 'gravity-charge'], bonuses: [
     { pieces: 2, text: 'Wall guns are 30% stronger, and +60 city health', effect: both(stat('turret-power', 0.3), flat('base-hp', 60)) },
     { pieces: 4, text: 'Wall guns are 50% stronger and +25% to all damage', effect: stat('turret-power', 0.5), share: SHARE }], builds: [
     { name: 'Guillotine', finals: ['Warhammer', 'Forgefire'], text: 'Blades are 60% wider and hit 30% harder, but reload 20% slower', effect: gun('buzz-blade', { damage: 1.3, width: 1.6, cooldown: 1.2 }), shape: 2 },

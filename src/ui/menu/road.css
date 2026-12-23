@@ -39,6 +39,10 @@
 .pm-fork-card[aria-pressed=true]::after {
   content: "✓"; position: absolute; top: .45em; right: .6em; color: var(--green); font-size: 1.45em;
 }
+.pm-fork-looks { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); justify-items: center; min-height: 0; height: 100%; }
+.pm-fork-looks:has(.pm-portrait) { grid-template-rows: minmax(0, 2fr) auto minmax(0, 3fr); }
+.pm-fork-looks .pm-portrait { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.pm-fork-looks > .pm-dim { font-size: max(12px, .85em); }
 .pm-choices .pw-main { min-height: 3em; font-size: 1.26em; }
 @container (max-height: 610px) {
   .pm-choices { gap: .4em; }
