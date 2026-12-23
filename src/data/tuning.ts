@@ -10,7 +10,7 @@ export const TUNING = {
   /** On top of the numbers in bosses.ts. */
   bossHp: 2.6,
   /** Enemy and boss health on each stage. Steepest early, where upgrades are cheapest. */
-  stageHp: [1.2, 14, 30, 50, 85, 160, 380, 540, 1200, 1700],
+  stageHp: [1.8, 14, 30, 50, 85, 160, 380, 540, 1200, 1700],
   /** Waves with an elite. */
   eliteWaveHp: 1.35,
   /** A share of an armoured enemy's hit always gets through. */

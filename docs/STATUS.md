@@ -21,7 +21,7 @@
 - `npm run check`: types, lint, build and 628 unit tests, with the speed test on its own
 - `npm run shots`: 41 browser tests in Chromium and WebKit. 3 skipped where an engine cannot do them. On a computer that was busy with other work, 3 of them ran out of time and passed when run again
 - Reviews: Codex read Claude's code, a Claude subagent read Codex's. See `docs/reports/v4-review.md`
-- Simulated careers from an empty save, 21 players: stage 1 won in run 1, stage 5 in run 10, all ten stages in about run 25 (middle player)
+- Simulated careers from an empty save, 21 players: stage 1 won in run 2, stage 5 in run 10, all ten stages in about run 25 (middle player)
 - In the same situations, cards picked with a plan win 38% of runs, random cards 11%
 
 ## Not tested

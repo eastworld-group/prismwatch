@@ -78,10 +78,10 @@ Parts, robot purchases and the tree: at once. Crates: run 1. Missions: run 2. Wa
 ## Balance goals (bots check them)
 | | Goal |
 |---|---|
-| First run, sensible player | Reaches wave 3 to 6, then falls |
+| First run, sensible player | Reaches wave 3 to 7, then falls |
 | After every run in the first 10 | At least one upgrade can be bought |
 | Path chosen | Run 4 to 6 |
-| Stage 1 won | Run 1 to 4 |
+| Stage 1 won | Run 2 to 6 |
 | A plan against random picks | At least three times the wins |
 | The seven families | Each wins about as often as the others, with no family that is a trap |
 | Campaign beaten | Run 25 to 45, about the same on every path and robot |
