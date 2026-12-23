@@ -5,7 +5,7 @@ import { light } from './suit';
 
 // Some partner ranks only change wings or chest light. These pieces earn their own
 // hardware on Rusty, so a single merge is visible even without the rest of the set.
-export function finishParts(art: CharacterArt, set: SetId, look: Tier): CharacterArt {
+export function finishParts(art: CharacterArt, set: SetId, look: Tier, classicGun: boolean): CharacterArt {
   if (look < 2) return art;
   const e = light[set], last = look === 4, high = look >= 3;
   const trim = last ? DAWN : BONE;
@@ -71,5 +71,6 @@ export function finishParts(art: CharacterArt, set: SetId, look: Tier): Characte
         + disc(158, 59, 16, 'none', e.main, 4);
       break;
   }
+  if (!classicGun) delete extra.prop;
   return { ...art, parts: art.parts.map(p => extra[p.name] ? { ...p, svg: p.svg + extra[p.name] } : p) };
 }
