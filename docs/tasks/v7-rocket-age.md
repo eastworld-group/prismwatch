@@ -36,3 +36,6 @@ Write a generator `docs/design/style-X/draw.mjs` (X is your letter) that writes 
 You cannot start a browser. A service outside watches your folder. Some seconds after you write the SVG files it draws `shots/style.png`: the six large, below them as black silhouettes, below them at battle size on a night sky. Errors go to `shots/style.txt`. **Open the picture, be a hard critic, and improve in at least six rounds.** Ask each time: would this sell the game on a store page? Is it the same robot six times? Is it clearly this style, and not just a new colour on the old drawing? Are hands, joints and weapons convincing? Is the light the same everywhere? If the picture is not new after two minutes, go on and say so.
 
 Do not commit, install or deploy. Finish with `docs/design/style-X/README.md` in 10 lines: the idea in one sentence, five rules of the style, what is strongest, what is weakest, and how much work it is to redraw 24 forms and 42 items like this.
+
+## Changed later, and stronger than anything above
+Rusty has **no face and no goggles** any more. He wears the full helmet described in `docs/research/rocket-age.md` under "Who Rusty is", and his six pictures follow the table "He keeps upgrading".

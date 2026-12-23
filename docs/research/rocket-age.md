@@ -18,12 +18,23 @@
 The film character belongs to others: Disney holds the rights, and the family of his creator has moved to take them back from June 2028, according to [one report](https://bwspotlight.com/2026/10/28/disney-losing-the-rocketeer/). This game is public, so we never draw his gold helmet with the back fin and the slotted mouth, the dark almond eyes, the red-brown jacket with two rows of brass buttons, or his lettering, and never use his name in the game.
 
 ## Who Rusty is
-A mail pilot's mechanic made of tin who found a rocket pack that was far too big for him. The city has no other flyer left. He is cheeky and brave, and gets better gear, not a new soul.
+A mail pilot's mechanic who found a rocket pack that was far too big for him. The city has no other flyer left. He is cheeky and brave, and he stays the **same hero all the way**. Only his gear gets better.
 
-- **Figure:** a slim flyer of human size. Leather jacket, breeches, broad belt, tall boots, harness with two bottles. Long legs, small waist, angular planes.
-- **Always there:** flying goggles with narrow amber glass that glows, set low under a brow plate, without pupils or white, a patched red glove with a star, a porthole with a fire in his chest.
-- **Growth:** tin and patches, then enamel and leather, then brass, chrome and gold. Pack and weapon grow, his body does not.
-- **Three tempers:** missile = the showman, orange, gold and navy, round fat rockets. Laser = the racer, oxblood, chrome and cream, long thin lines and rings. Blade = the night flyer, plum, copper and dark blue, sharp crescents and propellers.
+- **Figure:** a slim flyer of human size. Leather jacket with a high collar, light breeches, broad belt, tall laced boots, dark gloves, gadgets on the wrists, harness and pack. Long legs, small waist.
+- **Helmet instead of a face:** a full metal helmet of our own design. One wide visor of dark glass that wraps around like a car's windscreen, glowing amber along its lower edge. On top a low comb of **three stepped ridges that sweep forward**, like the crown of a Deco tower. The jaw is a smooth plate with one round radio filter on the side. No fin at the back, no two separate eyes, no mouth slots. Nobody knows who or what is under it.
+- **Always there:** this helmet shape, a patched red glove with a star, a porthole with a fire in his chest.
+- **The jacket:** closed by one slanted zip with a broad fold-over collar. No double row of buttons.
+
+### He keeps upgrading
+| Step | Helmet | Body | Pack | Boots and arms |
+|---|---|---|---|---|
+| Scrap | dented tin, one crack in the visor | worn brown jacket, patches | one rusty bottle on ropes | odd boots, one sparks |
+| First gear | polished tin | mended jacket, proper harness | two steel bottles | laced boots, first wrist gauge |
+| Halfway | brass with a clean visor | red-brown leather, steel shoulder plate | two brass bottles and a turbine between them | greaves, two gauntlets |
+| Final form | gold and enamel in the colours of his path | breastplate over the jacket | big golden pack of the path: rocket rack, racing engine or turbine | boots with jets, gauntlets that work |
+| Beyond | light runs through the three ridges | polished to a mirror | **wings unfold** | everything glows |
+
+- **Three tempers:** missile = the showman, orange, gold and navy. Laser = the racer, oxblood, chrome and cream. Blade = the night flyer, plum, copper and dark blue.
 - **Names:** always Rusty first, then a rank or a title, such as Rocket Rusty or Ace Rusty.
 
 ## What the theme means for the rest of the game
@@ -34,5 +45,3 @@ A mail pilot's mechanic made of tin who found a rocket pack that was far too big
 | Items | Jacket, pack, boots or gloves, helmet, core, weapon: things a flyer wears |
 | Cards and menus | Three speed ribs, a sunburst behind rare cards. Still calm: one ornament a screen |
 | Music | Brass and brushed drums instead of synths |
-
-Open: robot or human under the gear.
