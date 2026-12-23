@@ -116,10 +116,42 @@
 .pm-wall-pads { display: grid; grid-template-columns: 1fr 1fr; gap: .5em; }
 .pm-ui .pm-wall-pad { display: grid; justify-items: center; align-content: center; gap: .4em; min-height: 8.5em; padding: .5em; background: var(--panel); box-shadow: inset 0 2px 0 var(--edge); text-align: center; line-height: 1.2; } .pm-wall-pad > span:last-child { display: grid; } .pm-wall-pad > .pw-pic { font-size: 2em; opacity: .75; } .pm-wall-pad > .pm-turret { font-size: 4.2em; opacity: 1; } .pm-ui .pm-wall-pad.closed { background: none; box-shadow: inset 0 0 0 1px var(--edge-dim); color: var(--dim); } .pm-ui .pm-wall-pad.ready { box-shadow: inset 0 0 0 2px var(--lamp); }
 /* The six parts of the robot. */
-.pm-power { display: flex; align-items: center; justify-content: center; gap: .3em; color: var(--dim); } .pm-power strong { color: var(--bone); font-size: 1.3em; } .pm-part-rows .pm-gear { font-size: .72em; } .pm-part-rows .pm-dim { margin-left: .5em; font-weight: 400; } .pm-grows { display: flex; align-items: center; gap: .4em; } .pm-grows .pw-pic { font-size: .7em; opacity: .6; } .pm-grows strong { color: var(--lamp); }
+.pm-power { display: flex; align-items: center; justify-content: center; gap: .3em; color: var(--dim); } .pm-power strong { color: var(--bone); font-size: 1.3em; } .pm-part-rows .pm-gear { font-size: .72em; } .pm-grows { display: flex; align-items: center; gap: .4em; } .pm-grows .pw-pic { font-size: .7em; opacity: .6; } .pm-grows strong { color: var(--lamp); }
 .pm-ui .pm-help { display: flex; align-items: center; justify-content: center; gap: .5em; min-height: 3em; }
 .pm-turret svg { width: 1em; height: 1em; } .pm-row .pm-turret { font-size: 3.2em; }
 .pm-turret-grows { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .3em; text-align: center; } .pm-turret-grows > span { display: grid; justify-items: center; gap: .2em; padding: .3em 0; background: #0f242b; opacity: .6; } .pm-turret-grows > .has { opacity: 1; background: #24444e; } .pm-turret-grows .pm-turret { font-size: 3.5em; } .pm-turret-grows em { font-style: normal; font-size: .85em; color: var(--dim); }
 .pm-turret-steps { display: grid; gap: .25em; margin: 0; padding: 0; list-style: none; } .pm-turret-steps li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); padding: .3em .6em; background: #0f242b; line-height: 1.25; } .pm-turret-steps li.done { color: var(--lamp); }
 .pm-choice-art { display: grid; place-items: center; min-width: 3em; } .pm-choice-art > .pw-pic { font-size: 2.5em; } .pm-choice-art > .pm-portrait { height: 6em; }
 .pm-damage { display: grid; gap: .25em; margin: 0; padding: 0; list-style: none; } .pm-damage li { display: grid; grid-template-columns: 1.8em 8em minmax(0, 1fr) 3em; align-items: center; gap: .5em; } .pm-damage .pw-pic { font-size: 1.6em; } .pm-damage i { height: .6em; width: calc(var(--bar) * 100%); background: var(--lamp); } .pm-damage strong { text-align: right; }
+
+/* Parts keep their own stripe and progress colour even when wearing tier-coloured gear. */
+.pm-part[data-part=barrel] { --accent: #ff9c88; }
+.pm-part[data-part=loader] { --accent: #ffca70; }
+.pm-part[data-part=plating] { --accent: #8fcdff; }
+.pm-part[data-part=generator] { --accent: #70e4d7; }
+.pm-part[data-part=optics] { --accent: #d0afff; }
+.pm-part[data-part=toolkit] { --accent: #a6e686; }
+.pm-part { grid-template-columns: minmax(0, 1fr); padding: 0; box-shadow: inset 3px 0 var(--accent); }
+.pm-part-main, .pm-part .pm-row-acts { grid-area: 1 / 1; }
+.pm-part-main { display: grid; grid-template-columns: auto minmax(0, 1fr) 5.3em; align-items: center; gap: .35em .55em; padding: .45em .6em .5em .8em; text-align: left; }
+.pm-part .pm-row-acts { align-self: start; justify-self: end; margin: .45em .6em 0 0; position: relative; }
+.pm-part .pm-buy { width: 5.3em; min-height: 48px; }
+.pm-part-main .pm-row-words { min-height: 48px; align-content: center; }
+.pm-part-title, .pm-part .pm-grows { display: flex; flex-wrap: wrap; align-items: center; gap: .15em .4em; }
+.pm-part-title { font-size: .9em; color: var(--dim); }
+.pm-part-title strong { font-size: 1.3em; color: var(--accent); }
+.pm-part-main .pm-gear:not([data-tier]) { --t: var(--accent); --c: var(--accent); }
+.pm-abilities { display: inline-flex; gap: .22em; }
+.pm-abilities i { width: .56em; height: .56em; border-radius: 50%; border: 1px solid var(--dim); }
+.pm-abilities .on { background: var(--accent); border-color: var(--accent); }
+.pm-part-goal, .pm-part-owned, .pm-part-bar { grid-column: 1 / -1; }
+.pm-part-goal, .pm-part-owned { font-size: .91em; line-height: 1.2; color: #c4d4d5; }
+.pm-part.ready .pm-part-goal { color: var(--accent); font-weight: 700; }
+.pm-part-bar { height: 3px; background: #38535b; }
+.pm-part-bar i { display: block; width: var(--progress); height: 100%; background: var(--accent); }
+.pm-part-owned { display: none; }
+.pm-part-main:focus .pm-part-owned { display: block; }
+.pm-part-owned::before { content: "● "; color: var(--accent); }
+.pm-part-skills { display: grid; gap: .35em; }
+.pm-part-skills li { display: grid; grid-template-columns: 2.8em 1fr auto; align-items: center; gap: .35em; line-height: 1.25; color: var(--dim); }
+.pm-part-skills .owned { color: #ffe1a6; }

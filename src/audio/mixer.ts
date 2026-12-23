@@ -20,6 +20,14 @@ function cue(e: SimEvent): Effect | undefined {
     case 'boss-second': return 'boss-start';
     case 'run-end': return e.won ? 'win' : 'loss';
     case 'skill': return e.skill;
+    case 'power-fire': return e.perfect ? 'power-gold' : 'power-shot';
+    case 'power-hit': return e.shot === 'ball' || e.shot === 'rocket' || e.kills ? 'power-hit' : undefined;
+    case 'threat': return e.threat === 'courier' ? 'courier' : 'threat';
+    case 'threat-pop': return e.threat === 'bomb' ? 'bomb' : e.threat === 'courier' ? 'coins' : 'beacon';
+    case 'strike': return e.family === 'ice' ? 'beacon' : e.family === 'shock' ? 'power-shot' : 'bomb';
+    case 'family': return 'fusion';
+    // A bomb that lands is heard as the hit on the city.
+    case 'threat-gone': return;
     case 'spawn': case 'draft-close': return;
     default: return e.kind;
   }

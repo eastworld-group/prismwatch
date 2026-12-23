@@ -8,9 +8,6 @@ export type Track = (typeof TRACKS)[number];
 
 export interface Settings {
   readonly speed: Speed;
-  readonly autoAim: boolean;
-  /** How far the gun turns for the same slide of the thumb, 0.5 to 2. */
-  readonly aimSpeed: number;
   readonly sound: number;
   readonly music: number;
   readonly track: Track;
@@ -35,6 +32,8 @@ export interface SaveV3 {
   readonly stagesWon: readonly StageId[];
   readonly bestWave: Readonly<Partial<Record<StageId, number>>>;
   readonly bestEndless: number;
+  /** Stars earned on each stage, as the numbers of the goals in STAR_GOALS that were met, 0 to 2. Kept from different runs. Missing in older saves. */
+  readonly stars: Readonly<Partial<Record<StageId, readonly number[]>>>;
   /** The path in use. Null while the robot is still Rusty. */
   readonly path: PathId | null;
   /** Rusty's level, 1 to 5. */
@@ -79,5 +78,5 @@ export interface SaveV3 {
 export type Save = SaveV3;
 
 export const DEFAULT_SETTINGS: Settings = {
-  speed: 1, autoAim: false, aimSpeed: 1, sound: 0.8, music: 0.6, track: 'march', vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false,
+  speed: 1, sound: 0.8, music: 0.6, track: 'march', vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false,
 };

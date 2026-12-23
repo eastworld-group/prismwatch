@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GearKey } from '../../contracts';
 import { CRATES, GEAR, PARTS, PATHS, PATH_AT, PATH_MAX, RUSTY_MAX, STAGES, WEAPONS } from '../../data';
 import { fakeMeta, fakeSave } from './fakeMeta';
-import { alike, badge, bestBuy, crateQueue, frontier, groupOf, landing, mergedKey, mustChoose, nextTrait, openTabs, piecesOf, pieceView, roadLevels, robotAt, runTitle, seenId, stageBoss, stageName, stepWeapon, TABS, traitRows, unexplained, waits, whereTo } from './logic';
+import { alike, badge, bestBuy, crateQueue, frontier, groupOf, landing, mergedKey, mustChoose, nextTrait, openTabs, partProgress, piecesOf, pieceView, roadLevels, robotAt, runTitle, seenId, stageBoss, stageName, stepWeapon, TABS, traitRows, unexplained, waits, whereTo } from './logic';
 
 const chosen = { runs: 5, rusty: RUSTY_MAX, path: 'missile', paths: { missile: PATH_AT.evolve } } as const;
 
@@ -89,6 +89,20 @@ describe('gear', () => {
     expect(whereTo(['thumper:1', 'thumper:1', 'boiler:2'], before, after)).toEqual(['Worn now', 'Can merge', 'In the bag']);
   });
   it('opens the best crates last', () => { expect(crateQueue(fakeSave({ crates: { prime: 1, salvage: 2 } }))).toEqual(['salvage', 'salvage', Object.keys(CRATES).at(-1)]); });
+});
+
+describe('part milestones', () => {
+  it.each(PARTS)('tracks progress toward each $name ability and shows completed marks', p => {
+    expect(partProgress(p, 4)).toMatchObject({ progress: 0.8, ready: true, next: p.marks[0], owned: [] });
+    expect(partProgress(p, 10)).toMatchObject({ progress: 0.5, ready: false, next: p.marks[1], owned: [p.marks[0]] });
+    expect(partProgress(p, 24)).toMatchObject({ progress: 0.9, ready: true, next: p.marks[2] });
+    expect(partProgress(p, 25)).toEqual({ progress: 1, ready: false, next: undefined, owned: p.marks });
+  });
+
+  it('suggests the ability and names it before buying', () => {
+    const meta = fakeMeta({ coins: 100, parts: { ...fakeSave().parts, loader: { level: 4, gear: null } } });
+    expect(bestBuy(meta)).toMatchObject({ action: { kind: 'level-part', slot: 'loader' }, gain: 'Every wave opens with 6 missiles' });
+  });
 });
 
 describe('the best buy', () => {

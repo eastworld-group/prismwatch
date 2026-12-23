@@ -1,4 +1,5 @@
-import type { Visitor } from './content';
+import type { FamilyId, Visitor } from './content';
+import type { PowerKind, ThreatKind } from './sim';
 import type { BossId, Colour, EnemyId, EntityId, FusionColour, SkillId, Tick, WeaponId } from './ids';
 
 /** What happened during a tick. Rendering and sound read these. They never change the run. */
@@ -14,7 +15,22 @@ export type SimEvent = { readonly tick: Tick } & (
   | { readonly kind: 'base-hit'; /** What hit it, or null for a bolt or a boss. */ readonly enemy: EnemyId | null; readonly x: number; readonly amount: number; readonly hp: number }
   /** The barrier took it. `broke` when it is gone. */
   | { readonly kind: 'barrier'; readonly x: number; readonly amount: number; readonly broke: boolean }
-  | { readonly kind: 'skill'; readonly skill: SkillId }
+  | { readonly kind: 'skill'; readonly skill: SkillId; readonly x: number; readonly y: number; readonly radius: number }
+  /** A Power Shot leaves the gun. `to` is where a beam ends. */
+  | { readonly kind: 'power-fire'; readonly shot: PowerKind; readonly perfect: boolean; readonly to: { readonly x: number; readonly y: number } }
+  /** It hit something. `kills` counts the machines this blast destroyed. */
+  | { readonly kind: 'power-hit'; readonly shot: PowerKind; readonly x: number; readonly y: number; readonly radius: number; readonly kills: number; readonly perfect: boolean }
+  /** A family's own attack: lightning, a falling bomb, frost. */
+  | { readonly kind: 'strike'; readonly family: FamilyId; readonly x: number; readonly y: number; readonly radius: number }
+  /** The third or sixth card of a family. */
+  | { readonly kind: 'family'; readonly family: FamilyId; readonly step: 0 | 1 }
+  /** The charge is full again. */
+  | { readonly kind: 'power-ready' }
+  | { readonly kind: 'threat'; readonly id: number; readonly threat: ThreatKind; readonly x: number; readonly y: number }
+  /** Shot down. */
+  | { readonly kind: 'threat-pop'; readonly id: number; readonly threat: ThreatKind; readonly x: number; readonly y: number; readonly radius: number }
+  /** A bomb reached the city, or the other two got away. */
+  | { readonly kind: 'threat-gone'; readonly id: number; readonly threat: ThreatKind; readonly x: number; readonly y: number }
   | { readonly kind: 'core'; readonly x: number; readonly y: number }
   | { readonly kind: 'boss-start'; readonly boss: BossId; readonly id: EntityId }
   | { readonly kind: 'boss-warning'; readonly attack: string; readonly ticks: number }

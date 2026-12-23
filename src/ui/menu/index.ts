@@ -58,7 +58,9 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   const sheet = createSheet(() => { sound('back'); ctx.sheet(null); });
   const frame = h('div', 'pm-frame', head, pages, body, foot, nav, sheet.el);
 
-  const moment = createMoment(() => sound('tap'), () => { settle(200); draw(); });
+  // A moment takes the focus. What was pressed gets it back.
+  let pressed = '';
+  const moment = createMoment(() => sound('tap'), () => { settle(200); draw(); focusKey(pressed); });
   const ask = dialog('pm-ask', 'pm-ask-title', '');
   let answer: (() => void) | null = null;
   const askText = h('p'), no = button('pw-plate pw-main', () => closeAsk(false)), yes = button('pw-plate pw-side pw-danger', () => closeAsk(true));
@@ -90,7 +92,14 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     },
     waiting: () => actions.waiting(),
     resume() { sound('tap'); actions.resume(); },
-    moment(m) { if (root.hidden) return; buzz(30); moment.show(m); settle(m.evolves ? EVOLVE_PAUSE : MOMENT_PAUSE); },
+    moment(m) {
+      if (root.hidden) return;
+      const active = document.activeElement;
+      if (moment.el.hidden) pressed = active instanceof HTMLElement ? active.dataset['key'] ?? '' : '';
+      buzz(30);
+      moment.show(m);
+      settle(m.evolves ? EVOLVE_PAUSE : MOMENT_PAUSE);
+    },
     ask(question, run) {
       ask.heading.textContent = question.title;
       askText.textContent = question.text;
@@ -229,8 +238,11 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     foot.replaceChildren(...(action ? [action] : []));
     body.scrollTop = top;
     sheet.draw();
-    if (key) frame.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });
+    if (key) focusKey(key);
     burst(frame);
+  }
+  function focusKey(key: string): void {
+    if (key && results.el.hidden) frame.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });
   }
   function burst(inside: HTMLElement): void {
     for (const key of bursts) for (const el of inside.querySelectorAll(`[data-key="${key}"]`)) replay(el, 'pm-burst');

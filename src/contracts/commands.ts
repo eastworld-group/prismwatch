@@ -1,4 +1,4 @@
-import type { CardId, Speed, Tick, WeaponId } from './ids';
+import type { CardId, Speed, Tick } from './ids';
 import type { RunConfig } from './sim';
 
 /**
@@ -10,13 +10,13 @@ export type CommandBody =
   | { readonly kind: 'speed'; readonly speed: Speed }
   /** Turns the gun towards a point and leaves it there. Nothing is held. Rounded to whole world units. */
   | { readonly kind: 'aim'; readonly x: number; readonly y: number }
+  /** Hands off: the robot aims, fires its Power Shot and uses its skill by itself. The game always turns this on. */
   | { readonly kind: 'auto-aim'; readonly enabled: boolean }
-  | { readonly kind: 'skill' }
+  /** The skill lands on this point, in whole world units. Without one it lands in the middle of the field. */
+  | { readonly kind: 'skill'; readonly x?: number; readonly y?: number }
   | { readonly kind: 'pick'; readonly card: CardId }
   | { readonly kind: 'ban'; readonly card: CardId }
   | { readonly kind: 'reroll' }
-  /** The weapon to build around. While one is set, every choice holds a card for it if there is one left. Set during a choice, it counts from the next. */
-  | { readonly kind: 'focus'; readonly weapon: WeaponId | null }
   /** Take no card. Repairs the base a little. */
   | { readonly kind: 'skip' };
 

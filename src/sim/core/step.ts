@@ -8,6 +8,9 @@ import { flyProjectiles } from '../combat/projectiles';
 import { advanceEnemies } from '../foes/fall';
 import { expireSlows } from '../combat/statuses';
 import { absorb, fireWeapons, onBaseHit, onWaveStart, tickSkill, useSkill } from '../combat/weapons';
+import { drivePower, tickPower } from '../combat/power';
+import { driveSkill, familyClocks } from '../combat/families';
+import { flyThreats, planThreats, spawnThreats } from '../foes/threats';
 import type { Battle } from './battle';
 import { startBoss, tickBoss } from '../foes/boss';
 import { flyBolts, parkBolts, restoreBolts } from '../foes/bolts';
@@ -28,14 +31,14 @@ export function send(run: Battle, command: Command) {
   queue[i] = command;
 }
 
-const forDraft = (c: Command) => c.kind === 'pick' || c.kind === 'skip' || c.kind === 'ban' || c.kind === 'reroll' || c.kind === 'focus';
+const forDraft = (c: Command) => c.kind === 'pick' || c.kind === 'skip' || c.kind === 'ban' || c.kind === 'reroll';
 
 function applyCommands(run: Battle) {
   const { state, commands } = run;
-  let skill = false;
+  let skill: { x?: number; y?: number } | null = null;
   while (commands.length && commands[commands.length - 1]!.tick === state.tick) {
     const command = commands.pop()!;
-    if (command.kind === 'skill') skill = true;
+    if (command.kind === 'skill') skill = command;
     else aimCommand(run, command);
   }
   return skill;
@@ -110,14 +113,18 @@ export function step(run: Battle) {
   spawnDue(run);
   run.grid.rebuild();
   updateAim(run);
-  if (skill) useSkill(run);
-  if (!s.waveTick) onWaveStart(run);
+  if (skill) useSkill(run, skill);
+  if (s.aim.auto) { drivePower(run); driveSkill(run); }
+  if (!s.waveTick) { onWaveStart(run); planThreats(run); }
+  spawnThreats(run);
   periodicEffects(run);
+  familyClocks(run);
   expireSlows(run);
   support(run);
   fireWeapons(run);
   if (s.turrets.length) fireTurrets(run);
   flyProjectiles(run);
+  tickPower(run);
   if (s.turrets.length && run.fires.count) burnCraters(run);
   burn(run);
   const hadBoss = bossWave && !!s.boss;
@@ -129,6 +136,7 @@ export function step(run: Battle) {
     resolveDeaths(run);
     moveFoes(run);
     baseHits(run);
+    if (s.hp) flyThreats(run, hitBase);
     if (s.hp) tickBoss(run, hitBase);
   }
   // Before the bolts return, because a skill can still launch missiles and bolts must stay last in the pool.

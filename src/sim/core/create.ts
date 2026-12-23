@@ -23,7 +23,7 @@ export function createSimWith(draft: Draft, slugs?: Battle['slugs']): CreateSim 
         const won = state.phase === 'won';
         return {
           won, wavesCleared: won ? state.wave : state.wave - 1,
-          ticks: state.tick, level: state.level, kills: state.kills, hp: state.hp,
+          ticks: state.tick, level: state.level, kills: state.kills, hp: state.hp, maxHp: state.maxHp, bombs: { ...run.bombs }, perfects: run.perfects, powerDamage: run.powerDamage,
           config: state.config, fusions: [...state.fusions], cards: [...state.cards],
           coins: state.coins, elites: run.elites, bosses: [...run.bosses], blocked: run.blocked, damageByWeapon: { ...run.damage },
           damageByTurret: { ...run.turretDamage },

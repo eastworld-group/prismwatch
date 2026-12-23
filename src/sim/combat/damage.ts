@@ -1,9 +1,9 @@
 import type { Colour, FusionColour } from '../../contracts';
-import { ELITE, ENEMIES, TUNING } from '../../data';
+import { ELITE, ENEMIES, THREATS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { hitScale } from '../foes/boss';
 import { definitions } from './targeting';
-import { isBoss, statsOf, type Hit } from './state';
+import { alight, isBoss, statsOf, type Hit } from './state';
 
 const colourStat = { red: 'damage-red', green: 'damage-green', blue: 'damage-blue' } as const;
 
@@ -37,9 +37,11 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   }
   const focused = !!e.lit[i];
   if (focused) {
-    const share = state.aim.auto && state.tick >= state.aim.handUntil ? TUNING.lock.autoShare : 1;
-    raw *= 1 + TUNING.lock.bonus * stats['lock-bonus'] * share;
+    raw *= 1 + TUNING.lock.bonus * stats['lock-bonus'];
   }
+  if (!run.piercing && !boss && state.threats.some(t => t.kind === 'beacon')) raw *= THREATS.beaconShield;
+  const kindling = hooks.get('kindling');
+  if (kindling && alight(run, i)) raw *= 1 + kindling.params.bonus!;
   const shatter = hooks.get('shatter');
   if (shatter && e.slow[i]! < 1) raw *= 1 + shatter.params.bonus! * shatter.copies;
   const stand = hooks.get('last-stand')?.params;
@@ -51,11 +53,16 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   const absorbed = Math.min(e.shield[i]!, hit);
   e.shield[i]! -= absorbed;
   const before = e.hp[i]!;
-  const after = before - (hit - absorbed);
+  // The first hit takes a share of the machine, whatever fired it.
+  const ambush = hooks.get('ambush'), { struck } = run.combat.progress;
+  const bite = ambush && !boss && !struck.has(e.id[i]!) ? ambush.params.share! * e.maxHp[i]! : 0;
+  if (bite) struck.add(e.id[i]!);
+  const after = before - (hit - absorbed) - bite;
   const execute = Math.max(hooks.get('execute')?.params.share ?? 0, local.execute ?? 0);
   e.hp[i] = !boss && after < execute * e.maxHp[i]! ? 0 : Math.max(0, after);
   const amount = before - e.hp[i]! + absorbed;
-  run.damage[weapon] = (run.damage[weapon] ?? 0) + amount;
+  if (run.piercing) run.powerDamage += amount;
+  else run.damage[weapon] = (run.damage[weapon] ?? 0) + amount;
   report(run, i, amount, colour ?? primary, focused, hit < raw * 0.5);
   if (!e.hp[i]) {
     const j = deaths.count++;

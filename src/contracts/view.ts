@@ -35,10 +35,6 @@ export interface GameView {
   readonly ready: Promise<void>;
   /** Called by the view once per screen frame with the raw, unsmoothed seconds since the last one. */
   onFrame: ((seconds: number) => RenderFrame | null) | null;
-  /** The player turned the gun. Called with whole field units, at most once a frame. */
-  onAim: ((x: number, y: number) => void) | null;
-  /** How far the gun turns for the same slide, 0.5 to 2. */
-  aimSpeed: number;
   /** Loads what a run needs to draw. Call before `reset`. Quick when nothing changed. */
   prepare(outfit: Outfit, look: string): Promise<void>;
   /** Clears effects and forgets every entity, before a new run. */

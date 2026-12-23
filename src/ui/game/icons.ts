@@ -49,7 +49,9 @@ const FLAKE = 'M16 3V29M4.800 9.500 27.200 22.500M27.200 9.500 4.800 22.500';
 const WRENCH = 'M21 3A8 8 0 0 0 14 13.500L3.500 24 8 28.500 18.500 18A8 8 0 0 0 29 11L24.500 14 19.500 12.500 18.500 7.500Z';
 const CARD = 'M3 5H15L18 8V27H6L3 24Z';
 
+const POWER = svg('<circle class="s" cx="16" cy="16" r="14"/><circle class="d" cx="16" cy="16" r="10.500"/>' + at(16, 16, .78, BLAST));
 const STAT_ICONS: Record<StatId, string> = {
+  'power-damage': POWER, 'power-rate': POWER, 'power-size': POWER,
   'slow-time': svg(line('s', 'M16 4A12 12 0 1 0 28 16', 3) + line('b', 'M16 9V16L21 19', 3) + line('e', 'M25 2V12M20.700 4.500 29.300 9.500M29.300 4.500 20.700 9.500', 2)),
   'skill-rate': svg(line('s', 'M16 4A12 12 0 1 1 5.600 10', 3.4) + p('b', 'M17 0V9L11 4.500Z') + at(16, 16, .5, `<g transform="translate(-16 -16)">${p('e', BOLT)}</g>`)),
   'boss-damage': svg(p('b', 'M5 6 11 9H21L27 6 29 17 24 26H8L3 17Z') + p('d', 'M8 13 14 16V19H9ZM24 13 18 16V19H23ZM11 22H21V24H11Z') + line('e', 'M4 30 28 2', 3)),
@@ -66,6 +68,9 @@ const STAT_ICONS: Record<StatId, string> = {
 };
 
 const HOOK_ICONS: Record<HookId, string> = {
+  'power-fan': POWER, 'power-freeze': POWER, 'power-burn': POWER, 'power-pull': POWER, 'power-echo': POWER, 'power-rush': POWER, 'power-chain': POWER, 'bomb-wide': POWER, 'bomb-heal': POWER,
+  'burn-rounds': POWER, 'ice-rounds': POWER, 'shock-rounds': POWER, 'blast-rounds': POWER, kindling: POWER, 'fire-line': POWER, escort: POWER,
+  wildfire: POWER, frost: POWER, thunder: POWER, airstrike: POWER, wingmen: POWER, ambush: POWER, guard: POWER,
   'lock-echo': svg(BRACKETS + LOCK_MARK + line('e', 'M16 6 26 16 16 26 6 16Z', 1.6)),
   'reserve-rack': svg(at(9, 14, .85, MISSILE) + at(23, 14, .85, MISSILE) + at(16, 12, .85, MISSILE) + p('b', 'M3 24H29V30H3Z') + p('d', 'M6 26h4v2H6ZM14 26h4v2h-4ZM22 26h4v2h-4Z')),
   conductive: svg(at(9, 10, .7, BLAST) + line('e', 'M14 13 19 14 17 19 23 21', 2.6) + at(24, 24, .5, BLAST)),

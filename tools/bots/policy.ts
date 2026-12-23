@@ -1,5 +1,5 @@
 import type { CardId, CommandBody, SimState } from '../../src/contracts';
-import { CARDS, TUNING, WEAPONS } from '../../src/data';
+import { CARDS, FAMILIES, familyCounts, TUNING, WEAPONS } from '../../src/data';
 import type { Rng } from '../../src/sim/rng';
 
 const cards = new Map(CARDS.map(c => [c.id, c]));
@@ -10,8 +10,13 @@ const { gun } = TUNING;
 
 /** What a player who reads the cards would take. */
 export function sensible(s: Readonly<SimState>, offers: readonly CardId[]): CardId {
-  const weak = s.hp < s.maxHp * 0.6;
+  const weak = s.hp < s.maxHp * 0.6, held = familyCounts(s.cards);
+  // A family close to its power is worth more than any single card.
   function value(id: CardId) {
+    const { family } = cards.get(id)!, n = family ? held[family] : 0, steps = family ? FAMILIES.find(f => f.id === family)!.steps.map(x => x.at) : [0];
+    return alone(id) + (steps.some(at => n === at - 1) ? 45 : n < steps.at(-1)! ? n * 7 : 0);
+  }
+  function alone(id: CardId) {
     const card = cards.get(id)!, { effect } = card, base = rarity[card.rarity];
     switch (effect.kind) {
       case 'deal': return id === 'patch-up' ? (weak ? 90 : 10) : id === 'open-hood' ? 60 : id === 'hot-goods' ? (weak ? 5 : 65) : 40;
@@ -30,12 +35,10 @@ export function sensible(s: Readonly<SimState>, offers: readonly CardId[]): Card
   return offers.reduce((best, id) => value(id) > value(best) ? id : best);
 }
 
-export function useSkill({ skill, enemies, boss }: Readonly<SimState>) {
-  if (!skill || !skill.uses || skill.active > 0) return false;
-  if (boss) return true;
-  let near = 0;
-  for (let i = 0; i < enemies.count; i++) if (enemies.y[i]! >= TUNING.baseLine / 2 && ++near >= 6) return true;
-  return false;
+function pointTo(x: number, y: number, rng: Rng, slip: number): CommandBody {
+  const angle = Math.atan2(x - gun.x, gun.y - y) + (rng.float() * 2 - 1) * slip;
+  const turn = Math.max(-1.35, Math.min(1.35, angle));
+  return { kind: 'aim', x: Math.round(gun.x + Math.sin(turn) * 700), y: Math.round(gun.y - Math.cos(turn) * 700) };
 }
 
 /** Points at what lands soonest, a little ahead of it, with a thumb that is `slip` radians off. */
@@ -61,7 +64,5 @@ export function aim({ enemies: e, boss, weapons: [main] }: Readonly<SimState>, r
       x += (x - e.prevX[best]!) * flight; y += (y - e.prevY[best]!) * flight;
     }
   }
-  const angle = Math.atan2(x - gun.x, gun.y - y) + (rng.float() * 2 - 1) * slip;
-  const turn = Math.max(-1.35, Math.min(1.35, angle));
-  return { kind: 'aim', x: Math.round(gun.x + Math.sin(turn) * 700), y: Math.round(gun.y - Math.cos(turn) * 700) };
+  return pointTo(x, y, rng, slip);
 }

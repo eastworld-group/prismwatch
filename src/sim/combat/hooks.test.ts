@@ -36,8 +36,9 @@ it('sends every reserve missile to Locked enemies only, once per cooldown', () =
   addEnemy(run, 100, 400);
   for (let n = 0; n < 3; n++) step(run);
   expect(run.state.projectiles.count).toBe(0);
+  // It waited for this one.
   addEnemy(run, TUNING.gun.x, 240);
-  for (let n = 0; n < 5; n++) step(run);
+  for (let n = 0; n < 3; n++) step(run);
   const p = run.state.projectiles;
   expect(p.count).toBe(6);
   expect([...p.target.slice(0, p.count)]).toEqual(Array(6).fill(2));

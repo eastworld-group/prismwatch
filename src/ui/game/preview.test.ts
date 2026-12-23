@@ -26,11 +26,11 @@ describe('what a card says about itself', () => {
   });
   it('shows real numbers, before and after, with everything taken so far', () => {
     expect(changesOf(card('rank-seeker-missiles'), state())).toEqual([{ label: 'Shots', from: '4', to: '6' }]);
-    expect(changesOf(card('power'), state(['power']))).toEqual([{ label: 'Total', from: '+15%', to: '+30%' }]);
+    expect(changesOf(card('sharp-lock'), state(['sharp-lock']))).toEqual([{ label: 'Total', from: '+25%', to: '+50%' }]);
     const plain = changesOf(card('rank-seeker-missiles'), state([], [['seeker-missiles', 2]]))[0]!;
     const strong = changesOf(card('rank-seeker-missiles'), state(['power', 'power'], [['seeker-missiles', 2]]))[0]!;
     expect(plain.label).toBe('Damage');
-    expect(Number(strong.to)).toBeCloseTo(Number(plain.to) * 1.3, 0);
+    expect(Number(strong.to)).toBeCloseTo(Number(plain.to) * 2.2, 0);
   });
   it('counts what behaviours add to their weapon', () => {
     expect(changesOf(card('extra-missiles'), state())).toEqual([{ label: 'Shots', from: '4', to: '6' }]);

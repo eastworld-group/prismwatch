@@ -102,14 +102,12 @@ export function createHud(actions: UiActions): Hud {
   const slots = h('ul', 'pw-slots');
   slots.setAttribute('aria-label', 'Weapons');
   const ranks = new Map<WeaponId, (rank: number) => void>();
-  let speedNow: UiInfo['speed'] = 1, autoNow = false, ready = false;
+  let speedNow: UiInfo['speed'] = 1, ready = false;
   const speedText = h('strong'), speedPips = SPEEDS.map(() => h('i'));
   const speed = button('pw-plate pw-tool', () => actions.setSpeed(SPEEDS[(SPEEDS.indexOf(speedNow) + 1) % SPEEDS.length]!), speedText, h('span', 'pw-pips', ...speedPips));
-  const autoText = h('strong');
-  const auto = button('pw-plate pw-tool pw-auto', () => actions.send({ kind: 'auto-aim', enabled: !autoNow }), h('span', '', 'Auto-aim '), autoText);
   const useSkill = () => { if (ready) actions.send({ kind: 'skill' }); };
   const skill = skillButton(useSkill);
-  const tools = h('div', 'pw-tools', auto, speed);
+  const tools = h('div', 'pw-tools', speed);
   const showSkill = memo((show: boolean) => { if (show) tools.append(skill.el); else skill.el.remove(); });
   const bottom = h('div', 'pw-bottom', slots, tools);
   const alarm = h('div', 'pw-alarm');
@@ -133,13 +131,6 @@ export function createHud(actions: UiActions): Hud {
     speed.setAttribute('aria-label', `Speed x${v}`);
     speedPips.forEach((pip, i) => pip.classList.toggle('on', i <= SPEEDS.indexOf(v)));
   });
-  const setAuto = memo((on: boolean) => {
-    autoNow = on;
-    auto.setAttribute('aria-pressed', String(on));
-    autoText.textContent = on ? 'on' : 'off';
-    auto.setAttribute('aria-label', `Auto-aim ${autoText.textContent}`);
-  });
-
   return {
     top, pause, bottom, alarm, useSkill,
     update(state, info) {
@@ -178,7 +169,6 @@ export function createHud(actions: UiActions): Hud {
         skill.setUses(`${state.skill.uses}/${state.skill.usesMax}`);
       }
       setSpeed(info.speed);
-      setAuto(state.aim.auto);
       for (const {weapon, rank} of state.weapons) {
         if (!ranks.has(weapon)) {
           const slot = weaponSlot(weapon);

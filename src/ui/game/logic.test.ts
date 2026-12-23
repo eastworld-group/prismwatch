@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { WeaponId } from '../../contracts';
 import { CARDS, WEAPONS } from '../../data';
 import { cardIcon, effectIcon, weaponIcon } from './icons';
+import { hasPicture } from './pictures';
 import { PressGuard, barSteps, cityIsLow, cardView, damageRows, fusionProgress, resultText, shortNumber, shownHp, skillView, takenCards } from './logic';
 import { createTips } from './tips';
 
@@ -78,10 +79,10 @@ describe('card text', () => {
     expect(cardView('build-cryo-beam', build({}))).toMatchObject({ name: 'Cryo Beam', colours: ['blue'] });
   });
   it('counts copies and gives cards the colour they help', () => {
-    expect(cardView('power', build({}, { cards: ['power', 'repair', 'power'] })).note).toBe('Have 2 of 4');
+    expect(cardView('power', build({}, { cards: ['power', 'repair', 'power'] })).note).toBe('Have 2 of 2');
     expect(cardView('power', build({})).note).toBe('');
-    expect(cardView('red-core', build({})).colours).toEqual(['red']);
-    expect(cardView('shatter', build({})).colours).toEqual(['blue']);
+    expect(cardView('sidewind', build({})).colours).toEqual(['red']);
+    expect(cardView('blackout', build({})).colours).toEqual([]);
     expect(cardView('fusion-cyan', build({}))).toMatchObject({ note: 'Green + blue', colours: ['green', 'blue'] });
   });
   it('separates the health price from the benefit only on costly deals', () => {
@@ -101,6 +102,7 @@ describe('card text', () => {
       expect(view.name && view.text, c.id).toBeTruthy();
       expect(view.name + ' ' + view.text).not.toMatch(/\b(base|scrap|focus|gold|lock)\b/i);
       expect(cardIcon(c), `${c.id} has no icon`).not.toBe(unknown);
+      expect(hasPicture(c), `${c.id} has no picture for "${c.word}"`).toBe(true);
     }
     expect(WEAPONS.every((w) => weaponIcon(w.id) !== unknown)).toBe(true);
   });
@@ -141,8 +143,8 @@ describe('readouts', () => {
     expect([0.4, 999, 999.6, 1250, 9990, 34567, 999999, 1200000].map(shortNumber)).toEqual(['0', '999', '1k', '1.2k', '9.9k', '34k', '999k', '1.2m']);
   });
   it('sorts damage and survives a run without any', () => {
-    expect(damageRows({ damageByWeapon: {}, damageByTurret: {} })).toEqual([]);
-    expect(damageRows({ damageByWeapon: { 'cryo-beam': 25, 'lance-laser': 50, 'siege-rocket': 0 }, damageByTurret: { 'missile-rack': 25 } }).map((r) => [r.id, r.wall, r.percent, r.bar])).toEqual([['lance-laser', false, 50, 1], ['cryo-beam', false, 25, 0.5], ['missile-rack', true, 25, 0.5]]);
+    expect(damageRows({ damageByWeapon: {}, damageByTurret: {}, powerDamage: 0 })).toEqual([]);
+    expect(damageRows({ damageByWeapon: { 'cryo-beam': 25, 'lance-laser': 50, 'siege-rocket': 0 }, damageByTurret: { 'missile-rack': 25 }, powerDamage: 0 }).map((r) => [r.id, r.wall, r.percent, r.bar])).toEqual([['lance-laser', false, 50, 1], ['cryo-beam', false, 25, 0.5], ['missile-rack', true, 25, 0.5]]);
   });
   it('says plainly how the run ended', () => {
     const run = { ticks: 1, level: 1, kills: 1, damageByWeapon: {}, hp: 1, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, config: { seed: 1, stage: 1, endless: false, robot: 'rook', robotLevel: 1, loadout: ALL, effects: [], ascension: 0 } } as const;
@@ -152,51 +154,35 @@ describe('readouts', () => {
     expect(resultText({ ...run, won: false, wavesCleared: 31, config: { ...run.config, endless: true } })).toMatchObject({ wave: 32 });
   });
   it('counts taken cards and leaves weapons and fusions to their own lists', () => {
-    expect(takenCards(['power', 'build-cryo-beam', 'power', 'fusion-cyan', 'repair']).map((c) => [c.name, c.count])).toEqual([['Reactor boost', 2], ['Repair crew', 1]]);
+    expect(takenCards(['power', 'build-cryo-beam', 'power', 'fusion-cyan', 'repair']).map((c) => [c.name, c.count])).toEqual([['Heavy rounds', 2], ['Patch team', 1]]);
   });
 });
 
 describe('tips', () => {
-  const state = () => ({
-    phase: 'combat' as const, boss: null, draft: null, cards: [] as string[],
-    aim: { x: 0, y: 0, auto: true, handUntil: 0 },
-  });
+  const fight = (cards: string[] = [], threats: { kind: string }[] = []) => ({ phase: 'combat' as const, draft: null, cards, threats });
+  const choice = (cards: string[] = []) => ({ ...fight(cards), phase: 'draft' as const, draft: { visitor: null, level: 1, offers: ['power'] } });
 
-  it('waits for a hand turn, stays quiet on Auto-aim and explains firing once', () => {
-    const tips = createTips(), byHand = state();
-    byHand.aim.auto = false;
-    expect(tips.update(state(), 0)).toBe('');
-    expect(tips.update(byHand, 0)).toBe('Slide to turn the gun');
-    const turned = state();
-    turned.aim.handUntil = 123;
-    expect(tips.update(turned, 100)).toBe('It fires by itself');
-    expect(tips.update(turned, 4000)).toBe('');
-    tips.reset();
-    expect(tips.update(state(), 4100)).toBe('');
-  });
-  it('remembers a turn in the save across new screens', () => {
-    const seen: string[] = [];
-    const memory = { save: { seen }, act({ id }: { id: string }) { seen.push(id); return true; } };
-    const turned = state();
-    turned.aim.handUntil = 123;
-    const tips = createTips(memory);
-    tips.update(turned, 0);
-    tips.update(turned, 100);
-    expect(seen).toEqual(['tip-aim']);
-    expect(createTips(memory).update(state(), 200)).toBe('');
-  });
-  it('teaches picks and boss marks until the player succeeds', () => {
+  it('says once that the robot fights by itself', () => {
     const tips = createTips();
-    const draft = { ...state(), phase: 'draft' as const, draft: { visitor: null, level: 1, offers: ['power'] } };
-    expect(tips.update(draft, 0)).toBeTruthy();
-    tips.update({ ...state(), cards: ['power'] }, 1);
-    expect(tips.update(draft, 2)).toBe('');
-    const boss = { id: 1, boss: 'rivetmaw' as const, second: false, mini: false, stunned: 0, attack: {
-      id: 'charge', tick: 1, warnTicks: 60, rule: 'all' as const, real: 0, marks: [{ x: 0, y: 0, radius: 8, lit: 0, need: 5, open: true }],
-    } };
-    expect(tips.update({ ...state(), boss }, 3)).toBe('Point at the marks');
-    tips.update({ ...state(), boss: { ...boss, attack: null, stunned: 1 } }, 4);
-    expect(tips.update({ ...state(), boss }, 5)).toBe('');
+    expect(tips.update(fight(), 0)).toMatch(/fights by itself/);
+    expect(tips.update(fight(), 1000)).toMatch(/fights by itself/);
+    expect(tips.update(fight(), 9000)).toBe('');
+  });
+  it('explains the first card, then families, and the first bomb', () => {
+    const tips = createTips();
+    expect(tips.update(choice(), 0)).toBe('Tap one for this run');
+    expect(tips.update(choice(['power']), 100)).toMatch(/3 of one colour/);
+    expect(tips.update(choice(['power']), 90000)).toMatch(/3 of one colour/);
+    tips.update(fight(['power']), 100000);
+    expect(tips.update(choice(['power', 'repair']), 110000)).toBe('');
+    expect(tips.update(fight([], [{ kind: 'courier' }]), 120000)).toBe('');
+    expect(tips.update(fight([], [{ kind: 'bomb' }]), 130000)).toMatch(/bomb/i);
+  });
+  it('remembers what was said in the save', () => {
+    const seen: string[] = [], memory = { save: { seen }, act({ id }: { id: string }) { seen.push(id); return true; } };
+    createTips(memory).update(fight(), 0);
+    expect(seen).toEqual(['tip-watch']);
+    expect(createTips(memory).update(fight(), 9000)).toBe('');
   });
 });
 

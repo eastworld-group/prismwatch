@@ -1,8 +1,10 @@
-import { COMBAT, TUNING } from '../../data';
+import { FIELD_W } from '../../contracts';
+import { COMBAT, POWER, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { damage } from './damage';
 import { aftermath } from './ground';
 import { salvo } from './launch';
+import { atLeast, dropSkill } from './power';
 import { isBoss, statsOf } from './state';
 import { freeze } from './statuses';
 import { definitions } from './targeting';
@@ -68,7 +70,7 @@ export function onBaseHit(run: Battle) {
   const counter = hooks.get('counterweight');
   if (counter && s.tick >= progress.counterReady) {
     progress.counterReady = s.tick + counter.params.cooldown!;
-    salvo(run, counter.params.missiles! * counter.copies, counter.params.damage!);
+    salvo(run, counter.params.missiles! * counter.copies, atLeast(run, counter.params.damage!));
   }
 }
 
@@ -77,7 +79,9 @@ export function onWaveStart(run: Battle) {
   if (progress.wave === s.wave) return;
   progress.wave = s.wave;
   const opening = run.build.hooks.get('opening-salvo');
-  if (opening) salvo(run, opening.params.missiles! * opening.copies, opening.params.damage!);
+  if (opening) salvo(run, opening.params.missiles! * opening.copies, atLeast(run, opening.params.damage!));
+  const guard = run.build.hooks.get('guard')?.params;
+  if (guard) raiseBarrier(run, s.maxHp * guard.share!, s.maxHp * guard.share!);
   const wave = run.skill?.params.wave;
   if (wave) raiseBarrier(run, wave, wave);
 }
@@ -86,15 +90,18 @@ function cooldown(run: Battle) {
   return Math.ceil(run.skill!.cooldown / run.build.stats['skill-rate']);
 }
 
-export function useSkill(run: Battle) {
+export function useSkill(run: Battle, at: { readonly x?: number; readonly y?: number } = {}) {
   const { state: s, combat: { progress } } = run;
   const { skill, enemies: e } = s;
   if (s.phase !== 'combat' || !skill || !run.skill || !skill.uses) return;
   const p = run.skill.params;
   if (skill.uses === skill.usesMax) skill.cooldown = skill.cooldownMax = cooldown(run);
   skill.uses--;
+  progress.clocks['skill'] = s.tick;
   skill.active += p.ticks ?? 0;
-  run.emit({ tick: s.tick, kind: 'skill', skill: skill.id });
+  const x = Math.min(FIELD_W, Math.max(0, Math.round(at.x ?? FIELD_W / 2))), y = Math.min(TUNING.baseLine, Math.max(0, Math.round(at.y ?? TUNING.baseLine / 2)));
+  run.emit({ tick: s.tick, kind: 'skill', skill: skill.id, x, y, radius: POWER.drop.radius });
+  dropSkill(run, x, y);
   switch (skill.id) {
     case 'barrage':
       salvo(run, p.missiles!, p.damage!, false, 1, true);

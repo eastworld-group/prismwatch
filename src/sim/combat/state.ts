@@ -33,7 +33,15 @@ export function createCombat() {
       counters: new Uint32Array(WEAPONS.length), beamWait: new Float64Array(WEAPONS.length),
       rackTicks: 0, valveTicks: 0, counterReady: 0, hotUntil: 0,
       weldedWave: 0, saves: 0, drones: 0, wave: 0, salvos: [] as number[], temporaryHp: 0,
+      /** Ticks since each family attack last went off. */
+      clocks: {} as Record<string, number>,
+      /** Machines whose first hit is over. Only kept while Ambush needs it. */
+      struck: new Set<number>(),
+      /** What kills have given back to the Power Shot since it last fired. */
+      refunded: 0,
     },
+    /** What `worth` came to this tick. */
+    worth: { tick: -1, value: 0 },
     /** This tick's hit events by enemy and colour. A crowd in a blast reports one number each, not hundreds. */
     hits: { tick: -1, seen: new Map<number, Hit>() },
     // Scratch arrays are reused for every shot.
@@ -43,4 +51,9 @@ export function createCombat() {
 
 export function isBoss(run: Battle, i: number) {
   return run.state.boss?.id === run.state.enemies.id[i];
+}
+
+export function alight(run: Battle, i: number) {
+  const b = run.combat.burns;
+  return b.burningId[i] === run.state.enemies.id[i] && b.burnUntil[i]! > run.state.tick;
 }

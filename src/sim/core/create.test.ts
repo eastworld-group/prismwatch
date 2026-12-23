@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { SimEvent } from '../../contracts';
-import { ECONOMY, TUNING } from '../../data';
+import { ECONOMY, THREATS, TUNING } from '../../data';
 import { createSimWith } from './create';
 import { config, stub } from './fixtures';
 
@@ -91,7 +91,8 @@ it.each([true, false])('runs to a terminal result and stays there (win = %s)', w
     expect(sim.result()?.ticks).toBe(death.tick + 1);
     expect(sim.result()?.bosses).toEqual(['rivetmaw']);
     expect(sim.result()?.elites).toBe(3);
-    expect(sim.result()?.coins).toBe(3 * ECONOMY.perElite + ECONOMY.perBoss);
+    const couriers = events.filter(e => e.kind === 'threat-pop' && e.threat === 'courier').length;
+    expect(sim.result()?.coins).toBe(3 * ECONOMY.perElite + ECONOMY.perBoss + couriers * THREATS.courierCoins);
     expect(events.filter(e => e.kind === 'core')).toHaveLength(3);
     expect(sim.result()?.wavesCleared).toBe(TUNING.waves);
     expect(sim.result()?.damageByWeapon['lance-laser']).toBeGreaterThan(0);
@@ -127,8 +128,8 @@ it('accepts weapons and fusions added in a draft and attributes all hit damage t
   }
   const result = sim.result()!;
   expect(result.won).toBe(true);
-  const amounts = Object.values(result.damageByWeapon);
-  expect(amounts).toHaveLength(4);
+  expect(Object.keys(result.damageByWeapon)).toHaveLength(4);
+  const amounts = [...Object.values(result.damageByWeapon), result.powerDamage];
   expect(amounts.every(n => n > 0)).toBe(true);
   const hits = events.filter(e => e.kind === 'hit');
   expect(hits.some(e => e.colour === 'magenta')).toBe(true);

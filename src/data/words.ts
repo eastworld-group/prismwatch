@@ -1,0 +1,54 @@
+import type { FamilyId, WeaponId } from '../contracts';
+
+/** The one word a card leads with, and its family. */
+export const WEAPON_FAMILY: Readonly<Record<WeaponId, FamilyId>> = {
+  popgun: 'force', 'seeker-missiles': 'swarm', 'buzz-blade': 'force', 'lance-laser': 'fire', 'siege-rocket': 'blast', 'cryo-beam': 'ice',
+  'scorch-jet': 'fire', 'rail-driver': 'force', 'arc-coil': 'shock', 'gravity-charge': 'blast', 'shield-pylon': 'city',
+};
+
+const table: Record<FamilyId, Record<string, string>> = {
+  fire: {
+    'burn-rounds': 'Burn', 'fire-line': 'Fire wall', kindling: 'Weaken', 'power-burn': 'Napalm', afterimage: 'Burn', firebreak: 'More flames', firestorm: 'Spread',
+    updraft: 'Pull', ember: 'Embers', firewall: 'Fire ring', 'hot-swap': 'Stay hot', 'laser-split': 'Split', 'wide-aperture': 'Sweep',
+  },
+  ice: {
+    'ice-rounds': 'Slow', 'power-freeze': 'Freeze', shatter: 'Shatter', blackout: 'Freeze all', 'thermal-debt': 'Thaw hit', 'ice-shards': 'Splinter',
+    'cold-wake': 'Cold cloud', 'ice-coffin': 'Freeze', 'winter-circuit': 'Jump', 'ice-fan': 'More beams', brake: 'Slow', 'event-horizon': 'Freeze trap',
+  },
+  shock: {
+    'shock-rounds': 'Jump', 'fast-loader': 'Fast', 'pressure-valve': 'Pulse', 'power-quick': 'Recharge', 'power-rush': 'Rush', 'power-chain': 'Refill', conductive: 'Jump',
+    'rubber-slugs': 'Bounce', static: 'Jump', 'razor-wire': 'Jump', 'twin-poles': 'Twin bolt', 'arc-fork': 'Long jump', 'spark-gap': 'Pierce', surge: 'Surge',
+  },
+  blast: {
+    'blast-rounds': 'Burst', 'wide-blast': 'Wider', 'power-big': 'Huge', 'power-echo': 'Twice', 'power-pull': 'Black hole', 'bomb-wide': 'Big boom', cluster: 'Burst', 'lock-blast': 'Explode',
+    'deep-crater': 'Twice', 'hollow-points': 'Burst', 'vacuum-shell': 'Pull', 'delayed-fuse': 'Mines', 'rail-mines': 'Mines', fault: 'Mines', undertow: 'Pull', sidewind: 'More rockets', binary: 'Double',
+  },
+  swarm: {
+    escort: 'Drone', 'power-fan': 'Triple', 'extra-missiles': 'More', 'free-missile': 'Chain', 'reserve-rack': 'Volley', counterweight: 'Revenge', hunter: 'Hunt', 'opening-salvo': 'Opener',
+    'third-barrel': 'Extra shot', buckshot: 'Split', 'spare-disc': 'Extra blade', 'furnace-rain': 'Scatter', shrapnel: 'Scatter', satellites: 'Scatter', rebound: 'Scatter', crossfire: 'Extra line',
+  },
+  force: {
+    power: 'Heavy', 'sharp-lock': 'Focus', 'wide-lock': 'Wide eye', 'lock-echo': 'Remember', 'tenth-shot': 'Critical', 'armour-break': 'Crack', execute: 'Finish', 'giant-hunter': 'Boss killer',
+    'big-nails': 'Pierce', 'lucky-shot': 'Critical', backfill: 'Critical', needle: 'Pierce', 'saw-teeth': 'Wider', 'heavy-disc': 'Critical', 'prism-scar': 'Pierce', 'flare-tip': 'Critical',
+  },
+  city: {
+    repair: 'Repair', repulse: 'Push back', 'last-stand': 'Last stand', 'emergency-weld': 'Patch', 'spare-heart': 'Second life', 'bomb-heal': 'Salvage', scavenger: 'More cards', salvage: 'Energy',
+    'quick-charge': 'Skill up', shockwave: 'Twice', 'scrap-trap': 'Mines',
+  },
+};
+const plain: Record<string, string> = {
+  'patch-up': 'Repair', 'open-hood': '2 cards', 'good-parts': 'Rare card', 'shady-core': '2 rare cards', 'loose-change': '60 coins', 'hot-goods': '3 cards',
+};
+
+const known = new Map<string, { word: string; family?: FamilyId }>(Object.entries(plain).map(([id, word]) => [id, { word }]));
+for (const [family, cards] of Object.entries(table)) for (const [id, word] of Object.entries(cards)) known.set(id, { word, family: family as FamilyId });
+
+export function wordOf(id: string): { word: string; family?: FamilyId } {
+  const own = known.get(id);
+  if (own) return own;
+  if (id.startsWith('build-')) return { word: 'New weapon', family: WEAPON_FAMILY[id.slice(6) as WeaponId] };
+  if (id.startsWith('rank-')) return { word: 'Level up', family: WEAPON_FAMILY[id.slice(5) as WeaponId] };
+  if (id.startsWith('pair-')) return { word: 'Combo' };
+  if (id.startsWith('fusion-')) return { word: 'Fusion' };
+  throw Error(`No word for card ${id}`);
+}

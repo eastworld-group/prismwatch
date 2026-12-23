@@ -1,45 +1,45 @@
 import type { Save, SimState } from '../../contracts';
+import { familyCounts } from '../../data';
 
-type Playing = Pick<SimState, 'phase' | 'aim' | 'cards' | 'boss' | 'draft'>;
-type Tip = 'tip-aim' | 'tip-pick' | 'tip-marks';
+type Playing = Pick<SimState, 'phase' | 'cards' | 'draft'> & { readonly threats: readonly { readonly kind: string }[] };
+type Tip = 'tip-pick' | 'tip-watch' | 'tip-family' | 'tip-bomb';
 
 interface TipMemory {
   readonly save: Pick<Save, 'seen'>;
   act(action: { kind: 'seen'; id: Tip }): boolean;
 }
+const SHOW_MS = 4200;
 
+/** One short line at a time, each only once. */
 export function createTips(memory?: TipMemory) {
   const learned = new Set<Tip>();
   const known = (id: Tip) => learned.has(id) || memory?.save.seen.includes(id);
-  function learn(id: Tip) {
+  let line = '', until = 0;
+  function say(id: Tip, text: string, now: number) {
     learned.add(id);
     memory?.act({ kind: 'seen', id });
+    line = text;
+    until = now + SHOW_MS;
+    return text;
   }
-
-  let firingUntil = 0;
   return {
-    reset() { firingUntil = 0; },
+    reset() { until = 0; },
     update(state: Playing, now: number): string {
-      if (!known('tip-pick') && state.cards.length) learn('tip-pick');
-      if (state.phase === 'draft') return state.draft?.visitor || known('tip-pick') ? '' : 'Tap one for this run';
+      if (state.phase === 'draft') {
+        if (state.draft?.visitor) return '';
+        if (!state.cards.length) return known('tip-pick') ? '' : 'Tap one for this run';
+        if (!known('tip-pick')) { learned.add('tip-pick'); memory?.act({ kind: 'seen', id: 'tip-pick' }); }
+        // Stays for the whole of the first choice that can follow a plan.
+        if (Object.values(familyCounts(state.cards)).some((n) => n === 1 || n === 2) && (!known('tip-family') || line === FAMILY)) { if (!known('tip-family')) say('tip-family', FAMILY, now); return FAMILY; }
+        return '';
+      }
+      if (line === FAMILY) line = '';
       if (state.phase !== 'combat') return '';
-
-      // Only a hand command sets this, even with Auto-aim switched on.
-      if (!known('tip-aim') && state.aim.handUntil > 0) {
-        learn('tip-aim');
-        firingUntil = now + 3000;
-      }
-      if (state.boss) {
-        const marks = state.boss.attack?.marks;
-        if (known('tip-marks')) return '';
-        if (state.boss.stunned > 0 || (marks?.length && marks.every(m => m.lit >= m.need))) {
-          learn('tip-marks');
-          return '';
-        }
-        return marks?.length ? 'Point at the marks' : '';
-      }
-      if (!known('tip-aim')) return state.aim.auto ? '' : 'Slide to turn the gun';
-      return now < firingUntil ? 'It fires by itself' : '';
+      if (now < until && line) return line;
+      if (!known('tip-watch')) return say('tip-watch', 'Your robot fights by itself. You choose its upgrades', now);
+      if (!known('tip-bomb') && state.threats.some((t) => t.kind === 'bomb')) return say('tip-bomb', 'A bomb! Your robot saves its Power Shot for it', now);
+      return '';
     },
   };
 }
+const FAMILY = 'Take 3 of one colour to unlock its power';

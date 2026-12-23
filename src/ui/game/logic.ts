@@ -225,12 +225,12 @@ export function shortNumber(n: number): string {
   return whole < 1000 ? String(whole) : whole < 1e6 ? cut(whole / 1000, 'k') : cut(whole / 1e6, 'm');
 }
 
-export interface DamageRow { readonly id: WeaponId | TurretId; readonly wall: boolean; readonly name: string; readonly amount: string; readonly percent: number; /** Against the longest bar. */ readonly bar: number }
+export interface DamageRow { readonly id: WeaponId | TurretId | 'power-shot'; readonly wall: boolean; readonly name: string; readonly amount: string; readonly percent: number; /** Against the longest bar. */ readonly bar: number }
 /** Weapons and wall guns together, strongest first. */
-export function damageRows({ damageByWeapon, damageByTurret }: Pick<RunResult, 'damageByWeapon' | 'damageByTurret'>): DamageRow[] {
-  const rows = [...Object.entries(damageByWeapon).map(([id, n]) => ({ id: id as WeaponId, n, wall: false })), ...Object.entries(damageByTurret).map(([id, n]) => ({ id: id as TurretId, n, wall: true }))].filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
+export function damageRows({ damageByWeapon, damageByTurret, powerDamage }: Pick<RunResult, 'damageByWeapon' | 'damageByTurret' | 'powerDamage'>): DamageRow[] {
+  const rows = [{ id: 'power-shot' as const, n: powerDamage, wall: false }, ...Object.entries(damageByWeapon).map(([id, n]) => ({ id: id as WeaponId, n, wall: false })), ...Object.entries(damageByTurret).map(([id, n]) => ({ id: id as TurretId, n, wall: true }))].filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
   const total = rows.reduce((sum, r) => sum + r.n, 0), top = rows[0]?.n ?? 0;
-  return rows.map(({ id, n, wall }) => ({ id, wall, name: [...WEAPONS, ...TURRETS].find((d) => d.id === id)?.name ?? id, amount: shortNumber(n), percent: Math.round((n / total) * 100), bar: n / top }));
+  return rows.map(({ id, n, wall }) => ({ id, wall, name: id === 'power-shot' ? 'Power Shot and skill' : [...WEAPONS, ...TURRETS].find((d) => d.id === id)?.name ?? id, amount: shortNumber(n), percent: Math.round((n / total) * 100), bar: n / top }));
 }
 
 /** Won or lost in one word. `line` never blames. */

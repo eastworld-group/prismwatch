@@ -1,7 +1,8 @@
 import type { Colour, FusionColour } from '../../contracts';
 import { COMBAT, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
-import { damage } from './damage';
+import { damage, splash } from './damage';
+import { worth } from './power';
 import { statsOf, type Stats } from './state';
 import { chill, refreshSlow, setAlight } from './statuses';
 import { trace } from './rays';
@@ -49,6 +50,16 @@ export function jump(run: Battle, source: number, x: number, y: number, first: n
   }
 }
 
+/** What any weapon's hits can carry. */
+function rounds(run: Battle, source: number, i: number, x: number, y: number, base: number) {
+  const { hooks, stats } = run.build;
+  const ice = hooks.get('ice-rounds')?.params, fire = hooks.get('burn-rounds')?.params, shock = hooks.get('shock-rounds')?.params, burst = hooks.get('blast-rounds')?.params;
+  if (ice) chill(run, source, i, ice);
+  if (fire) setAlight(run, 0, i, { burnDps: worth(run, fire.share!), burnTicks: fire.ticks! });
+  if (shock) jump(run, source, x, y, i, base * shock.share!, shock.jumps!, shock.range!, 'yellow');
+  if (burst) splash(run, source, x, y, burst.radius! * stats['splash-radius'], base * burst.share!, 'red', i);
+}
+
 export function directHit(run: Battle, source: number, i: number, base: number, stats = statsOf(run, source), alignedHits = 0) {
   const e = run.state.enemies;
   const x = e.x[i]!, y = e.y[i]!;
@@ -75,4 +86,5 @@ export function directHit(run: Battle, source: number, i: number, base: number, 
   if (stats.jumps) jump(run, source, x, y, i, base * (stats.jumpShare ?? COMBAT.jumpShare),
     stats.jumps, stats.jumpRange ?? COMBAT.jumpRange, definitions.get(run.state.weapons[source]!.weapon)!.colour, stats);
   if (fused(run, 'magenta')) jump(run, source, x, y, i, base * magenta.damageShare, magenta.jumps, magenta.range, 'magenta');
+  rounds(run, source, i, x, y, base);
 }

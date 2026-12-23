@@ -2,9 +2,7 @@ import Phaser from 'phaser';
 import { getOutfitArt, outfitKey } from '../../art/registry';
 import { FIELD_H, FIELD_W } from '../../contracts/ids';
 import type { GameView, Outfit } from '../../contracts/view';
-import { angleTo } from './aim';
 import { lookNamed } from './city';
-import { AimInput } from './input';
 import { clamp, settings } from './paint';
 import { BattleScene, type Costume } from './scene';
 
@@ -19,21 +17,17 @@ export function setViewSettings(next: { readonly shake?: boolean; readonly flash
   if (next.effects !== undefined) settings.effects = clamp(next.effects, 0.3, 1);
 }
 
-/** Draws the battle inside `parent`, a box between 9:16 and 9:20. It asks for a frame through `onFrame` and reports the player's aim through `onAim`. */
+/** Draws the battle inside `parent`, a box between 9:16 and 9:20. It asks for a frame through `onFrame`. */
 export function createGameView(parent: HTMLElement): GameView & { readonly quads: Readonly<Record<string, number>> } {
   // Above 2 the extra pixels cost graphics memory and are hard to see.
   const ratio = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2);
-  let game: Phaser.Game | null = null, input: AimInput | null = null, scene: BattleScene | null = null;
-  /** Where the gun pointed in the last frame. */
-  let angle = 0;
+  let game: Phaser.Game | null = null, scene: BattleScene | null = null;
   let done!: () => void, failed!: (error: unknown) => void;
   const ready = new Promise<void>((resolve, reject) => { done = resolve; failed = reject; });
 
   const view = {
     ready,
     onFrame: null as GameView['onFrame'],
-    onAim: null as GameView['onAim'],
-    aimSpeed: 1,
     /** Quads drawn in the last frame by layer, for the test page. */
     get quads() { return scene?.quads ?? {}; },
     get fps() { return game?.loop.actualFps ?? 0; },
@@ -42,30 +36,18 @@ export function createGameView(parent: HTMLElement): GameView & { readonly quads
       await scene?.dress(costume(outfit, look));
     },
     reset() {
-      input?.release();
       scene?.reset();
     },
     destroy() {
-      input?.destroy();
       game?.destroy(true);
-      game = null; input = null; scene = null;
+      game = null; scene = null;
     },
   };
 
   scene = new BattleScene(costume(BARE, 'night'), ratio, {
-    frame: (seconds) => {
-      input?.flush(seconds);
-      const frame = view.onFrame?.(seconds) ?? null;
-      if (frame) {
-        angle = angleTo(frame.state.aim.x, frame.state.aim.y);
-        // A slide ends where the battle stops. Its rest would never reach the gun.
-        if (frame.paused || frame.state.phase !== 'combat') input?.release();
-      }
-      return frame;
-    },
+    frame: (seconds) => view.onFrame?.(seconds) ?? null,
     ready: () => {
       if (!game) return;
-      input = new AimInput(game.canvas, { angle: () => angle, speed: () => view.aimSpeed, send: (x, y) => view.onAim?.(x, y) });
       done();
     },
     // Leaving before the drawings are ready is not a failure.
@@ -80,7 +62,6 @@ export function createGameView(parent: HTMLElement): GameView & { readonly quads
       scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.NO_CENTER, width: FIELD_W * ratio, height: FIELD_H * ratio, expandParent: false },
       banner: false,
       audio: { noAudio: true },
-      // The view listens for one pointer itself, on the canvas.
       input: { mouse: false, touch: false, keyboard: false, gamepad: false },
       render: { powerPreference: 'high-performance' },
       scene,

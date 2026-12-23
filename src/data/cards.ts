@@ -1,7 +1,10 @@
-import type { CardDef, HookId, Rarity, Visitor } from '../contracts/content';
+import type { CardDef as Full, HookId, Rarity, Visitor } from '../contracts/content';
 import type { WeaponId } from '../contracts/ids';
-import { PAIRS } from './pairs';
+import { PAIRS as RAW_PAIRS } from './pairs';
+import { wordOf } from './words';
 import { WEAPONS } from './weapons';
+
+type CardDef = Omit<Full, 'word' | 'family'>;
 
 const weaponCards: CardDef[] = WEAPONS.flatMap((w): CardDef[] => [
   // The starter's gun is always in hand and never a side weapon.
@@ -12,12 +15,13 @@ const weaponCards: CardDef[] = WEAPONS.flatMap((w): CardDef[] => [
 
 const seeker: WeaponId[] = ['seeker-missiles'], laser: WeaponId[] = ['lance-laser'], rocket: WeaponId[] = ['siege-rocket'], cryo: WeaponId[] = ['cryo-beam'];
 
-export const DRAFT = { maxOffers: 5, openingBuilds: 2, pairRank: 3, fusionWeight: 2.5 } as const;
-export { PAIRS };
+export const DRAFT = { maxOffers: 5, openingBuilds: 2, pairRank: 3, fusionWeight: 2.5, familyPull: 0.6, familyMost: 2.8 } as const;
 
+/** A second copy of these is as good as the first, so every family can reach its sixth card with any robot. */
+const TWICE: readonly HookId[] = ['burn-rounds', 'ice-rounds', 'shock-rounds', 'blast-rounds', 'kindling', 'power-freeze', 'escort', 'hunter', 'bomb-heal'];
 function hook(hook: HookId, name: string, text: string, rarity: Rarity, params: Record<string, number>,
   needs?: CardDef['needs']): CardDef {
-  return { id: hook, name, text, rarity, weight: rarity === 'legendary' ? 2 : 5, maxCopies: 1,
+  return { id: hook, name, text, rarity, weight: rarity === 'legendary' ? 2 : 5, maxCopies: TWICE.includes(hook) ? 2 : 1,
     effect: { kind: 'behaviour', hook, params }, needs };
 }
 
@@ -27,59 +31,82 @@ function mod(weapon: WeaponId, id: string, name: string, text: string, add: Reco
     effect: { kind: 'weapon', weapon, add, mul }, needs: { weapons: [weapon] } };
 }
 
+const stat = (id: Extract<CardDef['effect'], { kind: 'stat' }>['stat'], amount: number): CardDef['effect'] => ({ kind: 'stat', stat: id, amount });
+const both = (...effects: CardDef['effect'][]): CardDef['effect'] => ({ kind: 'all', effects });
+
 const visit = (visitor: Visitor, id: string, name: string, text: string, deal: Omit<Extract<CardDef['effect'], { kind: 'deal' }>, 'kind'>): CardDef =>
   ({ id, name, text, visitor, rarity: 'rare', weight: 0, maxCopies: 1, effect: { kind: 'deal', ...deal } });
 
-export const CARDS: readonly CardDef[] = [
+const all: readonly CardDef[] = [
   ...weaponCards,
-  ...PAIRS,
+  ...RAW_PAIRS,
 
   // Offered as soon as two colours reach the fusion rank. Never left to luck.
   { id: 'fusion-yellow', name: 'Yellow fusion', text: 'Direct kills explode for 20% of enemy max health', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'yellow' }, needs: { colours: ['red', 'green'] } },
   { id: 'fusion-cyan', name: 'Cyan fusion', text: 'Direct hits slow and pierce for 60% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'cyan' }, needs: { colours: ['green', 'blue'] } },
   { id: 'fusion-magenta', name: 'Magenta fusion', text: 'Direct hits jump twice for 50% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'magenta' }, needs: { colours: ['red', 'blue'] } },
 
-  { id: 'power', name: 'Reactor boost', text: '+15% damage', rarity: 'common', weight: 8, maxCopies: 4, effect: { kind: 'stat', stat: 'damage', amount: 0.15 } },
-  { id: 'red-core', name: 'Red core', text: '+30% red damage', rarity: 'common', weight: 6, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-red', amount: 0.3 }, needs: { colours: ['red'] } },
-  { id: 'green-core', name: 'Green core', text: '+30% green damage', rarity: 'common', weight: 6, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-green', amount: 0.3 }, needs: { colours: ['green'] } },
-  { id: 'blue-core', name: 'Blue core', text: '+45% blue damage', rarity: 'common', weight: 5, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-blue', amount: 0.45 }, needs: { colours: ['blue'] } },
-  { id: 'fast-loader', name: 'Fast loader', text: '+18% fire rate', rarity: 'common', weight: 7, maxCopies: 3, effect: { kind: 'stat', stat: 'fire-rate', amount: 0.18 } },
-  { id: 'sharp-lock', name: 'Sharp lock', text: '+12% damage to Locked enemies', rarity: 'common', weight: 7, maxCopies: 3, effect: { kind: 'stat', stat: 'lock-bonus', amount: 0.48 } },
-  { id: 'wide-lock', name: 'Wide eye', text: 'Your aim cone is 35% wider', rarity: 'common', weight: 6, maxCopies: 2, effect: { kind: 'stat', stat: 'lock-width', amount: 0.35 } },
-  { id: 'scavenger', name: 'Scavenger', text: '+15% energy from kills', rarity: 'common', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'energy', amount: 0.15 } },
-  { id: 'wide-blast', name: 'Wide blast', text: 'Every explosion is 25% wider', rarity: 'common', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'splash-radius', amount: 0.25 }, needs: { weapons: rocket } },
+  // Every plain number is a trade or a big step, so taking one changes how the next wave goes.
+  { id: 'power', name: 'Heavy rounds', text: '+60% damage, but weapons fire 15% slower', rarity: 'common', weight: 7, maxCopies: 2, effect: both(stat('damage', 0.6), stat('fire-rate', -0.15)) },
+  { id: 'fast-loader', name: 'Overclock', text: '+45% fire rate, but hits are 12% weaker', rarity: 'common', weight: 7, maxCopies: 2, effect: both(stat('fire-rate', 0.45), stat('damage', -0.12)) },
+  { id: 'sharp-lock', name: 'Dead aim', text: 'What the gun points at takes 25% more damage', rarity: 'common', weight: 6, maxCopies: 2, effect: stat('lock-bonus', 1) },
+  { id: 'wide-lock', name: 'Wide eye', text: 'The gun covers a 70% wider cone', rarity: 'common', weight: 4, maxCopies: 1, effect: stat('lock-width', 0.7) },
+  { id: 'scavenger', name: 'Scavenger', text: 'Kills give 30% more energy, so more cards', rarity: 'common', weight: 5, maxCopies: 1, effect: stat('energy', 0.3) },
+  { id: 'wide-blast', name: 'Wide blast', text: 'Weapon explosions are 40% wider', rarity: 'common', weight: 5, maxCopies: 2, effect: stat('splash-radius', 0.4), needs: { blasts: true } },
+
+  // Any weapon can carry these, so every family is open to every robot.
+  hook('burn-rounds', 'Fire rounds', 'Your shots set machines on fire', 'rare', { share: 0.22, ticks: 120 }),
+  hook('ice-rounds', 'Ice rounds', 'Your shots slow what they hit by 30%', 'rare', { slow: 0.3, slowTicks: 60 }),
+  hook('shock-rounds', 'Shock rounds', 'Your shots jump to 2 more machines for 40%', 'rare', { share: 0.4, jumps: 2, range: 125 }),
+  hook('blast-rounds', 'Blast rounds', 'Your shots burst and hurt what is close, for 50%', 'rare', { share: 0.5, radius: 54 }),
+  hook('escort', 'Escort drone', 'A drone flies along and fires a missile every second', 'rare', { every: 60, count: 1, seconds: 0.35 }),
+  hook('kindling', 'Kindling', 'Burning machines take 30% more damage', 'rare', { bonus: 0.3 }, { burning: true }),
+  hook('fire-line', 'Wall of fire', 'A wall of fire rises before the city every 7 s', 'rare', { every: 420, y: 610, radius: 95, share: 0.45, ticks: 200 }),
+
+  // The robot's Power Shot, and the bombs it shoots down.
+  { id: 'power-big', name: 'Big one', text: 'Power Shots are 35% wider and hit 25% harder', rarity: 'common', weight: 6, maxCopies: 2, effect: both(stat('power-size', 0.35), stat('power-damage', 0.25)) },
+  { id: 'power-quick', name: 'Fast charge', text: 'The Power Shot charges 40% faster', rarity: 'common', weight: 6, maxCopies: 2, effect: stat('power-rate', 0.4) },
+  hook('power-fan', 'Triple shot', 'A Power Shot fires 2 more to the sides, at 60%', 'rare', { spread: 0.24, share: 0.6 }),
+  hook('power-freeze', 'Cold shot', 'A Power Shot freezes what it hits for 2 s, bosses not', 'rare', { ticks: 120 }),
+  hook('power-burn', 'Napalm', 'A Power Shot leaves burning ground for 3 s', 'rare', { share: 0.35, ticks: 180 }),
+  hook('power-pull', 'Black hole', 'A Power Shot drags machines into its blast', 'rare', { reach: 1.9, pull: 90 }),
+  hook('power-echo', 'Double tap', 'A Power Shot goes off again for 60%', 'rare', { share: 0.6 }),
+  hook('power-rush', 'Adrenaline', 'Every third Power Shot speeds weapons up by 70% for 3 s', 'rare', { rate: 1.7, ticks: 180 }),
+  hook('power-chain', 'Encore', 'Every third Power Shot refills 70% of itself', 'rare', { refund: 0.7 }),
+  hook('bomb-wide', 'Bigger boom', 'Bombs shot down explode 60% wider', 'rare', { wide: 1.6 }),
+  hook('bomb-heal', 'Bomb squad', 'Every bomb shot down repairs 6', 'rare', { heal: 6 }),
 
   { id: 'extra-missiles', name: 'Extra launchers', text: '2 more Seekers in every volley', rarity: 'rare', weight: 7, maxCopies: 3, effect: { kind: 'behaviour', hook: 'extra-missiles', params: { count: 2 } }, needs: { weapons: seeker } },
   { id: 'cluster', name: 'Cluster warheads', text: 'Seekers splash nearby enemies for 60% damage', rarity: 'epic', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'cluster-warheads', params: { radius: 46, share: 0.6 } }, needs: { weapons: seeker } },
-  { id: 'free-missile', name: 'Chain launch', text: 'Direct kills fire a missile at another enemy', rarity: 'legendary', weight: 2, maxCopies: 1, effect: { kind: 'behaviour', hook: 'free-missile', params: { damage: 6 } }, needs: { weapons: seeker, minLevel: 6 } },
+  { id: 'free-missile', name: 'Chain launch', text: 'Direct kills fire a missile at another enemy', rarity: 'legendary', weight: 2, maxCopies: 1, effect: { kind: 'behaviour', hook: 'free-missile', params: { damage: 12 } }, needs: { weapons: seeker, minLevel: 6 } },
   { id: 'laser-split', name: 'Splitter lens', text: 'The laser hits one more target', rarity: 'epic', weight: 5, maxCopies: 2, effect: { kind: 'behaviour', hook: 'laser-split', params: { beams: 1 } }, needs: { weapons: laser } },
-  { id: 'shatter', name: 'Shatter', text: 'Slowed enemies take 35% more damage', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'shatter', params: { bonus: 0.35 } }, needs: { weapons: cryo } },
+  { id: 'shatter', name: 'Shatter', text: 'Slowed enemies take 35% more damage', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'shatter', params: { bonus: 0.35 } }, needs: { slowing: true } },
   { id: 'tenth-shot', name: 'Tenth shot', text: 'Every 10th weapon shot deals 8× damage', rarity: 'epic', weight: 4, maxCopies: 1, effect: { kind: 'behaviour', hook: 'tenth-shot', params: { every: 10, multiplier: 8 } } },
-  { id: 'lock-blast', name: 'Marked for scrap', text: 'Direct kills on Locked enemies cause an explosion', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'lock-blast', params: { radius: 70, share: 0.5 } } },
-  { id: 'armour-break', name: 'Armour breaker', text: 'Locked enemies lose all armour', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'armour-break', params: {} } },
+  { id: 'lock-blast', name: 'Marked for scrap', text: 'Machines destroyed in the gun’s sights explode', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'lock-blast', params: { radius: 70, share: 0.5 } } },
+  { id: 'armour-break', name: 'Armour breaker', text: 'Whatever the gun points at loses all armour', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'armour-break', params: {} } },
   { id: 'execute', name: 'Finisher', text: 'Hits finish non-bosses below 15% health', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'execute', params: { share: 0.15 } } },
   { id: 'repulse', name: 'Repulsor', text: 'A hit on the city throws enemies back, every 8 s', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'repulse', params: { distance: 150, cooldown: 480 } } },
-  { id: 'repair', name: 'Repair crew', text: '+20 city health, and repairs 4 after every wave', rarity: 'common', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'repair', params: { max: 20, perWave: 4 } } },
+  { id: 'repair', name: 'Patch team', text: '+20 city health, and repairs 4 after every wave', rarity: 'common', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'repair', params: { max: 20, perWave: 4 } } },
   { id: 'last-stand', name: 'Last stand', text: 'Below 30% city health, all damage doubles', rarity: 'legendary', weight: 2, maxCopies: 1, effect: { kind: 'behaviour', hook: 'last-stand', params: { below: 0.3, multiplier: 2 } }, needs: { minLevel: 5 } },
   { id: 'giant-hunter', name: 'Giant hunter', text: '+35% damage to bosses', rarity: 'rare', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'boss-damage', amount: 0.35 } },
   { id: 'quick-charge', name: 'Quick charge', text: '+30% skill recharge rate', rarity: 'rare', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'skill-rate', amount: 0.3 } },
 
-  hook('lock-echo', 'Lock echo', 'Enemies stay Locked 1 s after you aim away', 'rare', { ticks: 60 }),
-  hook('reserve-rack', 'Reserve rack', '6 missiles at Locked enemies every 5 s', 'epic', { missiles: 6, damage: 10, cooldown: 300 }),
+  hook('lock-echo', 'Lock echo', 'The gun’s bonus stays 1 s after it turns away', 'rare', { ticks: 60 }),
+  hook('reserve-rack', 'Reserve rack', '6 missiles at what the gun points at, every 5 s', 'epic', { missiles: 6, damage: 14, cooldown: 300 }),
   hook('conductive', 'Conductive dust', 'Blasts jump to 3 enemies for 25% damage', 'epic', { share: 0.25, targets: 3 }, { weapons: rocket }),
   hook('emergency-weld', 'Emergency weld', 'Repair 8 after the first city hit each wave', 'rare', { heal: 8 }),
   hook('spare-heart', 'Spare heart', 'Survive one fatal hit with 20 health', 'legendary', { hp: 20 }),
-  hook('counterweight', 'Counterweight', 'City hits fire 12 missiles, once per 6 s', 'epic', { missiles: 12, damage: 8, cooldown: 360 }),
-  hook('pressure-valve', 'Pressure valve', 'Every 5 s a pulse hits all enemies for 60', 'legendary', { every: 300, damage: 60 }),
+  hook('counterweight', 'Counterweight', 'City hits fire 12 missiles, once per 6 s', 'epic', { missiles: 12, damage: 14, cooldown: 360 }),
+  hook('pressure-valve', 'Pressure valve', 'Every 5 s a pulse hits every machine at once', 'legendary', { every: 300, damage: 60 }),
   hook('salvage', 'Salvage rain', 'Gain 8 Energy every 20 kills', 'rare', { every: 20, energy: 8 }),
   hook('blackout', 'Blackout', 'Every 30 kills freeze non-bosses for 1 s', 'epic', { every: 30, ticks: 60 }),
   hook('undertow', 'Undertow', 'Weapon impacts pull nearby enemies in by 35', 'rare', { pull: 35 }, { weapons: seeker }),
   hook('ice-shards', 'Splinter storm', 'Direct kills on frozen enemies fire 8 shards', 'epic', { count: 8, damage: 6 }, { weapons: cryo }),
-  hook('thermal-debt', 'Thermal debt', 'Thawing deals 40 damage', 'rare', { damage: 40 }, { weapons: cryo }),
+  hook('thermal-debt', 'Thermal debt', 'Machines take a heavy hit when they thaw', 'rare', { damage: 40 }, { weapons: cryo }),
   hook('deep-crater', 'Deep crater', 'Blasts repeat at 60% power after 0.75 s', 'epic', { share: 0.6 }, { weapons: rocket }),
   hook('hot-swap', 'Hot swap', 'Laser kills keep the beam hot for 2 s', 'rare', { ticks: 120 }, { weapons: laser }),
-  hook('hunter', 'Hunter tax', 'Every 12th kill launches a hunter drone', 'rare', { every: 12, damage: 20 }, { weapons: seeker }),
-  hook('opening-salvo', 'Opening salvo', 'Start each wave with 10 missiles', 'epic', { missiles: 10, damage: 10 }),
+  hook('hunter', 'Hunter tax', 'Every 12th kill launches a hunter drone', 'rare', { every: 12, damage: 40 }),
+  hook('opening-salvo', 'Opening salvo', 'Start each wave with 10 missiles', 'epic', { missiles: 10, damage: 18 }),
 
   mod('popgun', 'rubber-slugs', 'Rubber slugs', 'Slugs bounce to 1 more enemy', { jumps: 1, jumpShare: 0.7 }),
   mod('popgun', 'hollow-points', 'Hollow points', 'Slugs burst on impact', { splash: 34 }),
@@ -146,3 +173,9 @@ export const CARDS: readonly CardDef[] = [
   visit('dealer', 'loose-change', 'Loose change', '60 coins to take home', { coins: 60 }),
   visit('dealer', 'hot-goods', 'Hot goods', 'Lose 10% of full health. 3 extra picks', { max: -0.1, picks: 3 }),
 ];
+
+export const CARDS: readonly Full[] = all.map(c => ({ ...c, ...wordOf(c.id) }));
+export const PAIRS = CARDS.filter(c => c.id.startsWith('pair-'));
+
+/** Three offers come from three of these as long as there are that many: families first, and ranks, mixes and deals on their own. */
+export const kindOf = (c: Full): string => c.effect.kind === 'build' ? 'build' : c.family ?? c.effect.kind;

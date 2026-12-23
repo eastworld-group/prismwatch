@@ -179,7 +179,8 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
 
 export function fireWeapons(run: Battle) {
   const { weapons, skill } = run.state;
-  const rate = run.build.stats['fire-rate'] * (skill?.id === 'overdrive' && skill.active ? run.skill!.params.rate! : 1);
+  const rate = run.build.stats['fire-rate'] * (skill?.id === 'overdrive' && skill.active ? run.skill!.params.rate! : 1)
+    * (run.state.power.rush ? run.build.hooks.get('power-rush')?.params.rate ?? 1 : 1);
   for (let slot = 0; slot < weapons.length; slot++) {
     if (isJammed(run, slot)) continue;
     const w = weapons[slot]!;

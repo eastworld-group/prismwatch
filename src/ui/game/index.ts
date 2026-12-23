@@ -3,6 +3,7 @@ import type { GameUi, Meta, UiActions } from '../../contracts';
 import { h, memo, setInert, setShown, setText, watchSafeArea } from './dom';
 import { createHud } from './hud';
 import { createTips } from './tips';
+import { createUnlock } from './unlock';
 import { createPauseMenu } from './panels';
 import { createPicker } from './picker';
 import { wirePresses } from './presses';
@@ -14,7 +15,8 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
   const hud = createHud(actions), picker = createPicker(actions), menu = createPauseMenu(actions, () => presses.rearm());
   const tip = h('p', 'pw-tip');
   tip.setAttribute('role', 'status');
-  const field = h('div', 'pw-field', tip, hud.bottom, picker.el);
+  const unlock = createUnlock();
+  const field = h('div', 'pw-field', tip, unlock.el, hud.bottom, picker.el);
   const root = h('div', 'pw-ui', hud.alarm, h('div', 'pw-fit', hud.top, field, menu.el));
   root.style.visibility = 'hidden';
   parent.append(root);
@@ -81,9 +83,11 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
       if (wantMenu && menu.el.hidden) menu.show(state);
       else if (!wantMenu && !menu.el.hidden) menu.hide();
 
-      const message = tips.update(state, now);
+      const announcing = unlock.update(state, now, picker.open || wantMenu || ended);
+      // A tip that nobody can see is not used up.
+      const message = wantMenu || announcing || ended ? '' : tips.update(state, now);
       picker.setTip(picker.open ? message : '');
-      showTip(!picker.open && !wantMenu && !!message);
+      showTip(!picker.open && !wantMenu && !announcing && !!message);
       if (!picker.open) setTip(message);
       arrange(ended, freshCards);
     },
@@ -92,6 +96,7 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
       picker.reset();
       hud.reset();
       tips.reset();
+      unlock.reset();
       arrange(false, false);
     },
     destroy() {

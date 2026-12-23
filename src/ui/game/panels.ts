@@ -1,8 +1,10 @@
 import type { SimState, UiActions } from '../../contracts';
-import { TUNING } from '../../data';
+import { FAMILIES, familyCounts, TUNING } from '../../data';
 import { button, dialog, h, pic } from './dom';
-import { FUSION_ICONS, cardIcon, shapeSvg, weaponIcon } from './icons';
-import { FUSION_RANK, fusionProgress, takenCards, weaponDef } from './logic';
+import { FUSION_ICONS, shapeSvg, weaponIcon } from './icons';
+import { FUSIONS, takenCards, weaponDef } from './logic';
+import { familyDots } from './picker';
+import { cardPicture, familySign } from './pictures';
 
 export interface PauseMenu {
   readonly el: HTMLElement;
@@ -51,19 +53,25 @@ export function createPauseMenu(actions: UiActions, rearm: () => void): PauseMen
         if (def) row.dataset['colour'] = def.colour;
         return row;
       }));
-      const fusions = fusionProgress(state);
-      const fusionList = h('ul', 'pw-list', ...fusions.map(({ recipe, done, ranks }) => {
-        const [a, b] = recipe.parts;
-        const row = h('li', done ? '' : 'off', pic(FUSION_ICONS[recipe.colour]),
-          h('span', '', h('strong', '', recipe.name), h('span', 'pw-row-text', done ? recipe.text : Math.min(...ranks) >= FUSION_RANK ? 'Look for its card' : `Get both to rank ${FUSION_RANK}`)),
-          done ? h('em', '', 'Active') : h('em', 'pw-need', pic(shapeSvg(a)), `${ranks[0]}/${FUSION_RANK}`, pic(shapeSvg(b)), `${ranks[1]}/${FUSION_RANK}`));
+      const counts = familyCounts(state.cards), started = FAMILIES.filter((f) => counts[f.id]).sort((a, b) => counts[b.id] - counts[a.id]);
+      const families = h('ul', 'pw-list', ...started.map((f) => {
+        const n = counts[f.id], step = f.steps.find((s) => s.at > n), have = f.steps.filter((s) => s.at <= n).at(-1);
+        const row = h('li', '', pic(familySign(f.id)), h('span', '', h('strong', '', have?.name ?? f.name), h('span', 'pw-row-text', have?.text ?? `${step!.at - n} more for ${step!.name}`)), familyDots(n));
+        row.dataset['family'] = f.id;
         return row;
       }));
+      const fusions = FUSIONS.filter((f) => state.fusions.includes(f.colour));
+      const fusionList = h('ul', 'pw-list', ...fusions.map((f) => h('li', '', pic(FUSION_ICONS[f.colour]), h('span', '', h('strong', '', f.name), h('span', 'pw-row-text', f.text)), h('em', '', 'Active'))));
       const taken = takenCards(state.cards);
-      const cards = h('ul', 'pw-chips', ...taken.map((c) => h('li', '', pic(cardIcon(c.def)), c.name, h('em', '', `x${c.count}`))));
+      const cards = h('ul', 'pw-chips', ...taken.map((c) => {
+        const chip = h('li', '', pic(cardPicture(c.def)), c.name, c.count > 1 ? h('em', '', `x${c.count}`) : null);
+        if (c.def?.family) chip.dataset['family'] = c.def.family;
+        return chip;
+      }));
       build.replaceChildren(
+        group('Families', started.length ? families : none('Take 3 cards of one colour to unlock its power')),
         group('Weapons', weapons),
-        group('Fusions', fusions.length ? fusionList : none('This loadout cannot fuse')),
+        ...(fusions.length ? [group('Fusions', fusionList)] : []),
         group('Cards', taken.length ? cards : none('No cards yet')));
       build.scrollTop = 0;
       ask(false, false);

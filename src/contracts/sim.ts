@@ -141,6 +141,61 @@ export interface WeaponState {
   end: { x: number; y: number } | null;
 }
 
+/** Rusty's ball bursts on the first thing it meets, the rocket bursts wide, the beam goes through everything, the disc flies out and back. */
+export const POWER_KINDS = ['ball', 'rocket', 'beam', 'disc'] as const;
+export type PowerKind = (typeof POWER_KINDS)[number];
+
+export interface PowerFlight {
+  readonly id: number;
+  x: number;
+  y: number;
+  prevX: number;
+  prevY: number;
+  vx: number;
+  vy: number;
+  readonly radius: number;
+  readonly damage: number;
+  readonly perfect: boolean;
+  /** Ticks in the air. A disc turns round at `turnAt`. */
+  age: number;
+  back: boolean;
+  /** Enemies this pass has already cut. */
+  readonly cut: EntityId[];
+}
+
+/** The big shot. The robot picks its target and fires it by itself. Every third one is golden. */
+export interface PowerState {
+  readonly kind: PowerKind;
+  /** 0 to 1. It fills by itself and can be fired at 1. */
+  charge: number;
+  /** Fired so far in this run. */
+  shots: number;
+  /** Ticks into the short wind-up before it leaves, 0 while it waits. */
+  windup: number;
+  /** Where it is about to go, during the wind-up. */
+  to: { x: number; y: number } | null;
+  /** Ticks at full charge without a target worth it. */
+  waited: number;
+  /** Ticks left of faster weapons after a golden shot, from a card. */
+  rush: number;
+  flights: PowerFlight[];
+}
+
+/** Things no weapon can hit. Only a Power Shot or the skill stops them. A bomb falls on the city, a courier carries coins across the sky, a beacon halves the damage every other machine takes. */
+export const THREAT_KINDS = ['bomb', 'courier', 'beacon'] as const;
+export type ThreatKind = (typeof THREAT_KINDS)[number];
+export interface ThreatState {
+  readonly id: number;
+  readonly kind: ThreatKind;
+  x: number;
+  y: number;
+  prevX: number;
+  prevY: number;
+  readonly vx: number;
+  readonly vy: number;
+  age: number;
+}
+
 /** Actual firing direction, including hand assistance or Auto-aim. */
 export interface AimState {
   /** The point it is turned to. Only the direction from TUNING.gun matters. */
@@ -177,8 +232,6 @@ export interface SimState {
   picksOwed: number;
   rerollsLeft: number;
   bansLeft: number;
-  /** The weapon the player builds around, or null. */
-  focus: WeaponId | null;
   /** Colour mixes in effect. */
   fusions: FusionColour[];
   kills: number;
@@ -195,6 +248,8 @@ export interface SimState {
   barrier: BarrierState | null;
   boss: BossState | null;
   turrets: TurretState[];
+  power: PowerState;
+  threats: ThreatState[];
   /** Coins found so far in this run. */
   coins: number;
   /** Elites drop a core. The next card choice then holds only rare cards or better. */
@@ -220,6 +275,13 @@ export interface RunResult {
   /** Boss attacks stopped by aiming. */
   readonly blocked: number;
   readonly hp: number;
+  readonly maxHp: number;
+  /** Sealed bombs shot down, and those that reached the city. */
+  readonly bombs: { readonly popped: number; readonly landed: number };
+  /** Power Shots let go in the gold. */
+  readonly perfects: number;
+  /** Dealt by Power Shots, bombs shot down and the place the skill landed. */
+  readonly powerDamage: number;
   readonly damageByWeapon: Readonly<Partial<Record<WeaponId, number>>>;
   readonly damageByTurret: Readonly<Partial<Record<TurretId, number>>>;
 }

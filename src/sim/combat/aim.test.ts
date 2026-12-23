@@ -43,7 +43,7 @@ it('Auto-aim yields to the hand then turns at a bounded rate with a reduced bonu
   expect((ax * dy - ay * dx) / (ax * dx + ay * dy)).toBeCloseTo(lock.autoTurn);
   for (let n = 0; n < 60; n++) step(run);
   damage(run, 0, 1, 10, true);
-  expect(e.hp[1]).toBeCloseTo(100 - 10 * (1 + lock.bonus * lock.autoShare));
+  expect(e.hp[1]).toBeCloseTo(100 - 10 * (1 + lock.bonus));
 });
 
 it('ignores skill commands for Rusty and for a path below its skill level', () => {

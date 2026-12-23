@@ -10,7 +10,7 @@ export const TUNING = {
   /** On top of the numbers in bosses.ts. */
   bossHp: 2.6,
   /** Enemy and boss health on each stage. Steepest early, where upgrades are cheapest. */
-  stageHp: [1, 10, 19, 25, 34, 58, 110, 125, 260, 320],
+  stageHp: [1.8, 14, 30, 50, 85, 160, 380, 540, 1200, 1700],
   /** Waves with an elite. */
   eliteWaveHp: 1.35,
   /** A share of an armoured enemy's hit always gets through. */
@@ -44,8 +44,8 @@ export const TUNING = {
     assistShare: { 1: 0.65, 2: 0.95, 4: 1 },
     /** Fade out through the outer part of the cone so the gun releases smoothly. */
     assistFade: 0.18,
-    /** Auto-aim's share of Locked damage and the hand's priority in real-time 60 Hz ticks. */
-    autoShare: 0.65, handTicks: 150,
+    /** How long a hand on the screen wins over the robot, in real-time 60 Hz ticks. */
+    handTicks: 150,
   },
   /** How far behind the first enemy a slug can still hit another one. */
   slugCarry: 160,

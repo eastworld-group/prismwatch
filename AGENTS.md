@@ -14,6 +14,6 @@ A portrait, one-thumb robot missile defense game for the browser, with roguelite
 
 ## Commands
 - `npm run check`: types, lint, unit tests and build, side by side, then the speed test alone
-- `npm run dev`, `npm run shots` (Playwright), `npm run bots -- --players 30 --bot human|lazy|idle`
+- `npm run dev`, `npm run shots` (Playwright), `npm run bots -- --players 30 --bot lazy|random|human`
 - `node tools/sheet.mjs src/art/robots/<file>.ts`: render a character sheet
 - `node tools/outfits.mjs`: render robots in their gear (see the top of the file)

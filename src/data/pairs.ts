@@ -2,7 +2,7 @@ import type { CardDef, WeaponId } from '../contracts';
 
 type Mod = [WeaponId, Record<string, number>];
 
-function pair(id: string, name: string, text: string, [a, left]: Mod, [b, right]: Mod): CardDef {
+function pair(id: string, name: string, text: string, [a, left]: Mod, [b, right]: Mod): Omit<CardDef, 'word' | 'family'> {
   return {
     id: 'pair-' + id, name, text, rarity: 'legendary', weight: 0, maxCopies: 1,
     needs: { weapons: [a, b] },
@@ -14,7 +14,7 @@ function pair(id: string, name: string, text: string, [a, left]: Mod, [b, right]
 }
 
 // At least two partners per weapon. Each passes a property to the other.
-export const PAIRS: readonly CardDef[] = [
+export const PAIRS: readonly ReturnType<typeof pair>[] = [
   pair('live-wire', 'Live wire', 'Laser gains 2 jumps. Coil strikes ignite the area',
     ['lance-laser', { jumps: 2 }], ['arc-coil', { splash: 36, burnDps: 12, burnTicks: 120 }]),
   pair('trip-switch', 'Trip switch', 'Shield bursts jump 6 times. Coil strikes plant a mine',

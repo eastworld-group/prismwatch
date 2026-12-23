@@ -9,7 +9,7 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: 'popgun', name: 'Popgun', colour: 'green', role: 'damage', range: 1100,
     job: 'One barrel. It mostly works',
     ranks: [
-      { text: 'Fires single slugs along your aim', stats: { power: 1, cooldown: 34, count: 1, damage: 5, speed: 13 } },
+      { text: 'Fires single slugs at the nearest machine', stats: { power: 1, cooldown: 34, count: 1, damage: 5, speed: 13 } },
       { text: 'A second barrel, taped on', behaviour: 'double', stats: { power: 1, cooldown: 34, count: 2, damage: 5, speed: 13 } },
       { text: 'Heavier slugs, fired faster', stats: { power: 1, cooldown: 29, count: 2, damage: 7, speed: 14 } },
       { text: 'Slugs go through 2 enemies', behaviour: 'pierce', stats: { power: 1, cooldown: 27, count: 2, damage: 8, speed: 15, pierce: 2 } },
@@ -119,6 +119,8 @@ export const WEAPONS: readonly WeaponDef[] = [
 
 /** Defaults shared by rank, trait, card and skill effects. */
 export const COMBAT = {
+  /** Fixed damage from a card or part is worth at least this many seconds of all weapons for each point. */
+  flatSeconds: 0.025,
   beamPeriod: 6, pullTicks: 90, echoTicks: 45, salvoDelay: 24,
   mineTicks: 60, mineRadius: 85, pullRadius: 110, jumpRange: 130, jumpShare: 0.5,
   freezeTicks: 45, slowTicks: 60, burnTicks: 90,

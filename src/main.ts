@@ -48,8 +48,8 @@ async function start(): Promise<void> {
   const forget = () => { waiting = null; if (keeps) clearRun(storage); };
 
   const session = new Session({
-    createSim, newRun, settings: () => ({ speed: meta.save.settings.speed, autoAim: meta.save.settings.autoAim }),
-    onSettings: ({ speed, autoAim }) => { meta.act({ kind: 'settings', settings: { speed, autoAim } }); },
+    createSim, newRun, settings: () => ({ speed: meta.save.settings.speed }),
+    onSettings: ({ speed }) => { meta.act({ kind: 'settings', settings: { speed } }); },
     onSnapshot: (run) => {
       if (!live || !keeps) return;
       if (!run) return forget();
@@ -77,7 +77,6 @@ async function start(): Promise<void> {
     audio.setVolumes(s.sound, s.music);
     audio.setTrack(s.track);
     setViewSettings({ shake: s.shake, flashes: s.flashes, effects: s.effects });
-    view.aimSpeed = s.aimSpeed;
   };
   const status = () => notice(!meta.saved ? UNSAVED : kept ? '' : UNKEPT);
   let starting = false;

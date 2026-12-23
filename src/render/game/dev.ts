@@ -17,7 +17,6 @@ import { createFakeSim } from '../../dev/fakeSim';
 import { FixedClock } from '../clock';
 import { bossDefs } from './bosses';
 import { createGameView, setViewSettings } from './index';
-import { pointAt } from './input';
 
 const query = new URLSearchParams(location.search), scene = query.get('scene') ?? 'play', num = (key: string, or: number) => Number(query.get(key) ?? or);
 /** These run on the fake sim. The others are staged by hand below. */
@@ -36,7 +35,8 @@ clock.speed = num('speed', 1) as Speed;
 const { gun } = TUNING;
 state.turrets = turrets.map((t) => { const { x, y } = TURRET.pads[t.pad]!; return { ...t, x, y, cooldown: 30 + t.pad * 20, cooldownMax: 1, aimX: x, aimY: 0, targets: [] }; });
 const E = state.enemies, P = state.projectiles, G = state.ground;
-Object.assign(state.aim, pointAt((num('aim', 0) * Math.PI) / 180));
+const lean = (num('aim', 0) * Math.PI) / 180;
+Object.assign(state.aim, { x: TUNING.gun.x + Math.sin(lean) * 700, y: TUNING.gun.y - Math.cos(lean) * 700 });
 let nextId = 500_000, paused = false;
 const rnd = Math.random;
 
@@ -253,7 +253,7 @@ function direct(): void {
   else if (scene === 'drones') { if (t % 5 === 0 && P.count < 40) { const i = put(P, shotOf('drone'), 238, 784); P.vx[i] = rnd() * 6 - 3; P.vy[i] = -3 - rnd() * 3; } fly(); for (let i = 0; i < P.count; i++) { P.vx[i]! += Math.sin(t * 0.08 + i) * 0.4; } march(0.3, 60, 640); }
   else if (scene === 'bolts') { if (t % 24 === 1) { const i = put(P, shotOf('bolt'), 60 + rnd() * 420, 240); P.vx[i] = rnd() - 0.5; P.vy[i] = 3; } fly(); march(0.2, 60, 640); if (t % 90 === 1) patch('fire', 270, 500, 92, 80); if (t % 90 === 89) G.count = 0; state.weapons[0] = { weapon: 'lance-laser', rank: 4, cooldown: 0, targets: [E.id[3]!, E.id[5]!], ramp: 1, end: null }; }
   else if (scene === 'wild') { march(1, 40, 640); for (let k = 0; k < 2; k++) if (t % 3 === 0) { const i = Math.floor(rnd() * E.count), x = E.x[i]!, y = E.y[i]!; emit({ tick, kind: 'death', id: E.id[i]!, enemy: 'scout', x, y, light: 1, elite: false }); drop(E, i); enemy([S, M, H][Math.floor(rnd() * 3)]!, 30 + rnd() * 480, 40 + rnd() * 100, 60); if (rnd() < 0.3) emit({ tick, kind: 'splash', x, y, radius: 62, colour: 'yellow' }); } }
-  else if (scene === 'skill') { march(0.4, 60, 640); if (t === 20) { emit({ tick, kind: 'skill', skill }); state.skill = { id: skill, cooldown: 2000, cooldownMax: 2100, active: skill === 'barrage' || skill === 'swarm' ? 0 : 300, uses: 0, usesMax: 1 }; if (skill === 'bulwark') state.barrier = { hp: 70, maxHp: 70 }; } if (skill === 'deep-freeze' && t > 20) for (let i = 0; i < E.count; i++) { E.slow[i] = 0; E.y[i]! -= 0.4; } if (state.skill && state.skill.active > 0) state.skill.active--;
+  else if (scene === 'skill') { march(0.4, 60, 640); if (t === 20) { emit({ tick, kind: 'skill', skill, x: 270, y: 400, radius: 130 }); state.skill = { id: skill, cooldown: 2000, cooldownMax: 2100, active: skill === 'barrage' || skill === 'swarm' ? 0 : 300, uses: 0, usesMax: 1 }; if (skill === 'bulwark') state.barrier = { hp: 70, maxHp: 70 }; } if (skill === 'deep-freeze' && t > 20) for (let i = 0; i < E.count; i++) { E.slow[i] = 0; E.y[i]! -= 0.4; } if (state.skill && state.skill.active > 0) state.skill.active--;
     if (t > 22 && t < 50 && (skill === 'barrage' || skill === 'swarm')) { const i = put(P, skill === 'swarm' ? shotOf('drone') : 0, skill === 'swarm' ? 238 : 20 + rnd() * 500, 800); P.vx[i] = skill === 'swarm' ? rnd() * 8 - 4 : 0; P.vy[i] = -6 - rnd() * 3; } fly(); }
   else if (scene === 'core') { if (t === 20) emit({ tick, kind: 'core', x: 380, y: 300 }); }
   else if (scene === 'arrive') { for (let i = 0; i < E.count; i++) { E.prevY[i] = E.y[i]!; E.y[i]! += 1; } if (t % 12 === 1) enemy((t / 12 | 0) % 10, 40 + rnd() * 460, -20, 50); }
@@ -274,7 +274,6 @@ const extra = (kind: string) => {
   else if (kind === 'wave') events.push({ tick, kind: 'wave-start', wave: 5 });
   else if (kind === 'splash') events.push({ tick, kind: 'splash', x: 270, y: 300, radius: 72, colour: 'red' });
 };
-view.onAim = (x, y) => sim.send({ kind: 'aim', x, y, tick: state.tick, seq: 0 });
 const still = scene === 'kinds' || scene === 'foes' || scene === 'won' || scene === 'lost', freeze = num('freeze', Infinity);
 let queued = false, spent = 0, open = false;
 view.onFrame = (seconds) => {

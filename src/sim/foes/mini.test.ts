@@ -40,7 +40,7 @@ it.each(STAGES)('stage $id keeps spawning and advancing waves until the mini lea
   expect(warnings.length).toBeGreaterThan(1);
   expect(warnings.every(ev => ev.attack === first.id)).toBe(true);
   step(run);
-  expect(s).toMatchObject({ wave: 10, boss: null, phase: 'combat', coins: 0, cores: 0, kills: 0 });
+  expect(s).toMatchObject({ wave: 10, boss: null, phase: 'combat', cores: 0, kills: 0 });
   expect(e.id.subarray(0, e.count)).not.toContain(id);
   expect(run.elites).toBe(0);
   expect(run.bosses).toEqual([]);

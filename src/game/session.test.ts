@@ -12,32 +12,33 @@ function play(speed: Speed, factory: CreateSim = createFakeSim, start = config) 
   const snapshots: (StoredRun | null)[] = [];
   const results: RunResult[] = [];
   const session = new Session({ createSim: factory, newRun: () => start, onSnapshot: run => snapshots.push(run), settings: () => ({ speed, autoAim: false }), onResult: (r) => results.push(r), onLeave() {} });
-  const view: GameView = { onFrame: null, onAim: null, aimSpeed: 1, fps: 60, ready: Promise.resolve(), reset() {}, destroy() {}, prepare: () => Promise.resolve() };
+  const view: GameView = { onFrame: null, fps: 60, ready: Promise.resolve(), reset() {}, destroy() {}, prepare: () => Promise.resolve() };
   const ui: GameUi = { update() {}, reset() {}, destroy() {} };
   session.attach(view, ui);
   return { session, view, results, snapshots, frames: (n: number) => { for (let i = 0; i < n; i++) view.onFrame!(1 / 60); } };
 }
 
 describe('Session', () => {
-  it('sends an aim as one command, and the speed stays while the player aims', () => {
-    const { session, view, frames } = play(4);
+  it('numbers every command in order', () => {
+    const { session, frames } = play(4);
     frames(10);
-    view.onAim!(200.4, 200);
+    session.actions.send({ kind: 'aim', x: 200, y: 200 });
     frames(10);
     expect(session.state.tick).toBe(80);
     expect(session.state.aim).toMatchObject({ x: 200, y: 200 });
     expect(session.replay().commands).toEqual([
       { kind: 'speed', speed: 4, tick: 0, seq: 0 },
-      { kind: 'aim', x: 200, y: 200, tick: 40, seq: 1 },
+      { kind: 'auto-aim', enabled: true, tick: 0, seq: 1 },
+      { kind: 'aim', x: 200, y: 200, tick: 40, seq: 2 },
     ]);
   });
 
   it('replays speed changes and hand overrides at the same ticks with the same hash', () => {
-    const { session, view, frames } = play(1, createSim);
+    const { session, frames } = play(1, createSim);
     session.actions.send({ kind: 'auto-aim', enabled: true });
     frames(90);
     session.actions.setSpeed(2);
-    view.onAim!(250, 100);
+    session.actions.send({ kind: 'aim', x: 250, y: 100 });
     frames(40);
     session.actions.setSpeed(4);
     frames(25);
@@ -74,18 +75,15 @@ describe('Session', () => {
     expect(tick).toBe(3);
   });
 
-  it('stops at a draft in the middle of an x4 frame, takes no aim there, and keeps the old one', () => {
-    const { session, view, frames } = play(4);
-    view.onAim!(200, 200);
+  it('stops at a draft in the middle of an x4 frame', () => {
+    const { session, frames } = play(4);
     frames(185);
     expect(session.state.phase).toBe('draft');
     const at = session.state.tick;
-    view.onAim!(400, 200);
     frames(20);
     expect(session.state.tick).toBe(at);
     session.actions.send({ kind: 'pick', card: 'tenth-shot' });
     expect(session.state.phase).toBe('combat');
-    expect(session.state.aim.x).toBe(200);
   });
 
   it('does not move while paused, and stamps commands so they can be replayed', () => {
@@ -95,17 +93,18 @@ describe('Session', () => {
     frames(50);
     expect(session.state.tick).toBe(10);
     session.actions.setPaused(false);
-    session.actions.send({ kind: 'auto-aim', enabled: true });
+    session.actions.send({ kind: 'skill' });
     expect(session.replay().commands).toEqual([
       { kind: 'speed', speed: 2, tick: 0, seq: 0 },
-      { kind: 'auto-aim', enabled: true, tick: 10, seq: 1 },
+      { kind: 'auto-aim', enabled: true, tick: 0, seq: 1 },
+      { kind: 'skill', tick: 10, seq: 2 },
     ]);
   });
 
-  it('reads speed and Auto-aim again for every run, so a change in the menu counts', () => {
-    let settings: { speed: Speed; autoAim: boolean } = { speed: 1, autoAim: false };
+  it('reads the speed again for every run, and always lets the robot fight by itself', () => {
+    let settings: { speed: Speed } = { speed: 1 };
     const session = new Session({ createSim: createFakeSim, newRun: () => config, settings: () => settings, onResult() {}, onLeave() {} });
-    settings = { speed: 4, autoAim: true };
+    settings = { speed: 4 };
     session.actions.restart();
     expect(session.replay().commands).toEqual([
       { kind: 'speed', speed: 4, tick: 0, seq: 0 },
@@ -182,11 +181,11 @@ describe('continue', () => {
   });
 
   it.each([1, 4] as const)('matches uninterrupted play through the boss at x%i', async speed => {
-    const game = play(speed, createSim, campaign), { session, frames, view, snapshots } = game;
+    const game = play(speed, createSim, campaign), { session, frames, snapshots } = game;
     const rng = new Rng(42 + speed);
     session.actions.send({ kind: 'auto-aim', enabled: true });
     frames(20 + rng.int(100));
-    view.onAim!(212, 312);
+    session.actions.send({ kind: 'aim', x: 212, y: 312 });
     const midWave = pause(game);
     const choices = rng.int(4);
     reachDraft(game, choices);
@@ -196,7 +195,9 @@ describe('continue', () => {
     expect(draft.commands.at(-1)?.kind).toBe('reroll');
     advance(game);
     expect(snapshots.at(-1)?.commands.at(-1)?.kind).toBe('pick');
-    while (!session.state.boss?.attack && !game.results.length) advance(game);
+    // The small boss can fall during its first warning.
+    const warns = () => session.state.boss?.attack && !session.state.boss.mini;
+    while (!warns() && !game.results.length) advance(game);
     frames(1 + rng.int(15));
     expect(session.state.boss?.attack).toBeTruthy();
     const warning = pause(game);

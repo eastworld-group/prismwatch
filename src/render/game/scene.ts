@@ -18,11 +18,12 @@ import { BLOOD, Enemies } from './enemies';
 import { Ground } from './ground';
 import { Banner, DamageNumbers } from './numbers';
 import { AMBER, BLUE, clamp, extent, GREEN, ICE, type Layers, LIGHT, RED, settings, WHITE, WORLD } from './paint';
+import { FAMILY as FAMILY_TINT, Power } from './power';
 import { QuadLayer } from './quads';
 import { Robot, STAND } from './robot';
 import { Scars } from './scars';
 import { BLADE, bladeWidth, BOLT, CHARGE, DRONE, Shots, SLUG } from './shots';
-import { Cores, Skills } from './skills';
+import { Cores, SKILL_TINT, Skills } from './skills';
 import { Lettering } from './text';
 import { Turrets } from './turrets';
 
@@ -58,6 +59,7 @@ export class BattleScene extends Phaser.Scene {
   private ground!: Ground;
   private barrier!: Barrier;
   private skills!: Skills;
+  private power!: Power;
   private cores!: Cores;
   private bosses!: Bosses;
   private numbers!: DamageNumbers;
@@ -118,6 +120,7 @@ export class BattleScene extends Phaser.Scene {
     this.aim = new Aim(atlas, layers);
     this.scars = new Scars(atlas, layers);
     this.arcs = new Arcs(atlas, layers);
+    this.power = new Power(atlas, layers, this.effects, this.arcs, (force) => this.jolt(force));
     this.ground = new Ground(atlas, layers);
     this.barrier = new Barrier(atlas, layers, this.effects);
     this.skills = new Skills(atlas, layers, this.effects, (tint, force) => this.flood(tint, force));
@@ -168,7 +171,7 @@ export class BattleScene extends Phaser.Scene {
 
   reset(): void {
     if (!this.running) return;
-    for (const part of [this.enemies, this.shots, this.effects, this.beams, this.scars, this.arcs, this.barrier, this.skills, this.cores, this.bosses, this.numbers, this.banner, this.robot]) part.clear();
+    for (const part of [this.enemies, this.shots, this.effects, this.beams, this.scars, this.arcs, this.power, this.barrier, this.skills, this.cores, this.bosses, this.numbers, this.banner, this.robot]) part.clear();
     this.waiting.length = 0;
     this.hold = this.shake = this.alarm = this.wash = this.wall = this.streak = 0;
     this.sinceHold = 9;
@@ -286,7 +289,13 @@ export class BattleScene extends Phaser.Scene {
         break;
       case 'skill':
         this.skills.start(e.skill); robot.skill(); this.jolt(0.55);
+        effects.splash(e.x, e.y, e.radius, SKILL_TINT[e.skill]); effects.pop(atlas.shock, e.x, e.y, 0.3, e.radius / 60, 0.5, SKILL_TINT[e.skill], 1, 0.2);
         break;
+      case 'power-fire': robot.shoot(e.perfect ? 3.4 : 2.6); this.power.fired(e, robot.muzzle); break;
+      case 'power-hit': this.power.landed(e); break;
+      case 'threat-pop': this.power.popped(e); break;
+      case 'strike': this.power.struck(e); break;
+      case 'family': this.flood(FAMILY_TINT[e.family], 0.8); effects.pop(atlas.shock, STAND.x, STAND.y - 55, 0.6, this.calm ? 2.4 : 9, 0.8, FAMILY_TINT[e.family], 1, 0.2); break;
       case 'core': this.cores.drop(e.x, e.y); break;
       case 'boss-start': { const small = state.boss?.mini ?? false; bosses.start(e.boss, e.id, small); if (!small) this.banner.clear(); break; }
       case 'boss-warning': bosses.warning(); break;
@@ -356,6 +365,7 @@ export class BattleScene extends Phaser.Scene {
     if (combat) this.beams.draw(state.weapons, this.enemies, robot.muzzle, this.clock, dt);
     else this.beams.heat = 0;
     this.turrets.draw(state.turrets, state.config, this.enemies, state.phase, this.clock, quick);
+    if (combat) this.power.draw(state.power, state.threats, robot.muzzle, { x: STAND.x, y: STAND.y - 45 }, frame.alpha, field, quick);
     this.arcs.draw(quick);
     this.barrier.draw(state.barrier, state.skill?.id === 'bulwark' && state.skill.active > 0, this.clock, dt);
     this.cores.draw(this.clock, dt);
