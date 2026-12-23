@@ -30,7 +30,11 @@ export type RoadId = 'quiet' | 'short-cut' | 'supply' | 'storm' | 'nest' | 'patr
 /** Bosses live in the enemy pool too, so weapons need no special case. */
 /** `warhead` and `dart` are falling missiles: they come down at a slant, speed up, and blow up on the city. */
 export type EnemyId = 'warhead' | 'dart' | 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber' | BossId;
-/** Six sets of items. */
+/** Rusty's three paths. Each leads to two of the six robots. */
+export const WAYS = ['missile', 'laser', 'blade'] as const;
+export type WayId = (typeof WAYS)[number];
+
+/** Six robots, and six sets of items named after them. */
 export const SETS = ['rook', 'juno', 'nix', 'hive', 'isla', 'bram'] as const;
 export type SetId = (typeof SETS)[number];
 /** There is one robot, Rusty. The set of the weapon he wears decides how he fights. `rusty` is him with his popgun. */

@@ -1,12 +1,13 @@
-import type { CardEffect, Outfit, RunConfig, Save, SlotDef, WeaponId } from '../contracts';
-import { CHAPTERS, ECONOMY, FORMS, GUN_AT, HERO, lessonOf, SET_DEFS, SLOT_DEFS, STAGES, STARTERS, TUNING, TURRET } from '../data';
+import { SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type WeaponId } from '../contracts';
+import { CHAPTERS, ECONOMY, FORMS, GUN_AT, HERO, lessonOf, OWN_SLOTS, SET_DEFS, SIDE_POWER, SLOT_DEFS, STAGES, STARTERS, TUNING, TURRET } from '../data';
 import { pieces, ranks, setOf, tierOf } from './items';
+import { buildDef, ownSet, sideWay } from './road';
 import { bySlot } from './progression';
 import { armed } from './turrets';
 
 const sets = new Map(SET_DEFS.map(d => [d.id, d]));
 export function wornSets(s: Save) {
-  const worn = Object.values(s.worn).map(setOf);
+  const worn = SLOTS.filter(slot => !OWN_SLOTS.includes(slot)).map(slot => setOf(s.worn[slot]));
   return SET_DEFS.map(({ id: set }) => ({ set, pieces: worn.filter(id => id === set).length }))
     .filter(d => d.pieces).sort((a, b) => b.pieces - a.pieces);
 }
@@ -21,7 +22,8 @@ export function outfit(s: Save): Outfit {
   const pack = items.pack && sets.get(items.pack.set)!.weapons[1];
   const gun = items.gun && items.gun.tier >= GUN_AT.third ? sets.get(items.gun.set)!.weapons : null;
   const third = gun && (gun[2] === pack ? gun[3] : gun[2]);
-  return { form: s.form, items, weapons: [pack, third], partner: s.partner && { set: s.partner, rank: s.heroes[s.partner]! } };
+  const side = items.gun && sideWay(s);
+  return { form: s.form, robot: ownSet(s), side: sideWay(s)?.id ?? null, build: s.build, items, weapons: [pack, third, side && side.side.weapon], partner: s.partner && { set: s.partner, rank: s.heroes[s.partner]! } };
 }
 
 export function arsenal({ items, weapons, partner }: Outfit) {
@@ -64,7 +66,9 @@ export function bonus(def: SlotDef, level: number, tier: number) {
 const damageIn = (e: CardEffect): number => e.kind === 'all' ? e.effects.reduce((sum, x) => sum + damageIn(x), 0) : e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0;
 
 function build(s: Save, lesson = 0, rating = false) {
-  const look = outfit(s), guns = arsenal(look), effects: CardEffect[] = [];
+  const look = outfit(s), guns = arsenal(look), effects: CardEffect[] = [], end = buildDef(s), side = look.weapons[2];
+  if (side) effects.push({ kind: 'weapon', weapon: side, mul: { power: SIDE_POWER } });
+  if (end && look.items.gun) effects.push(end.effect);
   let share = lesson + ranks(s) * HERO.share;
   // Perks on the four support items and set bonuses vary by set. In the
   // rating, give each one credit as an ability, independent of its effect.
