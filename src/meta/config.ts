@@ -1,5 +1,5 @@
 import { SETS, SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
-import { CHAPTERS, ECONOMY, EVEN, FORMS, GUN_AT, HERO, lessonOf, OWN_SLOTS, perksOf, PLANS_FROM, SET_DEFS, SIDE_POWER, SLOT_DEFS, STAGES, STARTERS, TUNING, TURRET } from '../data';
+import { CHAPTERS, ECONOMY, EVEN, FORMS, GUN_AT, HERO, lessonOf, OWN_SLOTS, perksOf, PLANS_FROM, SET_DEFS, SIDE_POWER, SLOT_DEFS, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
 import { pieces, ranks, setOf, tierOf } from './items';
 import { buildDef, ownSet, sideWay } from './road';
 import { bySlot } from './progression';
@@ -75,6 +75,8 @@ function build(s: Save, lesson = 0, rating = false) {
   if (look.items.gun && !rating) {
     const { set, tier } = look.items.gun, even = EVEN[set][s.build ?? 0][tier - 1]!;
     if (even !== 1) for (const weapon of sets.get(set)!.weapons.slice(0, 2)) if (guns.loadout.includes(weapon)) effects.push({ kind: 'weapon', weapon, mul: { power: even } });
+    const third = THIRD_POWER[set], weapon = sets.get(set)!.weapons[2];
+    if (third && tier >= GUN_AT.third && guns.loadout.includes(weapon)) effects.push({ kind: 'weapon', weapon, mul: { power: third } });
   }
   let share = lesson + ranks(s) * HERO.share;
   // Perks on the four support items and set bonuses vary by set. In the

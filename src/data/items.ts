@@ -116,13 +116,15 @@ export const SET_DEFS: readonly SetDef[] = [
 ];
 /** Strength of the main gun and the one in the backpack, by weapon and tier. Measured with simulated runs on the stages where each tier is worn, so that all twelve weapons are equally strong and the choice is a matter of taste. */
 export const EVEN: Readonly<Record<SetId, readonly [Seven<number>, Seven<number>]>> = {
-  rook: [[1.21, 1.17, 1, 0.96, 0.72, 0.8, 1.34], [1.21, 1.17, 1, 0.96, 0.84, 0.98, 1.1]],
-  juno: [[0.63, 0.74, 0.7, 0.66, 0.86, 0.71, 1.54], [0.63, 0.74, 0.7, 0.66, 0.64, 0.54, 1.28]],
-  nix: [[3.47, 3.86, 3.15, 3.18, 1.75, 1.48, 1.47], [3.47, 3.86, 3.15, 3.18, 1.53, 1.03, 0.69]],
-  hive: [[0.42, 0.43, 0.58, 0.8, 0.77, 0.82, 1.27], [0.42, 0.43, 0.58, 0.8, 0.98, 0.74, 1.05]],
-  isla: [[0.92, 0.74, 0.95, 1, 0.83, 1.34, 2.1], [0.92, 0.74, 0.95, 1, 0.91, 0.72, 1.36]],
-  bram: [[0.78, 0.92, 0.93, 0.7, 0.98, 1.77, 1.67], [0.78, 0.92, 0.93, 0.7, 1.33, 1.65, 1.87]],
+  rook: [[1.46, 1.31, 1.18, 1.38, 1.53, 2.24, 4.73], [1.03, 0.93, 1.11, 1.42, 1.6, 2.17, 5.04]],
+  juno: [[0.73, 0.83, 0.81, 0.81, 0.84, 0.76, 1.12], [0.47, 0.54, 0.56, 0.73, 0.66, 0.59, 1]],
+  nix: [[3.55, 3.37, 3.44, 4.61, 4.15, 3.74, 6.65], [3.26, 3.29, 3.89, 3.84, 3.46, 3.11, 3.45]],
+  hive: [[0.54, 0.49, 0.66, 0.89, 1.06, 1.46, 2.5], [0.54, 0.49, 0.67, 0.91, 1.04, 1.48, 3.3]],
+  isla: [[0.96, 0.86, 1.22, 1.2, 1.63, 1.6, 2.48], [0.6, 0.61, 0.72, 0.86, 1.03, 1.22, 2.49]],
+  bram: [[0.99, 0.94, 1.25, 1.74, 2.47, 3.53, 3.18], [0.96, 1.01, 1.18, 1.66, 2.74, 3.5, 3.15]],
 };
+/** Strength of the third weapon of a set. Nix’s own weapons are light, and a full rail gun beside them would make them look like toys. */
+export const THIRD_POWER: Partial<Readonly<Record<SetId, number>>> = { nix: 0.35 };
 /** Twelve weapons. A boss gives his up the first time he is beaten. Who has it already gets a chest instead. */
 export const GUN_STAGES: Readonly<Partial<Record<StageId, GunId>>> = {
   1: 'hive-0', 2: 'nix-0', 3: 'juno-1', 4: 'hive-1', 5: 'isla-1', 6: 'nix-1', 7: 'juno-0', 8: 'bram-0', 9: 'isla-0', 10: 'rook-0', 12: 'rook-1', 15: 'bram-1',
