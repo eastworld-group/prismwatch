@@ -44,11 +44,12 @@ export class Beams {
       const w = weapons[i]!;
       if (w.weapon === 'scorch-jet') { if (w.targets.length) burning = this.point(w, enemies, gun, dt) || burning; continue; }
       if (w.weapon !== 'lance-laser' && w.weapon !== 'cryo-beam') continue;
-      const { end } = w;
+      // A beam from his back or his hip stays thin, so the main gun is what you see.
+      const { end } = w, size = i ? 0.45 : 1;
       if (end) {
         // The rules stop at the field's edge. The sky goes on.
         const from = TUNING.gun, k = w.targets.length || end.y > 2 ? 1 : (from.y + extent.sky + 30) / Math.max(1, from.y - end.y);
-        this.lance(gun, from.x + (end.x - from.x) * k, from.y + (end.y - from.y) * k, w.ramp, time, spark, w.targets.length > 0);
+        this.lance(gun, from.x + (end.x - from.x) * k, from.y + (end.y - from.y) * k, w.ramp, time, spark, w.targets.length > 0, size);
         this.heat = Math.max(this.heat, 0.45 + w.ramp * 0.55);
       }
       for (const id of w.targets) {
@@ -56,7 +57,7 @@ export class Beams {
         // The aimed beam is drawn already. The others split off to enemies beside it.
         if (!e || e.dead || (end && beside(gun, end, e.x, e.y) < e.size + 14)) continue;
         if (w.weapon === 'lance-laser') {
-          this.lance(gun, e.x, e.y, w.ramp, time, spark, true);
+          this.lance(gun, e.x, e.y, w.ramp, time, spark, true, size);
           this.heat = Math.max(this.heat, 0.45 + w.ramp * 0.55);
         } else {
           this.cryo(gun, e.x, e.y, time + id, spark);
@@ -107,9 +108,9 @@ export class Beams {
     if (spark && this.flame > 0.5) this.effects.jet(gun.x + c * 40, gun.y + s * 40, 2, 900, 0.42, 4, 0xffb04a, this.jet, half * 1.8);
   }
 
-  private lance(gun: Muzzle, x: number, y: number, ramp: number, time: number, spark: boolean, hits: boolean): void {
+  private lance(gun: Muzzle, x: number, y: number, ramp: number, time: number, spark: boolean, hits: boolean, size: number): void {
     const { fx } = this.layers, { soft, glow, flare } = this.atlas;
-    const w = WORLD * lerp(6, 17, ramp) * (1 + Math.sin(time * 61) * 0.1), hot = lerp(0.62, 1, ramp);
+    const w = size * WORLD * lerp(6, 17, ramp) * (1 + Math.sin(time * 61) * 0.1), hot = lerp(0.62, 1, ramp);
     fx.line(soft, gun.x, gun.y, x, y, w * 2.6, w * 3.2, RED, 0.42 * hot, 0.5 * hot);
     fx.line(soft, gun.x, gun.y, x, y, w * 1.25, w * 1.4, RED, hot, hot);
     fx.line(soft, gun.x, gun.y, x, y, w * 0.55, w * 0.62, 0xffe2d2, 1, 1);

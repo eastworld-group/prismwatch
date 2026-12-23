@@ -92,18 +92,20 @@ describe('the road', () => {
     const rows = roadRows(roadInfo(laser));
     const picks = rows.slice(1).map((row, i) => row.nodes[i === 1 ? 0 : 1]!);
     expect(picks.map(n => choiceLabel(n.action.ask as 'robot' | 'side' | 'build', n.name)))
-      .toEqual(['Become Hive', 'Add Laser', 'Become Volcano']);
+      .toEqual(['Become Hive', 'Add Laser', 'Become Boulder']);
     expect(roadOutfit(path, 2, picks[0]!.action)).toMatchObject({ robot: 'hive', items: { gun: { set: 'hive' }, pack: { set: 'hive' } } });
     expect(roadOutfit(little, 3, picks[1]!.action).weapons[2]).toBe('lance-laser');
     expect(roadOutfit(laser, 5, picks[2]!.action)).toMatchObject({ robot: 'rook', side: 'laser', build: 1 });
     expect(laser.build).toBeNull();
   });
-  it('shows the 24 different final names, including both side paths', () => {
-    const names = new Set<string>();
+  it('offers twelve different types, which end in 24 different names', () => {
+    const names = new Set<string>(), types = new Set<string>();
     for (const way of ['missile', 'laser', 'blade'] as const) for (const robot of [0, 1] as const) for (const side of [0, 1] as const) {
       const road = roadInfo({ ...laser, way, robot, side });
-      for (const node of roadRows(road)[3]!.nodes) names.add(node.name);
+      for (const node of roadRows(road)[3]!.nodes) types.add(node.name);
+      for (const build of [0, 1] as const) names.add(roadInfo({ ...laser, way, robot, side, build, form: 5 }).name);
     }
+    expect(types.size).toBe(12);
     expect(names.size).toBe(24);
     expect(FINALS).toBe(names.size);
   });

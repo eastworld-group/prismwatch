@@ -1,6 +1,6 @@
 # Paths, items and evolution: how Rusty grows
 
-The goal: one mechanic with a rope-tied rocket who grows into one of **24 final forms**. The player picks the way, merges items to walk it, and sees every step coming. Few things on a screen.
+The goal: one brass steam robot with a rope-tied rocket who grows into one of **24 final forms**. The player picks the way, merges items to walk it, and sees every step coming. Few things on a screen.
 
 ## The road: 1, 3, 6, 12, 24
 | Step | When | Choice | Forms so far |
@@ -18,6 +18,26 @@ The goal: one mechanic with a rope-tied rocket who grows into one of **24 final 
 - **No regrets**: any choice can be changed later for coins (`changeCost`). Items, levels and form stay.
 - Every step of the road pays a bonus for good (`FORMS`).
 
+## Twelve types
+The final build decides what kind of fighter he is. Six types bring the weapon of the backpack to the front: it becomes the main gun, and the old gun goes on his back.
+
+| Suit | Type | Main gun | How it fights |
+|---|---|---|---|
+| Rook | **Rocket** | Siege Rocket | One giant rocket with a wide blast |
+| | **Boulder** | Siege Rocket, rolling | A rock rolls through everything, throws machines back, bounces off the sides and breaks on bosses |
+| Hive | **Swarm** | Seeker Missiles | Twice the missiles |
+| | **Lightning** | Arc Coil | Jumps to 3 more machines |
+| Juno | **Laser** | Lance Laser | One beam through several machines, hot at once |
+| | **Fire** | Scorch Jet | A flame that reaches twice as far |
+| Isla | **Prism** | Lance Laser | Three weaker beams |
+| | **Frost** | Cryo Beam | Slows, and slowed machines break |
+| Nix | **Blade** | Buzz Blade | One more disc |
+| | **Gravity** | Gravity Charge | Black holes that swallow crowds |
+| Bram | **Saw** | Buzz Blade | One huge, slow saw |
+| | **Fortress** | Buzz Blade | Wall guns twice as strong, a tougher city |
+
+`EVEN_BUILD` in `src/data/items.ts` holds the strength of each type, measured with simulated runs.
+
 ## The items
 1. **Six places, six body parts**: weapon (the arm that shoots), backpack, armour (body and legs), core (the light in the chest), helmet (head), glove (the other arm).
 2. **Three alike make one better**: D, C, B, A, S, SS, SSS. One button merges everything.
@@ -27,7 +47,7 @@ The goal: one mechanic with a rope-tied rocket who grows into one of **24 final 
 6. **Coins raise the place, not the item.** Levels 1 to 60, an ability at 5, 15, 25, 40 and 55.
 7. **Four pieces of gear of another suit call a wingmate in that suit** (with any weapon and backpack, tier B or better). It fights beside Rusty. Nothing is used up. Merging makes gear of the robot that the player collects: at first the other one of the path.
 8. **Every stage hunts one set** (`huntOf`): half of the gear that drops there belongs to it. The first find of a run always goes to the place that is furthest behind.
-9. **He stays Rusty**: the same person in the same pose, his red glove on every body, his fire in every core. Only the gear changes.
+9. **He stays Rusty**: the same brass robot with the same glowing goggles and red scarf, his red glove on every body, his fire in every core. Only the gear changes.
 
 **The first hour.** Run 1: popgun, one chest. After run 2: the path. Then merge, raise, and evolve for the first time (Tin). Then one part after the other becomes real, until he is Iron.
 

@@ -26,13 +26,11 @@ export function roadRows(road: RoadInfo, reached: Form = 7) {
       action: { kind: 'change', ask: 'way', to: WAYS.indexOf(id) as 0 | 1 | 2 } as const,
     })),
   };
-  const side = road.forks[1].taken ?? 0;
   return [path, ...road.forks.map(({ ask, form, options, taken }) => ({
     ask, form,
     nodes: options.map((option, i) => {
       const to = i as 0 | 1;
-      const name = ask === 'build' ? SET_DEFS.find(d => d.id === option.set)!.builds[to].finals[side] : option.name;
-      return { name, text: option.text, state: state(reached >= form ? taken : null, i), action: { kind: 'change', ask, to } as const };
+      return { name: option.name, text: option.text, state: state(reached >= form ? taken : null, i), action: { kind: 'change', ask, to } as const };
     }),
   }))];
 }

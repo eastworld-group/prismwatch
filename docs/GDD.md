@@ -41,7 +41,7 @@ The strategy is in the picks. Every card shows one big word, its own picture and
 The field is still 540 x 960 units, but everything on it is about 30% smaller, so there is far more sky. **Warheads and darts** fall at a slant with long smoke trails, speed up on the way down, and blow a crater into the city if nobody stops them. Shot down high up, they burst harmlessly. Machines (scouts, hulks...) come between them.
 
 ## Rusty: one start, 24 endings
-**Rusty** is the only start: a cracked helmet, a patched jacket and a popgun. After two runs the player chooses a path and gets the first real weapon. All six items at tier C, B, A, S, SS and SSS make him evolve, and at three of these steps he asks one question.
+**Rusty** is the only start: a dented brass steam robot with a rope-tied rocket, a red scarf and a popgun. After two runs the player chooses a path and gets the first real weapon. All six items at tier C, B, A, S, SS and SSS make him evolve, and at three of these steps he asks one question.
 
 | Path | Job | Suit | Main gun, backpack, third weapon |
 |---|---|---|---|
@@ -49,8 +49,10 @@ The field is still 540 x 960 units, but everything on it is about 30% smaller, s
 | | | Hive | Seeker Missiles, Arc Coil, Gravity Charge |
 | Laser | One tough target | Juno | Lance Laser, Scorch Jet, Cryo Beam |
 | | | Isla | Lance Laser, Cryo Beam, Arc Coil |
-| Blade | Lines, up close | Nix | Buzz Blade, Rail Driver, Arc Coil |
+| Blade | Lines, up close | Nix | Buzz Blade, Gravity Charge, Arc Coil |
 | | | Bram | Buzz Blade, Scorch Jet, Shield Pylon |
+
+From tier S he becomes one of **twelve types**: Rocket, Boulder, Swarm, Lightning, Laser, Fire, Prism, Frost, Blade, Gravity, Saw or Fortress. See `ITEMS.md`.
 
 The third weapon comes with a weapon of tier S. The side path adds a small weapon of another path. The six suits were measured against each other at every tier (`EVEN` in `src/data/items.ts`): the choice is about taste, not about the right answer.
 

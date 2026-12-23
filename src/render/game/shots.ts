@@ -7,7 +7,7 @@ import { JOIN } from './aim';
 import type { Atlas } from './atlas';
 import { AMBER, BLUE, GREEN, type Layers, type Pic, WHITE, WORLD } from './paint';
 
-export const CHARGE = PROJECTILE_KINDS.indexOf('charge'), DRONE = PROJECTILE_KINDS.indexOf('drone'), BOLT = PROJECTILE_KINDS.indexOf('bolt'), SLUG = PROJECTILE_KINDS.indexOf('slug'), BLADE = PROJECTILE_KINDS.indexOf('blade'), BOULDER = PROJECTILE_KINDS.indexOf('boulder');
+export const CHARGE = PROJECTILE_KINDS.indexOf('charge'), DRONE = PROJECTILE_KINDS.indexOf('drone'), BOLT = PROJECTILE_KINDS.indexOf('bolt'), SLUG = PROJECTILE_KINDS.indexOf('slug'), BLADE = PROJECTILE_KINDS.indexOf('blade'), BOULDER = PROJECTILE_KINDS.indexOf('boulder'), ROCKET = PROJECTILE_KINDS.indexOf('rocket');
 
 // The live sim exposes the firing slot. Staged previews have only kind and position.
 type SourcedPool = ProjectilePool & { readonly source?: Uint16Array };
@@ -145,13 +145,22 @@ export class Shots {
         const side = vx < 0 ? -1 : 1, puff = v.age * 5 % 1;
         layers.shots.sprite(atlas.smoke, x - Math.sin(id + Math.floor(v.age * 5)) * 26, y + 46 + puff * 34, 0.9 + puff, 0.9 + puff, id, 0xb79a7e, 0.55 * (1 - puff));
         layers.shots.sprite(body, x, y, 1, 1, side * v.age * 7, WHITE, 1);
+      } else if (v.kind === CHARGE && v.own) {
+        // The main gun throws a black hole: a dark ball in a bright rim, with two rings that turn against each other.
+        const beat = 1 + 0.06 * Math.sin(v.age * 14);
+        layers.trails.sprite(atlas.glow, x, y, 1.5 * beat, 1.5 * beat, 0, 0x9a5cff, 0.9);
+        layers.shots.sprite(atlas.glow, x, y, 0.75, 0.75, 0, 0x0a0418, 1); layers.shots.sprite(atlas.glow, x, y, 0.6, 0.6, 0, 0x0a0418, 1);
+        layers.fx.sprite(atlas.ring, x, y, 0.36 * beat, 0.36 * beat, 0, 0xf0dcff, 0.95);
+        layers.fx.sprite(atlas.ring, x, y, 0.78, 0.2, v.age * 5, 0xc79bff, 0.9); layers.fx.sprite(atlas.ring, x, y, 0.72, 0.16, 1.2 - v.age * 4, 0x8fd8ff, 0.8);
       } else if (v.kind === CHARGE) {
         layers.trails.sprite(atlas.glow, x, y, 0.7 * WORLD * flick, 0.7 * WORLD * flick, 0, BLUE, 0.9);
         layers.shots.sprite(body, x, y, WORLD, WORLD, v.age * 9, WHITE, 1);
       } else {
         layers.trails.sprite(atlas.glow, bx, by, look.flame * 0.62 * WORLD * flick, look.flame * WORLD * flick, v.turn, look.hot, 0.95);
         const bank = v.kind === DRONE ? Math.sin(v.age * 9 + id) * 0.25 : 0;
-        layers.shots.sprite(body, x, y, WORLD, WORLD, v.turn + bank, WHITE, 1);
+        // Fired from his own gun it is the giant one.
+        const size = v.kind === ROCKET && v.own ? 3 * WORLD : WORLD;
+        layers.shots.sprite(body, x, y, size, size, v.turn + bank, WHITE, 1);
       }
     }
     for (const [id, v] of views) if (v.seen !== frame) {
