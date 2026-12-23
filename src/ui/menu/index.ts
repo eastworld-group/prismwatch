@@ -62,8 +62,9 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   const frame = h('div', 'pm-frame', head, pages, body, foot, nav, sheet.el);
 
   // A moment takes the focus. What was pressed gets it back.
-  let pressed = '';
-  const moment = createMoment(() => sound('tap'), () => { settle(200); draw(); focusKey(pressed); });
+  let pressed = '', opener = '';
+  const focused = () => document.activeElement instanceof HTMLElement ? document.activeElement.dataset['key'] ?? '' : '';
+  const moment = createMoment(() => sound('tap'), () => { settle(200); draw(); focusKey(pressed); }, () => presses.rearm(MOMENT_PAUSE));
   const ask = dialog('pm-ask', 'pm-ask-title', '');
   let answer: (() => void) | null = null;
   const askText = h('p'), no = button('pw-plate pw-main', () => closeAsk(false)), yes = button('pw-plate pw-side pw-danger', () => closeAsk(true));
@@ -97,13 +98,12 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     resume() { sound('tap'); actions.resume(); },
     moment(m) {
       if (root.hidden) return;
-      const active = document.activeElement;
-      if (moment.el.hidden) pressed = active instanceof HTMLElement ? active.dataset['key'] ?? '' : '';
+      if (moment.el.hidden) pressed = focused();
       if (m.size === 'evolve') { choice.hide(); pressed = 'form-bar'; }
       if (m.size === 'merge' || m.size === 'evolve') sheet.show(null);
       buzz(30);
       moment.show(m);
-      settle(m.size === 'evolve' ? 0 : MOMENT_PAUSE);
+      settle(MOMENT_PAUSE);
     },
     ask(question, run) {
       ask.heading.textContent = question.title;
@@ -119,19 +119,25 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       ask.el.hidden = false;
       settle(200);
     },
-    sheet(next) { sheet.show(next); settle(); draw(); },
+    sheet(next) {
+      const was = sheet.id;
+      if (next && !was) opener = focused();
+      sheet.show(next); settle(); draw();
+      if (!next && was) focusKey(opener);
+    },
     openCrates(queue, opened) { opening.show(queue, opened); settle(CRATE_PAUSE); },
     guard: () => presses.rearm(),
     chooseColour() { ctx.sheet(stages.map()); },
     chooseRoad() {
       if (root.hidden || !choice.el.hidden || !(mustChoose(meta) || (meta.info.form.ready && meta.info.form.asks))) return;
+      if (!sheet.id) opener = focused();
       sheet.show(null); choice.show(); settle(CRATE_PAUSE);
     },
     burst(...keys) { bursts.push(...keys); },
     toTop() { toTop = true; },
   };
   const opening = createOpening(ctx, () => { settle(200); draw(); });
-  const choice = createChoices(ctx, () => { settle(); draw(); });
+  const choice = createChoices(ctx, () => { settle(200); draw(); focusKey(opener); });
   const stages = createStages(ctx), home = createHome(ctx, stages);
   const guide = createGuide(ctx);
   const screens: Record<Place, Screen> = {

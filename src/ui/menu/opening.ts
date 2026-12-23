@@ -1,7 +1,7 @@
 import type { CrateId, ItemKey } from '../../contracts';
 import { CRATES } from '../../data';
 import { button, dialog, h } from '../game/dom';
-import { pieceView, tierOf } from './inventory';
+import { itemDef, pieceView, tierOf } from './inventory';
 import { itemArt } from './art';
 import { merge } from './moment';
 import { calm, cratePic, replay, type Ctx } from './parts';
@@ -43,7 +43,7 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
 
   /** The loot is in the save before anything moves, so closing the game here loses nothing. */
   function open(count: number): void {
-    const last = queue[0]!, pieces: ItemKey[] = [];
+    const last = queue[0]!, pieces: ItemKey[] = [], { worn } = ctx.meta.save;
     for (const id of queue.splice(0, count)) pieces.push(...(ctx.meta.openCrate(id) ?? []));
     tell?.(count);
     if (!pieces.length) { done(); return; }
@@ -51,10 +51,11 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
     ctx.sound('crate');
     // The best comes last.
     pieces.sort((a, b) => tierOf(a) - tierOf(b));
-    const { bag } = ctx.meta.info;
-    const places = pieces.map(k => {
-      const piece = bag.find(b => b.item === k);
-      return piece?.worn ? 'Worn now' : piece?.merges ? 'Can merge' : 'In the bag';
+    const { bag } = ctx.meta.info, now = ctx.meta.save.worn;
+    const places = pieces.map((k, i) => {
+      const { slot } = itemDef(k);
+      if (now[slot] === k && worn[slot] !== k && pieces.indexOf(k) === i) return 'Worn now';
+      return bag.find(b => b.item === k)?.merges ? 'Can merge' : 'In the bag';
     });
     const tiles = pieces.map((key, i) => {
       const v = pieceView(key), li = h('li', 'wait', itemArt(key), h('strong', 'pm-tier-name', v.name), h('span', '', v.tierName), h('em', places[i] === 'Worn now' ? 'worn' : '', places[i]!));

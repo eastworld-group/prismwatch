@@ -66,22 +66,19 @@ export function buildHero(s: Draft, set: SetId) {
 
 export const ranks = (s: Save) => Object.values(s.heroes).reduce<number>((n, rank) => n + rank, 0);
 
-/** The highest tier. Between equals the worn one stays, unless another belongs to the set being collected. */
+/** The highest tier. Between equals the worn one stays, so a set bonus is never lost by surprise. */
 export function best(s: Save, slot: ItemSlot) {
   if (slot === 'gun' && !s.way) return null;
   let choice = s.worn[slot];
   for (const keys of groups[slot]) for (const key of keys) {
     if (!s.bag[key]) continue;
-    if (tierOf(key) > tierOf(choice) || (tierOf(key) === tierOf(choice) && setOf(key) === s.goal)) choice = key;
+    if (tierOf(key) > tierOf(choice) || (tierOf(key) === tierOf(choice) && choice !== s.worn[slot] && setOf(key) === s.goal)) choice = key;
   }
   return choice;
 }
 
-export function wearBest(s: Draft, onlyHigher = false) {
-  s.worn = bySlot(slot => {
-    const choice = best(s, slot);
-    return onlyHigher && tierOf(choice) === tierOf(s.worn[slot]) ? s.worn[slot] : choice;
-  });
+export function wearBest(s: Draft) {
+  s.worn = bySlot(slot => best(s, slot));
 }
 
 export function receive(s: Draft, drops: readonly ItemKey[]) {
@@ -145,7 +142,7 @@ export function merge(s: Draft, key?: ItemKey): boolean {
   s.bag = bag;
   if (key === undefined) {
     s.worn = bySlot(slot => { const worn = s.worn[slot]; return worn && bag[worn] ? worn : null; });
-    wearBest(s, true);
+    wearBest(s);
   }
   s.counts = { ...s.counts, merges: (s.counts.merges ?? 0) + count };
   return true;

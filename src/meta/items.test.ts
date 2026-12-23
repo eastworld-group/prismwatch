@@ -104,10 +104,10 @@ describe('merging', () => {
     expect(apply(out, { kind: 'merge-all' })).toBeNull();
   });
 
-  it('breaks ties for the set being collected, only when asked', () => {
+  it('never swaps equal tiers, so a set bonus stays', () => {
     const s = { ...bag({ 'nix-core:2': 1, 'isla-core:2': 1, 'nix-glove:1': 3 }, { core: 'nix-core:2' }), goal: 'isla' } as Save;
     expect(apply(s, { kind: 'merge-all' })!.worn.core).toBe('nix-core:2');
-    expect(apply(s, { kind: 'wear-best' })!.worn.core).toBe('isla-core:2');
+    expect(apply(s, { kind: 'wear-best' })?.worn.core ?? s.worn.core).toBe('nix-core:2');
   });
 });
 

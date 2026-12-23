@@ -42,6 +42,8 @@ function bestButton(ctx: Ctx): HTMLElement {
 
 export function createItems(ctx: Ctx): Screen {
   const { meta } = ctx, bag = h('div', 'pm-bag');
+  /** Tiles that have not changed are kept: a full bag is slow to draw. */
+  const drawn = new Map<string, HTMLButtonElement>();
   bag.setAttribute('aria-label', 'Bag');
   bag.setAttribute('role', 'region');
   const inspect = (slot: ItemSlot, key: ItemKey | null) => {
@@ -65,12 +67,15 @@ export function createItems(ctx: Ctx): Screen {
     draw() {
       const { info, save } = meta, rows = bagRows(info);
       const tiles = rows.map(({ item, spare }) => {
-        const fresh = !save.seen.includes(itemSeen(item));
+        const fresh = !save.seen.includes(itemSeen(item)), id = `${item} ${spare} ${fresh}`, old = drawn.get(id);
+        if (old) return old;
         const tile = keyed(button('pm-tile', () => inspect(itemDef(item).slot, item), itemArt(item),
           h('span', 'pm-count', `×${spare}`), fresh ? h('span', 'pm-dot') : null), `item-${item}`);
         tile.setAttribute('aria-label', `${label(item)}, ${spare} in bag${fresh ? ', new' : ''}`);
+        drawn.set(id, tile);
         return tile;
       });
+      for (const [id, tile] of drawn) if (!tiles.includes(tile)) drawn.delete(id);
       const top = bag.scrollTop;
       bag.replaceChildren(...(tiles.length ? tiles : [h('p', 'pm-dim', 'Find items in battle and in chests.')]));
       bag.scrollTop = top;

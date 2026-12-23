@@ -50,7 +50,8 @@ export function merge(ctx: Ctx, item?: ItemKey) {
     art: row, inputs, tier: v.tier, button: 'Continue' });
 }
 
-export function createMoment(sound: () => void, closed: () => void) {
+/** `shown`: a button has just appeared, so the tap that brought it must not press it. */
+export function createMoment(sound: () => void, closed: () => void, shown: () => void) {
   const { el, heading } = dialog('pm-moment', 'pm-moment-title', '');
   let timer = 0, skip: (() => void) | null = null;
   const hide = () => { clearTimeout(timer); skip = null; el.hidden = true; el.replaceChildren(); };
@@ -69,7 +70,7 @@ export function createMoment(sound: () => void, closed: () => void) {
         const { scene, finish } = evolutionScene(m, heading, close);
         el.replaceChildren(scene);
         el.hidden = false;
-        skip = () => { clearTimeout(timer); skip = null; finish(); };
+        skip = () => { clearTimeout(timer); skip = null; finish(); shown(); };
         if (calm()) skip(); else timer = window.setTimeout(skip, 3000);
         return;
       }

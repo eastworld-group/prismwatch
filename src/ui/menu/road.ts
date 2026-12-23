@@ -9,6 +9,7 @@ export const FINALS = SET_DEFS.reduce((count, set) => count + set.builds.reduce(
 type Change = Extract<MetaAction, { kind: 'change' }>;
 type State = 'ahead' | 'taken' | 'dim';
 
+/** An old save can know its robot before the form that asks for it. Until then the question is still ahead. */
 function state(taken: number | null, index: number): State {
   return taken === null ? 'ahead' : taken === index ? 'taken' : 'dim';
 }
@@ -17,7 +18,7 @@ export function choiceLabel(ask: Ask, name: string) {
   return ask === 'side' ? `Add ${name}` : `Become ${name}`;
 }
 
-export function roadRows(road: RoadInfo) {
+export function roadRows(road: RoadInfo, reached: Form = 7) {
   const path = {
     ask: 'way' as const, form: 1 as const,
     nodes: WAY_DEFS.map(({ id, name, text }) => ({
@@ -31,7 +32,7 @@ export function roadRows(road: RoadInfo) {
     nodes: options.map((option, i) => {
       const to = i as 0 | 1;
       const name = ask === 'build' ? SET_DEFS.find(d => d.id === option.set)!.builds[to].finals[side] : option.name;
-      return { name, text: option.text, state: state(taken, i), action: { kind: 'change', ask, to } as const };
+      return { name, text: option.text, state: state(reached >= form ? taken : null, i), action: { kind: 'change', ask, to } as const };
     }),
   }))];
 }

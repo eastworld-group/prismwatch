@@ -56,7 +56,7 @@ function formSheet(ctx: Ctx): Sheet {
         : mustChoose(meta) ? keyed(button('pw-plate pw-main', () => ctx.chooseRoad(), 'Choose your path'), 'sheet-way') : null;
       const now = h('div', 'pm-form-preview', living(outfit), h('div', '', h('h3', '', road.name), formLights(form),
         h('strong', '', need), next ? h('p', '', next.text) : null));
-      const rows = roadRows(road);
+      const rows = roadRows(road, form.form);
       const pending = [!road.way && WAY_DEFS[0]!.name,
         ...road.forks.slice(0, 2).map(f => f.taken === null && f.options[0]!.name)].filter(Boolean);
       const tree = h('div', 'pm-road');

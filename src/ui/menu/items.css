@@ -50,7 +50,7 @@
 .pm-ui .pm-bag-title { display: flex; align-items: center; gap: .6em; color: var(--ochre); font-size: 1.07em; }
 .pm-bag-title::after { content: ""; flex: 1; height: 1px; background: var(--edge-dim); }
 .pm-bag {
-  min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .38em;
+  min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: max-content; gap: .38em;
   align-content: start; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin;
 }
 .pm-bag p { grid-column: 1 / -1; padding: 1em; text-align: center; background: var(--panel); }
