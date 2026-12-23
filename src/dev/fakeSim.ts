@@ -49,7 +49,8 @@ export function createFakeSim(config: RunConfig): Sim {
   };
   const command = (c: Command) => {
     const { aim, draft } = state;
-    if (c.kind === 'aim') { aim.x = c.x; aim.y = Math.min(c.y, gun.y - 60); aim.handUntil = state.tick + lock.handTicks; }
+    if (c.kind === 'speed') aim.speed = c.speed;
+    else if (c.kind === 'aim') { aim.x = c.x; aim.y = Math.min(c.y, gun.y - 60); aim.handUntil = state.tick + lock.handTicks * (aim.speed ?? 1); }
     else if (c.kind === 'auto-aim') aim.auto = c.enabled;
     else if (draft && c.kind === 'reroll' && state.rerollsLeft > 0) { state.rerollsLeft--; draft.offers = ['build-cryo-beam', 'power', 'last-stand']; }
     else if (draft && (c.kind === 'pick' || c.kind === 'skip')) {

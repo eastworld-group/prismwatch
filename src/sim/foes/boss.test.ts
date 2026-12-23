@@ -64,8 +64,11 @@ it('steers gradually to marks, fills at Auto-aim speed and exposes for the stun 
   for (let n = 0; n < BOSS.arrival; n++) step(run);
   const mark = s.boss!.attack!.marks[0]!;
   const prior = s.aim.x, goal = mark.x;
+  const ax = prior - TUNING.gun.x, ay = s.aim.y - TUNING.gun.y;
   step(run);
-  expect(s.aim.x).toBeCloseTo(prior + (goal - prior) * TUNING.lock.autoTurn);
+  const dx = s.aim.x - TUNING.gun.x, dy = s.aim.y - TUNING.gun.y;
+  expect(s.aim.x).toBeGreaterThan(goal);
+  expect((ay * dx - ax * dy) / (ax * dx + ay * dy)).toBeCloseTo(TUNING.lock.autoTurn);
   expect(mark.lit).toBe(0);
   for (let n = 0; n < 60 && !mark.lit; n++) step(run);
   expect(mark.lit).toBe(BOSS.autoFill);

@@ -1,4 +1,4 @@
-import type { CreateSim, RunConfig, RunResult, SimEvent, SimState } from '../../src/contracts';
+import type { CommandBody, CreateSim, RunConfig, RunResult, SimEvent, SimState, Speed } from '../../src/contracts';
 import { Rng } from '../../src/sim/rng';
 import { aim, sensible, useSkill } from './policy';
 
@@ -13,10 +13,13 @@ function checkState(s: Readonly<SimState>) {
   if (!Number.isFinite(sum)) throw Error(`non-finite state at tick ${s.tick}`);
 }
 
-export function simulate(createSim: CreateSim, bot: Bot, config: RunConfig): RunResult {
+export function simulate(createSim: CreateSim, bot: Bot, config: RunConfig, speed: Speed = 1): RunResult {
   const sim = createSim(config), rng = new Rng(~config.seed), events: SimEvent[] = [];
   const s = sim.state, limit = config.endless ? 400_000 : 60_000;
-  let seq = 0;
+  // In quarters of a real 60 Hz frame, so a boss warning can slow to x1 mid-reaction.
+  let seq = 0, elapsed = 0, nextLook = 0;
+  let pending: { at: number; turn?: CommandBody; skill: boolean } | undefined;
+  sim.send({ tick: 0, seq: seq++, kind: 'speed', speed });
   if (bot === 'lazy') sim.send({ tick: 0, seq: seq++, kind: 'auto-aim', enabled: true });
   for (let steps = 0; steps < limit; steps++) {
     const result = sim.result();
@@ -25,8 +28,18 @@ export function simulate(createSim: CreateSim, bot: Bot, config: RunConfig): Run
     if (s.draft) sim.send({ tick, seq: seq++, kind: 'pick', card: sensible(s, s.draft.offers) });
     else {
       if (tick % 60 === 0) checkState(s);
-      if (tick % 10 === 0 && useSkill(s)) sim.send({ tick, seq: seq++, kind: 'skill' });
-      if (bot === 'human' && tick % 30 === 0) { const turn = aim(s, rng, 0.055); if (turn) sim.send({ tick, seq: seq++, ...turn }); }
+      if (bot === 'human') {
+        if (elapsed >= nextLook) {
+          pending = { at: elapsed + 12 * 4, turn: aim(s, rng, 0.055), skill: useSkill(s) };
+          nextLook += 30 * 4;
+        }
+        if (pending && elapsed >= pending.at) {
+          if (pending.skill) sim.send({ tick, seq: seq++, kind: 'skill' });
+          if (pending.turn) sim.send({ tick, seq: seq++, ...pending.turn });
+          pending = undefined;
+        }
+        elapsed += s.boss?.attack ? 4 : 4 / speed;
+      } else if (tick % 10 === 0 && useSkill(s)) sim.send({ tick, seq: seq++, kind: 'skill' });
     }
     sim.step();
     events.length = 0;

@@ -24,6 +24,8 @@ export interface Battle extends Run {
   moveShots: ReturnType<typeof moveShots>;
   nextId: number;
   shotCount: number;
+  /** Optional bot telemetry. Never used to decide gameplay. */
+  slugs?: { fired: number; hit: number };
   repulseReady: number;
   damage: Partial<Record<WeaponId, number>>;
   /** The same pool as state.ground. */

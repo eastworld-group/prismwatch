@@ -72,6 +72,7 @@ function slug(run: Battle, i: number, stats: Stats) {
   let hits = trace(run, p.x[i]!, p.y[i]!, vx, vy, limit, true);
   if (!hits || entry[0]! > 1) return coast(run, i);
   // It is spent on the first enemy and carries on only a little way behind it.
+  if (run.slugs) run.slugs.hit++;
   const furthest = entry[0]! + TUNING.slugCarry / Math.sqrt(vx * vx + vy * vy);
   while (entry[hits - 1]! > furthest) hits--;
   const first = run.combat.line[0]!;
