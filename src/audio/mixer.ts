@@ -6,7 +6,7 @@ import { loops, sound, type Effect } from './synth';
 const warhead = ENEMIES.findIndex(e => e.id === 'warhead');
 const whistleLine = TUNING.baseLine * 2 / 3;
 
-function cue(e: SimEvent): Effect | undefined {
+function cue(e: SimEvent, counting: boolean): Effect | undefined {
   switch (e.kind) {
     case 'fire': return e.weapon === 'shield-pylon' ? undefined : e.weapon;
     case 'arc': return e.rail ? 'rail-driver' : 'arc-coil';
@@ -25,9 +25,15 @@ function cue(e: SimEvent): Effect | undefined {
     case 'threat': return e.threat === 'courier' ? 'courier' : 'threat';
     case 'threat-pop': return e.threat === 'bomb' ? 'bomb' : e.threat === 'courier' ? 'coins' : 'beacon';
     case 'strike': return e.family === 'ice' ? 'beacon' : e.family === 'shock' ? 'power-shot' : 'bomb';
-    case 'family': case 'road-paid': return 'fusion';
+    case 'family': return 'fusion';
+    case 'road-paid': return 'coins';
     case 'road': return 'power-ready';
-    case 'boss-trait': return e.on ? 'boss-warning' : 'beacon';
+    case 'boss-trait':
+      if (e.trait === 'countdown') return !e.on ? 'break' : counting ? 'boss-warning' : 'breach';
+      if (e.trait === 'plates' || e.trait === 'shell') return e.on ? 'barrier' : 'break';
+      if (e.trait === 'descend') return 'thud';
+      if (e.trait === 'brood') return 'medium';
+      return 'beacon';
     // A bomb that lands is heard as the hit on the city.
     case 'threat-gone': return;
     case 'spawn': case 'draft-close': return;
@@ -171,7 +177,7 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
     danger = Math.min(1, (s.wave-1)/Math.max(1, TUNING.waves-1) + .72*(1-s.hp/s.maxHp));
     batch.clear();
     for (const event of events) {
-      const k = cue(event);
+      const k = cue(event, (s.boss?.trait.count ?? 0) > 0);
       if (k) batch.set(k, (batch.get(k) ?? 0)+1);
     }
     // A second draft can open immediately without a draft-close event.

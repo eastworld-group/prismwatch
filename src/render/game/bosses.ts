@@ -12,6 +12,7 @@ import type { Enemies } from './enemies';
 import { AMBER, clamp, extent, type Layers, lerp, RED, WHITE } from './paint';
 import { type Pose, Rig } from './rig';
 import { BOSS_TINT, ease, paintBoss } from './rigs';
+import { Traits } from './traits';
 import type { Lettering } from './text';
 import { Shout, Warnings } from './warnings';
 
@@ -34,10 +35,11 @@ export interface Stage {
 }
 
 export class Bosses {
+  readonly traits: Traits;
   private readonly rig: Rig;
   private readonly warnings: Warnings;
   private readonly shout: Shout;
-  private readonly pose: Pose = { t: 0, attack: null, wind: 0, strike: 0, stun: 0, second: 0, flip: 1, health: 1, turn: 1, drift: 0, aim: 0, marks: [] };
+  private readonly pose: Pose = { t: 0, attack: null, wind: 0, strike: 0, stun: 0, second: 0, flip: 1, health: 1, shut: 0, sunk: 0, count: 0, turn: 1, drift: 0, aim: 0, marks: [] };
   private boss: BossId | null = null;
   private id: EntityId = 0;
   private name = '';
@@ -66,6 +68,7 @@ export class Bosses {
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects: Effects, private readonly arcs: Arcs, private readonly text: Lettering, private readonly stage: Stage) {
     this.rig = new Rig(atlas, layers);
+    this.traits = new Traits(this.rig, effects);
     this.warnings = new Warnings(atlas, layers, effects, text);
     this.shout = new Shout(atlas, layers, text);
   }
@@ -83,8 +86,10 @@ export class Bosses {
 
   private meet(boss: BossId, id: EntityId, y: number, small: boolean): void {
     this.boss = boss; this.id = id; this.name = words(boss); this.end = -1; this.trail = 1; this.barIn = 0; this.knock = this.roll = this.caption = 0; this.sinceStop = 9; this.smoke = 0; this.attackId = null; this.faces = 0;
-    this.size = small ? BOSS.miniSize : 1; this.radius = (bossDefs.find((d) => d.id === boss)?.radius ?? 90) * this.size;
-    Object.assign(this.pose, { attack: null, wind: 0, strike: 0, stun: 0, second: 0, flip: 1, health: 1, turn: 1, drift: 0 });
+    const def = bossDefs.find(d => d.id === boss);
+    this.traits.reset(small ? undefined : def?.traits);
+    this.size = small ? BOSS.miniSize : 1; this.radius = (def?.radius ?? 90) * this.size;
+    Object.assign(this.pose, { attack: null, wind: 0, strike: 0, stun: 0, second: 0, flip: 1, health: 1, shut: 0, sunk: 0, count: 0, turn: 1, drift: 0 });
     this.rig.apart = this.rig.heat = this.rig.flash = this.rig.rotation = 0; this.rig.x = 270; this.rig.y = y; this.rig.shade = WHITE;
   }
 
@@ -173,7 +178,7 @@ export class Bosses {
     this.stage.jolt(0.8); this.stage.hold(0.14); this.stage.wash(WHITE, 0.6);
   }
 
-  draw(state: Readonly<SimState>, enemies: Enemies, time: number, dt: number): void {
+  draw(state: Readonly<SimState>, enemies: Enemies, time: number, dt: number, calm = false): void {
     const { rig, pose, boss: known } = this, now = state.boss;
     this.sinceStop += dt;
     this.caption = Math.max(0, this.caption - dt);
@@ -192,24 +197,27 @@ export class Bosses {
       pose.strike = Math.max(0, pose.strike - dt * 2.2); pose.stun = ease(pose.stun, stunned ? 1 : 0, dt, 8); pose.health = share;
       pose.second = now.second ? 1 : 0; pose.flip = clamp(pose.flip + (now.second ? -dt : dt) * 2.4, -1, 1);
       pose.drift = slot < 0 ? 0 : ease(pose.drift, clamp((pool.x[slot]! - pool.prevX[slot]!) * 0.9, -1, 1), dt, 4); pose.aim = angleTo(state.aim.x, state.aim.y);
-      this.place(attack, slot < 0 ? seen.x : pool.x[slot]!, slot < 0 ? seen.y : pool.y[slot]!);
+      const px = slot < 0 ? seen.x : pool.x[slot]!, py = slot < 0 ? seen.y : pool.y[slot]!;
+      const snap = this.traits.snap(now.trait, state.tick, px, py, calm);
+      const x = snap ? px : seen.x, y = snap ? py : seen.y;
+      this.place(attack, px, py);
       this.faces = Math.max(0, this.faces - dt * 1.8); pose.turn = this.faces > 0 ? Math.cos(this.faces * Math.PI * 2) : 1;
       this.knock = ease(this.knock, 0, dt, 5); this.roll = ease(this.roll, 0, dt, 3.4);
       const tense = attack ? pose.wind * pose.wind : 0;
-      rig.x = seen.x + Math.sin(time * 83) * tense * 2.6; rig.y = seen.y + Math.sin(time * 1.7) * 4 - this.knock * 30 + pose.stun * 9 + Math.sin(time * 71) * tense * 1.6;
+      rig.x = x + Math.sin(time * 83) * tense * 2.6; rig.y = y + Math.sin(time * 1.7) * 4 - this.knock * 30 + pose.stun * 9 + Math.sin(time * 71) * tense * 1.6;
       rig.rotation = this.roll * 0.24 + pose.stun * Math.sin(time * 2.6) * 0.05; rig.scale = this.size * (1 + this.knock * 0.05); rig.flash = seen.flash * 0.5;
       rig.shade = pose.stun > 0.5 ? 0xb9c0da : cold ? 0xc4e6ff : WHITE;
       const tint = BOSS_TINT[now.boss];
       this.layers.under.sprite(this.atlas.glow, rig.x, rig.y, this.radius / 21, this.radius / 26, 0, pose.stun > 0.5 ? AMBER : tint, 0.4 + pose.second * 0.2 + pose.stun * 0.3);
+      this.traits.draw(state, pose, this.radius, shield, dt, calm);
       rig.begin(); paintBoss(now.boss, rig, pose);
-      if (shield > 0) { const k = (this.radius + 24) / 80; this.layers.foes.sprite(this.atlas.ring, rig.x, rig.y, k * 1.3, k, 0, 0x8fd0ff, 0.75 + 0.2 * Math.sin(time * 5)); }
       this.wounds(share, time, dt);
       if (pose.stun > 0.05) this.stars(time, pose.stun);
       if (this.caption > 0 && !attack) {
         this.text.write(this.layers.marks, 'STOPPED!', clamp(rig.x, 90, FIELD_W - 90), rig.y + this.radius + 26, 0.62, 0xffe07a, Math.min(1, this.caption / 0.18));
       }
-      this.warnings.draw(now, state.aim, rig.x, rig.y, this.radius, seen.x, seen.x - (slot < 0 ? seen.x : pool.x[slot]!), seen.y - (slot < 0 ? seen.y : pool.y[slot]!), time, dt);
-      if (this.small) this.tag(share, dt); else this.bar(share, stunned, attack !== null, time, dt);
+      this.warnings.draw(now, state.aim, rig.x, rig.y, this.radius, x, x - px, y - py, time, dt);
+      if (this.small) this.tag(share, dt); else this.bar(share, stunned, attack !== null, time, dt, now.trait.learned);
     } else if (this.end >= 0 && known) this.finale(known, dt);
     else if (!now) { if (known && this.small) this.leave(); this.boss = null; this.id = 0; }
     this.entrance(dt);
@@ -262,7 +270,7 @@ export class Bosses {
   }
 
   /** Its name and health, under the HUD on a short screen and in the open sky on a tall one. */
-  private bar(share: number, stunned: boolean, warned: boolean, time: number, dt: number): void {
+  private bar(share: number, stunned: boolean, warned: boolean, time: number, dt: number, learned: BossState['trait']['learned']): void {
     const { warn } = this.layers, { solid } = this.atlas, width = 372;
     this.barIn = Math.min(1, this.barIn + dt * 1.4);
     this.trail = Math.max(share, this.trail - dt * 0.16);
@@ -273,6 +281,7 @@ export class Bosses {
     const strip = (part: number, colour: number, alpha: number) => { const w = fill * part; if (w > 0.5) warn.sprite(solid, 270 - width / 2 + w / 2, y, w / 8, high / 8, 0, colour, alpha); };
     strip(this.trail, 0xffe9c8, a); strip(share, stunned && Math.sin(time * 20) > 0 ? WHITE : tint, a);
     warn.sprite(solid, 270, y, 2.4 / 8, (high + 6) / 8, 0, 0x05070d, a);
+    if (learned) this.traits.badge(learned, y, a);
     const note = warned ? this.attack : stunned ? 'STAGGERED' : '', colour = warned ? 0xffc08a : roomy ? 0xffe07a : WHITE;
     if (roomy) { this.text.write(warn, this.name, 270, y - 16, 1, 0xf4ead2, a, true, 1.2); if (note) this.text.write(warn, note, 270, y + 18, 0.95, colour, a, true, 0.8); }
     else this.text.write(warn, note || this.name, 270, y, 0.95, note ? colour : 0xf4ead2, a, true, 1.2);

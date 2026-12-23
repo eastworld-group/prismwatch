@@ -16,6 +16,9 @@ export interface Pose {
   /** 1 in the first half, -1 in the second: pieces that belong to a mark change sides with it. */
   flip: number;
   health: number;
+  shut: number;
+  sunk: number;
+  count: number;
   /** 1 to -1 and back when a face turns away. */
   turn: number;
   /** Which way it is moving, -1 to 1. */
