@@ -5,7 +5,7 @@ import { STAGES } from './data';
 import { Session } from './game/session';
 import { createMeta } from './meta';
 import { clearRun, loadRun, storeRun } from './meta/run';
-import { startOffline } from './offline';
+import { keepFresh, startOffline } from './offline';
 import type { Box } from './meta/save';
 import { createSim } from './sim';
 import { createGameUi } from './ui/game';
@@ -142,6 +142,8 @@ async function start(): Promise<void> {
     // Never lose a run to a phone call.
     if (document.hidden && !menu.visible) session.actions.setPaused(true);
   });
+  // Only from the menu, where everything is saved.
+  keepFresh(() => menu.visible && !starting && !live);
   message.remove();
   document.documentElement.dataset['ready'] = 'true';
   if (params.has('test')) Object.assign(window, { session, meta, menu });
