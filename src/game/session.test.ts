@@ -2,17 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { createSim } from '../sim';
 import type { CreateSim, BossState, GameUi, GameView, RunConfig, RunResult, SimState, Speed } from '../contracts';
 import { createFakeSim } from '../dev/fakeSim';
+import { loadRun, storeRun, type StoredRun } from '../meta/run';
+import { Rng } from '../sim/rng';
 import { Session } from './session';
 
-const config: RunConfig = { seed: 7, stage: 1, robot: 'rook', loadout: ['seeker-missiles', 'lance-laser'], effects: [], endless: false, robotLevel: 1, ascension: 0 };
+const config: RunConfig = { turrets: [], seed: 7, stage: 1, robot: 'rook', loadout: ['seeker-missiles', 'lance-laser'], effects: [], endless: false, robotLevel: 1, ascension: 0 };
 
-function play(speed: Speed, factory: CreateSim = createFakeSim) {
+function play(speed: Speed, factory: CreateSim = createFakeSim, start = config) {
+  const snapshots: (StoredRun | null)[] = [];
   const results: RunResult[] = [];
-  const session = new Session({ createSim: factory, newRun: () => config, settings: () => ({ speed, autoAim: false }), onResult: (r) => results.push(r), onLeave() {} });
+  const session = new Session({ createSim: factory, newRun: () => start, onSnapshot: run => snapshots.push(run), settings: () => ({ speed, autoAim: false }), onResult: (r) => results.push(r), onLeave() {} });
   const view: GameView = { onFrame: null, onAim: null, aimSpeed: 1, fps: 60, ready: Promise.resolve(), reset() {}, destroy() {}, prepare: () => Promise.resolve() };
   const ui: GameUi = { update() {}, reset() {}, destroy() {} };
   session.attach(view, ui);
-  return { session, view, results, frames: (n: number) => { for (let i = 0; i < n; i++) view.onFrame!(1 / 60); } };
+  return { session, view, results, snapshots, frames: (n: number) => { for (let i = 0; i < n; i++) view.onFrame!(1 / 60); } };
 }
 
 describe('Session', () => {
@@ -49,7 +52,7 @@ describe('Session', () => {
 
   it('drops to x1 only while a boss warns', () => {
     const { session, frames } = play(4), state = session.state as SimState;
-    const boss: BossState = { boss: 'rivetmaw', id: 1, second: false, stunned: 0, attack: { id: 'cannon', tick: 0, warnTicks: 120, marks: [] } };
+    const boss: BossState = { boss: 'rivetmaw', mini: false, id: 1, second: false, stunned: 0, attack: { id: 'cannon', rule: 'all', real: 0, tick: 0, warnTicks: 120, marks: [] } };
     state.boss = boss;
     frames(10);
     expect(state.tick).toBe(10);
@@ -60,10 +63,10 @@ describe('Session', () => {
 
   it('ends the frame on the tick a boss begins to warn', () => {
     const { session, view, frames } = play(4), state = session.state as SimState;
-    const boss: BossState = { boss: 'rivetmaw', id: 1, second: false, stunned: 0, attack: null };
+    const boss: BossState = { boss: 'rivetmaw', mini: false, id: 1, second: false, stunned: 0, attack: null };
     // The fake sim has no boss of its own, so the warning starts when the second tick is counted.
     let tick = state.tick;
-    Object.defineProperty(state, 'tick', { get: () => tick, set: (n: number) => { tick = n; if (n === 2) boss.attack = { id: 'cannon', tick: 0, warnTicks: 120, marks: [] }; } });
+    Object.defineProperty(state, 'tick', { get: () => tick, set: (n: number) => { tick = n; if (n === 2) boss.attack = { id: 'cannon', rule: 'all', real: 0, tick: 0, warnTicks: 120, marks: [] }; } });
     state.boss = boss;
     view.onFrame!(1 / 30);
     expect(tick).toBe(2);
@@ -108,5 +111,116 @@ describe('Session', () => {
       { kind: 'speed', speed: 4, tick: 0, seq: 0 },
       { kind: 'auto-aim', enabled: true, tick: 0, seq: 1 },
     ]);
+  });
+});
+
+type Game = ReturnType<typeof play>;
+
+const campaign: RunConfig = {
+  ...config, robotLevel: 10,
+  effects: [{ kind: 'flat', flat: 'base-hp', amount: 10000 }, { kind: 'flat', flat: 'rerolls', amount: 3 }],
+};
+
+function advance({ session, frames }: Game) {
+  const { draft, tick } = session.state;
+  if (tick > 60000) throw new Error('Run did not finish');
+  if (draft) session.actions.send({ kind: 'pick', card: draft.offers[0]! });
+  else frames(1);
+}
+
+function pause(game: Game) {
+  game.session.actions.setPaused(true);
+  const run = game.snapshots.at(-1)!;
+  game.session.actions.setPaused(false);
+  return run;
+}
+
+function reachDraft(game: Game, choices: number) {
+  while (!game.results.length) {
+    if (game.session.state.draft && choices-- === 0) return;
+    advance(game);
+  }
+  throw new Error('No draft before run end');
+}
+
+describe('continue', () => {
+  it('clears a loss once and never snapshots the results screen', () => {
+    const game = play(4, createSim, { ...config, robot: 'rusty', loadout: ['popgun'] });
+    while (!game.results.length) advance(game);
+    expect(game.results[0]?.won).toBe(false);
+    game.session.actions.setPaused(true);
+    game.frames(3);
+    expect(game.snapshots.at(-1)).toBeNull();
+    expect(game.snapshots.filter(run => run === null)).toHaveLength(1);
+  });
+
+  it('rejects a missing draft action without getting stuck or replacing the session', async () => {
+    const game = play(4, createSim, campaign);
+    reachDraft(game, 0);
+    const run = pause(game);
+    expect(await game.session.resume({ ...run, tick: run.tick + 1 })).toBe(false);
+    expect(game.session.hash).toBe(run.hash);
+    expect(game.results).toHaveLength(0);
+  });
+
+  it('keeps the current game on mismatch and clears a left run even on a later pause', async () => {
+    const game = play(1, createSim), { session, snapshots, frames } = game;
+    expect(snapshots[0]).toMatchObject({ tick: 0, wave: 1 });
+    frames(60);
+    const run = pause(game);
+    frames(10);
+    const before = session.hash;
+    expect(await session.resume({ ...run, hash: run.hash + 1 })).toBe(false);
+    expect(session.hash).toBe(before);
+    frames(1);
+    expect(session.state.tick).toBe(71);
+    session.actions.leave();
+    session.actions.setPaused(true);
+    expect(snapshots.at(-1)).toBeNull();
+  });
+
+  it.each([1, 4] as const)('matches uninterrupted play through the boss at x%i', async speed => {
+    const game = play(speed, createSim, campaign), { session, frames, view, snapshots } = game;
+    const rng = new Rng(42 + speed);
+    session.actions.send({ kind: 'auto-aim', enabled: true });
+    frames(20 + rng.int(100));
+    view.onAim!(212, 312);
+    const midWave = pause(game);
+    const choices = rng.int(4);
+    reachDraft(game, choices);
+    expect(snapshots.at(-1)?.tick).toBe(session.state.tick);
+    session.actions.send({ kind: 'reroll' });
+    const draft = snapshots.at(-1)!;
+    expect(draft.commands.at(-1)?.kind).toBe('reroll');
+    advance(game);
+    expect(snapshots.at(-1)?.commands.at(-1)?.kind).toBe('pick');
+    while (!session.state.boss?.attack && !game.results.length) advance(game);
+    frames(1 + rng.int(15));
+    expect(session.state.boss?.attack).toBeTruthy();
+    const warning = pause(game);
+    while (!game.results.length) advance(game);
+    for (let wave = 1; wave <= game.results[0]!.wavesCleared; wave++) {
+      expect(snapshots.some(run => run?.wave === wave)).toBe(true);
+    }
+    expect(snapshots.at(-1)).toBeNull();
+    expect(game.results[0]?.won).toBe(true);
+    for (const run of [midWave, draft, warning]) {
+      let text = '';
+      const box = { getItem: () => text, setItem: (_: string, v: string) => { text = v; } };
+      storeRun(box, run);
+      const copy = play(2, createSim);
+      expect(await copy.session.resume(loadRun(box)!)).toBe(true);
+      expect(copy.results).toHaveLength(0);
+      expect(copy.view.onFrame!(1)).toMatchObject({ paused: true, speed, events: [] });
+      expect(copy.session.hash).toBe(run.hash);
+      copy.session.actions.setPaused(false);
+      if (run === midWave) {
+        reachDraft(copy, choices);
+        copy.session.actions.send({ kind: 'reroll' });
+      }
+      while (!copy.results.length) advance(copy);
+      expect(copy.session.hash).toBe(session.hash);
+      expect(copy.session.replay()).toEqual(session.replay());
+    }
   });
 });
