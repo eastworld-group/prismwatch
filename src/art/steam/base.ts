@@ -279,8 +279,8 @@ export function layers(opts: OutfitArt) {
     return at(hip, 0, mate ? cloth.replaceAll(suit.coat[0], ls).replaceAll(suit.coat[1], m) : cloth);
   };
   add('legs', hip, tails(true) + leg(suit, tiers.armour, far, side) + leg(suit, tiers.armour, near, side));
-  add('prop', far.palm, at(far.palm, aim, suit && tiers.gun ? suit.gun(tiers.gun, build) : popgun()));
-  add('armFront', far.shoulder, arm(suit, tiers.armour, far, side) + at(far.palm, aim, fingers()));
+  add('prop', far.palm, at(far.palm, aim, suit && tiers.gun ? suit.gun(tiers.gun, build) : popgun()) + at(far.palm, aim, fingers()));
+  add('armFront', far.shoulder, arm(suit, tiers.armour, far, side));
   add('body', chest, tails(false) + at(chest, lean, torso(suit, tiers.armour, tiers.core, mate)));
   // Wingmates wear a folded side cap with a brass cockade.
   const hat = mate ? skull(tiers.helmet, suit?.coat[1] ?? m) +

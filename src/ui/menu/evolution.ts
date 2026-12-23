@@ -2,8 +2,9 @@ import { SLOTS, type Form, type FormInfo, type ItemSlot, type Meta, type Outfit,
 import { FEATURE_UNLOCK, FORMS, itemKey, WAY_DEFS } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
+import { getOutfitArt } from '../../art/registry';
 import { formPortrait, itemArt, living } from './art';
-import { formView, itemDef, newParts, REAL_TIER, slotDef, tierName } from './inventory';
+import { formView, itemDef, newParts, slotDef, tierName } from './inventory';
 import { changeView, FINALS, roadOutfit, roadRows, TITLES, type RoadNode } from './road';
 import { mustChoose } from './logic';
 import { keyed, type Ctx, type Sheet } from './parts';
@@ -161,10 +162,11 @@ export function snapParts(meta: Meta, page: HTMLElement, before: Save['worn']) {
     if (slot === 'core') {
       const core = itemArt(item).querySelector('svg')!;
       core.classList.add('pm-fit-part');
-      core.setAttribute('x', '74');
-      core.setAttribute('y', (outfit.items.armour?.tier ?? 0) >= REAL_TIER ? '112' : '136');
-      core.setAttribute('width', '52');
-      core.setAttribute('height', '52');
+      const { x, y } = getOutfitArt(outfit).badge!;
+      core.setAttribute('x', String(x - 12));
+      core.setAttribute('y', String(y - 12));
+      core.setAttribute('width', '24');
+      core.setAttribute('height', '24');
       robot.querySelector('svg')!.append(core);
     }
   }

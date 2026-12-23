@@ -1,13 +1,7 @@
+import type { Mount } from '../../contracts/art';
 import type { WeaponId } from '../../contracts/ids';
 import { WEAPONS } from '../../data/weapons';
 import { b, band, box, c, disc, e, f, g, ink, is, line, m, p, tube, w, wl, xy } from './kit';
-
-// Keep the six attachment points and the pivot of existing in-run textures.
-export const MOUNT_SPOTS = [
-  { x: 38, y: 47, turn: -9 }, { x: 59, y: 49, turn: 5 },
-  { x: 74, y: 69, turn: -17 }, { x: 125, y: 65, turn: 19 },
-  { x: 80, y: 125, turn: -28 }, { x: 118, y: 120, turn: 26 },
-] as const;
 
 type Rank = 1 | 2 | 3 | 4 | 5;
 const lamps = { red:'#ff5035', green:'#57ed89', blue:'#4bceff' };
@@ -74,3 +68,7 @@ export function getMountArt(weapon: WeaponId, rank: Rank): { svg: string; box: 6
   const art=(twin?pair:solo)+wings+base+(rank===5?flare(16,-40):'');
   return { svg:'<g stroke-linejoin="round" stroke-linecap="round">'+xy(30,54,art)+'</g>', box:60 };
 }
+
+/** A weapon at its first rank, on its bracket. */
+export const device = (weapon: WeaponId, m: Pick<Mount, 'x' | 'y' | 'turn' | 'scale'>): string =>
+  g(`translate(${m.x} ${m.y}) rotate(${m.turn}) scale(${m.scale}) translate(-30 -54)`, getMountArt(weapon, 1).svg);

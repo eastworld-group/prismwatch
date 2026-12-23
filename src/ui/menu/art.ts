@@ -7,9 +7,9 @@ import { tierName, tierOf } from './inventory';
 let serial = 0;
 
 /** Item gradients are local to a drawing, even when two copies meet in a merge. */
-export function itemArt(key: ItemKey): HTMLElement {
+export function itemArt(key: ItemKey, build: Outfit['build'] = null): HTMLElement {
   const tier = tierOf(key);
-  const picture = pic(`<svg viewBox="0 0 100 100" focusable="false">${getItemArt(key, `item-${++serial}`)}</svg>`);
+  const picture = pic(`<svg viewBox="0 0 100 100" focusable="false">${getItemArt(key, `item-${++serial}`, build)}</svg>`);
   const el = h('span', 'pm-item', picture, h('strong', 'pm-letter', tierName(tier)));
   el.dataset['tier'] = String(tier);
   return el;

@@ -29,7 +29,7 @@ const GUN = ['prop', 'glow'] as const;
 const DROP = { head: 13, back: 5, armBack: 7, armFront: 9, body: 0 } as const;
 const DEFAULT: Motion = { base: 'stand', wings: 'still', weight: 1 };
 
-/** How high above the wall a flyer hangs, in puppet units. He lands when the city is lost. */
+/** How high above the wall Rusty hangs, in puppet units. He lands when the city is lost. */
 const HOVER = 14;
 
 function joint() { return { x: 0, y: 0, turn: 0, sx: 1, sy: 1 }; }
@@ -126,6 +126,8 @@ export function robotPose(profile: Motion | undefined, time: number, lean: numbe
 }
 /** The mouth of the gun when it points straight up, in the robot's own units. */
 const MOUTH = { x: (TUNING.gun.x - STAND.x) / STAND.scale, y: (TUNING.gun.y - STAND.y) / STAND.scale };
+/** How far his arm can shorten or stretch to keep hold of the gun, as a share of its drawn length. */
+const REACH = { least: 0.8, most: 1.22 } as const;
 /** How far the hand follows, so that the barrel lies on the line it fires along: 0 stays, 1 lies on it. */
 const FOLLOW = 0.75;
 
@@ -167,7 +169,7 @@ export class Robot {
     for (const [name, part] of this.puppet.parts) this.rest.set(name, { x: part.x, y: part.y, sx: part.scaleX, sy: part.scaleY });
     const muzzle = art.sockets?.muzzle ?? { x: ART_W / 2, y: 20 }, hand = art.parts.find((p) => p.name === 'prop')?.pivot ?? muzzle;
     this.barrel = { x: (muzzle.x - hand.x) * K, y: (muzzle.y - hand.y) * K };
-    this.mounts = new Mounts(scene, this.puppet, K, K * scale * ratio);
+    this.mounts = new Mounts(scene, this.puppet, art.bolts ?? [], K, K * scale * ratio);
     this.draw(0, 0, 0, 0, 'combat');
   }
 
@@ -194,11 +196,19 @@ export class Robot {
     const { puppet, rest, barrel } = this, p = puppet.parts, prop = rest.get('prop'), shoulder = rest.get('armFront');
     if (!prop) return 0;
     const dx = Math.sin(aim), dy = -Math.cos(aim), along = dx * (prop.x - MOUTH.x) + dy * (prop.y - MOUTH.y), follow = FOLLOW * (1 - slump);
-    const kick = this.kicks.gun * 7 * this.pose.recoil, x = lerp(prop.x, MOUTH.x + dx * along, follow) - dx * kick, y = lerp(prop.y, MOUTH.y + dy * along, follow) - dy * kick + slump * 10;
+    const kick = this.kicks.gun * 7 * this.pose.recoil;
+    let x = lerp(prop.x, MOUTH.x + dx * along, follow) - dx * kick, y = lerp(prop.y, MOUTH.y + dy * along, follow) - dy * kick + slump * 10;
     const turn = lerp(aim - Math.atan2(barrel.x, -barrel.y), 0.42, slump) + shiver;
-    for (const name of GUN) { const part = p.get(name); if (part) { part.x += x - prop.x; part.y += y - prop.y; part.rotation = turn; } }
+    // His fingers are drawn with the gun. The arm turns to them and gives a little, and the gun stays within its reach.
     const arm = p.get('armFront');
-    if (arm && shoulder) arm.rotation = clamp(Math.atan2(y - shoulder.y, x - shoulder.x) - Math.atan2(prop.y - shoulder.y, prop.x - shoulder.x), -1.3, 1.3);
+    if (arm && shoulder) {
+      const long = Math.hypot(prop.x - shoulder.x, prop.y - shoulder.y), away = Math.hypot(x - arm.x, y - arm.y) || 1;
+      const reach = clamp(away / long, REACH.least, REACH.most), k = reach * long / away;
+      x = arm.x + (x - arm.x) * k; y = arm.y + (y - arm.y) * k;
+      arm.rotation = Math.atan2(y - arm.y, x - arm.x) - Math.atan2(prop.y - shoulder.y, prop.x - shoulder.x);
+      arm.setScale(shoulder.sx * reach, shoulder.sy * reach);
+    }
+    for (const name of GUN) { const part = p.get(name); if (part) { part.x += x - prop.x; part.y += y - prop.y; part.rotation = turn; } }
     return turn;
   }
 

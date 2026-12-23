@@ -58,7 +58,7 @@ export function createItems(ctx: Ctx): Screen {
   function place(slot: ItemSlot) {
     const { item, level, better } = meta.info.slots[slot], { name } = slotDef(slot);
     const el = keyed(button('pm-slot', () => inspect(slot, item),
-      item ? itemArt(item) : h('span', 'pm-vacant', pic(emptyIcon(slot)), h('strong', '', name)),
+      item ? itemArt(item, itemDef(item).set === meta.info.outfit.robot ? meta.info.outfit.build : null) : h('span', 'pm-vacant', pic(emptyIcon(slot)), h('strong', '', name)),
       h('strong', 'pm-slot-level', `Lv ${level}`), better ? h('span', 'pm-better', pic(ICONS.right)) : null), `slot-${slot}`);
     const worn = item ? label(item) : 'empty';
     el.setAttribute('aria-label', `${name} level ${level}, ${worn}${better ? ', better item in bag' : ''}`);
@@ -106,7 +106,7 @@ function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null): Sheet {
   function recipe(plan: ReturnType<typeof mergeView>): HTMLElement | null {
     if (!key || !v || !plan) return null;
     if (!plan.canMerge) return h('p', 'pm-dim', `Merge · ${plan.inputs.length} of ${MERGE} at tier ${v.tierName}`);
-    const preview = h('div', 'pm-recipe', ...plan.inputs.map(itemArt), pic(ICONS.right), itemArt(plan.output));
+    const preview = h('div', 'pm-recipe', ...plan.inputs.map(key => itemArt(key)), pic(ICONS.right), itemArt(plan.output));
     preview.setAttribute('role', 'img');
     preview.setAttribute('aria-label', `${plan.inputs.map(k => itemDef(k).name).join(', ')} make ${pieceView(plan.output).tierName} ${itemDef(plan.output).name}`);
     const go = keyed(button('pw-plate pw-main', () => merge(ctx, key), 'Merge'), 'merge');

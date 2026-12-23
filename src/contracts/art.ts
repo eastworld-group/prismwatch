@@ -43,6 +43,12 @@ export interface Mount extends Point {
 export const MOUNTS = ['left', 'right', 'hipLeft', 'hipRight'] as const;
 export type MountName = (typeof MOUNTS)[number];
 
+/** Where a weapon picked in the run is bolted on, and the part it lies on. */
+export interface Bolt extends Point {
+  readonly turn: number;
+  readonly over: PartName;
+}
+
 /** How a robot carries itself. The battle and the menus both read it. */
 export interface Motion {
   /** What the legs do: bend, roll, sway like cloth, step like an insect, or float. */
@@ -63,7 +69,9 @@ export interface CharacterArt {
   readonly parts: readonly ArtPart[];
   /** Where shots leave, in the shared space. The lead sets these after the drawing is final. */
   readonly mounts?: Readonly<Record<MountName, Mount>>;
-  /** Where the badge of its purpose sits. */
+  /** One for each weapon picked in the run, in this order. */
+  readonly bolts?: readonly Bolt[];
+  /** The middle of the fire in the chest. */
   readonly badge?: Mount;
   readonly motion?: Motion;
   readonly sockets?: { readonly muzzle: Point; readonly racks: readonly [Point, ...Point[]] };

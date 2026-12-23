@@ -51,6 +51,11 @@ export function validateArt(art: CharacterArt, limit = MAX_BYTES): string[] {
       const target = m[1] ?? '';
       if (!target.startsWith('#') || !ids.includes(target.slice(1))) problems.push(`${p.name}: url(${target}) is not defined in this part`);
     }
+    if ([...p.svg.matchAll(/\sd="([^"]*)"/g)].some(([, d = '']) => /[^\dMLHVCSQTAZeE\s,.+-]|[+-]\s*[+-]|[+-](?![\d.])|\.\.|\.(?!\d)/i.test(d))) problems.push(`${p.name}: broken path`);
+    for (const [tag] of p.svg.matchAll(/<[a-zA-Z]+[^>]*>/g)) {
+      const attributes = [...tag.matchAll(/\s([\w:-]+)=/g)].map((m) => m[1]!), twice = attributes.find((a, i) => attributes.indexOf(a) < i);
+      if (twice) { problems.push(`${p.name}: doubled attribute ${twice}`); break; }
+    }
     const open = firstUnbalancedTag(p.svg);
     if (open) problems.push(`${p.name}: <${open}> is not closed properly`);
   }

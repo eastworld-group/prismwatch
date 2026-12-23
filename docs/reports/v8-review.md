@@ -19,3 +19,15 @@ Codex read the new rules, a Claude subagent read Codex's drawings.
 | The state hash left out which machines Ambush had already hit | Fixed |
 | The power number could fall when Rusty took the suit of his only wingmate | Fixed |
 | Small objects are created in every frame while beams burn | **Not changed.** Older than this version, a few short-lived objects, and the speed test passes |
+
+## Drawings
+| Finding | Result |
+|---|---|
+| His hand came off the gun when he aimed to the side | Fixed: the fingers belong to the gun, and the arm reaches exactly to them |
+| Weapons picked in the run were mostly hidden behind him | Fixed: six places taken from each suit's own shoulders, belt and pack. Smaller, so the suit stays the main thing |
+| The side weapon was drawn twice in battle | Fixed, with a test |
+| Menu and battle showed different drawings of the same weapon | Fixed: one set of drawings, the old one is gone |
+| The icon of a worn weapon always showed the first type | Fixed, with a test |
+| A new core flew to his hip | Fixed: it flies to the fire in his chest |
+| The art checker missed broken path numbers and doubled attributes | Fixed, with a test. Edges are measured in a browser by `tools/outfits.mjs` |
+| Without a backpack he would hover with a cold engine | **Not changed.** He starts to fly by evolving, and that takes a backpack |
