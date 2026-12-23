@@ -19,3 +19,5 @@ The game becomes a 1930s rocket serial: Rusty is a rocket flyer over an Art Deco
 A service draws after every change: `shots/foes.png` (all enemies, sizes and states), `shots/crowd.png` (a full battle), `shots/bosses1.png`, `shots/bosses2.png`, `shots/bosses3.png` (all thirty). Errors land in `shots/foes.txt`. You cannot start a browser yourself.
 Run `npx tsc --noEmit -p .`, `npx eslint src --max-warnings 0`, `npx vitest run src/render --maxWorkers=2`.
 At least four rounds of looking at full size as a hard critic. Do not commit, install or deploy. Report: what is done, what is weakest, checks you ran with their results.
+
+**Set aside.** The boss fights and enemies are liked as they are. Bosses and enemies keep their present look; only the hero is reworked. The first attempts are on the branch `codex/v8-foes` and are not merged.
