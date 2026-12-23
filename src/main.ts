@@ -59,6 +59,7 @@ async function start(): Promise<void> {
   const settings = () => {
     const s = meta.save.settings;
     audio.setVolumes(s.sound, s.music);
+    audio.setTrack(s.track);
     setViewSettings({ shake: s.shake, flashes: s.flashes, effects: s.effects });
     view.aimSpeed = s.aimSpeed;
   };

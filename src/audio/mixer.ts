@@ -1,6 +1,7 @@
-import type { RenderFrame, SimEvent } from '../contracts';
+import type { RenderFrame, SimEvent, Track } from '../contracts';
 import { ENEMIES, TUNING } from '../data';
-import { bar, loops, rate, sound, type Effect, type Scene } from './synth';
+import { perform, rate, room, write, type Scene } from './music';
+import { loops, sound, type Effect } from './synth';
 
 const warhead = ENEMIES.findIndex(e => e.id === 'warhead');
 const whistleLine = TUNING.baseLine * 2 / 3;
@@ -32,6 +33,8 @@ interface Voice {
   clean(): void;
 }
 
+/** Time a call may spend on the next bar. The whole bar takes several. */
+const SLICE_MS = 4;
 const quiet = new Set<Effect>(['hit', 'small', 'death', 'count', 'tap']);
 const duck = new Set<Effect>(['fusion', 'boss-warning', 'boss-death']);
 const held = new Set<Effect>(loops);
@@ -51,10 +54,13 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
   limiter.curve = Float32Array.from({length: 2049}, (_, i) => .96*Math.tanh((i-1024)/850));
   fx.connect(limiter);
   music.connect(dip).connect(limiter);
+  const echo = ctx.createConvolver(), wet = ctx.createGain();
+  echo.buffer = stereo(room(ctx.sampleRate), ctx.sampleRate);
+  wet.gain.value = .34;
+  dip.connect(echo).connect(wet).connect(limiter);
   limiter.connect(ctx.destination);
-  let next = 0, index = 0, seed = 37, danger = 0, cards = 0, recover = 0;
-  let lastBar = -1;
-  let scene: Scene | undefined;
+  let next = 0, due = 0, index = 0, stage = 1, danger = 0, cards = 0, recover = 0;
+  let scene: Scene | undefined, track: Track | undefined, bar: ReturnType<typeof perform> | undefined;
 
   function buffer(data: Float32Array) {
     const b = ctx.createBuffer(1, data.length, rate);
@@ -151,7 +157,7 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
   }
 
   function frame({state: s, events, paused}: RenderFrame) {
-    seed = s.config.seed;
+    ({ stage } = s.config);
     danger = Math.min(1, (s.wave-1)/Math.max(1, TUNING.waves-1) + .72*(1-s.hp/s.maxHp));
     batch.clear();
     for (const event of events) {
@@ -176,32 +182,40 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
     for (const [k, n] of batch) if (!held.has(k)) play(k, n);
   }
 
-  // Queue whole bars against audio time, including their release into the next bar.
-  function schedule(name: Scene) {
+  function stereo([left, right]: readonly [Float32Array, Float32Array], hz: number) {
+    const b = ctx.createBuffer(2, left.length, hz);
+    b.getChannelData(0).set(left);
+    b.getChannelData(1).set(right);
+    return b;
+  }
+
+  /** The next bar is played into its buffer a little at every call, then queued against audio time. */
+  function schedule(name: Scene, wanted: Track) {
     const now = ctx.currentTime;
-    if (now - lastBar < .05) return;
-    if (name !== scene) {
+    if (name !== scene || wanted !== track) {
       for (const v of active) {
         if (v.priority < 0) continue;
-        if (v.key === 'music') fade(v, .56);
+        if (v.key === 'music') fade(v, .7);
         else if (name === 'menu' && v.src.loop) fade(v, .09);
       }
       scene = name;
-      next = now + .035;
+      track = wanted;
+      index = 0;
+      bar = undefined;
+      next = now + .05;
+      due = now + .9;
     }
-    if (next >= now + .85) return;
-    const { samples, seconds } = bar(name, index++, danger, seed);
-    const v = voice('music', buffer(samples), 3);
-    next = Math.max(next, ctx.currentTime);
-    if (v) {
-      if (next - now < .05) {
-        v.gain.gain.value = 0;
-        v.gain.gain.setTargetAtTime(1, next, .085);
-      }
-      v.src.start(next);
-    }
-    lastBar = now;
-    next += seconds;
+    if (next > now + 6) return;
+    bar ??= perform(write(wanted, name, index, danger, stage));
+    const until = performance.now() + SLICE_MS;
+    if (!bar.work(() => now >= due || performance.now() < until) || next > now + .8) return;
+    const v = voice('music', stereo(bar.channels, rate), 3);
+    next = Math.max(next, now + .03);
+    v?.src.start(next);
+    next += bar.seconds;
+    due = next - .3;
+    index++;
+    bar = undefined;
   }
 
   return {

@@ -1,6 +1,7 @@
-import type { GameAudio } from '../contracts';
+import type { GameAudio, Track } from '../contracts';
 import { mixer } from './mixer';
-import type { Effect, Scene } from './synth';
+import type { Scene } from './music';
+import type { Effect } from './synth';
 
 export function createAudio(): GameAudio {
   return player();
@@ -8,10 +9,10 @@ export function createAudio(): GameAudio {
 
 export function player(): GameAudio & { preview(key: Effect): void; readonly voices: number } {
   let ctx: AudioContext | undefined, mix: ReturnType<typeof mixer> | undefined;
-  let scene: Scene = 'menu', sound = .8, music = .6, suspended = false;
+  let scene: Scene = 'menu', track: Track = 'march', sound = .8, music = .6, suspended = false;
   let timer: number | undefined;
 
-  function tick() { mix?.schedule(scene); }
+  function tick() { mix?.schedule(scene, track); }
 
   function sync() {
     if (!ctx) return;
@@ -25,7 +26,7 @@ export function player(): GameAudio & { preview(key: Effect): void; readonly voi
     if (ctx.state !== 'running') void ctx.resume().catch(() => {});
     if (timer === undefined) {
       tick();
-      timer = window.setInterval(tick, 150);
+      timer = window.setInterval(tick, 100);
     }
   }
 
@@ -59,6 +60,11 @@ export function player(): GameAudio & { preview(key: Effect): void; readonly voi
     setScene(name) {
       if (name === scene) return;
       scene = name;
+      if (timer !== undefined) tick();
+    },
+    setTrack(name) {
+      if (name === track) return;
+      track = name;
       if (timer !== undefined) tick();
     },
     setSuspended(value) { suspended = value; sync(); },

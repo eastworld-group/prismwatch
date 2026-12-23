@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, SAVE_VERSION, SPEEDS, type Save, type Settings } from '../contracts';
+import { DEFAULT_SETTINGS, SAVE_VERSION, SPEEDS, TRACKS, type Save, type Settings } from '../contracts';
 import { ACHIEVEMENTS, ASCENSION, CRATES, MILESTONES, PART_MAX, PATH_MAX, PATHS, ROBOTS, RUSTY_MAX, STAGES, WEAPON_MAX } from '../data';
 import { fillOrders, orderById } from './counts';
 import { pieces } from './gear';
@@ -27,7 +27,7 @@ export function cleanSettings(v: unknown): Settings {
   const s = fields(v), d = DEFAULT_SETTINGS;
   return {
     speed: SPEEDS.find(x => x === s.speed) ?? d.speed, autoAim: bool(s.autoAim, d.autoAim),
-    aimSpeed: range(s.aimSpeed, d.aimSpeed, 0.5, 2), sound: range(s.sound, d.sound), music: range(s.music, d.music),
+    aimSpeed: range(s.aimSpeed, d.aimSpeed, 0.5, 2), sound: range(s.sound, d.sound), music: range(s.music, d.music), track: TRACKS.find(x => x === s.track) ?? d.track,
     vibration: bool(s.vibration, d.vibration), shake: bool(s.shake, d.shake), flashes: bool(s.flashes, d.flashes),
     effects: range(s.effects, d.effects, 0.3), textSize: s.textSize === 'large' ? 'large' : 'normal',
     leftHanded: bool(s.leftHanded, d.leftHanded),

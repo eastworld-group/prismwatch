@@ -2,6 +2,10 @@ import type { CrateId, GearKey, PartSlot, PathId, RobotId, Speed, StageId, Weapo
 
 export const SAVE_VERSION = 2;
 
+/** The three soundtracks. All play the same theme. */
+export const TRACKS = ['march', 'neon', 'drone'] as const;
+export type Track = (typeof TRACKS)[number];
+
 export interface Settings {
   readonly speed: Speed;
   readonly autoAim: boolean;
@@ -9,6 +13,7 @@ export interface Settings {
   readonly aimSpeed: number;
   readonly sound: number;
   readonly music: number;
+  readonly track: Track;
   readonly vibration: boolean;
   readonly shake: boolean;
   readonly flashes: boolean;
@@ -68,5 +73,5 @@ export interface SaveV2 {
 export type Save = SaveV2;
 
 export const DEFAULT_SETTINGS: Settings = {
-  speed: 1, autoAim: false, aimSpeed: 1, sound: 0.8, music: 0.6, vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false,
+  speed: 1, autoAim: false, aimSpeed: 1, sound: 0.8, music: 0.6, track: 'march', vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false,
 };

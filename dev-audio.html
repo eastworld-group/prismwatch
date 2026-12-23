@@ -40,6 +40,7 @@
     audio.setScene(scene);
   });
   nav.firstChild.setAttribute('aria-pressed', true);
+  for (const track of ['march','neon','drone']) button(nav, track, () => audio.setTrack(track));
   let running = false;
   const stress = button(nav, '×4 stress', b => b.setAttribute('aria-pressed', running = !running));
   const state = {config:{seed:42}, weapons:[{weapon:'lance-laser', targets:[1]}],
@@ -62,15 +63,15 @@
 
   window.renderCheck = async () => {
     const result = [];
-    for (const name of [...effects, 'menu', 'battle', 'boss']) {
-      const scene = !effects.includes(name);
+    for (const name of [...effects, ...['march','neon','drone'].flatMap(t => ['menu','battle','boss'].map(s => `${t} ${s}`))]) {
+      const scene = !effects.includes(name), [track, part] = name.split(' ');
       const seconds = scene ? 60 : 3;
       const ctx = new OfflineAudioContext(1, 48000*seconds, 48000);
       const mix = mixer(ctx);
       if (scene) {
         const advance = () => {
           mix.frame({state:{...state, wave:1+Math.floor(ctx.currentTime/4), hp:100}, paused:true, events:[]});
-          mix.schedule(name);
+          mix.schedule(part, track);
         };
         advance();
         // Advance the same lookahead scheduler without relying on wall time.

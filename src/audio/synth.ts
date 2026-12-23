@@ -1,7 +1,5 @@
-import type { GameAudio } from '../contracts';
+import { rate } from './music';
 
-export const rate = 24000;
-export type Scene = Parameters<GameAudio['setScene']>[0];
 export const loops = ['lance-laser', 'cryo-beam', 'scorch-jet'] as const;
 
 // Hz, length (ms), level (%), final Hz, breath (0..1), offset and attack (ms).
@@ -113,55 +111,4 @@ export function sound(key: Effect) {
       default: return .014*s(880*t + .55*s(6*t)) + .004*s(1760*t) + .009*wind;
     }
   });
-}
-
-// One bar plus overlapping releases. The motif returns every eight bars
-// with different inversions, pickups, rests and drum fills.
-export function bar(scene: Scene, index: number, danger: number, seed: number) {
-  const boss = scene === 'boss', calm = scene === 'menu';
-  const beat = 60000 / (boss ? 136 : calm ? 76 : 108);
-  const length = beat * 4;
-  const rand = random(seed ^ Math.imul(index + 1, 0x9e3779b1));
-  const bridge = index % 32 >= 24;
-  const roots = boss ? [0, 1, 0, -2, 0, 5, 1, -5] :
-    bridge ? [5, 0, -2, 3, -4, 5, 0, -5] : [0, -4, 3, -2, 0, 5, -4, -2];
-  const root = roots[index % 8]!;
-  const hz = (n: number) => (boss ? 185 : 146.83) * 2 ** ((root + n) / 12);
-  const minor = root === 0 || root === 5;
-  const chord = [0, minor ? 3 : 4, 7, minor ? 10 : 11];
-  const notes: Note[] = [];
-  const heat = boss ? 1 : danger;
-  const step = beat / 4;
-  for (const n of chord) {
-    const f = hz(n + 12);
-    notes.push([f, length+570, 3, f*1.002, 0, 0, 365], [f*.998, length+430, 2, f, 0, 0, 470]);
-  }
-  const inversion = Math.floor(rand()*3);
-  for (let i = 0; i < 16; i++) {
-    const t = step*i;
-    if (i === 2 || i === 9 || (i === 12 && rand() < .55)) {
-      const n = chord[(inversion + (i === 9 ? 2 : 0)) % 4]!;
-      const f = hz(n + (bridge ? 12 : 24));
-      notes.push([f, beat*1.68, 4+rand()*2, undefined, 0, t, 17]);
-      if (i < 10) notes.push([f, beat, 1.6, undefined, 0, t+3*step, 25]);
-    }
-    if (calm) continue;
-    if ([0, 6, 10].includes(i) || (i === 14 && rand() < .6)) {
-      const f = hz(i === 10 ? 7 : 0);
-      notes.push([f, beat*1.18, 9, f, 0, t, 9], [f*2, beat*.72, 4, f*2, .08, t]);
-    }
-    if (i % 2 === 0) notes.push([hz(19), step*1.6, 3, hz(12), .28, t]);
-    if (heat > .23 && rand() < heat * .75) {
-      const n = chord[(i + inversion) % 4]!;
-      notes.push([hz(n+12), step*2.3, 5*heat, undefined, .06, t, 5]);
-    }
-    if (heat < .43 || (bridge && index % 8 < 2)) continue;
-    if (i % 8 === 0 || (i === 11 && rand() < heat))
-      notes.push([289, 211, 14*heat, 62, .08, t]);
-    if (i % 8 === 4 || (i >= 14 && index % 4 === 3))
-      notes.push([2780, 153, 10*heat, 740, .94, t], [311, 116, 6*heat, 176, .3, t]);
-    if (i % 2 || rand() < heat*.5)
-      notes.push([4330, 43+rand()*31, 3*heat, 2890, 1, t]);
-  }
-  return { samples: mix(new Float32Array(Math.ceil((length+600)*24)), notes), seconds: length/1000 };
 }

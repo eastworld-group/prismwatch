@@ -142,6 +142,8 @@ export interface GameAudio {
   frame(frame: import('./view').RenderFrame): void;
   ui(name: UiSound): void;
   setVolumes(sound: number, music: number): void;
+  /** Which soundtrack plays. A change is heard at once. */
+  setTrack(track: import('./save').Track): void;
   setScene(scene: 'menu' | 'battle' | 'boss'): void;
   /** When the page is hidden or shown. */
   setSuspended(suspended: boolean): void;

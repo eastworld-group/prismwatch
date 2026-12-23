@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
-import type { RenderFrame } from '../contracts';
+import { TRACKS, type RenderFrame, type Track } from '../contracts';
 import { ENEMIES, TUNING } from '../data';
 import { mixer } from './mixer';
-import { bar, effects, rate, sound, type Scene } from './synth';
+import { perform, rate, write, type Scene } from './music';
+import { effects, sound } from './synth';
 
 function fake() {
   function node() {
@@ -22,7 +23,7 @@ function fake() {
   });
   const sources: ReturnType<typeof source>[] = [];
   const ctx = {
-    currentTime: 0, createWaveShaper: node,
+    currentTime: 0, sampleRate: 48000, createWaveShaper: node, createConvolver: node,
     createGain: () => ({...node(), gain: param()}),
     createBuffer: (_: number, n: number) => ({duration: n/rate, getChannelData: () => new Float32Array(n)}),
     createBufferSource() { const s = source(); sources.push(s); return s; },
@@ -84,8 +85,10 @@ test('popgun, high intercept, low kill and city impact have distinct cues', () =
 });
 
 test('music shares the cap, oldest quiet voice goes first and ended voices detach', () => {
-  const {mix, sources} = fake();
-  mix.schedule('boss');
+  const {ctx, mix, sources} = fake();
+  mix.schedule('boss', 'march');
+  ctx.currentTime = 1;
+  mix.schedule('boss', 'march');
   mix.play('fusion');
   mix.play('hit');
   mix.play('tap');
@@ -108,17 +111,44 @@ function check(name: string, samples: Float32Array) {
   expect(Math.sqrt(energy/samples.length), name).toBeGreaterThan(.001);
 }
 
-test('raw effects and one minute of overlapping bars per scene are finite and audible', () => {
-  for (const k of effects) check(k, sound(k));
-  for (const s of ['menu', 'battle', 'boss'] as Scene[]) {
-    const out = new Float32Array(rate*60);
-    for (let t = 0, i = 0; t < 60; i++) {
-      const {samples, seconds} = bar(s, i, t/60, 73);
-      const start = Math.round(t*rate);
-      for (let j = 0; j < samples.length && start+j < out.length; j++)
-        out[start+j] = out[start+j]! + samples[j]!;
-      t += seconds;
-    }
-    check(s, out);
+/** A minute of a soundtrack, bars and their echoes laid over each other as in the game. */
+function minute(track: Track, scene: Scene, stage: number) {
+  const out = new Float32Array(rate*62);
+  for (let t = 0, i = 0; t < 60; i++) {
+    const bar = perform(write(track, scene, i, t/60, stage));
+    bar.work(() => true);
+    const [left] = bar.channels, start = Math.round(t*rate);
+    for (let j = 0; j < left.length && start+j < out.length; j++) out[start+j] = out[start+j]! + left[j]!;
+    t += bar.seconds;
   }
+  return out;
+}
+
+test('every effect and every soundtrack is finite, audible and never clips', () => {
+  for (const k of effects) check(k, sound(k));
+  for (const track of TRACKS) for (const scene of ['menu', 'battle', 'boss'] as const) check(`${track} ${scene}`, minute(track, scene, 3));
+}, 30_000);
+
+test('a bar can be made in slices, and grows with danger', () => {
+  const score = write('march', 'battle', 9, 1, 1), whole = perform(score), sliced = perform(score);
+  whole.work(() => true);
+  let calls = 1;
+  while (!sliced.work(() => false)) calls++;
+  expect(calls).toBeGreaterThan(20);
+  expect(sliced.channels[0]).toEqual(whole.channels[0]);
+  for (const track of TRACKS) {
+    const [calm, wild] = [0, 1].map(d => { const s = write(track, 'battle', 0, d, 1); return s.bed.length + s.front.length + s.hits.length; });
+    expect(wild).toBeGreaterThan(calm!);
+  }
+});
+
+test('another scene or soundtrack fades the old one and starts its own', () => {
+  const {ctx, sources, mix} = fake();
+  const play = (scene: Scene, track: Track) => { for (let i = 0; i < 4; i++) { ctx.currentTime += .5; mix.schedule(scene, track); } };
+  play('menu', 'march');
+  const before = sources.length;
+  expect(before).toBeGreaterThan(0);
+  play('menu', 'neon');
+  expect(sources.length).toBeGreaterThan(before);
+  expect(sources.slice(0, before).every(s => s.stopped)).toBe(true);
 });
