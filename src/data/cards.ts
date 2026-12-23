@@ -35,9 +35,9 @@ export const CARDS: readonly CardDef[] = [
   ...PAIRS,
 
   // Offered as soon as two colours reach the fusion rank. Never left to luck.
-  { id: 'fusion-yellow', name: 'Yellow fusion', text: 'Direct kills explode for 35% of enemy max health', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'yellow' }, needs: { colours: ['red', 'green'] } },
-  { id: 'fusion-cyan', name: 'Cyan fusion', text: 'Direct hits slow and pierce for 40% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'cyan' }, needs: { colours: ['green', 'blue'] } },
-  { id: 'fusion-magenta', name: 'Magenta fusion', text: 'Direct hits jump twice for 35% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'magenta' }, needs: { colours: ['red', 'blue'] } },
+  { id: 'fusion-yellow', name: 'Yellow fusion', text: 'Direct kills explode for 20% of enemy max health', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'yellow' }, needs: { colours: ['red', 'green'] } },
+  { id: 'fusion-cyan', name: 'Cyan fusion', text: 'Direct hits slow and pierce for 60% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'cyan' }, needs: { colours: ['green', 'blue'] } },
+  { id: 'fusion-magenta', name: 'Magenta fusion', text: 'Direct hits jump twice for 50% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'magenta' }, needs: { colours: ['red', 'blue'] } },
 
   { id: 'power', name: 'Reactor boost', text: '+15% damage', rarity: 'common', weight: 8, maxCopies: 4, effect: { kind: 'stat', stat: 'damage', amount: 0.15 } },
   { id: 'red-core', name: 'Red core', text: '+30% red damage', rarity: 'common', weight: 6, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-red', amount: 0.3 }, needs: { colours: ['red'] } },

@@ -19,7 +19,7 @@ it('aims unlocked seekers at the nearest line target, stacks extra launchers, an
   const p = run.state.projectiles;
   expect(p.count).toBe(11);
   expect([...p.target.slice(0, 5)]).toEqual([2, 2, 2, 2, 2]);
-  expect([...p.damage.slice(8, 11)]).toEqual([5, 40, 5]);
+  expect([...p.damage.slice(8, 11)]).toEqual([2.8, 22.4, 2.8]);
 });
 
 it('carries fractional cooldown between volleys', () => {
@@ -108,7 +108,7 @@ it('cluster splashes once and a rank-four burst creates two minis for the next t
   expect([...p.kind.slice(0, 2)]).toEqual([1, 1]);
   flyProjectiles(run);
   expect(p.count).toBe(0);
-  expect([...run.state.enemies.hp.slice(0, 3)]).toEqual([84, 94, 100]);
+  expect([...run.state.enemies.hp.slice(0, 3)]).toEqual([86.6, 94, 100]);
 });
 
 it('aims twin rockets at the densest group and leaves damaging ground for the stated duration', () => {
@@ -122,14 +122,14 @@ it('aims twin rockets at the densest group and leaves damaging ground for the st
   p.x.fill(290);
   p.y.fill(350);
   flyProjectiles(run);
-  expect([...run.state.enemies.hp.slice(0, 4)]).toEqual([500, 416, 416, 416]);
+  expect([...run.state.enemies.hp.slice(0, 4)]).toEqual([500, 458, 458, 458]);
   expect(run.fires.count).toBe(2);
   for (let tick = 0; tick < 140; tick++) {
     run.state.tick = tick;
     burn(run);
   }
   expect(run.fires.count).toBe(0);
-  expect(run.state.enemies.hp[1]).toBeCloseTo(416 - 2 * 14 * 140 / 60);
+  expect(run.state.enemies.hp[1]).toBeCloseTo(458 - 2 * 7 * 140 / 60);
 });
 
 it('merges overflow into the newest living shot even if that shot moved slots', () => {

@@ -6,14 +6,14 @@ import type { Feature } from '../contracts/meta';
 export const ECONOMY = {
   /** Every finished run pays this, win or lose. */
   base: 12,
-  perWave: 7,
+  perWave: 10,
   win: 40,
   firstWin: 80,
   perBlocked: 3,
   /** Found on the field. */
   perElite: 10, perBoss: 25,
   /** Each stage after the first pays this much more. */
-  perStage: 0.22,
+  perStage: 0.7,
   perAscension: 0.15,
   /** Endless pays per wave only up to here, so waiting is never the best plan. */
   endlessWaves: 60,

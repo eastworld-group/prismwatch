@@ -116,7 +116,8 @@ it('accepts weapons and fusions added in a draft and attributes all hit damage t
       state.fusions.push('magenta', 'yellow', 'cyan');
     },
   });
-  const sim = mixed(config);
+  // Strong enough to win for certain: this checks the sums, not the balance.
+  const sim = mixed({ ...config, effects: [{ kind: 'stat', stat: 'damage', amount: 60 }] });
   const events: SimEvent[] = [];
   sim.send({ kind: 'auto-aim', tick: 0, seq: 0, enabled: true });
   for (let i = 1; i < 25000 && !sim.result(); i++) {

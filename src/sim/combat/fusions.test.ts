@@ -10,14 +10,14 @@ it('yellow explodes once and credits secondary kills without cascading into the 
   const run = arena();
   run.state.fusions.push('yellow');
   addEnemy(run, 100, 400);
-  addEnemy(run, 150, 400, 30);
+  addEnemy(run, 150, 400, 100 * TUNING.fusion.yellow.damageShare);
   addEnemy(run, 200, 400);
   run.grid.rebuild();
   directHit(run, 0, 0, 150);
   resolveDeaths(run);
   expect(run.state.kills).toBe(2);
   expect(run.state.enemies.hp[0]).toBe(100);
-  expect(run.damage['lance-laser']).toBe(130);
+  expect(run.damage['lance-laser']).toBe(100 + 100 * TUNING.fusion.yellow.damageShare);
   expect(run.events.filter(e => e.kind === 'splash')).toHaveLength(1);
 });
 
@@ -28,7 +28,7 @@ it('cyan slows both targets and continues through just the first enemy in line',
   for (const y of [500, 300, 400, 600]) addEnemy(run, TUNING.gun.x, y);
   addEnemy(run, 150, 480);
   directHit(run, 0, 0, 10);
-  expect([...e.hp.slice(0, 5)]).toEqual([90, 100, 96, 100, 100]);
+  expect([...e.hp.slice(0, 5)]).toEqual([90, 100, 94, 100, 100]);
   expect([...e.slow.slice(0, 5)]).toEqual([0.7, 1, 0.7, 1, 1]);
   run.state.tick = TUNING.fusion.cyan.slowTicks;
   refreshSlow(run, 2);
@@ -41,8 +41,8 @@ it('magenta jumps twice to distinct neighbours, choosing the lower id at equal d
   for (const x of [250, 150, 350, 50]) addEnemy(run, x, 300);
   run.grid.rebuild();
   directHit(run, 0, 0, 20);
-  expect([...run.state.enemies.hp.slice(0, 4)]).toEqual([80, 93, 100, 93]);
-  expect(run.damage['lance-laser']).toBe(34);
+  expect([...run.state.enemies.hp.slice(0, 4)]).toEqual([80, 90, 100, 90]);
+  expect(run.damage['lance-laser']).toBe(40);
 });
 
 it('lock-blast requires a lit kill and scales with copies and blast radius', () => {

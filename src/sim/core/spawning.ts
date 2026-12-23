@@ -18,6 +18,9 @@ type Wave = StageDef['waves'][number];
 export const kinds = new Map(ENEMIES.map((def, i) => [def.id, i]));
 const regular = ENEMIES.filter(def => def.points > 0);
 
+/** How much tougher enemies get from this wave to the next. */
+export const waveGrowth = (wave: number) => wave < TUNING.hpGrowth.lateFrom ? TUNING.hpGrowth.early : TUNING.hpGrowth.late;
+
 function appendWave(plan: Spawn[], rng: Rng, wave: Wave, start: number, growth: number) {
   const groups = [];
   for (const [kind, enemy] of ENEMIES.entries()) {
@@ -47,7 +50,7 @@ export function schedule(stage: StageDef, rng: Rng, growth = 1): Spawn[] {
   growth *= TUNING.stageHp[stage.id - 1]!;
   stage.waves.forEach((wave, index) => {
     appendWave(plan, rng, wave, index * TUNING.waveTicks, growth);
-    growth *= TUNING.hpGrowthPerWave;
+    growth *= waveGrowth(index + 1);
   });
   return plan;
 }

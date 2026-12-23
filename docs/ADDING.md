@@ -1,6 +1,6 @@
 # Adding things
 
-Almost everything is data. Change a file in `src/data/`, then run `npm run check`. The tests catch broken references, text that is too long and icons that repeat. Run `npm run bots -- --career 40` after any change to strength.
+Almost everything is data. Change a file in `src/data/`, then run `npm run check`. The tests catch broken references, text that is too long and icons that repeat. Run `npm run bots -- --players 30` after any change to strength.
 
 | To add | Edit | Also needed |
 |---|---|---|

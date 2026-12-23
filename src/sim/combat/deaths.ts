@@ -89,11 +89,12 @@ export function baseHits(run: Battle) {
     if (first < 0) break;
     const def = ENEMIES[e.kind[first]!]!;
     const contact = def.contactDamage * (e.elite[first] ? ELITE.contactDamage : 1);
-    const x = e.x[first]!;
+    const x = e.x[first]!, points = e.points[first]!;
     run.removeEnemy(first);
     const amount = absorb(run, contact, x);
     resolveDeaths(run);
-    if (!amount) continue;
+    // Stopped by the barrier: as good as shot down, so a shield never costs the player cards.
+    if (!amount) { run.draft.gainEnergy(run, points); continue; }
     state.hp = Math.max(0, state.hp - amount);
     onBaseHit(run);
     run.emit({ tick: state.tick, kind: 'base-hit', enemy: def.id, x, amount, hp: state.hp });

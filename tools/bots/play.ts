@@ -2,7 +2,7 @@ import type { CreateSim, RunConfig, RunResult, SimEvent, SimState } from '../../
 import { Rng } from '../../src/sim/rng';
 import { aim, sensible, useSkill } from './policy';
 
-/** `human` looks every third of a second and is up to 2 degrees off. `lazy` leaves Auto-aim on. `idle` never touches the gun. */
+/** `human` decides twice a second and is up to 3 degrees off. `lazy` leaves Auto-aim on. `idle` never touches the gun. */
 export type Bot = 'human' | 'lazy' | 'idle';
 
 function checkState(s: Readonly<SimState>) {
@@ -26,7 +26,7 @@ export function simulate(createSim: CreateSim, bot: Bot, config: RunConfig): Run
     else {
       if (tick % 60 === 0) checkState(s);
       if (tick % 10 === 0 && useSkill(s)) sim.send({ tick, seq: seq++, kind: 'skill' });
-      if (bot === 'human' && tick % 20 === 0) { const turn = aim(s, rng, 0.035); if (turn) sim.send({ tick, seq: seq++, ...turn }); }
+      if (bot === 'human' && tick % 30 === 0) { const turn = aim(s, rng, 0.055); if (turn) sim.send({ tick, seq: seq++, ...turn }); }
     }
     sim.step();
     events.length = 0;

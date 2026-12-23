@@ -51,9 +51,9 @@ Parts and robot levels: at once. Crates: run 1. Missions: run 2. Paths: Rusty le
 | First run, sensible player | Reaches wave 3 to 6, then falls |
 | After every run in the first 10 | At least one upgrade can be bought |
 | Path chosen | Run 4 to 6 |
-| Stage 1 won | Run 6 to 10 |
-| Campaign beaten | Run 45 to 70 |
-| Longest streak of losses with no new best wave | 6 |
+| Stage 1 won | Run 4 to 8 |
+| Campaign beaten | Run 30 to 45, about the same on every path |
+| Longest streak of losses with no new best wave | About 6 for the middle player |
 
 ## Rules that do not bend
 - The sim is pure, seeded and stepped at 60 ticks a second. Same seed and commands, same run on every engine.

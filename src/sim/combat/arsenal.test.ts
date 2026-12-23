@@ -72,7 +72,7 @@ it('Gravity Charge picks a crowd, draws it in for 90 ticks and only then bursts'
   run.state.tick++;
   burn(run);
   expect(ground.count).toBe(0);
-  expect([...e.hp.slice(0, 4)]).toEqual([100, 88, 88, 88]);
+  expect([...e.hp.slice(0, 4)]).toEqual([100, 94, 94, 94]);
 });
 
 it('Shield Pylon caps charge, absorbs only what it has and bursts once within 220 units', () => {
@@ -163,8 +163,11 @@ it('applies local power to direct and secondary hits and counts empowered shots 
   addEnemy(run, 220, 200);
   addEnemy(run, 190, 200);
   step(run);
-  expect([...run.state.enemies.hp.slice(0, 2)]).toEqual([50, 50]);
-  expect(run.damage['seeker-missiles']).toBe(100);
+  // The second shot of three is empowered, so five shots' worth lands on both, at double power, Locked or splashed.
+  const [a, b] = run.state.enemies.hp;
+  expect(a).toBe(b);
+  expect(100 - a!).toBeCloseTo(10 * WEAPONS.find(w => w.id === 'seeker-missiles')!.ranks[0]!.stats.damage!);
+  expect(run.damage['seeker-missiles']).toBeCloseTo(200 - a! - b!);
 });
 
 it('keeps burns with a swapped enemy and never transfers them to a new spawn', () => {

@@ -1,5 +1,5 @@
 import type { CreateSim, Meta, MetaAction, PartSlot, PathId } from '../../src/contracts';
-import { PATHS, STAGES } from '../../src/data';
+import { PATHS, PATH_AT, STAGES } from '../../src/data';
 import { createMeta } from '../../src/meta';
 import { simulate, type Bot } from './play';
 
@@ -15,6 +15,12 @@ export function spend(meta: Meta, path: PathId): number {
   meta.act({ kind: 'merge-all' });
   meta.act({ kind: 'wear-best' });
   if (!meta.save.paths[path]) meta.act({ kind: 'open-path', path });
+  // A side slot carries a weapon from another path, so open the others once there is one.
+  else if (meta.save.paths[path]! >= PATH_AT.sides[0]) for (const other of PATHS) {
+    if (meta.save.paths[other.id] || !meta.act({ kind: 'open-path', path: other.id })) continue;
+    bought++;
+    meta.act({ kind: 'pick-robot', robot: PATHS.find(p => p.id === path)!.robots[0] });
+  }
   for (;;) {
     const { info } = meta, now = info.power;
     const options: { action: MetaAction; score: number }[] = [];
