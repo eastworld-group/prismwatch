@@ -4,10 +4,11 @@ import type { SimEvent } from '../../contracts/events';
 import { FIELD_H, FIELD_W } from '../../contracts/ids';
 import type { Phase } from '../../contracts/sim';
 import type { RenderFrame } from '../../contracts/view';
+import { STAGES } from '../../data/stages';
 import { TUNING } from '../../data/tuning';
 import { Arcs, LIGHTNING, RAIL } from './arcs';
 import { Aim, angleTo } from './aim';
-import { makeAtlas, type Atlas } from './atlas';
+import { loadBosses, makeAtlas, type Atlas } from './atlas';
 import { Barrier, crest } from './barrier';
 import { Beams } from './beams';
 import { Bosses, type Stage } from './bosses';
@@ -218,9 +219,19 @@ export class BattleScene extends Phaser.Scene {
     this.eliteDied = false;
   }
 
+  private met = 0;
+  /** Paints the bosses of this stage before the first machine falls, so nothing stutters when they come. */
+  private summon(stage: number, endless: boolean): void {
+    const waves = endless ? [] : STAGES.find((s) => s.id === stage)?.waves ?? [];
+    loadBosses(waves.flatMap((w) => [w.boss, w.mini].filter((id) => id !== undefined)));
+  }
+
   /** `frame.speed` is what the player chose. The run can go slower than that, for example during a boss warning. */
   private measure({ state, speed, paused }: RenderFrame, seconds: number): void {
     const ran = state.tick - this.lastTick;
+    if (this.lastTick < 0 || ran < 0) this.summon(state.config.stage, state.config.endless);
+    // One that nobody announced: a nest, or Endless.
+    if (state.boss && state.boss.id !== this.met) { this.met = state.boss.id; loadBosses([state.boss.boss]); }
     if (this.lastTick < 0 || ran < 0) this.pace = speed;
     else if (!paused && state.phase === 'combat' && seconds > 0) this.pace += (Math.min(4, ran / (seconds * 60)) - this.pace) * 0.15;
     this.lastTick = state.tick;
