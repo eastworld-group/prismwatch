@@ -32,7 +32,7 @@ export function createGuide(ctx: Ctx): Guide {
     const { stages } = meta.info, won = stages.filter((s) => s.won).length;
     return [
       group('How a run works',
-        fact(pic(ICONS.battle), `${WAVES} waves, then the boss`, 'Every run starts at wave 1 and takes a few minutes. The boss waits at the end.'),
+        fact(pic(ICONS.battle), `${WAVES} waves, then the boss`, 'Every run starts at wave 1 and takes a few minutes. The boss waits at the end. You can leave in the middle and go on later.'),
         fact(pic(ICONS.reroll), 'Cards last for one run', 'You pick them as you fight. They are gone when the run ends, so every run plays differently.'),
         fact(pic(ICONS.goals), 'Winning a stage is your save point', 'It stays won, and the next stage is open for good.')),
       group('What you keep, win or lose',

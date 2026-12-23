@@ -66,10 +66,11 @@ export class Session {
     },
     leave: () => {
       this.restoring = null;
-      this.left = true;
       this.paused = true;
       this.clock.reset();
-      this.options.onSnapshot?.(null);
+      // The run waits. It ends only when it is won, lost, or a new one begins.
+      this.snapshot();
+      this.left = true;
       this.options.onLeave();
     },
   };

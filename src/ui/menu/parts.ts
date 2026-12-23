@@ -1,4 +1,4 @@
-import type { CrateId, GearKey, Goal, Meta, MetaAction, PathId, UiSound, WeaponId } from '../../contracts';
+import type { CrateId, GearKey, Goal, MenuActions, Meta, MetaAction, PathId, UiSound, WeaponId } from '../../contracts';
 import { bar, button, h, pic, type PressButton } from '../game/dom';
 import { shapeSvg, weaponIcon } from '../game/icons';
 import { COIN, CRATE_ART, gearIcon } from './gearIcons';
@@ -17,6 +17,9 @@ export interface Ctx {
   /** Opens the guide at a chapter. */
   guide(chapter: Chapter): void;
   play(): void;
+  /** The run that was left in the middle, or null. */
+  waiting(): ReturnType<MenuActions['waiting']>;
+  resume(): void;
   moment(m: Moment): void;
   /** A small question. `yes` runs only on a clear yes. */
   ask(question: { readonly title: string; readonly text: string; readonly yes: string; readonly no: string }, yes: () => void): void;

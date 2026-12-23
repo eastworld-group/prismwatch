@@ -4,6 +4,7 @@ import { createAudio } from './audio';
 import { STAGES } from './data';
 import { Session } from './game/session';
 import { createMeta } from './meta';
+import { clearRun, loadRun, storeRun } from './meta/run';
 import { startOffline } from './offline';
 import type { Box } from './meta/save';
 import { createSim } from './sim';
@@ -39,20 +40,31 @@ async function start(): Promise<void> {
   let where: { stage: StageId; endless: boolean } = { stage: 1, endless: false };
   const newRun = (): RunConfig => meta.runConfig({ ...where, seed: params.has('seed') ? Number(params.get('seed')) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0]! });
 
+  // Test pages keep no run, so each starts clean. `keep` turns it on.
+  const keeps = !params.has('test') || params.has('keep');
+  /** The run that can be continued. Only a run on the screen may replace it. */
+  let waiting = keeps ? loadRun(storage) : null, live = false;
+
   const session = new Session({
     createSim, newRun, settings: () => ({ speed: meta.save.settings.speed, autoAim: meta.save.settings.autoAim }),
     onSettings: ({ speed, autoAim }) => { meta.act({ kind: 'settings', settings: { speed, autoAim } }); },
+    onSnapshot: (run) => {
+      if (!live || !keeps) return;
+      waiting = run;
+      if (run) storeRun(storage, run); else clearRun(storage);
+    },
     onFrame: (frame) => {
       audio.frame(frame);
       if (!menu.visible) audio.setScene(frame.state.boss ? 'boss' : 'battle');
     },
     onResult: (result) => {
       // Saved at once, so closing the game now loses nothing.
+      live = false;
       const rewards = meta.finish(result);
       // A dying boss gets its moment before the numbers come.
       window.setTimeout(() => { audio.setScene('menu'); menu.showResult(result, rewards); }, result.won ? 3400 : 1500);
     },
-    onLeave: () => { audio.setScene('menu'); menu.showHome(); },
+    onLeave: () => { live = false; audio.setScene('menu'); menu.showHome(); },
   });
 
   const view = createGameView(stage), ui = createGameUi(stage, session.actions, meta);
@@ -72,6 +84,7 @@ async function start(): Promise<void> {
       where = { stage: next, endless };
       await view.prepare(meta.info.outfit, STAGES.find((s) => s.id === next)?.look ?? 'night');
       menu.hide();
+      live = true;
       session.actions.restart();
       status();
       // The player may have left while the robot was loading.
@@ -81,7 +94,28 @@ async function start(): Promise<void> {
       notice('That robot could not be loaded. Try again.');
     } finally { starting = false; }
   };
-  const menu = createMenu(stage, meta, { play: (id, endless) => { void play(id, endless); }, sound: (name: UiSound) => audio.ui(name) });
+  /** The same fight again, up to the moment it was left. It waits paused. */
+  const resume = async () => {
+    if (starting || !waiting) return;
+    starting = true;
+    const run = waiting, { config } = run;
+    try {
+      where = { stage: config.stage, endless: config.endless };
+      await view.prepare({ ...meta.info.outfit, robot: config.robot, level: config.robotLevel }, STAGES.find((s) => s.id === config.stage)?.look ?? 'night');
+      if (await session.resume(run)) { menu.hide(); live = true; status(); return; }
+      waiting = null;
+      clearRun(storage);
+      menu.showHome();
+      notice('That run is from an older version, so it cannot go on.');
+    } catch {
+      notice('That robot could not be loaded. Try again.');
+    } finally { starting = false; }
+  };
+  const menu = createMenu(stage, meta, {
+    play: (id, endless) => { void play(id, endless); }, resume: () => { void resume(); },
+    waiting: () => waiting && { stage: waiting.config.stage, wave: waiting.wave }, 
+    sound: (name: UiSound) => audio.ui(name),
+  });
   meta.onChange = () => { settings(); status(); };
   settings();
   status();

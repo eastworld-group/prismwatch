@@ -130,7 +130,12 @@ export interface Meta {
 }
 
 export interface MenuActions {
+  /** Starts a new run. One that waits is lost. */
   play(stage: StageId, endless: boolean): void;
+  /** A run that was left in the middle, or null. */
+  waiting(): { readonly stage: StageId; readonly wave: number } | null;
+  /** Goes on with the run that waits. */
+  resume(): void;
   /** A small sound for buttons, purchases and rewards. */
   sound(name: UiSound): void;
 }

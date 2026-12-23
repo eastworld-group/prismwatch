@@ -75,7 +75,12 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     refresh: () => draw(),
     go,
     guide(chapter) { guide.open(chapter); go('guide'); },
-    play: () => start(stages.stage, stages.endless),
+    play() {
+      const run = actions.waiting(), begin = () => start(stages.stage, stages.endless);
+      if (run) ctx.ask({ title: 'Start a new run?', text: `The one waiting at wave ${run.wave} would be lost.`, yes: 'New run', no: 'Keep it' }, begin); else begin();
+    },
+    waiting: () => actions.waiting(),
+    resume() { sound('tap'); actions.resume(); },
     moment(m) { if (root.hidden) return; buzz(30); moment.show(m); settle(m.evolves ? EVOLVE_PAUSE : MOMENT_PAUSE); },
     ask(question, run) {
       ask.heading.textContent = question.title;
@@ -195,7 +200,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       side.replaceChildren(help, gear);
     } else if (isSide(place)) side.replaceChildren(keyed(button('pw-plate pw-side pm-mini', () => { sound('back'); go(before); }, 'Done'), 'done'));
     // One tap from any upgrade to the next run.
-    else side.replaceChildren(keyed(button('pw-plate pw-main pm-mini', () => ctx.play(), 'Play'), 'play'));
+    else side.replaceChildren(keyed(actions.waiting() ? button('pw-plate pw-main pm-mini', () => ctx.resume(), 'Go on') : button('pw-plate pw-main pm-mini', () => ctx.play(), 'Play'), 'play'));
   }
 
   function draw(): void {

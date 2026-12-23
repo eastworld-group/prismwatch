@@ -19,28 +19,21 @@ export function createPauseMenu(actions: UiActions, rearm: () => void): PauseMen
   build.setAttribute('aria-label', 'Current build');
 
   const resume = button('pw-plate pw-main', () => actions.setPaused(false), 'Resume');
-  const restart = button('pw-plate pw-side', () => ask('restart'), 'Restart');
-  const leave = button('pw-plate pw-side', () => ask('leave'), 'Leave');
-  const keep = button('pw-plate pw-main', () => ask(null), 'Keep playing');
-  const sure = button('pw-plate pw-side pw-danger', () => { const what = asked; ask(null); if (what) actions[what](); });
-  const question = h('p', 'pw-ask');
+  const restart = button('pw-plate pw-side', () => ask(true), 'Restart');
+  const leave = button('pw-plate pw-side', () => actions.leave(), 'Leave');
+  const keep = button('pw-plate pw-main', () => ask(false), 'Keep playing');
+  const sure = button('pw-plate pw-side pw-danger', () => { ask(false); actions.restart(); }, 'Restart run');
+  const question = h('p', 'pw-ask', 'Lose this run and start over?');
   question.setAttribute('role', 'alert');
   // "Keep playing" takes the place of both, so a double tap can never lose a run.
   const normal = h('div', 'pw-foot pw-foot-3', leave, restart, resume), confirm = h('div', 'pw-foot pw-foot-ask', question, keep, sure);
-  let asked: 'restart' | 'leave' | null = null;
-  const ask = (what: 'restart' | 'leave' | null, moveFocus = true) => {
-    const from = asked === 'leave' ? leave : restart;
-    asked = what;
-    normal.hidden = what !== null;
-    confirm.hidden = what === null;
-    if (what) {
-      question.textContent = what === 'leave' ? 'Leave now? An unfinished run pays no coins.' : 'Lose this run and start over?';
-      sure.textContent = what === 'leave' ? 'Leave run' : 'Restart run';
-      rearm();
-    }
-    if (moveFocus) (what ? keep : from).focus({ preventScroll: true });
+  const ask = (on: boolean, moveFocus = true) => {
+    normal.hidden = on;
+    confirm.hidden = !on;
+    if (on) rearm();
+    if (moveFocus) (on ? keep : restart).focus({ preventScroll: true });
   };
-  ask(null, false);
+  ask(false, false);
   el.append(h('header', 'pw-panel-head', heading, wave), build, normal, confirm);
 
   const group = (title: string, body: HTMLElement) => h('div', 'pw-group', h('h3', '', title), body);
@@ -73,10 +66,10 @@ export function createPauseMenu(actions: UiActions, rearm: () => void): PauseMen
         group('Fusions', fusions.length ? fusionList : none('This loadout cannot fuse')),
         group('Cards', taken.length ? cards : none('No cards yet')));
       build.scrollTop = 0;
-      ask(null, false);
+      ask(false, false);
       el.hidden = false;
     },
-    hide() { el.hidden = true; ask(null, false); },
+    hide() { el.hidden = true; ask(false, false); },
     focus() { heading.focus({ preventScroll: true }); },
   };
 }

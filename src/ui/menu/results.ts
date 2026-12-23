@@ -1,12 +1,13 @@
-import type { CrateId, Goal, Rewards, RunResult, StageId, Unlock } from '../../contracts';
+import type { CrateId, Goal, Rewards, RunResult, StageId, TurretId, Unlock, WeaponId } from '../../contracts';
 import { CRATES } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
+import { damageRows } from '../game/logic';
 import { living } from './art';
 import { COIN, CRATE_ART, PART_ICONS } from './gearIcons';
 import { buyNext } from './growth';
 import { bestBuy, mustChoose, pieceView, robotDef, runTitle, stageLook, stageName, WAVES } from './logic';
-import { amount, buyButton, calm, counter, cratePic, gearArt, goalBar, keyed, replay, weaponPic, type Ctx } from './parts';
+import { amount, buyButton, calm, counter, cratePic, gearArt, goalBar, group, keyed, replay, weaponPic, type Ctx } from './parts';
 import { nextView } from './road';
 import { turretPic } from './wall';
 import { sky, waveLine } from './stage';
@@ -86,6 +87,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       const gear = rewards.gear.map((key) => { const v = pieceView(key), li = h('li', 'wait', gearArt(key), h('span', 'pm-tier-name', v.name)); li.dataset['tier'] = String(v.tier); return li; });
       const rows = rewards.unlocks.filter((u) => u.kind !== 'crate').map((u) => h('li', 'pm-unlock wait', pic(ROW_ICONS[u.kind]), h('span', '', h('strong', '', u.title), h('span', 'pm-dim', u.text))));
 
+      const damage = damageRows(result);
       robot = living(meta.info.outfit, result.won ? 'cheer' : 'slump');
       const line = result.won ? `All ${WAVES} waves held` : endless ? `${result.wavesCleared} waves held` : `The city held ${result.wavesCleared} of ${WAVES} waves`;
       const scroll = h('div', 'pm-scroll',
@@ -93,7 +95,12 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
         h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), h('ul', 'pm-parts', ...parts)),
         crateRow || gear.length ? h('ul', 'pm-found-list', crateRow, ...gear) : null,
         goalBar(nextGoal(rewards.next, stage, endless)),
-        rows.length ? h('ul', 'pm-unlocks', ...rows) : null);
+        rows.length ? h('ul', 'pm-unlocks', ...rows) : null,
+        damage.length ? group('What did the damage', h('ul', 'pm-damage', ...damage.slice(0, 6).map((d) => {
+          const li = h('li', '', d.wall ? turretPic(d.id as TurretId, config.turrets.find((t) => t.turret === d.id)?.level) : weaponPic(d.id as WeaponId), h('span', '', d.name), h('i'), h('strong', '', `${d.percent}%`));
+          li.style.setProperty('--bar', String(d.bar));
+          return li;
+        }))) : null);
       scroll.tabIndex = 0;
       scroll.setAttribute('role', 'region');
       scroll.setAttribute('aria-label', 'Run report');

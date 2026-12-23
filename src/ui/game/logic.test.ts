@@ -141,8 +141,8 @@ describe('readouts', () => {
     expect([0.4, 999, 999.6, 1250, 9990, 34567, 999999, 1200000].map(shortNumber)).toEqual(['0', '999', '1k', '1.2k', '9.9k', '34k', '999k', '1.2m']);
   });
   it('sorts damage and survives a run without any', () => {
-    expect(damageRows({})).toEqual([]);
-    expect(damageRows({ 'cryo-beam': 25, 'lance-laser': 75, 'siege-rocket': 0 }).map((r) => [r.weapon, r.percent, r.bar])).toEqual([['lance-laser', 75, 1], ['cryo-beam', 25, 1 / 3]]);
+    expect(damageRows({ damageByWeapon: {}, damageByTurret: {} })).toEqual([]);
+    expect(damageRows({ damageByWeapon: { 'cryo-beam': 25, 'lance-laser': 50, 'siege-rocket': 0 }, damageByTurret: { 'missile-rack': 25 } }).map((r) => [r.id, r.wall, r.percent, r.bar])).toEqual([['lance-laser', false, 50, 1], ['cryo-beam', false, 25, 0.5], ['missile-rack', true, 25, 0.5]]);
   });
   it('says plainly how the run ended', () => {
     const run = { ticks: 1, level: 1, kills: 1, damageByWeapon: {}, hp: 1, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, config: { seed: 1, stage: 1, endless: false, robot: 'rook', robotLevel: 1, loadout: ALL, effects: [], ascension: 0 } } as const;
@@ -192,7 +192,7 @@ describe('tips', () => {
     tips.update({ ...state(), cards: ['power'] }, 1);
     expect(tips.update(draft, 2)).toBe('');
     const boss = { id: 1, boss: 'rivetmaw' as const, second: false, mini: false, stunned: 0, attack: {
-      id: 'charge', tick: 1, warnTicks: 60, marks: [{ x: 0, y: 0, radius: 8, lit: 0, need: 5 }],
+      id: 'charge', tick: 1, warnTicks: 60, rule: 'all' as const, real: 0, marks: [{ x: 0, y: 0, radius: 8, lit: 0, need: 5, open: true }],
     } };
     expect(tips.update({ ...state(), boss }, 3)).toBe('Point at the marks');
     tips.update({ ...state(), boss: { ...boss, attack: null, stunned: 1 } }, 4);

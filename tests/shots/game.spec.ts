@@ -93,13 +93,13 @@ const press = (page: Page, name: string | RegExp) => page.getByRole('button', { 
 const winStages = (page: Page, count: number) => page.evaluate((n) => {
   for (let i = 0; i < 60 && window.meta.save.rusty < 5; i++) {
     const config = window.meta.runConfig({ stage: 1, endless: false, seed: i });
-    window.meta.finish({ won: false, wavesCleared: 14, ticks: 9000, level: 5, kills: 90, hp: 0, damageByWeapon: {}, fusions: [], cards: [], elites: 1, bosses: [], blocked: 0, coins: 20, config });
+    window.meta.finish({ won: false, wavesCleared: 14, ticks: 9000, level: 5, kills: 90, hp: 0, damageByWeapon: {}, damageByTurret: {}, fusions: [], cards: [], elites: 1, bosses: [], blocked: 0, coins: 20, config });
     window.meta.act({ kind: 'level-robot' });
   }
   window.meta.act({ kind: 'open-path', path: 'missile' });
   for (let stage = 1; stage <= n; stage++) {
     const config = window.meta.runConfig({ stage, endless: false, seed: stage });
-    const result: RunResult = { won: true, wavesCleared: 15, ticks: 20000, level: 12, kills: 300, hp: 60, damageByWeapon: { 'seeker-missiles': 9000 }, fusions: ['yellow'], cards: ['power'], elites: 2, bosses: ['rivetmaw'], blocked: 3, coins: 45, config };
+    const result: RunResult = { won: true, wavesCleared: 15, ticks: 20000, level: 12, kills: 300, hp: 60, damageByWeapon: { 'seeker-missiles': 9000 }, damageByTurret: {}, fusions: ['yellow'], cards: ['power'], elites: 2, bosses: ['rivetmaw'], blocked: 3, coins: 45, config };
     window.meta.finish(result);
     window.meta.act({ kind: 'level-robot' });
   }
@@ -148,7 +148,7 @@ test('every menu opens once the campaign has gone far enough, and a new robot ca
   const errors = await open(page);
   await winStages(page, 6);
   await page.evaluate(() => { window.session.actions.setPaused(true); window.menu.showHome(); });
-  for (const tab of ['Crates', 'Weapons', 'Paths', 'Goals', 'Robot']) {
+  for (const tab of ['Crates', 'Weapons', 'Upgrades', 'Goals', 'Robot']) {
     await press(page, new RegExp(`^${tab}`));
     await page.waitForTimeout(450);
     await page.screenshot(shot(info, `menu-${tab.toLowerCase()}`));
@@ -226,7 +226,7 @@ test('a robot that fails to load leaves the player in the menu, and settings mad
   await page.evaluate(() => {
     window.session.actions.setPaused(true);
     window.menu.showHome();
-    window.meta.act({ kind: 'pick-robot', robot: 'rusty' });
+    window.meta.act({ kind: 'pick-path', path: 'laser' });
     window.meta.act({ kind: 'settings', settings: { speed: 4, autoAim: true } });
     const real = Image.prototype.decode;
     Image.prototype.decode = () => Promise.reject(new Error('broken'));
@@ -259,7 +259,7 @@ const twice = async (page: Page, name: RegExp) => {
 };
 const lost = (page: Page) => page.evaluate(() => {
   const config = window.meta.runConfig({ stage: 1, endless: false, seed: 5 });
-  const result: RunResult = { won: false, wavesCleared: 3, ticks: 5000, level: 3, kills: 60, hp: 0, damageByWeapon: {}, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, coins: 0, config };
+  const result: RunResult = { won: false, wavesCleared: 3, ticks: 5000, level: 3, kills: 60, hp: 0, damageByWeapon: {}, damageByTurret: {}, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, coins: 0, config };
   window.session.actions.setPaused(true);
   window.menu.showResult(result, window.meta.finish(result));
 });
@@ -271,13 +271,13 @@ test('a path chosen in a hurry leaves a menu that still works', async ({ page },
   await page.evaluate(() => {
     // As fast as nobody can tap: level 5, the chooser and the answer before the hop is over.
     const hit = (name: string) => { const el = [...document.querySelectorAll<HTMLElement & { onPress?: () => void }>('.pm-ui .pw-btn')].find((b) => b.textContent!.includes(name) && b.offsetParent); if (!el?.onPress) throw new Error(name); el.onPress(); };
-    hit('Raise Rusty'); hit('Choose a path'); hit('Missile'); hit('Rebuild Rusty');
+    hit('A coat of paint'); hit('Choose a path'); hit('Missile'); hit('Rebuild Rusty');
   });
   await page.waitForTimeout(3600);
   await expect(page.locator('.pm-choice-page')).toBeHidden();
   await press(page, /^Hello/);
   await page.waitForTimeout(400);
-  await press(page, /^Paths/);
+  await press(page, /^Upgrades/);
   await expect(page.locator('.pm-frame')).toHaveAttribute('data-place', 'paths');
   await page.screenshot(shot(info, 'after-path'));
   expect(errors).toEqual([]);
@@ -328,7 +328,7 @@ test('results open only the crates of this run, and one at a time is fine', asyn
 
 test('the three paths fit, also with large text on a short phone', async ({ page }, info) => {
   await open(page);
-  await own(page, { rusty: 5, runs: 3 });
+  await own(page, { rusty: 5, runs: 3, coins: 200 });
   await page.waitForTimeout(500);
   await press(page, /Choose a path/);
   await page.waitForTimeout(400);
@@ -340,4 +340,23 @@ test('the three paths fit, also with large text on a short phone', async ({ page
   await page.waitForTimeout(400);
   await page.screenshot(shot(info, 'choice-large'));
   expect(await page.locator('.pm-path-card').evaluateAll((cards) => cards.map((c) => c.scrollHeight - c.clientHeight <= 1))).toEqual([true, true, true]);
+});
+
+test('a run left in the middle goes on after the page was closed', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./?test&keep&seed=11');
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await expect.poll(async () => (await state(page)).tick, { timeout: 20_000 }).toBeGreaterThan(200);
+  await page.evaluate(() => window.session.actions.setPaused(true));
+  const left = await state(page);
+  await page.goto('./?keep');
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await page.waitForTimeout(500);
+  await page.screenshot(shot(info, 'continue'));
+  await press(page, /^Continue/);
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.pw-menu')).toContainText(`Wave ${left.wave}`);
+  await page.screenshot(shot(info, 'continued'));
+  expect(errors).toEqual([]);
 });

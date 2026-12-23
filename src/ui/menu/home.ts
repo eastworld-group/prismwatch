@@ -56,6 +56,13 @@ export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | nu
     return keyed(h('div', 'pm-level-up full', words), 'level');
   }
 
+  /** A run that was left in the middle comes first. */
+  function playButtons(): HTMLElement {
+    const run = ctx.waiting();
+    if (!run) return h('div', '', keyed(button('pw-plate pw-main pm-play', () => ctx.play(), 'Play'), 'play'));
+    return h('div', 'pm-play-two', keyed(button('pw-plate pw-side pm-play', () => ctx.play(), 'New run'), 'new-run'), keyed(button('pw-plate pw-main pm-play', () => ctx.resume(), h('strong', '', 'Continue'), h('span', '', `Stage ${run.stage}, wave ${run.wave}`)), 'play'));
+  }
+
   return {
     title: '',
     enter() { intro = unexplained(meta, 'home'); },
@@ -81,7 +88,7 @@ export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | nu
       const under = [introLine(intro), wallStrip(ctx), levelButton(), stages.card()].filter((n) => n !== null);
       // The sheet covers these.
       for (const n of under) n.inert = openPart() !== null;
-      return { body: [hero, ...under], foot: h('div', '', keyed(button('pw-plate pw-main pm-play', () => ctx.play(), 'Play'), 'play')) };
+      return { body: [hero, ...under], foot: playButtons() };
     },
   };
 }

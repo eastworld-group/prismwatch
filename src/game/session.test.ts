@@ -163,7 +163,7 @@ describe('continue', () => {
     expect(game.results).toHaveLength(0);
   });
 
-  it('keeps the current game on mismatch and clears a left run even on a later pause', async () => {
+  it('keeps the current game on mismatch, and a left run waits for the player', async () => {
     const game = play(1, createSim), { session, snapshots, frames } = game;
     expect(snapshots[0]).toMatchObject({ tick: 0, wave: 1 });
     frames(60);
@@ -175,8 +175,10 @@ describe('continue', () => {
     frames(1);
     expect(session.state.tick).toBe(71);
     session.actions.leave();
+    const kept = snapshots.at(-1), count = snapshots.length;
+    expect(kept).toMatchObject({ tick: 71 });
     session.actions.setPaused(true);
-    expect(snapshots.at(-1)).toBeNull();
+    expect(snapshots).toHaveLength(count);
   });
 
   it.each([1, 4] as const)('matches uninterrupted play through the boss at x%i', async speed => {
