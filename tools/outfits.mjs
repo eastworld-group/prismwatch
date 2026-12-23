@@ -1,14 +1,14 @@
 // Draws Rusty in his items, to see a change to src/art.
 //   node tools/outfits.mjs shots/outfits.png 300 3 000000 r1r1r1r1r1r1 r5j5n5h5i5b5:right hero:rook:3 item:rook-gun:5
 // An outfit is six items in the order gun, pack, armour, core, helmet, glove: the first letter of the set (rook, juno, nix, hive, isla, bram) and the tier, or 0 for nothing. `r3` alone is a full set.
-// Add :sil, :left or :right for a silhouette or a pose. The backpack brings its weapon, and a weapon from tier 5 its third.
+// Add @1 through @7 for the form (r3@4) and his road (r7@7.rook.laser.0), then :sil, :left or :right for a silhouette or a pose. The backpack brings its weapon, and a weapon from tier 5 its third.
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { tsImport } from 'tsx/esm/api';
 const load = async (p) => { const m = await tsImport(pathToFileURL(resolve(p)).href, import.meta.url); return m.default?.default ? m.default : m; };
 const { getOutfitArt, getHeroArt, getItemArt } = await load('src/art/registry.ts');
-const { SET_DEFS } = await load('src/data/items.ts');
+const { SET_DEFS, WAY_DEFS } = await load('src/data/items.ts');
 const { toSvg, sortedParts } = await load('src/art/svg.ts');
 const SLOTS = ['gun', 'pack', 'armour', 'core', 'helmet', 'glove'];
 const [out, h, cols, ...specs] = process.argv.slice(2);
@@ -20,12 +20,14 @@ const pose = (art, t) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-45 -
 const L = { head: -14, armFront: -6, prop: -7, glow: -7, back: -6 }, R = { head: 14, armFront: 6, prop: 7, glow: 7, armBack: 112, back: 0 };
 const set = (letter) => SET_DEFS.find((s) => s.id[0] === letter);
 function outfit(text) {
-  let list = text.match(/[rjnhib][1-7]|0/g) ?? [];
+  let list = text.split('@')[0].match(/[rjnhib][1-7]|0/g) ?? [];
   if (list.length === 1 && list[0] !== '0') list = Array(6).fill(list[0]);
   const items = Object.fromEntries(SLOTS.map((slot, i) => [slot, !list[i] || list[i] === '0' ? null : { set: set(list[i][0]).id, tier: +list[i][1] }]));
   const weapons = [items.pack ? set(items.pack.set[0]).weapons[1] : null];
   if (items.gun?.tier >= 5) { const w = set(items.gun.set[0]).weapons; weapons.push(weapons[0] === w[2] ? w[3] : w[2]); }
-  return { items, weapons, partner: null };
+  const [, form = '1', road = ''] = text.match(/@([1-7])(?:\.(.*))?$/) ?? [], [own, beside, end] = road.split('.');
+  if (beside) weapons[2] = WAY_DEFS.find((d) => d.id === beside).side.weapon;
+  return { form: Number(form), robot: own || (items.gun?.set ?? null), side: beside || null, build: end ? Number(end) : null, items, weapons: Array.from(weapons, (w) => w ?? null), partner: null };
 }
 const cells = specs.map((s, i) => {
   const [what, a, b] = s.split(':');

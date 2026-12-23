@@ -25,7 +25,7 @@ const legs = (tier: number) => both((m, left) => `<g transform="translate(${left
   ${tier >= 1 ? plate(m('48 172 56 162 88 162 94 174 90 194 54 194'), BONE, 5) + flats(m('60 172 84 172 82 178 62 178|62 182 82 182 80 187 64 187'), BONE.lo) : ''}
   ${tier >= 2 ? seam(m('34 213.500 82 213.500'), MINT) : ''}</g>`);
 
-const body = (tier: number) => {
+const body = (tier: number, stripped: boolean) => {
   // The final machine has a waist.
   const up = (from: number, svg: string) => (tier >= from ? svg : ''), r = tier === 4 ? 43 : 50;
   const across = (y: number, k = r) => +Math.sqrt(k * k - (y - 128) ** 2).toFixed(1);
@@ -35,31 +35,31 @@ const body = (tier: number) => {
   ${tier < 3 ? hazard(66, 136, 70, 10) : hazard(62, 136, 21, 10) + hazard(119, 136, 21, 10)}
   <path fill="${INK}" d="M66 156H134A52 52 0 0 1 116 173H84A52 52 0 0 1 66 156Z"/><path fill="${IRON.hi}" d="M74 160H126L122 164H78ZM82 167H118L114 170H86Z"/>
   ${plate('60 100 74 84 126 84 140 100 128 122 72 122', BONE, 6)}
-  ${mass('80 98 120 98 124 106 112 118 88 118 76 106', BONE.lo)}<path fill="none" stroke="${MINT.main}" stroke-width="4" d="M82 103Q100 121 118 103"/><path fill="none" stroke="${MINT.core}" stroke-width="1.500" d="M83 103Q100 120 117 103"/>
+  ${mass('80 98 120 98 124 106 112 118 88 118 76 106', BONE.lo)}${stripped ? '' : `<path fill="none" stroke="${MINT.main}" stroke-width="4" d="M82 103Q100 121 118 103"/><path fill="none" stroke="${MINT.core}" stroke-width="1.500" d="M83 103Q100 120 117 103"/>`}
   ${bolts('70 96 130 96 76 116 124 116', BONE.lo)}
   ${up(1, both((m) => plate(m('50 86 62 66 82 74 80 92 62 100'), IRON, 5)) + plate('62 150 100 158 138 150 130 172 100 180 70 172', IRON, 5) + hazard(80, 163, 42, 7))}
   ${up(2, `<g fill="none"><path stroke="${MINT.main}" stroke-opacity=".4" stroke-width="7" d="M58 122A46 46 0 0 1 65 98M142 122A46 46 0 0 0 135 98"/><path stroke="${MINT.core}" stroke-width="2" d="M58 122A46 46 0 0 1 65 98M142 122A46 46 0 0 0 135 98"/></g>${seam('60 128.500 140 128.500', MINT)}`)}`;
 };
 
-const head = (tier: number) => {
+const head = (tier: number, stripped: boolean) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
   return `${flat('82 80 120 80 124 98 78 98', INK)}
   ${up(1, tier >= 2 ? '' : plate('91 46 93 26 109 26 111 46', { lo: '#a33a12', mid: '#ff8a2e', hi: '#ffb35c', rim: '#fff0b8' }, 3))}
   ${plate('76 66 126 66 128 82 118 94 84 94 74 82', IRON, 4)}${flat('80 68 122 68 122 82 114 87 88 87 80 82', INK)}
-  <path fill="${LAMP.main}" d="M84 81A6.500 7.500 0 0 1 97 81ZM105 81A6.500 7.500 0 0 1 118 81Z"/><path fill="${LAMP.core}" d="M87 79A4 4.500 0 0 1 95 79ZM108 79A4 4.500 0 0 1 116 79Z"/>
+  ${stripped ? '' : `<path fill="${LAMP.main}" d="M84 81A6.500 7.500 0 0 1 97 81ZM105 81A6.500 7.500 0 0 1 118 81Z"/><path fill="${LAMP.core}" d="M87 79A4 4.500 0 0 1 95 79ZM108 79A4 4.500 0 0 1 116 79Z"/>`}
   <path fill="${YELLOW.lo}" stroke="${INK}" stroke-width="3" d="M66 68L74 58Q78 42 101 42Q124 42 128 58L136 68Z"/><path fill="${YELLOW.mid}" d="M76 60Q80 44 101 44Q116 45 121 60Z"/><path fill="${YELLOW.rim}" d="M78 56Q83 44 101 44Q90 47 84 58Z"/><path fill="${YELLOW.hi}" d="M68 67L75 60H127L134 67Z"/><path fill="${YELLOW.rim}" d="M68 67L75 60H127L129 62H78L73 67Z"/>
   ${plate('95 60 96 41 106 41 107 60', BONE, 3)}
   ${up(3, `${disc(101, 47, 10, INK, YELLOW.rim)}${disc(101, 47, 7, LAMP.main)}${disc(100, 46, 3.5, LAMP.core)}`)}`;
 };
 
 /** The digger arm. The bucket hangs beside his foot. */
-const armBack = (tier: number) => `${mass(tier === 4 ? '18 104 42 108 34 138 40 160 18 162 9 134' : '24 104 48 108 40 138 44 160 20 162 12 134', EDGE)}
+const armBack = (tier: number, stripped: boolean) => `${mass(tier === 4 ? '18 104 42 108 34 138 40 160 18 162 9 134' : '24 104 48 108 40 138 44 160 20 162 12 134', EDGE)}
   ${plate(tier === 4 ? '14 116 36 116 30 142 36 156 20 158 11 136' : '18 116 40 116 34 142 40 156 24 158 14 136', YELLOW, 5)}${tier === 4 ? '' : line('44 114 40 156', IRON.rim, 4) + line('44 114 41 136', INK, 6)}
   ${mass('6 160 48 154 54 172 48 204 20 208 4 190', EDGE)}
   ${plate('6 162 46 156 52 172 46 194 10 194 4 184', IRON, 6)}${flats('6 192 14 192 12 210|19 192 27 192 25 212|32 192 40 192 38 211|43 190 50 184 50 206', BONE.mid)}${flats('6 192 9 192 12 210|19 192 22 192 25 212|32 192 35 192 38 211', BONE.rim)}${hazard(12, 172, 34, 8)}
   ${dome(36, 102, tier >= 1 ? 29 : 25, YELLOW)}
   ${tier >= 1 ? plate('4 102 9 80 32 69 58 72 68 92 38 86 16 96', BONE, 5) + bolts('20 84 46 78', BONE.lo, 4) : ''}
-  ${tier >= 2 ? seam('10 184 48 182', MINT) : ''}${mitt(32, 109, -6)}`;
+  ${tier >= 2 ? seam('10 184 48 182', MINT) : ''}${stripped ? '' : mitt(32, 109, -6)}`;
 
 const armFront = (tier: number) => `${mass('134 96 156 88 176 108 180 134 168 158 146 154 140 126', EDGE)}${plate('142 122 170 118 178 134 168 154 148 150', IRON, 5)}
   ${dome(152, 100, tier >= 1 ? 27 : 24, YELLOW)}${flats('146 94 152 88 158 94 152 100', INK)}
@@ -110,7 +110,7 @@ const wings = (tier: number) => {
 
 const MOTION: Motion = { base: 'stand', wings: 'spin', weight: 1.7 };
 
-const bram: DrawRobot = (tier, rebuild = 0) => {
+const bram: DrawRobot = (tier, rebuild = 0, stripped = false) => {
   const id = tierId('bram', tier), last = tier === 4, hand = { x: 169, y: 138 };
   return {
     id, name: 'Bram', author: 'claude',
@@ -127,10 +127,10 @@ const bram: DrawRobot = (tier, rebuild = 0) => {
     parts: [
       { name: 'wings', pivot: HUB, z: -1, svg: wings(tier), ...(last ? { bleed: 45 } : {}) },
       { name: 'back', pivot: { x: 48, y: 90 }, z: 0, svg: back(tier) },
-      { name: 'armBack', pivot: { x: 36, y: 102 }, z: 1, svg: armBack(tier) },
+      { name: 'armBack', pivot: { x: 36, y: 102 }, z: 1, svg: armBack(tier, stripped) },
       { name: 'legs', pivot: { x: 100, y: 162 }, z: 1.5, svg: legs(tier) },
-      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: body(tier) },
-      { name: 'head', pivot: { x: 101, y: 92 }, z: 3, svg: head(tier) + (last ? plate('62 70 74 60 128 60 140 70 134 74 124 68 78 68 68 74', DAWN, 3) + prism(101, 46, 9, LAMP) : '') },
+      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: body(tier, stripped) },
+      { name: 'head', pivot: { x: 101, y: 92 }, z: 3, svg: head(tier, stripped) + (last ? plate('62 70 74 60 128 60 140 70 134 74 124 68 78 68 68 74', DAWN, 3) + prism(101, 46, 9, LAMP) : '') },
       { name: 'armFront', pivot: { x: 152, y: 100 }, z: 4, svg: armFront(tier) },
       { name: 'prop', pivot: hand, z: 5, svg: buzzsaw(tier, rebuild) },
       flare(id, MINT, 173, 24, 20 + Math.min(tier, 3) * 2, 19, hand),

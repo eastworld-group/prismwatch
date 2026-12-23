@@ -5,16 +5,16 @@ const rim = '#9ccdc7';
 const bone = '#d5c8a3';
 const gold = '#ae7945';
 
-const head = `<g transform="translate(4 -3)">
+const head = (stripped: boolean) => `<g transform="translate(4 -3)">
   <path fill="${ink}" d="M81 73H118L112 99 98 105 84 99Z"/>
   <path fill="#63828a" d="M76 65L85 55 115 53 125 61V86L113 99H90L77 87Z"/>
   <path fill="${ink}" d="M78 67L116 59 124 63V84L112 96H91L78 85Z"/>
   <path fill="#394f5d" d="M81 80L101 84 121 78 116 90 107 96H94L84 90Z"/>
   <path fill="#799394" d="M81 80L101 84 121 78 118 82 101 87 83 84Z"/>
   <path fill="${ink}" d="M92 87L95 88 96 93 93 92ZM98 89H101V94H98ZM104 88L107 87V93L104 94Z"/>
-  <path fill="#ffc873" d="M81 69L99 73V80L84 78ZM104 73L120 68 117 77 104 80Z"/>
+  ${stripped ? '' : `<path fill="#ffc873" d="M81 69L99 73V80L84 78ZM104 73L120 68 117 77 104 80Z"/>
   <path fill="#fff4c9" d="M89 72L97 73V77L89 76ZM105 73L113 71V75L105 77Z"/>
-  <path fill="#8d775a" d="M74 69L78 57 88 51H115L125 58 127 67 102 74Z"/>
+  `}<path fill="#8d775a" d="M74 69L78 57 88 51H115L125 58 127 67 102 74Z"/>
   <path fill="${bone}" d="M74 67L78 57 88 51H115L125 58 116 65 102 71Z"/>
   <path fill="#fff0cc" d="M74 67L78 57 88 51H115L119 54 88 55 81 59Z"/>
   <path fill="#7a6a53" d="M93 66L97 64 95 68 92 68Z"/>
@@ -44,7 +44,7 @@ function leg(flip: boolean) {
 }
 
 const legs = leg(false) + leg(true);
-const torso = `
+const torso = (stripped: boolean) => `
   <path fill="${ink}" d="M53 95L75 80 126 83 146 106 126 140 122 162 109 172H82L64 159 62 139Z"/>
   <path fill="#435761" d="M65 144L96 151 125 142 120 159 97 165 69 158Z"/>
   <path fill="${ink}" d="M67 149L96 156 123 148V152L96 160 67 153Z"/>
@@ -56,11 +56,11 @@ const torso = `
   <path fill="#9b886a" d="M54 101L99 113 142 99 99 122Z"/>
   <path fill="#172d37" d="M62 116L83 124 85 139 68 133ZM115 124L134 116 126 134 112 139Z"/>
   <path fill="#729395" d="M67 122L80 127V130L68 125ZM117 127L130 122 129 125 116 130Z"/>
-  <circle cx="99" cy="124" r="18" fill="${ink}" stroke="#869995" stroke-width="2"/>
+  ${stripped ? '' : `<circle cx="99" cy="124" r="18" fill="${ink}" stroke="#869995" stroke-width="2"/>
   <path fill="#668488" d="M94 109H104V112H94ZM94 136H104V139H94ZM84 119H87V129H84ZM111 119H114V129H111Z"/>
   <circle cx="99" cy="124" r="12" fill="#925939"/>
   <circle cx="99" cy="124" r="9" fill="#ffc873"/>
-  <path fill="#fff6ce" d="M94 124L99 117 104 124 99 131Z"/>`;
+  <path fill="#fff6ce" d="M94 124L99 117 104 124 99 131Z"/>`}`;
 
 const fist = `<g transform="translate(4 -5) rotate(6 53 107)">
   <path fill="${ink}" stroke="#658791" stroke-width="2" d="M64 98L48 90 26 104 21 131 11 148 14 173 23 180H37L43 167 41 144 56 124 67 121Z"/>
@@ -191,7 +191,7 @@ const bastionFront = plate(`112 104 118 76 ${teeth(118, 168, 68, 3, 7)} 170 104 
 const helm = `${plate('74 60 81 46 91 42 119 42 128 48 131 61 118 57 89 57', DAWN, 4)}${plate('89 52 92 32 99 41 105 24 111 41 118 32 121 52 105 60', BRIGHT, 4)}${prism(105, 47, 7, AMBER)}`;
 const heart = disc(99, 124, 23, INK, DAWN.mid, 4) + disc(99, 124, 17, AMBER.main) + disc(99, 124, 12, AMBER.core) + prism(99, 124, 12, AMBER);
 
-const rook: DrawRobot = (tier, rebuild = 0) => {
+const rook: DrawRobot = (tier, rebuild = 0, stripped = false) => {
   const id = tierId('rook', tier), last = tier === 4, up = (from: number, svg: string) => (tier >= from ? svg : ''), hand = { x: 164, y: 137 };
   return {
     id, name: 'Rook', author: 'codex',
@@ -210,8 +210,8 @@ const rook: DrawRobot = (tier, rebuild = 0) => {
       { name: 'back', pivot: { x: 47, y: 87 }, z: 0, svg: boltPlate(32, 74) + boltPlate(137, 72) },
       { name: 'armBack', pivot: { x: 57, y: 102 }, z: 1, svg: fist + (last ? bastionBack : up(1, shoulderBack(tier > 1))) },
       { name: 'legs', pivot: { x: 97, y: 162 }, z: 1.5, svg: last ? gatehouse(id) : legs + up(1, boots) + up(2, legSeams) },
-      { name: 'body', pivot: { x: 96, y: 228 }, z: 2, svg: (last ? '' : up(1, skirt)) + torso + (last ? heart : up(1, collar) + up(2, bodySeams) + up(3, star)) + mitt },
-      { name: 'head', pivot: { x: 105, y: 89 }, z: 3, svg: (tier === 1 || tier === 2 ? merlon : '') + head + (last ? helm : up(3, crown)) },
+      { name: 'body', pivot: { x: 96, y: 228 }, z: 2, svg: (last ? '' : up(1, skirt)) + torso(stripped) + (last ? (stripped ? '' : heart) : up(1, collar) + up(2, bodySeams) + (stripped ? '' : up(3, star))) + (stripped ? '' : mitt) },
+      { name: 'head', pivot: { x: 105, y: 89 }, z: 3, svg: (tier === 1 || tier === 2 ? merlon : '') + head(stripped) + (last ? helm : up(3, crown)) },
       { name: 'armFront', pivot: { x: 137, y: 100 }, z: 4, svg: arm + (last ? bastionFront : up(1, shoulderFront(tier > 1))) },
       { name: 'prop', pivot: hand, z: 5, svg: gun(tier, rebuild) },
       flare(id, SEEK, 173, 24, 20 + Math.min(tier, 3) * 2, 20 + tier, hand),

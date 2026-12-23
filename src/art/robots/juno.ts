@@ -38,35 +38,35 @@ const holster = both((m) => plate(m('56 166 78 162 80 172 60 177'), DARK, 3), 10
 /** At the third look they burn down to the road. */
 const afterburn = both((m) => flat(m('84 176 100 176 99 204 90 230 81 200'), HOT.deep), 101);
 
-const torso = (tier: number) => {
+const torso = (tier: number, stripped: boolean) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
   return `${holster}${mass('62 88 82 78 122 78 142 88 134 116 116 140 120 152 80 152 84 138 68 116', EDGE)}
   ${plate('82 134 116 134 120 150 100 158 78 150', DARK, 4)}${flats('86 140 112 140 110 144 88 144', INK)}
   ${plate('60 90 82 80 98 92 96 132 84 132 68 114', RED, 5)}${plate('142 90 122 80 104 92 106 132 116 132 134 114', RED, 5)}
   ${flats('74 84 81 81 92 128 86 130', BONE.mid)}${flats('74 84 77 82.500 88 129 86 130', BONE.rim)}
-  ${flat('90 86 101 98 112 86 110 126 101 138 92 126', INK)}${flats('95 96 101 102 107 96 106 102 101 108 96 102|96 107 101 112 106 107 105 112 101 117 97 112|97 117 101 122 105 117 104 122 101 127 98 122', HOT.main)}${flats('97 98 101 102 105 98 101 105|98 109 101 112 104 109 101 114', HOT.core)}
+  ${flat('90 86 101 98 112 86 110 126 101 138 92 126', INK)}${stripped ? '' : `${flats('95 96 101 102 107 96 106 102 101 108 96 102|96 107 101 112 106 107 105 112 101 117 97 112|97 117 101 122 105 117 104 122 101 127 98 122', HOT.main)}${flats('97 98 101 102 105 98 101 105|98 109 101 112 104 109 101 114', HOT.core)}`}
   ${up(1, plate('72 76 84 64 92 78 100 92 84 92', DARK, 4) + plate('130 76 118 64 112 78 104 92 118 92', DARK, 4) + plate('74 138 96 144 88 168 72 164', RED, 4) + plate('126 138 106 144 114 168 130 164', RED, 4))}
   ${up(2, seam('66 104 78 124 84 134|136 104 124 124 118 134', HOT))}`;
 };
 
-const head = (tier: number) => {
+const head = (tier: number, stripped: boolean) => {
   const fin = tier === 4 ? wingsOnHelm : tier === 3
     ? plate('92 54 60 34 66 7 84 25 92 5 104 24 118 4 122 30 126 54', RED, 5) + flats('90 46 72 32 74 18 86 32 94 14 102 32 112 14 114 46', HOT.main) + flats('92 48 80 36 88 40 95 26 102 40 109 26 110 48', HOT.core)
     : tier >= 1 ? plate('122 54 90 62 56 38 58 3 78 22 98 30', RED, 5) + flats('92 52 64 34 63 16 74 27 102 42', BONE.mid) : plate('112 54 92 58 66 38 68 20 92 38', RED, 4);
   return `${flat('88 78 114 78 112 96 92 96', INK)}${fin}
   ${plate('78 70 82 54 98 46 118 48 130 60 128 74 116 86 100 92 86 84', DARK, 4)}
   ${plate('78 66 82 52 98 44 118 46 131 59 128 66 104 72', RED, 5)}${flats('96 45 106 45 110 70 104 72', BONE.mid)}${flat('96 45 100 45 106 71 104 72', BONE.rim)}
-  ${flat('78 66 104 72 131 64 129 80 106 87 82 81', INK)}${flat('81 70 104 76 128 68 126 77 106 83 84 78', HOT.main)}${flat('81 70 104 76 128 68 127 71 104 79.500 82 73', HOT.core)}${flat('112 73.500 117 72 113 81 108 82.500', RED.mid)}
+  ${flat('78 66 104 72 131 64 129 80 106 87 82 81', INK)}${stripped ? '' : `${flat('81 70 104 76 128 68 126 77 106 83 84 78', HOT.main)}${flat('81 70 104 76 128 68 127 71 104 79.500 82 73', HOT.core)}${flat('112 73.500 117 72 113 81 108 82.500', RED.mid)}`}
   ${plate('86 82 106 88 122 82 117 95 107 101 94 96', RED, 4)}${flats('97 91 100 92 100 96 97 95|103 93 106 94 106 97 103 96|109 93 112 92 111 96 109 96', INK)}
   ${tier >= 1 ? plate('76 60 82 72 88 88 76 82 70 68', BONE, 3) + plate('132 58 126 72 120 86 132 78 136 66', BONE, 3) : ''}`;
 };
 
-const armBack = (tier: number) => `${mass('40 92 60 94 54 118 44 128 58 146 50 160 36 160 22 132 30 112', EDGE)}
+const armBack = (tier: number, stripped: boolean) => `${mass('40 92 60 94 54 118 44 128 58 146 50 160 36 160 22 132 30 112', EDGE)}
   ${plate('22 128 40 122 60 148 50 158 38 156', DARK, 4)}${plate('18 134 28 126 46 154 36 160 14 172', RED, 4)}
   ${plate('40 150 54 144 64 154 60 168 48 172 38 164', DARK, 4)}${line('48 158 46 168|54 156 53 168', INK)}
   ${plate('26 106 32 88 52 80 68 88 64 108 44 116', RED, 6)}${flats('40 86 48 83 46 113 38 113', BONE.mid)}
   ${tier >= 1 ? plate('8 104 20 80 48 70 70 82 68 94 44 90 26 100', tier === 4 ? DAWN : BONE, 5) + (tier === 4 ? '' : flats('30 84 38 80 36 88 28 92', RED.mid)) : ''}
-  ${plate('15 137 31 129 42 149 34 160 19 158', BONE, 3)}${keepsake(28, 146, -14)}`;
+  ${plate('15 137 31 129 42 149 34 160 19 158', BONE, 3)}${stripped ? '' : keepsake(28, 146, -14)}`;
 
 const armFront = (tier: number) => `${mass('130 90 150 84 164 104 166 128 178 136 166 154 146 148 140 120', EDGE)}
   ${plate('142 118 160 112 172 134 160 150 146 142', DARK, 4)}${plate('128 104 130 86 146 80 162 90 164 108 146 118', RED, 6)}${flats('142 82 150 82 154 112 147 116', BONE.mid)}
@@ -129,7 +129,7 @@ const lastLegs = both((m) => mass(m('80 134 100 142 86 166 70 174 64 200 52 196 
   + both((m) => plate(m('80 140 98 146 86 168 66 174 60 160'), RED, 5) + plate(m('54 160 70 162 66 184 58 204 48 200'), DARK, 4) + plate(m('46 164 54 142 70 144 78 156 68 170 58 166'), DAWN, 4));
 const wingsOnHelm = tongue(98, 54, 90, 3, 6, 8, HOT.main) + tongue(110, 54, 120, 5, -6, 8, HOT.main) + plate('92 56 74 48 62 20 84 36 98 46', RED, 5) + plate('114 54 130 48 142 22 122 36 110 44', RED, 5) + line('66 26 76 44 88 52|138 28 128 44 118 50', DAWN.mid, 3) + plate('94 52 103 4 113 52 105 66', DAWN, 4);
 
-const juno: DrawRobot = (tier, rebuild = 0) => {
+const juno: DrawRobot = (tier, rebuild = 0, stripped = false) => {
   const id = tierId('juno', tier), last = tier === 4, hand = { x: 166, y: 136 };
   const shine = (x: number, y: number, rx: number, ry: number) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#${id}-flare)"/>`;
   const mouth = [[173, 32, 24 + tier, 27, shine(169, 76, 13, 44)], [173, 26, 12, 21 + tier, shine(170, 66, 9, 46)], [156, 31, 17, 20, shine(187, 33, 13, 20)]] as const, [fx, fy, frx, fry, more] = mouth[rebuild];
@@ -143,10 +143,10 @@ const juno: DrawRobot = (tier, rebuild = 0) => {
     parts: [
       { name: 'wings', pivot: { x: 100, y: 126 }, z: -1, svg: last ? fireWings : exhaust(tier), ...(last ? { bleed: 45 } : {}) },
       { name: 'back', pivot: { x: 54, y: 100 }, z: 0, svg: back },
-      { name: 'armBack', pivot: { x: 50, y: 98 }, z: 1, svg: armBack(tier) },
+      { name: 'armBack', pivot: { x: 50, y: 98 }, z: 1, svg: armBack(tier, stripped) },
       { name: 'legs', pivot: { x: 100, y: 152 }, z: 1.5, svg: last ? lastLegs : legs(tier) },
-      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: torso(tier) + (last ? both((m) => plate(m('60 92 70 70 88 80 98 96 82 94'), DAWN, 4), 101) + prism(101, 114, 12, HOT) : '') },
-      { name: 'head', pivot: { x: 102, y: 88 }, z: 3, svg: head(tier) },
+      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: torso(tier, stripped) + (last ? both((m) => plate(m('60 92 70 70 88 80 98 96 82 94'), DAWN, 4), 101) + (stripped ? '' : prism(101, 114, 12, HOT)) : '') },
+      { name: 'head', pivot: { x: 102, y: 88 }, z: 3, svg: head(tier, stripped) },
       { name: 'armFront', pivot: { x: 144, y: 98 }, z: 4, svg: armFront(tier) },
       { name: 'prop', pivot: hand, z: 5, svg: gun(tier, rebuild) },
       flare(id, HOT, fx, fy, frx, fry, hand, more),

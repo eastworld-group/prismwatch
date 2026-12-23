@@ -20,24 +20,24 @@ const skirt = (tier: number) => {
 /** Her belt hangs over the skirt, so the skirt can sway. The cuffs hold a side weapon. */
 const belt = (c: Ramp) => `${both((m) => plate(m('59 164 77 159 80 168 63 174'), ABYSS, 3))}${plate('82 134 118 134 124 152 100 176 76 152', c, 5)}${plate('92 142 108 142 111 150 100 163 89 150', DEEP, 3)}`;
 
-const body = (tier: number) => {
+const body = (tier: number, stripped: boolean) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
   return `${belt(tier === 4 ? DAWN : PEARL)}
   ${mass('70 88 90 80 110 80 130 88 126 112 114 128 118 140 82 140 86 128 74 112', EDGE)}
   ${plate('86 122 114 122 116 136 100 142 84 136', ABYSS, 4)}
   ${plate('70 90 88 84 98 96 98 126 86 124 74 110', DEEP, 5)}${plate('130 90 112 84 102 96 102 126 114 124 126 110', DEEP, 5)}
   ${plate('80 84 100 90 120 84 116 98 100 106 84 98', PEARL, 4)}
-  ${flat('100 98 109 110 100 128 91 110', INK)}${flat('100 101 107 110 100 125 93 110', ICE.main)}${flat('100 103 103 110 100 120 96 110', ICE.core)}
+  ${stripped ? '' : `${flat('100 98 109 110 100 128 91 110', INK)}${flat('100 101 107 110 100 125 93 110', ICE.main)}${flat('100 103 103 110 100 120 96 110', ICE.core)}`}
   ${up(1, both((m) => plate(m('74 84 82 66 94 78 98 90 82 92'), PEARL, 4)))}
   ${up(2, both((m) => seam(m('78 100 80 112 90 122'), ICE)))}`;
 };
 
 /** A manta for a head: wide wings, two feelers, a calm face underneath. */
-const head = (tier: number) => {
+const head = (tier: number, stripped: boolean) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
   return `${flat('90 74 110 74 112 94 88 94', INK)}
   ${plate('84 62 116 62 118 80 108 92 100 95 92 92 82 80', ABYSS, 4)}${flat('86 66 114 66 114 80 100 86 86 80', INK)}
-  ${flats('87 74 97 76 97 79 88 78|113 74 103 76 103 79 112 78', ICE.main)}${flats('90 75 97 76.500 97 78|110 75 103 76.500 103 78', ICE.core)}
+  ${stripped ? '' : `${flats('87 74 97 76 97 79 88 78|113 74 103 76 103 79 112 78', ICE.main)}${flats('90 75 97 76.500 97 78|110 75 103 76.500 103 78', ICE.core)}`}
   ${tier >= 1 ? plate('100 38 116 44 134 50 158 74 136 68 120 68 100 72 80 68 64 68 42 74 66 50 84 44', DEEP, 5) : plate('100 40 116 46 132 54 150 72 132 68 118 67 100 71 82 67 68 68 50 72 68 54 84 46', DEEP, 5)}
   ${both((m) => plate(m('95 46 84 42 82 28 88 34 98 42'), PEARL, 3))}${plate('100 40 110 48 106 62 100 68 94 62 90 48', PEARL, 4)}
   ${both((m) => flats(m('84 54 78 60 73 60 80 53|74 58 68 63 63 64 70 57'), ICE.main))}
@@ -45,13 +45,13 @@ const head = (tier: number) => {
   ${up(2, seam('56 68 76 62 90 63|144 68 124 62 110 63', ICE, 1.6))}`;
 };
 
-const armBack = (tier: number) => `${mass('52 92 72 94 62 118 52 134 46 160 36 176 28 170 30 146 34 126 42 106', EDGE)}
+const armBack = (tier: number, stripped: boolean) => `${mass('52 92 72 94 62 118 52 134 46 160 36 176 28 170 30 146 34 126 42 106', EDGE)}
   ${plate('42 112 58 112 48 132 40 140 34 128', ABYSS, 4)}${plate('34 128 46 132 44 154 34 160 30 148', DEEP, 4)}
   ${plate('36 126 32 152 16 166 20 142', PEARL, 4)}
   ${plate('30 156 42 156 44 168 38 184 34 174 28 184 24 170', ABYSS, 3)}
   ${plate('42 104 48 86 62 80 74 90 68 108 54 116', PEARL, 5)}
   ${tier >= 1 ? plate('20 104 30 82 50 70 72 76 78 92 58 88 40 100', tier === 4 ? DAWN : PEARL, 5) + flats('38 86 50 78 58 78 44 90', DEEP.mid) + plate('28 134 26 154 6 172 12 146', DEEP, 4) : ''}
-  ${plate('20 134 36 128 42 150 24 158', PEARL, 3)}${keepsake(30, 144, -12)}`;
+  ${plate('20 134 36 128 42 150 24 158', PEARL, 3)}${stripped ? '' : keepsake(30, 144, -12)}`;
 
 const armFront = (tier: number) => `${mass('128 92 146 90 158 110 164 124 174 132 168 148 148 146 142 122', EDGE)}${plate('140 114 156 112 166 132 158 144 146 140', DEEP, 4)}
   ${plate('126 90 140 80 154 88 158 106 144 114 130 106', PEARL, 5)}
@@ -125,7 +125,7 @@ const crownOfIce = `<path fill="none" stroke="${INK}" stroke-width="9" d="M42 13
 const waves = twice(wave(1) + drops);
 const glacier = `${shard(86, 64, 72, 20, 7)}${shard(114, 64, 128, 20, 7)}${shard(100, 62, 100, 3, 10)}`;
 
-const isla: DrawRobot = (tier, rebuild = 0) => {
+const isla: DrawRobot = (tier, rebuild = 0, stripped = false) => {
   const id = tierId('isla', tier), last = tier === 4, hand = { x: 168, y: 134 };
   const shine = (x: number, y: number, rx: number, ry: number) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#${id}-flare)"/>`;
   const mouth = [[173, 40, 24 + tier, 32, shine(173, 24, 10, 16)], [173, 26, 13, 21 + tier, shine(171, 60, 9, 40)], [158, 33, 17, 21, shine(187, 35, 13, 21)]] as const, [fx, fy, frx, fry, more] = mouth[rebuild];
@@ -139,10 +139,10 @@ const isla: DrawRobot = (tier, rebuild = 0) => {
     parts: [
       { name: 'wings', pivot: { x: 100, y: 130 }, z: -1, svg: last ? waves + crownOfIce : ripple(tier) + halo(tier), ...(last ? { bleed: 45 } : {}) },
       { name: 'back', pivot: { x: 60, y: 98 }, z: 0, svg: back },
-      { name: 'armBack', pivot: { x: 60, y: 96 }, z: 1, svg: armBack(tier) },
+      { name: 'armBack', pivot: { x: 60, y: 96 }, z: 1, svg: armBack(tier, stripped) },
       { name: 'legs', pivot: { x: 100, y: 150 }, z: 1.5, svg: last ? whirl(id) : skirt(tier) },
-      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: body(tier) + (last ? prism(100, 112, 11, ICE) : '') },
-      { name: 'head', pivot: { x: 100, y: 86 }, z: 3, svg: (last ? glacier : '') + head(tier) + (last ? plate('66 52 88 42 100 50 112 42 134 52 112 54 100 62 88 54', DAWN, 3) : '') },
+      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: body(tier, stripped) + (last && !stripped ? prism(100, 112, 11, ICE) : '') },
+      { name: 'head', pivot: { x: 100, y: 86 }, z: 3, svg: (last ? glacier : '') + head(tier, stripped) + (last ? plate('66 52 88 42 100 50 112 42 134 52 112 54 100 62 88 54', DAWN, 3) : '') },
       { name: 'armFront', pivot: { x: 142, y: 98 }, z: 4, svg: armFront(tier) },
       { name: 'prop', pivot: hand, z: 5, svg: staff(tier, rebuild) },
       flare(id, ICE, fx, fy, frx, fry, hand, more),

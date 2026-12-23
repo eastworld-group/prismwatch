@@ -24,18 +24,18 @@ const legs = (tier: number) => both((m) => `
 
 /** Rusty's oven mitt. She kept it. */
 const mitt = `<g transform="translate(77 170) rotate(10) scale(.5) translate(-54 -190)">${line('54 166 54 186', INK, 8)}${line('54 166 54 186', '#d8cfb4', 4)}${mass('62 193 71 188 76 195 70 206 62 206', INK, '#7a2c33')}${mass('41 190 65 188 68 203 62 219 46 220 38 208', INK, '#b5443f')}${flat('41 190 50 189 47 218 38 208', '#d4654f')}${flat('41 183 66 181 67 191 41 193', BONE.rim)}${flat('53 195 55.500 201 62 202 57 206 59 213 53 209 47 213 49 206 44 202 50.500 201', BONE.rim)}</g>`;
-const body = (tier: number) => {
+const body = (tier: number, stripped: boolean) => {
   const up = (from: number, svg: string) => (tier >= from && tier < 4 ? svg : '');
   return `${tier === 4 ? brood : `${plate('84 150 116 150 120 168 112 190 100 208 88 190 80 168', DARK, 5)}${flats('84 162 116 162 117 168 83 168|85 175 115 175 113 181 87 181|91 188 109 188 106 193 94 193', LIME.main)}${flats('84 162 98 162 98 168 83 168|85 175 98 175 98 181 87 181', LIME.core)}`}
   ${mass('76 90 100 80 124 90 130 120 118 152 82 152 70 120', EDGE)}
   ${plate('74 118 84 116 98 130 98 150 84 150', DARK, 4)}${plate('126 118 116 116 102 130 102 150 116 150', DARK, 4)}
   ${plate('70 92 100 80 130 92 128 112 100 128 72 112', SHELL, 6)}
-  ${flat(hex(100, 106, 17), INK)}${flat(hex(100, 106, 14), LIME.deep)}${flat(hex(100, 106, 10), LIME.main)}${flat(hex(99, 105, 5.5), LIME.core)}
+  ${stripped ? '' : `${flat(hex(100, 106, 17), INK)}${flat(hex(100, 106, 14), LIME.deep)}${flat(hex(100, 106, 10), LIME.main)}${flat(hex(99, 105, 5.5), LIME.core)}`}
   ${up(1, both((m) => plate(m('62 90 78 72 90 84 86 100 72 104'), BONE, 4) + plate(m('72 122 88 134 90 158 78 156 68 140'), BONE, 4)))}
-  ${up(2, both((m) => seam(m('78 100 84 108|80 126 92 138 93 148'), LIME)))}${mitt}`;
+  ${up(2, both((m) => seam(m('78 100 84 108|80 126 92 138 93 148'), LIME)))}${stripped ? '' : mitt}`;
 };
 
-const head = (tier: number) => {
+const head = (tier: number, stripped: boolean) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
   const feelers = tier >= 3
     ? both((m) => plate(m('95 48 82 36 76 18 88 28 98 42'), BONE, 3))
@@ -43,7 +43,7 @@ const head = (tier: number) => {
   return `${tier === 3 ? line('78 66 75 40 86 20 100 11 114 20 125 40 122 66', INK, 9) + line('78 66 75 40 86 20 100 11 114 20 125 40 122 66', BONE.mid, 5) + [[75, 42], [100, 12], [125, 42]].map(([x = 0, y = 0]) => plate(hex(x, y, 8), SHELL, 2.5) + flat(hex(x, y, 4), LIME.main)).join('') : ''}${flat('90 74 110 74 114 94 86 94', INK)}${feelers}
   ${plate('100 38 116 50 122 70 112 88 100 96 88 88 78 70 84 50', SHELL, 6)}
   ${flat('100 52 112 62 113 74 106 85 100 90 94 85 87 74 88 62', INK)}
-  ${flats('90 66 95 64 97 80 93 80|110 66 105 64 103 80 107 80', LIME.main)}${flats('91.500 67 94 66 95.500 78 93.500 78|108.500 67 106 66 104.500 78 106.500 78', LIME.core)}
+  ${stripped ? '' : `${flats('90 66 95 64 97 80 93 80|110 66 105 64 103 80 107 80', LIME.main)}${flats('91.500 67 94 66 95.500 78 93.500 78|108.500 67 106 66 104.500 78 106.500 78', LIME.core)}`}
   ${flat('100 40 104 44 100 58 96 44', BONE.mid)}
   ${up(1, plate('100 32 108 44 104 56 100 62 96 56 92 44', BONE, 3) + both((m) => plate(m('78 60 84 74 92 90 80 84 72 70'), BONE, 3)))}
   ${up(3, flat('100 34 105 46 100 57 95 46', LIME.main) + flat('100 36 102 46 100 54 98 46', LIME.core))}`;
@@ -111,7 +111,7 @@ const brood = `${plate('82 150 118 150 124 170 120 194 110 214 100 226 90 214 80
   ${plate('80 146 120 146 126 160 100 170 74 160', DAWN, 5)}`;
 const stilts = both((m) => `${mass(m('88 144 66 134 46 130 32 146 27 188 26 230 34 230 39 190 48 154 66 158 90 164'), EDGE)}${plate(m('86 146 66 137 48 132 43 143 52 151 66 154 86 160'), DARK, 4)}${plate(m('43 136 34 150 29 190 28 229 37 190 50 155'), SHELL, 4)}${plate(m('34 144 40 126 58 122 72 136 62 146 50 142 42 154'), DAWN, 5)}${mass(m('90 154 74 162 66 186 60 229 68 229 76 190 84 172 94 168'), EDGE, DARK.mid)}`);
 
-const hive: DrawRobot = (tier, rebuild = 0) => {
+const hive: DrawRobot = (tier, rebuild = 0, stripped = false) => {
   const id = tierId('hive', tier), last = tier === 4, hand = { x: 166, y: 138 };
   return {
     id, name: 'Hive', author: 'claude',
@@ -130,8 +130,8 @@ const hive: DrawRobot = (tier, rebuild = 0) => {
       { name: 'back', pivot: { x: 56, y: 94 }, z: 0, svg: back },
       { name: 'armBack', pivot: { x: 62, y: 96 }, z: 1, svg: armBack(tier) + (last ? plate('34 104 42 82 58 70 80 80 82 90 60 86 48 100', DAWN, 4) : '') },
       { name: 'legs', pivot: { x: 100, y: 156 }, z: 1.5, svg: last ? stilts : legs(tier) },
-      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: body(tier) + (last ? both((m) => plate(m('66 94 74 74 90 82 98 94 84 98'), DAWN, 4)) + prism(100, 108, 12, LIME) : '') },
-      { name: 'head', pivot: { x: 100, y: 88 }, z: 3, svg: head(tier) + (last ? plate('78 62 88 48 100 42 112 48 122 62 110 56 100 62 90 56', DAWN, 3) + prism(100, 44, 7, LIME) : '') },
+      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: body(tier, stripped) + (last ? both((m) => plate(m('66 94 74 74 90 82 98 94 84 98'), DAWN, 4)) + (stripped ? '' : prism(100, 108, 12, LIME)) : '') },
+      { name: 'head', pivot: { x: 100, y: 88 }, z: 3, svg: head(tier, stripped) + (last ? plate('78 62 88 48 100 42 112 48 122 62 110 56 100 62 90 56', DAWN, 3) + prism(100, 44, 7, LIME) : '') },
       { name: 'armFront', pivot: { x: 140, y: 98 }, z: 4, svg: armFront(tier) + (last ? plate('118 92 124 74 146 66 166 80 168 100 148 86 130 96', DAWN, 4) : '') },
       { name: 'prop', pivot: hand, z: 5, svg: launcher(tier, rebuild) },
       flare(id, LIME, 173, 24, 17 + tier * 2, 20, hand),
