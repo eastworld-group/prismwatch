@@ -26,6 +26,16 @@ export const WEAPONS: readonly WeaponDef[] = [
     ],
   },
   {
+    id: 'buzz-blade', name: 'Buzz Blade', colour: 'blue', role: 'damage', range: 800,
+    job: 'Cuts through a line on the way out and back',
+    ranks: [
+      { text: 'Cuts through enemies twice, out and back', stats: { power: 1, cooldown: 72, count: 1, damage: 4.5, speed: 42, width: 46, reach: 800 } },
+      { text: 'Slows enemies for the return cut', behaviour: 'snag', stats: { power: 1, cooldown: 72, count: 1, damage: 8, speed: 42, width: 50, reach: 800, slow: 0.35, slowTicks: 90 } },
+      { text: 'A wider blade bites deeper', stats: { power: 1, cooldown: 70, count: 1, damage: 14, speed: 44, width: 60, reach: 800, slow: 0.35, slowTicks: 90 } },
+      { text: 'Throws a second blade alongside the first', behaviour: 'twin', stats: { power: 1, cooldown: 70, count: 2, damage: 18, speed: 44, width: 60, reach: 800, slow: 0.35, slowTicks: 90 } },
+    ],
+  },
+  {
     id: 'lance-laser', name: 'Lance Laser', colour: 'red', role: 'damage', range: 820,
     job: 'Beam that grows on one target',
     ranks: [
@@ -112,6 +122,7 @@ export const COMBAT = {
   beamPeriod: 6, pullTicks: 90, echoTicks: 45, salvoDelay: 24,
   mineTicks: 60, mineRadius: 85, pullRadius: 110, jumpRange: 130, jumpShare: 0.5,
   freezeTicks: 45, slowTicks: 60, burnTicks: 90,
+  bladeSpread: 0.055,
   droneSpeed: 9, droneTurn: 0.25,
   /** One shot can hit hundreds. Only this many of its hits also burst, or a crowd would cost its own size squared. */
   burstsPerShot: 12,

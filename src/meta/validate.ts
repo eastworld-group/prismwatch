@@ -54,10 +54,10 @@ function garage(v: Fields, s: Draft) {
   if (hasFeature(s, 'path')) {
     for (const path of PATHS) {
       const saved = fields(v.paths)[path.id];
-      if (!saved) continue;
+      if (!finite(saved) || saved < 1) continue;
       const level = whole(saved, PATH_MAX, PATH_AT.evolve);
       const forks = array(fields(v.forks)[path.id]);
-      if (forks.length) s.forks = { ...s.forks, [path.id]: PATH_AT.forks.map((_, i): 0 | 1 => forks[i] === 1 ? 1 : 0) };
+      if (forks.length && level >= PATH_AT.forks[0]) s.forks = { ...s.forks, [path.id]: PATH_AT.forks.map((at, i): 0 | 1 => level >= at && forks[i] === 1 ? 1 : 0) };
       s.paths = { ...s.paths, [path.id]: level };
       const sides = fields(v.sides)[path.id];
       if (Array.isArray(sides)) s.sides = { ...s.sides, [path.id]: sides };
@@ -70,19 +70,24 @@ function garage(v: Fields, s: Draft) {
   rebuild(s);
 }
 
-/** Version 2 counted path levels from 1 and called the third path storm. Level 1 of a path is level 6 now, and the second robot is a choice instead of an extra. */
+/** Old path levels started at 1. Preserve access to weapons whose unlock moved later. */
 function fromV2(v: Fields): Fields {
   const old = fields(v.paths), sides = fields(v.sides), paths: Fields = {}, moved: Fields = {}, forks: Fields = {};
-  const ids = { missile: ['missile', 'hive'], laser: ['laser', 'isla'], storm: ['blade', 'bram'] } as const;
-  const inUse = Object.entries(ids).find(([id]) => ({ missile: ['rook', 'hive'], laser: ['juno', 'isla'], storm: ['bram', 'nix'] })[id]!.includes(String(v.robot)));
-  for (const [from, [to, second]] of Object.entries(ids)) {
+  let path: Save['path'] = null;
+  for (const { id, robots } of PATHS) {
+    const from = id === 'blade' ? 'storm' : id;
     const level = whole(old[from], 10);
     if (!level) continue;
-    paths[to] = level + PATH_AT.evolve - 1;
-    moved[to] = sides[from];
-    if (v.robot === second) forks[to] = [1, 0, 0];
+    // Rail Driver was Storm's starter. The other two paths already had a third gun at 6.
+    const third = from === 'storm' || level >= 6;
+    paths[id] = Math.max(level + PATH_AT.evolve - 1, third ? PATH_AT.weapons[2] : 0);
+    moved[id] = sides[from];
+    const selected = robots.find(robot => robot === v.robot);
+    if (selected) path = id;
+    // Bram was the original Storm pilot, even before Nix was available.
+    if (selected === robots[1] || (!selected && from === 'storm')) forks[id] = [1, 0, 0];
   }
-  return { ...v, version: SAVE_VERSION, paths, sides: moved, forks, path: inUse?.[1][0] ?? null };
+  return { ...v, version: SAVE_VERSION, paths, sides: moved, forks, path };
 }
 
 function sameShape(input: unknown, sample: unknown): boolean {

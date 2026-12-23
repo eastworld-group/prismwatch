@@ -11,7 +11,7 @@ import { directHit } from './fusions';
 import { flyProjectiles } from './projectiles';
 import { absorb, tickSkill, useSkill } from './skills';
 
-function pilot(robot: RobotId, level = 10) {
+function pilot(robot: RobotId, level = 15) {
   const run = createBattle({ ...config, robot, robotLevel: level }, draft);
   run.cursor = run.plan.length;
   return run;
@@ -60,13 +60,13 @@ it('Swarm drones wait through an empty field, reacquire and spend exactly two li
   flyProjectiles(run);
   expect(p.count).toBe(45);
   addEnemy(run, 240, 810, 1);
-  addEnemy(run, 240, 810, 1000);
+  addEnemy(run, 240, 810, 5000);
   flyProjectiles(run);
   resolveDeaths(run);
   expect(p.count).toBe(45);
   flyProjectiles(run);
   expect(p.count).toBe(0);
-  expect(e.hp[0]).toBe(1000 - 89 * 9);
+  expect(e.hp[0]).toBeCloseTo(5000 - 89 * run.skill!.params.damage! * run.build.stats['damage-green']);
 });
 
 it('Deep Freeze applies upgraded damage and frozen bonus, then expires', () => {
@@ -108,4 +108,37 @@ it('Eclipse temporarily enables all fusions without granting permanent cards', (
   run.events.length = 0;
   directHit(run, 0, 0, 10);
   expect(run.events).toMatchObject([{ kind: 'hit', amount: 11 }]);
+});
+
+it('stores two uses from 17, preserves a running refill and recharges one use at a time', () => {
+  expect(pilot('rook', 6).state.skill).toBeNull();
+  expect(pilot('rook', 7).skill!.params.missiles).toBe(24);
+  expect(pilot('rook', 9).skill!.params.missiles).toBe(34);
+  expect(pilot('rook', 12).skill!.params.salvos).toBe(2);
+  expect(pilot('rook', 15).skill!.cooldown).toBe(1500);
+  expect(pilot('rook', 16).state.skill!.usesMax).toBe(1);
+  const run = pilot('juno', 17), skill = run.state.skill!;
+  expect(skill).toMatchObject({ usesMax: 2, uses: 2, cooldown: 0 });
+  useSkill(run);
+  tickSkill(run);
+  expect(skill.uses).toBe(1);
+  useSkill(run);
+  useSkill(run);
+  expect(skill).toMatchObject({ uses: 0, cooldown: skill.cooldownMax - 1, active: 839 });
+  run.build.stats['skill-rate'] = 2;
+  for (let tick = 0; tick < 1050; tick++) tickSkill(run);
+  expect(skill).toMatchObject({ uses: 1, cooldown: 1050, cooldownMax: 1050 });
+  for (let tick = 0; tick < 1100; tick++) tickSkill(run);
+  expect(skill).toMatchObject({ uses: 2, cooldown: 0 });
+});
+
+it('both stored barrages send their follow-up volley', () => {
+  const run = pilot('rook', 17);
+  useSkill(run);
+  useSkill(run);
+  for (let t = 0; t < COMBAT.salvoDelay; t++) {
+    run.state.tick = t;
+    tickSkill(run);
+  }
+  expect(run.state.projectiles.count).toBe(4 * run.skill!.params.missiles!);
 });

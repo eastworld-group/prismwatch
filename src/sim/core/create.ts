@@ -26,6 +26,7 @@ export function createSimWith(draft: Draft, slugs?: Battle['slugs']): CreateSim 
           ticks: state.tick, level: state.level, kills: state.kills, hp: state.hp,
           config: state.config, fusions: [...state.fusions], cards: [...state.cards],
           coins: state.coins, elites: run.elites, bosses: [...run.bosses], blocked: run.blocked, damageByWeapon: { ...run.damage },
+          damageByTurret: {},
         };
       },
     };

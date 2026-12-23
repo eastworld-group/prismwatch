@@ -2,6 +2,7 @@ import { FIELD_H, FIELD_W, PROJECTILE_KINDS, type ProjectileKind } from '../../c
 import { COMBAT, TUNING } from '../../data';
 import { weaponStats } from '../build';
 import type { Battle } from '../core/battle';
+import { cuts, moveBlade } from './blade';
 import { damage } from './damage';
 import { trace } from './rays';
 import { directHit, fused } from './fusions';
@@ -81,6 +82,22 @@ function slug(run: Battle, i: number, stats: Stats) {
   impact(run, i, first, 'slug', stats, hits);
 }
 
+function blade(run: Battle, i: number, stats: Stats) {
+  const { projectiles: p, enemies: e } = run.state;
+  const { blades } = run.combat.progress;
+  const id = p.id[i]!, flight = blades[id]!;
+  moveBlade(p, i, flight);
+  for (let j = 0; j < e.count; j++) {
+    if (!cuts(p, i, flight, stats.width!, e, j)) continue;
+    directHit(run, p.source[i]!, j, p.damage[i]!, stats);
+    aftermath(run, p.source[i]!, e.x[j]!, e.y[j]!, j, p.damage[i]!, stats);
+  }
+  if (flight.age === 2 * flight.turn) {
+    delete blades[id];
+    run.removeShot(i);
+  }
+}
+
 export function flyProjectiles(run: Battle) {
   const { projectiles: p, enemies: e } = run.state;
   // Consecutive shots usually belong to the same volley.
@@ -96,6 +113,10 @@ export function flyProjectiles(run: Battle) {
       stats = source < 0 ? weaponStats(run.build, 'seeker-missiles', 1) : statsOf(run, source, rank);
       previous = source;
       previousRank = rank;
+    }
+    if (kind === 'blade') {
+      blade(run, i, stats);
+      continue;
     }
     if (kind === 'slug') {
       slug(run, i, stats);

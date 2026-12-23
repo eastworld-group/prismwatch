@@ -52,6 +52,7 @@ export function apply(save: Save, action: MetaAction): Save | null {
       const chosen = PATH_AT.forks.map((_, i) => s.forks[path]?.[i] ?? 0);
       chosen[index] = option;
       s.forks = { ...s.forks, [path]: chosen };
+      if (index === 0) rebuild(s, save);
       break;
     }
     case 'buy-turret': if (!buyTurret(s, action.turret, pay)) return null; break;

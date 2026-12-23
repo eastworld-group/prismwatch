@@ -13,7 +13,7 @@ function pair(id: string, name: string, text: string, [a, left]: Mod, [b, right]
   };
 }
 
-// Two partners per weapon. Each passes a property to the other.
+// At least two partners per weapon. Each passes a property to the other.
 export const PAIRS: readonly CardDef[] = [
   pair('live-wire', 'Live wire', 'Laser gains 2 jumps. Coil strikes ignite the area',
     ['lance-laser', { jumps: 2 }], ['arc-coil', { splash: 36, burnDps: 12, burnTicks: 120 }]),
@@ -27,6 +27,10 @@ export const PAIRS: readonly CardDef[] = [
     ['cryo-beam', { burnDps: 10, burnTicks: 120 }], ['scorch-jet', { freezeEvery: 120, freezeTicks: 60 }]),
   pair('cutting', 'Cutting torch', 'Scorch pierces 3 more targets. Rail hits leave fire',
     ['scorch-jet', { pierce: 3 }], ['rail-driver', { splash: 42, burnDps: 10, burnTicks: 120 }]),
+  pair('sawtooth', 'Sawtooth', 'Blade hits jump twice. Coil strikes slow enemies',
+    ['buzz-blade', { jumps: 2 }], ['arc-coil', { slow: 0.3, slowTicks: 60 }]),
+  pair('grindstone', 'Grindstone', 'Blades leave mines. Rail shots jump twice more',
+    ['buzz-blade', { mines: 1, mineDamage: 10 }], ['rail-driver', { jumps: 2 }]),
   pair('orbit', 'Orbital track', 'Rail hits pull enemies in. Gravity blasts jump 4 times',
     ['rail-driver', { pull: 95 }], ['gravity-charge', { jumps: 4 }]),
   pair('collapse', 'Collapse', 'Rockets pull enemies in. Gravity wells erupt in fire',

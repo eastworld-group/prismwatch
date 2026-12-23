@@ -31,7 +31,7 @@ export function sensible(s: Readonly<SimState>, offers: readonly CardId[]): Card
 }
 
 export function useSkill({ skill, enemies, boss }: Readonly<SimState>) {
-  if (!skill || skill.cooldown > 0) return false;
+  if (!skill || !skill.uses || skill.active > 0) return false;
   if (boss) return true;
   let near = 0;
   for (let i = 0; i < enemies.count; i++) if (enemies.y[i]! >= TUNING.baseLine / 2 && ++near >= 6) return true;

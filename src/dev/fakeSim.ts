@@ -1,6 +1,8 @@
 import type { Command, EnemyId, EnemyPool, GroundPool, ProjectileKind, ProjectilePool, RunConfig, Sim, SimEvent, SimState } from '../contracts';
 import { PROJECTILE_KINDS } from '../contracts/sim';
-import { ELITE, ENEMIES, FOES, TUNING } from '../data';
+import { skillOf } from '../sim/build';
+import { cuts, moveBlade, throwBlade, type Flight } from '../sim/combat/blade';
+import { ELITE, ENEMIES, FOES, PATH_AT, TUNING, WEAPONS } from '../data';
 
 const kindOf = (id: EnemyId) => ENEMIES.findIndex((e) => e.id === id), shotOf = (id: ProjectileKind) => PROJECTILE_KINDS.indexOf(id);
 const { gun, racks, lock, baseLine } = TUNING;
@@ -13,11 +15,15 @@ export function createFakeSim(config: RunConfig): Sim {
   const enemies: EnemyPool = { ...pool(E), hp: f(E), maxHp: f(E), shield: f(E), slow: f(E).fill(1), vx: f(E), lit: new Uint8Array(E), elite: new Uint8Array(E) };
   const shots: ProjectilePool = { ...pool(P), vx: f(P), vy: f(P), target: new Uint32Array(P), damage: f(P) };
   const ground: GroundPool = { count: 0, capacity: 64, kind: new Uint16Array(64), x: f(64), y: f(64), radius: f(64), remaining: new Uint16Array(64) };
+  const blades: Record<number, Flight> = {};
+  const blade = WEAPONS.find(w => w.id === 'buzz-blade')!.ranks[0]!.stats;
+  const skill = skillOf(config), usesMax = config.robotLevel >= PATH_AT.skillTwice ? 2 : 1;
   const state: SimState = {
     config, tick: 0, phase: 'combat', wave: 1, waveTick: 0, hp: 100, maxHp: 100, light: 0, lightNeeded: 8, level: 1, picksOwed: 0, rerollsLeft: 1, bansLeft: 1, kills: 0,
     fusions: [], cards: [], draft: null, aim: { x: gun.x, y: gun.y - 700, auto: false, handUntil: 0 },
     weapons: config.loadout.map((weapon) => ({ weapon, rank: 1, cooldown: 0, targets: [], ramp: 0, end: null })),
-    enemies, projectiles: shots, ground, skill: config.robot === 'rusty' ? null : { id: 'barrage', cooldown: 0, cooldownMax: 2100, active: 0 }, barrier: null, boss: null, coins: 0, cores: 0,
+    enemies, projectiles: shots, ground, turrets: [],
+    skill: skill && { id: skill.id, cooldown: 0, cooldownMax: skill.cooldown, active: 0, uses: usesMax, usesMax }, barrier: null, boss: null, coins: 0, cores: 0,
   };
   let nextId = 1, events: SimEvent[] = [], seed = config.seed || 1;
   const rnd = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296;
@@ -66,6 +72,12 @@ export function createFakeSim(config: RunConfig): Sim {
       const i = add(shots, shotOf('slug'), gun.x, gun.y);
       shots.vx[i] = dx * 13; shots.vy[i] = dy * 13; shots.target[i] = 0;
       emit({ tick: t, kind: 'fire', slot, weapon: w.weapon, target: 0 });
+    } else if (w.weapon === 'buzz-blade' && t % blade.cooldown! === 0) {
+      const i = add(shots, shotOf('blade'), gun.x, gun.y);
+      blades[shots.id[i]!] = throwBlade(dx * blade.speed!, dy * blade.speed!, blade);
+      shots.target[i] = 0;
+      shots.damage[i] = blade.damage!;
+      emit({ tick: t, kind: 'fire', slot, weapon: w.weapon, target: 0 });
     } else if (w.weapon === 'rail-driver' && t % 100 === 0) {
       emit({ tick: t, kind: 'fire', slot, weapon: w.weapon, target: 0 });
       const k = (gun.y - 1) / -dy;
@@ -107,6 +119,15 @@ export function createFakeSim(config: RunConfig): Sim {
       fire(t);
       for (let i = shots.count - 1; i >= 0; i--) {
         shots.prevX[i] = shots.x[i]!; shots.prevY[i] = shots.y[i]!;
+        if (shots.kind[i] === shotOf('blade')) {
+          const id = shots.id[i]!, flight = blades[id]!;
+          moveBlade(shots, i, flight);
+          for (let j = enemies.count - 1; j >= 0; j--) {
+            if (cuts(shots, i, flight, blade.width!, enemies, j)) hurt(j, shots.damage[i]!, 'blue');
+          }
+          if (flight.age === 2 * flight.turn) { delete blades[id]; drop(shots, i); }
+          continue;
+        }
         const aimed = shots.kind[i] === shotOf('slug');
         let e = aimed ? -1 : enemies.id.subarray(0, enemies.count).indexOf(shots.target[i]!);
         if (aimed) for (let k = 0; k < enemies.count; k++) if (Math.hypot(enemies.x[k]! - shots.x[i]!, enemies.y[k]! - shots.y[i]!) < ENEMIES[enemies.kind[k]!]!.radius + 8) { e = k; break; }
@@ -125,6 +146,6 @@ export function createFakeSim(config: RunConfig): Sim {
     },
     drainEvents(into) { into.push(...events); events = []; },
     hash: () => state.tick,
-    result: () => (state.phase === 'won' || state.phase === 'lost' ? { won: state.phase === 'won', wavesCleared: state.wave - 1, ticks: state.tick, level: state.level, kills: state.kills, hp: state.hp, config, fusions: [...state.fusions], cards: [...state.cards], elites: 0, bosses: [], coins: state.coins, blocked: 0, damageByWeapon: {} } : null),
+    result: () => (state.phase === 'won' || state.phase === 'lost' ? { won: state.phase === 'won', wavesCleared: state.wave - 1, ticks: state.tick, level: state.level, kills: state.kills, hp: state.hp, config, fusions: [...state.fusions], cards: [...state.cards], elites: 0, bosses: [], coins: state.coins, blocked: 0, damageByWeapon: {}, damageByTurret: {} } : null),
   };
 }

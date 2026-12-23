@@ -26,13 +26,13 @@ export function buyTurret(s: Draft, id: TurretId, pay: Pay): boolean {
 
 export function levelTurret(s: Draft, id: TurretId, pay: Pay): boolean {
   const level = s.turrets[id];
-  if (!level || !pay(turretPrice(s, id))) return false;
+  if (!hasFeature(s, 'turrets') || !byId.has(id) || !level || !pay(turretPrice(s, id))) return false;
   s.turrets = { ...s.turrets, [id]: level + 1 };
   return true;
 }
 
 export function place(s: Draft, pad: number, id: TurretId | null): boolean {
-  if (!isPad(s, pad) || (id !== null && !s.turrets[id])) return false;
+  if (!hasFeature(s, 'turrets') || !isPad(s, pad) || (id !== null && (!byId.has(id) || !s.turrets[id]))) return false;
   const pads = [...s.pads], from = id === null ? -1 : pads.indexOf(id);
   if (from >= 0) pads[from] = pads[pad]!;
   pads[pad] = id;
@@ -44,7 +44,7 @@ export function cleanTurrets(s: Draft, levels: Readonly<Record<string, unknown>>
   if (!hasFeature(s, 'turrets')) return;
   s.turrets = Object.fromEntries(TURRETS.flatMap(({ id }) => {
     const level = levels[id];
-    return typeof level === 'number' && level >= 1 ? [[id, Math.min(TURRET_MAX, Math.floor(level))]] : [];
+    return typeof level === 'number' && Number.isFinite(level) && level >= 1 ? [[id, Math.min(TURRET_MAX, Math.floor(level))]] : [];
   }));
   s.pads = s.pads.map((_, i) => {
     const id = TURRETS.find(t => t.id === pads[i])?.id;

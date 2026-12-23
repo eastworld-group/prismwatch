@@ -14,7 +14,7 @@ const bolt = PROJECTILE_KINDS.indexOf('bolt');
 const behaviour = (hook: HookId, params: Record<string, number>): CardEffect => ({ kind: 'behaviour', hook, params });
 
 it('keeps enemy bolts flying when a second Barrage salvo launches', () => {
-  const run = createBattle({ ...config, stage: 4, robotLevel: 7, loadout: ['shield-pylon'] }, stub);
+  const run = createBattle({ ...config, stage: 4, robotLevel: 12, loadout: ['shield-pylon'] }, stub);
   run.cursor = run.plan.length;
   run.state.weapons[0]!.cooldown = 1e9;
   addEnemy(run, 100, 260, 1e6);

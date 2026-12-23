@@ -20,7 +20,7 @@ function weapon(weapon: WeaponId, rank = 1) {
 }
 
 function makeRun(seed = 1, weapons = loadout, level = 2, picksOwed = 1) {
-  const config: RunConfig = { seed, loadout: weapons, robot: 'rook', stage: 1, ascension: 0, effects: [], endless: false, robotLevel: 1 };
+  const config: RunConfig = { seed, loadout: weapons, robot: 'rook', stage: 1, ascension: 0, effects: [], turrets: [], endless: false, robotLevel: 1 };
   const events: SimEvent[] = [];
   const state: SimState = {
     config, tick: 1200, wave: 1, waveTick: 1200, kills: 0, phase: 'combat', hp: 50, maxHp: 100,
@@ -28,7 +28,7 @@ function makeRun(seed = 1, weapons = loadout, level = 2, picksOwed = 1) {
     weapons: [weapon(weapons[0]!)], draft: null, rerollsLeft: TUNING.rerolls, bansLeft: TUNING.bans,
     aim: { x: TUNING.gun.x, y: 0, auto: false, handUntil: 0 }, coins: 0,
     enemies: { count: 0, kind: new Uint16Array(1) } as SimState['enemies'], projectiles: {} as SimState['projectiles'], ground: {} as SimState['ground'],
-    skill: { id: 'barrage', cooldown: 0, cooldownMax: 1, active: 0 }, barrier: null, boss: null, cores: 0,
+    turrets: [], skill: { id: 'barrage', uses: 1, usesMax: 1, cooldown: 0, cooldownMax: 1, active: 0 }, barrier: null, boss: null, cores: 0,
   };
   const run: Run = {
     state, build: draft.createBuild(config), draftRng: new Rng(seed), combatRng: new Rng(seed),
@@ -234,7 +234,7 @@ it('covers all hooks and gives every weapon four personal choices beyond builds 
     expect(CARDS.filter(c => c.effect.kind === 'weapon' && c.effect.weapon === w && c.needs?.weapons?.includes(w)).length)
       .toBeGreaterThanOrEqual(4);
   }
-  expect(PAIRS).toHaveLength(9);
+  for (const { id } of WEAPONS.slice(1)) expect(PAIRS.filter(p => p.needs?.weapons?.includes(id)).length).toBeGreaterThanOrEqual(2);
 });
 
 it.each(PAIRS)('$name needs both rank threes and changes both weapons when taken', pair => {

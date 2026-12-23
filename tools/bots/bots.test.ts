@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import { createMeta } from '../../src/meta';
 import { createSim } from '../../src/sim';
-import { career } from './career';
+import { newSave, toText } from '../../src/meta/save';
+import { PATHS } from '../../src/data';
+import { career, careerReport, spend } from './career';
 import { simulate } from './play';
 
 const fresh = () => createMeta({ getItem: () => null, setItem() {} }).runConfig({ stage: 1, endless: false, seed: 7 });
@@ -33,4 +35,26 @@ it.each([1, 2, 4] as const)('delays the human turn by 0.2 real seconds at x%i', 
   const interval = 30 * speed;
   expect(turns.every(tick => tick % interval === 12 * speed)).toBe(true);
   expect(turns.some((tick, i) => i && tick - turns[i - 1]! === interval)).toBe(true);
+});
+
+it('rotates all six pilots and both options of every fork', () => {
+  const players = Array.from({ length: 24 }, (_, i) => career(createSim, i + 1, 0, 'human'));
+  const report = careerReport(players, 'human', 0, 1);
+  for (const path of PATHS) {
+    const group = players.filter(p => p.path === path.id);
+    expect(new Set(group.map(p => p.forks.join(''))).size).toBe(8);
+    for (const robot of path.robots) expect(report).toContain(path.name + ' / ' + robot);
+  }
+});
+
+it('buys the first path immediately, takes the chosen forks and fills open pads', () => {
+  const meta = createMeta({ getItem: () => null, setItem() {} });
+  meta.importText(toText({ ...newSave(), rusty: 5, runs: 3, coins: 100 }));
+  expect(spend(meta, 'blade', [1, 0, 1])).toBeGreaterThan(0);
+  expect(meta.save.path).toBe('blade');
+  meta.importText(toText({ ...meta.save, stagesWon: [1, 2, 3, 4, 5], coins: 50000 }));
+  spend(meta, 'blade', [1, 0, 1]);
+  expect(meta.save.forks.blade).toEqual([1, 0, 1]);
+  expect(meta.info.robot.id).toBe('bram');
+  expect(meta.runConfig({ seed: 1, stage: 1, endless: false }).turrets).toHaveLength(4);
 });

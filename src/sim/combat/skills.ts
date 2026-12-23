@@ -89,16 +89,16 @@ function cooldown(run: Battle) {
 export function useSkill(run: Battle) {
   const { state: s, combat: { progress } } = run;
   const { skill, enemies: e } = s;
-  if (s.phase !== 'combat' || !skill || !run.skill || skill.cooldown > 0) return;
+  if (s.phase !== 'combat' || !skill || !run.skill || !skill.uses) return;
   const p = run.skill.params;
-  skill.cooldown = skill.cooldownMax = cooldown(run);
-  skill.active = p.ticks ?? 0;
+  if (skill.uses === skill.usesMax) skill.cooldown = skill.cooldownMax = cooldown(run);
+  skill.uses--;
+  skill.active += p.ticks ?? 0;
   run.emit({ tick: s.tick, kind: 'skill', skill: skill.id });
   switch (skill.id) {
     case 'barrage':
       salvo(run, p.missiles!, p.damage!, false, 1, true);
-      progress.salvos = p.salvos! - 1;
-      progress.nextSalvo = s.tick + COMBAT.salvoDelay;
+      for (let i = 1; i < p.salvos!; i++) progress.salvos.push(s.tick + i * COMBAT.salvoDelay);
       break;
     case 'swarm':
       salvo(run, p.drones!, p.damage!, true, p.lives!);
@@ -106,7 +106,7 @@ export function useSkill(run: Battle) {
     case 'deep-freeze':
       for (let i = 0; i < e.count; i++) {
         if (e.y[i]! < 0 || isBoss(run, i)) continue;
-        freeze(run, 0, i, p.ticks!);
+        freeze(run, 0, i, skill.active);
         if (p.damage) damage(run, 0, i, p.damage, true);
       }
       break;
@@ -132,11 +132,13 @@ export function tickSkill(run: Battle) {
     skill.cooldown = Math.ceil(skill.cooldown * max / skill.cooldownMax);
     skill.cooldownMax = max;
   }
-  if (skill.cooldown) skill.cooldown--;
-  if (progress.salvos && s.tick + 1 >= progress.nextSalvo) {
+  if (skill.uses < skill.usesMax && --skill.cooldown <= 0) {
+    skill.uses++;
+    skill.cooldown = skill.uses < skill.usesMax ? max : 0;
+  }
+  while (progress.salvos.length && s.tick + 1 >= progress.salvos[0]!) {
+    progress.salvos.shift();
     salvo(run, p.missiles!, p.damage!, false, 1, true);
-    progress.salvos--;
-    progress.nextSalvo += COMBAT.salvoDelay;
   }
   if (skill.active && !--skill.active && skill.id === 'bulwark') {
     if (s.barrier) {

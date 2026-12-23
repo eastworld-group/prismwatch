@@ -64,10 +64,11 @@ function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats
     return;
   }
   const extra = run.build.hooks.get('extra-missiles');
-  const count = stats.count! + (def === seekers && extra ? extra.params.count! * extra.copies : 0);
+  let count = stats.count!;
+  if (def === seekers && extra) count += extra.params.count! * extra.copies * (run.build.weapons.get(def.id)?.mul.count ?? 1);
   const radius = (stats.splash ?? 0) * run.build.stats['splash-radius'];
   const { enemies: e, aim } = run.state;
-  const main = slot === 0 && (def === seekers || def.id === 'rail-driver' || def.id === 'popgun');
+  const main = slot === 0 && (def === seekers || def.id === 'rail-driver' || def.id === 'popgun' || def.id === 'buzz-blade');
   run.selected.fill(0, 0, e.count);
   let first = -1;
   for (let j = 0; j < count; j++) {
@@ -88,6 +89,9 @@ function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats
       const spacing = offset * 9 / Math.max(1, Math.sqrt(dx * dx + dy * dy));
       launch(run, slot, 'slug', i, stats.damage!, w.rank, gun.x - dy * spacing, gun.y + dx * spacing,
         false, 1, dx, dx || dy ? dy : -1);
+    } else if (def.id === 'buzz-blade') {
+      const fan = Math.ceil(j / 2) * (j % 2 ? 1 : -1) * COMBAT.bladeSpread;
+      launch(run, slot, 'blade', i, stats.damage!, w.rank, gun.x, gun.y, false, 1, dx - dy * fan, dx || dy ? dy + dx * fan : -1);
     } else if (main && def === seekers) {
       const fan = offset * TUNING.lock.halfWidth;
       launch(run, slot, 'missile', i, stats.damage!, w.rank, gun.x, gun.y, false, 1, dx - dy * fan, dy + dx * fan);
