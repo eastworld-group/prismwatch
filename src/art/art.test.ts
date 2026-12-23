@@ -272,13 +272,37 @@ describe('Rusty', () => {
     expect(armed.id).not.toBe(bare.id);
   });
 
-  it('shows the gun of his own type on its icon from tier 5', () => {
+  it.each(ITEM_TIERS)('shows twelve different guns in tiles and in hand at tier %i', tier => {
+    const tiles = new Set<string>(), props = new Set<string>();
     for (const set of SETS) {
-      expect(getItemArt(`${set}-gun:5`, 'i', 1)).not.toBe(getItemArt(`${set}-gun:5`, 'i', 0));
-      expect(getItemArt(`${set}-gun:4`, 'i', 1)).toBe(getItemArt(`${set}-gun:4`, 'i'));
+      const key = itemKey(set, 'gun', tier);
+      const base = { ...suit(set, tier), form: tier };
+      expect(getItemArt(key, 'i')).toBe(getItemArt(key, 'i', 0));
+      expect(drawing(getOutfitArt(base))).toBe(drawing(getOutfitArt({ ...base, build: 0 })));
+      for (const build of [0, 1] as const) {
+        const tile = getItemArt(key, 'i', build);
+        checkPiece(tile, 'i');
+        tiles.add(outline(tile));
+        props.add(outline(part(check({ ...base, build }), 'prop')));
+      }
     }
+    expect(tiles.size).toBe(12);
+    expect(props.size).toBe(12);
   });
 
+  it('switches only the weapon and muzzle light before form 5, even with advanced gear', () => {
+    for (const set of SETS) for (const form of [1, 2, 3, 4] as const) {
+      const base = suit(set, 5);
+      for (const tier of [form, 5] as const) {
+        const items = { ...base.items, gun: { set, tier } };
+        const first = getOutfitArt({ ...base, items, form, build: 0 });
+        const second = getOutfitArt({ ...base, items, form, build: 1 });
+        const changed = first.parts.filter(({ name, svg }) =>
+          svg.replaceAll(first.id, second.id) !== part(second, name));
+        expect(changed.map(p => p.name)).toEqual(['prop', 'glow']);
+      }
+    }
+  });
 
   it('gives all 24 finals distinct art and changes the outline with each build', () => {
     const keys = new Set<string>(), drawings = new Set<string>();

@@ -1,5 +1,5 @@
 import type { Build, Suit, Tier } from '../contract';
-import { b, band, bl, box, c, cl, cs, disc, e, f, facet, g, hot, hub, ink, is, l, line, ll, ls, m, mark, ml, p, repeat, rim, stud, sun, trim, tube, vents, w, wl, xy } from '../kit';
+import { patch, b, band, bl, box, c, cl, cs, disc, e, f, facet, g, hot, hub, ink, is, l, line, ll, ls, m, mark, ml, p, repeat, rim, stud, sun, trim, tube, vents, w, wl, xy } from '../kit';
 
 const orange = '#f36c1c', ember = '#ff4429';
 const metal = (i: Tier) => i < 2 ? ml : i === 2 ? c : orange;
@@ -65,19 +65,51 @@ function rocket(i: Tier) {
     tube('M-290 68L-119 88',t,13)+xy(-198,55,tank(i,false),8)+
     p('M-194 -10L-320 -4L-335 -49L-234 -39Z',t,5)+f('M-217 -19L-315 -14L-320 -38Z',orange)+hub(-273,12,25,25,t)+stud(-273,12,c,10);
 }
+// In the workshop the rocket still needs a launch tube. Leave the whole ogive exposed.
+function launcher(i: Tier) {
+  const t = trim(i), d = reach(i), r = 37 + 5 * i;
+  const nose = p('M-81 -36Q-32 -41 0 0Q-32 43 -81 36Z', orange) +
+    f('M-75 14Q-38 22 -7 3Q-33 39 -75 32Z', '#ad351d') +
+    f('M-57 -31Q-31 -31 -13 -10L-42 -18L-61 -14Z', bl) +
+    line('M-46 -26L-32 -21', wl, 5);
+  return (i >= 3 ? tube('M-11 -37L9 -73H79L99 -37', t, 12) : '') +
+    (i === 4 ? p('M83 30L-59 104L-34 24Z', b) + f('M-45 87L-27 38H46Z', orange) : '') +
+    xy(-46, 0, band(0, 0, r * 2, d - 7, i >= 3 ? c : m, 7), -90) +
+    band(-35, -r - 5, 24, 2 * r + 10, t, 6) +
+    line('M-14 ' + (5 - r) + 'h' + (d - 90), i < 3 ? rim : bl, 4) +
+    xy(d, 0, scale(.81 + i * .065,
+      band(-86, -60, 36, 120, t, 6) + e(-67, 0, 22, 60, t, 6) + e(-66, 0, 16, 47, is) + nose +
+      p('M-72 -38Q-52 0 -72 38L-55 38Q-37 0 -55 -38Z', i >= 3 ? w : b, 4))) +
+    (i === 4 ? band(89, -59, 19, 118, t, 5) + stud(89, -42, ml, 6) : '') +
+    (i === 1 ? patch(24, 0) : xy(30, -6, scale(.52 + .065 * i, tank(i, false)))) +
+    (i >= 2 ? xy(d - 105, r - 8, hub(0, 0, 26, 26, m, 6) + hub(0, 0, 15, 15, t)) : '');
+}
+
+// The spoon pivots on the ram. Only the last workshop model has a retaining hoop.
+function sling(i: Tier) {
+  const t = trim(i), d = reach(i);
+  const rock = p('M-136 -9L-120 -46L-83 -69L-42 -63L-10 -37L0 0L-14 39L-55 67L-95 59L-128 32Z', '#a18a79', 8) +
+    f('M-132 -9L-118 -44L-101 -28L-99 9L-64 36L-18 28L-56 62L-92 55L-125 29Z', '#584955') +
+    f('M-106 -48L-82 -65L-44 -59L-17 -36L-53 -24L-75 -39Z M-37 -16L-13 -31L-6 0L-23 15Z', '#e4c79c') +
+    line('M-66 -63L-55 -43L-76 -21L-56 -1L-65 20M-76 -21L-102 -15', ink, 6) +
+    (i >= 3 ? line('M-66 -60L-55 -43L-76 -21L-56 -1', ember, 4) : '') +
+    (i === 4 ? p('M-24 -50Q-54 1 -21 44L-39 57Q-73 3 -42 -62Z', m, 5) + stud(-44, 5, b, 6) : '');
+  const cup = facet('M-166 -15Q-163 -80 -79 -89L-103 -64Q-175 6 -90 60L-33 58L-58 85Q-137 96 -156 34Z',
+    i < 2 ? l : i === 4 ? b : c, 'M-152 32Q-121 77 -43 64L-61 81Q-134 91 -152 32Z', 'M-152 -53Q-124 -85 -89 -84L-111 -70Z') +
+    line('M-139 42Q-104 86 -50 68', i >= 3 ? orange : b, 9) + hub(-134, 27, 19, 19, t) + stud(-134, 27, m, 7);
+  return box(-44, -26, d - 33, 53, 9, m, 7) + band(-33, -31, 21, 62, t) +
+    (i >= 2 ? tube('M-7 9L27 45H100L120 14', t, 14) : '') +
+    (i === 4 ? tube('M1 8L32 -49H87L104 -29', m, 17) +
+      tube('M38 -49H89', b, 12) + hub(28, -48, 14, 14, c) + stud(28, -48, b, 6) : '') +
+    (i === 1 ? patch(0, 0) : xy(5, -7, scale(.61, tank(i, true)))) +
+    (i >= 3 ? tube('M-33 8L-44 -44L-8 -43V-25', c, 9) + hub(-42, -45, 11, 11, t) : '') +
+    xy(d, 0, scale(.61 + .087 * i, rock + cup));
+}
 function gun(i: Tier, build: Build) {
   const d=reach(i), t=trim(i);
   const grip=box(-15,-48,30,88,7,ls,7)+band(0,28,38,13,t);
   if(i>=5) return grip+xy(d,-39,scale(i===5?.85:i===6?.93:1,build===1?catapult(i):rocket(i)));
-  const drum=hub(0,0,53,53,m,6)+disc(0,0,44,metal(i),5)+
-    repeat(Array.from({length:i+2},(_,k)=>360*k/(i+2)),a=>xy(0,0,disc(31,0,9,is,3)+disc(31,0,5,bl,0),a))+
-    hub(0,0,18,18,t)+stud(0,0,c,7);
-  return grip+xy(0,-39,box(-43,-36,d+21,72,9,m,7)+band(-34,-42,21,84,t)+
-    xy(d-37,0,scale(.7+i*.09,band(-10,-50,47,100,t,6)+e(10,0,16,50,t,5)+e(11,0,11,39,is)+
-    (i>=2?p('M10 -29Q34 -17 37 0Q31 22 10 29Q-3 0 10 -29Z',metal(i),4)+line('M17 -24Q7 0 17 24',w,4):'')))+
-    (i>=4?tube('M28 -26L37 -62H134L146 -29',b,12):'')+
-    xy(34,-9,scale(.52+i*.11,tank(i,false)))+
-    xy(d-94,18,scale(.57+i*.105,drum)));
+  return grip + xy(0, -39, build === 1 ? sling(i) : launcher(i));
 }
 
 // The pipes have independent elbows. Both sockets terminate inside the boiler.

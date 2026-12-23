@@ -1,5 +1,5 @@
 import type { Build, Suit, Tier } from '../contract';
-import { b, band, box, c, cl, cs, disc, e, f, facet, g, hot, hub, ink, is, l, line, ll, ls, m, mark, ml, p, repeat, rim, stud, sun, trim, tube, vents, w, wl, xy } from '../kit';
+import { patch, b, band, box, c, cl, cs, disc, e, f, facet, g, hot, hub, ink, is, l, line, ll, ls, m, mark, ml, p, repeat, rim, stud, sun, trim, tube, vents, w, wl, xy } from '../kit';
 
 const honey='#ffa718', gold='#ffce34', spark='#fff65c';
 const shell=(i: Tier)=>i<2?ml:i===2?c:honey;
@@ -18,8 +18,41 @@ function jar(i:Tier, electric:boolean) {
     line('M16 -40V-30M19 10V32',wl,5)+(i>=5?e(0,0,48,78,'url(#amber)',0):'')+
     band(0,-60,70,17,t,5)+band(0,42,70,18,t,5);
 }
+function cluster(i: Tier) {
+  const t = trim(i);
+  const port = p('M-24 0L-12 -21H12L24 0L12 21H-12Z', i >= 3 ? honey : t, 5) +
+    disc(0, 0, 16, is, 3) + disc(2, 0, 10, hot, 0) + f('M-4 -6L11 0L-4 4Z', sun);
+  const stack = repeat([-42, 0, 42], y => xy(-151, y,
+    box(0, -19, 102, 38, 10, m, 6) + line('M12 -10H81', ml, 6) + line('M8 11H81', is, 7))) +
+    band(-125, -66, 21, 132, t, 6) +
+    (i >= 2 ? band(-90, -68, 16, 136, i === 2 ? c : honey, 5) : '') +
+    repeat([-42, 0, 42], y => xy(-60, y, port)) +
+    repeat([-96, -24], x => xy(x, 0, xy(0, -21, port) + xy(0, 21, port)));
+  return (i >= 3 ? tube('M-129 23L-112 73H-62L-46 45', honey, 10) : '') +
+    (i === 4 ? tube('M-146 -23L-135 -91H-65L-46 -45', b, 12) + hub(-136, -88, 12, 12, c) : '') +
+    scale(.66 + .09 * i, stack);
+}
+
+function tesla(i: Tier) {
+  const t = trim(i), r = 25 + i * 3, base = 35 - reach(i);
+  const rings = repeat(i >= 3 ? [-138, -112, -86] : [-108, -79], (x, j) => {
+    const h = 55 - j * 7 + i * 2;
+    return xy(x, 0, e(0, 0, 11, h, t, 6) + line('M1 ' + (8 - h) + 'v' + (h * 1.35), spark, 6));
+  });
+  return box(base, -13, -41 - base, 26, 7, gold, 6) + line('M' + (base + 3) + ' -5H-41', wl, 5) + rings +
+    hub(-r, 0, r, r, ml, 7) + disc(-r, 0, r - 7, gold) + disc(-r + 3, -4, r - 13, spark, 0) +
+    mark(-r + 5, -6, wl, 1.1) +
+    (i >= 2 ? bolt('M-108 -55L-77 -78L-82 -53L-50 -63L-37 -26', i === 4 ? 9 : 6) : bolt('M-78 -44L-57 -60L-60 -43L-31 -26', 5)) +
+    (i === 4 ? bolt('M-143 58L-103 75L-108 55L-66 62L-44 33', 6) : '');
+}
+
 function gun(i:Tier,build:Build) {
-  const d=reach(i), t=trim(i), electric=i>=5&&build===1;
+  const d=reach(i), t=trim(i), electric=build===1;
+  const grip = box(-13,-47,26,89,6,ls,7)+band(0,28,35,14,t);
+  if (i < 5) return grip + xy(0, -39,
+    box(-40, -32, electric ? 84 : d - 58, 64, 9, m, 7) + band(-32, -36, 18, 72, t, 5) +
+    xy(d, 0, electric ? tesla(i) : cluster(i)) +
+    (i === 1 ? patch(6, 0) : xy(8, 0, scale(.46 + .025 * i, jar(i, electric)), 90)));
   const barrel=box(-37,-74,d+7,65,8,m,7)+band(-26,-82,25,82,t,6)+
     line('M-10 -68H'+(d-36),ml,5)+xy(45,-41,scale(.57+i*.039,jar(i,electric)),90);
   const coil=band(-81,-72,99,66,gold,6)+repeat([50,77,104],(x,k)=>
@@ -28,14 +61,13 @@ function gun(i:Tier,build:Build) {
     (i>=6?bolt('M-97 -82L-72 -99L-69 -89L-39 -101L-45 -85L-19 -61',5):'');
   const muzzle=band(-62,-84,66,91,shell(i),6)+
     band(-35,-90,24,102,t,5)+
-    (i<2?e(-6,-39,11,43,m,6):
-      repeat(i>=4?[-78,-39,0]:[-61,-17],y=>xy(-25,y,
+    repeat([-78,-39,0],y=>xy(-25,y,
         e(0,0,15,24,is,4)+p('M-4 -15Q14 -13 25 0Q14 14 -4 15Q-13 0 -4 -15Z',shell(i),4)+
-        f('M-3 -11L15 -4H-2Z',wl))))+
+        f('M-3 -11L15 -4H-2Z',wl)))+
     (i>=3?xy(-76,-9,scale(.79+i*.035,hub(0,0,39,39,m,5)+
       p('M-31 0L-15 -27H15L31 0L15 27H-15Z',t,4)+
       repeat([0,120,240],a=>xy(0,0,disc(13,0,10,cs,3)+disc(13,0,6,gold,0),a)))):'');
-  return box(-13,-47,26,89,6,ls,7)+band(0,28,35,14,t)+barrel+
+  return grip+barrel+
     (i>=4?tube('M10 -71L29 -95H86L104 -70',c,10):'')+
     xy(d,0,electric?coil:muzzle)+
     (i>=5?xy(41,1,p('M-18 -9L5 31L47 23L69 -12Z',m,5)+line('M2 6H46',t,6)+

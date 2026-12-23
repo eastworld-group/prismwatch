@@ -61,6 +61,11 @@ export function band(x: number, y: number, width: number, h: number, a: string, 
 }
 
 export const stud = (x: number, y: number, a = b, size = 4) => disc(x, y, size, a, fine) + disc(x + 0.7, y - 1, size * .46, wl, 0);
+// Rusty's first repair. A strip of tape holds the brass splice over an empty bolt hole.
+export const patch = (x: number, y: number) => xy(x, y,
+  p('M-29 -14L22 -17L29 -10V14L-23 17L-29 9Z', b, 4) +
+  stud(-19, 1, ml, 5) + disc(19, -2, 5, ink, 0) +
+  p('M-3 -25L14 -22L5 19L0 17L-4 22L-13 19Z', w, 3) + line('M-7 7L5 11', ws, 3), -9);
 export const tube = (d: string, a: string, n: number) => line(d, ink, n + 5) + line(d, a, n);
 export const vents = (x: number, y: number, n: number, pitch: number, span: number) => xy(x, y, repeat(Array.from({ length: n }, (_, i) => i * pitch),
   v => line(`M0 ${v + 2}h${span}`, ws, 4) + line(`M0 ${v}h${span}`, ink, 4)));

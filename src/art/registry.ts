@@ -62,7 +62,8 @@ export function fitting(o: Outfit): OutfitArt {
   return {
     suit: tailor(o),
     tiers: Object.fromEntries(SLOTS.map(slot => [slot, o.items[slot]?.tier ?? 0])) as Tiers,
-    build: o.form >= 5 ? o.build : null, flying: o.form >= 4, wingTier: o.form,
+    gunBuild: o.build, build: o.form >= 5 ? o.build : null,
+    flying: o.form >= 4, wingTier: o.form,
     ...(o.side && o.form >= 3 ? { side: enamel[o.side] } : {}),
   };
 }
@@ -132,7 +133,7 @@ function draw(outfit: Outfit, id: string, mate: boolean): CharacterArt {
   });
   const { x, y } = SOCKETS.muzzle;
   const gun = outfit.items.gun;
-  const tint = gun ? flare[robot ?? gun.set][gun.tier >= 5 ? options.build ?? 0 : 0] : undefined;
+  const tint = gun ? flare[robot ?? gun.set][options.gunBuild ?? 0] : undefined;
   parts.push({
     name: 'glow', z: parts.length, pivot: third(far.palm), blend: 'add',
     svg: texture(id + '-light', disc(x, y, 11, 'url(#amber)', 0), tint),
@@ -163,7 +164,7 @@ export function getItemArt(item: ItemKey, id: string, build: Outfit['build'] = n
   const suit = suits[set], tier = Number(value) as ItemTier;
   const { x, y, span } = suit.crop(slot, tier);
   const paint = {
-    gun: () => suit.gun(tier, tier >= 5 ? build : null),
+    gun: () => suit.gun(tier, build),
     pack: () => suit.pack(tier, null, false),
     helmet: () => helmet(suit, tier),
     armour: () => armour(suit, tier),

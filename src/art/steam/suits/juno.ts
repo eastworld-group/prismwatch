@@ -1,7 +1,7 @@
 import type { Suit, Tier, Build } from '../contract';
 import {
   ink, outer, inner, bs, b, bl, c, cl, l, ls, ll, m, is, ml, ts, t, tl, glass, w, wl, hot, sun, trim, shell,
-  g, xy, p, f, box, e, disc, facet, hub, band, stud, line, tube, mark, repeat, vents, vapour
+  g, xy, p, f, box, e, disc, facet, hub, band, stud, patch, line, tube, mark, repeat, vents, vapour
 } from '../kit';
 
 const reach = (i: Tier) => [114, 146, 177, 190, 202, 211, 221, 231][i]!;
@@ -68,9 +68,49 @@ function bell(i: Tier) {
       (i >= 6 ? repeat([-1, 1], sign => g('scale(1 ' + sign + ')', p('M-93 -20Q-42 -33 -22 -72L-48 -19L-70 -8Z', i === 7 ? w : bl, inner))) : '') +
       hub(-107, 0, 26, 26, m) + disc(-107, 0, 17, ember) + mark(-107, 0, sun)));
 }
+function ray(i: Tier) {
+  const n = reach(i), metal = trim(i), r = 22 + 3 * i;
+  const fins = repeat(i >= 3 ? [-90, -73, -56] : [-73, -56], (x, j) =>
+    ring(n + x, 11, 72 - j * 10, i >= 3 ? t : metal) + line('M' + (n + x + 5) + ' -63v37', i >= 3 ? glass : wl, 4));
+  return rail(i) + ring(26, n - 43, 24, m) + line('M37 -40H' + (n - 23), glass, 10) +
+    (i >= 2 ? reservoir(28, n - 118, 39, i, false) : '') + fins +
+    ring(n - 32, 24, r * 2, metal) + e(n - 10, -39, 12, r, ts, 6) +
+    e(n - 8, -39, 8, r - 5, glass, 0) + e(n - 6, -43, 4, r * .54, wl, 0) +
+    (i >= 2 ? ring(0, 11, 37, metal, -77) + ring(-57, 110, 21, m, -93) +
+      ring(-61, 16, 36, l, -93) + ring(28, 31, 38, metal, -93) + e(59, -93, 7, 17, glass) : '');
+}
+
+function torch(i: Tier) {
+  const n = reach(i), metal = trim(i), x = 23 - butt(i);
+  const fuel = band(0, -35, 29, 37, metal, 6) + box(-28, -6, 56, 106, 26, m, 7) +
+    box(-22, 4, 44, 89, 20, ember, 0) + f('M-17 76L-13 38L-4 54L5 20Q31 82 -4 88Z', hot) +
+    line('M10 8L15 16V31', wl, 5) + band(0, 50, 59, 15, metal) + band(0, 87, 54, 13, metal);
+  const pilot = tube('M-83 -16L-70 -55H-55', b, 9) +
+    p('M-60 -53Q-63 -84 -23 -99L-33 -81L0 -89Q-4 -52 -31 -48L-25 -42Q-47 -36 -60 -53Z', ember, 5) +
+    f('M-55 -54L-38 -75L-40 -61L-12 -78Q-30 -45 -55 -54Z', sun);
+  return tube('M' + x + ' -96H0V-50', c, 14) +
+    ring(x, n - x - 55, 35, m) + xy(x, -69, fuel) +
+    (i >= 3 ? xy(x + 52, -54, g('scale(.78)', fuel)) : '') +
+    (i >= 2 ? tube('M32 -32V-76H72L84 -56', metal, 9) + hub(35, -76, 10, 10, c) : '') +
+    xy(n, -39, g('scale(' + (.68 + i * .09) + ')',
+      facet('M-128 -23Q-50 -21 -21 -61V61Q-59 23 -128 23Z', c,
+        'M-125 3Q-57 8 -26 31V53Q-57 21 -125 20Z', 'M-121 -18Q-61 -16 -29 -43L-41 -23L-117 -9Z') +
+      ring(-118, 22, 61, metal, 0) + e(-21, 0, 21, 63, metal, 7) +
+      e(-17, 0, 15, 53, is) + e(-13, 0, 10, 43, ember, 0) + e(-9, 0, 5, 29, sun, 0) + pilot)) +
+    (i === 4 ? hub(x + 27, -86, 20, 20, b) + disc(x + 27, -86, 14, w) +
+      xy(x + 27, -86, line('M-5 5L7 -5', ink, 4)) : '');
+}
+
 function gun(i: Tier, build: Build) {
-  const fire = i >= 5 && build === 1;
-  return box(-14, -55, 28, 92, 7, l, outer) + band(0, 26, 35, 15, trim(i)) +
+  const fire = build === 1;
+  const grip = box(-14, -55, 28, 92, 7, l, outer) + band(0, 26, 35, 15, trim(i));
+  if (i < 5) return grip +
+    (fire ? torch(i) : ray(i)) +
+    facet('M-34 -62L-22 -73H31L49 -47L33 -17H-28Z', shell(i),
+      'M-30 -50L-12 -34H39L30 -21H-25Z', 'M-27 -62L-17 -69H28L37 -56Z') +
+    (i === 1 ? patch(5, -44) : hub(5, -44, 19, 19, trim(i)) + disc(5, -44, 11, fire ? ember : glass)) +
+    (i === 4 ? tube('M27 -22Q50 25 76 -18', b, 9) : '');
+  return grip +
     (fire ? bell(i) : lance(i)) +
     facet('M-55 -54L-29 -77H42L60 -56L45 -12H-33Z', shell(i),
       'M-52 -54L-15 -30H49L43 -13H-32Z', 'M-38 -62L-22 -74H39L55 -57L24 -62Z') +

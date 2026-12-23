@@ -1,7 +1,7 @@
 import type { Suit, Tier, Build } from '../contract';
 import {
   outer, inner, ink, b, bl, c, l, ls, ll, m, is, ml, w, wl, trim, glass, hot, sun,
-  g, xy, p, f, box, e, disc, facet, hub, band, stud, line, tube, mark, repeat, vapour
+  g, xy, p, f, box, e, disc, facet, hub, band, stud, patch, line, tube, mark, repeat, vapour
 } from '../kit';
 
 const reach = (i: Tier) => [114, 142, 166, 180, 203, 226, 246, 263][i]!;
@@ -44,10 +44,59 @@ function lamp(i: Tier) {
       f('M-4 0L-58 23L-16 13Z', cold))) : '') +
     (i === 7 ? line('M-27 -88Q44 -71 44 0T-27 89', w, 9) + mark(-1, 0, wl, 1.7) : '');
 }
+function splitter(i: Tier) {
+  const claw = facet('M-147 6L-137 -52L-116 -81L-76 -77L-103 -57L-109 -20L-118 6Z',
+    b, 'M-144 4L-133 -48L-115 -75L-125 -24L-119 4Z', 'M-109 -77L-85 -75L-109 -65Z') +
+    (i >= 2 ? hub(-123, -43, 12, 12, trim(i)) + stud(-123, -43, m) : '');
+  return (i === 4 ? tube('M-82 -98A53 98 0 0 0 -82 98', b, 12) : '') +
+    p('M-118 -78L0 0L-118 78Z', ice, 8) +
+    f('M-111 -66L-70 -16L-12 0Z', cold) + f('M-112 67L-70 16L-12 0Z', '#ae82ff') +
+    f('M-113 -62L-84 -10V16L-113 66Z', '#ff9c91') +
+    f('M-83 -19L-12 0L-83 19Z', '#fff') +
+    f('M-111 -54L-84 -16L-84 16L-111 54L-99 0Z', '#8c75e1') +
+    f('M-95 -3L-74 -18L-44 0L-74 18Z', '#c0f9ff') +
+    (i >= 3 ? line('M-96 -48L-27 -5', w, 6) + line('M-93 48L-27 5', '#6bf5aa', 6) : '') +
+    claw + g('scale(1 -1)', claw) +
+    (i === 4 ? tube('M-82 -98Q-14 0 -82 98', b, 11) +
+      line('M-80 -98Q-51 -56 -50 -22', w, 5) + hub(-49, 0, 12, 12, b) + stud(-49, 0, ice, 6) : '');
+}
+
+function freezer(i: Tier) {
+  const icicle = p('M-19 -5L17 0L-31 69Z', ice, 5) + f('M-15 -1H-2L-27 55Z', cold);
+  return facet('M-145 -28L-76 -75V75L-145 28Z', paint(i),
+    'M-143 4L-78 30V70L-143 26Z', 'M-141 -25L-81 -64V-49Z') +
+    e(-74, 0, 23, 81, trim(i), 7) +
+    p('M-68 -69A68 69 0 0 1 -68 69Q-91 0 -68 -69Z', blue, 7) +
+    f('M-67 16Q-40 47 -5 1Q-14 61 -65 65Z', sea) +
+    f('M-64 -63Q-23 -62 -9 -23L-36 -32L-66 -25Z', ice) +
+    line('M-51 -52Q-32 -48 -22 -34', wl, 6) +
+    disc(-44, 2, 33, '#2189cc', 4) +
+    repeat([0, 60, 120], a => xy(-44, 2, line('M-27 0H27M-14 -8L-21 0L-14 8M14 -8L21 0L14 8', ice, 5), a)) +
+    xy(-76, 58, icicle) + xy(-39, 53, g('scale(.74)', icicle)) +
+    (i >= 2 ? xy(-112, 39, g('scale(.85)', icicle)) : '') +
+    (i >= 3 ? tube('M-128 -20L-125 -54L-93 -72', b, 8) + hub(-125, -51, 11, 11, trim(i)) : '') +
+    (i === 4 ? line('M-62 -64Q-89 0 -62 66', w, 6) + mark(-20, -40, wl) +
+      band(-155, -34, 18, 68, b) + band(-177, -29, 15, 58, blue) : '');
+}
+
 function gun(i: Tier, build: Build) {
-  const frost = i >= 5 && build === 1, size = radius(i), n = reach(i), center = n - size;
-  const tubeLength = 64 + i * 13;
-  return box(-15, -55, 30, 100, 6, l, outer) + band(0, 28, 38, 16, trim(i)) +
+  const frost = build === 1, n = reach(i), tubeLength = 64 + i * 13;
+  const grip = box(-15, -55, 30, 100, 6, l, outer) + band(0, 28, 38, 16, trim(i));
+  if (i < 5) {
+    const length = tubeLength;
+    const tank = box(-length, -30, length, 60, 14, navy, outer) +
+      (frost ? box(7 - length, -21, length - 14, 42, 9, cold) :
+        repeat(prism, (colour, j) => line('M' + (9 - length) + ' ' + (j * 8 - 16) + 'H-9', colour, 8))) +
+      line('M' + (17 - length) + ' -13h29', ice, 6) + band(8 - length, -32, 16, 64, trim(i));
+    return grip + xy(0, -39, box(-24, -21, n - 65, 42, 6, m, 7) +
+      (i >= 3 ? tube('M-50 -18V-46H46L76 -15', b, 10) : '') +
+      tank + (i >= 2 ? line('M' + (31 - length) + ' -17l-12 31m27 -31l-12 31', ice, 4) : '') +
+      band(0, -32, 19, 64, paint(i)) +
+      (i === 1 ? patch(-23, 0) : hub(0, 0, 18, 18, b) + disc(0, 0, 10, frost ? cold : ice)) +
+      xy(n, 0, g('scale(' + (.62 + i * .08) + ')', frost ? freezer(i) : splitter(i))));
+  }
+  const size = radius(i), center = n - size;
+  return grip +
     box(-tubeLength, -66, tubeLength + center, 55, 9, m, outer) +
     xy(-tubeLength, -39,
       box(0, -35, tubeLength, 72, 18, navy, outer) +
