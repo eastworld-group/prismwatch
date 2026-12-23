@@ -1,13 +1,14 @@
-import type { Command } from '../../contracts';
+import type { Command, Visitor } from '../../contracts';
 import { TUNING, WAVE } from '../../data';
 import { baseHits, resolveDeaths } from '../combat/deaths';
-import { finishFocus, focusCommand, releaseFinger, updateFocus } from '../combat/focus';
+import { aimCommand, periodicEffects, updateAim } from '../combat/aim';
 import { burn } from '../combat/ground';
 import { flyProjectiles } from '../combat/projectiles';
-import { advanceEnemies, expireSlows } from '../combat/statuses';
-import { absorb, fireWeapons, onBaseHit } from '../combat/weapons';
+import { advanceEnemies } from '../foes/fall';
+import { expireSlows } from '../combat/statuses';
+import { absorb, fireWeapons, onBaseHit, onWaveStart, tickSkill, useSkill } from '../combat/weapons';
 import type { Battle } from './battle';
-import { aimBoss, startBoss, tickBoss } from '../foes/boss';
+import { startBoss, tickBoss } from '../foes/boss';
 import { flyBolts, parkBolts, restoreBolts } from '../foes/bolts';
 import { moveFoes, support } from '../foes/enemies';
 import { scheduleEndless, spawnDue } from './spawning';
@@ -30,17 +31,23 @@ const forDraft = (c: Command) => c.kind === 'pick' || c.kind === 'skip' || c.kin
 
 function applyCommands(run: Battle) {
   const { state, commands } = run;
-  while (commands.length && commands[commands.length - 1]!.tick === state.tick) focusCommand(run, commands.pop()!);
+  let skill = false;
+  while (commands.length && commands[commands.length - 1]!.tick === state.tick) {
+    const command = commands.pop()!;
+    if (command.kind === 'skill') skill = true;
+    else aimCommand(run, command);
+  }
+  return skill;
 }
 
 // The tick stands still in a draft and combat goes on from the same one, so stop as soon as the draft closes.
-// A touch during a draft must not reach the battle, but switching Auto-Lock on is a setting and counts.
+// A touch during a draft must not reach the battle, but switching Auto-aim on is a setting and counts.
 function applyDraft(run: Battle) {
   const { state, commands } = run;
   while (state.phase === 'draft' && commands.length && commands[commands.length - 1]!.tick === state.tick) {
     const c = commands.pop()!;
     if (forDraft(c)) run.draft.command(run, c);
-    else if (c.kind === 'auto-focus') focusCommand(run, c);
+    else if (c.kind === 'auto-aim') aimCommand(run, c);
   }
 }
 
@@ -51,7 +58,7 @@ function hitBase(run: Battle, amount: number, x: number) {
   if (amount <= 0) return;
   s.hp = Math.max(0, s.hp - amount);
   onBaseHit(run);
-  run.emit({ tick: s.tick, kind: 'base-hit', x, amount, hp: s.hp });
+  run.emit({ tick: s.tick, kind: 'base-hit', enemy: null, x, amount, hp: s.hp });
 }
 
 function nextWave(run: Battle) {
@@ -61,6 +68,8 @@ function nextWave(run: Battle) {
   s.waveTick = 0;
   if (s.config.endless) run.growth *= WAVE.endlessGrowth;
 }
+
+const visitors: Partial<Record<number, Visitor>> = TUNING.visitors;
 
 function finishTick(run: Battle, bossWave: boolean, cleared: boolean) {
   const s = run.state;
@@ -75,10 +84,8 @@ function finishTick(run: Battle, bossWave: boolean, cleared: boolean) {
   const repair = run.build.hooks.get('repair');
   const amount = run.build.flats.repair + (repair ? repair.params.perWave! * repair.copies : 0);
   s.hp = Math.min(s.maxHp, s.hp + amount * run.rules.repair);
-  if (s.picksOwed > 0) {
-    releaseFinger(run);
-    run.draft.open(run);
-  }
+  const visitor = visitors[(s.wave - 1) % TUNING.waves + 1];
+  if (visitor || s.picksOwed) run.draft.open(run, visitor);
   nextWave(run);
 }
 
@@ -92,7 +99,7 @@ export function step(run: Battle) {
   }
 
   parkBolts(run);
-  applyCommands(run);
+  const skill = applyCommands(run);
   const bossWave = s.wave % TUNING.waves === 0;
   if (!s.waveTick) {
     run.emit({ tick: s.tick, kind: 'wave-start', wave: s.wave });
@@ -101,8 +108,10 @@ export function step(run: Battle) {
   if (bossWave && !s.boss) startBoss(run);
   spawnDue(run);
   run.grid.rebuild();
-  updateFocus(run);
-  aimBoss(run);
+  updateAim(run);
+  if (skill) useSkill(run);
+  if (!s.waveTick) onWaveStart(run);
+  periodicEffects(run);
   expireSlows(run);
   support(run);
   fireWeapons(run);
@@ -120,7 +129,8 @@ export function step(run: Battle) {
     if (s.hp) tickBoss(run, hitBase);
   }
   // Before the bolts return, because a skill can still launch missiles and bolts must stay last in the pool.
-  finishFocus(run);
+  tickSkill(run);
+  resolveDeaths(run);
   restoreBolts(run);
   // Read last: a burst or a skill can kill the boss after the main round of deaths.
   finishTick(run, bossWave, hadBoss && !s.boss);

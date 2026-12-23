@@ -5,7 +5,6 @@ import { kinds, spawnEnemy } from '../core/spawning';
 import { triangle } from './enemies';
 
 const definitions = new Map(BOSSES.map(b => [b.id, b]));
-const { focus, gun } = TUNING;
 
 export function startBoss(run: Battle) {
   const { state: s, combatRng } = run;
@@ -24,8 +23,6 @@ export function startBoss(run: Battle) {
   const clock = run.bossClock;
   clock.start = s.tick;
   clock.rest = clock.sway = clock.next = 0;
-  s.focus.light = s.focus.capacity;
-  run.depleted = false;
   run.emit({ tick: s.tick, kind: 'boss-start', boss: def.id, id });
 }
 
@@ -42,38 +39,6 @@ export function hitScale(run: Battle, i: number) {
 
 export function isJammed(run: Battle, slot: number) {
   return run.bossClock.jamSlot === slot && run.state.tick < run.bossClock.jamUntil;
-}
-
-function covers(x: number, y: number, ax: number, ay: number, threshold: number) {
-  const dx = x - gun.x, dy = y - gun.y;
-  const dot = ax * dx + ay * dy;
-  return y >= 0 && dot > 0 && dot * dot >= threshold * (dx * dx + dy * dy);
-}
-
-// updateFocus owns charge and manual priority. During a warning, redirect its
-// automatic aim and the corresponding lit flags before any weapon selects a target.
-export function aimBoss(run: Battle) {
-  const { boss, focus: f, enemies: e } = run.state;
-  if (!boss?.attack || !f.active) return;
-  const marks = boss.attack.marks;
-  if (f.byAuto) {
-    for (const mark of marks) {
-      if (mark.lit >= mark.need) continue;
-      f.x = mark.x;
-      f.y = mark.y;
-      break;
-    }
-  }
-  const ax = f.x - gun.x, ay = f.y - gun.y;
-  const threshold = (ax * ax + ay * ay) * focus.halfAngleCos * focus.halfAngleCos;
-  if (f.byAuto) {
-    for (let i = 0; i < e.count; i++) e.lit[i] = Number(covers(e.x[i]!, e.y[i]!, ax, ay, threshold));
-  }
-  for (const mark of marks) {
-    if (!covers(mark.x, mark.y, ax, ay, threshold)) continue;
-    mark.lit = Math.min(mark.need, mark.lit + (f.byAuto ? BOSS.autoFill : 1));
-    e.lit[e.id.indexOf(boss.id)] = 1;
-  }
 }
 
 function escorts(run: Battle, i: number, enemy: EnemyId, count: number) {
@@ -102,7 +67,6 @@ function resolve(run: Battle, i: number, def: BossDef, stopped: boolean,
     run.blocked++;
     boss.stunned = BOSS.stun;
     clock.rest = Math.max(BOSS.stun, clock.rest + boss.attack.warnTicks - boss.attack.tick);
-    s.focus.light = Math.min(s.focus.capacity, s.focus.light + BOSS.refund);
   } else {
     if (hit.damage) hitBase(run, hit.damage * run.rules.bossDamage, e.x[i]!);
     if (hit.spawn) escorts(run, i, hit.spawn.enemy, hit.spawn.count);

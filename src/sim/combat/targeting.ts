@@ -1,33 +1,29 @@
-import type { WeaponDef, WeaponId } from '../../contracts';
-import { ENEMIES, TUNING, WEAPONS } from '../../data';
+import type { EnemyPool, WeaponDef, WeaponId } from '../../contracts';
+import { ELITE, ENEMIES, TUNING, WEAPONS } from '../../data';
 import type { Battle } from '../core/battle';
 
 export const definitions = new Map<WeaponId, WeaponDef>(WEAPONS.map(def => [def.id, def]));
 export const seekers = definitions.get('seeker-missiles')!;
-export const radii = ENEMIES.map(enemy => enemy.radius);
 const { gun } = TUNING;
 
-// Within the lit and unlit groups, higher scores win. Split beams and volleys exclude previous picks.
-export function target(run: Battle, def: WeaponDef, used?: Uint8Array, radius = 0): number {
-  const { enemies: e } = run.state;
+export function radiusOf(e: EnemyPool, i: number) {
+  return ENEMIES[e.kind[i]!]!.radius * (e.elite[i] ? ELITE.radius : 1);
+}
+
+export function target(run: Battle, def: WeaponDef, used?: Uint8Array, radius = 0, aimed = false): number {
+  const { enemies: e, aim } = run.state;
+  const crowd = def.id === 'gravity-charge' || def.id === 'siege-rocket';
+  const preferLock = !crowd && def.id !== 'cryo-beam' && !(aimed && def.id === 'lance-laser');
   let best = -1, score = -Infinity;
   for (let i = 0; i < e.count; i++) {
     if (e.hp[i]! <= 0 || e.y[i]! < 0 || used?.[i]) continue;
-    if (best >= 0 && e.lit[i]! < e.lit[best]!) continue;
     const dx = e.x[i]! - gun.x, dy = e.y[i]! - gun.y;
     if (dx * dx + dy * dy > def.range * def.range) continue;
-    let value: number;
-    switch (def.id) {
-      case 'seeker-missiles': value = -e.hp[i]!; break;
-      case 'cryo-beam': value = e.y[i]!; break;
-      case 'gravity-charge':
-      case 'siege-rocket': value = run.grid.circle(e.x[i]!, e.y[i]!, radius); break;
-      case 'scorch-jet':
-      case 'rail-driver':
-      case 'arc-coil': value = -(dx * dx + dy * dy); break;
-      default: value = e.hp[i]!;
-    }
-    if (best < 0 || e.lit[i]! > e.lit[best]! || value > score || (value === score && e.id[i]! < e.id[best]!)) {
+    const priority = preferLock && best >= 0 ? e.lit[i]! - e.lit[best]! : 0;
+    if (priority < 0) continue;
+    const value = crowd ? run.grid.circle(e.x[i]!, e.y[i]!, radius)
+      : aimed ? -Math.abs(dx * (aim.y - gun.y) - dy * (aim.x - gun.x)) : e.y[i]!;
+    if (best < 0 || priority > 0 || value > score || (value === score && e.id[i]! < e.id[best]!)) {
       best = i;
       score = value;
     }

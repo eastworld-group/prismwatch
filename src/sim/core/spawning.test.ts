@@ -63,7 +63,7 @@ it('hashes pending commands, builds, live slots, ground, schedules and both gene
   run.state.enemies.hp[123] = 1;
   expect(hash(run)).toBe(start);
   const hashes = new Set([start]);
-  run.commands.push({ tick: 5, seq: 1, kind: 'focus-end' });
+  run.commands.push({ tick: 5, seq: 1, kind: 'auto-aim', enabled: true });
   hashes.add(hash(run));
   run.build.stats.damage++;
   hashes.add(hash(run));
@@ -88,6 +88,8 @@ it('generates fresh endless budgets around two random bosses without ever winnin
   const run = createBattle({ ...config, endless: true, loadout: ['lance-laser'] }, stub);
   run.build.stats.damage = 1e6;
   const s = run.state;
+  s.aim.auto = true;
+  s.hp = s.maxHp = 1e6;
   let growth = 1;
   for (let wave = 1; wave <= 30; wave++) {
     step(run);

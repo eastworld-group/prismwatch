@@ -13,7 +13,7 @@ export function shotDamage(run: Battle, source: number, stats: Stats, amount: nu
 }
 
 export function launch(run: Battle, source: number, kind: ProjectileKind, enemy: number, amount: number,
-  rank: number, x: number, y: number, secondary = false, lives = 1) {
+  rank: number, x: number, y: number, secondary = false, lives = 1, dirX = 0, dirY = 0) {
   const { projectiles: p, enemies: e, tick, weapons } = run.state;
   if (kind === 'drone' || kind === 'mini-missile') secondary = true;
   const stats = secondary ? weaponStats(run.build, 'seeker-missiles', 1) : statsOf(run, source, rank);
@@ -42,7 +42,8 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
   p.targetSlot[i] = Math.max(0, enemy);
   p.aimX[i] = e.x[enemy] ?? x;
   p.aimY[i] = e.y[enemy] ?? y;
-  const dx = p.aimX[i]! - x, dy = p.aimY[i]! - y;
+  const directed = dirX !== 0 || dirY !== 0;
+  const dx = directed ? dirX : p.aimX[i]! - x, dy = directed ? dirY : p.aimY[i]! - y;
   const scale = speed / Math.max(1, Math.sqrt(dx * dx + dy * dy));
   p.vx[i] = dx * scale;
   p.vy[i] = dy * scale;

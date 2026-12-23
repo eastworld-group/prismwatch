@@ -45,7 +45,7 @@ export function resolveDeaths(run: Battle) {
     state.kills++;
     const { hooks } = run.build;
     const source = deaths.source[j]!;
-    if (state.skill.id === 'overdrive' && state.skill.active) state.skill.active += run.skill.params.extend!;
+    if (state.skill?.id === 'overdrive' && state.skill.active) state.skill.active += run.skill!.params.extend!;
     const swap = hooks.get('hot-swap');
     if (swap && state.weapons[source]!.weapon === 'lance-laser') run.combat.progress.hotUntil = state.tick + swap.params.ticks! * swap.copies;
     const salvage = hooks.get('salvage');
@@ -96,6 +96,6 @@ export function baseHits(run: Battle) {
     if (!amount) continue;
     state.hp = Math.max(0, state.hp - amount);
     onBaseHit(run);
-    run.emit({ tick: state.tick, kind: 'base-hit', x, amount, hp: state.hp });
+    run.emit({ tick: state.tick, kind: 'base-hit', enemy: def.id, x, amount, hp: state.hp });
   }
 }

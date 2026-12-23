@@ -24,9 +24,12 @@ function play(stage: number, strength = 1.6) {
     const warning = s.boss?.attack;
     const mark = warning && warning.tick >= 24 && warning.marks.find(m => m.lit < m.need);
     if (mark) {
-      send(run, { kind: run.fingerDown ? 'focus-aim' : 'focus-start',
+      send(run, { kind: 'aim',
         tick: s.tick, seq: n, x: Math.round(mark.x), y: Math.round(mark.y) });
-    } else if (run.fingerDown) send(run, { kind: 'focus-end', tick: s.tick, seq: n });
+    } else if (s.boss) {
+      const i = s.enemies.id.indexOf(s.boss.id);
+      send(run, { kind: 'aim', x: Math.round(s.enemies.x[i]!), y: Math.round(s.enemies.y[i]!), tick: s.tick, seq: n });
+    }
     step(run);
     if (s.tick % 100 === 0) hashes.push(hash(run));
   }
@@ -54,19 +57,19 @@ it('replays the same hashes through phase two, overtime reinforcements and death
   expect(play(6, 1.2).hashes).toEqual(first.hashes);
 });
 
-it('tracks marks with Auto-Lock at half speed, refunds charge and exposes exactly 120 ticks', () => {
+it('steers gradually to marks, fills at Auto-aim speed and exposes for the stun duration', () => {
   const run = fight(1);
   const s = run.state;
-  s.focus.auto = true;
+  s.aim.auto = true;
   for (let n = 0; n < BOSS.arrival; n++) step(run);
   const mark = s.boss!.attack!.marks[0]!;
+  const prior = s.aim.x, goal = mark.x;
   step(run);
-  expect(mark.lit).toBe(0.5);
-  expect(s.focus.x).toBeCloseTo(mark.x, 0);
-  for (let n = 1; n < mark.need * 2 - 1; n++) step(run);
-  const charge = s.focus.light;
-  step(run);
-  expect(s.focus.light).toBe(charge - 1 + 60);
+  expect(s.aim.x).toBeCloseTo(prior + (goal - prior) * TUNING.lock.autoTurn);
+  expect(mark.lit).toBe(0);
+  for (let n = 0; n < 60 && !mark.lit; n++) step(run);
+  expect(mark.lit).toBe(BOSS.autoFill);
+  for (let n = 1; n < mark.need / BOSS.autoFill; n++) step(run);
   expect(s.boss!.attack).toBeNull();
   expect(s.boss!.stunned).toBe(120);
   expect(hitScale(run, 0)).toBe(1.5);
@@ -77,7 +80,8 @@ it('tracks marks with Auto-Lock at half speed, refunds charge and exposes exactl
 it('resolves missed warnings, jams exactly one slot and lets the base fall', () => {
   const run = fight(5);
   const s = run.state;
-  s.weapons.push({ weapon: 'cryo-beam', rank: 1, cooldown: 0, targets: [], ramp: 0 });
+  s.aim.x = 0;
+  s.weapons.push({ weapon: 'cryo-beam', rank: 1, cooldown: 0, targets: [], ramp: 0, end: null });
   for (let n = 0; n < 600 && run.bossClock.jamSlot < 0; n++) step(run);
   expect(s.hp).toBe(TUNING.baseHp - 35);
   expect(s.weapons.filter((_, i) => isJammed(run, i))).toHaveLength(1);
@@ -105,6 +109,7 @@ it('keeps a warning on its original side, then mirrors the next one and calls es
 
 it('restores health and adds a shield based on maximum HP after a missed transfer', () => {
   const run = fight(4);
+  run.state.aim.x = 0;
   const e = run.state.enemies;
   step(run);
   const hp = e.maxHp[0]!;

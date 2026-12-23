@@ -1,5 +1,6 @@
 import { FIELD_W, type EnemyId, type StageDef } from '../../contracts';
 import { ELITE, ENEMIES, FOES, TUNING, WAVE, waveBudget } from '../../data';
+import { fallVelocity } from '../foes/fall';
 import type { Rng } from '../rng';
 import type { Battle } from './battle';
 
@@ -85,8 +86,16 @@ export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, poi
   e.durability[i] = hp;
   e.x[i] = e.prevX[i] = x;
   e.y[i] = e.prevY[i] = y;
-  e.lit[i] = e.cryoUntil[i] = e.frozenUntil[i] = e.cyanUntil[i] = e.timer[i] = 0;
   e.slow[i] = e.cryoSlow[i] = 1;
+  e.vx[i] = e.lockUntil[i] = 0;
+  e.landingX[i] = x;
+  if (def.id === 'warhead' || def.id === 'dart') {
+    const left = Math.max(FOES.margin, x - FOES.slant);
+    const right = Math.min(FIELD_W - FOES.margin, x + FOES.slant);
+    e.landingX[i] = left + run.combatRng.float() * (right - left);
+    fallVelocity(run, i);
+  }
+  e.lit[i] = e.cryoUntil[i] = e.frozenUntil[i] = e.cyanUntil[i] = e.timer[i] = 0;
   run.emit({ kind: 'spawn', tick, id: e.id[i]!, enemy: def.id });
   return i;
 }

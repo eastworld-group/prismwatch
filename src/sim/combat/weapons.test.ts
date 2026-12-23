@@ -7,7 +7,7 @@ import { launch } from './launch';
 import { fireWeapons } from './weapons';
 import { burn } from './ground';
 
-it('spreads seekers by health, stacks extra launchers, and empowers every tenth shot', () => {
+it('aims unlocked seekers at the nearest line target, stacks extra launchers, and empowers every tenth shot', () => {
   const run = arena('seeker-missiles', 2);
   hook(run, 'extra-missiles', 3);
   hook(run, 'tenth-shot');
@@ -18,7 +18,7 @@ it('spreads seekers by health, stacks extra launchers, and empowers every tenth 
   fireWeapons(run);
   const p = run.state.projectiles;
   expect(p.count).toBe(11);
-  expect([...p.target.slice(0, 5)]).toEqual([2, 3, 1, 2, 3]);
+  expect([...p.target.slice(0, 5)]).toEqual([2, 2, 2, 2, 2]);
   expect([...p.damage.slice(8, 11)]).toEqual([5, 40, 5]);
 });
 
@@ -34,13 +34,15 @@ it('carries fractional cooldown between volleys', () => {
   expect(shots[30]!.tick).toBe(Math.ceil(10 * 66 / 1.18));
 });
 
-it('laser targets the toughest, retains half ramp on a switch at rank two and ticks every six frames', () => {
+it('laser stops at the first body, retains half ramp on a switch at rank two and ticks every six frames', () => {
   const run = arena('lance-laser', 2);
   addEnemy(run, 300, 300);
-  addEnemy(run, 180, 300, 500);
+  addEnemy(run, TUNING.gun.x, 450, 500);
   const w = run.state.weapons[0]!;
   for (let i = 0; i < 70; i++) step(run);
   expect(w.targets).toEqual([2]);
+  expect(w.end!.y).toBeCloseTo(run.state.enemies.prevY[1]! + 13 + 8);
+  expect(run.state.enemies.hp[0]).toBe(100);
   expect(w.ramp).toBeCloseTo(0.5);
   expect(run.events.filter(e => e.kind === 'hit').map(e => e.tick)).toEqual(Array.from({ length: 12 }, (_, i) => i * 6));
   run.removeEnemy(1);
@@ -51,7 +53,7 @@ it('laser targets the toughest, retains half ramp on a switch at rank two and ti
 it('adds splitter lenses to the rank-four split, with no duplicate beams', () => {
   const run = arena('lance-laser', 4);
   hook(run, 'laser-split', 2);
-  for (let i = 0; i < 5; i++) addEnemy(run, 100, 100);
+  for (let i = 0; i < 5; i++) addEnemy(run, TUNING.gun.x, 100);
   fireWeapons(run);
   expect(run.state.weapons[0]!.targets).toEqual([1, 2, 3, 4]);
 });
