@@ -69,7 +69,7 @@ export class Bosses {
   constructor(private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects: Effects, private readonly arcs: Arcs, private readonly text: Lettering, private readonly stage: Stage) {
     this.rig = new Rig(atlas, layers);
     this.traits = new Traits(this.rig, effects);
-    this.warnings = new Warnings(atlas, layers, effects, text);
+    this.warnings = new Warnings(atlas, layers, effects);
     this.shout = new Shout(atlas, layers, text);
   }
 

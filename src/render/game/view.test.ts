@@ -46,7 +46,7 @@ type AttackMark = Attack['marks'][number];
 describe('boss warnings', () => {
   const spot = (x: number, more: Partial<AttackMark> = {}): AttackMark => ({ x, y: 260, radius: 36, need: 30, lit: 0, open: true, ...more });
   const warned = (marks: AttackMark[], more: Partial<Attack> = {}): BossState => ({ boss: 'rivetmaw', id: 1, second: false, stunned: 0, mini: false, trait: restingTrait(), attack: { id: 'cannon', warnTicks: 120, tick: 60, rule: 'all', real: 0, marks, ...more } });
-  const setup = () => { const it = board(), effects = new Effects(atlas, it.layers.fx, it.layers.bodies); return { ...it, warnings: new Warnings(atlas, it.layers, effects, new Lettering(atlas)) }; };
+  const setup = () => { const it = board(), effects = new Effects(atlas, it.layers.fx, it.layers.bodies); return { ...it, warnings: new Warnings(atlas, it.layers, effects) }; };
   const ahead = { x: TUNING.gun.x, y: 0 };
   const word = (seen: Record<string, Seen[]>) => seen['warn']!.filter((q) => q.pic.startsWith('small:')).map((q) => q.pic.slice(6)).join('');
 
@@ -61,14 +61,14 @@ describe('boss warnings', () => {
     expect(warnings.centre()).toBeNull();
   });
 
-  it('send the eye to the open mark, and say to wait when none is open', () => {
+  it('send the eye to the open mark, without a word: nobody has to aim', () => {
     const { seen, wipe, warnings } = setup(), draw = (a: boolean, b: boolean) => { wipe(); warnings.draw(warned([spot(150, { open: a }), spot(390, { open: b })]), ahead, 270, 210, 92, 270, 0, 0, 1, 0.1); };
     const gripped = () => seen['warn']!.filter((q) => q.pic === 'lock2').map((q) => q.x);
-    draw(true, false); expect(gripped()).toEqual([150]); expect(word(seen)).toBe('AIM');
+    draw(true, false); expect(gripped()).toEqual([150]); expect(word(seen)).toBe('');
     draw(false, true); expect(gripped()).toEqual([390]);
     const next = setup();
     next.warnings.draw(warned([spot(150, { open: false })]), ahead, 270, 210, 92, 270, 0, 0, 1, 0.1);
-    expect(word(next.seen)).toBe('WAIT');
+    expect(word(next.seen)).toBe('');
   });
 
   it('draw the mirrored line through the mark when the gun points at its reflection', () => {
@@ -84,7 +84,7 @@ describe('boss warnings', () => {
   it('show the real one only at the start, and give nothing away after that', () => {
     const { seen, wipe, warnings } = setup(), draw = (tick: number) => { wipe(); warnings.draw(warned([spot(120), spot(270), spot(420)], { rule: 'true-one', real: 2, tick }), ahead, 270, 210, 40, 270, 0, 0, 1, 0.3); };
     const round = (x: number) => seen['warn']!.filter((q) => Math.abs(q.x - x) < 60 && Math.abs(q.y - 260) < 50).map((q) => `${q.pic} ${Math.round(q.x - x)} ${Math.round(q.y)}`);
-    draw(12); expect(round(420)).not.toEqual(round(120)); expect(word(seen)).toBe('THISONE');
+    draw(12); expect(round(420)).not.toEqual(round(120));
     draw(60); draw(61);
     expect(round(420)).toEqual(round(120)); expect(word(seen)).toBe('');
   });
