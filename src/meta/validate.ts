@@ -1,15 +1,15 @@
-import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SPEEDS, TRACKS, type Save, type Settings } from '../contracts';
-import { ACHIEVEMENTS, ASCENSION, CRATES, MILESTONES, PART_MAX, PATH_AT, PATH_MAX, PATHS, RUSTY_MAX, STAGES, STAR_GOALS, WEAPON_MAX } from '../data';
+import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SETS, SLOTS, SPEEDS, TRACKS, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId, type Settings } from '../contracts';
+import { ACHIEVEMENTS, ASCENSION, CRATES, HERO, itemKey, MILESTONES, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
 import { fillOrders, orderById } from './counts';
-import { pieces } from './gear';
-import { byPart, hasFeature, rebuild, weaponState, weaponsOf, type Draft } from './progression';
+import { pieces } from './items';
+import { bySlot, hasFeature, type Draft } from './progression';
 import { cleanTurrets } from './turrets';
 
 export function newSave(): Save {
   return {
     version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], stars: {}, bestWave: {}, losses: {}, bestEndless: 0,
-    path: null, rusty: 1, paths: {}, weapons: {}, sides: {}, forks: {}, turrets: {}, pads: [null, null, null, null],
-    parts: byPart(() => ({ level: 1, gear: null })), gear: {}, crates: { salvage: 0, prime: 0 },
+    turrets: {}, pads: [null, null, null, null], levels: bySlot(() => 1), worn: bySlot(() => null),
+    bag: {}, armed: false, heroes: {}, partner: null, goal: 'rook', crates: { salvage: 0, prime: 0 },
     opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
     counts: {}, colour: null, ascension: 0, ascensionBest: 0, seen: [], settings: { ...DEFAULT_SETTINGS },
   };
@@ -36,70 +36,95 @@ export function cleanSettings(v: unknown): Settings {
 }
 
 function inventory(v: Fields, s: Draft) {
-  const gear: Partial<Record<keyof Save['gear'], number>> = {};
+  const bag: Partial<Record<ItemKey, number>> = {};
   for (const key of pieces.keys()) {
-    const count = whole(fields(v.gear)[key], 100_000);
-    if (count) gear[key] = count;
+    const count = whole(fields(v.bag)[key], 1_000_000);
+    if (count) bag[key] = count;
   }
-  s.gear = gear;
-  s.parts = byPart(slot => {
-    const part = fields(fields(v.parts)[slot]), key = part.gear as keyof Save['gear'];
-    return { level: whole(part.level, PART_MAX, 1), gear: pieces.get(key)?.family.slot === slot && gear[key] ? key : null };
+  s.bag = bag;
+  s.armed = v.armed === true;
+  s.levels = bySlot(slot => whole(fields(v.levels)[slot], SLOT_MAX, 1));
+  s.worn = bySlot(slot => {
+    const key = fields(v.worn)[slot] as ItemKey;
+    if (slot === 'gun' && !s.armed) return null;
+    return pieces.get(key)?.slot === slot && bag[key] ? key : null;
   });
+  // A robot stays built even if its pieces have since been merged.
+  for (const set of SETS) {
+    const rank = whole(fields(v.heroes)[set], HERO.tiers.length);
+    if (rank) s.heroes = { ...s.heroes, [set]: rank as HeroRank };
+  }
+  s.partner = SETS.find(set => set === v.partner && s.heroes[set]) ?? null;
+  s.goal = SETS.find(set => set === v.goal) ?? 'rook';
 }
 
-function garage(v: Fields, s: Draft) {
-  s.path = PATHS.find(p => p.id === v.path)?.id ?? null;
-  s.rusty = whole(v.rusty, RUSTY_MAX, 1);
-  if (hasFeature(s, 'path')) {
-    for (const path of PATHS) {
-      const saved = fields(v.paths)[path.id];
-      if (!finite(saved) || saved < 1) continue;
-      const level = whole(saved, PATH_MAX, PATH_AT.evolve);
-      const forks = array(fields(v.forks)[path.id]);
-      if (forks.length && level >= PATH_AT.forks[0]) s.forks = { ...s.forks, [path.id]: PATH_AT.forks.map((at, i): 0 | 1 => level >= at && forks[i] === 1 ? 1 : 0) };
-      s.paths = { ...s.paths, [path.id]: level };
-      const sides = fields(v.sides)[path.id];
-      if (Array.isArray(sides)) s.sides = { ...s.sides, [path.id]: sides };
-      for (const id of weaponsOf(path)) {
-        const w = fields(fields(v.weapons)[id]);
-        if (finite(w.level)) s.weapons = { ...s.weapons, [id]: weaponState(id, whole(w.level, WEAPON_MAX, 1), array(w.traits)) };
+// Historical unlocks and prices are fixed to the old save formats.
+const paths = [
+  ['missile', 'rook', 'hive'], ['laser', 'juno', 'isla'], ['blade', 'nix', 'bram'],
+] as const;
+
+function fromV2(v: Fields): Fields {
+  const levels: Fields = {}, forks: Fields = {};
+  let path: string | null = null;
+  for (const [id, first, second] of paths) {
+    const level = whole(fields(v.paths)[id === 'blade' ? 'storm' : id], 10);
+    if (!level) continue;
+    // Storm always carried the Rail Driver, the other paths got a third weapon at 6.
+    levels[id] = Math.max(level + 5, id === 'blade' || level >= 6 ? 12 : 0);
+    if (v.robot === first || v.robot === second) path = id;
+    if (v.robot === second || (id === 'blade' && v.robot !== first)) forks[id] = [1];
+  }
+  return { ...v, version: 3, paths: levels, forks, path };
+}
+
+function fromV3(v: Fields): Fields {
+  const bag: Partial<Record<ItemKey, number>> = {}, worn = bySlot<ItemKey | null>(() => null);
+  const levels = bySlot(() => 1);
+  function give(key: ItemKey, count = 1) { bag[key] = (bag[key] ?? 0) + count; }
+  const owned = paths.flatMap(([id, first, second]) => {
+    const level = whole(fields(v.paths)[id], 20);
+    if (!level) return [];
+    const set = level >= 11 && array(fields(v.forks)[id])[0] === 1 ? second : first;
+    const tier = level >= 20 ? 6 : level >= 16 ? 5 : level >= 12 ? 4 : level >= 9 ? 3 : 2;
+    return [{ id, set, gun: itemKey(set, 'gun', tier), pack: level >= 8 ? itemKey(set, 'pack', (tier - 1) as ItemTier) : null }];
+  });
+  const active = owned.find(p => p.id === v.path) ?? owned[0], goal = active?.set ?? 'rook';
+  const parts: [string, ItemSlot, Record<string, SetId>][] = [
+    ['barrel', 'gun', { 'long-barrel': goal, thumper: goal, 'boss-cracker': goal }],
+    ['loader', 'pack', { 'belt-feed': 'juno', 'spring-loader': 'bram', 'pet-drone': 'hive' }],
+    ['plating', 'armour', { 'bank-door': 'rook', 'spiked-plate': 'hive', bumper: 'juno' }],
+    ['generator', 'core', { boiler: 'rook', recycler: 'nix', 'kill-switch': 'isla' }],
+    ['optics', 'helmet', { 'opera-glasses': 'rook', 'welding-mask': 'bram', 'sticky-lens': 'juno' }],
+    ['toolkit', 'glove', { 'weld-kit': 'hive', 'lucky-wrench': 'juno', 'last-bolt': 'nix' }],
+  ];
+  for (const [id, slot, families] of parts) {
+    const part = fields(fields(v.parts)[id]);
+    levels[slot] = whole(part.level, SLOT_MAX, 1);
+    for (const [family, set] of Object.entries(families)) {
+      for (const tier of [1, 2, 3, 4, 5] as const) {
+        const old = `${family}:${tier}`, count = whole(fields(v.gear)[old], 100_000);
+        if (!count) continue;
+        const key = itemKey(set, slot, tier);
+        give(key, count);
+        if (part.gear === old) worn[slot] = key;
       }
     }
   }
-  rebuild(s);
-}
-
-const PAID_V2 = new Map<unknown, string>([['pathMax-4', 'pathMax-9'], ['pathMax-7', 'pathMax-12'], ['pathMax-10', 'pathMax-20']]);
-
-/** Old path levels started at 1. Preserve access to weapons whose unlock moved later. */
-function fromV2(v: Fields): Fields {
-  const old = fields(v.paths), sides = fields(v.sides), paths: Fields = {}, moved: Fields = {}, forks: Fields = {};
-  let path: Save['path'] = null;
-  for (const { id, robots } of PATHS) {
-    const from = id === 'blade' ? 'storm' : id;
-    const level = whole(old[from], 10);
-    if (!level) continue;
-    // Rail Driver was Storm's starter. The other two paths already had a third gun at 6.
-    const third = from === 'storm' || level >= 6;
-    paths[id] = Math.max(level + PATH_AT.evolve - 1, third ? PATH_AT.weapons[2] : 0);
-    moved[id] = sides[from];
-    const selected = robots.find(robot => robot === v.robot);
-    if (selected) path = id;
-    // Bram was the original Storm pilot, even before Nix was available.
-    if (selected === robots[1] || (!selected && from === 'storm')) forks[id] = [1, 0, 0];
+  for (const { gun, pack } of owned) {
+    give(gun);
+    if (pack) give(pack);
   }
-  // The three rewards for raising a path moved with the levels. A paid one stays paid.
-  const achievements = array(v.achievements).map(id => PAID_V2.get(id) ?? id);
-  return { ...v, version: SAVE_VERSION, paths, sides: moved, forks, path, achievements };
-}
-
-function sameShape(input: unknown, sample: unknown): boolean {
-  if (Array.isArray(sample)) return Array.isArray(input);
-  if (record(sample)) return record(input);
-  if (sample === null) return input === null || typeof input === 'string';
-  if (typeof sample === 'number') return finite(input);
-  return typeof input === typeof sample;
+  if (active) {
+    worn.gun = active.gun;
+    if (active.pack) worn.pack = active.pack;
+  }
+  let coins = whole(v.coins);
+  for (const { id } of WEAPONS) {
+    const level = whole(fields(fields(v.weapons)[id]).level, 40);
+    for (let n = 2; n <= level; n++) coins += 20 + 10 * (n - 2);
+  }
+  const achievements = array(v.achievements).map(id => typeof id === 'string' ? id.replace(/^partMax-/, 'slotMax-') : id);
+  return { ...v, version: SAVE_VERSION, achievements, bag, worn, levels, coins, goal, armed: !!active, heroes: {}, partner: null };
 }
 
 /**
@@ -107,11 +132,14 @@ function sameShape(input: unknown, sample: unknown): boolean {
  * A missing field starts at its default, so a later version can add one without losing anybody's progress.
  */
 export function clean(v: unknown): Save | null {
-  if (record(v) && v.version === 2) v = fromV2(v);
+  if (record(v) && v.version === 2 && (record(v.parts) || record(v.paths) || record(v.gear))) v = fromV2(v);
+  if (record(v) && v.version === 3) {
+    if (!record(v.parts) && !record(v.paths) && !record(v.gear)) return null;
+    v = fromV3(v);
+  }
   if (!record(v) || v.version !== SAVE_VERSION) return null;
   const s: Draft = newSave();
-  if (!Object.entries(s).every(([key, value]) => key === 'stars' || key === 'losses' || key === 'colour' || v[key] === undefined || sameShape(v[key], value))) return null;
-  if (!Object.keys(s.parts).some(slot => record(fields(v.parts)[slot]))) return null;
+  if (!SLOTS.some(slot => fields(v.levels)[slot] !== undefined) && !Object.keys(fields(v.bag)).some(key => pieces.has(key as ItemKey))) return null;
   s.revision = whole(v.revision, 1e12);
   s.coins = whole(v.coins);
   s.runs = whole(v.runs);
@@ -125,14 +153,13 @@ export function clean(v: unknown): Save | null {
     .map(d => [d.id, whole(fields(v.bestWave)[d.id], d.waves.length)]));
   s.losses = Object.fromEntries(STAGES.filter(d => !s.stagesWon.includes(d.id) && whole(fields(v.losses)[d.id])).map(d => [d.id, whole(fields(v.losses)[d.id])]));
   s.bestEndless = whole(v.bestEndless);
-  garage(v, s);
   cleanTurrets(s, fields(v.turrets), array(v.pads));
   inventory(v, s);
   s.crates = { salvage: whole(fields(v.crates).salvage), prime: whole(fields(v.crates).prime) };
   s.opened = whole(v.opened);
   s.sinceEpic = whole(v.sinceEpic, CRATES.prime.pity! - 1);
-  const paid = new Set(array(v.milestones));
-  s.milestones = STAGES.flatMap(d => MILESTONES.map(m => `${d.id}:${m.wave}`)).filter(id => paid.has(id));
+  const valid = new Set(STAGES.flatMap(d => MILESTONES.map(m => `${d.id}:${m.wave}`)));
+  s.milestones = [...new Set(array(v.milestones))].filter((id): id is string => typeof id === 'string' && valid.has(id));
   s.patrolSince = hasFeature(s, 'patrol') ? whole(v.patrolSince, Number.MAX_SAFE_INTEGER) : 0;
   s.ordersDone = whole(v.ordersDone);
   s.orders = array(v.orders).flatMap(o => {

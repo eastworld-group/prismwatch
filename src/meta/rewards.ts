@@ -1,14 +1,60 @@
-import { FEATURES, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CHAPTERS, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
+import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemTier, type SetId, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
+import { CHAPTERS, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
 import { countRun, fillOrders, orderById, payAchievements, waveReached } from './counts';
-import { looseGear, receive } from './gear';
+import { Rng } from '../sim/rng';
+import { receive } from './items';
 import { nextGoal } from './info';
 import { hasFeature, type Draft } from './progression';
+
+function rollTier(rng: Rng, odds: readonly number[]): ItemTier {
+  let roll = rng.float() * 100;
+  for (const tier of ITEM_TIERS) {
+    roll -= odds[tier - 1]!;
+    if (roll < 0) return tier;
+  }
+  return ITEM_TIERS.at(-1)!;
+}
+
+function drop(rng: Rng, armed: boolean, set: SetId, tier: ItemTier) {
+  let slot = SLOTS[rng.int(SLOTS.length)]!;
+  while (!armed && slot === 'gun') slot = SLOTS[rng.int(SLOTS.length)]!;
+  return itemKey(set, slot, tier);
+}
+
+export function openCrate(save: Save, crate: CrateId) {
+  if (!Object.hasOwn(CRATES, crate) || !save.crates[crate]) return null;
+  const def = CRATES[crate], rng = new Rng(save.opened), drops: ItemKey[] = [];
+  let sure = false;
+  for (let i = 0; i < def.pieces; i++) {
+    let tier = rollTier(rng, def.odds);
+    if (def.pity && save.sinceEpic + 1 >= def.pity && !sure && i === def.pieces - 1) tier = Math.max(tier, SURE) as ItemTier;
+    sure ||= tier >= SURE;
+    drops.push(drop(rng, save.armed, SETS[rng.int(SETS.length)]!, tier));
+  }
+  const s: Draft = {
+    ...save, crates: { ...save.crates, [crate]: save.crates[crate] - 1 }, opened: save.opened + 1,
+    sinceEpic: crate === 'salvage' ? save.sinceEpic : sure ? 0 : save.sinceEpic + 1,
+  };
+  receive(s, drops);
+  return { save: s, drops };
+}
+
+function looseItems(s: Save, r: RunResult, stage: number) {
+  const rng = new Rng(r.config.seed), odds = dropOdds(stage), hunt = huntOf(stage);
+  const others = SETS.filter(set => set !== hunt);
+  const amount = Math.floor(r.wavesCleared / LOOT.wavesPerPiece) + Math.min(r.elites, LOOT.fromElites);
+  const items = Array.from({ length: amount }, () => {
+    const set = r.config.endless ? SETS[rng.int(SETS.length)]! : rng.int(100) < LOOT.hunt ? hunt : others[rng.int(others.length)]!;
+    return drop(rng, s.armed, set, rollTier(rng, odds));
+  });
+  if (r.won && !r.config.endless) items.push(drop(rng, s.armed, hunt, Math.min(LOOT.bossBest, rollTier(rng, odds) + LOOT.bossBetter) as ItemTier));
+  return items;
+}
 
 export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewards } {
   const s: Draft = { ...save, runs: save.runs + 1 };
   const unlocks: Unlock[] = [], parts: { label: string; amount: number }[] = [], crates: { crate: CrateId; why: string }[] = [];
-  const { stage, endless, ascension, seed } = r.config;
+  const { stage, endless, ascension } = r.config;
   const firstWin = r.won && !endless && !save.stagesWon.includes(stage);
   const waves = Math.min(r.wavesCleared, endless ? ECONOMY.endlessWaves : TUNING.waves);
   const payingStage = endless ? Math.max(1, ...save.stagesWon) : stage;
@@ -41,8 +87,8 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
     if (owned.length === STAR_GOALS.length) award('prime', `All stars on stage ${stage}`);
   }
 
-  const gear = looseGear(seed, Math.floor(r.wavesCleared / ECONOMY.wavesPerPiece) + Math.min(r.elites, ECONOMY.piecesFromElites));
-  receive(s, gear);
+  const items = looseItems(s, r, payingStage);
+  receive(s, items);
   let newBest: boolean;
   if (endless) {
     newBest = waveReached(r) > s.bestEndless;
@@ -59,6 +105,7 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
       s.milestones = [...s.milestones, id];
       award(crate, `Wave ${wave}`);
     }
+    if (!save.runs && !crates.length) award('salvage', 'First run');
     if (firstWin) {
       s.stagesWon = [...s.stagesWon, stage].sort((a, b) => a - b);
       const { trophy } = STAGES.find(d => d.id === stage)!;
@@ -96,5 +143,5 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
   const done = payAchievements(s);
   add('Achievements', done.reduce((sum, a) => sum + a.coins, 0));
   for (const a of done) unlocks.push({ kind: 'achievement', id: a.id, title: a.name, text: a.text });
-  return { save: s, rewards: { coins: s.coins - save.coins, parts, gear, crates, unlocks, stars, newBest, next: nextGoal(s) } };
+  return { save: s, rewards: { coins: s.coins - save.coins, parts, items, crates, unlocks, stars, newBest, next: nextGoal(s) } };
 }
