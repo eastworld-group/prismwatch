@@ -305,7 +305,7 @@ describe('twelve weapons', () => {
     expect(again.crates).toContainEqual({ crate: 'prime', why: 'You have the boss’s weapon' });
   });
   it('gives older saves the weapon they hold and those of every boss they beat', () => {
-    const { guns: _, ...old } = { ...own, stagesWon: [1, 2, 3] };
+    const old = { ...own, stagesWon: [1, 2, 3], guns: undefined };
     expect(clean(old)!.guns).toEqual(['hive-0', 'nix-0', 'juno-1', 'rook-0']);
     expect(clean({ ...own, guns: ['ghost', 'isla-1', 'isla-1'] })!.guns).toEqual(['isla-1', 'rook-0']);
   });
