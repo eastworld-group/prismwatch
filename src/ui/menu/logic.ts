@@ -169,18 +169,8 @@ export function stageBoss(id: StageId): string | null {
   return finalBoss(id)?.name ?? null;
 }
 
-// Describe what the robot does without asking the player to time an attack.
-const traitText: Partial<Record<keyof typeof data.BOSS_TRAITS, string>> = {
-  plates: 'Grows new armour',
-  shell: 'Takes less damage while closed',
-  countdown: 'Enough damage stops the countdown',
-};
-
 export function stageBossTraits(id: StageId) {
-  return (finalBoss(id)?.traits ?? []).map(({ kind }) => {
-    const { name, text } = data.BOSS_TRAITS[kind];
-    return { name, text: traitText[kind] ?? text };
-  });
+  return (finalBoss(id)?.traits ?? []).map(({ kind }) => data.BOSS_TRAITS[kind]);
 }
 export const stageTwists = (id: StageId) => (stageDef(id)?.twists ?? []).map((t) => data.TWISTS.find((d) => d.id === t)!);
 export const stageTrophy = (id: StageId): string => stageDef(id)!.trophy.text;

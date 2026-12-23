@@ -11,16 +11,16 @@ const attack = (id: string, name: string, warnTicks: number, restTicks: number, 
 
 /** What a trait is called, and what it asks of a build. Shown on the map and when the boss arrives. */
 export const BOSS_TRAITS: Readonly<Record<BossTraitKind, { readonly name: string; readonly text: string }>> = {
-  plates: { name: 'Plates', text: 'Grows new armour. Break it fast' },
+  plates: { name: 'Plates', text: 'Grows new armour' },
   brood: { name: 'Brood', text: 'Drops machines as it breaks' },
   blink: { name: 'Blink', text: 'Vanishes and comes back elsewhere' },
-  descend: { name: 'Descent', text: 'Sinks onto the city. Hard hits stop it' },
-  shell: { name: 'Shell', text: 'Shuts itself in. Hit hard while it is open' },
+  descend: { name: 'Descent', text: 'Sinks towards the city' },
+  shell: { name: 'Shell', text: 'Takes less damage while shut' },
   engine: { name: 'Overdrive', text: 'Gets faster as it breaks' },
   helpers: { name: 'Repair crew', text: 'Mends while its machines live' },
   orbit: { name: 'Orbit', text: 'Never stands still' },
   adapt: { name: 'Learning', text: 'Gets used to your strongest weapon' },
-  countdown: { name: 'Countdown', text: 'Hurt it enough before the bell' },
+  countdown: { name: 'Countdown', text: 'Enough damage stops the bell' },
 };
 
 const plates = (share = 0.1, every = 720): BossTrait => ({ kind: 'plates', share, every });

@@ -6,8 +6,7 @@ import { targetOf } from './preview';
 
 describe('rendered cards', () => {
   it('has a picture for every card. If this fails, run tools/cards/render.mjs', () => {
-    const regular = CARDS.filter((c) => !c.spare && c.effect.kind !== 'road');
-    expect(regular.filter((c) => !renderOf(c)).map((c) => c.id)).toEqual([]);
+    expect(CARDS.filter((c) => !renderOf(c)).map((c) => c.id)).toEqual([]);
   });
   it('has distinct SVGs for each road and each spare, with stable road filenames', () => {
     const specials = CARDS.filter((c) => c.spare || c.effect.kind === 'road');
