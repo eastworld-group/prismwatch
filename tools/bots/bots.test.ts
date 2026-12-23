@@ -57,7 +57,7 @@ it('chooses the goal, builds immediately, moves on and spends on useful upgrades
   spend(meta, 'nix');
   expect(meta.save.goal).toBe('nix');
   expect(meta.save.worn.gun).toBe('nix-gun:1');
-  meta.importText(toText({ ...meta.save, runs: 8, stagesWon: [1, 2, 3, 4, 5], coins: 50000,
+  meta.importText(toText({ ...meta.save, runs: 15, stagesWon: [1, 2, 3, 4, 5], coins: 50000,
     crates: { prime: 2, salvage: 1 }, bag: { ...meta.save.bag, 'nix-gun:3': 1, 'nix-pack:3': 1, 'nix-core:3': 1,
       'nix-helmet:3': 1, 'nix-armour:3': 1, 'nix-glove:3': 1, 'isla-helmet:1': 5 } }));
   const before = meta.info.power;
