@@ -4,8 +4,8 @@ import type { Feature } from '../contracts/meta';
 
 /** Prices, pay and unlocks. Nothing costs money, nothing is lost by losing. */
 export const ECONOMY = {
-  /** Every finished run pays this, win or lose. */
-  base: 12,
+  /** Every finished run pays this, win or lose. Enough for one upgrade even after the worst run. */
+  base: 20,
   perWave: 10,
   win: 40,
   firstWin: 80,

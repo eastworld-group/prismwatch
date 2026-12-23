@@ -19,7 +19,7 @@ export const TUNING = {
   /** Enemies crossing this line hit the base. */
   baseLine: 850,
   energyPerPoint: 1,
-  energyFirstLevel: 5,
+  energyFirstLevel: 4,
   energyPerLevel: 3,
   rerolls: 1,
   bans: 1,
@@ -36,6 +36,8 @@ export const TUNING = {
     /** Auto-aim: how much of the way it turns each tick, its share of the bonus, and how long an aim by hand wins over it. */
     autoTurn: 0.15, autoShare: 0.8, handTicks: 150,
   },
+  /** How far behind the first enemy a slug can still hit another one. */
+  slugCarry: 160,
   /** Waves after which somebody comes by. */
   visitors: { 5: 'mechanic', 10: 'dealer' },
   maxEnemies: 512,

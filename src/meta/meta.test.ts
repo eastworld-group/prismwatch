@@ -249,3 +249,20 @@ describe('storage', () => {
     });
   });
 });
+
+describe('fair to the player', () => {
+  it('never gives a mission about fusions before a path can make one', () => {
+    for (let done = 0; done < 30; done++) {
+      const s = act({ ...newSave(), runs: 5, rusty: 5, ordersDone: done }, { kind: 'seen', id: 'x' });
+      expect(s.orders).toHaveLength(3);
+      expect(s.orders.some(o => o.id.startsWith('fusion'))).toBe(false);
+    }
+    const missile = rich({ paths: { missile: 3 }, robot: 'rook', ordersDone: 4 });
+    expect(act(missile, { kind: 'seen', id: 'x' }).orders.some(o => o.id.startsWith('fusion'))).toBe(true);
+  });
+  it('keeps a save from before a field existed', () => {
+    const { seen, ordersDone, ...older } = rich({ coins: 321 });
+    expect([seen, ordersDone]).toEqual([[], 0]);
+    expect(clean(older)).toMatchObject({ coins: 321, seen: [], ordersDone: 0 });
+  });
+});

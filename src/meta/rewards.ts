@@ -42,7 +42,7 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
       const id = `${stage}:${wave}`;
       if (wave > r.wavesCleared || s.milestones.includes(id)) continue;
       s.milestones = [...s.milestones, id];
-      award(crate, `Stage ${stage} wave ${wave}`);
+      award(crate, `Wave ${wave}`);
     }
     if (firstWin) {
       s.stagesWon = [...s.stagesWon, stage].sort((a, b) => a - b);

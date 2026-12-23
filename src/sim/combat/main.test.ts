@@ -32,15 +32,17 @@ it('hits the first body by contact time and applies slug upgrades down the origi
   const run = arena('popgun');
   applyEffect(run.build, { kind: 'weapon', weapon: 'popgun', add: { speed: 500, pierce: 1, splash: 34, jumps: 1 } });
   const e = run.state.enemies;
-  addEnemy(run, gun.x, 450);
+  addEnemy(run, gun.x, 650 - TUNING.slugCarry + 20);
   addEnemy(run, gun.x, 650);
   addEnemy(run, gun.x + 25, 650);
+  const far = addEnemy(run, gun.x, 300);
   run.grid.rebuild();
   fireWeapons(run);
   flyProjectiles(run);
   expect(run.events.find(event => event.kind === 'hit')).toMatchObject({ target: e.id[1] });
   expect(e.hp[0]).toBe(e.hp[1]);
   expect(e.hp[2]).toBeLessThan(e.hp[1]!);
+  expect(e.hp[far]).toBe(100);
   expect(run.state.projectiles.count).toBe(0);
 });
 

@@ -21,7 +21,7 @@ const state = (page: Page) => page.evaluate(() => {
   return { phase: s.phase, tick: s.tick, wave: s.wave, hp: s.hp, kills: s.kills, x: s.aim.x, cards: s.cards.length, weapons: s.weapons.length, enemies: s.enemies.count };
 });
 const toDraft = async (page: Page) => {
-  await page.evaluate(() => window.session.actions.setSpeed(4));
+  await page.evaluate(() => { window.session.actions.send({ kind: 'auto-aim', enabled: true }); window.session.actions.setSpeed(4); });
   await expect.poll(async () => (await state(page)).phase, { timeout: 25_000 }).toBe('draft');
 };
 
@@ -77,7 +77,7 @@ test('a finger held through the end of a wave cannot pick a card', async ({ page
   await open(page);
   const box = (await page.locator('#stage').boundingBox())!;
   const cdp = await page.context().newCDPSession(page);
-  await page.evaluate(() => window.session.actions.setSpeed(4));
+  await page.evaluate(() => { window.session.actions.send({ kind: 'auto-aim', enabled: true }); window.session.actions.setSpeed(4); });
   await expect.poll(async () => (await state(page)).tick, { timeout: 25_000 }).toBeGreaterThan(1000);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height * 0.45 }] });
   await expect.poll(async () => (await state(page)).phase, { timeout: 25_000 }).toBe('draft');

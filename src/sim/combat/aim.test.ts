@@ -57,3 +57,17 @@ it('ignores skill commands for Rusty and for a path below its skill level', () =
   }
   expect(createBattle({ ...config, robotLevel: PATH_AT.skill }, stub).skill?.id).toBe('barrage');
 });
+
+it('Auto-aim turns to a low enemy it can reach and leaves one it cannot', () => {
+  const run = arena('popgun');
+  const { aim, enemies: e } = run.state;
+  addEnemy(run, 120, 790, 1000);
+  const low = addEnemy(run, 420, 780, 1000);
+  aim.auto = true;
+  for (let n = 0; n < 60; n++) updateAim(run);
+  expect([...e.lit.slice(0, 2)]).toEqual([0, 1]);
+  run.removeEnemy(low);
+  const high = addEnemy(run, 300, 200);
+  for (let n = 0; n < 60; n++) updateAim(run);
+  expect(e.lit[high]).toBe(1);
+});

@@ -41,7 +41,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       advice.replaceChildren(h('h2', 'pm-group-title', `${robotDef('rusty').name} is ready`), keyed(button('pw-plate pw-main pm-choose', leave(() => { onHome(); ctx.choosePath(); }), h('strong', '', 'Choose a path'), h('span', '', 'Missile, laser or storm')), 'best'));
       return;
     }
-    if (!buy) { advice.replaceChildren(h('p', 'pm-dim', 'Every coin is spent. Your next run is stronger for it.')); return; }
+    if (!buy) { advice.replaceChildren(h('p', 'pm-dim', save.coins < 10 ? 'All spent. Your next run is stronger for it.' : 'Saving up for the next upgrade')); return; }
     const { action } = buy;
     const icon = action.kind === 'level-part' ? pic(PART_ICONS[action.slot]) : action.kind === 'level-weapon' ? weaponPic(action.weapon) : pic(ICONS.robots);
     const press = () => {

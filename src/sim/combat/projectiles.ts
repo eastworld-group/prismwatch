@@ -1,5 +1,5 @@
 import { FIELD_H, FIELD_W, PROJECTILE_KINDS, type ProjectileKind } from '../../contracts';
-import { COMBAT } from '../../data';
+import { COMBAT, TUNING } from '../../data';
 import { weaponStats } from '../build';
 import type { Battle } from '../core/battle';
 import { damage } from './damage';
@@ -68,8 +68,12 @@ function coast(run: Battle, i: number) {
 function slug(run: Battle, i: number, stats: Stats) {
   const { projectiles: p, enemies: e } = run.state;
   const limit = 1 + Math.max(stats.pierce ?? 0, Number(fused(run, 'cyan')));
-  const hits = trace(run, p.x[i]!, p.y[i]!, p.vx[i]!, p.vy[i]!, limit, true);
-  if (!hits || run.combat.entry[0]! > 1) return coast(run, i);
+  const vx = p.vx[i]!, vy = p.vy[i]!, { entry } = run.combat;
+  let hits = trace(run, p.x[i]!, p.y[i]!, vx, vy, limit, true);
+  if (!hits || entry[0]! > 1) return coast(run, i);
+  // It is spent on the first enemy and carries on only a little way behind it.
+  const furthest = entry[0]! + TUNING.slugCarry / Math.sqrt(vx * vx + vy * vy);
+  while (entry[hits - 1]! > furthest) hits--;
   const first = run.combat.line[0]!;
   p.aimX[i] = e.x[first]!;
   p.aimY[i] = e.y[first]!;

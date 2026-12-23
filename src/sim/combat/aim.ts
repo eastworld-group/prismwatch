@@ -7,6 +7,8 @@ import { radiusOf } from './targeting';
 
 const { gun, lock } = TUNING;
 const lowestAim = gun.y - 60;
+/** The gun turns 80 degrees to each side. This is the tangent. */
+const widest = 5.6;
 
 export function aimCommand(run: Battle, c: Command) {
   const { aim, tick } = run.state;
@@ -34,11 +36,15 @@ function steer(run: Battle) {
     let best = -1;
     for (let i = 0; i < e.count; i++) {
       if (e.hp[i]! <= 0 || e.y[i]! < 0) continue;
-      if (best < 0 || e.y[i]! > y || (e.y[i] === y && e.id[i]! < e.id[best]!)) {
-        best = i;
-        x = e.x[i]!;
-        y = e.y[i]!;
-      }
+      // Too low at the side for the gun to reach. Something else can still be saved.
+      if (Math.abs(e.x[i]! - gun.x) > widest * (gun.y - e.y[i]!)) continue;
+      if (best < 0 || e.y[i]! > e.y[best]! || (e.y[i] === e.y[best] && e.id[i]! < e.id[best]!)) best = i;
+    }
+    if (best >= 0) {
+      // The aim point may not lie lower than this, so a low enemy is aimed at through a point further out in its direction.
+      const reach = Math.max(1, (gun.y - lowestAim) / (gun.y - e.y[best]!));
+      x = gun.x + (e.x[best]! - gun.x) * reach;
+      y = gun.y + (e.y[best]! - gun.y) * reach;
     }
   }
   aim.x += (x - aim.x) * lock.autoTurn;

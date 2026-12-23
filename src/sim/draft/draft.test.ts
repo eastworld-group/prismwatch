@@ -53,7 +53,7 @@ it('applies passive and permanent stats additively and pays several levels witho
   expect(build.stats['splash-radius']).toBeCloseTo(1.25);
   expect(build.stats.damage).toBe(1);
   draft.gainEnergy({ ...run, build }, 23);
-  expect(run.state).toMatchObject({ light: 1.5, lightNeeded: 17, level: 4, picksOwed: 3, phase: 'combat', draft: null });
+  expect(run.state).toMatchObject({ light: 34.5 - 3 * TUNING.energyFirstLevel - 6 * TUNING.energyPerLevel, lightNeeded: TUNING.energyFirstLevel + 4 * TUNING.energyPerLevel, level: 4, picksOwed: 3, phase: 'combat', draft: null });
   draft.open(run);
   draft.command(run, { kind: 'pick', card: builds(run)[0]! });
   expect(run.state.draft?.level).toBe(3);

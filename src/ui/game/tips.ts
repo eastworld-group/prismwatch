@@ -38,7 +38,7 @@ export function createTips(memory?: TipMemory) {
         }
         return marks?.length ? 'Point at the marks' : '';
       }
-      if (!known('tip-aim')) return 'Slide to turn the gun';
+      if (!known('tip-aim')) return state.aim.auto ? '' : 'Slide to turn the gun';
       return now < firingUntil ? 'It fires by itself' : '';
     },
   };

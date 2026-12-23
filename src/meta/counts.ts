@@ -1,5 +1,5 @@
 import type { OrderState, RunResult, Save } from '../contracts';
-import { ACHIEVEMENTS, ORDERS, WEAPONS, PROGRESSION } from '../data';
+import { ACHIEVEMENTS, ORDERS, PATHS, PROGRESSION, WEAPONS } from '../data';
 import { tierOf } from './gear';
 import { hasFeature, robots, unlocked, type Draft } from './progression';
 
@@ -44,11 +44,16 @@ export function payAchievements(s: Draft) {
   return done;
 }
 
-export const orderById = new Map(ORDERS.map(o => [o.id, { ...o, text: o.text.replace('the base', 'the city') }]));
+export const orderById = new Map(ORDERS.map(o => [o.id, o]));
+
+const colourOf = new Map(WEAPONS.map(w => [w.id, w.colour]));
+/** A fusion needs two colours, so some path must have them. Not tied to the robot in use: a mission must not vanish when it changes. */
+const canFuse = (s: Save) => PATHS.some(p => new Set(p.weapons.filter(id => unlocked(s, id)).map(id => colourOf.get(id))).size > 1);
 
 export function fillOrders(s: Draft, previous: readonly OrderState[] = []) {
   if (!hasFeature(s, 'orders')) { s.orders = []; return; }
-  const available = new Set(ORDERS.filter(d => (!d.weapon || unlocked(s, d.weapon)) && (!d.stage || s.stagesWon.includes(d.stage))).map(d => d.id));
+  const fuses = canFuse(s);
+  const available = new Set(ORDERS.filter(d => (d.count !== 'fusions' || fuses) && (!d.weapon || unlocked(s, d.weapon)) && (!d.stage || s.stagesWon.includes(d.stage))).map(d => d.id));
   const orders: OrderState[] = [];
   const add = (o: OrderState) => {
     if (orders.length < PROGRESSION.activeMissions && available.delete(o.id)) orders.push(o);

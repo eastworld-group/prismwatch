@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOOKS, STATS } from '../contracts/content';
 import { FIELD_W, TICKS_PER_SECOND } from '../contracts';
-import { ASCENSION, ascensionRules, BOSSES, CARDS, CRATES, ENEMIES, GEAR, PARTS, PATHS, ROBOTS, STAGES, TUNING, WEAPONS } from './index';
+import { ASCENSION, ascensionRules, BOSSES, CARDS, CRATES, ECONOMY, ENEMIES, GEAR, partCost, PARTS, PATHS, ROBOTS, STAGES, rustyCost, TUNING, WEAPONS } from './index';
 
 const points = Object.fromEntries(ENEMIES.map((e) => [e.id, e.points]));
 
@@ -69,5 +69,8 @@ describe('content', () => {
     for (const p of PATHS) for (const id of p.robots) expect(ROBOTS.find((r) => r.id === id)?.path).toBe(p.id);
     for (const part of PARTS) expect(GEAR.filter((g) => g.slot === part.slot)).toHaveLength(3);
     for (const c of Object.values(CRATES)) expect(c.odds.reduce((a, b) => a + b)).toBe(100);
+  });
+  it('pays enough for a first upgrade even when the very first run ends in wave 1', () => {
+    expect(ECONOMY.base).toBeGreaterThanOrEqual(Math.max(partCost(2), rustyCost(2)));
   });
 });

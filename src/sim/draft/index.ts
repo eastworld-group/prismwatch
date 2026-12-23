@@ -78,7 +78,7 @@ function eligible({ state: s, build }: Run) {
         if (!direct && (h === 'lock-blast' || h === 'hunter')) return false;
         // Permanent copies can make one-shot rules redundant or average away a threshold.
         if (build.hooks.has(h) && ['armour-break', 'spare-heart', 'repulse', 'last-stand', 'execute',
-          'blackout', 'hunter', 'salvage', 'reserve-rack'].includes(h)) return false;
+          'blackout', 'hunter', 'salvage', 'reserve-rack', 'tenth-shot'].includes(h)) return false;
         return true;
       }
       default: return true;

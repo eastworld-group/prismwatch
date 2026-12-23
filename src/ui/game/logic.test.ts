@@ -162,9 +162,11 @@ describe('tips', () => {
     aim: { x: 0, y: 0, auto: true, handUntil: 0 },
   });
 
-  it('waits for a hand turn even on Auto-aim and explains firing once', () => {
-    const tips = createTips();
-    expect(tips.update(state(), 0)).toBe('Slide to turn the gun');
+  it('waits for a hand turn, stays quiet on Auto-aim and explains firing once', () => {
+    const tips = createTips(), byHand = state();
+    byHand.aim.auto = false;
+    expect(tips.update(state(), 0)).toBe('');
+    expect(tips.update(byHand, 0)).toBe('Slide to turn the gun');
     const turned = state();
     turned.aim.handUntil = 123;
     expect(tips.update(turned, 100)).toBe('It fires by itself');

@@ -101,7 +101,8 @@ it('salvage, blackout and hunter pay on the kill threshold', () => {
   expect(run.state.projectiles.count).toBe(0);
   damage(run, 0, 0, 100, false);
   resolveDeaths(run);
-  expect(run.state.light).toBe(7);
+  // 7 Energy in all, and the next level took its share.
+  expect(run.state).toMatchObject({ light: 7 - TUNING.energyFirstLevel - TUNING.energyPerLevel, level: 2 });
   expect(run.state.enemies.frozenUntil[0]).toBe(20);
   expect(PROJECTILE_KINDS[run.state.projectiles.kind[0]!]).toBe('drone');
 });
