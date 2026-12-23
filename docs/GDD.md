@@ -2,7 +2,7 @@
 
 *Version 6 rebuilds how the robot grows. Before, he levelled up and then turned into another robot out of nowhere. Now he wears six items, merges them, and evolves along a road the player chooses: 1, 3, 6, 12, 24 forms. The full rules are in `docs/ITEMS.md`. In battle the robot still fights by himself, and choosing upgrades is the game.*
 
-**The promise.** You are Rusty, a mechanic with a dented rocket bottle on a rope, in a city of the 1930s that never was. Every run makes his gear visibly better, until he is a rocket ace with golden wings of the kind *you* chose. He never turns into somebody else.
+**The promise.** You are Rusty, a mechanic with a dented rocket bottle on a rope, in a city of the 1930s that never was. Every run makes his gear visibly better, until he is a rocket ace with a flying machine of the kind *you* chose. He never turns into somebody else.
 
 ## The loop
 1. **Home.** Three things: Rusty, the one thing to do next, and a big Play button. Three buttons below: Rusty (items, crew, wall), Home, Rewards (chests, goals). A dot means something new or a reward to take, never just that something can be bought.
