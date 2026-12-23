@@ -1,10 +1,10 @@
-import { SLOTS, type ItemTier, type SetId, type WeaponId } from '../../contracts/ids';
+import { SLOTS, WAYS, type ItemTier, type SetId, type WeaponId } from '../../contracts/ids';
 import type { Form, HeroRank, Outfit } from '../../contracts/view';
-import { GUN_AT, SET_DEFS } from '../../data/items';
+import { GUN_AT, SET_DEFS, WAY_DEFS } from '../../data/items';
 
 const arsenal = (id: SetId) => SET_DEFS.find(s => s.id === id)!.weapons;
 
-/** The same six slots and full-set shorthand as tools/outfits.mjs. */
+/** The same six slots and full-set shorthand as tools/outfits.mjs. `road=rook.laser.0`: his robot, side path and build. */
 export function previewOutfit(query: URLSearchParams): Outfit {
   const codes = query.get('items')?.match(/[rjnhib][1-7]|0/g) ?? [];
   const item = (i: number) => {
@@ -18,11 +18,14 @@ export function previewOutfit(query: URLSearchParams): Outfit {
     const choices = arsenal(items.gun.set);
     weapons.push(weapons[0] === choices[2] ? choices[3] : choices[2]);
   }
+  const [own, beside, end] = (query.get('road') ?? '').split('.');
+  const robot = SET_DEFS.find(s => s.id === own)?.id ?? items.gun?.set ?? null, side = WAYS.find(way => way === beside) ?? null;
+  if (side) weapons[2] = WAY_DEFS.find(d => d.id === side)!.side.weapon;
   const [name, level = '1'] = (query.get('partner') ?? '').split(':');
   const set = SET_DEFS.find(s => s.id === name)?.id;
   const partner = set && /^[1-5]$/.test(level) ? { set, rank: Number(level) as HeroRank } : null;
   const form = Math.min(7, Math.max(1, Number(query.get('form')) || 1)) as Form;
-  return { form, items, weapons, partner };
+  return { form, robot, side, build: end === '0' ? 0 : end === '1' ? 1 : null, items, weapons: Array.from(weapons, w => w ?? null), partner };
 }
 
 export function previewLoadout(outfit: Outfit, loadout: WeaponId[]) {

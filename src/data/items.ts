@@ -1,4 +1,4 @@
-import type { CardEffect, FormDef, ItemDef, ItemPerk, SetDef, SlotDef, StatId } from '../contracts/content';
+import type { CardEffect, FormDef, ItemDef, ItemPerk, SetDef, SlotDef, StatId, WayDef } from '../contracts/content';
 import { SETS, SLOTS, type CrateId, type ItemKey, type ItemSlot, type ItemTier, type SetId, type StageId, type WeaponId } from '../contracts/ids';
 import { ROBOTS } from './robots';
 import { TRAITS } from './traits';
@@ -76,56 +76,69 @@ export const SLOT_DEFS: readonly SlotDef[] = [
     ] },
 ];
 
-/** From these tiers of the weapon on: its skill, its new shape, a third weapon, two uses of the skill, and that third weapon at rank 2 from the first wave. */
-export const GUN_AT = { skill: 1, rebuilt: 4, third: 5, skillTwice: 6, headStart: 7 } as const;
+/** From these tiers of the weapon on: its skill, a third weapon, two uses of the skill, and that third weapon at rank 2 from the first wave. */
+export const GUN_AT = { skill: 1, third: 5, skillTwice: 6, headStart: 7 } as const;
 /** A share of all damage the player has, so it is what it says at any level. */
 const SHARE = 0.25;
 
-/** Six sets. A weapon of a set makes Rusty fight like it, and 3 or 6 pieces of a set pay a bonus. `weapons`: main gun, the one in the backpack, and the third, or the last one if that is already carried. */
+/** Six sets. A weapon of a set makes Rusty fight like it, and 2 or 4 pieces of gear of a set pay a bonus. `weapons`: main gun, the one in the backpack, and the third, or the last one if that is already carried. */
 export const SET_DEFS: readonly SetDef[] = [
   { id: 'rook', name: 'Rook', text: 'Castle walls and big blasts', shot: 'rocket', weapons: ['seeker-missiles', 'siege-rocket', 'gravity-charge', 'arc-coil'], bonuses: [
-    { pieces: 3, text: 'Every blast is 25% wider', effect: stat('splash-radius', 0.25) },
-    { pieces: 6, text: '+50% boss damage and +25% to all damage', effect: stat('boss-damage', 0.5), share: SHARE }] },
+    { pieces: 2, text: 'Every blast is 25% wider', effect: stat('splash-radius', 0.25) },
+    { pieces: 4, text: '+50% boss damage and +25% to all damage', effect: stat('boss-damage', 0.5), share: SHARE }], builds: [
+    { name: 'Siege', finals: ['Sunlance', 'Ironfang'], text: 'Missiles pierce one more enemy and hit 60% harder, but reload 25% slower', effect: gun('seeker-missiles', { damage: 1.6, cooldown: 1.25 }, { pierce: 1 }), shape: 2 },
+    { name: 'Bombard', finals: ['Volcano', 'Earthsplitter'], text: 'Every blast is 35% wider, and Siege Rockets are 50% stronger', effect: both(stat('splash-radius', 0.35), gun('siege-rocket', {}, { power: 0.5 })), shape: 1 }] },
   { id: 'juno', name: 'Juno', text: 'Racing red. Heat and speed', shot: 'beam', weapons: ['lance-laser', 'scorch-jet', 'cryo-beam', 'gravity-charge'], bonuses: [
-    { pieces: 3, text: 'All weapons fire 20% faster', effect: stat('fire-rate', 0.2) },
-    { pieces: 6, text: '+35% red damage and +25% to all damage', effect: stat('damage-red', 0.35), share: SHARE }] },
+    { pieces: 2, text: 'All weapons fire 20% faster', effect: stat('fire-rate', 0.2) },
+    { pieces: 4, text: '+35% red damage and +25% to all damage', effect: stat('damage-red', 0.35), share: SHARE }], builds: [
+    { name: 'Needle', finals: ['Comet', 'Razorwind'], text: 'The beam heats up twice as fast', effect: gun('lance-laser', { rampTicks: 0.5 }), shape: 1 },
+    { name: 'Inferno', finals: ['Meteor', 'Wildfire'], text: '+35% red damage, and the Scorch Jet is 50% stronger', effect: both(stat('damage-red', 0.35), gun('scorch-jet', {}, { power: 0.5 })), shape: 2 }] },
   { id: 'nix', name: 'Nix', text: 'A hood, claws and sharp tricks', shot: 'disc', weapons: ['buzz-blade', 'rail-driver', 'arc-coil', 'gravity-charge'], bonuses: [
-    { pieces: 3, text: 'Finishes machines below 10% health', effect: hook('execute', { share: 0.1 }) },
-    { pieces: 6, text: '2 more cards at the start and +25% to all damage', effect: flat('start-picks', 2), share: SHARE }] },
+    { pieces: 2, text: 'Finishes machines below 10% health', effect: hook('execute', { share: 0.1 }) },
+    { pieces: 4, text: '2 more cards at the start and +25% to all damage', effect: flat('start-picks', 2), share: SHARE }], builds: [
+    { name: 'Twin', finals: ['Night Hunter', 'Shadowflame'], text: 'One more blade per throw, each 80% as strong', effect: gun('buzz-blade', { damage: 0.8 }, { count: 1 }), shape: 1 },
+    { name: 'Reaper', finals: ['Doomcaller', 'Eclipse'], text: 'Finishes machines below 15% health, and blades hit 20% harder', effect: both(hook('execute', { share: 0.15 }), gun('buzz-blade', { damage: 1.2 })), shape: 2 }] },
   { id: 'hive', name: 'Hive', text: 'Honey yellow, and drones everywhere', shot: 'rocket', weapons: ['seeker-missiles', 'arc-coil', 'siege-rocket', 'gravity-charge'], bonuses: [
-    { pieces: 3, text: 'A drone flies along and fires missiles', effect: hook('escort', { every: 60, count: 1, seconds: 0.35 }) },
-    { pieces: 6, text: '2 more drones and +25% to all damage', effect: hook('escort', { every: 60, count: 2, seconds: 0.35 }), share: SHARE }] },
+    { pieces: 2, text: 'A drone flies along and fires missiles', effect: hook('escort', { every: 60, count: 1, seconds: 0.35 }) },
+    { pieces: 4, text: '2 more drones and +25% to all damage', effect: hook('escort', { every: 60, count: 2, seconds: 0.35 }), share: SHARE }], builds: [
+    { name: 'Swarm', finals: ['Firefly', 'Hornet'], text: 'Twice the missiles, each 58% as strong', effect: gun('seeker-missiles', { count: 2, damage: 0.58, miniDamage: 0.58 }), shape: 1 },
+    { name: 'Queen', finals: ['Sun Queen', 'Mantis Queen'], text: '2 more drones fly along, and missiles hit 25% harder', effect: both(hook('escort', { every: 60, count: 2, seconds: 0.35 }), gun('seeker-missiles', { damage: 1.25 })), shape: 2 }] },
   { id: 'isla', name: 'Isla', text: 'Frost and patience', shot: 'beam', weapons: ['lance-laser', 'cryo-beam', 'gravity-charge', 'arc-coil'], bonuses: [
-    { pieces: 3, text: 'Slowed enemies take 25% more damage', effect: hook('shatter', { bonus: 0.25 }) },
-    { pieces: 6, text: 'Slows last 50% longer and +25% to all damage', effect: stat('slow-time', 0.5), share: SHARE }] },
+    { pieces: 2, text: 'Slowed enemies take 25% more damage', effect: hook('shatter', { bonus: 0.25 }) },
+    { pieces: 4, text: 'Slows last 50% longer and +25% to all damage', effect: stat('slow-time', 0.5), share: SHARE }], builds: [
+    { name: 'Fan', finals: ['Aurora', 'Snowblade'], text: 'One more beam, each 65% as strong', effect: gun('lance-laser', { dps: 0.65 }, { beams: 1 }), shape: 2 },
+    { name: 'Glacier', finals: ['Avalanche', 'Icebreaker'], text: 'Slowed enemies take 25% more damage, and slows last 30% longer', effect: both(hook('shatter', { bonus: 0.25 }), stat('slow-time', 0.3)), shape: 1 }] },
   { id: 'bram', name: 'Bram', text: 'A blacksmith who holds the wall', shot: 'disc', weapons: ['buzz-blade', 'shield-pylon', 'arc-coil', 'gravity-charge'], bonuses: [
-    { pieces: 3, text: 'Wall guns are 30% stronger, and +60 city health', effect: both(stat('turret-power', 0.3), flat('base-hp', 60)) },
-    { pieces: 6, text: 'Wall guns are 50% stronger and +25% to all damage', effect: stat('turret-power', 0.5), share: SHARE }] },
+    { pieces: 2, text: 'Wall guns are 30% stronger, and +60 city health', effect: both(stat('turret-power', 0.3), flat('base-hp', 60)) },
+    { pieces: 4, text: 'Wall guns are 50% stronger and +25% to all damage', effect: stat('turret-power', 0.5), share: SHARE }], builds: [
+    { name: 'Guillotine', finals: ['Warhammer', 'Forgefire'], text: 'Blades are 60% wider and hit 30% harder, but reload 20% slower', effect: gun('buzz-blade', { damage: 1.3, width: 1.6, cooldown: 1.2 }), shape: 2 },
+    { name: 'Foreman', finals: ['Stronghold', 'Lighthouse'], text: 'Wall guns are 50% stronger, and +60 city health', effect: both(stat('turret-power', 0.5), flat('base-hp', 60)), shape: 1 }] },
 ];
-/** A full set builds a robot that fights beside Rusty. `tiers`: what all six pieces need for each rank. It brings the first weapon of its set that Rusty does not carry, at this strength, and every rank of every robot adds a share to all damage for good. */
+/** The four pieces of gear of a set, with any weapon and backpack, build a robot that fights beside Rusty. `tiers`: what all six need for each rank. It brings the first weapon of its set that Rusty does not carry, at this strength, and every rank of every robot adds a share to all damage for good. */
 export const HERO = { tiers: [3, 4, 5, 6, 7], power: [0.35, 0.5, 0.7, 0.85, 1], share: 0.04 } as const;
 /** Rusty evolves when all six worn items reach the next tier, whatever their set. */
 export const FORMS: readonly FormDef[] = [
   { name: 'Scrap Rusty', needs: null, text: 'Built from what was lying around', effect: null, share: 0 },
-  { name: 'Tin Rusty', needs: 2, text: '+10% to all damage and +40 city health', effect: flat('base-hp', 40), share: 0.1 },
-  { name: 'Iron Rusty', needs: 3, text: '+10% to all damage and 1 more reroll each run', effect: flat('rerolls', 1), share: 0.1 },
+  { asks: 'robot', name: 'Tin Rusty', needs: 2, text: '+10% to all damage and +40 city health', effect: flat('base-hp', 40), share: 0.1 },
+  { asks: 'side', name: 'Iron Rusty', needs: 3, text: '+10% to all damage and 1 more reroll each run', effect: flat('rerolls', 1), share: 0.1 },
   { name: 'Steel Rusty', needs: 4, text: '+10% to all damage and 1 more card at the start', effect: flat('start-picks', 1), share: 0.1 },
-  { name: 'Golden Rusty', needs: 5, text: '+15% to all damage and +50% Power Shot damage', effect: stat('power-damage', 0.5), share: 0.15 },
+  { asks: 'build', name: 'Golden Rusty', needs: 5, text: '+15% to all damage and +50% Power Shot damage', effect: stat('power-damage', 0.5), share: 0.15 },
   { name: 'Blazing Rusty', needs: 6, text: '+15% to all damage, and all weapons fire 15% faster', effect: stat('fire-rate', 0.15), share: 0.15 },
   { name: 'Prism Rusty', needs: 7, text: '+25% to all damage and 2 more cards at the start', effect: flat('start-picks', 2), share: 0.25 },
 ];
-/** One of these is Rusty's first real weapon. The others drop later. */
-export const FIRST_GUNS: readonly SetId[] = ['rook', 'juno', 'nix'];
+/** Three paths, two robots each. The first robot stands for the path until the player chooses at Tin. */
+export const WAY_DEFS: readonly WayDef[] = [
+  { id: 'missile', name: 'Missile', text: 'Volleys that hunt, and huge blasts', sets: ['rook', 'hive'], side: { weapon: 'seeker-missiles', text: 'Small missiles hunt on their own' } },
+  { id: 'laser', name: 'Laser', text: 'A beam that never stops', sets: ['juno', 'isla'], side: { weapon: 'lance-laser', text: 'A small beam burns beside you' } },
+  { id: 'blade', name: 'Blade', text: 'Spinning blades that cut through everything', sets: ['nix', 'bram'], side: { weapon: 'buzz-blade', text: 'Small blades fly out and come back' } },
+];
+/** Weapon and backpack always belong to the robot that Rusty is. The other four can come from any set. */
+export const OWN_SLOTS: readonly ItemSlot[] = ['gun', 'pack'];
+/** Strength of the weapon that a side path brings. */
+export const SIDE_POWER = 0.4;
+/** Coins to change a choice of the road. */
+export const changeCost = (form: number): number => 100 * form;
 
-/** How the main gun is rebuilt at tier A. It changes shape, too. */
-const REBUILT: Readonly<Record<SetId, readonly [string, CardEffect]>> = {
-  rook: ['Harpoon: missiles pierce one more enemy and hit 60% harder, but reload 25% slower', gun('seeker-missiles', { damage: 1.6, cooldown: 1.25 }, { pierce: 1 })],
-  hive: ['Flock: twice the missiles, each 58% as strong', gun('seeker-missiles', { count: 2, damage: 0.58, miniDamage: 0.58 })],
-  juno: ['Needle: the beam heats up twice as fast', gun('lance-laser', { rampTicks: 0.5 })],
-  isla: ['Fan: one more beam, each 65% as strong', gun('lance-laser', { dps: 0.65 }, { beams: 1 })],
-  nix: ['Pair: one more blade per throw, each 80% as strong', gun('buzz-blade', { damage: 0.8 }, { count: 1 })],
-  bram: ['Guillotine: blades are 60% wider and hit 30% harder, but reload 20% slower', gun('buzz-blade', { damage: 1.3, width: 1.6, cooldown: 1.2 })],
-};
 /** Two sets share each main gun. The first takes the first way at every trait, the second the other, so they never play alike. */
 const SECOND: ReadonlySet<SetId> = new Set(['hive', 'isla', 'bram']);
 
@@ -137,10 +150,9 @@ function gunPerks(set: SetDef): readonly ItemPerk[] {
   const { skill, passive } = ROBOTS.find((r) => r.id === set.id)!, main = set.weapons[0], way = SECOND.has(set.id) ? 1 : 0;
   const trait = (tier: ItemTier, i: number): ItemPerk => { const { text, effect } = TRAITS[main][i]!.options[way]; return { tier, text, effect }; };
   const better = (i: 0 | 1 | 2): ItemPerk => ({ tier: skill!.upgrades[i].tier, text: `${skill!.name}: ${skill!.upgrades[i].text.toLowerCase()}` });
-  const [name, effect] = REBUILT[set.id];
   return [
     { tier: 1, text: passive.text }, { tier: 1, text: `Skill: ${skill!.name}. ${skill!.text}` },
-    trait(2, 0), better(0), trait(3, 1), better(1), { tier: 4, text: name, effect }, better(2),
+    trait(2, 0), better(0), trait(3, 1), better(1), better(2),
     { tier: 5, text: `${WEAPONS.find((w) => w.id === set.weapons[2])!.name} joins as a third weapon` }, trait(5, 2),
     trait(6, 3), { tier: 6, text: `${skill!.name} can be stored twice` },
     { tier: 7, text: 'The third weapon starts every run at rank 2' }, { tier: 7, text: '+25% to all damage', share: SHARE },

@@ -1,7 +1,8 @@
-import { FAMILY_IDS, SETS, SLOTS, type Form, type MetaAction, type Save } from '../contracts';
-import { ASCENSION, CRATES, FIRST_GUNS, itemKey, slotCost, turretCost } from '../data';
+import { FAMILY_IDS, SETS, SLOTS, WAYS, type Ask, type Form, type MetaAction, type Save } from '../contracts';
+import { ASCENSION, changeCost, CRATES, FORMS, itemKey, slotCost, turretCost } from '../data';
 import { fillOrders } from './counts';
-import { buildHero, formInfo, merge, pieces, receive, wearBest } from './items';
+import { buildHero, formInfo, merge, nextHero, pieces, receive, reshape, wearBest } from './items';
+import { ownSet } from './road';
 import { hasFeature, slotPrice, patrol, type Draft } from './progression';
 import { cleanSettings, newSave } from './save';
 import { buyTurret, levelTurret, place } from './turrets';
@@ -12,6 +13,13 @@ function spent(price: (to: number) => number, level: number) {
   return total;
 }
 
+function turn(s: Draft, ask: Ask, to: 0 | 1) {
+  s[ask] = to;
+  if (ask !== 'robot') return;
+  reshape(s);
+  if (s.goal === ownSet(s)) s.goal = nextHero(s);
+}
+
 export function apply(save: Save, action: MetaAction): Save | null {
   const s: Draft = { ...save };
   const pay = (cost: number | null) => {
@@ -20,11 +28,12 @@ export function apply(save: Save, action: MetaAction): Save | null {
     return true;
   };
   switch (action.kind) {
-    case 'first-gun': {
-      if (s.armed || !hasFeature(s, 'gun') || !FIRST_GUNS.includes(action.set)) return null;
-      s.armed = true;
-      s.goal = action.set;
-      const gun = itemKey(action.set, 'gun', 1);
+    case 'choose-way': {
+      if (s.way || !hasFeature(s, 'gun') || !WAYS.includes(action.way)) return null;
+      s.way = action.way;
+      reshape(s);
+      s.goal = nextHero(s);
+      const gun = itemKey(ownSet(s)!, 'gun', 1);
       receive(s, [gun]);
       s.worn = { ...s.worn, gun };
       break;
@@ -33,15 +42,29 @@ export function apply(save: Save, action: MetaAction): Save | null {
       if (!SETS.includes(action.set)) return null;
       s.goal = action.set;
       break;
-    case 'evolve':
-      if (!formInfo(s).ready) return null;
+    case 'evolve': {
+      const { ready, asks } = formInfo(s), { choice } = action;
+      if (!ready || (asks && choice !== 0 && choice !== 1)) return null;
       s.form = (s.form + 1) as Form;
+      if (asks) turn(s, asks, choice!);
       break;
+    }
+    case 'change': {
+      const { ask, to } = action, way = WAYS[to];
+      if (!s.way || !way || (ask === 'way' ? way === s.way : s.form < FORMS.findIndex(f => f.asks === ask) + 1 || s[ask] === to || to > 1)) return null;
+      if (!pay(changeCost(s.form))) return null;
+      if (ask === 'way') {
+        s.way = way;
+        reshape(s);
+        if (s.goal === ownSet(s)) s.goal = nextHero(s);
+      } else turn(s, ask, to as 0 | 1);
+      break;
+    }
     case 'build-hero':
       if (!hasFeature(s, 'heroes') || !SETS.includes(action.set) || !buildHero(s, action.set)) return null;
       break;
     case 'partner':
-      if (action.set !== null && (!SETS.includes(action.set) || !s.heroes[action.set])) return null;
+      if (action.set !== null && (!SETS.includes(action.set) || !s.heroes[action.set] || action.set === ownSet(s))) return null;
       s.partner = action.set;
       break;
     case 'buy-turret': if (!buyTurret(s, action.turret, pay)) return null; break;
@@ -55,7 +78,7 @@ export function apply(save: Save, action: MetaAction): Save | null {
     }
     case 'wear': {
       const { slot, item } = action;
-      if (!SLOTS.includes(slot) || (item !== null && (!s.bag[item] || pieces.get(item)?.slot !== slot || (slot === 'gun' && !s.armed)))) return null;
+      if (!SLOTS.includes(slot) || (item !== null && (!s.bag[item] || pieces.get(item)?.slot !== slot || (slot === 'gun' && !s.way)))) return null;
       s.worn = { ...s.worn, [slot]: item };
       break;
     }

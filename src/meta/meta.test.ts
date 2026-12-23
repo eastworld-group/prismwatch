@@ -228,7 +228,7 @@ describe('storage', () => {
     box.data.set('prismwatch.save.a', original);
     box.data.set('prismwatch.save.b', pack(asSave({ ...legacy, revision: 8, settings: {} })));
     const m = createMeta(box);
-    expect(m.save).toMatchObject({ armed: false, coins: 0, runs: 0, settings: { speed: 2, shake: false } });
+    expect(m.save).toMatchObject({ way: null, coins: 0, runs: 0, settings: { speed: 2, shake: false } });
     expect(m.importText(toText(legacy))).toBe(false);
     m.act(speed);
     expect(box.data.get('prismwatch.save.a')).toBe(original);
@@ -337,12 +337,12 @@ describe('save upgrades', () => {
         for (const fork of [0, 1]) {
           const set = fork && level >= 11 ? second : first;
           const s = clean({ ...old, path, paths: { [path]: level }, forks: { [path]: [fork] } })!;
-          expect(s).toMatchObject({ version: 4, revision: 4, coins: 120, armed: true, goal: set, achievements: ['slotMax-5'],
+          expect(s).toMatchObject({ version: 4, revision: 4, coins: 120, way: path, robot: Number(set === second), goal: set === first ? second : first, achievements: ['slotMax-5'],
             levels: { gun: 9, pack: 11, armour: 12, core: 13, helmet: 14, glove: 15 },
-            worn: { gun: `${set}-gun:${tier}`, pack: level >= 8 ? `${set}-pack:${tier - 1}` : 'hive-pack:3',
+            worn: { gun: `${set}-gun:${tier}`, pack: level >= 8 ? `${set}-pack:${tier - 1}` : `${set}-pack:3`,
               armour: 'rook-armour:1', core: 'isla-core:4', helmet: 'bram-helmet:5', glove: 'juno-glove:2' } });
           expect(s.bag[`${set}-gun:2`]).toBe(tier === 2 ? 7 : 6);
-          expect(s.bag['hive-pack:3']).toBe(set === 'hive' && tier === 4 ? 2 : 1);
+          expect(s.bag[`${set}-pack:3`]).toBe(tier === 4 ? 2 : 1);
           expect(s.orders).toContainEqual({ id: 'kills-150', progress: 10 });
           expect(s.turrets['cold-lamp']).toBe(4);
           expect(clean(s)).toEqual(s);
@@ -350,9 +350,9 @@ describe('save upgrades', () => {
       }
     });
 
-  it('keeps inactive paths and refunds shared weapons just once', () => {
+  it('keeps inactive paths as weapons of the active one and refunds shared weapons just once', () => {
     const s = clean({ ...old, paths: { missile: 8, laser: 20, blade: 16 }, path: 'laser', forks: { blade: [1] } })!;
-    expect(s.bag).toMatchObject({ 'rook-gun:2': 1, 'rook-pack:1': 1, 'juno-gun:6': 1, 'juno-pack:5': 1, 'bram-gun:5': 1, 'bram-pack:4': 1 });
+    expect(s.bag).toMatchObject({ 'juno-gun:2': 7, 'juno-pack:1': 1, 'juno-gun:6': 1, 'juno-pack:5': 1, 'juno-gun:5': 1, 'juno-pack:4': 1 });
     expect(s.coins).toBe(120);
     expect(s.worn.gun).toBe('juno-gun:6');
   });
@@ -360,11 +360,11 @@ describe('save upgrades', () => {
   it('lets an unarmed player choose after two runs and upgrades an old Storm pilot through version 3', () => {
     const s = clean({ ...old, runs: 2 })!;
     expect(s.worn.gun).toBeNull();
-    expect(s.bag['rook-gun:2']).toBe(6);
-    expect(act(s, { kind: 'first-gun', set: 'nix' }).worn.gun).toBe('nix-gun:1');
+    expect(s.bag['hive-gun:2'] ?? s.bag['rook-gun:2']).toBe(6);
+    expect(act(s, { kind: 'choose-way', way: 'blade' }).worn.gun).toBe('nix-gun:1');
     const v2 = clean({ ...old, version: 2, paths: { storm: 1, missile: 10 }, robot: 'bram' })!;
     expect(v2.worn.gun).toBe('bram-gun:4');
-    expect(v2.bag['rook-gun:4']).toBe(1);
+    expect(v2.bag['bram-gun:4']).toBe(2);
     expect(clean(v2)).toEqual(v2);
   });
 
@@ -374,7 +374,7 @@ describe('save upgrades', () => {
       settings: { sound: 999, effects: -1 }, stagesWon: [1, 1, 77], turrets: { 'cold-lamp': 100, 'chatter-gun': -3, ghost: 5 },
       pads: ['cold-lamp', 'ghost', 'cold-lamp', 'chatter-gun', 'extra'] })!;
     expect(s).toMatchObject({ coins: 100000, levels: { core: SLOT_MAX, gun: 1 }, worn: { core: 'rook-core:2', helmet: null, gun: null },
-      goal: 'rook', partner: null, settings: { sound: 1, effects: 0.3 }, stagesWon: [1], pads: ['cold-lamp', null, null, null] });
+      goal: 'hive', partner: null, settings: { sound: 1, effects: 0.3 }, stagesWon: [1], pads: ['cold-lamp', null, null, null] });
     expect(s.bag).toEqual({ 'rook-core:2': 1 });
     expect(s.heroes).toEqual({ nix: 5 });
     expect(s.turrets).toEqual({ 'cold-lamp': TURRET_MAX });
@@ -385,7 +385,7 @@ describe('save upgrades', () => {
 it('keeps inventory, prices, power previews and save round trips consistent over 3000 random turns', () => {
   const rng = new Rng(984), pick = <T>(values: readonly T[]) => values[rng.int(values.length)]!;
   let s = clean(rich({ stagesWon: [1, 2, 3], crates: { prime: 300, salvage: 200 } }))!;
-  s = act(s, { kind: 'first-gun', set: 'juno' });
+  s = act(s, { kind: 'choose-way', way: 'laser' });
   for (let i = 0; i < 3000; i++) {
     const info = infoFor(s), slot = pick(SLOTS), set = pick(SETS), turret = pick(TURRETS).id;
     const item = pick(info.bag)?.item ?? 'juno-gun:1';
@@ -394,7 +394,7 @@ it('keeps inventory, prices, power previews and save round trips consistent over
       { kind: 'refund', what: { slot } }, { kind: 'refund', what: { turret } }, { kind: 'place', turret, pad: rng.int(4) },
       { kind: 'wear', item: rng.int(2) ? info.slots[slot].better : null, slot }, { kind: 'wear-best' },
       { kind: 'merge', item }, { kind: 'merge-all' }, { kind: 'buy-crate', crate: 'salvage' },
-      { kind: 'goal', set }, { kind: 'build-hero', set }, { kind: 'partner', set },
+      { kind: 'goal', set }, { kind: 'evolve', choice: 0 }, { kind: 'change', ask: 'way', to: rng.int(3) as 0 }, { kind: 'change', ask: 'robot', to: rng.int(2) as 0 }, { kind: 'build-hero', set }, { kind: 'partner', set },
     ]);
     if (i % 10 === 0) s = finishRun(s, result(s, rng.int(15), { config: runConfig(s, { ...options, seed: i }) })).save;
     else if (i % 4 === 0) s = openCrate(s, pick(['salvage', 'prime'] as const))?.save ?? s;
@@ -420,46 +420,48 @@ it('pays a chest even on a short first run, then offers the first weapon before 
   const next = finishRun(first.save, result(first.save, 6));
   expect(next.rewards.items.some(k => k.includes('-gun:'))).toBe(false);
   expect(next.rewards.next.text).toMatch(/Open/);
-  const armed = act({ ...next.save, crates: s.crates }, { kind: 'first-gun', set: 'rook' });
+  const armed = act({ ...next.save, crates: s.crates }, { kind: 'choose-way', way: 'missile' });
   expect(infoFor({ ...next.save, crates: s.crates }).next.text).toMatch(/Choose/);
   expect(infoFor(armed).next.text).toMatch(/wave 7/);
 });
 
 it('hunts the stage set on half the drops, always from the boss, and never in Endless', () => {
-  const s = act(rich({ stagesWon: [1, 26] }), { kind: 'first-gun', set: 'nix' });
+  const s = act(rich({ stagesWon: [1, 26] }), { kind: 'choose-way', way: 'blade' });
   const win = result(s, 15, { won: true, elites: 12 });
   const sample = (endless: boolean) => {
-    const counts = { total: 0, rook: 0, juno: 0, d: 0 };
+    const counts = { all: 0, total: 0, rook: 0, juno: 0, d: 0 };
     for (let seed = 0; seed < 450; seed++) {
       const { rewards, save } = finishRun(s, { ...win, won: !endless, config: { ...win.config, seed, endless } });
       expect(save.worn.gun).toBe('nix-gun:1');
       expect(rewards.items).toHaveLength(endless ? 6 : 7);
-      if (!endless) expect(rewards.items.at(-1)).toMatch(/^rook-\w+:[23]$/);
+      if (!endless) expect(rewards.items.at(-1)).toMatch(/^(rook-\w+|nix-(gun|pack)):[23]$/);
       for (const key of rewards.items.slice(0, 6)) {
+        if (key.endsWith(':1')) counts.d++;
+        counts.all++;
+        if (/-(gun|pack):/.test(key)) { expect(key).toMatch(/^nix/); continue; }
         counts.total++;
         if (key.startsWith('rook-')) counts.rook++;
         if (key.startsWith('juno-')) counts.juno++;
-        if (key.endsWith(':1')) counts.d++;
       }
     }
     return counts;
   };
   const stage = sample(false), endless = sample(true);
   expect(stage.rook / stage.total).toBeCloseTo(0.5, 1);
-  expect(stage.d / stage.total).toBeCloseTo(0.9, 1);
+  expect(stage.d / stage.all).toBeCloseTo(0.9, 1);
   expect(endless.d).toBe(0);
   expect(endless.rook / endless.total).toBeCloseTo(1 / 6, 1);
   expect(endless.juno / endless.total).toBeCloseTo(1 / 6, 1);
 });
 
 it('suggests the next affordable step before a distant milestone and counts pieces still needed', () => {
-  const start = act(rich({ milestones: ['1:3'] }), { kind: 'first-gun', set: 'rook' });
-  const s = { ...start, bag: { ...start.bag, 'rook-core:3': 1, 'rook-armour:3': 1, 'hive-pack:1': 3 } };
+  const start = act(rich({ milestones: ['1:3'] }), { kind: 'choose-way', way: 'missile' });
+  const s = { ...start, bag: { ...start.bag, 'hive-core:3': 1, 'hive-armour:3': 1, 'hive-pack:1': 3 } };
   expect(infoFor(s).next.text).toMatch(/Merge/);
   const merged = act(s, { kind: 'merge-all' });
   expect(infoFor(merged).next.text).toMatch(/Raise Weapon/);
-  expect(infoFor({ ...merged, coins: 0 }).next).toEqual({ text: 'Rook: 2 of 6 pieces', have: 2, need: 6 });
-  const better = { ...merged, bag: { ...merged.bag, 'isla-gun:2': 1 } };
+  expect(infoFor({ ...merged, coins: 0 }).next).toEqual({ text: 'Hive: 2 of 6 pieces', have: 2, need: 6 });
+  const better = { ...merged, bag: { ...merged.bag, 'rook-gun:2': 1 } };
   expect(infoFor(better).next.text).toMatch(/Wear/);
 });
 
