@@ -19,6 +19,10 @@ function play(stage: number, strength = 1.6) {
   // A robot upgraded as far as this stage asks for, so the fight tests the boss and not the balance.
   const run = fight(stage, strength * TUNING.stageHp[stage - 1]!);
   const s = run.state;
+  // Bring a second damage source against bosses that learn the main gun.
+  if (BOSSES[stage - 1]!.traits?.some(t => t.kind === 'adapt')) {
+    s.weapons.push({ weapon: 'cryo-beam', rank: 4, cooldown: 0, targets: [], ramp: 0, end: null });
+  }
   const hashes = [];
   for (let n = 0; n < 8000 && s.phase === 'combat'; n++) {
     const warning = s.boss?.attack;
@@ -57,6 +61,15 @@ it('replays the same hashes through phase two, overtime reinforcements and death
   expect(first.run.state.waveTick).toBeGreaterThan(BOSS.overtime);
   expect(first.run.events.some(e => e.kind === 'spawn' && e.enemy === BOSS.escort)).toBe(true);
   expect(play(6, 1.2).hashes).toEqual(first.hashes);
+});
+
+it('replays the same hashes through lessons and countdowns on The First Machine', () => {
+  const stage = BOSSES.findIndex(b => b.id === 'first-machine') + 1;
+  const first = play(stage);
+  const traits = first.run.events.filter(e => e.kind === 'boss-trait').map(e => e.trait);
+  expect(traits).toContain('adapt');
+  expect(traits).toContain('countdown');
+  expect(play(stage).hashes).toEqual(first.hashes);
 });
 
 it('steers gradually to marks, fills at Auto-aim speed and exposes for the stun duration', () => {
