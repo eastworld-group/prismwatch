@@ -1,4 +1,4 @@
-// Runs the four independent checks side by side and fails if any of them fails.
+// Runs the four independent checks side by side, then the speed test alone, since it measures time. Fails if any of them fails.
 import { spawn } from 'node:child_process';
 
 const names = ['types', 'lint', 'test', 'build'];
@@ -14,6 +14,7 @@ const run = (name) =>
   });
 
 const results = await Promise.all(names.map(run));
+results.push(await run('speed'));
 for (const r of results) {
   console.log(`\n=== ${r.name}: ${r.code === 0 ? 'PASS' : 'FAIL'} (${(r.ms / 1000).toFixed(1)}s)`);
   if (r.output.trim()) console.log(r.output.trim());
