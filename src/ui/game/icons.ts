@@ -37,6 +37,7 @@ const WEAPON_ICONS: Record<WeaponId, string> = {
   'arc-coil': svg(p('e', 'M19 1 9 13H15L12 21 24 9H17.500Z') + p('b', 'M8 20H24V23.500H8Z') + p('s', 'M10 23.500H22V27H10ZM6 27H26V31H6Z')),
   'cryo-beam': svg(line('e', 'M16 2V22M7.300 7 24.700 17M24.700 7 7.300 17M12.500 3.500 16 6.500 19.500 3.500M12.500 20.500 16 17.500 19.500 20.500', 2.6) + p('b', 'M9 23H23L21 27H11Z') + p('s', 'M7 27H25V31H7Z')),
   'gravity-charge': svg('<circle class="e" cx="16" cy="16" r="5"/>' + line('s', 'M16 5A11 11 0 0 1 27 16M16 27A11 11 0 0 1 5 16', 3) + p('b', 'M21 3 27 9 20 11ZM11 29 5 23 12 21Z')),
+  'buzz-blade': svg(p('e', 'M21.1 3 19.9 8.3 28.8 10.4 24.2 13.3 29 21.1 23.7 19.9 21.6 28.8 18.7 24.2 10.9 29 12.1 23.7 3.2 21.6 7.8 18.7 3 10.9 8.3 12.1 10.4 3.2 13.3 7.8Z') + '<circle class="b" cx="16" cy="16" r="7.500"/><circle class="d" cx="16" cy="16" r="3.600"/>' + line('s', 'M2 12A15 15 0 0 1 8 3.500M30 20A15 15 0 0 1 24 28.500', 2.2)),
   'shield-pylon': svg(line('e', 'M4 20A12 12 0 0 1 28 20', 3.4) + p('b', 'M13 14H19L21 26H11Z') + p('d', 'M14.500 17h3v5h-3Z') + p('s', 'M7 26H25V30H7Z')),
 };
 
@@ -56,6 +57,7 @@ const STAT_ICONS: Record<StatId, string> = {
   'damage-red': core('red'),
   'damage-green': core('green'),
   'damage-blue': core('blue'),
+  'turret-power': svg(p('s', 'M9 22H23L28 30H4Z') + at(16, 17, 1, p('b', 'M-8-3H8V5L4 8H-4L-8 5Z') + p('s', 'M-6.500-11H-2.500V-3H-6.500ZM2.500-11H6.500V-3H2.500Z') + p('e', 'M-7.500-15H-1.500V-11.500H-7.500ZM1.500-15H7.500V-11.500H1.500Z') + p('d', 'M-5 0H5V3H-5Z'))),
   'fire-rate': svg(at(10.500, 17, 1.100, MISSILE) + line('e', 'M19 13 24 8 29 13M19 20 24 15 29 20M19 27 24 22 29 27', 3)),
   'lock-bonus': svg(BRACKETS + p('e', 'M16 8 24 16 16 24 8 16Z') + p('w', 'M16 13 19 16 16 19 13 16Z')),
   'lock-width': svg(line('s', 'M14 29 3 4M18 29 29 4', 3) + LOCK_MARK),

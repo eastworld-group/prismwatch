@@ -1,11 +1,12 @@
 import type { EntityId } from '../../contracts/ids';
-import { PROJECTILE_KINDS, type ProjectilePool } from '../../contracts/sim';
+import { PROJECTILE_KINDS, type ProjectilePool, type SimState } from '../../contracts/sim';
 import { TUNING } from '../../data/tuning';
+import { WEAPONS } from '../../data/weapons';
 import { JOIN } from './aim';
 import type { Atlas } from './atlas';
 import { AMBER, BLUE, GREEN, type Layers, type Pic, WHITE, WORLD } from './paint';
 
-export const CHARGE = PROJECTILE_KINDS.indexOf('charge'), DRONE = PROJECTILE_KINDS.indexOf('drone'), BOLT = PROJECTILE_KINDS.indexOf('bolt'), SLUG = PROJECTILE_KINDS.indexOf('slug');
+export const CHARGE = PROJECTILE_KINDS.indexOf('charge'), DRONE = PROJECTILE_KINDS.indexOf('drone'), BOLT = PROJECTILE_KINDS.indexOf('bolt'), SLUG = PROJECTILE_KINDS.indexOf('slug'), BLADE = PROJECTILE_KINDS.indexOf('blade');
 
 const POINTS = 10;
 /** Trails that may go on glowing after their missile is gone. */
@@ -21,9 +22,19 @@ const LOOK = [
   { gap: 5, width: 3.6, tint: 0x8dffae, hot: 0xd9ffe0, flame: 0.24 },
   { gap: 7, width: 9, tint: 0xff3a2a, hot: 0xff8a5a, flame: 0.5 },
   { gap: 9, width: 9, tint: AMBER, hot: 0xfff0c0, flame: 0.3 },
+  { gap: 9, width: 0, tint: BLUE, hot: 0xd6f1ff, flame: 0 },
 ] as const;
 
-interface ShotView { id: EntityId; kind: number; x: number; y: number; turn: number; seen: number; age: number; fade: number; n: number; head: number; readonly tx: Float32Array; readonly ty: Float32Array }
+const SAW = WEAPONS.find((w) => w.id === 'buzz-blade');
+/** How wide Buzz Blade cuts now, by the numbers the rules use. */
+export function bladeWidth({ weapons, config }: Readonly<SimState>): number {
+  let width = 0;
+  for (const w of weapons) if (w.weapon === 'buzz-blade') width = SAW?.ranks[w.rank - 1]?.stats['width'] ?? 0;
+  for (const e of config.effects) if (e.kind === 'weapon' && e.weapon === 'buzz-blade') width = width * (e.mul?.['width'] ?? 1) + (e.add?.['width'] ?? 0);
+  return width || 48;
+}
+
+interface ShotView { id: EntityId; kind: number; x: number; y: number; turn: number; seen: number; age: number; fade: number; /** From the robot's gun, not from the wall. */ own: boolean; n: number; head: number; readonly tx: Float32Array; readonly ty: Float32Array }
 
 export class Shots {
   private readonly views = new Map<EntityId, ShotView>();
@@ -31,6 +42,8 @@ export class Shots {
   private readonly spare: ShotView[] = [];
   private readonly bodies: readonly Pic[];
   private frame = 0;
+  /** Across the teeth, in field units. */
+  blade = 48;
   // Working copy of one trail, tail first.
   private readonly px = new Float32Array(POINTS + 1);
   private readonly py = new Float32Array(POINTS + 1);
@@ -58,15 +71,17 @@ export class Shots {
       const id = pool.id[i]!, px = pool.prevX[i]!, py = pool.prevY[i]!, vx = pool.vx[i]!, vy = pool.vy[i]!;
       let x = pool.x[i]!, y = pool.y[i]!, v = views.get(id), fresh = false;
       if (v) {
-        if (Math.abs(x - px) + Math.abs(y - py) < 60) { x = px + (x - px) * alpha; y = py + (y - py) * alpha; }
+        if (Math.abs(x - px) + Math.abs(y - py) < 90) { x = px + (x - px) * alpha; y = py + (y - py) * alpha; }
       } else {
-        v = this.spare.pop() ?? { id: 0, kind: 0, x: 0, y: 0, turn: 0, seen: 0, age: 0, fade: 1, n: 0, head: 0, tx: new Float32Array(POINTS), ty: new Float32Array(POINTS) };
+        v = this.spare.pop() ?? { id: 0, kind: 0, x: 0, y: 0, turn: 0, seen: 0, age: 0, fade: 1, own: false, n: 0, head: 0, tx: new Float32Array(POINTS), ty: new Float32Array(POINTS) };
         v.id = id; v.kind = pool.kind[i]!; v.n = v.head = 0; v.age = 0; v.fade = 1;
+        // Its path leads back to the gun. A wall gun stands beside that line.
+        v.own = Math.abs((x - TUNING.gun.x) * vy - (y - TUNING.gun.y) * vx) < 14 * Math.hypot(vx, vy);
         views.set(id, v);
         launched(x, y, v.kind);
         fresh = true;
       }
-      if (v.kind === SLUG && muzzle) {
+      if ((v.kind === SLUG || v.kind === BLADE) && v.own && muzzle) {
         const dx = x - TUNING.gun.x, dy = y - TUNING.gun.y, off = 1 - Math.sqrt(dx * dx + dy * dy) / JOIN;
         if (off > 0) { x += (muzzle.x - TUNING.gun.x) * off; y += (muzzle.y - TUNING.gun.y) * off; }
       }
@@ -84,6 +99,13 @@ export class Shots {
         const beat = 1 + 0.12 * Math.sin(v.age * 26 + id);
         layers.foeLight.sprite(atlas.glow, x, y, 0.5 * beat, 0.5 * beat, 0, 0xff3a2a, 0.8);
         layers.foes.sprite(body, x, y, beat * WORLD, beat * WORLD, v.turn, WHITE, 1);
+      } else if (v.kind === BLADE) {
+        // Its path is straight, so its trail is one streak: long when it is fast, gone where it turns round.
+        const k = this.blade / 48, speed = Math.hypot(vx, vy) || 1, tail = Math.min(110, speed * 4.5), tx = x - (vx / speed) * tail, ty = y - (vy / speed) * tail, spin = v.age * 26 + id;
+        layers.trails.line(atlas.soft, tx, ty, x, y, 26 * k, 62 * k, look.tint, 0, 0.8); layers.trails.line(atlas.soft, tx, ty, x, y, 14 * k, 30 * k, look.hot, 0, 0.6);
+        layers.trails.sprite(atlas.glow, x, y, 0.95 * k, 0.95 * k, 0, look.tint, 0.7);
+        layers.shots.sprite(body, x, y, k, k, spin, WHITE, 1);
+        layers.fx.sprite(atlas.ring, x, y, 0.3 * k, 0.3 * k, 0, look.hot, 0.6);
       } else if (v.kind === CHARGE) {
         layers.trails.sprite(atlas.glow, x, y, 0.7 * WORLD * flick, 0.7 * WORLD * flick, 0, BLUE, 0.9);
         layers.shots.sprite(body, x, y, WORLD, WORLD, v.age * 9, WHITE, 1);
@@ -115,6 +137,7 @@ export class Shots {
 
   /** One ribbon from tail to nose. Neighbouring pieces share their corners, so curves show no gaps. */
   private trail(v: ShotView, fade: number, step: number, light: number): void {
+    if (v.kind === BLADE) return;
     const { px, py } = this, { soft } = this.atlas, trails = v.kind === BOLT ? this.layers.foeLight : this.layers.trails, look = LOOK[v.kind]!;
     let n = 0;
     for (let k = v.n; k > 0; k -= step) {

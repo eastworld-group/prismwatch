@@ -67,8 +67,8 @@ export const TURRETS: readonly TurretDef[] = [
 /** Extra strength of every level after the first. The robot's own damage bonus counts for a turret too, at this share, so it never falls behind. */
 export const TURRET = {
   power: 0.12, robotShare: 0.5,
-  /** Muzzles on the wall, matching the drawing. The robot stands between 1 and 2. */
-  pads: [{ x: 48, y: 838 }, { x: 142, y: 838 }, { x: 398, y: 838 }, { x: 492, y: 838 }],
+  /** The joints the guns turn on, matching the drawing. Shots start there and come out of the muzzle. The robot stands between 1 and 2, and the buttons in the corners leave this much room. */
+  pads: [{ x: 132, y: 883 }, { x: 189, y: 883 }, { x: 351, y: 883 }, { x: 408, y: 883 }],
   /** Stage that opens each pad. The first is there from the start. */
   opensAt: [null, 1, 3, 5] as readonly (StageId | null)[],
 } as const;

@@ -5,10 +5,12 @@
 //       weapon&w=scorch-jet|rail-driver|arc-coil|gravity-charge|shield-pylon|siege-rocket  ground drones bolts wild core arrive
 //       boss&boss=rivetmaw&attack=clamp&half=1|2&hp=0.8&wind=0.6&lit=0.5   strike|stopped (&boss &attack &half)  enter second death stun
 //       skill&skill=eclipse
-import type { EnemyId, EnemyPool, GearTier, ProjectileKind, ProjectilePool, RobotId, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, WeaponId } from '../../contracts';
+// &turrets=missile-rack:20,cold-lamp:5 puts guns on the wall, from the left. In play they shoot.  &main=buzz-blade&blades=2&width=60 throws saws in play
+import type { EnemyId, EnemyPool, GearTier, ProjectileKind, ProjectilePool, RobotId, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, TurretId, WeaponId } from '../../contracts';
 import { GROUND_KINDS, PROJECTILE_KINDS } from '../../contracts/sim';
 import { ENEMIES } from '../../data/enemies';
 import { TUNING } from '../../data/tuning';
+import { TURRET, TURRETS } from '../../data/turrets';
 import { createFakeSim } from '../../dev/fakeSim';
 import { FixedClock } from '../clock';
 import { bossDefs } from './bosses';
@@ -21,7 +23,8 @@ const PLAY = ['play', 'fall', 'landing', 'burst', 'volley', 'beam', 'elite', 'cr
 const WEAPON = (query.get('w') ?? 'scorch-jet') as WeaponId, main = (query.get('main') ?? 'popgun') as WeaponId;
 const loadout: WeaponId[] = scene === 'fall' || scene === 'landing' || scene === 'burst' ? [] : scene === 'beam' ? ['lance-laser', 'cryo-beam'] : scene === 'weapon' ? [WEAPON] : scene === 'stress' || scene === 'crowd' ? ['lance-laser', 'seeker-missiles', 'cryo-beam'] : [main];
 const gear = num('gear', 0) as GearTier | 0, outfit = { robot: (query.get('robot') ?? 'rusty') as RobotId, level: num('level', 1), gear: { barrel: gear, loader: gear, plating: gear, generator: gear, optics: gear, toolkit: gear } };
-const config: RunConfig = { seed: num('seed', 7), stage: 1, robot: outfit.robot, loadout, effects: [], endless: false, robotLevel: outfit.level, ascension: 0 };
+const turrets = (query.get('turrets') ?? '').split(',').filter(Boolean).map((text, pad) => { const [id, level] = text.split(':'); return { turret: id as TurretId, level: Number(level ?? 1), pad }; });
+const config: RunConfig = { seed: num('seed', 7), stage: 1, robot: outfit.robot, loadout, turrets, effects: query.has('width') ? [{ kind: 'weapon', weapon: 'buzz-blade', add: { width: num('width', 48) } }] : [], endless: false, robotLevel: outfit.level, ascension: 0 };
 
 const kindOf = (id: EnemyId) => ENEMIES.findIndex((e) => e.id === id), shotOf = (id: ProjectileKind) => PROJECTILE_KINDS.indexOf(id);
 
@@ -29,6 +32,7 @@ const sim: Sim = createFakeSim(config), state = sim.state as SimState;
 const clock = new FixedClock();
 clock.speed = num('speed', 1) as Speed;
 const { gun } = TUNING;
+state.turrets = turrets.map((t) => { const { x, y } = TURRET.pads[t.pad]!; return { ...t, x, y, cooldown: 30 + t.pad * 20, cooldownMax: 1, aimX: x, aimY: 0, targets: [] }; });
 const E = state.enemies, P = state.projectiles, G = state.ground;
 Object.assign(state.aim, pointAt((num('aim', 0) * Math.PI) / 180));
 let nextId = 500_000, paused = false;
@@ -146,6 +150,44 @@ function weapon(t: number): void {
   }
 }
 
+// ---------- The wall and the saws ----------
+/** What a gun can do at its level, from the numbers the rules use. */
+const numbers = ({ turret, level }: { turret: TurretId; level: number }) => { const def = TURRETS.find((d) => d.id === turret)!; return def.steps.reduce<Record<string, number>>((all, s) => (level >= s.level ? { ...all, ...s.stats } : all), { ...def.stats }); };
+function wallTick(): void {
+  const tick = state.tick, by = (score: (i: number) => number) => Array.from({ length: E.count }, (_, i) => i).filter((i) => E.y[i]! > 0).sort((a, b) => score(a) - score(b));
+  for (const t of state.turrets) {
+    const n = numbers(t), low = by((i) => -E.y[i]!), near = t.turret === 'chatter-gun' ? by((i) => Math.hypot(E.x[i]! - t.x, E.y[i]! - t.y)) : low;
+    if (t.cooldown > 0) t.cooldown--;
+    if (t.turret === 'cold-lamp') { const held = low.slice(0, n['count']); t.targets = held.map((i) => E.id[i]!); for (const i of held) E.slow[i] = 0.5; if (held.length) { t.aimX = E.x[held[0]!]!; t.aimY = E.y[held[0]!]!; } continue; }
+    if (t.cooldown > 0 || (!near.length && t.turret !== 'repair-crane')) continue;
+    t.cooldown = t.cooldownMax = Math.min(n['cooldown']!, 160);
+    if (t.turret === 'repair-crane') continue;
+    const first = near[0]!, dx = E.x[first]! - t.x, dy = E.y[first]! + 20 - t.y, d = Math.hypot(dx, dy);
+    t.aimX = E.x[first]!; t.aimY = E.y[first]!;
+    if (t.turret === 'spark-pole') { let from = { x: t.x, y: t.y }; for (const i of near.slice(0, n['jumps'])) { const to = { x: E.x[i]!, y: E.y[i]! }; emit({ tick, kind: 'arc', from, to, colour: 'magenta', rail: false }); from = to; } }
+    else for (let k = 0; k < (n['count'] ?? 1); k++) {
+      const slug = t.turret === 'chatter-gun', i = put(P, shotOf(slug ? 'slug' : t.turret === 'scrap-mortar' ? 'rocket' : 'missile'), t.x, t.y), speed = slug ? 13 : 7, side = slug ? 0 : (k - ((n['count'] ?? 1) - 1) / 2) * 1.6;
+      P.vx[i] = (dx / d) * speed + side; P.vy[i] = (dy / d) * speed; P.target[i] = slug ? 0 : E.id[near[k % near.length]!]!;
+    }
+  }
+}
+/** Out along the aim, slower and slower, and back the same way. */
+const flying = new Map<number, { dx: number; dy: number; age: number }>();
+function saws(): void {
+  const tick = state.tick, n = num('blades', 1), aim = Math.atan2(state.aim.x - gun.x, gun.y - state.aim.y), flight = 38, pull = (2 * 760) / flight / flight;
+  if (tick % 72 === 1) {
+    emit({ tick, kind: 'fire', slot: 0, weapon: 'buzz-blade', target: 0 });
+    for (let k = 0; k < n; k++) { const turn = aim + (k - (n - 1) / 2) * 0.16, i = put(P, shotOf('blade'), gun.x, gun.y); P.target[i] = 0; flying.set(P.id[i]!, { dx: Math.sin(turn), dy: -Math.cos(turn), age: 0 }); }
+  }
+  for (let i = P.count - 1; i >= 0; i--) {
+    const f = flying.get(P.id[i]!);
+    if (!f) continue;
+    const speed = pull * (flight - f.age);
+    P.vx[i] = f.dx * speed; P.vy[i] = f.dy * speed;
+    if (++f.age === flight * 2) { flying.delete(P.id[i]!); drop(P, i); }
+  }
+}
+
 // ---------- Bosses ----------
 const boss = bossDefs.find((b) => b.id === query.get('boss')) ?? bossDefs[0]!, second = num('half', 1) === 2;
 const attack = [...boss.attacks, ...boss.second.attacks].find((a) => a.id === query.get('attack')) ?? boss.attacks[0]!;
@@ -154,11 +196,11 @@ let hulk = 0;
 function raise(share: number): void {
   const i = enemy(kindOf(boss.id), 270, boss.y, 1000, false, share);
   hulk = E.id[i]!;
-  state.boss = { boss: boss.id, id: hulk, second, stunned: 0, attack: null };
+  state.boss = { boss: boss.id, id: hulk, second, stunned: 0, attack: null, mini: query.has('mini') };
 }
 function warn(wind: number, lit: number): void {
   const x = E.x[0]!, y = E.y[0]!, n = attack.marks.length;
-  state.boss!.attack = { id: attack.id, warnTicks: attack.warnTicks, tick: Math.round(wind * attack.warnTicks), marks: attack.marks.map((m, i) => ({ x: x + m.x * flip, y: y + m.y, radius: m.radius, need: m.need, lit: Math.round(Math.max(0, Math.min(1, lit * n - i)) * m.need) })) };
+  state.boss!.attack = { id: attack.id, warnTicks: attack.warnTicks, tick: Math.round(wind * attack.warnTicks), rule: 'all', real: 0, marks: attack.marks.map((m, i) => ({ x: x + m.x * flip, y: y + m.y, radius: m.radius, need: m.need, lit: Math.round(Math.max(0, Math.min(1, lit * n - i)) * m.need), open: true })) };
 }
 function bossTick(t: number): void {
   const tick = state.tick, b = state.boss;
@@ -206,7 +248,7 @@ function direct(): void {
   else if (scene === 'drones') { if (t % 5 === 0 && P.count < 40) { const i = put(P, shotOf('drone'), 238, 784); P.vx[i] = rnd() * 6 - 3; P.vy[i] = -3 - rnd() * 3; } fly(); for (let i = 0; i < P.count; i++) { P.vx[i]! += Math.sin(t * 0.08 + i) * 0.4; } march(0.3, 60, 640); }
   else if (scene === 'bolts') { if (t % 24 === 1) { const i = put(P, shotOf('bolt'), 60 + rnd() * 420, 240); P.vx[i] = rnd() - 0.5; P.vy[i] = 3; } fly(); march(0.2, 60, 640); if (t % 90 === 1) patch('fire', 270, 500, 92, 80); if (t % 90 === 89) G.count = 0; state.weapons[0] = { weapon: 'lance-laser', rank: 4, cooldown: 0, targets: [E.id[3]!, E.id[5]!], ramp: 1, end: null }; }
   else if (scene === 'wild') { march(1, 40, 640); for (let k = 0; k < 2; k++) if (t % 3 === 0) { const i = Math.floor(rnd() * E.count), x = E.x[i]!, y = E.y[i]!; emit({ tick, kind: 'death', id: E.id[i]!, enemy: 'scout', x, y, light: 1, elite: false }); drop(E, i); enemy([S, M, H][Math.floor(rnd() * 3)]!, 30 + rnd() * 480, 40 + rnd() * 100, 60); if (rnd() < 0.3) emit({ tick, kind: 'splash', x, y, radius: 62, colour: 'yellow' }); } }
-  else if (scene === 'skill') { march(0.4, 60, 640); if (t === 20) { emit({ tick, kind: 'skill', skill }); state.skill = { id: skill, cooldown: 2000, cooldownMax: 2100, active: skill === 'barrage' || skill === 'swarm' ? 0 : 300 }; if (skill === 'bulwark') state.barrier = { hp: 70, maxHp: 70 }; } if (skill === 'deep-freeze' && t > 20) for (let i = 0; i < E.count; i++) { E.slow[i] = 0; E.y[i]! -= 0.4; } if (state.skill && state.skill.active > 0) state.skill.active--;
+  else if (scene === 'skill') { march(0.4, 60, 640); if (t === 20) { emit({ tick, kind: 'skill', skill }); state.skill = { id: skill, cooldown: 2000, cooldownMax: 2100, active: skill === 'barrage' || skill === 'swarm' ? 0 : 300, uses: 0, usesMax: 1 }; if (skill === 'bulwark') state.barrier = { hp: 70, maxHp: 70 }; } if (skill === 'deep-freeze' && t > 20) for (let i = 0; i < E.count; i++) { E.slow[i] = 0; E.y[i]! -= 0.4; } if (state.skill && state.skill.active > 0) state.skill.active--;
     if (t > 22 && t < 50 && (skill === 'barrage' || skill === 'swarm')) { const i = put(P, skill === 'swarm' ? shotOf('drone') : 0, skill === 'swarm' ? 238 : 20 + rnd() * 500, 800); P.vx[i] = skill === 'swarm' ? rnd() * 8 - 4 : 0; P.vy[i] = -6 - rnd() * 3; } fly(); }
   else if (scene === 'core') { if (t === 20) emit({ tick, kind: 'core', x: 380, y: 300 }); }
   else if (scene === 'arrive') { for (let i = 0; i < E.count; i++) { E.prevY[i] = E.y[i]!; E.y[i]! += 1; } if (t % 12 === 1) enemy((t / 12 | 0) % 10, 40 + rnd() * 460, -20, 50); }
@@ -238,6 +280,8 @@ view.onFrame = (seconds) => {
     if (scene === 'stress') { state.tick++; for (let i = 0; i < E.count; i++) { E.prevX[i] = E.x[i]!; E.prevY[i] = E.y[i]!; E.y[i]! += 0.25; if (E.y[i]! > 820) E.y[i] = E.prevY[i] = -20; } flood(events, 400, 600); for (const w of state.weapons) { w.targets = [E.id[3]!, E.id[9]!]; w.ramp = (state.tick % 180) / 180; if (w === state.weapons[0]) w.end = { x: gun.x, y: 200 }; } }
     else if (!PLAY.includes(scene)) direct();
     else {
+      if (turrets.length) wallTick();
+      if (main === 'buzz-blade') saws();
       sim.step(); sim.drainEvents(events);
       // Nobody picks cards here.
       if (state.phase === 'draft') sim.send({ kind: 'skip', tick: state.tick, seq: 0 });
