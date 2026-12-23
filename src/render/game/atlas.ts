@@ -25,7 +25,7 @@ function rocketShape(c: Ctx, w: number, h: number, nose: string, band: string): 
 
 export type PicName =
   | 'solid' | 'soft' | 'glow' | 'flare' | 'spark' | 'ring' | 'shock' | 'chunk' | 'smoke' | 'edge' | 'word'
-  | 'missile' | 'mini-missile' | 'rocket' | 'charge' | 'drone' | 'bolt' | 'slug' | 'scar' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
+  | 'missile' | 'mini-missile' | 'rocket' | 'charge' | 'drone' | 'bolt' | 'slug' | 'blade' | 'scar' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
   | 'flame' | 'swirl' | 'disc' | 'cell' | 'shard' | 'crystal' | 'mine' | 'frost' | 'corona' | 'shield' | 'star' | 'tick' | 'core' | 'plus'
   | EnemyPic | BossPic | `n${number}` | `b${number}` | `big:${string}` | `small:${string}`;
 export type Atlas = Readonly<Record<PicName, Pic>>;
@@ -57,6 +57,16 @@ function shotShapes(): Spec<PicName>[] {
     { name: 'slug', w: 14, h: 20, draw: (c) => {
       c.beginPath(); c.roundRect(-5, -8.5, 10, 17, [5, 5, 2, 2]); c.lineWidth = 3; c.strokeStyle = '#120c04'; c.stroke(); c.fillStyle = '#ffd36a'; c.fill();
       c.fillStyle = '#fff6d0'; c.beginPath(); c.roundRect(-3, -6.5, 4, 11, 2); c.fill(); box(c, -5, 5, 10, 3.2, '#c8782a');
+    } },
+    // A saw 48 across. Its teeth lean the way it spins. The dark edge holds it on a bright sky, the white rim on a dark one.
+    { name: 'blade', w: 56, h: 56, draw: (c) => {
+      const teeth: Pts = Array.from({ length: 9 }, (_, i) => { const a = i * 0.6981; return [[Math.cos(a) * 24.5, Math.sin(a) * 24.5], [Math.cos(a + 0.06) * 14, Math.sin(a + 0.06) * 14]] as const; }).flat();
+      c.lineJoin = 'round'; trace(c, teeth); c.lineWidth = 4; c.strokeStyle = '#061426'; c.stroke(); c.fillStyle = '#f2fdff'; c.fill();
+      disc(c, 0, 0, 13, '#4f7da6');
+      // Two bright quarters, so the spin can be seen.
+      for (const a of [0, Math.PI]) { c.fillStyle = '#a9d3ea'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 13, a, a + 1.3); c.closePath(); c.fill(); }
+      c.beginPath(); c.arc(0, 0, 13, 0, 7); c.lineWidth = 1.6; c.strokeStyle = '#8fc4e6'; c.stroke();
+      disc(c, 0, 0, 6.5, '#061426'); disc(c, 0, 0, 4.4, '#5ab8ff'); disc(c, 0, 0, 2.2, '#ffffff');
     } },
     // A bite out of the roofs: ragged, black, with bent girders sticking out.
     { name: 'scar', w: 84, h: 56, draw: (c) => {

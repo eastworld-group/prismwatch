@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BossState, EnemyPool, ProjectilePool } from '../../contracts/sim';
 import { ENEMIES } from '../../data/enemies';
 import { TUNING } from '../../data/tuning';
+import { TURRET } from '../../data/turrets';
 import { Aim, AIM_LIMIT, angleTo } from './aim';
 import type { Atlas } from './atlas';
 import { CHUNKS, Effects, POPS, SPARKS } from './effects';
@@ -11,7 +12,7 @@ import { AimInput, pointAt, toField } from './input';
 import { DamageNumbers, numberCap } from './numbers';
 import type { Layers, Painter } from './paint';
 import { SCARS, Scars } from './scars';
-import { Shots } from './shots';
+import { Shots, SLUG } from './shots';
 import { Lettering } from './text';
 import { Warnings } from './warnings';
 
@@ -84,6 +85,19 @@ describe('entities are followed by id', () => {
     expect(seen['trails']!.some((q) => Math.abs(q.x - 100) < 10)).toBe(false);
     expect(launched).toHaveBeenCalledTimes(2);
     expect(shots.tracked).toBe(1);
+  });
+});
+
+describe('shots from the wall', () => {
+  it('leave from their own gun, while the robot\'s slugs start at its muzzle', () => {
+    const { layers, seen } = board(), shots = new Shots(atlas, layers), pool = shotPool(), { gun } = TUNING, pad = TURRET.pads[2]!;
+    pool.kind.fill(SLUG); pool.count = 2; pool.id[0] = 1; pool.id[1] = 2;
+    pool.x[0] = pool.prevX[0] = gun.x; pool.y[0] = pool.prevY[0] = gun.y - 5;
+    pool.x[1] = pool.prevX[1] = pad.x; pool.y[1] = pool.prevY[1] = pad.y - 5;
+    shots.draw(pool, 1, 0.016, vi.fn(), { x: gun.x + 30, y: gun.y });
+    const [own, wall] = seen['shots']!;
+    expect(own!.x).toBeGreaterThan(gun.x + 25);
+    expect(wall!.x).toBe(pad.x);
   });
 });
 
