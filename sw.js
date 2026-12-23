@@ -1,5 +1,5 @@
 // Filled in by tools/offline.ts at build time. One cache per build, so files from two builds never mix.
-const BASE = "/prismwatch/", FILES = ["/prismwatch/","/prismwatch/assets/index-Kh6AT5wv.js","/prismwatch/assets/game-DJWBD2vo.js","/prismwatch/assets/index-Cq3ml5vl.css","/prismwatch/manifest.webmanifest","/prismwatch/icon-180.png","/prismwatch/icon-192.png","/prismwatch/icon-512.png"], PREFIX = 'prismwatch-', CACHE = PREFIX + "bde6ab64856c", PAGE = "477f243a6f7b458a041f90ff83d782deae528cb722f0aace297177bfe63bc865";
+const BASE = "/prismwatch/", FILES = ["/prismwatch/","/prismwatch/assets/index-ByEgkhby.js","/prismwatch/assets/game-DECESgA4.js","/prismwatch/assets/index-Db0zWNrI.css","/prismwatch/manifest.webmanifest","/prismwatch/icon-180.png","/prismwatch/icon-192.png","/prismwatch/icon-512.png"], PREFIX = 'prismwatch-', CACHE = PREFIX + "70f6ac5836f7", PAGE = "add183241602749392594b9e88abbb0537e5c7a1a7a1369d245c4fc79af06244";
 
 self.addEventListener('install', (event) => {
   // "reload" skips the browser's own cache, which may still hold the last build's page.
