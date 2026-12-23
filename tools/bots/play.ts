@@ -1,4 +1,5 @@
-import type { CommandBody, CreateSim, RunConfig, RunResult, SimEvent, SimState, Speed } from '../../src/contracts';
+import { TICKS_PER_SECOND } from '../../src/contracts';
+import type { CardId, CommandBody, CreateSim, RunConfig, RunResult, SimEvent, SimState, Speed } from '../../src/contracts';
 import { Rng } from '../../src/sim/rng';
 import { aim, sensible } from './policy';
 
@@ -13,7 +14,9 @@ function checkState(s: Readonly<SimState>) {
   if (!Number.isFinite(sum)) throw Error(`non-finite state at tick ${s.tick}`);
 }
 
-export function simulate(createSim: CreateSim, bot: Bot, config: RunConfig, speed: Speed = 1): RunResult {
+export interface Trace { offered: CardId[]; taken: CardId[]; seconds: number }
+
+export function simulate(createSim: CreateSim, bot: Bot, config: RunConfig, speed: Speed = 1, trace?: Trace): RunResult {
   const sim = createSim(config), rng = new Rng(~config.seed), events: SimEvent[] = [];
   const s = sim.state, limit = config.endless ? 400_000 : 60_000;
   // In quarters of a real 60 Hz frame, so a boss warning can slow to x1 mid-reaction.
@@ -23,10 +26,17 @@ export function simulate(createSim: CreateSim, bot: Bot, config: RunConfig, spee
   sim.send({ tick: 0, seq: seq++, kind: 'auto-aim', enabled: true });
   for (let steps = 0; steps < limit; steps++) {
     const result = sim.result();
-    if (result) return result;
+    if (result) {
+      if (trace) trace.seconds = elapsed / (4 * TICKS_PER_SECOND);
+      return result;
+    }
     const { tick } = s;
     if (s.draft) {
-      sim.send({ tick, seq: seq++, kind: 'pick', card: bot === 'random' ? s.draft.offers[rng.int(s.draft.offers.length)]! : sensible(s, s.draft.offers) });
+      const { offers } = s.draft;
+      const card = bot === 'random' ? offers[rng.int(offers.length)]! : sensible(s, offers);
+      trace?.offered.push(...offers);
+      trace?.taken.push(card);
+      sim.send({ tick, seq: seq++, kind: 'pick', card });
     }
     else {
       if (tick % 60 === 0) checkState(s);
@@ -39,8 +49,8 @@ export function simulate(createSim: CreateSim, bot: Bot, config: RunConfig, spee
           if (pending.turn) sim.send({ tick, seq: seq++, ...pending.turn });
           pending = undefined;
         }
-        elapsed += s.boss?.attack ? 4 : 4 / speed;
       }
+      elapsed += s.boss?.attack ? 4 : 4 / speed;
     }
     sim.step();
     events.length = 0;

@@ -1,8 +1,15 @@
 import type { Command, CommandBody, CreateSim, GameUi, GameView, RenderFrame, Replay, RunConfig, RunResult, Sim, SimEvent, Speed, UiActions } from '../contracts';
 import { FixedClock } from '../render/clock';
-import { RUN_BUILD, type StoredRun } from '../meta/run';
+import { outfit, power } from '../meta/config';
+import { BattleLog, recordRun, reopenRun, type HistoryRun, type HistorySnapshot } from '../meta/history';
+import { loadSave, type Box } from '../meta/save';
+import { RUN_BUILD } from '../meta/run';
+
+// Access localStorage only inside guarded Box calls, including the property lookup.
+const device: Box = { getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) };
 
 export interface SessionOptions {
+  readonly storage?: Box;
   readonly createSim: CreateSim;
   readonly newRun: () => RunConfig;
   /** Read at the start of every run, since the player can change them in the menu. */
@@ -11,7 +18,7 @@ export interface SessionOptions {
   readonly onResult: (result: RunResult) => void;
   readonly onLeave: () => void;
   /** Includes the initial wave during construction. Ignore snapshots while showing Home. */
-  readonly onSnapshot?: (run: StoredRun | null) => void;
+  readonly onSnapshot?: (run: HistorySnapshot | null) => void;
   /** Every frame, for sound. The events are borrowed. */
   readonly onFrame?: (frame: RenderFrame) => void;
   readonly onSettings?: (settings: { speed: Speed }) => void;
@@ -23,6 +30,9 @@ export interface SessionOptions {
  */
 export class Session {
   private sim!: Sim;
+  private log!: BattleLog;
+  private gear!: Pick<HistoryRun, 'side' | 'form' | 'build' | 'power'>;
+  private readonly storage: Box;
   private readonly clock = new FixedClock();
   private speed: Speed = 1;
   private paused = false;
@@ -36,6 +46,7 @@ export class Session {
   private ui: GameUi | null = null;
 
   constructor(private readonly options: SessionOptions) {
+    this.storage = options.storage ?? device;
     this.begin();
   }
 
@@ -58,16 +69,20 @@ export class Session {
       if (paused) this.snapshot();
     },
     restart: () => {
+      // Home constructs an idle session at tick zero before the first Play.
+      if (!this.left && !this.resultShown && this.state.tick > 0) this.remember();
       this.begin();
       this.view?.reset();
       this.ui?.reset();
     },
     leave: () => {
+      if (this.left) return;
       this.restoring = null;
       this.paused = true;
       this.clock.reset();
       // The run waits. It ends only when it is won, lost, or a new one begins.
-      this.snapshot();
+      const hash = this.snapshot();
+      if (!this.resultShown) this.remember(undefined, hash ?? this.hash);
       this.left = true;
       this.options.onLeave();
     },
@@ -92,19 +107,39 @@ export class Session {
     return this.sim.hash();
   }
 
-  private snapshot(): void {
-    const { tick, wave, config, phase } = this.state;
-    if (phase === 'won' || phase === 'lost') return;
-    this.options.onSnapshot?.({ build: RUN_BUILD, config, tick, wave, hash: this.hash, commands: [...this.commands] });
+  private launchGear(run?: HistorySnapshot) {
+    const save = loadSave(this.storage);
+    const { form, side, build } = run?.outfit ?? outfit(save);
+    this.gear = { form, side, build, power: run?.startingPower ?? power(save) };
   }
 
-  async resume(run: StoredRun): Promise<boolean> {
+  private remember(result?: RunResult, waiting?: number) {
+    const { config, wave, enemies, boss } = this.state;
+    const { taken, seconds } = this.log;
+    const at = !config.endless && boss && !boss.mini ? enemies.id.indexOf(boss.id) : -1;
+    const bossLeft = result ? result.bossLeft ?? null : at < 0 ? null : enemies.hp[at]! / enemies.maxHp[at]!;
+    recordRun(this.storage, { ...this.gear, stage: config.stage, endless: config.endless, robot: config.robot,
+      main: config.loadout[0]!, won: !!result?.won, left: !result, wave, bossLeft, seconds, speed: this.speed,
+      taken, passed: this.log.passedAtExit(this.state),
+      hurtBy: result?.hurtBy, damageByWeapon: result?.damageByWeapon }, waiting);
+  }
+
+  private snapshot(): number | undefined {
+    const { tick, wave, config, phase } = this.state;
+    if (!this.options.onSnapshot || phase === 'won' || phase === 'lost') return;
+    const hash = this.hash;
+    this.options.onSnapshot({ build: RUN_BUILD, config, tick, wave, hash, startingPower: this.gear.power, commands: [...this.commands] });
+    return hash;
+  }
+
+  async resume(run: HistorySnapshot): Promise<boolean> {
     if (this.restoring || run.build !== RUN_BUILD || !Number.isSafeInteger(run.tick) || run.tick < 0) return false;
     let sim: Sim;
     try { sim = this.options.createSim(run.config); } catch { return false; }
     this.restoring = sim;
     try {
       const { state } = sim, discarded: SimEvent[] = [];
+      const log = new BattleLog();
       let speed: Speed = 1, index = 0;
       let deadline = performance.now() + 10;
       while (state.tick < run.tick || index < run.commands.length) {
@@ -124,11 +159,15 @@ export class Session {
         } else if (state.phase !== 'combat' || state.tick >= run.tick || (command && command.tick < state.tick)) {
           return false;
         }
+        log.step(state, speed, command);
         sim.step();
         sim.drainEvents(discarded);
         discarded.length = 0;
       }
       if (state.tick !== run.tick || state.wave !== run.wave || sim.result() || sim.hash() !== run.hash) return false;
+      this.launchGear(run);
+      this.log = log;
+      reopenRun(this.storage, run.hash);
       this.sim = sim;
       this.commands = [...run.commands];
       this.seq = (this.commands.at(-1)?.seq ?? -1) + 1;
@@ -150,6 +189,8 @@ export class Session {
     this.restoring = null;
     ({ speed: this.speed } = this.options.settings());
     this.sim = this.options.createSim(this.options.newRun());
+    this.launchGear();
+    this.log = new BattleLog();
     this.commands = [];
     this.seq = 0;
     this.events.length = 0;
@@ -172,12 +213,13 @@ export class Session {
     this.commands.push(command);
     this.sim.send(command);
     // A draft choice must show at once, not on the next due tick.
-    if (this.sim.state.phase === 'draft') this.stepOnce();
+    if (this.sim.state.phase === 'draft') this.stepOnce(command);
   }
 
   /** False ends the frame here: a draft has opened, or a boss begins to warn and the rest must run at x1. */
-  private stepOnce(): boolean {
+  private stepOnce(command?: Command): boolean {
     const { state } = this.sim, { wave, phase } = state, warned = !!state.boss?.attack;
+    this.log.step(state, this.speed, command);
     this.sim.step();
     this.sim.drainEvents(this.events);
     if (state.wave !== wave || phase === 'draft' || state.phase === 'draft') this.snapshot();
@@ -199,6 +241,7 @@ export class Session {
       this.resultShown = true;
       this.options.onSnapshot?.(null);
       this.options.onResult(result);
+      this.remember(result);
     }
     const frame: RenderFrame = { state, alpha: state.phase === 'combat' && !this.paused ? this.clock.alpha : 1, events: this.takeEvents(), speed: this.speed, paused: this.paused };
     this.options.onFrame?.(frame);
