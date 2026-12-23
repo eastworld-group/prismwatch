@@ -1,5 +1,5 @@
-import type { CrateId, ItemKey, ItemSlot, ItemTier, SetId, StageId, TurretId, WeaponId } from './ids';
-import type { FamilyId } from './content';
+import type { CrateId, ItemKey, ItemSlot, ItemTier, SetId, StageId, TurretId, WayId, WeaponId } from './ids';
+import type { Ask, FamilyId } from './content';
 import type { Save, Settings } from './save';
 import type { RunConfig, RunResult } from './sim';
 import type { Form, HeroRank, Outfit } from './view';
@@ -7,22 +7,25 @@ import type { Form, HeroRank, Outfit } from './view';
 export type MetaAction =
   /** The family every run starts with. Opens with the first chapter. */
   | { readonly kind: 'colour'; readonly family: FamilyId }
-  /** Rusty's first real weapon, one of FIRST_GUNS. Free, once, when the feature `gun` is open. */
-  | { readonly kind: 'first-gun'; readonly set: SetId }
+  /** Rusty's path, and with it his first real weapon. Free, once, when the feature `gun` is open. */
+  | { readonly kind: 'choose-way'; readonly way: WayId }
   | { readonly kind: 'level-slot'; readonly slot: ItemSlot }
   /** Null takes it off. */
   | { readonly kind: 'wear'; readonly slot: ItemSlot; readonly item: ItemKey | null }
-  /** Three items of one slot and tier become one of the next tier. This one decides the set. Uses spare ones first, and never a worn one while others do. */
+  /** Three items of the slot and tier of this one become one of the next tier, of the set of `goal`. Weapons and backpacks always have the set of Rusty's robot. Uses spare ones first. */
   | { readonly kind: 'merge'; readonly item: ItemKey }
-  /** Every merge that is possible. Makes pieces of the set of `goal` until its next robot is ready, then raises what is worn. Never uses up a worn item or the best piece of the goal's set in a slot. Wears what is better, but leaves the weapon to the player unless it is the same set. */
+  /** Every merge that is possible, worn items too. Wears what is better. */
   | { readonly kind: 'merge-all' }
-  /** Wears the best item in every slot. The set of the weapon breaks ties. */
+  /** Wears the best item in every slot. The set of `goal` breaks ties. */
   | { readonly kind: 'wear-best' }
-  /** Rusty's next form. All six worn items must have its tier. Free, for good, one step at a time. */
-  | { readonly kind: 'evolve' }
-  /** The robot to build next. */
+  /** Rusty's next form. All six worn items must have its tier. Free, for good, one step at a time. `choice` answers what the form asks, see `FormInfo.asks`. */
+  | { readonly kind: 'evolve'; readonly choice?: 0 | 1 }
+  /** Takes the other way at a fork that was passed, or another path (`to` counts WAYS). Costs `road.price`. Form, items and levels stay. His weapons change shape. */
+  | { readonly kind: 'change'; readonly ask: 'way'; readonly to: 0 | 1 | 2 }
+  | { readonly kind: 'change'; readonly ask: Ask; readonly to: 0 | 1 }
+  /** Which set merging makes, and which robot to build next. */
   | { readonly kind: 'goal'; readonly set: SetId }
-  /** Builds the robot of a set, or raises its rank as far as the pieces allow. Needs all six pieces of the set, each at least of the tier of that rank. Nothing is used up. The first one becomes the partner. */
+  /** Builds the robot of a set, or raises its rank as far as the pieces allow. Needs its four pieces of gear, and any weapon and backpack, each at least of the tier of that rank. Never the robot that Rusty is himself. Nothing is used up. The first one becomes the partner. */
   | { readonly kind: 'build-hero'; readonly set: SetId }
   /** Who fights beside Rusty. Null is nobody. */
   | { readonly kind: 'partner'; readonly set: SetId | null }
@@ -73,7 +76,7 @@ export interface HeroInfo {
   readonly rank: HeroRank | 0;
   /** Tier that every piece needs for the next rank, or null at the top. */
   readonly needs: ItemTier | null;
-  /** Best tier owned in each slot, 0 for none. */
+  /** Best tier owned in each slot, 0 for none. Any weapon and backpack count. */
   readonly have: Readonly<Record<ItemSlot, ItemTier | 0>>;
   /** How many of the six are good enough for the next rank. */
   readonly done: number;
@@ -81,11 +84,32 @@ export interface HeroInfo {
   readonly ready: boolean;
 }
 
+export interface ForkInfo {
+  readonly ask: Ask;
+  /** The form that asks. */
+  readonly form: Form;
+  readonly options: readonly { readonly name: string; readonly text: string; /** The robot it leads to. For a side path the first one of that path. */ readonly set: SetId }[];
+  /** Null until his form reaches it. */
+  readonly taken: 0 | 1 | null;
+}
+/** The road of the path he is on, or of the first one before he has chosen. */
+export interface RoadInfo {
+  readonly way: WayId | null;
+  /** The robot he is now, or null before the path. */
+  readonly set: SetId | null;
+  readonly forks: readonly [robot: ForkInfo, side: ForkInfo, build: ForkInfo];
+  /** Who Rusty is now: "Scrap Rusty", "Missile Rusty", "Little Rook", "Laser Rook", and from form 5 on one of the 24 final forms. */
+  readonly name: string;
+  /** What a change costs. */
+  readonly price: number;
+}
 /** How far Rusty is from his next form. */
 export interface FormInfo {
   readonly form: Form;
   /** Tier that all six worn items need, or null at the top. */
   readonly needs: ItemTier | null;
+  /** What the player chooses on the way into the next form, or null. */
+  readonly asks: Ask | null;
   /** The places that are good enough already. */
   readonly met: Readonly<Record<ItemSlot, boolean>>;
   readonly done: number;
@@ -107,6 +131,7 @@ export interface MetaInfo {
   /** Every kind of item owned: best tier first, then by slot. `spare` leaves out a worn one. */
   readonly bag: readonly { readonly item: ItemKey; readonly count: number; readonly spare: number; readonly worn: boolean; readonly merges: boolean }[];
   readonly form: FormInfo;
+  readonly road: RoadInfo;
   /** In the order of SETS. */
   readonly heroes: readonly HeroInfo[];
   /** The bonus of all ranks together: "+12%". */

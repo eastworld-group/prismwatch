@@ -2,7 +2,8 @@ import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemTier, type Se
 import { CHAPTERS, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
 import { countRun, fillOrders, orderById, payAchievements, waveReached } from './counts';
 import { Rng } from '../sim/rng';
-import { receive } from './items';
+import { receive, shaped } from './items';
+import { ownSet } from './road';
 import { nextGoal } from './info';
 import { hasFeature, type Draft } from './progression';
 
@@ -15,10 +16,10 @@ function rollTier(rng: Rng, odds: readonly number[]): ItemTier {
   return ITEM_TIERS.at(-1)!;
 }
 
-function drop(rng: Rng, armed: boolean, set: SetId, tier: ItemTier) {
+function drop(rng: Rng, own: SetId | null, set: SetId, tier: ItemTier) {
   let slot = SLOTS[rng.int(SLOTS.length)]!;
-  while (!armed && slot === 'gun') slot = SLOTS[rng.int(SLOTS.length)]!;
-  return itemKey(set, slot, tier);
+  while (!own && slot === 'gun') slot = SLOTS[rng.int(SLOTS.length)]!;
+  return shaped(itemKey(set, slot, tier), own);
 }
 
 export function openCrate(save: Save, crate: CrateId) {
@@ -29,7 +30,7 @@ export function openCrate(save: Save, crate: CrateId) {
     let tier = rollTier(rng, def.odds);
     if (def.pity && save.sinceEpic + 1 >= def.pity && !sure && i === def.pieces - 1) tier = Math.max(tier, SURE) as ItemTier;
     sure ||= tier >= SURE;
-    drops.push(drop(rng, save.armed, SETS[rng.int(SETS.length)]!, tier));
+    drops.push(drop(rng, ownSet(save), SETS[rng.int(SETS.length)]!, tier));
   }
   const s: Draft = {
     ...save, crates: { ...save.crates, [crate]: save.crates[crate] - 1 }, opened: save.opened + 1,
@@ -40,14 +41,14 @@ export function openCrate(save: Save, crate: CrateId) {
 }
 
 function looseItems(s: Save, r: RunResult, stage: number) {
-  const rng = new Rng(r.config.seed), odds = dropOdds(stage), hunt = huntOf(stage);
+  const rng = new Rng(r.config.seed), odds = dropOdds(stage), hunt = huntOf(stage), own = ownSet(s);
   const others = SETS.filter(set => set !== hunt);
   const amount = Math.floor(r.wavesCleared / LOOT.wavesPerPiece) + Math.min(r.elites, LOOT.fromElites);
   const items = Array.from({ length: amount }, () => {
     const set = r.config.endless ? SETS[rng.int(SETS.length)]! : rng.int(100) < LOOT.hunt ? hunt : others[rng.int(others.length)]!;
-    return drop(rng, s.armed, set, rollTier(rng, odds));
+    return drop(rng, own, set, rollTier(rng, odds));
   });
-  if (r.won && !r.config.endless) items.push(drop(rng, s.armed, hunt, Math.min(LOOT.bossBest, rollTier(rng, odds) + LOOT.bossBetter) as ItemTier));
+  if (r.won && !r.config.endless) items.push(drop(rng, own, hunt, Math.min(LOOT.bossBest, rollTier(rng, odds) + LOOT.bossBetter) as ItemTier));
   return items;
 }
 

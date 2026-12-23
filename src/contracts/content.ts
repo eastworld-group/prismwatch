@@ -1,4 +1,4 @@
-import type { BossId, CardId, Colour, EnemyId, FusionColour, ItemSlot, ItemTier, RoadId, RobotId, SetId, SkillId, StageId, TurretId, WeaponId } from './ids';
+import type { BossId, CardId, Colour, EnemyId, FusionColour, ItemSlot, ItemTier, RoadId, RobotId, SetId, SkillId, StageId, TurretId, WayId, WeaponId } from './ids';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type Shape = 'triangle' | 'square' | 'circle';
@@ -109,17 +109,27 @@ export interface ItemDef {
   /** By tier, lowest first. */
   readonly perks: readonly ItemPerk[];
 }
+/** The choices of the road, in order, each between two: the robot of his path, a second path at small strength, and what he is built for. */
+export type Ask = 'robot' | 'side' | 'build';
+/** `side` is what the path gives to a robot of another path. */
+export interface WayDef { readonly id: WayId; readonly name: string; readonly text: string; readonly sets: readonly [SetId, SetId]; readonly side: { readonly weapon: WeaponId; readonly text: string } }
+/** One of two ends of the road for a robot. `finals`: the names of the final form, by the side path (the two other paths, in the order of WAYS). */
+export interface BuildDef { readonly name: string; readonly finals: readonly [string, string]; readonly text: string; readonly effect: CardEffect; /** Shape of the big weapon. */ readonly shape: 1 | 2 }
+
 /** One evolution of Rusty. `needs`: the tier that all six worn items must have, or null for the first form. The bonus stays for good. */
-export interface FormDef { readonly name: string; readonly needs: ItemTier | null; readonly text: string; readonly effect: CardEffect | null; /** A share of all damage, for good. */ readonly share: number }
+export interface FormDef { /** What the player chooses on the way into this form. */ readonly asks?: Ask; readonly name: string; readonly needs: ItemTier | null; readonly text: string; readonly effect: CardEffect | null; /** A share of all damage, for good. */ readonly share: number }
 
 export interface SetDef {
+  /** The two ends of the road for this robot. */
+  readonly builds: readonly [BuildDef, BuildDef];
   readonly id: SetId;
   readonly name: string;
   readonly text: string;
   /** What his Power Shots look like. */
   readonly shot: Exclude<import('./sim').PowerKind, 'ball'>;
   readonly weapons: readonly [main: WeaponId, pack: WeaponId, third: WeaponId, instead: WeaponId];
-  readonly bonuses: readonly { readonly pieces: 3 | 6; readonly text: string; readonly effect: CardEffect; readonly share?: number }[];
+  /** For 2 and 4 of the four gear items: armour, core, helmet, glove. */
+  readonly bonuses: readonly { readonly pieces: 2 | 4; readonly text: string; readonly effect: CardEffect; readonly share?: number }[];
 }
 
 /** A gun for the city wall. */

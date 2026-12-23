@@ -1,6 +1,6 @@
 import type { CommandBody } from './commands';
 import type { SimEvent } from './events';
-import type { ItemSlot, ItemTier, SetId, Speed, WeaponId } from './ids';
+import type { ItemSlot, ItemTier, SetId, Speed, WayId, WeaponId } from './ids';
 import type { SimState } from './sim';
 
 /** What the renderer gets once per screen frame. Everything in it is borrowed and read-only. */
@@ -23,8 +23,14 @@ export type Form = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** Everything that changes how Rusty looks, and who stands beside him. */
 export interface Outfit {
   readonly form: Form;
+  /** The robot of his road. It decides his shape, the tiers of his items how far each part has grown. Null before he has a path. */
+  readonly robot: SetId | null;
+  /** The path he took beside his own, from form 3 on. */
+  readonly side: WayId | null;
+  /** Which of the two builds, from form 5 on. */
+  readonly build: 0 | 1 | null;
   readonly items: Readonly<Record<ItemSlot, { readonly set: SetId; readonly tier: ItemTier } | null>>;
-  /** What he carries besides his main gun: the weapon in the backpack, then the third. Null is an empty place. */
+  /** What he carries besides his main gun: the weapon in the backpack, the third, and the one of the side path. Null is an empty place. */
   readonly weapons: readonly (WeaponId | null)[];
   readonly partner: { readonly set: SetId; readonly rank: HeroRank } | null;
 }

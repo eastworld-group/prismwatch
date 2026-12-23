@@ -1,7 +1,7 @@
-import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SETS, SLOTS, SPEEDS, TRACKS, type Form, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId, type Settings } from '../contracts';
+import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SETS, SLOTS, SPEEDS, TRACKS, WAYS, type Ask, type Form, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId, type Settings } from '../contracts';
 import { ACHIEVEMENTS, ASCENSION, CRATES, FORMS, HERO, itemKey, MILESTONES, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
 import { fillOrders, orderById } from './counts';
-import { pieces } from './items';
+import { nextHero, pieces, reshape } from './items';
 import { bySlot, hasFeature, type Draft } from './progression';
 import { cleanTurrets } from './turrets';
 
@@ -9,7 +9,7 @@ export function newSave(): Save {
   return {
     version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], stars: {}, bestWave: {}, losses: {}, bestEndless: 0,
     turrets: {}, pads: [null, null, null, null], levels: bySlot(() => 1), worn: bySlot(() => null),
-    bag: {}, form: 1, armed: false, heroes: {}, partner: null, goal: 'rook', crates: { salvage: 0, prime: 0 },
+    bag: {}, form: 1, way: null, robot: null, side: null, build: null, heroes: {}, partner: null, goal: 'hive', crates: { salvage: 0, prime: 0 },
     opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
     counts: {}, colour: null, ascension: 0, ascensionBest: 0, seen: [], settings: { ...DEFAULT_SETTINGS },
   };
@@ -42,12 +42,18 @@ function inventory(v: Fields, s: Draft) {
     if (count) bag[key] = count;
   }
   s.bag = bag;
-  s.armed = v.armed === true;
-  s.form = whole(v.form, FORMS.length, 1) as Form;
+  s.way = WAYS.find(way => way === v.way) ?? null;
+  s.form = s.way ? whole(v.form, FORMS.length, 1) as Form : 1;
+  // A robot kept from an older version counts before its form is reached.
+  const taken = (ask: Ask) => s.way && (v[ask] === 0 || v[ask] === 1) && (ask === 'robot' || s.form > FORMS.findIndex(f => f.asks === ask)) ? v[ask]
+    : s.form > FORMS.findIndex(f => f.asks === ask) ? 0 : null;
+  s.robot = taken('robot');
+  s.side = taken('side');
+  s.build = taken('build');
   s.levels = bySlot(slot => whole(fields(v.levels)[slot], SLOT_MAX, 1));
   s.worn = bySlot(slot => {
     const key = fields(v.worn)[slot] as ItemKey;
-    if (slot === 'gun' && !s.armed) return null;
+    if (slot === 'gun' && !s.way) return null;
     return pieces.get(key)?.slot === slot && bag[key] ? key : null;
   });
   // A robot stays built even if its pieces have since been merged.
@@ -56,7 +62,8 @@ function inventory(v: Fields, s: Draft) {
     if (rank) s.heroes = { ...s.heroes, [set]: rank as HeroRank };
   }
   s.partner = SETS.find(set => set === v.partner && s.heroes[set]) ?? null;
-  s.goal = SETS.find(set => set === v.goal) ?? 'rook';
+  s.goal = SETS.find(set => set === v.goal) ?? nextHero(s);
+  reshape(s);
 }
 
 // Historical unlocks and prices are fixed to the old save formats.
@@ -87,7 +94,7 @@ function fromV3(v: Fields): Fields {
     if (!level) return [];
     const set = level >= 11 && array(fields(v.forks)[id])[0] === 1 ? second : first;
     const tier = level >= 20 ? 6 : level >= 16 ? 5 : level >= 12 ? 4 : level >= 9 ? 3 : 2;
-    return [{ id, set, gun: itemKey(set, 'gun', tier), pack: level >= 8 ? itemKey(set, 'pack', (tier - 1) as ItemTier) : null }];
+    return [{ id, set, second, gun: itemKey(set, 'gun', tier), pack: level >= 8 ? itemKey(set, 'pack', (tier - 1) as ItemTier) : null }];
   });
   const active = owned.find(p => p.id === v.path) ?? owned[0], goal = active?.set ?? 'rook';
   const parts: [string, ItemSlot, Record<string, SetId>][] = [
@@ -125,7 +132,7 @@ function fromV3(v: Fields): Fields {
     for (let n = 2; n <= level; n++) coins += 20 + 10 * (n - 2);
   }
   const achievements = array(v.achievements).map(id => typeof id === 'string' ? id.replace(/^partMax-/, 'slotMax-') : id);
-  return { ...v, version: SAVE_VERSION, achievements, bag, worn, levels, coins, goal, armed: !!active, heroes: {}, partner: null };
+  return { ...v, version: SAVE_VERSION, achievements, bag, worn, levels, coins, goal: null, way: active?.id ?? null, robot: active ? Number(active.set === active.second) : null, heroes: {}, partner: null };
 }
 
 /**

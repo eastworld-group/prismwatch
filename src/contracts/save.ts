@@ -1,4 +1,4 @@
-import type { CrateId, ItemKey, ItemSlot, SetId, Speed, StageId, TurretId } from './ids';
+import type { CrateId, ItemKey, ItemSlot, SetId, Speed, StageId, TurretId, WayId } from './ids';
 import type { FamilyId } from './content';
 import type { Form, HeroRank } from './view';
 
@@ -49,13 +49,17 @@ export interface SaveV4 {
   readonly bag: Readonly<Partial<Record<ItemKey, number>>>;
   /** Rusty's evolution. Never goes back. */
   readonly form: Form;
-  /** The first real weapon has been chosen. */
-  readonly armed: boolean;
+  /** Rusty's path. Null until the first real weapon is chosen. */
+  readonly way: WayId | null;
+  /** What was chosen on the road, each once its form is reached: which robot of the path, which of the two other paths beside it, and which build. */
+  readonly robot: 0 | 1 | null;
+  readonly side: 0 | 1 | null;
+  readonly build: 0 | 1 | null;
   /** Robots built from a full set, with their rank. */
   readonly heroes: Readonly<Partial<Record<SetId, HeroRank>>>;
   /** Which of them fights beside Rusty. */
   readonly partner: SetId | null;
-  /** The robot the player is building. Merging makes pieces of its set. */
+  /** Merging makes gear of this set. Starts as the other robot of the path, so that it can fight beside Rusty. */
   readonly goal: SetId;
   readonly crates: Readonly<Record<CrateId, number>>;
   /** Crates opened in all. Also seeds what the next one holds. */
