@@ -5,7 +5,7 @@ import { clamp, type Layers, lerp, noise, WHITE } from './paint';
 
 /** All the smoke there can be. When it runs out the oldest puff is used again, so trails get shorter and never slower. */
 export const PUFFS = 640;
-/** From this share of the way down a missile flashes, and the place where it will land is marked. */
+/** From this share of the way down a missile turns red, and the place where it will land is marked. */
 export const CLOSE = 0.66;
 /** Smoke of a warhead and of a dart: seconds it stays, width at the start and the end, and room between two puffs. */
 const TRAIL = { warhead: { life: 7, from: 7.5, to: 30, gap: 10, alpha: 0.6 }, dart: { life: 2.6, from: 3.8, to: 13, gap: 9, alpha: 0.5 } } as const;
@@ -57,7 +57,7 @@ export class Fallers {
     under.sprite(glow, tx, ty, 0.34 * k * burn, 0.34 * k * burn, 0, 0xffd08a, 1);
     // Air burns at its nose.
     foeLight.sprite(spark, v.x + dx * r * 1.6, v.y + dy * r * 1.6, k * (0.4 + share * 0.8), k * (0.4 + share * 0.8), 0, 0xffb070, 0.25 + share * 0.6);
-    if (share > CLOSE && vy > 0) this.mark(v.x + (vx / vy) * (TUNING.baseLine - v.y), (share - CLOSE) / (1 - CLOSE), k, time);
+    if (share > CLOSE && vy > 0) this.mark(v.x + (vx / vy) * (TUNING.baseLine - v.y), (share - CLOSE) / (1 - CLOSE), k);
   }
 
   private smoke(v: EnemyView, x: number, y: number, look: (typeof TRAIL)[keyof typeof TRAIL]): void {
@@ -74,14 +74,14 @@ export class Fallers {
   }
 
   /** A flat ring on the city that closes as the missile comes down. */
-  private mark(x: number, near: number, k: number, time: number): void {
+  private mark(x: number, near: number, k: number): void {
     const { foes, foeLight } = this.layers, { ring, glow, soft } = this.atlas, y = TUNING.baseLine + 6;
     if (x < -10 || x > 550) return;
-    const beat = 0.65 + 0.35 * Math.sin(time * 16), a = clamp(near * 5, 0, 1), wide = lerp(0.42, 0.17, near) * k;
-    foes.sprite(ring, x, y, wide, wide * 0.4, 0, 0xff3a26, a * beat);
+    const a = clamp(near * 5, 0, 1), wide = lerp(0.42, 0.17, near) * k;
+    foes.sprite(ring, x, y, wide, wide * 0.4, 0, 0xff3a26, a);
     foes.sprite(ring, x, y, 0.13 * k, 0.05 * k, 0, 0xffd0c0, a);
-    foes.line(soft, x, y - 20 * k, x, y - 3, 1.4, 3, 0xff4a30, 0, a * beat);
-    foeLight.sprite(glow, x, y, 0.5 * k, 0.2 * k, 0, 0xff3a20, a * beat * 0.8);
+    foes.line(soft, x, y - 20 * k, x, y - 3, 1.4, 3, 0xff4a30, 0, a);
+    foeLight.sprite(glow, x, y, 0.5 * k, 0.2 * k, 0, 0xff3a20, a * 0.8);
     if (near > 0.8) foeLight.sprite(glow, x, y, 0.2 * k, 0.1 * k, 0, WHITE, (near - 0.8) * 4);
   }
 }

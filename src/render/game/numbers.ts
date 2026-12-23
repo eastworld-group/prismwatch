@@ -2,20 +2,22 @@ import { FIELD_W, type EntityId } from '../../contracts/ids';
 import type { Atlas, PicName } from './atlas';
 import { clamp, lerp, type Painter, type Pic, WHITE, WORLD } from './paint';
 
-const SLOTS = 40;
-const LIFE = 0.62;
+const SLOTS = 6;
+const LIFE = 0.5;
 
-export interface DamageNumber { id: EntityId; x: number; y: number; amount: number; blocked: number; focused: boolean; age: number; pop: number; side: number; live: boolean }
+export interface DamageNumber { id: EntityId; x: number; y: number; amount: number; blocked: number; focused: boolean; age: number; pop: number; live: boolean }
 
 /** How long hits on one enemy add up into one number, and how many numbers may show, at a given game pace. */
-export const mergeWindow = (pace: number) => (pace < 1.5 ? 0.15 : pace < 3 ? 0.24 : 0.36);
-export const numberCap = (pace: number) => (pace < 1.5 ? SLOTS : pace < 3 ? 24 : 12);
+export const mergeWindow = (pace: number) => (pace < 1.5 ? 0.19 : pace < 3 ? 0.26 : 0.34);
+export const numberCap = (pace: number) => (pace < 1.5 ? SLOTS : pace < 3 ? 5 : 4);
 
 /** Damage numbers. Hits on the same enemy join into one that keeps growing for a moment. */
 export class DamageNumbers {
-  readonly slots: DamageNumber[] = Array.from({ length: SLOTS }, () => ({ id: 0, x: 0, y: 0, amount: 0, blocked: 0, focused: false, age: 0, pop: 0, side: 0, live: false }));
+  readonly slots: DamageNumber[] = Array.from({ length: SLOTS }, () => ({ id: 0, x: 0, y: 0, amount: 0, blocked: 0, focused: false, age: 0, pop: 0, live: false }));
   private count = 0;
-  private side = 1;
+  private readonly ranked = this.slots.slice();
+  private readonly boxes = Array.from({ length: SLOTS }, () => ({ x: 0, y: 0, w: 0, h: 0 }));
+  private shown = 0;
   private readonly digits: readonly Pic[];
 
   constructor(private readonly atlas: Atlas, private readonly layer: Painter) {
@@ -36,28 +38,40 @@ export class DamageNumbers {
         s.amount += amount;
         if (armoured) s.blocked += amount;
         s.focused ||= focused;
-        s.pop = 1; s.x = x + s.side * 6; s.y = y;
+        s.pop = 1;
         return;
       }
-      if (s.age > window && (!weakest || s.amount < weakest.amount)) weakest = s;
+      if (!weakest || s.amount < weakest.amount) weakest = s;
     }
-    // Full: a bigger hit may take the place of the smallest number that has been read already.
+    // A large hit can displace small hits even in the same frame.
     const slot = this.count < numberCap(pace) && free ? free : weakest && weakest.amount < amount ? weakest : null;
     if (!slot) return;
     if (!slot.live) this.count++;
-    this.side = -this.side;
-    slot.live = true; slot.id = id; slot.x = x + this.side * 6; slot.y = y; slot.amount = amount; slot.blocked = armoured ? amount : 0; slot.focused = focused; slot.age = 0; slot.pop = 1; slot.side = this.side;
+    slot.live = true; slot.id = id; slot.x = x; slot.y = y; slot.amount = amount; slot.blocked = armoured ? amount : 0; slot.focused = focused; slot.age = 0; slot.pop = 1;
   }
 
-  draw(dt: number): void {
+  draw(dt: number, pace = 1, busy = false): void {
+    // Insertion sort into fixed scratch space. Largest totals claim space first.
+    let count = 0;
     for (const s of this.slots) {
       if (!s.live) continue;
       s.age += dt; s.pop = Math.max(0, s.pop - dt * 9);
       if (s.age >= LIFE) { s.live = false; this.count--; continue; }
+      let i = count++;
+      while (i > 0 && this.ranked[i - 1]!.amount < s.amount) {
+        this.ranked[i] = this.ranked[i - 1]!;
+        i--;
+      }
+      this.ranked[i] = s;
+    }
+    this.shown = 0;
+    for (let i = 0; i < count && this.shown < numberCap(pace); i++) {
+      const s = this.ranked[i]!;
+      if ((busy || count >= 4) && s.amount < this.ranked[0]!.amount * 0.2) break;
       const f = s.age / LIFE, rise = 1 - (1 - f) * (1 - f), grey = s.blocked > s.amount / 2;
-      const size = WORLD * (s.focused ? 1.02 : 0.86) * (grey ? 0.82 : 1) * (1 + s.pop * 0.42) * Math.min(1.35, 1 + s.amount / 400);
+      const size = WORLD * (s.focused ? 1.02 : 0.86) * (grey ? 0.82 : 1) * (1 + s.pop * 0.18) * Math.min(1.18, 1 + s.amount / 800);
       const alpha = f < 0.6 ? 1 : 1 - (f - 0.6) / 0.4;
-      this.write(s.amount, clamp(s.x + s.side * rise * 7, 24, FIELD_W - 24), s.y - 10 - rise * 22, size, grey ? 0x93a3ab : s.focused ? 0xffdf7a : WHITE, alpha);
+      this.write(s.amount, s.x, s.y - 10 - rise * 22, size, grey ? 0x93a3ab : s.focused ? 0xffdf7a : WHITE, alpha);
     }
   }
 
@@ -65,10 +79,17 @@ export class DamageNumbers {
     let n = Math.max(1, Math.round(amount));
     const short = n >= 10000;
     if (short) n = Math.round(n / 1000);
-    let width = short ? this.atlas.nk.w : 0;
-    for (let k = n; k > 0; k = Math.floor(k / 10)) width += this.digits[k % 10]!.w;
-    // Outlines overlap, so the digits sit close.
     const tight = 4.4;
+    let width = short ? this.atlas.nk.w : tight;
+    for (let k = n; k > 0; k = Math.floor(k / 10)) width += this.digits[k % 10]!.w - tight;
+    const w = width * size / 2, h = this.atlas.nk.h * size / 2;
+    x = clamp(x, w + 3, FIELD_W - w - 3);
+    for (let i = 0; i < this.shown; i++) {
+      const b = this.boxes[i]!;
+      if (Math.abs(x - b.x) < w + b.w + 4 && Math.abs(y - b.y) < h + b.h + 4) return;
+    }
+    const box = this.boxes[this.shown++]!;
+    box.x = x; box.y = y; box.w = w; box.h = h;
     let at = x + (width * size) / 2;
     if (short) { at -= (this.atlas.nk.w / 2) * size; this.layer.sprite(this.atlas.nk, at, y, size, size, 0, tint, alpha); at -= (this.atlas.nk.w / 2 - tight) * size; }
     for (let k = n; k > 0; k = Math.floor(k / 10)) {

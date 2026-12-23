@@ -91,12 +91,33 @@ describe('boss warnings', () => {
 describe('bosses', () => {
   const setup = () => {
     const it = board(), effects = new Effects(atlas, it.layers.fx, it.layers.bodies), stage = { jolt: vi.fn(), wash: vi.fn(), hold: vi.fn(), alarm: vi.fn() };
-    return { ...it, stage, enemies: new Enemies(atlas, it.layers), bosses: new Bosses(atlas, it.layers, effects, new Arcs(atlas, it.layers), new Lettering(atlas), stage) };
+    return { ...it, stage, effects, enemies: new Enemies(atlas, it.layers), bosses: new Bosses(atlas, it.layers, effects, new Arcs(atlas, it.layers), new Lettering(atlas), stage) };
   };
   const field = (boss: BossState, y: number): SimState => {
     const enemies = enemyPool(); enemies.count = 1; enemies.id[0] = 1; enemies.x[0] = enemies.prevX[0] = 270; enemies.y[0] = enemies.prevY[0] = y; enemies.elite[0] = boss.mini ? 1 : 0;
     return { boss, enemies, aim: { x: 350, y: 100, auto: false, handUntil: 0 } } as unknown as SimState;
   };
+
+  it('keeps stop feedback at the boss and suppresses repeat captions and reduced flashes', () => {
+    const { bosses, enemies, effects, seen, wipe, stage } = setup();
+    const state = field({ boss: 'shuttlewight', id: 1, second: false, stunned: 0, mini: true, attack: null }, 190);
+    enemies.draw(state.enemies, 1, 1, 0.05, 1, 1);
+    const draw = (dt: number) => {
+      wipe(); bosses.draw(state, enemies, 1, dt); effects.draw(dt);
+      return seen['marks']!.filter(q => q.pic.startsWith('big:'));
+    };
+    draw(0.05);
+    bosses.struck('test', true, 270, 190);
+    expect(draw(0.05)[0]!.y).toBeLessThan(310);
+    expect(draw(0.6)).toHaveLength(0);
+    bosses.struck('test', true, 270, 190);
+    expect(draw(0.2)).toHaveLength(0);
+    expect(seen['marks']!.some(q => q.pic === 'star')).toBe(true);
+    bosses.struck('test', true, 270, 190, true);
+    expect(draw(0.2)).toHaveLength(0);
+    expect(seen['marks']!.some(q => q.pic === 'star')).toBe(false);
+    expect(stage.wash).not.toHaveBeenCalled();
+  });
 
   it('all draw every attack, large and small, and one that nobody has drawn yet', () => {
     for (const def of BOSSES) for (const mini of [false, true]) for (const attack of [...def.attacks, ...def.second.attacks, { ...def.attacks[0]!, id: 'something-new' }]) for (const second of mini ? [false] : [false, true]) {
@@ -126,6 +147,21 @@ describe('entities are followed by id', () => {
     enemies.draw(pool, 1, 0, 0.016, 1, 9);
     expect(seen['bodies']).toHaveLength(0);
     expect(enemies.find(9)).toMatchObject({ boss: true, x: 270, y: 210 });
+  });
+
+  it('adds a steady outlined marker at the last quarter of the descent', () => {
+    const { layers, seen, wipe } = board(), enemies = new Enemies(atlas, layers), pool = enemyPool();
+    pool.kind[0] = ENEMIES.findIndex(e => e.id === 'scout');
+    pool.count = 1; pool.id[0] = 5; pool.x[0] = 100;
+    pool.y[0] = TUNING.baseLine * 0.75 - 1;
+    enemies.draw(pool, 1, 0, 0.016, 0);
+    expect(seen['warn']).toHaveLength(0);
+    pool.y[0] += 1;
+    enemies.draw(pool, 1, 1, 0.016, 0);
+    const marker = seen['warn']!.slice();
+    expect(marker).toHaveLength(2);
+    wipe(); enemies.draw(pool, 1, 2, 0.016, 1);
+    expect(seen['warn']).toEqual(marker);
   });
 
   it('draws a new enemy where it is, and a known one between its last two ticks', () => {
@@ -184,6 +220,26 @@ describe('damage numbers', () => {
     expect(live(n).map((s) => s.amount)).toEqual([11, 1, 7]);
   });
 
+  it('reserves overlapping space for the biggest hit and skips chip damage when busy', () => {
+    const { layers, seen } = board(), n = new DamageNumbers(atlas, layers.marks);
+    for (let i = 0; i < 6; i++) n.hit(i, i * 60, 100, i === 3 ? 800 : 1, false, false, 1);
+    n.hit(8, 180, 100, 9999, true, false, 1);
+    n.hit(9, 180, 100, 8888, true, false, 1);
+    n.draw(0.016);
+    expect(seen['marks']!.map(q => q.pic)).toEqual(['n9', 'n9', 'n9', 'n9']);
+  });
+
+  it('rechecks label bounds when a merge grows and when the pace changes', () => {
+    const { layers, seen, wipe } = board(), n = new DamageNumbers(atlas, layers.marks);
+    for (let i = 0; i < 6; i++) n.hit(i, 50 + i * 13, 100, 8, false, false, 1);
+    n.draw(0, 4);
+    expect(seen['marks']).toHaveLength(4);
+    wipe();
+    n.hit(0, 50, 100, 24, true, false, 1);
+    n.draw(0);
+    expect(seen['marks']!.map(q => q.pic)).toEqual(['n2', 'n3', 'n8', 'n8', 'n8', 'n8']);
+  });
+
   it('never shows more than the cap, and fewer at x4', () => {
     const n = new DamageNumbers(atlas, board().layers.marks);
     for (let i = 0; i < 300; i++) n.hit(i, 0, 0, 5, false, false, 4);
@@ -195,6 +251,24 @@ describe('damage numbers', () => {
 });
 
 describe('effects', () => {
+  it('shrinks and dims new rings across frames and recovers when the field clears', () => {
+    const { layers } = board(), sprite = vi.spyOn(layers.fx, 'sprite');
+    const effects = new Effects(atlas, layers.fx, layers.ground);
+    const ring = () => effects.pop(atlas.ring, 0, 0, 1, 1, 0.4, 0xffffff, 1);
+    effects.beginFrame(1);
+    for (let i = 0; i < 12; i++) ring();
+    effects.draw(0.01);
+    const first = sprite.mock.calls[0]!, last = sprite.mock.calls[11]!;
+    expect(last[3]).toBeLessThan(first[3]); expect(last[7]).toBeLessThan(first[7]);
+    effects.beginFrame(1);
+    const strength = effects.strength;
+    expect(strength).toBeLessThan(1);
+    effects.beginFrame(1, 4);
+    expect(effects.strength).toBeLessThan(strength);
+    effects.draw(1); effects.beginFrame(1);
+    expect(effects.strength).toBe(1);
+  });
+
   it('stay within their fixed pools however much explodes', () => {
     const { layers, seen } = board(), effects = new Effects(atlas, layers.fx, layers.bodies);
     effects.beginFrame(1);

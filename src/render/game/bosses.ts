@@ -53,6 +53,12 @@ export class Bosses {
   private trail = 1;
   private barIn = 0;
   private radius = 90;
+  private sinceStop = 9;
+  private caption = 0;
+
+  get numberX(): number {
+    return this.rig.x + (this.rig.x < FIELD_W / 2 ? 1 : -1) * (this.radius * 1.4 + 44);
+  }
   /** 1, or less for the small boss in the middle of a stage. */
   private size = 1;
   private smoke = 0;
@@ -65,7 +71,7 @@ export class Bosses {
   }
 
   clear(): void {
-    this.boss = null; this.id = 0; this.card = 9; this.end = -1; this.barIn = 0; this.attackId = null; this.knock = this.roll = 0;
+    this.boss = null; this.id = 0; this.card = 9; this.end = -1; this.barIn = 0; this.attackId = null; this.knock = this.roll = this.caption = 0; this.sinceStop = 9;
     this.warnings.clear(); this.shout.clear();
   }
 
@@ -76,7 +82,7 @@ export class Bosses {
   get ending(): boolean { return this.end >= 0; }
 
   private meet(boss: BossId, id: EntityId, y: number, small: boolean): void {
-    this.boss = boss; this.id = id; this.name = words(boss); this.end = -1; this.trail = 1; this.barIn = 0; this.knock = this.roll = 0; this.smoke = 0; this.attackId = null; this.faces = 0;
+    this.boss = boss; this.id = id; this.name = words(boss); this.end = -1; this.trail = 1; this.barIn = 0; this.knock = this.roll = this.caption = 0; this.sinceStop = 9; this.smoke = 0; this.attackId = null; this.faces = 0;
     this.size = small ? BOSS.miniSize : 1; this.radius = (bossDefs.find((d) => d.id === boss)?.radius ?? 90) * this.size;
     Object.assign(this.pose, { attack: null, wind: 0, strike: 0, stun: 0, second: 0, flip: 1, health: 1, turn: 1, drift: 0 });
     this.rig.apart = this.rig.heat = this.rig.flash = this.rig.rotation = 0; this.rig.x = 270; this.rig.y = y; this.rig.shade = WHITE;
@@ -102,18 +108,21 @@ export class Bosses {
     this.roll = 1;
     effects.scrap(rig.x, rig.y, 26, 420, 2.6); effects.burst(rig.x, rig.y, 50, 760, 0.9, 7, tint);
     effects.pop(atlas.shock, rig.x, rig.y, 0.8, 5, 0.55, tint, 1, 0.2); effects.pop(atlas.glow, rig.x, rig.y, 3, 7, 0.5, 0xffe2b0, 1, 0.2);
-    for (let i = 0; i < 7; i++) effects.pop(atlas.smoke, rig.x + (Math.random() - 0.5) * 170, rig.y + (Math.random() - 0.5) * 120, 1.2, 3.4, 1.2, 0x2a2630, 0.8, 0.1, this.layers.bodies, i, 0, i * 0.05);
+    for (let i = 0; i < 7; i++) effects.pop(atlas.smoke, rig.x + (Math.random() - 0.5) * 170, rig.y + (Math.random() - 0.5) * 120, 1.2, 3.4, 1.2, 0x2a2630, 0.8, 0.1, this.layers.ground, i, 0, i * 0.05);
   }
 
   /** Stopped or not, this is the loudest moment of a fight. */
-  struck(id: string, stopped: boolean, x: number, y: number): void {
+  struck(id: string, stopped: boolean, x: number, y: number, calm = false): void {
     const { effects, atlas, rig, stage } = this, at = this.warnings.centre() ?? { x, y };
     if (stopped) {
-      this.warnings.shatter();
-      this.shout.say('STOPPED!', clamp(rig.y + this.radius + 118, 330, 560), 0xffe07a);
-      this.knock = 1; this.roll = at.x > rig.x ? -1 : at.x < rig.x ? 1 : Math.random() < 0.5 ? 1 : -1;
-      stage.jolt(0.75); stage.hold(0.09); stage.wash(0x9fe2ff, 0.55);
-      effects.pop(atlas.shock, rig.x, rig.y, 0.6, 4.4, 0.5, 0xbfe9ff, 1, 0.2); effects.burst(rig.x, rig.y, 44, 720, 0.8, 6, 0xffe07a); effects.scrap(rig.x, rig.y, 12, 360, 1.9);
+      const repeat = this.sinceStop < 3;
+      this.sinceStop = 0;
+      if (repeat) {
+        if (!calm) effects.pop(atlas.star, rig.x, rig.y + this.radius + 12, 0.65, 0.3, 0.18, AMBER, 0.75, 0, this.layers.marks);
+        return;
+      }
+      this.caption = 0.55;
+      if (!calm) { this.knock = 0.35; this.roll = at.x > rig.x ? -0.35 : 0.35; }
       return;
     }
     const attack = this.boss ? attackOf(this.boss, id) : undefined, hit = attack?.hit ?? { damage: 1 };
@@ -125,11 +134,11 @@ export class Bosses {
       this.arcs.add(STRIKE, from, at.y, to, 884, this.boss ? BOSS_TINT[this.boss] : RED, 1);
       effects.pop(atlas.shock, to, 880, 0.6, 4.6, 0.6, 0xff6a3a, 1, 0.2); effects.pop(atlas.glow, to, 880, 2, 6, 0.5, 0xff8a4a, 1, 0.2);
       effects.jet(to, 876, 44, 900, 0.8, 7, 0xffa04a, -Math.PI / 2, 2.4); effects.scrap(to, 870, 16, 480, 1.6);
-      for (let i = 0; i < 5; i++) effects.pop(atlas.smoke, to + (i - 2) * 46, 880 - (i % 2) * 20, 1, 3.6, 1.3, 0x241c22, 0.85, 0.15, this.layers.bodies, i, 0, i * 0.04);
+      for (let i = 0; i < 5; i++) effects.pop(atlas.smoke, to + (i - 2) * 46, 880 - (i % 2) * 20, 1, 3.6, 1.3, 0x241c22, 0.85, 0.15, this.layers.ground, i, 0, i * 0.04);
       stage.jolt(1); stage.alarm(1); stage.hold(0.07);
     }
     // These do not hurt the city, so the picture has to say what they did.
-    const { foes, foeLight, bodies } = this.layers;
+    const { foes, foeLight, ground } = this.layers;
     if (hit.heal) {
       effects.pop(atlas.ring, rig.x, rig.y, 5, 1, 0.45, 0xff8acb, 1, 0.5, foeLight); effects.pop(atlas.ring, rig.x, rig.y, 7, 1.1, 0.7, 0xff8acb, 1, 0.5, foeLight); effects.pop(atlas.glow, rig.x, rig.y, 7, 3, 0.9, 0xff5ab0, 1, 0.4, foeLight);
       for (let i = 0; i < 16; i++) effects.pop(atlas.plus, rig.x + (Math.random() - 0.5) * 230, rig.y + (Math.random() - 0.5) * 160, 0.8, 3.4, 0.9, 0xffc0e2, 1, 0.5, foes, 0, 0, i * 0.03);
@@ -144,7 +153,7 @@ export class Bosses {
       for (const m of mouths.length ? mouths : [at]) {
         effects.pop(atlas.glow, m.x, m.y, 1.5, 5, 0.7, 0xff8a3a, 1, 0.3, foeLight); effects.pop(atlas.shock, m.x, m.y, 0.2, 1.8, 0.6, 0xffb45a, 1, 0.3, foeLight); effects.pop(atlas.flare, m.x, m.y, 1, 2.4, 0.3, 0xffe2b0, 1, 0.3, foeLight);
         effects.jet(m.x, m.y, 22, 620, 0.8, 7, 0xffb45a, Math.PI / 2, 2.2);
-        for (let i = 0; i < 4; i++) effects.pop(atlas.smoke, m.x + (i - 1.5) * 26, m.y + 10 + i * 9, 0.8, 2.6, 1.1, 0x6a5058, 0.8, 0.15, bodies, i, 0, i * 0.05);
+        for (let i = 0; i < 4; i++) effects.pop(atlas.smoke, m.x + (i - 1.5) * 26, m.y + 10 + i * 9, 0.8, 2.6, 1.1, 0x6a5058, 0.8, 0.15, ground, i, 0, i * 0.05);
       }
     }
     if (hit.jamTicks) for (let i = 0; i < 5; i++) this.arcs.add(STATIC, at.x + (i - 2) * 30, at.y, 230 + i * 24, 800 + (i % 2) * 40, 0xb4e6ff, 1.2);
@@ -166,6 +175,8 @@ export class Bosses {
 
   draw(state: Readonly<SimState>, enemies: Enemies, time: number, dt: number): void {
     const { rig, pose, boss: known } = this, now = state.boss;
+    this.sinceStop += dt;
+    this.caption = Math.max(0, this.caption - dt);
     pose.t = time;
     if (now && now.id !== this.id && this.end < 0) this.meet(now.boss, now.id, 0, now.mini);
     const seen = now && now.id === this.id ? enemies.find(now.id) : undefined;
@@ -186,7 +197,7 @@ export class Bosses {
       this.knock = ease(this.knock, 0, dt, 5); this.roll = ease(this.roll, 0, dt, 3.4);
       const tense = attack ? pose.wind * pose.wind : 0;
       rig.x = seen.x + Math.sin(time * 83) * tense * 2.6; rig.y = seen.y + Math.sin(time * 1.7) * 4 - this.knock * 30 + pose.stun * 9 + Math.sin(time * 71) * tense * 1.6;
-      rig.rotation = this.roll * 0.24 + pose.stun * Math.sin(time * 2.6) * 0.05; rig.scale = this.size * (1 + this.knock * 0.05); rig.flash = seen.flash * (pose.stun > 0.5 ? 1.5 : 1);
+      rig.rotation = this.roll * 0.24 + pose.stun * Math.sin(time * 2.6) * 0.05; rig.scale = this.size * (1 + this.knock * 0.05); rig.flash = seen.flash * 0.5;
       rig.shade = pose.stun > 0.5 ? 0xb9c0da : cold ? 0xc4e6ff : WHITE;
       const tint = BOSS_TINT[now.boss];
       this.layers.under.sprite(this.atlas.glow, rig.x, rig.y, this.radius / 21, this.radius / 26, 0, pose.stun > 0.5 ? AMBER : tint, 0.4 + pose.second * 0.2 + pose.stun * 0.3);
@@ -194,6 +205,9 @@ export class Bosses {
       if (shield > 0) { const k = (this.radius + 24) / 80; this.layers.foes.sprite(this.atlas.ring, rig.x, rig.y, k * 1.3, k, 0, 0x8fd0ff, 0.75 + 0.2 * Math.sin(time * 5)); }
       this.wounds(share, time, dt);
       if (pose.stun > 0.05) this.stars(time, pose.stun);
+      if (this.caption > 0 && !attack) {
+        this.text.write(this.layers.marks, 'STOPPED!', clamp(rig.x, 90, FIELD_W - 90), rig.y + this.radius + 26, 0.62, 0xffe07a, Math.min(1, this.caption / 0.18));
+      }
       this.warnings.draw(now, state.aim, rig.x, rig.y, this.radius, seen.x, seen.x - (slot < 0 ? seen.x : pool.x[slot]!), seen.y - (slot < 0 ? seen.y : pool.y[slot]!), time, dt);
       if (this.small) this.tag(share, dt); else this.bar(share, stunned, attack !== null, time, dt);
     } else if (this.end >= 0 && known) this.finale(known, dt);
@@ -214,7 +228,7 @@ export class Bosses {
 
   /** The small boss has had enough: a puff, and it is gone. */
   private leave(): void {
-    for (let i = 0; i < 5; i++) this.effects.pop(this.atlas.smoke, this.rig.x + (i - 2) * 26, this.rig.y + (i % 2) * 22 - 11, 0.8, 2.2, 0.9, 0x8a8494, 0.8, 0.15, this.layers.bodies, i, 0, i * 0.03);
+    for (let i = 0; i < 5; i++) this.effects.pop(this.atlas.smoke, this.rig.x + (i - 2) * 26, this.rig.y + (i % 2) * 22 - 11, 0.8, 2.2, 0.9, 0x8a8494, 0.8, 0.15, this.layers.ground, i, 0, i * 0.03);
   }
 
   /** Smoke and fire where it has been hurt. */
@@ -223,10 +237,10 @@ export class Bosses {
     this.smoke -= dt;
     if (this.smoke > 0 || dt === 0) return;
     this.smoke = share < 0.3 ? 0.07 : share < 0.78 ? 0.16 : 0.3;
-    if (chimney) effects.pop(atlas.smoke, rig.x + (Math.random() - 0.5) * 16, rig.y - 118 * this.size, 0.5, 1.9, 1.3, 0x3a2e30, 0.75, 0.05, this.layers.bodies, time);
+    if (chimney) effects.pop(atlas.smoke, rig.x + (Math.random() - 0.5) * 16, rig.y - 118 * this.size, 0.5, 1.9, 1.3, 0x3a2e30, 0.75, 0.05, this.layers.ground, time);
     if (share > 0.78) return;
     const a = Math.floor(Math.random() * (share < 0.3 ? 5 : 2)) * 2.4 + 0.6, x = rig.x + Math.cos(a) * radius * 0.55, y = rig.y + Math.sin(a) * radius * 0.4;
-    effects.pop(atlas.smoke, x, y, 0.3, 1.3, 0.9, 0x2c2830, 0.7, 0.05, this.layers.bodies, time);
+    effects.pop(atlas.smoke, x, y, 0.3, 1.3, 0.9, 0x2c2830, 0.7, 0.05, this.layers.ground, time);
     effects.pop(atlas.flame, x, y - 6, 0.7, 0.3, 0.3, 0xff8a3a, 0.95, 0.2, this.layers.foeLight);
     if (share < 0.3) effects.burst(x, y, 2, 240, 0.4, 4, 0xffb04a);
   }
@@ -300,7 +314,7 @@ export class Bosses {
       if (this.next <= 0) {
         this.next = lerp(0.13, 0.05, f);
         const bx = x + (Math.random() - 0.5) * radius * 2.4, by = y + (Math.random() - 0.5) * radius * 1.5;
-        effects.pop(atlas.glow, bx, by, 0.8, 2.6, 0.3, 0xffa04a, 1, 0.2); effects.pop(atlas.glow, bx, by, 0.5, 1.2, 0.16, WHITE, 1, 0.3); effects.pop(atlas.smoke, bx, by, 0.8, 2.6, 0.9, 0x2a2630, 0.8, 0.1, layers.bodies, bx);
+        effects.pop(atlas.glow, bx, by, 0.8, 2.6, 0.3, 0xffa04a, 1, 0.2); effects.pop(atlas.glow, bx, by, 0.5, 1.2, 0.16, WHITE, 1, 0.3); effects.pop(atlas.smoke, bx, by, 0.8, 2.6, 0.9, 0x2a2630, 0.8, 0.1, layers.ground, bx);
         effects.burst(bx, by, 9, 420, 0.5, 5, 0xffb45a); effects.scrap(bx, by, 3, 300, 1.6); stage.jolt(0.16);
       }
       return;
@@ -308,16 +322,16 @@ export class Bosses {
     if (!this.bang && this.small) {
       this.bang = true; rig.heat = 0; stage.jolt(0.55);
       effects.pop(atlas.shock, rig.x, rig.y, 0.4, 3.2, 0.5, tint, 1, 0.15); effects.pop(atlas.glow, rig.x, rig.y, 1.6, 4.4, 0.5, 0xffe2b0, 1, 0.2); effects.burst(rig.x, rig.y, 46, 640, 1, 6, tint); effects.scrap(rig.x, rig.y, 18, 420, 2);
-      for (let i = 0; i < 6; i++) effects.pop(atlas.smoke, rig.x + Math.cos(i * 1.05) * radius * 0.7, rig.y + Math.sin(i * 1.05) * radius * 0.7, 0.8, 2.6, 1.2, 0x2a2430, 0.8, 0.1, layers.bodies, i);
+      for (let i = 0; i < 6; i++) effects.pop(atlas.smoke, rig.x + Math.cos(i * 1.05) * radius * 0.7, rig.y + Math.sin(i * 1.05) * radius * 0.7, 0.8, 2.6, 1.2, 0x2a2430, 0.8, 0.1, layers.ground, i);
     }
     if (!this.bang) {
       this.bang = true; rig.heat = 0; rig.rotation = 0;
       stage.wash(0xffc890, 0.8); stage.jolt(1); stage.hold(0.12);
-      const { x, y } = rig, { fx, bodies } = layers;
+      const { x, y } = rig, { fx, ground } = layers;
       for (const [to, life, colour, wait] of [[11, 1.1, WHITE, 0], [8, 1.3, tint, 0.09], [6, 1.5, 0xffb45a, 0.2]] as const) effects.pop(atlas.shock, x, y, 0.6, to, life, colour, 1, 0.12, fx, 0, 0, wait);
       effects.pop(atlas.ring, x, y, 0.5, 8, 1, WHITE, 1, 0.1); effects.pop(atlas.glow, x, y, 4, 11, 1.1, tint, 0.9, 0.12); effects.pop(atlas.glow, x, y, 3, 6, 0.6, 0xfff0d6, 0.9, 0.25); effects.pop(atlas.flare, x, y, 6, 14, 0.5, WHITE, 1, 0.2);
       effects.burst(x, y, 110, 1150, 1.6, 8, tint); effects.burst(x, y, 70, 560, 2, 7, AMBER); effects.scrap(x, y, 46, 620, 2.8);
-      for (let i = 0; i < 16; i++) { const a = i * 0.785 + (i > 7 ? 0.4 : 0), d = radius * (i > 7 ? 1.7 : 0.8); effects.pop(atlas.smoke, x + Math.cos(a) * d, y + Math.sin(a) * d, 1.6, 5, 2, 0x2a2430, 0.85, 0.1, bodies, a, 0, i * 0.02); effects.pop(atlas.glow, x + Math.cos(a) * d, y + Math.sin(a) * d, 1, 3.4, 0.5, i % 2 ? 0xffa04a : tint, 1, 0.2, fx, 0, 0, 0.08 + i * 0.045); }
+      for (let i = 0; i < 16; i++) { const a = i * 0.785 + (i > 7 ? 0.4 : 0), d = radius * (i > 7 ? 1.7 : 0.8); effects.pop(atlas.smoke, x + Math.cos(a) * d, y + Math.sin(a) * d, 1.6, 5, 2, 0x2a2430, 0.85, 0.1, ground, a, 0, i * 0.02); effects.pop(atlas.glow, x + Math.cos(a) * d, y + Math.sin(a) * d, 1, 3.4, 0.5, i % 2 ? 0xffa04a : tint, 1, 0.2, fx, 0, 0, 0.08 + i * 0.045); }
       this.shout.say('DESTROYED', 430, 0xffe07a, 1.8);
     }
     const after = t - BURN;

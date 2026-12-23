@@ -177,16 +177,6 @@ export class Warnings {
     }
   }
 
-  /** The attack was broken off: every ring flies to pieces. */
-  shatter(): void {
-    const { warn } = this.layers, { shock, glow, flare } = this.atlas;
-    for (let i = 0; i < this.count; i++) {
-      const m = this.marks[i]!;
-      this.effects.shatter(m.x, m.y, 14, 460, 1.15, i % 2 ? WHITE : FILL, warn);
-      this.effects.pop(shock, m.x, m.y, 0.4, 1.7, 0.4, FILL, 1, 0.2, warn); this.effects.pop(glow, m.x, m.y, 1, 2.4, 0.4, FILL, 0.9, 0.1); this.effects.pop(flare, m.x, m.y, 1.4, 3.4, 0.3, WHITE, 1, 0.2, warn);
-    }
-  }
-
   /** Where the marks of the last warning were. */
   places(): readonly { readonly x: number; readonly y: number }[] { return this.marks.slice(0, this.count); }
 

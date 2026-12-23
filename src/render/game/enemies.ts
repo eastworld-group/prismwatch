@@ -184,7 +184,7 @@ export class Enemies {
       layers.bodies.sprite(body, x, y, scale, scale, turn, WHITE, 1, TINT);
       if (cold) layers.bodies.sprite(body, x, y, scale, scale, turn, frozen ? 0xd6f4ff : 0x4fb4ff, frozen ? 0.66 : clamp(0.24 + (1 - slow) * 0.34, 0, 0.55), FILL);
       if (v.elite || cold) layers.bodies.sprite(this.rims[s]!, x, y, scale, scale, turn, cold ? ICE : AMBER, v.elite ? 1 : 0.85);
-      if (share > CLOSE && !cold) layers.bodies.sprite(body, x, y, scale, scale, turn, 0xff3a22, 0.08 + 0.48 * clamp(Math.sin(time * 16) * 1.5, 0, 1), FILL);
+      if (share > CLOSE && !cold) layers.bodies.sprite(body, x, y, scale, scale, turn, 0xff3a22, 0.2, FILL);
       if (v.flash > 0.02) layers.bodies.sprite(body, x, y, scale, scale, turn, WHITE, v.flash * flash, FILL);
 
       const shield = pool.shield[i]!;
@@ -203,6 +203,12 @@ export class Enemies {
         const reach = Math.max(SMALLEST, v.size) + 3.5, pick = reach < 20 ? 0 : reach < 29 ? 1 : reach < 44 ? 2 : 3;
         const size = (reach / LOCK_SIZE[pick]!) * (1.55 - v.lock * 0.55) * (1 + Math.sin(time * 9 + id) * 0.025);
         layers.marks.sprite(this.locks[pick]!, x, y, size, size, 0, 0xc6e8ff, v.lock * mark);
+      }
+      if (y >= TUNING.baseLine * 0.75) {
+        // Steady, outlined downward triangle above the machine and its health bar.
+        const tip = y - v.size * (v.falls ? 1.9 : 1) - (v.elite ? 18 : 6);
+        layers.warn.line(atlas.solid, x, tip - 15, x, tip + 2, 24, 1, 0x160e19, 1, 1);
+        layers.warn.line(atlas.solid, x, tip - 13, x, tip - 2, 16, 1, RED, 1, 1);
       }
       if (v.elite) this.bar(x, y - v.size * (v.falls ? 1.9 : 1) - 12, v.size * 1.9, health);
     }

@@ -35,8 +35,7 @@ export class Power {
     if (e.shot === 'disc') { effects.pop(atlas.star, e.x, e.y, 1, 2.4, 0.14, WHITE, 1, 0.3); effects.burst(e.x, e.y, 8, 380, 0.3, 4, tint); return; }
     if (e.shot === 'beam') { effects.pop(atlas.glow, e.x, e.y, 1, 2.6, 0.3, tint, 1, 0.2); return; }
     effects.splash(e.x, e.y, e.radius, tint);
-    effects.pop(atlas.glow, e.x, e.y, e.radius / 60, e.radius / 24, 0.32, tint, 1, 0.25);
-    effects.pop(atlas.shock, e.x, e.y, 0.2, e.radius / 62, 0.42, WHITE, 0.9, 0.2);
+    effects.pop(atlas.shock, e.x, e.y, 0.2, e.radius / 62, 0.3, tint, 0.75, 0.2);
     this.jolt(e.perfect ? 0.5 : 0.28);
   }
 

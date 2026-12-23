@@ -25,17 +25,18 @@ export interface Layers {
   readonly ground: Painter;
   /** Light behind the enemies: the aim, elite glow, engines. */
   readonly under: Painter;
-  readonly bodies: Painter;
   /** Light: trails. Fades with the effects setting. */
   readonly trails: Painter;
   readonly shots: Painter;
   /** Light: beams, blasts, sparks. Fades with the effects setting. */
   readonly fx: Painter;
+  /** Damage labels, then boss and machine bodies above weapon effects. */
+  readonly bodies: Painter;
   /** Light of enemies: engines, eyes, boss fire. Never fades. */
   readonly foeLight: Painter;
   /** Enemy shots, shields and tethers, over every weapon effect. */
   readonly foes: Painter;
-  /** Brackets, health bars, numbers and the wave banner. In front of the robot. */
+  /** Brackets, health bars and the wave banner. In front of the robot. */
   readonly marks: Painter;
   /** Full-screen light. */
   readonly screen: Painter;

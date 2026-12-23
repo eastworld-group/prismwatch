@@ -4,20 +4,20 @@ import { arc, clamp, GREEN, ICE, type Layers, noise, WHITE, WORLD } from './pain
 
 const FIRE = GROUND_KINDS.indexOf('fire'), FROST = GROUND_KINDS.indexOf('frost'), PULL = GROUND_KINDS.indexOf('pull');
 
-/** Burning, frozen, pulling and mined patches. Each shows its true radius. */
+/** Burning, frozen, pulling and mined patches. Decorative patches recede as the field fills. */
 export class Ground {
   constructor(private readonly atlas: Atlas, private readonly layers: Layers) {}
 
-  draw(pool: GroundPool, time: number): void {
-    const busy = pool.count > 14;
+  draw(pool: GroundPool, time: number, strength = 1): void {
+    const busy = strength < 0.6, scale = 0.62 + strength * 0.38;
     for (let i = 0; i < pool.count; i++) {
       // Slots move when one ends, so a patch is known by its place.
       const x = pool.x[i]!, y = pool.y[i]!, r = pool.radius[i]!, left = pool.remaining[i]!, kind = pool.kind[i]!, seed = Math.floor(x * 3 + y * 7);
-      const fade = clamp(left / 24, 0, 1);
-      if (kind === FIRE) this.fire(x, y, r, seed, time, fade, busy);
-      else if (kind === FROST) this.frost(x, y, r, seed, time, fade);
-      else if (kind === PULL) this.pull(x, y, r, time, fade);
-      else this.mine(x, y, r, seed, time, left);
+      const fade = clamp((left - 5) / 36, 0, 1) * strength * 0.72;
+      if (kind === FIRE) this.fire(x, y, r * scale, seed, time, fade, busy);
+      else if (kind === FROST) this.frost(x, y, r * scale, seed, time, fade);
+      else if (kind === PULL) this.pull(x, y, r * scale, time, fade);
+      else this.mine(x, y, r * scale, seed, time, fade);
     }
   }
 
@@ -25,12 +25,12 @@ export class Ground {
     const { ground, trails, under } = this.layers, { disc, glow, flame, ring } = this.atlas;
     ground.sprite(disc, x, y, r / 84, r / 84, 0, 0x2a0a06, 0.5 * fade);
     under.sprite(ring, x, y, r / 80, r / 80, 0, 0xff6a2a, 0.6 * fade);
-    under.sprite(glow, x, y, r / 40, r / 40, 0, 0xff5a1e, (0.6 + 0.12 * Math.sin(time * 13 + seed)) * fade);
-    const n = busy ? 5 : 10;
+    under.sprite(glow, x, y, r / 40, r / 40, 0, 0xff5a1e, 0.32 * fade);
+    const n = busy ? 3 : 6;
     for (let k = 0; k < n; k++) {
       const a = noise(seed + k) * 6.283, d = Math.sqrt(noise(seed + k * 5 + 1)) * r * 0.8, beat = time * (2.2 + noise(k + seed) * 1.4) + noise(k * 9 + seed), f = beat % 1;
-      const size = (0.45 + r / 130) * (0.6 + 0.6 * Math.sin(f * Math.PI)), fx = x + Math.cos(a) * d, fy = y + Math.sin(a) * d - f * 13;
-      trails.sprite(flame, fx, fy, size, size * (1.1 + 0.3 * f), Math.sin(time * 9 + k) * 0.16, f < 0.45 ? 0xffb347 : 0xff6a2a, Math.sin(f * Math.PI) * 0.95 * fade);
+      const size = (0.32 + r / 195) * (0.6 + 0.6 * Math.sin(f * Math.PI)), fx = x + Math.cos(a) * d, fy = y + Math.sin(a) * d - f * 13;
+      trails.sprite(flame, fx, fy, size, size * (1.1 + 0.3 * f), Math.sin(time * 9 + k) * 0.16, f < 0.45 ? 0xffb347 : 0xff6a2a, Math.sin(f * Math.PI) * 0.68 * fade);
     }
   }
 
@@ -56,13 +56,13 @@ export class Ground {
       const f = 1 - ((time * 1.3 + noise(i)) % 1), a = noise(i * 3 + 1) * 6.283 - (1 - f) * 2.4, d = r * f, b = a - 0.32;
       fx.line(soft, x + Math.cos(a) * d, y + Math.sin(a) * d, x + Math.cos(b) * d * 0.82, y + Math.sin(b) * d * 0.82, 2, 5, 0xd6eeff, 0, fade * (1 - f * 0.6));
     }
-    fx.sprite(glow, x, y, 0.34 * k + 0.1, 0.34 * k + 0.1, 0, WHITE, 0.9 * fade);
+    fx.sprite(glow, x, y, 0.34 * k + 0.1, 0.34 * k + 0.1, 0, ICE, 0.45 * fade);
   }
 
-  private mine(x: number, y: number, r: number, seed: number, time: number, left: number): void {
-    const { ground, shots, trails } = this.layers, { solid, mine, glow } = this.atlas, blink = Math.sin(time * (left < 60 ? 30 : 7) + seed) > 0.2 ? 1 : 0.25, bob = Math.sin(time * 2.4 + seed) * 2;
-    for (let i = 0; i < 12; i++) { const a = i * 0.5236 + time * 0.4; arc(ground, solid, x, y, r - 1.5, r, a, a + 0.26, 1, GREEN, 0.34); }
+  private mine(x: number, y: number, r: number, seed: number, time: number, fade: number): void {
+    const { ground, shots, trails } = this.layers, { solid, mine, glow } = this.atlas, bob = Math.sin(time * 2.4 + seed) * 2;
+    for (let i = 0; i < 12; i++) { const a = i * 0.5236 + time * 0.4; arc(ground, solid, x, y, r - 1.5, r, a, a + 0.26, 1, GREEN, 0.34 * fade); }
     shots.sprite(mine, x, y + bob, WORLD, WORLD, time * 0.6 + seed, WHITE, 1);
-    trails.sprite(glow, x, y + bob, 0.26, 0.26, 0, GREEN, blink);
+    trails.sprite(glow, x, y + bob, 0.26, 0.26, 0, GREEN, fade);
   }
 }
