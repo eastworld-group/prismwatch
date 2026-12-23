@@ -1,6 +1,6 @@
-# Prismwatch: game design, second version
+# Prismwatch: game design, third version
 
-*Rewritten after the player tried the first version: too strong at level 1, no visible progress, holding to aim is tiring, the field is cramped, missiles do not feel like they are falling. They love Archero and Capybara Go. It is a personal game: hooked is good, paying is not possible.*
+*The player likes version 2 and asked for: fitting music, a view of what each upgrade can become, changing backgrounds, more bosses, wall guns to buy and place, and one barebones robot that becomes what they want by buying upgrades. A consultant's audit is in `docs/research/audit-v3.md`.*
 
 **The promise.** You own a pathetic robot. The city sends it out anyway. Every run makes it visibly better, until it is a walking arsenal of the kind *you* chose.
 
@@ -8,7 +8,9 @@
 1. **Home.** Your robot stands in the middle, its six parts around it, each with a price. A big Play button.
 2. **Run.** Missiles and machines fall on the city. The gun always fires; you turn it. Kills give Energy, Energy gives card picks at the end of a wave. Waves are 20 s, the boss is wave 15.
 3. **Lose or win**, get coins, gear and crates. Never nothing.
-4. **Upgrade**: a part, the robot, a weapon, a merge. See it on the robot. Go again.
+4. **Buy**: the next thing on the robot's road, a part, a weapon, a wall gun, a merge. See it on the robot. Go again.
+
+A run can be left in the middle, also by closing the page, and goes on later. A lost run starts again at wave 1. A won stage stays won.
 
 ## Control: turn the gun, nothing else
 - Fire is automatic, always. **Nothing is ever held.** Slide a thumb anywhere to turn the gun, like a dial. Lift, and it stays there. Tap a spot to point straight at it.
@@ -16,24 +18,33 @@
 - Whatever is inside the narrow cone along the aim is **Locked**: +25% damage from everything.
 - The other weapons aim for themselves: Locked enemies first, then whatever lands soonest.
 - **Auto-aim** is a switch for lazy moments. It turns slower than a thumb and gives a smaller bonus.
+- The gun aims **ahead** of what falls, and helps the hand a little more at x2 and x4, so speed costs no hits.
 - **Bosses** show marks before an attack. Point at each mark until it fills, and the attack is stopped.
 
 ## The field: wide, with things falling through it
 The field is still 540 x 960 units, but everything on it is about 30% smaller, so there is far more sky. **Warheads and darts** fall at a slant with long smoke trails, speed up on the way down, and blow a crater into the city if nobody stops them. Shot down high up, they burst harmlessly. Machines (scouts, hulks...) come between them.
 
-## The robot
-**Rusty**, the starter: a bucket head, odd legs and a popgun. No skill. Levels 1 to 5. At 5 the player **chooses a path**, and Rusty is rebuilt:
+## The robot: one start, three paths, six endings
+Nothing levels up by itself. **Coins buy named things, one after the other**, and the whole tree is on screen from the first day.
 
-| Path | Job | Main gun, then weapons at 3 and 6 | Robots (second at level 6) |
+**Rusty** is the only start: a bucket head, odd legs and a popgun. Four cheap repairs, then the player buys a path:
+
+| Path | Job | Main gun, then weapons | Becomes |
 |---|---|---|---|
-| Missile | Crowds | Seeker Missiles, Siege Rocket, Gravity Charge | Rook, Hive |
-| Laser | One tough target | Lance Laser, Cryo Beam, Scorch Jet | Juno, Isla |
-| Storm | Lines and defence | Rail Driver, Arc Coil, Shield Pylon | Bram, Nix |
+| Missile | Crowds | Seeker Missiles, Siege Rocket, then Gravity Charge or Arc Coil | Rook, or Hive |
+| Laser | One tough target | Lance Laser, Cryo Beam, then Scorch Jet or Gravity Charge | Juno, or Isla |
+| Blade | Lines, up close | Buzz Blade, Arc Coil, then Rail Driver or Shield Pylon | Nix, or Bram |
 
-A path has 10 levels, shared by its two robots. The whole road is visible from the start: skill at 2, weapon at 3, look at 4, side slot at 5, second robot and weapon at 6, look at 7, side slot at 8, final form at 10. Side slots carry weapons of other opened paths. Other paths cost coins to open. Every level refunds in full.
+A path has 15 purchases: skill, second weapon, look, side slot, **fork: which robot**, third weapon and look, second side slot, reactor, look, **fork: the main gun rebuilt**, second skill use, **fork: purpose**, head start, and the **final machine**. Forks can be switched for free. The numbers are in `PATH_AT` (`src/data/paths.ts`); in code the count of things bought is called `level`. Other paths cost coins, and learn from the best one at half price. Side slots carry weapons of other owned paths.
+
+## Wall guns
+Six guns stand on four places on the city wall. They fire on their own and never fill boss marks. Each has 20 marks and a new ability and look at 5, 10, 15 and 20. A place opens at the start and after stages 1, 3 and 5. One new gun adds about 8% to a robot's damage, four finished ones about a third: help, not a replacement for aiming.
+
+## Bosses
+Ten stages, ten bosses, and a smaller one halfway through every stage that pays a rare card. The first six teach marks. The last four each bend one rule: marks that move and open in turn (Shuttlewight), a mark that counts half filled (Ladlejack), aiming in a mirror and finding the real pane (Twinpane), and holding still or coming back (The Hollow Crown).
 
 ## Six parts, and gear
-Barrel (damage), Loader (fire rate), Plating (city health), Generator (energy and skill), Optics (Locked damage), Toolkit (repair). Each part has 30 levels **that stay with the slot**, and wears one piece of gear. Gear has 3 families a slot and 5 tiers: Common, Good, Rare, Epic, Legendary. From Rare a piece has a perk that changes how a run plays, and a stronger one at Legendary. **Any 3 pieces of one slot and tier merge** into the next tier. Gear shows on the robot in the tier's colour, at home and in battle.
+Barrel (damage), Loader (fire rate), Plating (city health), Generator (energy and skill), Optics (Locked damage), Toolkit (repair). Each part has 30 marks (Mk) **that stay with the slot**, and wears one piece of gear. Gear has 3 families a slot and 5 tiers: Common, Good, Rare, Epic, Legendary. From Rare a piece has a perk that changes how a run plays, and a stronger one at Legendary. **Any 3 pieces of one slot and tier merge** into the next tier. Gear shows on the robot in the tier's colour, at home and in battle.
 
 **Crates** come from milestones (waves 3, 7, 11 and 15 of every stage, once), from missions, or for coins. The odds are on screen. A Prime crate holds an Epic at least every 10th time. There is nothing to buy with money, no energy, no ads, no daily chores.
 
@@ -43,7 +54,7 @@ Barrel (damage), Loader (fire rate), Plating (city health), Generator (energy an
 - Colours still mix: red + green, green + blue, red + blue, each a fusion that changes every hit.
 
 ## What opens when
-Parts and robot levels: at once. Crates: run 1. Missions: run 2. Paths: Rusty level 5 (run 4 to 6). Weapons: with the path. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Ascension: stage 10.
+Parts, robot purchases and the tree: at once. Crates: run 1. Missions: run 2. Wall guns: run 3. Paths: when Rusty is finished (run 4 to 6). Weapons: with the path. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Ascension: stage 10.
 
 ## Balance goals (bots check them)
 | | Goal |
@@ -52,7 +63,8 @@ Parts and robot levels: at once. Crates: run 1. Missions: run 2. Paths: Rusty le
 | After every run in the first 10 | At least one upgrade can be bought |
 | Path chosen | Run 4 to 6 |
 | Stage 1 won | Run 4 to 8 |
-| Campaign beaten | Run 30 to 45, about the same on every path |
+| x2 instead of x1 | At least 85% as good |
+| Campaign beaten | Run 28 to 45, about the same on every path and robot |
 | Longest streak of losses with no new best wave | About 6 for the middle player |
 
 ## Rules that do not bend

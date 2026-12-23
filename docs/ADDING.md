@@ -13,6 +13,7 @@ Almost everything is data. Change a file in `src/data/`, then run `npm run check
 | A mission or achievement | `src/data/economy.ts` | `src/meta/counts.ts` if it counts something new |
 | A stage | `src/data/stages.ts` | A number in `TUNING.stageHp`, and `StageId` in `src/contracts/ids.ts` |
 | A boss | `src/data/bosses.ts` | `BossId`, and a drawing in `src/render/game/drawBosses.ts` |
+| A wall gun | `src/data/turrets.ts` | `TurretId`, how it fires in `src/sim/combat/turrets.ts`, and a drawing in `src/art/turrets.ts` |
 | An enemy | `src/data/enemies.ts` | `EnemyId`, its behaviour in `src/sim/foes/enemies.ts`, and a drawing in `src/render/game/drawEnemies.ts` |
 | A robot | `src/data/robots.ts` | `RobotId` and `SkillId`, the skill in `src/sim/combat/skills.ts`, a drawing in `src/art/robots/`, its place in `src/data/paths.ts`, and where gear sits on it in `src/art/gear.ts` |
 | A weapon | `src/data/weapons.ts` | `WeaponId`, its traits, an icon in `src/ui/game/icons.ts`, a drawing in `src/render/game/shots.ts` or `beams.ts`, and its place in `src/data/paths.ts` |
