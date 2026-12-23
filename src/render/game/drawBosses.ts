@@ -1,43 +1,12 @@
-import { both, box, disc, eye, gear, mirror, poly, stroke, trace, whole, type Ctx, type Pts, type Spec } from './canvas';
+import { both, box, disc, eye, gear, poly, stroke, trace, whole, type Ctx, type Pts, type Spec } from './canvas';
+import { type LateBossPic, lateBossSpecs } from './drawLateBosses';
+import { cracks, hazard, INK, rivets, shell, twin } from './shell';
 
 /**
  * The bosses in pieces, in field units around each piece's own middle. src/render/game/bosses.ts puts them together and moves them.
  * `0` is the healthy shell, `1` the torn-open one of the second half, `x` the cracks that lie over either.
  */
-const INK = '#080b14', FIRE = '#ffb347', GLARE = '#fff3cf';
-
-/** A piece: dark outside line, body colour, its plates cut to the outline, then a light edge. */
-function shell(c: Ctx, outline: Pts, base: string, edge: string, plates: () => void): void {
-  c.lineJoin = 'round';
-  trace(c, outline); c.lineWidth = 6; c.strokeStyle = INK; c.stroke();
-  c.fillStyle = base; c.fill();
-  c.save(); trace(c, outline); c.clip(); plates(); c.restore();
-  trace(c, outline); c.lineWidth = 1.8; c.strokeStyle = edge; c.stroke();
-}
-const rivets = (c: Ctx, at: Pts, r: number, colour: string) => { for (const [x, y] of at) { disc(c, x, y + 0.8, r, INK); disc(c, x, y, r * 0.8, colour); } };
-const twin = (pts: Pts): Pts => [...pts, ...mirror(pts)];
-function hazard(c: Ctx, x: number, y: number, w: number, h: number): void {
-  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
-  box(c, x, y, w, h, '#d9a441');
-  for (let i = -h; i < w + h; i += 14) poly(c, [[x + i, y + h], [x + i + 7, y + h], [x + i + 7 + h, y], [x + i + h, y]], 1, '#231c1a');
-  box(c, x, y, w, 1.6, 'rgba(255,240,190,.6)');
-  c.restore();
-}
-/** Light through broken plates. The same every time, because the dice are fixed. */
-function cracks(c: Ctx, outline: Pts, seed: number, w: number, h: number): void {
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  c.save(); trace(c, outline); c.clip(); c.lineCap = 'round'; c.lineJoin = 'round';
-  const lines: [number, number][][] = [];
-  for (let i = 0; i < 7; i++) {
-    let a = rnd() * 6.28, x = (rnd() - 0.5) * w * 0.7, y = (rnd() - 0.5) * h * 0.6;
-    const line: [number, number][] = [[x, y]];
-    for (let k = 0; k < 5; k++) { a += (rnd() - 0.5) * 1.9; const d = 7 + rnd() * 12; x += Math.cos(a) * d; y += Math.sin(a) * d; line.push([x, y]); }
-    lines.push(line);
-    disc(c, line[0]![0], line[0]![1], 4 + rnd() * 5, '#120c12');
-  }
-  for (const [width, colour] of [[8, 'rgba(255,80,30,.35)'], [3.6, '#ff7a33'], [1.4, '#ffe9b0']] as const) for (const line of lines) stroke(c, line, width, colour);
-  c.restore();
-}
+const FIRE = '#ffb347', GLARE = '#fff3cf';
 
 // ---------- Rivetmaw: a hanging industrial jaw between two arms that do not match ----------
 const MAW = whole([[0, -66], [-22, -66], [-30, -86], [-52, -84], [-60, -60], [-90, -44], [-102, -6], [-94, 30], [-78, 14], [-66, 40], [-52, 16], [-39, 42], [-26, 18], [-13, 44], [0, 20]]);
@@ -243,7 +212,8 @@ export type BossPic =
   | 'dome0' | 'dome1' | 'domex' | 'stack' | 'claw' | 'nozzle' | 'vent'
   | 'crescent0' | 'crescent1' | 'crescentx' | 'knot0' | 'knot1'
   | 'chest0' | 'chest1' | 'chestx' | 'cage' | 'blades' | 'spear' | 'pump' | 'coils'
-  | 'face0' | 'face1' | 'facex' | 'verdict' | 'wheel';
+  | 'face0' | 'face1' | 'facex' | 'verdict' | 'wheel'
+  | LateBossPic;
 
 export function bossSpecs(ratio: number): Spec<BossPic>[] {
   // Big pieces do not need every last pixel.
@@ -262,5 +232,6 @@ export function bossSpecs(ratio: number): Spec<BossPic>[] {
     s('chest0', 130, 202, (c) => chest(c, false)), s('chest1', 130, 202, (c) => chest(c, true)), s('chestx', 130, 202, (c) => cracks(c, CHEST, 313, 100, 150)),
     s('cage', 94, 94, rotorCage), s('blades', 72, 72, blades), s('spear', 38, 96, spear), s('pump', 50, 60, pump), s('coils', 54, 66, coils),
     s('face0', 122, 202, (c) => face(c, false)), s('face1', 122, 202, (c) => face(c, true)), s('facex', 122, 202, (c) => cracks(c, FACE, 4021, 90, 100)), s('verdict', 70, 46, verdict), { ...s('wheel', 244, 244, wheel), scale: Math.min(ratio, 1.2) },
+    ...lateBossSpecs(scale),
   ];
 }
