@@ -4,23 +4,35 @@ export const BOSS = {
   arrival: 90, swayTicks: 480, stun: 120, exposed: 1.5,
   /** How much slower Auto-aim fills a mark. */
   autoFill: 0.5, secondAt: 0.5, slowShare: 0.5,
+  miniSize: 0.5, miniHp: 0.18, miniTicks: 2400,
+  pourStun: 240, tangledTurn: 0.5,
   overtime: 2400, escortInterval: 360, escort: 'scout', escortCount: 2,
   escortPoints: 70,
   /** This long into overtime the boss stops mending, and every escort interval costs the base more. No fight lasts forever. */
   rage: 1200, rageDamage: 6,
 } as const;
 
-function mark(x: number, y: number, need = 30) {
-  return { x, y, need, radius: 36 };
+function mark(x: number, y: number, need = 30, radius = 36) {
+  return { x, y, need, radius };
 }
 
 function attack(id: string, name: string, warnTicks: number, restTicks: number,
-  marks: BossAttackDef['marks'], hit: BossAttackDef['hit']): BossAttackDef {
-  return { id, name, warnTicks, restTicks, marks, hit };
+  marks: BossAttackDef['marks'], hit: BossAttackDef['hit'], rule?: BossAttackDef['rule']): BossAttackDef {
+  return { id, name, warnTicks, restTicks, marks, hit, rule };
 }
 
 const mouths = [mark(-146, 24, 15), mark(0, 48, 15), mark(146, 24, 15)];
 const fans = [mark(-120, 12, 15), mark(120, 12, 15)];
+const bobbins = [-90, 0, 90].map((x, i) => ({
+  ...mark(x, 32, 15), open: [i / 3, (i + 1) / 3] as const,
+}));
+const bubbles = [-128, 0, 128].map((x, i) => ({
+  ...mark(x, 24, 14), to: { x, y: 180 + 90 * i },
+}));
+// Each path crosses the same gap, a little later than the one before it.
+const lamps = [1, 2, 3, 4, 5].map(n => ({
+  ...mark(-40 * n, 24, 12, 19), to: { x: 40 * (6 - n), y: 24 },
+}));
 
 export const BOSSES: readonly BossDef[] = [
   {
@@ -93,6 +105,62 @@ export const BOSSES: readonly BossDef[] = [
     ],
     second: { rest: 0.7, attacks: [
       attack('quorum', 'War council', 150, 120, mouths, { damage: 20, spawn: { enemy: 'warden', count: 2 } }),
+    ] },
+  },
+  {
+    id: 'shuttlewight', name: 'Shuttlewight', text: 'Follow the glowing spools. Tear the net before it slows your gun.',
+    hp: 3280, armour: 0, radius: 94, y: 190, sway: 140,
+    attacks: [
+      attack('warp-line', 'Warp Line', 180, 105, bobbins, { damage: 21 }),
+      attack('tangle', 'Tangle', 150, 90, [
+        { ...mark(-72, 20, 42), to: { x: -72, y: 410 } },
+      ], { tangleTicks: 240 }),
+      attack('rail-strike', 'Rail Strike', 150, 105, [mark(86, 0, 42)], { damage: 22 }),
+    ],
+    second: { rest: 0.75, attacks: [
+      attack('cross-stitch', 'Cross Stitch', 180, 90, [
+        { ...mark(-90, 12, 26), to: { x: 90, y: 110 } },
+        { ...mark(90, 90, 26), to: { x: -90, y: 12 } },
+      ], { damage: 26 }),
+    ] },
+  },
+  {
+    id: 'ladlejack', name: 'Ladlejack', text: 'Turn the crank to cut the spill. Stop it to stun the crane.',
+    hp: 3440, armour: 1, radius: 100, y: 206, sway: 54,
+    attacks: [
+      attack('pour', 'Pour', 180, 105, [mark(-132, 32, 72, 54)], { damage: 24 }, 'part'),
+      attack('slag-bubbles', 'Slag Bubbles', 135, 105, bubbles, { damage: 21 }),
+      attack('iron-hook', 'Iron Hook', 150, 90, [mark(112, 72, 40)], { damage: 20 }),
+    ],
+    second: { rest: 0.7, attacks: [
+      attack('overflow', 'Overflow', 210, 120, [mark(0, 100, 78, 48)], { damage: 30 }, 'part'),
+    ] },
+  },
+  {
+    id: 'twinpane', name: 'Twinpane', text: 'Aim across the mirror for Echo Shot. Look for the pane that flashes twice.',
+    hp: 3500, armour: 0, radius: 92, y: 210, sway: 56,
+    attacks: [
+      attack('echo-shot', 'Echo Shot', 210, 90, [mark(146, 24, 55)], { damage: 20 }, 'mirror'),
+      attack('shutter', 'Shutter', 180, 105, mouths.map(m => ({ ...m, need: 44 })),
+        { spawn: { enemy: 'weaver', count: 4 } }, 'true-one'),
+      attack('splinters', 'Splinters', 150, 90, fans, { damage: 22 }),
+    ],
+    second: { rest: 0.7, attacks: [
+      attack('double-echo', 'Double Echo', 195, 105, [mark(-136, 40, 34), mark(98, -28, 34)], { damage: 28 }, 'mirror'),
+    ] },
+  },
+  {
+    id: 'hollow-crown', name: 'The Hollow Crown', text: 'Hold the gap for the lamps. You can leave the gate and come back.',
+    hp: 3800, armour: 1, radius: 112, y: 204, sway: 14,
+    attacks: [
+      attack('procession', 'Procession', 240, 90, lamps, { damage: 25 }),
+      attack('descent', 'Descent', 360, 90, [
+        { ...mark(0, 20, 90, 48), to: { x: 0, y: 460 } },
+      ], { damage: 28 }),
+      attack('tower-bells', 'Tower Bells', 150, 90, [mark(-170, 36, 24), mark(170, 36, 24)], { damage: 24 }),
+    ],
+    second: { rest: 0.65, attacks: [
+      attack('crownfall', 'Crownfall', 210, 120, mouths.map(m => ({ ...m, need: 26 })), { damage: 35 }),
     ] },
   },
 ];

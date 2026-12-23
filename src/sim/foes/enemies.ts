@@ -22,10 +22,12 @@ export function removeFoe(run: Battle, i: number, drop: (i: number) => void) {
     run.emit({ tick, kind: 'core', x, y });
   }
   if (s.boss && s.boss.id === e.id[i]) {
-    const boss = s.boss.boss;
-    s.coins += ECONOMY.perBoss;
-    run.bosses.push(boss);
-    run.emit({ tick, kind: 'boss-death', boss, x, y });
+    if (!s.boss.mini) {
+      const boss = s.boss.boss;
+      s.coins += ECONOMY.perBoss;
+      run.bosses.push(boss);
+      run.emit({ tick, kind: 'boss-death', boss, x, y });
+    }
     s.boss = null;
     run.bossClock.jamSlot = -1;
   }

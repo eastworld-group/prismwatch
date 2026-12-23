@@ -103,7 +103,7 @@ it('keeps bombers below a boss, so its marks stay clear', () => {
   const fall = (ticks: number) => { for (let n = 0; n < ticks; n++) { e.prevY[0] = e.y[0]!; e.y[0]!++; moveFoes(run); } };
   fall(100);
   expect(e.y[0]).toBe(FOES.bomberY);
-  run.state.boss = { boss: 'siege-parliament', id: 999, second: false, stunned: 0, attack: null };
+  run.state.boss = { boss: 'siege-parliament', id: 999, second: false, stunned: 0, attack: null, mini: false };
   fall(300);
   expect(e.y[0]).toBe(FOES.bomberYUnderBoss);
   // It must not jump back up when the boss falls.
