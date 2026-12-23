@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GearKey } from '../../contracts';
 import { CRATES, GEAR, PARTS, PATHS, PATH_AT, PATH_MAX, RUSTY_MAX, STAGES, WEAPONS } from '../../data';
 import { fakeMeta, fakeSave } from './fakeMeta';
-import { alike, badge, bestBuy, crateQueue, frontier, groupOf, landing, mergedKey, mustChoose, nextTrait, openTabs, partProgress, piecesOf, pieceView, roadLevels, robotAt, runTitle, seenId, stageBoss, stageName, stepWeapon, TABS, traitRows, unexplained, waits, whereTo } from './logic';
+import { alike, badge, beatenBy, bestBuy, crateQueue, frontier, groupOf, landing, mergedKey, mustChoose, nextTrait, openTabs, partProgress, piecesOf, pieceView, roadLevels, robotAt, runTitle, seenId, stageBoss, stageName, stepWeapon, TABS, traitRows, unexplained, waits, whereTo } from './logic';
 
 const chosen = { runs: 5, rusty: RUSTY_MAX, path: 'missile', paths: { missile: PATH_AT.evolve } } as const;
 
@@ -135,5 +135,13 @@ describe('traits', () => {
       expect(traitRows(save, w.id).every((r) => !r.open && r.chosen === null), w.id).toBe(true);
       expect(nextTrait(w.id, 99)).toBeNull();
     }
+  });
+});
+
+describe('what beat the player', () => {
+  it('names the worst threat and what answers it, and counts every boss as one', () => {
+    expect(beatenBy({ hurtBy: { hulk: 60, scout: 30, bomb: 10 } })).toEqual({ name: 'Hulks', percent: 60, helps: ['force', 'fire'] });
+    expect(beatenBy({ hurtBy: { rivetmaw: 40, boss: 20, scout: 40 } })).toMatchObject({ name: 'Boss attacks', percent: 60 });
+    expect([beatenBy({ hurtBy: {} }), beatenBy({})]).toEqual([null, null]);
   });
 });

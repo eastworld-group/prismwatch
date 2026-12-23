@@ -6,6 +6,7 @@ import { createBattle } from './battle';
 import { draft } from '../draft';
 import { applyEffect, createBuild } from '../build';
 import { mend } from '../combat/skills';
+import { step } from './step';
 import { kinds, spawnEnemy } from './spawning';
 import { moveFoes } from '../foes/enemies';
 
@@ -41,6 +42,20 @@ it('keeps an untouched machine as tough as it came, and leaves bosses without th
 it('cuts every repair where repairs are cut, not only the one after a wave', () => {
   const hurt = (stage: number) => { const b = battle(stage); b.state.hp = 10; mend(b, 20); return b.state.hp; };
   expect([hurt(1), hurt(place('dry'))]).toEqual([30, 14]);
+});
+
+it('gives a card after every wave, and never more than three at once', () => {
+  const b = battle(1), end = () => { b.state.waveTick = TUNING.waveTicks - 1; step(b); };
+  end();
+  expect(b.state).toMatchObject({ phase: 'draft', picksOwed: 1 });
+  const all = () => { let n = 0; while (b.state.phase === 'draft' && n < 9) { draft.command(b, { kind: 'skip' }); n++; } return n; };
+  expect(all()).toBe(1);
+  b.state.wave = 2; b.state.picksOwed = 5;
+  end();
+  expect([all(), b.heldPicks]).toEqual([3, 2]);
+  b.state.wave = 3;
+  end();
+  expect([all(), b.heldPicks]).toEqual([2, 0]);
 });
 
 it('adds a card on top of everything bought, so +25% is a quarter more', () => {

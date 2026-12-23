@@ -5,12 +5,12 @@ import { ICONS } from '../game/icons';
 import { damageRows } from '../game/logic';
 import { living } from './art';
 import { COIN, CRATE_ART } from './gearIcons';
-import { mustChoose, pieceView, robotDef, runTitle, stageLook, stageName, wantsColour, WAVES } from './logic';
+import { beatenBy, mustChoose, pieceView, robotDef, runTitle, stageLook, stageName, wantsColour, WAVES } from './logic';
 import { amount, buyButton, calm, counter, cratePic, gearArt, goalBar, group, keyed, replay, weaponPic, type Ctx } from './parts';
 import { offer } from './offer';
 import { turretPic } from './wall';
 import { starGoals } from './stars';
-import { sky, waveLine } from './stage';
+import { sign, sky, waveLine } from './stage';
 
 const PART_MS = 230, ROW_MS = 180;
 const ROW_ICONS: Record<Unlock['kind'], string> = { trophy: ICONS.goals, stage: ICONS.right, feature: ICONS.ascension, achievement: ICONS.goals, order: ICONS.check, crate: CRATE_ART.salvage };
@@ -79,7 +79,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       const gear = rewards.gear.map((key) => { const v = pieceView(key), li = h('li', 'wait', gearArt(key), h('span', 'pm-tier-name', v.name)); li.dataset['tier'] = String(v.tier); return li; });
       const rows = rewards.unlocks.filter((u) => u.kind !== 'crate' && u.kind !== 'trophy').map((u) => h('li', 'pm-unlock wait', pic(ROW_ICONS[u.kind]), h('span', '', h('strong', '', u.title), h('span', 'pm-dim', u.text))));
 
-      const damage = damageRows(result);
+      const damage = damageRows(result), fell = result.won ? null : beatenBy(result);
       robot = living(meta.info.outfit, result.won ? 'cheer' : 'slump');
       const line = result.won ? `All ${WAVES} waves held` : endless ? `${result.wavesCleared} waves held` : `The city held ${result.wavesCleared} of ${WAVES} waves`;
       // On short screens keep the breakdown available without pushing rewards below the fold, and say that there is news in it.
@@ -92,7 +92,9 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       }, closed);
       more.setAttribute('aria-expanded', 'false');
       const scroll = h('div', 'pm-scroll',
-        rewards.stars.length ? starGoals(rewards.stars) : null,
+        // A lost run says what broke through and what to try. The stars can wait for a win.
+        fell ? h('section', 'pm-fell', h('span', '', h('span', 'pm-dim', 'What broke through'), h('strong', '', fell.name), h('span', 'pm-dim', `${fell.percent}% of the damage to the city`)), h('span', 'pm-helps', h('span', 'pm-dim', 'Try'), ...fell.helps.map(sign)))
+          : rewards.stars.length ? starGoals(rewards.stars) : null,
         ...rewards.unlocks.filter((u) => u.kind === 'trophy').map((u) => h('p', 'pm-prize new', pic(ICONS.goals), h('span', '', h('strong', '', u.title), u.text))),
         endless ? null : waveLine(ctx, stage, result.wavesCleared, 0),
         h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),

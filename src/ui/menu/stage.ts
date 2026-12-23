@@ -43,7 +43,7 @@ export function waveLine(ctx: Ctx, stage: StageId, reached: number, from = reach
 }
 
 /** A family as a sign in its colour, with its name for whoever cannot see it. */
-const sign = (id: FamilyId) => {
+export const sign = (id: FamilyId) => {
   const el = h('span', 'pm-sign', pic(familySign(id)));
   el.dataset['family'] = id;
   el.setAttribute('role', 'img');

@@ -92,3 +92,6 @@
 }
 /* The number alone, so it never runs into the title. */
 [data-text="large"] .pm-purse .pm-dim { display: none; }
+/* Why the city fell, and what to try. */
+.pm-fell { display: flex; align-items: center; justify-content: space-between; gap: .8em; padding: .7em .9em; background: var(--panel); box-shadow: inset 3px 0 0 #ff7a5c; line-height: 1.3; }
+.pm-fell > span:first-child { display: grid; } .pm-fell strong { font-size: 1.35em; }
