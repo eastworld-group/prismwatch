@@ -1,7 +1,9 @@
 import { ART_H, ART_W, PART_NAMES, REQUIRED_PARTS, type CharacterArt } from '../contracts/art';
 
 /** A robot at its last tier has about twice the plates of a new one. Only one is ever loaded. */
-const MAX_BYTES = 32_000;
+export const MAX_BYTES = 32_000;
+/** What six pieces of Legendary gear may add. */
+export const MAX_GEAR_BYTES = 16_000;
 
 /** A broken tag would only show up as a texture that fails to load on the phone. */
 function firstUnbalancedTag(svg: string): string | null {
@@ -16,7 +18,7 @@ function firstUnbalancedTag(svg: string): string | null {
 }
 
 /** Returns every problem found. An empty list means the art can ship. */
-export function validateArt(art: CharacterArt): string[] {
+export function validateArt(art: CharacterArt, limit = MAX_BYTES): string[] {
   const problems: string[] = [];
   const names = art.parts.map((p) => p.name);
   for (const need of REQUIRED_PARTS) if (!names.includes(need)) problems.push(`missing part: ${need}`);
@@ -41,7 +43,7 @@ export function validateArt(art: CharacterArt): string[] {
     const open = firstUnbalancedTag(p.svg);
     if (open) problems.push(`${p.name}: <${open}> is not closed properly`);
   }
-  if (bytes > MAX_BYTES) problems.push(`too big: ${bytes} of ${MAX_BYTES} bytes`);
+  if (bytes > limit) problems.push(`too big: ${bytes} of ${limit} bytes`);
   if (art.parts.find((p) => p.name === 'glow')?.blend !== 'add') problems.push('glow must use blend "add"');
   return problems;
 }
