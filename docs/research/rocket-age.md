@@ -1,0 +1,29 @@
+# The rocket age: a theme for Rusty
+
+Two looks were asked for: the flying hero of 1930s Art Deco posters, and the cheerful mascot of 1950s leaflets. What makes them work, and what we take. **We take the eras, never a character**: no finned gold helmet with a slotted mouth, no red buttoned jacket, no blond boy in a blue and yellow suit, no lettering from a film.
+
+## What the sources say
+| Finding | Source |
+|---|---|
+| The style is called Raygun Gothic: Googie, Streamline Moderne and Art Deco used for science fiction. The name comes from a William Gibson story of 1981 | [Wikipedia](https://en.wikipedia.org/wiki/Raygun_Gothic) |
+| Streamline design of the 1930s and 40s is about sleek, aerodynamic forms and smooth curves | [Creative Market](https://creativemarket.com/blog/streamline-moderne) |
+| The best-known rocket hero poster is a dealer's favourite for its moving background and simple, heroic figure. Its artist says he was told to keep it simple | [Art of the Movies](https://artofthemovies.co.uk/products/the-rocketeer-1991-ds-os-01) |
+| The famous vault mascot came from asking for something like the rich man of a board game, on cards | [Wikipedia](https://en.wikipedia.org/wiki/Vault_Boy) |
+| Tin robots of the 1950s mostly came from Japan, with printed metal and one special action each | [Collectors Weekly](https://collectorsweekly.com/toys/robots) |
+
+Fan pages and shops make up part of this, so these are descriptions, not science. Nothing here was found about exact proportions. The rules below are our own reading of the pictures.
+
+## Why it fits this game
+- A rocket age robot who defends a city from falling missiles is a story in one picture. Heavy metal, neon and thick cartoon lines are common in this genre. This is not.
+- Rusty already has a furnace in his chest, a patched glove and a tin body. He belongs in 1938.
+- It has its own ladder of value: rust and tin, then painted steel, then copper, then chrome and gold with wings of light.
+
+## The language
+| Part | Deco hero | Cheerful mascot |
+|---|---|---|
+| Shape | Long triangles and arcs from one point, broad chest, narrow waist, pointed boots | Round, rubbery, big hands, one simple pose that says one thing |
+| Light | Airbrush: soft gradients that end at a hard edge, two or three to a shape, no outline | Flat colour, thick black ink line that swells and thins |
+| Metal | Steps: three parallel ribs, sunburst rays, rivets in a row, portholes | A shine mark and one rivet |
+| Colour | Burnt orange, oxblood, gold, cream, deep teal night | Two flat colours and cream |
+| Motion | Speed lines, fins, exhaust as a long spike of light | Bent legs, thumbs, wink |
+| Use here | The robot itself, final forms, home and evolve screen | Guide, tips, guests and results: Rusty as his own mascot |
