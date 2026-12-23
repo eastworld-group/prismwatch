@@ -90,7 +90,7 @@ it.each([true, false])('runs to a terminal result and stays there (win = %s)', w
     const death = events.find(e => e.kind === 'boss-death')!;
     expect(sim.result()?.ticks).toBe(death.tick + 1);
     expect(sim.result()?.bosses).toEqual(['rivetmaw']);
-    expect(sim.result()?.elites).toBe(2);
+    expect(sim.result()?.elites).toBe(3);
     expect(sim.result()?.coins).toBe(2 * ECONOMY.perElite + ECONOMY.perBoss);
     expect(events.filter(e => e.kind === 'core')).toHaveLength(2);
     expect(sim.result()?.wavesCleared).toBe(TUNING.waves);

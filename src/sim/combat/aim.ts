@@ -160,8 +160,7 @@ export function updateAim(run: Battle) {
   for (let i = 0; i < e.count; i++) {
     const dx = e.x[i]! - gun.x, dy = e.y[i]! - gun.y;
     const dot = dx * ax + dy * ay;
-    const radius = boss?.mini && boss.id === e.id[i] ? ENEMIES[e.kind[i]!]!.radius * BOSS.miniSize : radiusOf(e, i);
-    const inside = dot > 0 && Math.abs(dx * ay - dy * ax) <= width * dot + radius * length;
+    const inside = dot > 0 && Math.abs(dx * ay - dy * ax) <= width * dot + radiusOf(e, i) * length;
     const visible = e.y[i]! >= 0 && e.hp[i]! > 0;
     if (visible && inside && echo) e.lockUntil[i] = tick + 1 + echo.params.ticks! * echo.copies;
     e.lit[i] = Number(visible && (inside || tick < e.lockUntil[i]!));

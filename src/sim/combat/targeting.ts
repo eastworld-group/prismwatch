@@ -1,13 +1,16 @@
 import type { EnemyPool, WeaponDef, WeaponId } from '../../contracts';
-import { ELITE, ENEMIES, TUNING, WEAPONS } from '../../data';
+import { BOSS, BOSSES, ELITE, ENEMIES, TUNING, WEAPONS } from '../../data';
 import type { Battle } from '../core/battle';
 
 export const definitions = new Map<WeaponId, WeaponDef>(WEAPONS.map(def => [def.id, def]));
 export const seekers = definitions.get('seeker-missiles')!;
 const { gun } = TUNING;
 
+const isBossKind = ENEMIES.map(def => BOSSES.some(b => b.id === def.id));
+/** Elites are bigger. A boss marked as an elite is the small one. */
 export function radiusOf(e: EnemyPool, i: number) {
-  return ENEMIES[e.kind[i]!]!.radius * (e.elite[i] ? ELITE.radius : 1);
+  const kind = e.kind[i]!;
+  return ENEMIES[kind]!.radius * (e.elite[i] ? isBossKind[kind] ? BOSS.miniSize : ELITE.radius : 1);
 }
 
 export function target(run: Battle, def: WeaponDef, used?: Uint8Array, radius = 0, aimed = false): number {
