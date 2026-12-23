@@ -20,7 +20,10 @@ export interface Ctx {
   /** Slides up over the lower half. Null closes it. */
   sheet(sheet: Sheet | null): void;
   /** One after the other. */
-  openCrates(queue: readonly CrateId[]): void;
+  /** `opened` hears how many of the queue, from its front, were opened. */
+  openCrates(queue: readonly CrateId[], opened?: (count: number) => void): void;
+  /** What lies under the thumb has just changed, so a second tap must not count yet. */
+  guard(): void;
   /** The three paths over the whole screen, or straight to the page of one. */
   choosePath(path?: PathId): void;
   /** Marks elements for a short burst after the next draw. */

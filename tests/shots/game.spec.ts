@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import type { Menu, Meta, RunResult } from '../../src/contracts';
+import type { Menu, Meta, RunResult, Save } from '../../src/contracts';
 import type { Session } from '../../src/game/session';
+import { toText } from '../../src/meta/save';
 
 declare global { interface Window { session: Session; meta: Meta; menu: Menu } }
 
@@ -239,4 +240,104 @@ test('a robot that fails to load leaves the player in the menu, and settings mad
   await expect(page.locator('#notice')).toHaveCount(0, { timeout: 10_000 });
   await expect(page.getByRole('button', { name: 'Speed x4' })).toBeVisible();
   expect(await page.evaluate(() => window.session.replay().commands[0]?.kind)).toBe('auto-aim');
+});
+
+/** Moves the player to another point in the campaign, then shows home. */
+const own = async (page: Page, change: Partial<Save>) => {
+  const save = await page.evaluate(() => window.meta.save);
+  expect(await page.evaluate((text) => {
+    window.session.actions.setPaused(true);
+    const done = window.meta.importText(text);
+    window.menu.showHome();
+    return done;
+  }, toText({ ...save, ...change }))).toBe(true);
+};
+const twice = async (page: Page, name: RegExp) => {
+  const box = (await page.getByRole('button', { name }).first().boundingBox())!, at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  await page.touchscreen.tap(...at);
+  await page.touchscreen.tap(...at);
+};
+const lost = (page: Page) => page.evaluate(() => {
+  const config = window.meta.runConfig({ stage: 1, endless: false, seed: 5 });
+  const result: RunResult = { won: false, wavesCleared: 3, ticks: 5000, level: 3, kills: 60, hp: 0, damageByWeapon: {}, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, coins: 0, config };
+  window.session.actions.setPaused(true);
+  window.menu.showResult(result, window.meta.finish(result));
+});
+
+test('a path chosen in a hurry leaves a menu that still works', async ({ page }, info) => {
+  const errors = await open(page);
+  await own(page, { rusty: 4, runs: 3, coins: 5000 });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    // As fast as nobody can tap: level 5, the chooser and the answer before the hop is over.
+    const hit = (name: string) => { const el = [...document.querySelectorAll<HTMLElement & { onPress?: () => void }>('.pm-ui .pw-btn')].find((b) => b.textContent!.includes(name) && b.offsetParent); if (!el?.onPress) throw new Error(name); el.onPress(); };
+    hit('Raise Rusty'); hit('Choose a path'); hit('Missile'); hit('Rebuild Rusty');
+  });
+  await page.waitForTimeout(3600);
+  await expect(page.locator('.pm-choice-page')).toBeHidden();
+  await press(page, /^Hello/);
+  await page.waitForTimeout(400);
+  await press(page, /^Paths/);
+  await expect(page.locator('.pm-frame')).toHaveAttribute('data-place', 'paths');
+  await page.screenshot(shot(info, 'after-path'));
+  expect(errors).toEqual([]);
+});
+
+test('a double tap buys or merges once', async ({ page }) => {
+  await open(page);
+  await own(page, { runs: 3, coins: 500, gear: { 'thumper:1': 3, 'thumper:2': 2 } });
+  await lost(page);
+  await page.waitForTimeout(3500);
+  const levels = () => page.evaluate(() => { const s = window.meta.save; return s.rusty + Object.values(s.parts).reduce((n, p) => n + p.level, 0) + Object.values(s.weapons).reduce((n, w) => n + w.level, 0); });
+  const before = await levels();
+  await twice(page, / coins$/);
+  expect(await levels()).toBe(before + 1);
+});
+
+test('results open only the crates of this run, and one at a time is fine', async ({ page }, info) => {
+  const errors = await open(page);
+  await own(page, { runs: 1, crates: { salvage: 2, prime: 1 } });
+  await lost(page);
+  await page.waitForTimeout(3500);
+  const crates = () => page.evaluate(() => ({ ...window.meta.save.crates })), had = await crates();
+  expect(had.salvage).toBeGreaterThan(2);
+  const opening = page.locator('.pm-opening'), tap = (name: string) => opening.getByRole('button', { name, exact: true }).tap();
+  await page.locator('.pm-found-list').getByRole('button', { name: 'Open' }).tap();
+  await page.waitForTimeout(500);
+  await page.screenshot(shot(info, 'crate'));
+  await tap('Open');
+  expect(await opening.locator('.pm-foot-row').evaluate((el: HTMLElement) => el.inert)).toBe(true);
+  await page.waitForTimeout(2600);
+  await page.screenshot(shot(info, 'loot'));
+  await tap('Done');
+  await expect(page.locator('.pm-found-list .crates')).toHaveCount(0);
+  expect(await crates()).toEqual({ ...had, salvage: 2 });
+  await page.waitForTimeout(500);
+  await press(page, /^Upgrade$/);
+  await page.waitForTimeout(500);
+  await press(page, /^Crates/);
+  await page.waitForTimeout(500);
+  await page.locator('.pm-crate').first().getByRole('button', { name: 'Open' }).tap();
+  await page.waitForTimeout(500);
+  await tap('Open');
+  await page.waitForTimeout(2600);
+  await tap('Done');
+  expect((await crates()).salvage).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('the three paths fit, also with large text on a short phone', async ({ page }, info) => {
+  await open(page);
+  await own(page, { rusty: 5, runs: 3 });
+  await page.waitForTimeout(500);
+  await press(page, /Choose a path/);
+  await page.waitForTimeout(400);
+  await page.screenshot(shot(info, 'choice'));
+  await page.evaluate(() => { window.meta.act({ kind: 'settings', settings: { textSize: 'large' } }); window.menu.showHome(); });
+  await page.setViewportSize({ width: 375, height: 640 });
+  await page.waitForTimeout(500);
+  await press(page, /Choose a path/);
+  await page.waitForTimeout(400);
+  await page.screenshot(shot(info, 'choice-large'));
+  expect(await page.locator('.pm-path-card').evaluateAll((cards) => cards.map((c) => c.scrollHeight - c.clientHeight <= 1))).toEqual([true, true, true]);
 });

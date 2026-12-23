@@ -43,7 +43,7 @@ export function createChoice(ctx: Ctx, changed: () => void): Choice {
     const back = button('pm-back', () => view.back(), pic(ICONS.left), 'All three');
     const top = h('div', 'pm-choice-top', living(bare(robot.id, 1)), h('div', '', heading, h('p', '', p.text), h('p', 'pm-dim', `Starts as ${robot.name}. ${robot.personality}`)));
     top.dataset['colour'] = p.colour;
-    el.replaceChildren(back, top, list, undo(), button('pw-plate pw-main pm-confirm', () => { const id = p.id; view.hide(); openPath(ctx, id); }, `Rebuild Rusty as ${robot.name}`));
+    el.replaceChildren(back, top, list, undo(), button('pw-plate pw-main pm-confirm', () => { const id = p.id; view.hide(); changed(); openPath(ctx, id); }, `Rebuild Rusty as ${robot.name}`));
   }
 
   const view: Choice = {

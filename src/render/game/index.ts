@@ -56,7 +56,11 @@ export function createGameView(parent: HTMLElement): GameView & { readonly quads
     frame: (seconds) => {
       input?.flush(seconds);
       const frame = view.onFrame?.(seconds) ?? null;
-      if (frame) angle = angleTo(frame.state.aim.x, frame.state.aim.y);
+      if (frame) {
+        angle = angleTo(frame.state.aim.x, frame.state.aim.y);
+        // A slide ends where the battle stops. Its rest would never reach the gun.
+        if (frame.paused || frame.state.phase !== 'combat') input?.release();
+      }
       return frame;
     },
     ready: () => {

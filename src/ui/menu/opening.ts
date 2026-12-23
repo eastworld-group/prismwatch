@@ -11,7 +11,7 @@ const FIRST_MS = 520, STEP_MS = 210, RARE_MS = 950;
 export interface Opening {
   readonly el: HTMLElement;
   /** Opens these one after the other, or all at once if the player likes. */
-  show(queue: readonly CrateId[]): void;
+  show(queue: readonly CrateId[], opened?: (count: number) => void): void;
   /** Tap anywhere: open it, show the rest at once, or go on. */
   next(): void;
   hide(): void;
@@ -20,7 +20,7 @@ export interface Opening {
 
 export function createOpening(ctx: Ctx, closed: () => void): Opening {
   const { el, heading } = dialog('pm-opening', 'pm-opening-title', '');
-  let queue: CrateId[] = [], timers: number[] = [], finish: (() => void) | null = null, opened = false;
+  let queue: CrateId[] = [], timers: number[] = [], finish: (() => void) | null = null, opened = false, tell: ((count: number) => void) | undefined;
   const stop = () => { timers.forEach((t) => clearTimeout(t)); timers = []; finish = null; };
   const later = (ms: number, run: () => void) => { timers.push(window.setTimeout(run, ms)); };
 
@@ -35,13 +35,16 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
     el.replaceChildren(h('header', '', heading, h('p', 'pm-dim', left ? `${left} more after this` : `${CRATES[id].pieces} pieces inside`)),
       h('div', 'pm-opening-stage', h('span', 'pm-rays'), cratePic(id)),
       h('p', 'pm-tap', 'Tap to open'),
-      h('div', 'pm-foot-row', left ? button('pw-plate pw-side', () => open(queue.length), `Open all ${queue.length}`) : null, button('pw-plate pw-main', () => open(1), 'Open')));
+      h('div', 'pm-foot-row', left ? button('pw-plate pw-side', () => open(queue.length), `Open all ${queue.length}`) : null, button('pw-plate pw-main', () => open(1), 'Open')),
+      button('pm-quiet', () => done(), 'Keep it for later'));
   }
 
   /** The gear is in the save before anything moves, so closing the game here loses nothing. */
   function open(count: number): void {
     const before = ctx.meta.save.parts, last = queue[0]!, pieces: GearKey[] = [];
     for (const id of queue.splice(0, count)) pieces.push(...(ctx.meta.openCrate(id) ?? []));
+    tell?.(count);
+    if (!pieces.length) { done(); return; }
     opened = true;
     ctx.sound('crate');
     // The best comes last.
@@ -53,6 +56,8 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
       return li;
     });
     const grid = h('ul', `pm-loot ${pieces.length > 6 ? 'many' : ''}`, ...tiles), scroll = h('div', 'pm-scroll', grid), foot = h('div', 'pm-foot-row wait', ...buttons());
+    // Not to be pressed before it can be seen.
+    foot.inert = true;
     heading.textContent = count > 1 ? `${count} crates` : CRATES[last].name;
     el.dataset['state'] = 'open';
     el.replaceChildren(h('header', '', heading, h('p', 'pm-dim', `${pieces.length} pieces of gear`)), h('span', 'pm-rays'), h('div', `pm-opening-stage small ${pieces.length > 6 ? 'many' : ''}`, cratePic(last, 'open')), scroll, foot);
@@ -70,7 +75,7 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
       replay(el, 'glory');
       if (ctx.meta.save.settings.vibration) navigator.vibrate?.(30);
     };
-    finish = () => { stop(); for (const li of tiles) li.classList.remove('wait'); foot.classList.remove('wait'); show(tiles.at(-1)!); };
+    finish = () => { stop(); for (const li of tiles) li.classList.remove('wait'); foot.classList.remove('wait'); foot.inert = false; ctx.guard(); show(tiles.at(-1)!); };
     if (calm()) { finish(); return; }
     // Many crates at once do not take many times as long.
     const rares = pieces.filter((k) => tierOf(k) >= RARE).length, step = Math.max(70, Math.min(STEP_MS, 2400 / pieces.length)), pause = Math.min(RARE_MS, (RARE_MS * 4) / Math.max(1, rares));
@@ -81,7 +86,7 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
 
   function buttons(): HTMLElement[] {
     const { merges } = ctx.meta.info;
-    if (queue.length) return [button('pw-plate pw-main', () => { ctx.sound('tap'); shut(); }, `Next crate, ${queue.length} left`)];
+    if (queue.length) return [button('pw-plate pw-side', () => done(), 'Done'), button('pw-plate pw-main', () => { ctx.sound('tap'); shut(); }, `Next crate, ${queue.length} left`)];
     return [
       ...(merges ? [button('pw-plate pw-side', () => { view.hide(); ctx.burst('bag'); ctx.act({ kind: 'merge-all' }, 'merge'); closed(); }, `Merge all, ${merges}`)] : []),
       button('pw-plate pw-main', done, 'Done'),
@@ -91,7 +96,7 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
 
   const view: Opening = {
     el,
-    show(next) { if (!next.length) return; queue = [...next]; el.hidden = false; shut(); },
+    show(next, heard) { if (!next.length) return; queue = [...next]; tell = heard; el.hidden = false; shut(); },
     next() {
       if (!opened) open(1);
       else if (finish) finish();

@@ -64,9 +64,9 @@
 
 /* ---------- Choosing a path ---------- */
 .pm-choice-page { gap: .7em; background: radial-gradient(circle at 50% 20%, #21444f, #0b1f26 60%, #07161a); } .pm-ui .pm-choice-page h2 { font-size: 2em; line-height: 1.05; outline: none; } .pm-choice-page > h2 { text-align: center; }
-.pm-cards { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 13em); align-content: center; gap: .6em; }
+.pm-cards { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-auto-rows: minmax(min-content, 13em); align-content: center; align-content: safe center; gap: .6em; }
 .pm-ui .pm-path-card { display: grid; grid-template-columns: 8.6em minmax(0, 1fr) auto; align-items: center; gap: .6em; padding: 0 .8em 0 0; text-align: left; --edge: var(--c); --cut: 1em; --face: linear-gradient(100deg, color-mix(in srgb, var(--c) 34%, #10262d), #10262d 62%); }
-.pm-path-art { align-self: stretch; display: grid; place-items: center; min-height: 0; } .pm-path-art .pm-portrait { height: 100%; max-height: 10.5em; min-height: 0; }
+.pm-path-art { align-self: stretch; position: relative; min-height: 6em; } .pm-path-art .pm-portrait { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; max-height: 10.5em; } [data-text="large"] .pm-path-card { grid-template-columns: 6.4em minmax(0, 1fr) auto; }
 .pm-path-words { display: grid; gap: .25em; line-height: 1.27; } .pm-path-words > strong { font-size: 1.8em; line-height: 1; } .pm-path-gun { display: inline-flex; align-items: center; gap: .4em; color: #fff6de; } .pm-path-gun .pw-pic { font-size: 1.6em; }
 .pm-undo { display: flex; align-items: center; justify-content: center; gap: .5em; line-height: 1.25; color: #ffe1a6; }
 .pm-choice-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .9em; line-height: 1.3; } .pm-choice-top .pm-living { height: 8.5em; } .pm-choice-top > div { display: grid; gap: .3em; } .pm-choice-top h2 { color: var(--c); }

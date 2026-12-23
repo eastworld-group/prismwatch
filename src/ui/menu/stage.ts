@@ -89,7 +89,7 @@ export function createStages(ctx: Ctx): Stages {
       const { save, info } = meta, id = current(), open = info.stages.filter((s) => s.open), at = open.findIndex((s) => s.id === id), here = open[at]!, boss = stageBoss(id), noEnd = isEndless();
       const move = (by: number) => { stage = open[at + by]!.id; endless = false; ctx.sound('tap'); ctx.refresh(); };
       const words = keyed(button('pm-stage-words', () => { ctx.sound('tap'); ctx.sheet(map()); },
-        h('span', 'pm-eyebrow', noEnd ? 'Endless' : `Stage ${id}`, info.features.ascension && save.ascension ? `, Ascension ${save.ascension}` : null, here.won && !noEnd ? pic(ICONS.check) : null),
+        h('span', 'pm-eyebrow', noEnd ? 'Endless' : `Stage ${id}`, !noEnd && info.features.ascension && save.ascension ? `, Ascension ${save.ascension}` : null, here.won && !noEnd ? pic(ICONS.check) : null),
         h('strong', 'pm-stage-name', stageName(id)),
         h('span', 'pm-facts', noEnd ? (save.bestEndless ? `Best: wave ${save.bestEndless}` : 'How far can you get?') : h('span', 'pm-boss', pic(ICONS.boss), boss ?? 'No boss'),
           noEnd ? null : h('span', '', here.best ? `Best: ${here.best} of ${WAVES}` : 'No waves held yet'))), 'map');

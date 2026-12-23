@@ -30,7 +30,7 @@ export function partSheet(ctx: Ctx, slot: PartSlot, start: GearKey | null = null
       ctx.act({ kind: 'wear', slot, gear: worn ? null : key }, worn ? 'back' : 'tap');
     }, h('span', '', worn ? 'Take off' : 'Wear'), worn ? null : powerGain(meta, { kind: 'wear', slot, gear: key })), 'wear');
     const joins = info.canMerge(key), top = tierOf(key) === 5;
-    const join = top ? null : keyed(button(`pw-plate ${joins ? 'pw-main' : 'pw-side'}`, () => { chosen = merge(ctx, key) ?? chosen; ctx.refresh(); }, h('span', '', 'Merge'), h('span', 'pm-by', `${Math.min(have, MERGE)} of ${MERGE}`)), 'merge');
+    const join = top ? null : keyed(button(`pw-plate ${joins ? 'pw-main' : 'pw-side'}`, () => { chosen = merge(ctx, key) ?? chosen; ctx.refresh(); ctx.guard(); }, h('span', '', 'Merge'), h('span', 'pm-by', `${Math.min(have, MERGE)} of ${MERGE}`)), 'merge');
     if (join) {
       join.disabled = !joins;
       join.setAttribute('aria-label', joins ? `Merge ${MERGE} into ${pieceView(next).tierName} ${v.name}` : `Merge needs ${MERGE} alike. You have ${have}`);

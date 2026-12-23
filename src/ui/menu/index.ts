@@ -12,7 +12,7 @@ import { createCrates } from './crates';
 import { COIN, CRATE_ART } from './gearIcons';
 import { createGoals } from './goals';
 import { createHome } from './home';
-import { badge, openTabs, robotDef, seenId, unexplained, type Tab } from './logic';
+import { badge, mustChoose, openTabs, robotDef, seenId, unexplained, type Tab } from './logic';
 import { createMoment } from './moment';
 import { createOpening } from './opening';
 import { FLOAT_MS, amount, counter, fill, keyed, replay, type Ctx, type Screen } from './parts';
@@ -28,6 +28,8 @@ const TAB_NAMES: Record<Tab, string> = { paths: 'Paths', weapons: 'Weapons', hom
 const TAB_ICONS: Record<Tab, string> = { paths: ICONS.ascension, weapons: ICONS.weapons, home: ICONS.robots, crates: CRATE_ART.salvage, goals: ICONS.goals };
 /** A tap meant for the battle must not land on a result, nor one meant for a button on what it opens. */
 const RESULT_PAUSE = 450, MOMENT_PAUSE = 350, EVOLVE_PAUSE = 2300, CRATE_PAUSE = 250;
+/** How often the open patrol screen looks for new coins. */
+const PATROL_LOOK = 5000;
 
 export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions): Menu {
   let place: Place = 'home', before: Tab = 'home', bursts: string[] = [], toTop = false, inSheet = false;
@@ -71,7 +73,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     refresh: () => draw(),
     go,
     play: () => start(stages.stage, stages.endless),
-    moment(m) { buzz(30); moment.show(m); settle(m.evolves ? EVOLVE_PAUSE : MOMENT_PAUSE); },
+    moment(m) { if (root.hidden) return; buzz(30); moment.show(m); settle(m.evolves ? EVOLVE_PAUSE : MOMENT_PAUSE); },
     ask(question, run) {
       ask.heading.textContent = question.title;
       askText.textContent = question.text;
@@ -82,8 +84,13 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       settle(200);
     },
     sheet(next) { sheet.show(next); settle(); draw(); },
-    openCrates(queue) { opening.show(queue); settle(CRATE_PAUSE); },
-    choosePath(path) { if (root.hidden) return; sheet.show(null); choice.show(path); settle(CRATE_PAUSE); },
+    openCrates(queue, opened) { opening.show(queue, opened); settle(CRATE_PAUSE); },
+    guard: () => presses.rearm(),
+    choosePath(path) {
+      // Also called a moment after a level, when the player may have chosen already or left.
+      if (root.hidden || !choice.el.hidden || !mustChoose(meta)) return;
+      sheet.show(null); choice.show(path); settle(CRATE_PAUSE);
+    },
     burst(...keys) { bursts.push(...keys); },
     toTop() { toTop = true; },
   };
@@ -112,6 +119,15 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     else if (key && place !== 'home') { sound('back'); go(place === 'settings' ? before : 'home'); }
   }
   const presses = wirePresses(root, { strict: () => true, elsewhere: () => step(false) });
+  // The patrol earns while its screen is open, and while the game is in the background.
+  let earned = 0;
+  const patrolled = () => {
+    if (root.hidden || document.hidden || place !== 'goals' || presses.anyHeld) return;
+    const { coins } = meta.info.patrol(Date.now());
+    if (coins !== earned) { earned = coins; draw(); }
+  };
+  setInterval(patrolled, PATROL_LOOK);
+  document.addEventListener('visibilitychange', patrolled);
   // Safari gives a tapped button no focus, so the key is heard anywhere.
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !root.hidden) { e.preventDefault(); step(true); } });
 

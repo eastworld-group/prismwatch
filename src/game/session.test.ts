@@ -36,6 +36,19 @@ describe('Session', () => {
     expect(state.tick).toBe(50);
   });
 
+  it('ends the frame on the tick a boss begins to warn', () => {
+    const { session, view, frames } = play(4), state = session.state as SimState;
+    const boss: BossState = { boss: 'rivetmaw', id: 1, second: false, stunned: 0, attack: null };
+    // The fake sim has no boss of its own, so the warning starts when the second tick is counted.
+    let tick = state.tick;
+    Object.defineProperty(state, 'tick', { get: () => tick, set: (n: number) => { tick = n; if (n === 2) boss.attack = { id: 'cannon', tick: 0, warnTicks: 120, marks: [] }; } });
+    state.boss = boss;
+    view.onFrame!(1 / 30);
+    expect(tick).toBe(2);
+    frames(1);
+    expect(tick).toBe(3);
+  });
+
   it('stops at a draft in the middle of an x4 frame, takes no aim there, and keeps the old one', () => {
     const { session, view, frames } = play(4);
     view.onAim!(200, 200);

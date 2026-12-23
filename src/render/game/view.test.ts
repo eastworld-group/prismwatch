@@ -223,6 +223,21 @@ describe('aiming', () => {
     expect(sent).toHaveLength(2);
   });
 
+  it('counts the last stretch of a quick flick, which never was a move', () => {
+    fire('pointerdown', 40, 200); clock += 60; fire('pointerup', 94, 200); frame();
+    expect(gun).toBeCloseTo(degrees(30), 2);
+  });
+
+  it('starts the next slide from the gun after the battle was interrupted', () => {
+    fire('pointerdown', 100, 100); fire('pointermove', 154, 100); frame();
+    fire('pointermove', 260, 100); input.release();
+    fire('pointermove', 268, 100); fire('pointerup', 268, 100); frame();
+    expect(sent).toHaveLength(1);
+    clock += 100;
+    fire('pointerdown', 100, 100); fire('pointermove', 109, 100); frame();
+    expect(gun).toBeCloseTo(degrees(35), 2);
+  });
+
   it('ignores a second finger, and a cancelled touch is no tap', () => {
     fire('pointerdown', 100, 100); fire('pointerdown', 200, 200, { pointerId: 2 }); fire('pointermove', 260, 200, { pointerId: 2 }); fire('pointerup', 260, 200, { pointerId: 2 });
     fire('pointercancel', 100, 100); fire('pointerup', 100, 100); frame();

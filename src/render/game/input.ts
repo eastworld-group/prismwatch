@@ -71,8 +71,8 @@ export class AimInput {
     this.hooks.send(p.x, p.y);
   }
 
-  /** Forgets the thumb and the keys. The gun stays where it is. */
-  readonly release = (): void => { this.pointer = null; this.changed = false; this.keys.clear(); };
+  /** Forgets the thumb, the keys and the angle. The gun stays where it is, and the next slide starts from there. */
+  readonly release = (): void => { this.pointer = null; this.changed = false; this.movedAt = -Infinity; this.keys.clear(); };
 
   destroy(): void {
     const { canvas } = this;
@@ -127,6 +127,8 @@ export class AimInput {
 
   private readonly up = (e: PointerEvent): void => {
     if (e.pointerId !== this.pointer) return;
+    // A quick flick can end somewhere no move was reported for.
+    this.move(e);
     this.pointer = null;
     if (!this.sliding && performance.now() - this.from.at < TAP_MS) this.pointTo(e);
   };

@@ -28,7 +28,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
   el.hidden = true;
   const heading = h('h1');
   heading.tabIndex = -1;
-  let timers: number[] = [], finish: (() => void) | null = null, robot: HTMLElement | null = null, crateRow: HTMLElement | null = null;
+  let timers: number[] = [], finish: (() => void) | null = null, robot: HTMLElement | null = null, crateRow: HTMLElement | null = null, drawCrates: (() => void) | null = null;
   const later = (ms: number, run: () => void) => { timers.push(window.setTimeout(run, ms)); };
   const stop = () => { timers.forEach((t) => clearTimeout(t)); timers = []; finish = null; };
   const leave = (run: () => void) => () => { stop(); run(); };
@@ -48,6 +48,8 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       if (robot) replay(robot, 'hop');
       ctx.burst('best');
       if (action.kind === 'level-robot') levelRobot(ctx); else ctx.act(action, 'level-up');
+      // The next best thing now lies under the same thumb.
+      ctx.guard();
     };
     advice.replaceChildren(h('h2', 'pm-group-title', 'You can afford this now'),
       h('div', 'pm-best', icon, h('div', '', h('strong', '', buy.title), h('span', 'pm-dim', buy.gain), h('span', 'pm-by', `+${amount(buy.power)} Power`)), buyButton(ctx, 'Buy', buy.title, buy.cost, press, 'best')));
@@ -68,10 +70,17 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       heading.textContent = runTitle(result);
       const total = h('strong', 'pm-total-number'), count = counter(total, 0, 0.16);
       const parts = rewards.parts.map((p) => h('li', 'wait', h('span', '', p.label), h('strong', '', `+${amount(p.amount)}`)));
-      const crates = new Map<CrateId, number>();
-      for (const c of rewards.crates) crates.set(c.crate, (crates.get(c.crate) ?? 0) + 1);
-      const openAll = button('pw-plate pw-main pm-mini', () => { finish?.(); ctx.sound('tap'); ctx.openCrates(rewards.crates.map((c) => c.crate)); }, 'Open');
-      crateRow = crates.size ? h('li', 'crates wait', ...[...crates].map(([id, n]) => h('span', 'pm-found', cratePic(id), n > 1 ? h('span', 'pm-count', `x${n}`) : null)), h('span', 'pm-found-why', [...new Set(rewards.crates.map((c) => c.why))].join(', ')), openAll) : null;
+      // The crates of this run only. Older ones stay on their own tab.
+      const left = [...rewards.crates];
+      const openAll = button('pw-plate pw-main pm-mini', () => { finish?.(); ctx.sound('tap'); ctx.openCrates(left.map((c) => c.crate), (n) => { left.splice(0, n); }); }, 'Open');
+      crateRow = left.length ? h('li', 'crates wait') : null;
+      drawCrates = () => {
+        const crates = new Map<CrateId, number>();
+        for (const c of left) crates.set(c.crate, (crates.get(c.crate) ?? 0) + 1);
+        if (!left.length) { crateRow?.remove(); crateRow = null; }
+        crateRow?.replaceChildren(...[...crates].map(([id, n]) => h('span', 'pm-found', cratePic(id), n > 1 ? h('span', 'pm-count', `x${n}`) : null)), h('span', 'pm-found-why', [...new Set(left.map((c) => c.why))].join(', ')), openAll);
+      };
+      drawCrates();
       const gear = rewards.gear.map((key) => { const v = pieceView(key), li = h('li', 'wait', gearArt(key), h('span', 'pm-tier-name', v.name)); li.dataset['tier'] = String(v.tier); return li; });
       const rows = rewards.unlocks.filter((u) => u.kind !== 'crate').map((u) => h('li', 'pm-unlock wait', pic(ROW_ICONS[u.kind]), h('span', '', h('strong', '', u.title), h('span', 'pm-dim', u.text))));
 
@@ -105,14 +114,13 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       later(at + 300, () => finish?.());
     },
     refresh() {
-      // Opened crates leave the list.
-      if (crateRow && Object.values(meta.save.crates).every((n) => n === 0)) { crateRow.remove(); crateRow = null; }
+      drawCrates?.();
       const key = document.activeElement instanceof HTMLElement ? document.activeElement.dataset['key'] : undefined;
       advise();
       if (key) advice.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });
     },
     skip() { finish?.(); },
-    stop() { stop(); robot = crateRow = null; el.hidden = true; el.replaceChildren(); },
+    stop() { stop(); robot = crateRow = drawCrates = null; el.hidden = true; el.replaceChildren(); },
     focus() { heading.focus({ preventScroll: true }); },
   };
 }

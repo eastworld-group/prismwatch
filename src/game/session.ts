@@ -96,10 +96,12 @@ export class Session {
     if (this.sim.state.phase === 'draft') this.stepOnce();
   }
 
+  /** False ends the frame here: a draft has opened, or a boss begins to warn and the rest must run at x1. */
   private stepOnce(): boolean {
+    const { state } = this.sim, warned = !!state.boss?.attack;
     this.sim.step();
     this.sim.drainEvents(this.events);
-    return this.sim.state.phase === 'combat';
+    return state.phase === 'combat' && (warned || !state.boss?.attack);
   }
 
   private frame(seconds: number): RenderFrame {
