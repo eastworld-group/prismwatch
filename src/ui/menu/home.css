@@ -2,7 +2,7 @@
 /* One suggestion, one line for the place, one big button. */
 .pm-ui .pm-where { display: flex; align-items: center; justify-content: center; gap: .5em; width: 100%; min-height: 44px; font-size: 1.05em; } .pm-where > span { color: var(--dim); } .pm-where > .pw-pic { font-size: .8em; opacity: .6; }
 .pm-hero { position: relative; flex: 1 0 9em; margin: 0 -.7em; overflow: hidden; }
-.pm-door { position: absolute; inset: 0 0 14%; } .pm-door .pm-sky { filter: saturate(.9); animation: pm-appear .5s; } @keyframes pm-appear { from { opacity: 0; } } .pm-door::after { content: ""; position: absolute; inset: 0; background: radial-gradient(70% 60% at 50% 60%, transparent, rgb(17 17 45 / .5)); } .pm-wall { position: absolute; inset: 0; } .pm-ui .pm-wall svg { width: 100%; height: 100%; }
+.pm-door { position: absolute; inset: 0 0 14%; } .pm-door .pm-sky { filter: saturate(.9); animation: pm-appear .5s; } @keyframes pm-appear { from { opacity: 0; } } .pm-door::after { content: ""; position: absolute; inset: 0; background: radial-gradient(70% 60% at 50% 60%, transparent, rgb(7 22 26 / .5)); } .pm-wall { position: absolute; inset: 0; } .pm-ui .pm-wall svg { width: 100%; height: 100%; }
 .pm-wall { -webkit-mask: linear-gradient(transparent, #000 4em); mask: linear-gradient(transparent, #000 4em); }
 /* The lamp over the pad. The robot is the only lit thing in the room. */
 .pm-lamp { position: absolute; inset: 0; background: radial-gradient(60% 46% at 50% 62%, rgb(255 214 150 / .34), transparent 70%), conic-gradient(from 162deg at 50% -12%, transparent, rgb(255 214 150 / .2) 10deg 26deg, transparent 36deg); }
@@ -23,7 +23,7 @@
 .pm-waves-bar i { position: absolute; inset: 0; background: var(--lamp); transform-origin: left; transform: scaleX(var(--reached)); animation: pm-reach 1.1s .3s ease-out backwards; } @keyframes pm-reach { from { transform: scaleX(var(--from)); } }
 .pm-waves-bar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 15 - 2px), var(--deep) calc(100% / 15 - 2px) calc(100% / 15)); }
 .pm-mile { position: absolute; bottom: 0; translate: -50% 0; display: grid; justify-items: center; gap: .05em; } .pm-mile > .pw-pic { font-size: 1.7em; } .pm-mile:last-child > .pw-pic { font-size: 1.95em; }
-.pm-mile em { display: grid; place-items: center; min-width: 1.7em; height: 1.35em; background: #2f2f5a; box-shadow: inset 0 0 0 1px var(--edge); font-size: max(12px, .85em); line-height: 1; }
+.pm-mile em { display: grid; place-items: center; min-width: 1.7em; height: 1.35em; background: #1c3740; box-shadow: inset 0 0 0 1px var(--edge); font-size: max(12px, .85em); line-height: 1; }
 .pm-mile.done > .pw-pic { opacity: .35; filter: grayscale(1); } .pm-mile.done em { background: var(--worn); --c: var(--ink); box-shadow: none; }
 .pm-mile.next em { background: #3a3020; box-shadow: inset 0 0 0 2px var(--lamp); color: var(--lamp); }
 .pm-play { width: 100%; min-height: 2.4em; font-size: 1.6em; --cut: .5em; }
@@ -31,17 +31,17 @@
 /* ---------- Wall guns and stage list ---------- */
 .pm-up { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: .5em; } .pm-up > .pw-btn { min-height: 3.6em; font-size: 1.15em; flex-direction: column; gap: 0; }
 .pm-change { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 .45em; padding: .3em .7em; background: var(--deep); } .pm-change .pm-dim { flex-basis: 100%; } .pm-change strong { font-size: 1.45em; line-height: 1.1; } .pm-change .after { color: var(--lamp); } .pm-change .pw-pic { font-size: max(12px, .85em); }
-.pm-ui .pm-place { display: flex; justify-content: space-between; align-items: center; gap: .8em; width: 100%; min-height: 3.5em; padding: .3em .8em; background: #282853; text-align: left; } .pm-ui .pm-place.on { background: #3a3020; box-shadow: inset 3px 0 0 var(--lamp); }
+.pm-ui .pm-place { display: flex; justify-content: space-between; align-items: center; gap: .8em; width: 100%; min-height: 3.5em; padding: .3em .8em; background: #17303a; text-align: left; } .pm-ui .pm-place.on { background: #3a3020; box-shadow: inset 3px 0 0 var(--lamp); }
 .pm-place + .pm-place { margin-top: -.25em; } .pm-place-words { display: grid; line-height: 1.25; } .pm-place-words strong { font-size: 1.1em; } .pm-place-tag, .pm-left { display: inline-flex; align-items: center; gap: .4em; } .pm-left .pw-pic { font-size: 1.6em; }
 .pm-ascension { display: flex; align-items: center; justify-content: center; font-weight: 600; } .pm-ascension > span { display: inline-flex; align-items: center; gap: .3em; min-width: 9em; justify-content: center; }
 /* Every place shows its own sky. Closed ones are far away and dark. */
-.pm-ui .pm-place { position: relative; min-height: 5em; overflow: hidden; } .pm-place > :not(.pm-sky) { position: relative; } .pm-place > .pm-sky { background-position: 50% 82%; } .pm-place > .pm-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(17 17 45 / .86) 20%, rgb(17 17 45 / .65)); } .pm-place.locked > .pm-sky { filter: grayscale(.7) brightness(.55); } .pm-ui .pm-place.on { box-shadow: inset 0 0 0 3px var(--lamp); } .pm-ui .pm-place.on::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--lamp); pointer-events: none; } .pm-place + .pm-place { margin-top: 0; } .pm-place-words .pm-dim { color: #cfdada; }
+.pm-ui .pm-place { position: relative; min-height: 5em; overflow: hidden; } .pm-place > :not(.pm-sky) { position: relative; } .pm-place > .pm-sky { background-position: 50% 82%; } .pm-place > .pm-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(7 22 26 / .86) 20%, rgb(7 22 26 / .65)); } .pm-place.locked > .pm-sky { filter: grayscale(.7) brightness(.55); } .pm-ui .pm-place.on { box-shadow: inset 0 0 0 3px var(--lamp); } .pm-ui .pm-place.on::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--lamp); pointer-events: none; } .pm-place + .pm-place { margin-top: 0; } .pm-place-words .pm-dim { color: #cfdada; }
 .pm-play-two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .5em; } .pm-ui .pm-play-two .pm-play { display: grid; align-content: center; gap: .1em; line-height: 1.1; } .pm-play-two .pm-play span { font-size: .72em; font-weight: 400; }
 
 /* Progress stays visible on the map. Only one stage shows its goals at a time. */
-.pm-place-tag { flex-direction: column; gap: .2em; padding: .25em .35em; background: rgb(17 17 45 / .85); }
+.pm-place-tag { flex-direction: column; gap: .2em; padding: .25em .35em; background: rgb(7 22 26 / .85); }
 .pm-stars { display: inline-flex; gap: .12em; }
-.pm-star { font-size: 1.15em; color: #c5c4d3; fill: none; }
+.pm-star { font-size: 1.15em; color: #b3c9ce; fill: none; }
 .pm-star.have { color: var(--lamp); fill: currentColor; }
 .pm-place-detail { display: grid; gap: .5em; padding: .6em .8em; background: var(--deep); }
 .pm-place-detail .pm-star-goals { display: grid; gap: .3em; }

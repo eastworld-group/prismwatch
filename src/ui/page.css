@@ -1,4 +1,4 @@
-:root { --night: #11112d; --slate: #21214f; --edge: #454980; --bone: #e6ddc8; --dim: #afaebd; --lamp: #ffc873; color-scheme: dark; }
+:root { --night: #07161a; --slate: #102a31; --edge: #2a545c; --bone: #e6ddc8; --dim: #9db4b5; --lamp: #ffc873; color-scheme: dark; }
 * { box-sizing: border-box; }
 html { height: 100%; overflow: hidden; background: var(--night); -webkit-text-size-adjust: 100%; }
 body {

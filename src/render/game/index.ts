@@ -61,7 +61,7 @@ export function createGameView(parent: HTMLElement): GameView & { readonly quads
     game = new Phaser.Game({
       type: Phaser.WEBGL,
       parent,
-      backgroundColor: '#11112d',
+      backgroundColor: '#07161a',
       // The field always fits. A taller box gives more sky, which the scene puts above the field.
       scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.NO_CENTER, width: FIELD_W * ratio, height: FIELD_H * ratio, expandParent: false },
       banner: false,
