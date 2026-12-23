@@ -278,6 +278,22 @@ describe('twelve weapons', () => {
     expect(runConfig(s, options).loadout.slice(0, 2)).toEqual(['cryo-beam', 'lance-laser']);
     expect(apply(s, { kind: 'arm', gun: 'rook-0' })).toMatchObject({ way: own.way, robot: 0, build: 0, bag: own.bag, worn: own.worn, guns: own.guns });
   });
+  it('puts the best gun he owns into empty hands', () => {
+    const empty: Save = { ...own, worn: { ...own.worn, gun: null } };
+    expect(infoFor(empty).guns.some(g => g.held)).toBe(false);
+    expect(apply(empty, { kind: 'arm', gun: 'rook-0' })!.worn.gun).toBe('rook-gun:5');
+    expect(apply(empty, { kind: 'arm', gun: 'isla-1' })!.worn.gun).toBe('isla-gun:5');
+  });
+  it('leaves the strength of a wingmate alone when he brings one of the suit\'s own weapons', () => {
+    const nix: Save = { ...own, way: 'blade', robot: 0, build: 0, side: 0, guns: ['nix-0'], heroes: { bram: 1 }, partner: 'bram', worn: { ...newSave().worn, gun: 'nix-gun:7' }, bag: { 'nix-gun:7': 1 } };
+    const { loadout, effects } = runConfig(nix, options), last = loadout.at(-1);
+    expect(loadout).toContain('buzz-blade');
+    expect(effects.filter(e => e.kind === 'weapon' && e.weapon === last && e.mul?.power)).toHaveLength(1);
+  });
+  it('keeps a mission that has begun through every swap', () => {
+    const s: Save = { ...own, stagesWon: [1, 2, 3, 4, 5], partner: null, side: null, worn: { ...own.worn, pack: null }, orders: [{ id: 'fusion-2', progress: 1 }] };
+    expect(apply(s, { kind: 'arm', gun: 'isla-1' })!.orders).toContainEqual({ id: 'fusion-2', progress: 1 });
+  });
   it('refuses a weapon that is not found, or that he holds', () => {
     expect(apply(own, { kind: 'arm', gun: 'nix-0' })).toBeNull();
     expect(apply(own, { kind: 'arm', gun: 'rook-0' })).toBeNull();

@@ -1,7 +1,7 @@
-import { FAMILY_IDS, SETS, SLOTS, WAYS, type Ask, type Form, type GunId, type MetaAction, type Save } from '../contracts';
+import { FAMILY_IDS, SETS, SLOTS, WAYS, type Ask, type Form, type GunId, type ItemKey, type MetaAction, type Save } from '../contracts';
 import { ASCENSION, changeCost, chestLevel, CRATES, gunId, itemKey, slotCost, turretCost } from '../data';
 import { fillOrders } from './counts';
-import { buildHero, formInfo, merge, nextHero, pieces, receive, reshape, wearBest } from './items';
+import { buildHero, formInfo, merge, nextHero, pieces, receive, reshape, tierOf, wearBest } from './items';
 import { forkGun, heldGun, holding, ownSet } from './road';
 import { hasFeature, slotPrice, patrol, type Draft } from './progression';
 import { cleanSettings, newSave } from './save';
@@ -17,6 +17,11 @@ function spent(price: (to: number) => number, level: number) {
 export function arm(s: Draft, gun: GunId) {
   if (!s.guns.includes(gun)) s.guns = [...s.guns, gun];
   Object.assign(s, holding(gun));
+  // Empty hands take the best gun he owns.
+  if (!s.worn.gun) {
+    const [best] = (Object.keys(s.bag) as ItemKey[]).filter(key => pieces.get(key)?.slot === 'gun').sort((a, b) => tierOf(b) - tierOf(a));
+    if (best) s.worn = { ...s.worn, gun: best };
+  }
   reshape(s);
   if (s.goal === ownSet(s)) s.goal = nextHero(s);
 }
@@ -57,7 +62,7 @@ export function apply(save: Save, action: MetaAction): Save | null {
       break;
     }
     case 'arm':
-      if (!s.way || !s.guns.includes(action.gun) || action.gun === heldGun(s)) return null;
+      if (!s.way || !s.guns.includes(action.gun) || (s.worn.gun && action.gun === heldGun(s))) return null;
       arm(s, action.gun);
       break;
     case 'change': {

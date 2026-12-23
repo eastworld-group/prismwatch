@@ -72,11 +72,13 @@ function build(s: Save, lesson = 0, rating = false) {
   const look = outfit(rating ? { ...s, build: null, partner: s.partner ?? SETS.find(set => s.heroes[set]) ?? null } : s), guns = arsenal(look), effects: CardEffect[] = [], end = buildDef(s), side = look.weapons[2];
   if (side) effects.push({ kind: 'weapon', weapon: side, mul: { power: SIDE_POWER } });
   if (end && look.items.gun && !rating) effects.push(end.effect);
+  // A wingmate brings his own weapon and strength, even if it is one of this suit's.
+  const own = look.partner ? guns.loadout.slice(0, -1) : guns.loadout;
   if (look.items.gun && !rating) {
     const { set, tier } = look.items.gun, even = EVEN[set][s.build ?? 0][tier - 1]!;
-    if (even !== 1) for (const weapon of sets.get(set)!.weapons.slice(0, 2)) if (guns.loadout.includes(weapon)) effects.push({ kind: 'weapon', weapon, mul: { power: even } });
+    if (even !== 1) for (const weapon of sets.get(set)!.weapons.slice(0, 2)) if (own.includes(weapon)) effects.push({ kind: 'weapon', weapon, mul: { power: even } });
     const third = THIRD_POWER[set], weapon = sets.get(set)!.weapons[2];
-    if (third && tier >= GUN_AT.third && guns.loadout.includes(weapon)) effects.push({ kind: 'weapon', weapon, mul: { power: third } });
+    if (third && tier >= GUN_AT.third && own.includes(weapon)) effects.push({ kind: 'weapon', weapon, mul: { power: third } });
   }
   let share = lesson + ranks(s) * HERO.share;
   // Perks on the four support items and set bonuses vary by set. In the

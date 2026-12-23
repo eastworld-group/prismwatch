@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { TUNING } from '../../data';
+import { applyEffect } from '../build';
 import { addEnemy, arena, hook } from '../core/fixtures';
 import { resolveDeaths } from './deaths';
 import { directHit } from './fusions';
@@ -76,4 +77,17 @@ it('the free missile credits its source and cannot generate another free missile
   expect(run.state.projectiles.count).toBe(0);
   expect(run.damage).toEqual({ 'lance-laser': 105 });
   expect(run.events.some(e => e.kind === 'splash')).toBe(false);
+});
+
+it('an exploding machine deals its share of health, whatever strengthens Rusty', () => {
+  const run = arena();
+  run.state.fusions.push('yellow');
+  applyEffect(run.build, { kind: 'stat', stat: 'damage', amount: 3 });
+  applyEffect(run.build, { kind: 'behaviour', hook: 'last-stand', params: { below: 1.1, multiplier: 2 } });
+  addEnemy(run, 100, 400);
+  addEnemy(run, 150, 400);
+  run.grid.rebuild();
+  directHit(run, 0, 0, 1500);
+  resolveDeaths(run);
+  expect(run.state.enemies.hp[0]).toBeCloseTo(100 - 100 * TUNING.fusion.yellow.damageShare);
 });

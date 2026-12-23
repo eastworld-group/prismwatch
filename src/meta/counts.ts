@@ -56,8 +56,8 @@ export function fillOrders(s: Draft, previous: readonly OrderState[] = []) {
   const mixes = [0, 0, 1, 3][new Set(loadout.map(id => colourOf.get(id))).size]!;
   const available = new Set(ORDERS.filter(d => (d.count !== 'fusions' || (d.oneRun ? d.need : 1) <= mixes) && (!d.weapon || loadout.includes(d.weapon)) && (!d.stage || s.stagesWon.includes(d.stage))).map(d => d.id));
   // Keep ongoing missions through outfit changes, even if a weapon is put away.
-  // Only one that he cannot finish now gives its place away.
-  const orders = s.orders.filter((o, i) => { const d = orderById.get(o.id); return s.orders.findIndex(other => other.id === o.id) === i && !(d?.count === 'fusions' && (d.oneRun ? d.need : 1) > mixes); }).slice(0, PROGRESSION.activeMissions);
+  // Only one that he cannot finish now and has not begun gives its place away.
+  const orders = s.orders.filter((o, i) => { const d = orderById.get(o.id); return s.orders.findIndex(other => other.id === o.id) === i && !(d?.count === 'fusions' && !o.progress && (d.oneRun ? d.need : 1) > mixes); }).slice(0, PROGRESSION.activeMissions);
   for (const order of orders) available.delete(order.id);
   const add = (o: OrderState) => {
     if (orders.length < PROGRESSION.activeMissions && available.delete(o.id)) orders.push(o);

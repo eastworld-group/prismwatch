@@ -158,10 +158,13 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
       w.ramp = Math.min(1, w.ramp + 1 / stats.rampTicks!);
     }
     const ramp = laser ? 1 + w.ramp * (stats.rampMax! - 1) : 1;
-    let amount = stats.dps! * ramp * BEAM_PERIOD * Math.max(1, due) / TICKS_PER_SECOND;
+    let amount = stats.dps! * ramp * BEAM_PERIOD / TICKS_PER_SECOND;
     if (fire) {
       run.emit({ tick, kind: 'fire', slot, weapon: w.weapon, target: id });
-      amount = shotDamage(run, slot, stats, amount);
+      // Every pulse counts for the cards that wait for the next shot. They land as one hit.
+      const pulse = amount;
+      amount = 0;
+      for (let n = 0; n < due; n++) amount += shotDamage(run, slot, stats, pulse);
     }
     beamTarget(run, slot, i, stats, fire, amount, hits);
     for (let k = 1; k < hits && k <= (stats.pierce ?? 0); k++) {

@@ -25,8 +25,9 @@ export function strength(run: Battle, source: number): number {
   return stats.damage * stats[colourStat[definitions.get(run.state.weapons[source]!.weapon)!.colour]] * (statsOf(run, source).power ?? 1);
 }
 
+// `plain` damage is a share of a machine's own health: nothing that strengthens Rusty changes it.
 // Secondary damage still gets the originating weapon's stats and attribution, but cannot seed another chain.
-export function damage(run: Battle, source: number, i: number, base: number, secondary: boolean, colour?: FusionColour) {
+export function damage(run: Battle, source: number, i: number, base: number, secondary: boolean, colour?: FusionColour, plain = false) {
   const { state, build, deaths } = run;
   const e = state.enemies;
   if (e.hp[i]! <= 0) return;
@@ -35,24 +36,24 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   const { stats, hooks } = build;
   const local = statsOf(run, source);
   const boss = isBoss(run, i);
-  let raw = base * strength(run, source);
+  let raw = plain ? base : base * strength(run, source);
   raw *= hitScale(run, i, run.piercing ? undefined : weapon);
-  if (state.skill?.active && run.skill) {
+  if (!plain && state.skill?.active && run.skill) {
     const { id } = state.skill;
     if (id === 'overdrive' || id === 'eclipse') raw *= run.skill.params.damage!;
     if (id === 'deep-freeze' && e.frozenUntil[i]! > state.tick) raw *= 1 + run.skill.params.bonus!;
   }
   const focused = !!e.lit[i];
-  if (focused) {
+  if (focused && !plain) {
     raw *= 1 + TUNING.lock.bonus * stats['lock-bonus'];
   }
   if (!run.piercing && !boss && state.threats.some(t => t.kind === 'beacon')) raw *= THREATS.beaconShield;
   const kindling = hooks.get('kindling');
-  if (kindling && alight(run, i)) raw *= 1 + kindling.params.bonus!;
+  if (!plain && kindling && alight(run, i)) raw *= 1 + kindling.params.bonus!;
   const shatter = hooks.get('shatter');
-  if (shatter && e.slow[i]! < 1) raw *= 1 + shatter.params.bonus! * shatter.copies;
+  if (!plain && shatter && e.slow[i]! < 1) raw *= 1 + shatter.params.bonus! * shatter.copies;
   const stand = hooks.get('last-stand')?.params;
-  if (stand && state.hp < state.maxHp * stand.below!) raw *= stand.multiplier!;
+  if (!plain && stand && state.hp < state.maxHp * stand.below!) raw *= stand.multiplier!;
 
   const armour = focused && hooks.has('armour-break') ? 0
     : ENEMIES[e.kind[i]!]!.armour * (e.elite[i] ? ELITE.armour : 1);
@@ -81,12 +82,12 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
 }
 
 export function splash(run: Battle, source: number, x: number, y: number, radius: number,
-  base: number, colour: Colour | FusionColour, exclude = -1, ground = false) {
+  base: number, colour: Colour | FusionColour, exclude = -1, ground = false, plain = false) {
   const { grid, state } = run;
   if (!ground) run.emit({ tick: state.tick, kind: 'splash', x, y, radius, colour });
   const count = grid.circle(x, y, radius);
   for (let j = 0; j < count; j++) {
     const i = grid.matches[j]!;
-    if (i !== exclude) damage(run, source, i, base, true, colour === 'yellow' ? colour : undefined);
+    if (i !== exclude) damage(run, source, i, base, true, colour === 'yellow' ? colour : undefined, plain);
   }
 }

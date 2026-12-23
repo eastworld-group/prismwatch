@@ -34,11 +34,13 @@ export function createGameView(parent: HTMLElement, behindMenu = false): GameVie
   let done!: () => void, failed!: (error: unknown) => void;
   const ready = new Promise<void>((resolve, reject) => { done = resolve; failed = reject; });
 
-  let covered = behindMenu;
+  let covered = behindMenu, fitting = false;
   // Phaser 4 wakes with a synchronous tick. Discard time spent reading the menu.
   function wake() {
     if (!game || covered || game.loop.running || document.hidden) return;
+    fitting = true;
     if (game.scale.getParentBounds()) game.scale.refresh();
+    fitting = false;
     game.loop.resetDelta();
     game.loop.wake();
   }
@@ -79,6 +81,8 @@ export function createGameView(parent: HTMLElement, behindMenu = false): GameVie
       if (!game) return;
       if (covered) game.loop.sleep();
       sizes.observe(parent);
+      // Phaser empties the canvas whenever the window changes, even at the same size.
+      game.scale.on(Phaser.Scale.Events.RESIZE, () => { if (!fitting) requestAnimationFrame(wake); });
       game.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, wake);
       document.addEventListener('visibilitychange', wake);
       done();

@@ -237,11 +237,22 @@ describe('storage', () => {
     expect(createMeta(box).save.settings.speed).toBe(4);
   });
 
+  it('takes over the save of the version before the weapons, and an older tab cannot undo it', () => {
+    const box = memory(), before = Object.fromEntries(Object.entries(rich({ revision: 70, coins: 321, stagesWon: [1, 2] })).filter(([k]) => k !== 'guns' && k !== 'paid')), old = pack(before as unknown as Save);
+    box.data.set('prismwatch.v2.a', old);
+    const m = createMeta(box);
+    expect(m.save).toMatchObject({ coins: 321, guns: ['hive-0', 'nix-0'] });
+    m.finish(result(m.save, 5), 9);
+    expect(box.data.get('prismwatch.v2.a')).toBe(old);
+    box.data.set('prismwatch.v2.b', pack({ ...before, revision: 99, coins: 0 } as unknown as Save));
+    expect(createMeta(box).save).toEqual(m.save);
+  });
+
   it('falls back to the previous valid copy and rejects damaged, partial or foreign text', () => {
     const box = memory(), m = createMeta(box);
     m.act({ kind: 'seen', id: '⚙ é' });
     m.act(speed);
-    box.data.set('prismwatch.v2.a', box.data.get('prismwatch.v2.a')!.slice(0, -2));
+    box.data.set('prismwatch.v3.a', box.data.get('prismwatch.v3.a')!.slice(0, -2));
     expect(loadSave(box)).toMatchObject({ revision: 1, seen: ['⚙ é'] });
     const other = createMeta(memory());
     expect(other.importText(m.exportText())).toBe(true);

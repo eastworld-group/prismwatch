@@ -14,7 +14,7 @@ export interface Picker {
   readonly el: HTMLElement;
   readonly open: boolean;
   /** Returns true when a new set of cards appeared, which restarts the press guard. */
-  update(state: Readonly<SimState>, now: number): boolean;
+  update(state: Readonly<SimState>): boolean;
   setHeld(held: boolean): void;
   /** A first-time hint. */
   setTip(text: string): void;
@@ -133,11 +133,12 @@ export function createPicker(actions: UiActions): Picker {
     return { el: button('pw-plate pw-act', onPress, pic(icon), h('span', 'pw-act-text', label, left)), setName: setText(label), setLeft: setText(left) };
   };
 
-  let key = '', banning = false, waitingSince = -Infinity, waiting = false;
+  let key = '', banning = false, giveUp = 0, waiting = false;
   const choose = (chosen: HTMLElement | null, run: () => void) => {
     if (waiting) return;
     waiting = true;
-    waitingSince = performance.now();
+    // The battle sleeps while the cards are open, so the clock has to be the page's own.
+    giveUp = window.setTimeout(awake, GIVE_UP_MS);
     el.classList.add('waiting');
     chosen?.classList.add('chosen');
     setBanning(false);
@@ -199,6 +200,7 @@ export function createPicker(actions: UiActions): Picker {
   const setLeft = memo((n: number) => { reroll.setLeft(`${n} left`); reroll.el.disabled = n <= 0; });
   const setBans = memo((n: number) => { ban.setLeft(`${n} left`); ban.el.disabled = n <= 0; });
   const awake = () => {
+    window.clearTimeout(giveUp);
     waiting = false;
     el.classList.remove('waiting');
     cards.querySelector('.chosen')?.classList.remove('chosen');
@@ -207,16 +209,15 @@ export function createPicker(actions: UiActions): Picker {
   return {
     el,
     get open() { return !el.hidden; },
-    update(state, now) {
+    update(state) {
       if (state.phase !== 'draft' || !state.draft) {
         if (!el.hidden) { el.hidden = true; key = ''; awake(); }
         return false;
       }
-      if (waiting && now - waitingSince > GIVE_UP_MS) awake();
       setLeft(state.rerollsLeft);
       setBans(state.bansLeft);
       const { offers, visitor: guest, worth } = state.draft;
-      const next = `${guest}|${state.plan}|${state.draft.level}|${state.wave}|${worth}|${state.cards.length}|${offers.join()}`;
+      const next = `${guest}|${state.plan}|${state.draft.level}|${state.wave}|${worth}|${state.cards.length}|${state.rerollsLeft}|${state.bansLeft}|${offers.join()}`;
       if (next === key && !el.hidden) return false;
       key = next;
       const roads = guest === 'crossroads', planning = guest === 'planner';

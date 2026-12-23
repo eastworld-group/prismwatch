@@ -130,6 +130,13 @@ it.each([1, 5, 10, 15, 20])('crane level %i repairs on schedule and caps health 
   expect(s.hp).toBe(s.maxHp);
 });
 
+it('a crane on a dry stage repairs a fifth, once', () => {
+  const run = arena('repair-crane'), dry = createBattle({ ...config, stage: 18, loadout: ['popgun'], turrets: [{ turret: 'repair-crane', level: 1, pad: 0 }] }, stub);
+  dry.empty = true;
+  const healed = [run, dry].map(r => { const s = r.state; s.hp -= 60; const before = s.hp; ticks(r, 480); return s.hp - before; });
+  expect(healed[1]! / healed[0]!).toBeCloseTo(0.2);
+});
+
 it('shares the pylon cap and preserves permanent health when Bulwark expires', () => {
   const run = createBattle({ ...config, robot: 'bram', gunTier: 2, loadout: ['shield-pylon'],
     turrets: [{ turret: 'repair-crane', level: 10, pad: 0 }] }, stub);

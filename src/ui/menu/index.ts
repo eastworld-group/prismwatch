@@ -129,8 +129,11 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     openCrates(queue, opened) { opening.show(queue, opened); settle(CRATE_PAUSE); },
     guard: () => presses.rearm(),
     weapons(preview) {
-      if (place !== 'items') go('items');
+      const elsewhere = place !== 'items';
+      if (elsewhere) go('items');
       ctx.sheet(weaponSheet(ctx, preview));
+      // The button that led here is on a page that is gone.
+      if (elsewhere) opener = 'slot-gun';
       ctx.guard();
     },
     chooseColour() { ctx.sheet(stages.map()); },

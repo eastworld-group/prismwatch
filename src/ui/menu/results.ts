@@ -120,7 +120,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       });
       const rows = rewards.unlocks.filter((u) => u.kind !== 'crate' && u.kind !== 'trophy').map((u) => h('li', 'pm-unlock wait', pic(ROW_ICONS[u.kind]), h('span', '', h('strong', '', u.title), h('span', 'pm-dim', u.text))));
 
-      const damage = damageRows(result), fell = result.won ? null : beatenBy(result), lesson = result.won || endless ? 0 : lessonOf(meta.save.losses[stage]);
+      const damage = damageRows(result), fell = result.won ? null : beatenBy(result), lesson = result.won || endless || config.ascension ? 0 : lessonOf(meta.save.losses[stage]);
       robot = living(meta.info.outfit, result.won ? 'cheer' : 'slump');
       const progress = !result.won && !endless ? rewards.boss : null;
       const line = result.won ? `All ${WAVES} waves held` : endless ? `${result.wavesCleared} waves held` : `The city held ${result.wavesCleared} of ${WAVES} waves`;

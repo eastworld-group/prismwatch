@@ -12,9 +12,9 @@ export const TUNING = {
   /** Cards still waiting when the last boss comes turn into this much damage each. */
   spareCard: 0.1,
   /** Boss health on each stage, on top of the numbers in bosses.ts and `stageHp`. */
-  bossHp: [5, 10, 18, 30, 38, 44, 43, 49, 51, 48, 16, 18, 17, 20, 29, 32, 20, 18, 32, 40, 16, 11, 11, 18, 16, 13, 11, 12, 15, 16],
+  bossHp: [5, 10, 18, 30, 42, 44, 43, 49, 51, 48, 16, 18, 17, 20, 29, 32, 22, 21, 32, 36, 16, 16, 12, 18, 18, 18, 16, 15, 18, 17],
   /** Enemy and boss health on each stage, measured with simulated careers. Not a smooth line: some stages have harder machines, so they get less health. */
-  stageHp: [10, 60, 150, 300, 410, 830, 1400, 1500, 1500, 1600, 9900, 13000, 13000, 11000, 14000, 19000, 23000, 27000, 31000, 35000, 68000, 73000, 94000, 100000, 100000, 100000, 130000, 230000, 360000, 420000], 
+  stageHp: [10, 70, 150, 300, 380, 830, 1400, 1500, 1500, 1600, 9900, 13000, 13000, 11000, 14000, 19000, 21000, 26000, 31000, 35000, 68000, 57000, 76000, 100000, 98000, 155000, 190000, 480000, 530000, 490000], 
   /** Every hit on the city gets this much stronger with each stage after `from`, so a run that kills nothing ends around wave 4 to 7 everywhere. */
   hitGrowth: { from: 5, step: 0.2 },
   /** The first waves of stage 1 are weaker still, so that a very first run gets to build something. */

@@ -127,7 +127,7 @@ export function createSettings(ctx: Ctx, onReset: () => void): Screen {
     Object.assign(input, { type: 'text', autocomplete: 'off', spellcheck: false, id: 'pm-reset' });
     input.setAttribute('autocapitalize', 'characters');
     keyed(input, 'reset-word');
-    const go = button('pw-plate pw-side pw-danger', () => { if (input.value.trim().toUpperCase() === WORD && ctx.act({ kind: 'reset' }, 'back', true)) { releaseHistory(localStorage); onReset(); } }, 'Delete all progress');
+    const go = button('pw-plate pw-side pw-danger', () => { if (input.value.trim().toUpperCase() === WORD && ctx.act({ kind: 'reset' }, 'back', true)) { releaseHistory({ getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) }); onReset(); } }, 'Delete all progress');
     go.disabled = true;
     input.addEventListener('input', () => { go.disabled = input.value.trim().toUpperCase() !== WORD; });
     const label = h('label', '', `Type ${WORD} to delete all progress. This cannot be undone.`);

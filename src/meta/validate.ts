@@ -8,7 +8,7 @@ import { bySlot, hasFeature, type Draft } from './progression';
 import { cleanTurrets } from './turrets';
 
 /** How many finished runs are remembered, so that none is paid twice. */
-export const PAID = 8;
+export const PAID = 40;
 
 export function newSave(): Save {
   return {

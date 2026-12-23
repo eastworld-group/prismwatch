@@ -210,7 +210,10 @@ export function weaponSheet(ctx: Ctx, preview?: GunId): Sheet {
     for (const [gun, tile] of tiles) tile.setAttribute('aria-pressed', String(gun === g));
     words.replaceChildren(h('strong', '', g.type), h('h3', '', g.name), h('p', '', g.text));
     hero.dataset['way'] = g.way;
-    hero.replaceChildren(living(gunOutfit(meta.save, g.gun)), words);
+    // The words stay in place, or a screen reader misses the change.
+    const portrait = living(gunOutfit(meta.save, g.gun));
+    if (words.parentElement === hero) hero.firstElementChild!.replaceWith(portrait);
+    else hero.replaceChildren(portrait, words);
     if (!meta.save.way) {
       use.disabled = !mustChoose(meta);
       use.textContent = use.disabled ? 'Choose after two runs' : 'Choose your path';

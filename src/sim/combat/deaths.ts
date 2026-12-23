@@ -1,7 +1,6 @@
 import type { HurtBy } from '../../contracts';
 import { ELITE, ENEMIES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
-import { strength } from './damage';
 import { fused } from './fusions';
 import { blast, ignite } from './ground';
 import { atLeast, worth } from './power';
@@ -11,9 +10,6 @@ import { freeze } from './statuses';
 import { seekers, target } from './targeting';
 import { alight, WALL } from './state';
 
-/** What to hand to `blast` so that `amount` arrives, whatever strengthens the weapon: this is the machine's own health blowing up. */
-const plain = (run: Battle, source: number, amount: number) => amount / strength(run, source);
-
 function onKill(run: Battle, i: number, source: number) {
   const { enemies: e, tick } = run.state;
   const x = e.x[i]!, y = e.y[i]!;
@@ -21,11 +17,11 @@ function onKill(run: Battle, i: number, source: number) {
   const scale = stats['splash-radius'];
   if (fused(run, 'yellow')) {
     const yellow = TUNING.fusion.yellow;
-    blast(run, source, x, y, yellow.radius * scale, plain(run, source, e.maxHp[i]! * yellow.damageShare), 'yellow');
+    blast(run, source, x, y, yellow.radius * scale, e.maxHp[i]! * yellow.damageShare, 'yellow', -1, 0, true);
   }
   const lock = hooks.get('lock-blast');
   if (e.lit[i] && lock) {
-    blast(run, source, x, y, lock.params.radius! * scale, plain(run, source, e.maxHp[i]! * lock.params.share! * lock.copies), 'yellow');
+    blast(run, source, x, y, lock.params.radius! * scale, e.maxHp[i]! * lock.params.share! * lock.copies, 'yellow', -1, 0, true);
   }
   const shards = hooks.get('ice-shards');
   if (shards && e.frozenUntil[i]! > tick) {

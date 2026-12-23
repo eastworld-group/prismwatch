@@ -5,7 +5,7 @@ import { at, fights, kit, listen, lost, open, outside, over, own, paid, ready, s
 
 /** The newest copy that is really on the device. */
 const stored = async (page: Page): Promise<Save> => {
-  const copies = await page.evaluate(() => ['prismwatch.v2.a', 'prismwatch.v2.b'].map((key) => localStorage.getItem(key)));
+  const copies = await page.evaluate(() => ['prismwatch.v3.a', 'prismwatch.v3.b'].map((key) => localStorage.getItem(key)));
   return copies.map(unpack).filter((s) => s !== null).sort((a, b) => b.revision - a.revision)[0]!;
 };
 

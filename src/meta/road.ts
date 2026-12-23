@@ -44,7 +44,7 @@ export function gunInfo(s: Save): GunInfo[] {
   const held = heldGun(s);
   return RACK.map(gun => {
     const [set, build] = gunParts(gun), { gun: name, name: type, text } = setDef(set).builds[build];
-    return { gun, way: holding(gun).way, name, type, text, found: s.guns.includes(gun), held: gun === held, stage: stageOf(gun) };
+    return { gun, way: holding(gun).way, name, type, text, found: s.guns.includes(gun), held: !!s.worn.gun && gun === held, stage: stageOf(gun) };
   });
 }
 

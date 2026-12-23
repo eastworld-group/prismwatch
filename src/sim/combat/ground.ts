@@ -1,7 +1,7 @@
 import { GROUND_KINDS, TICKS_PER_SECOND, type Colour, type FusionColour } from '../../contracts';
 import { COMBAT } from '../../data';
 import type { Battle } from '../core/battle';
-import { splash } from './damage';
+import { splash, strength } from './damage';
 import { jump } from './fusions';
 import { launch } from './launch';
 import { isBoss, statsOf, type Stats } from './state';
@@ -65,8 +65,10 @@ export function drawIn(run: Battle, source: number, x: number, y: number, radius
 
 // Only original explosions enter here. Echoes, fire and mines use plain splash.
 export function blast(run: Battle, source: number, x: number, y: number, radius: number, amount: number,
-  colour: Colour | FusionColour, exclude = -1, echo = 0) {
-  splash(run, source, x, y, radius, amount, colour, exclude);
+  colour: Colour | FusionColour, exclude = -1, echo = 0, plain = false) {
+  splash(run, source, x, y, radius, amount, colour, exclude, false, plain);
+  // What follows is a weapon's work again and gets its strength later.
+  if (plain) amount /= strength(run, source);
   const { hooks } = run.build;
   const arc = hooks.get('conductive');
   if (arc) jump(run, source, x, y, exclude, amount * arc.params.share!, arc.params.targets! * arc.copies, COMBAT.jumpRange, colour);

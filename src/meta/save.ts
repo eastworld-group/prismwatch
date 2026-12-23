@@ -4,7 +4,9 @@ import { clean, cleanSettings, newSave, record } from './validate';
 export { clean, cleanSettings, newSave };
 export interface Box { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
-const KEYS = ['prismwatch.v2.a', 'prismwatch.v2.b'] as const;
+const KEYS = ['prismwatch.v3.a', 'prismwatch.v3.b'] as const;
+/** Copied once and then left alone: an older game in another tab may still write here, and knows nothing of the weapons. */
+const BEFORE = ['prismwatch.v2.a', 'prismwatch.v2.b'] as const;
 const LEGACY = ['prismwatch.save.a', 'prismwatch.save.b'] as const;
 
 function sum(text: string) {
@@ -51,9 +53,9 @@ function legacySettings(box: Box): Settings | null {
 }
 
 /** Unreadable storage might contain a newer copy. Never overwrite it until both reads succeed. */
-export function readSave(box: Box) {
+export function readSave(box: Box, keys: readonly string[] = KEYS) {
   let save: Save | null = null, readable = true, empty = true;
-  for (const key of KEYS) {
+  for (const key of keys) {
     try {
       const text = box.getItem(key);
       if (text !== null) empty = false;
@@ -67,6 +69,8 @@ export function readSave(box: Box) {
 export function initialSave(box: Box) {
   const state = readSave(box);
   if (state.empty && state.readable) {
+    const before = readSave(box, BEFORE);
+    if (!before.readable || !before.empty) return { ...before, empty: before.readable && !!before.save };
     try {
       const settings = legacySettings(box);
       if (settings) return { ...state, save: { ...newSave(), settings } };

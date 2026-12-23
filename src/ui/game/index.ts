@@ -79,7 +79,7 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
       hud.update(state, info);
       const ended = state.phase === 'won' || state.phase === 'lost';
       const now = performance.now();
-      const freshCards = picker.update(state, now);
+      const freshCards = picker.update(state);
       const wantMenu = info.paused && !ended;
       if (wantMenu && menu.el.hidden) menu.show(state);
       else if (!wantMenu && !menu.el.hidden) menu.hide();
