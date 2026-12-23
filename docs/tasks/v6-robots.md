@@ -1,38 +1,55 @@
-# Task: Rusty grows, he is not replaced
+# Task: one robot, built up piece by piece
 
-Read `AGENTS.md` first (its rules hold). The player said: "Rusty to Rook is not balanced in design. Rusty should have minimal updates through the progress of the game." They are right. Today painted Rusty (level 5) and Rook (level 6) share nothing: not the head, the eyes, the belly or the size. Look at `shots/grow.png`: columns are levels 1, 3, 5, 6, 9, 12, 15, 20.
+Read `AGENTS.md` first (its rules hold). The player said, three times:
+- "Rusty to Rook is not balanced in design. Rusty should have minimal updates through the progress of the game."
+- "I really wanna feel like you're upgrading Rusty progressively, not randomly evolving to a new one."
+- "Not randomly transform like a Pokémon. So it feels rewarding."
 
-**The rule now: it is always Rusty.** Each look is the last one plus one or two things. Put two neighbours side by side and anybody says "the same robot, a bit better".
+They are right. Today painted Rusty (level 5) and Rook (level 6) share nothing. Look at `shots/grow.png`: columns are levels 1, 3, 5, 6, 9, 12, 15, 20.
 
-## What never changes, in every robot and look
-- The bucket head with its handle and the two big round lamp eyes with pupils and brows. His mood grows: worried, brave, sure of himself, proud. Never a visor, a helmet that hides the eyes, or a demon face. A crest, a brim, a crown, ears or goggles pushed up may be added.
-- The round furnace window in the belly with fire behind its bars. It burns brighter with every look.
-- The boxing glove with its star and the hose arm on one side, the main gun held up on the other.
-- His proportions: big head, short legs, clumsy and stubborn. He gets 6 to 10% bigger per look and a little broader, never a different body.
-- His paint and dents: a patch of the turquoise paint stays somewhere up to the last look.
+**The rule now: there is one robot, and his name is Rusty.** `rook`, `hive`, `juno`, `isla`, `nix` and `bram` are only the kits he wears. **Every purchase bolts one visible piece onto him and changes nothing else.** The reward is seeing the thing you just bought on the robot you already love.
 
-## What a path adds, little by little (looks at level 6, 9, 12, 15, 20)
-1. Level 6: Rusty's body from level 5, about 8% bigger. Only **the main gun is new and real**, plus one shoulder plate and one stripe in the path's colour.
-2. Level 9: boots and the second shoulder, second weapon on the back.
-3. Level 12: chest plate around the furnace window, third weapon.
-4. Level 15: a sign of rank on the bucket (crown, crest, horns, antenna array) and thighs or skirt plates.
-5. Level 20: the final machine. Now he may be grand, with a big silhouette behind him (castle wall, flame wings, blade fans, drone hive, ice crown, fortress), but the same face looks out of it, large enough to see on a phone.
+## What never changes, at any level, in any kit
+- The bucket head with its handle and the two big round lamp eyes with pupils and brows. His mood grows: worried, brave, sure, proud. Never a visor, a helmet over the eyes or a demon face.
+- The round furnace window in the belly with fire behind bars. The boxing glove with its star on the hose arm. The main gun held up on the other side.
+- His proportions: big head, short legs, clumsy and stubborn. **He never gets a new body.** From level 1 to 20 he grows at most 12% in all, evenly.
+- The paint he has at level 5 stays under everything. Pieces cover some of it, never all, up to level 20.
 
-Paths and their feel, from `src/data/robots.ts` and `src/data/paths.ts`:
-- `rook` missile, stone and green, castle parts. `hive` missile, honey yellow, drones and hexagons.
-- `juno` laser, racing red, wheels only as roller skates under the same boots. `isla` laser, ice blue and white, scarf and frost.
-- `nix` blade, violet, a hooded trickster with claws on the glove. `bram` blade, blue steel and brass, a blacksmith's fortress.
+## One piece for each purchase (`level` counts purchases)
+| Level | Name in the game | What appears, and stays |
+|---|---|---|
+| 1 | Popgun | the pile of scrap he is today |
+| 2 | Tighter screws | shiny new screws in the belly, the tape is gone |
+| 3 | Two matching feet | both feet alike, he stops leaning |
+| 4 | A real battery | a battery on his side with a green light, brighter fire |
+| 5 | A coat of paint | turquoise paint and the little flag |
+| 6 | Main gun of the path | the popgun is swapped for the real gun in the same arm. Nothing else |
+| 7 | Skill | a small dish or siren on the bucket, in the colour of the path |
+| 8 | Second weapon | carried on the back (the `mounts` system draws it) and the strap that holds it |
+| 9 | Shoulder plates | two shoulder plates in the material of the kit |
+| 10 | Tool belt | a belt with pouches |
+| 11 | Kit colours | the first thing that differs between the two kits of a path: stripes and an emblem on the shoulders and the glove's cuff |
+| 12 | Chest plate | a plate around the furnace window, and the third weapon |
+| 13 | Backpack | a frame behind him, visible on both sides |
+| 14 | Bigger furnace | a chimney or pipes, the window ring glows |
+| 15 | Iron boots | heavy boots over the same feet |
+| 16 | Rebuilt gun | the gun changes shape (`rebuild`, as today) |
+| 17 | Skill, twice | a second dish or siren beside the first |
+| 18 | Purpose | the badge (as today) and knee plates |
+| 19 | Rank | a crest, horns, crown or antennas on the bucket |
+| 20 | The masterpiece | gold edges on the plates he has, the proudest face, and one grand thing behind him: castle wall, drone hive, flame wings, ice halo, blade fan or forge. The same Rusty stands in front of it, as large as before |
+
+Kits: `rook` stone and castle parts, green light. `hive` honey yellow, hexagons, drones. `juno` racing red, flames, roller skates under his boots. `isla` ice blue, scarf, frost. `nix` violet, hooded trickster, claws over the glove. `bram` blue steel and brass, blacksmith.
 
 ## How it is built
-- New `src/art/robots/core.ts`: Rusty's head, eyes, belly, legs, hose arm, glove, gun arm and back as functions of a palette, a mood and a growth, so all seven robots are truly the same person. `rusty.ts` uses it too and may only change where needed: his level 1 look stays the pile of scrap it is, level 3 and 5 move closer to each other.
-- Keep the interface: `DrawRobot` from `src/art/kit.ts`, part names, pivots, `mounts`, `badge`, sockets for gear (`gear.ts`), the canvas size and `rebuild` (a rebuilt gun must look different). `src/contracts/art.ts` explains it. The gun's muzzle must stay where the game expects it.
-- Style: dark outline, plates lit from the upper left, 3 to 4 tones, bolts, wear. As much detail as now. Original designs only, nothing from any game or film.
-
-## Files
-Edit **only** the robot files your lead names, and `core.ts` only if the lead says so.
+- New `src/art/robots/core.ts`: all of Rusty, as functions of the level, plus slots where a kit adds pieces under and over each part. **A kit file only holds its pieces**: the main gun, dish, shoulders, belt, colours, chest plate, backpack, furnace, boots, second dish, knees, rank, grand thing. So he is truly the same person in every kit.
+- `DrawRobot` in `src/art/kit.ts` now takes the level (1 to 20) in place of the tier. Change `kit.ts`, `registry.ts` (`lookTier`, `tiersOf`, `robotArt`, `outfitKey`: every level is a look of its own), `art.test.ts` and the few lines in `src/ui/menu/art.ts`, `guide.ts`, `logic.ts` and in `src/render` that use tiers. The guide shows levels 1, 5, 10, 15 and 20 only.
+- Keep part names, pivots, `mounts`, `badge`, gear sockets (`gear.ts`; gear must still fit every kit), the canvas size and the gun's muzzle in `SOCKETS`. `src/contracts/art.ts` explains them.
+- A test: from any level to the next, only pieces are added or the gun swapped; head, eyes, furnace window and glove are the same drawing in all six kits.
+- Style: dark outline, plates lit from the upper left, 3 to 4 tones, bolts, wear, as much detail as now. Original designs only.
 
 ## Seeing your work
-You cannot start a browser. A service outside watches your robot files: a few seconds after you save, it draws `shots/robots/<id>.png` (levels 1, 3, 5, 6, 9, 12, 15, 20 in a row; below them silhouettes; below them all gear on, and turned poses) or `shots/robots/<id>.txt` with the error. **Look at it, be a hard critic, and go at least three rounds per robot.** Ask yourself each time: is every step small? Is it the same person? Is the last look worth weeks of play? If a picture is not new after 60 seconds, go on and say so.
+You cannot start a browser. A service outside watches your robot files: a few seconds after you save, it draws `shots/robots/<id>.png` (first row levels 4 to 11, second row 12 to 20, third row silhouettes, fourth row all gear on and turned poses) or `shots/robots/<id>.txt` with the error. **Look at it, be a hard critic, and go at least three rounds per robot.** Ask each time: could a child find the one new thing? Is it the same person? Is level 20 worth weeks of play, and still him? If a picture is not new after 60 seconds, go on and say so.
 
 ## Finish
-`npx vitest run src/art --maxWorkers=2`, `npx tsc --noEmit -p .`, `npx eslint src/art --max-warnings 0`. Report per robot what changed, what you improved after looking and what is still weak. Do not commit.
+`npx vitest run src/art src/ui --maxWorkers=2`, `npx tsc --noEmit -p .`, `npx eslint src/art src/ui --max-warnings 0`. Report per robot what you improved after looking and what is still weak. Do not commit.
