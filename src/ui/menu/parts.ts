@@ -23,7 +23,7 @@ export interface Ctx {
   resume(): void;
   moment(m: Moment | Evolution): void;
   /** A small question. `yes` runs only on a clear yes. */
-  ask(question: { readonly title: string; readonly text: string; readonly yes: string; readonly no: string }, yes: () => void): void;
+  ask(question: { readonly title: string; readonly text: string; readonly yes: string; readonly no: string; readonly change?: boolean; readonly disabled?: boolean }, yes: () => void): void;
   /** Slides up over the lower half. Null closes it. */
   sheet(sheet: Sheet | null): void;
   /** One after the other. */
@@ -31,7 +31,7 @@ export interface Ctx {
   openCrates(queue: readonly CrateId[], opened?: (count: number) => void): void;
   /** What lies under the thumb has just changed, so a second tap must not count yet. */
   guard(): void;
-  chooseGun(): void;
+  chooseRoad(): void;
   /** The map, where the colour is chosen. */
   chooseColour(): void;
   /** Marks elements for a short burst after the next draw. */

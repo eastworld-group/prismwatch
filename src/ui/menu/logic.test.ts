@@ -1,3 +1,5 @@
+import { roadInfo } from '../../meta/road';
+import { changeView, choiceLabel, FINALS, roadOutfit, roadRows } from './road';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, SAVE_VERSION, type FormInfo, type ItemKey, type MetaInfo, type Save } from '../../contracts';
 import { ITEMS, itemKey, STAGES, TIER_NAMES } from '../../data';
@@ -8,7 +10,7 @@ const levels = { gun: 1, pack: 1, armour: 1, core: 1, helmet: 1, glove: 1 };
 const empty = { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null };
 const save: Save = {
   version: SAVE_VERSION, revision: 0, coins: 50, runs: 0, stagesWon: [], bestWave: {}, losses: {}, bestEndless: 0, stars: {}, turrets: {}, pads: [],
-  levels, worn: empty, bag: {}, form: 1, armed: false, heroes: {}, partner: null, goal: 'rook', crates: { salvage: 0, prime: 0 }, opened: 0,
+  levels, worn: empty, bag: {}, form: 1, way: null, robot: null, side: null, build: null, heroes: {}, partner: null, goal: 'rook', crates: { salvage: 0, prime: 0 }, opened: 0,
   sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [], counts: {}, colour: null,
   ascension: 0, ascensionBest: 0, seen: [], settings: DEFAULT_SETTINGS,
 };
@@ -20,8 +22,9 @@ const stages = (open: number) => STAGES.map(({ id }) => ({ id, open: id <= open,
 function known(overrides: Partial<MetaInfo> = {}, progress: Partial<Save> = {}): Known {
   return { save: { ...save, ...progress }, info: {
     features, slots, power: 100, powerAfter: () => null, stages: stages(1), sets: [], bag: [], heroes: [], heroBonus: '+0%',
-    form: { form: 1, needs: 2, met: { gun: false, pack: false, armour: false, core: false, helmet: false, glove: false }, done: 0, ready: false },
-    outfit: { form: 1, items: empty, weapons: [], partner: null }, loadout: [], turrets: [], pads: [], merges: 0,
+    road: roadInfo({ ...save, ...progress }),
+    form: { form: 1, needs: 2, asks: 'robot', met: { gun: false, pack: false, armour: false, core: false, helmet: false, glove: false }, done: 0, ready: false },
+    outfit: { form: 1, robot: null, side: null, build: null, items: empty, weapons: [], partner: null }, loadout: [], turrets: [], pads: [], merges: 0,
     crateCost: { salvage: 0, prime: 0 }, pity: 1, patrol: () => ({ coins: 0, full: false, perHour: 0 }), milestones: () => [],
     orders: [], achievements: [], affordable: { slots: [], turrets: [] }, next: { text: 'Win stage 1', have: 0, need: 1 },
     ...overrides,
@@ -49,32 +52,76 @@ describe('pages', () => {
   });
 });
 
+describe('the road', () => {
+  const path = { ...save, way: 'missile' } as const;
+  const little = { ...path, form: 2, robot: 0 } as const;
+  const laser = { ...little, form: 3, side: 0 } as const;
+  const volcano = { ...laser, form: 5, build: 1 } as const;
+  const states = (s: Save) => roadRows(roadInfo(s)).map(r => r.nodes.map(n => n.state));
+  it('reveals the taken branch and alternatives only as each fork is passed', () => {
+    const ahead = ['ahead', 'ahead'], first = ['taken', 'dim'], way = ['taken', 'dim', 'dim'];
+    expect(states(save)).toEqual([['ahead', 'ahead', 'ahead'], ahead, ahead, ahead]);
+    expect(states(path)).toEqual([way, ahead, ahead, ahead]);
+    expect(states(little)).toEqual([way, first, ahead, ahead]);
+    expect(states(laser)).toEqual([way, first, first, ahead]);
+    expect(states(volcano)).toEqual([way, first, first, ['dim', 'taken']]);
+  });
+  it('names each choice and previews its mounts without changing the save', () => {
+    const rows = roadRows(roadInfo(laser));
+    const picks = rows.slice(1).map((row, i) => row.nodes[i === 1 ? 0 : 1]!);
+    expect(picks.map(n => choiceLabel(n.action.ask as 'robot' | 'side' | 'build', n.name)))
+      .toEqual(['Become Hive', 'Add Laser', 'Become Volcano']);
+    expect(roadOutfit(path, 2, picks[0]!.action)).toMatchObject({ robot: 'hive', items: { gun: { set: 'hive' }, pack: { set: 'hive' } } });
+    expect(roadOutfit(little, 3, picks[1]!.action).weapons[2]).toBe('lance-laser');
+    expect(roadOutfit(laser, 5, picks[2]!.action)).toMatchObject({ robot: 'rook', side: 'laser', build: 1 });
+    expect(laser.build).toBeNull();
+  });
+  it('shows the 24 different final names, including both side paths', () => {
+    const names = new Set<string>();
+    for (const way of ['missile', 'laser', 'blade'] as const) for (const robot of [0, 1] as const) for (const side of [0, 1] as const) {
+      const road = roadInfo({ ...laser, way, robot, side });
+      for (const node of roadRows(road)[3]!.nodes) names.add(node.name);
+    }
+    expect(names.size).toBe(24);
+    expect(FINALS).toBe(names.size);
+  });
+  it('quotes the change price, checks the exact balance and names the resulting build', () => {
+    const road = roadInfo(laser), alt = roadRows(road)[1]!.nodes[1]!;
+    expect(changeView({ ...laser, coins: 299 }, road, alt)).toEqual({ short: 1, name: 'Laser Hive', button: 'Need 1 more coin' });
+    expect(changeView({ ...laser, coins: 300 }, road, alt).button).toBe('Change for 300');
+    const other = roadRows(roadInfo(volcano))[2]!.nodes[1]!;
+    expect(changeView(volcano, roadInfo(volcano), other).name).toBe('Earthsplitter');
+  });
+});
+
 describe('Rusty evolves', () => {
   const met = { gun: true, pack: true, armour: true, core: true, helmet: true, glove: false };
-  const five: FormInfo = { form: 2, needs: 3, done: 5, met, ready: false };
+  const five: FormInfo = { form: 2, needs: 3, asks: 'side', done: 5, met, ready: false };
   const ready: FormInfo = { ...five, done: 6, met: { ...met, glove: true }, ready: true };
-  const final: FormInfo = { ...ready, form: 7, needs: null, ready: false };
+  const final: FormInfo = { ...ready, form: 7, needs: null, asks: null, ready: false };
 
   it('names the next tier from zero through five, the action at six, and the last form', () => {
-    expect(formView(known().info.form).bar).toBe('Tin Rusty: 0 of 6 items at tier C');
-    expect(formView(five).bar).toBe('Iron Rusty: 5 of 6 items at tier B');
-    expect(formView(ready).bar).toBe('Evolve into Iron Rusty');
-    expect(formView(final).bar).toBe('Prism Rusty · Final form');
-    expect(formView(final).next).toBeUndefined();
+    expect(formView(known()).bar).toBe('Robot: 0 of 6 items at tier C');
+    expect(formView(known({ form: five })).bar).toBe('Side path: 5 of 6 items at tier B');
+    expect(formView(known({ form: ready })).bar).toBe('Evolve');
+    const built = { way: 'missile', robot: 0, side: 0, build: 1, form: 7 } as const;
+    expect(formView(known({ form: final }, built)).bar).toBe('Prism Volcano · Final form');
+    expect(formView(known({ form: { ...ready, form: 6, asks: null, needs: 7 } }, { ...built, form: 6 })).bar).toBe('Evolve into Prism Volcano');
+    expect(formView(known({ form: final })).next).toBeUndefined();
   });
   it('puts evolution ahead of every other action and calls the player back to Items', () => {
     const state = known({ form: ready, merges: 3, features: { ...features, gun: true } });
-    expect(suggestion(state)).toEqual({ kind: 'evolve', title: 'Evolve into Iron Rusty' });
+    expect(suggestion(state)).toEqual({ kind: 'evolve', title: 'Evolve' });
     expect(landing(known({ form: ready, features: { ...features, heroes: true } }), 'rusty', 'robots', 0)).toBe('items');
     expect(suggestion(known({ form: five, merges: 3 })).kind).toBe('merge-all');
     expect(suggestion(known({ form: final, merges: 3 })).kind).toBe('merge-all');
   });
   it('counts a find once and tells a possible gain from one already worn', () => {
     const before: Save['worn'] = { ...empty, gun: 'rook-gun:3', glove: 'nix-glove:2' };
-    expect(formProgress(five, ['rook-gun:4', 'nix-glove:2'], before)).toBeNull();
-    expect(formProgress(five, ['rook-glove:3', 'nix-glove:4'], before)).toBe('6 of 6 for Iron Rusty if worn');
-    expect(formProgress(ready, ['nix-glove:4'], before)).toBe('6 of 6 for Iron Rusty');
-    expect(formProgress(final, ['nix-glove:7'], before)).toBeNull();
+    expect(formProgress(known({ form: five }), ['rook-gun:4', 'nix-glove:2'], before)).toBeNull();
+    expect(formProgress(known({ form: five }), ['rook-glove:3', 'nix-glove:4'], before)).toBe('6 of 6 for a side path if worn');
+    expect(formProgress(known({ form: ready }), ['nix-glove:4'], before)).toBe('6 of 6 for a side path');
+    expect(formProgress(known({ form: final }), ['nix-glove:7'], before)).toBeNull();
   });
   it('snaps new tiers from B up, including several at once, without replaying swaps', () => {
     const before: Save['worn'] = { ...empty, gun: 'juno-gun:2', pack: 'nix-pack:1', glove: 'rook-glove:3', helmet: 'hive-helmet:3' };
@@ -92,10 +139,10 @@ describe('one next step', () => {
     armour: { ...max, level: 5, cost: 32, now: '+40', after: '+48' } };
   const powerAfter: MetaInfo['powerAfter'] = a => a.kind !== 'level-slot' || a.slot === 'pack' ? null : a.slot === 'gun' ? 104 : 108;
 
-  it('offers the free weapon before merging, then wearing', () => {
+  it('offers the free path before merging, then wearing', () => {
     const info = { features: { ...features, gun: true }, slots: better, merges: 4 };
     expect(suggestion(known(info)).kind).toBe('choose');
-    expect(suggestion(known(info, { armed: true })).title).toBe('Merge 4');
+    expect(suggestion(known(info, { way: 'missile' })).title).toBe('Merge 4');
     expect(suggestion(known({ slots: better })).title).toBe('Wear 2 better items');
   });
   it('compares power gained per coin and skips refused actions', () => {
@@ -109,8 +156,8 @@ describe('one next step', () => {
     expect(suggestion(known())).toMatchObject({ kind: 'wait', title: 'Win stage 1' });
   });
   it('shows every unlocked set bonus', () => {
-    expect(setBonuses(known({ sets: [{ set: 'rook', pieces: 3 }, { set: 'juno', pieces: 3 }] }).info)).toHaveLength(2);
-    expect(setBonuses(known({ sets: [{ set: 'rook', pieces: 6 }] }).info)[0]).toMatch(/blast.*boss/);
+    expect(setBonuses(known({ sets: [{ set: 'rook', pieces: 2 }, { set: 'juno', pieces: 2 }] }).info)).toHaveLength(2);
+    expect(setBonuses(known({ sets: [{ set: 'rook', pieces: 4 }] }).info)[0]).toMatch(/4 of 4.*blast.*boss/);
   });
 });
 
@@ -129,28 +176,30 @@ describe('bag and sheet', () => {
     expect(pieceView('rook-armour:3')).toMatchObject({ name: 'Castle Plate', bonus: '+45 city health' });
     expect(levelView(known({ slots: { ...slots, armour: { ...max, level: 5 } } }).info, 'armour').next?.level).toBe(15);
   });
-  it('previews only matching spares, and changes the set of the result', () => {
-    const bag = [entry('nix-gun:1', 1, true), entry('rook-gun:1', 2, false, true), entry('juno-gun:1', 1, false, true), entry('rook-pack:1'), entry('rook-gun:2')];
-    const { info } = known({ bag });
-    expect(mergeView(info, 'juno-gun:1')).toMatchObject({
-      inputs: ['rook-gun:1', 'rook-gun:1', 'juno-gun:1'], choices: ['rook-gun:1', 'juno-gun:1'], output: 'juno-gun:2',
+  it('merges gear for the goal and weapons and backpacks for Rusty', () => {
+    const bag = [entry('nix-core:1', 1, true, true), entry('rook-core:1', 2, false, true), entry('juno-core:1', 1, false, true),
+      entry('hive-pack:1', 3, false, true), entry('hive-gun:1', 3, false, true)];
+    const state = known({ bag }, { goal: 'bram', way: 'missile', robot: 1 });
+    expect(mergeView(state, 'juno-core:1')).toMatchObject({
+      inputs: ['juno-core:1', 'rook-core:1', 'rook-core:1'], canMerge: true, output: 'bram-core:2',
     });
-    expect(mergeView(info, 'rook-gun:1')?.output).toBe('rook-gun:2');
-    expect(mergeView(info, 'rook-gun:7')).toBeNull();
+    expect(mergeView(state, 'hive-pack:1')?.output).toBe('hive-pack:2');
+    expect(mergeView(state, 'hive-gun:1')?.output).toBe('hive-gun:2');
+    expect(mergeView(state, 'rook-gun:7')).toBeNull();
   });
   it('counts a worn copy only if spares run out', () => {
-    const worn = entry('nix-gun:1', 1, true, true);
-    const preview = (n: number) => mergeView(known({ bag: [worn, entry('rook-gun:1', n, false, true)] }).info, worn.item);
+    const worn = entry('nix-core:1', 1, true, true);
+    const preview = (n: number) => mergeView(known({ bag: [worn, entry('rook-core:1', n, false, true)] }), worn.item);
     expect(preview(2)?.inputs).toContain(worn.item);
     expect(preview(3)?.inputs).not.toContain(worn.item);
-    expect(preview(3)?.output).toBe('nix-gun:2');
+    expect(preview(3)?.output).toBe('rook-core:2');
   });
   it('counts only net additions to the bag, best last', () => {
     expect(bagGains([entry('rook-gun:3'), entry('juno-core:1', 3)], [entry('rook-gun:3', 3), entry('juno-core:2')]))
       .toEqual([{ item: 'juno-core:2', count: 1 }, { item: 'rook-gun:3', count: 2 }]);
   });
   it('offers to wear a better find only while it is still in the bag', () => {
-    const state = known({ bag: [entry('rook-gun:3'), entry('juno-core:2', 1, true)] }, { armed: true });
+    const state = known({ bag: [entry('rook-gun:3'), entry('juno-core:2', 1, true)] }, { way: 'missile' });
     expect(betterFind({ ...state, save }, ['rook-gun:3'])).toBeUndefined();
     expect(betterFind(state, ['juno-core:2'])).toBeUndefined();
     expect(betterFind(state, ['rook-gun:3', 'juno-core:2'])).toBe('rook-gun:3');

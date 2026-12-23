@@ -6,11 +6,12 @@ import './moments.css';
 import './living.css';
 import './items.css';
 import './evolution.css';
+import './road.css';
 import type { Menu, MenuActions, Meta } from '../../contracts';
 import { button, dialog, h, pic, watchSafeArea } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { wirePresses } from '../game/presses';
-import { createFirstGun } from './firstGun';
+import { createChoices } from './choices';
 import { formLights, snapParts } from './evolution';
 import { createCrates } from './crates';
 import { COIN, CRATE_ART } from './icons';
@@ -98,7 +99,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       if (root.hidden) return;
       const active = document.activeElement;
       if (moment.el.hidden) pressed = active instanceof HTMLElement ? active.dataset['key'] ?? '' : '';
-      if (m.size === 'evolve') pressed = 'form-bar';
+      if (m.size === 'evolve') { choice.hide(); pressed = 'form-bar'; }
       if (m.size === 'merge' || m.size === 'evolve') sheet.show(null);
       buzz(30);
       moment.show(m);
@@ -109,6 +110,11 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       askText.textContent = question.text;
       no.textContent = question.no;
       yes.textContent = question.yes;
+      yes.disabled = !!question.disabled;
+      yes.className = question.change ? 'pw-btn pw-plate pw-main' : 'pw-btn pw-plate pw-side pw-danger';
+      no.className = question.change ? 'pw-btn pw-plate pw-side' : 'pw-btn pw-plate pw-main';
+      keyed(yes, question.change ? 'change' : 'confirm');
+      keyed(no, 'cancel');
       answer = run;
       ask.el.hidden = false;
       settle(200);
@@ -117,15 +123,15 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     openCrates(queue, opened) { opening.show(queue, opened); settle(CRATE_PAUSE); },
     guard: () => presses.rearm(),
     chooseColour() { ctx.sheet(stages.map()); },
-    chooseGun() {
-      if (root.hidden || !choice.el.hidden || !mustChoose(meta)) return;
+    chooseRoad() {
+      if (root.hidden || !choice.el.hidden || !(mustChoose(meta) || (meta.info.form.ready && meta.info.form.asks))) return;
       sheet.show(null); choice.show(); settle(CRATE_PAUSE);
     },
     burst(...keys) { bursts.push(...keys); },
     toTop() { toTop = true; },
   };
   const opening = createOpening(ctx, () => { settle(200); draw(); });
-  const choice = createFirstGun(ctx, () => { settle(); draw(); });
+  const choice = createChoices(ctx, () => { settle(); draw(); });
   const stages = createStages(ctx), home = createHome(ctx, stages);
   const guide = createGuide(ctx);
   const screens: Record<Place, Screen> = {

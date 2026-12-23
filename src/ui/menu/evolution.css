@@ -9,10 +9,11 @@
 }
 .pm-ui .pm-lights.ready { --t: var(--lamp); --t-deep: #c87d21; }
 .pm-head .pm-lights { margin-top: .45em; font-size: .49em; }
-[data-place=home] h1 { text-align: center; font-size: min(1.5em, 5.8cqw); }
+[data-place=home] h1 { text-align: center; font-size: min(1.4em, 5.3cqw); max-width: 48cqw; overflow-wrap: anywhere; text-wrap: balance; }
 [data-place=home] .pm-coins { font-size: min(1.35em, 4.9cqw); }
-.pm-ui .pm-form-name { text-align: center; line-height: 1.4; font-size: 1.24em; }
-[data-place=items] .pm-stand .pm-living { top: 1.8em; height: calc(97% - 1.8em); }
+.pm-ui .pm-form-name { text-align: center; line-height: 1.1; font-size: min(1.22em, 4.65cqw); text-wrap: balance; }
+[data-place=items] .pm-stand { display: grid; grid-template-rows: auto minmax(0, 1fr); padding-top: .28em; }
+[data-place=items] .pm-stand .pm-living { position: relative; inset: auto; justify-self: center; }
 .pm-ui .pm-form-bar {
   position: relative; min-height: 44px; display: grid; justify-items: center; align-content: center;
   gap: .38em; padding: .25em 1.7em; color: var(--bone); background: linear-gradient(#19343d, #10242b);
@@ -23,23 +24,7 @@
   background: linear-gradient(#493720, #271f17); color: var(--lamp);
   box-shadow: inset 0 0 0 1px #c39147;
 }
-.pm-form-bar strong { font-size: clamp(12px, 4.2cqw, 1.05em); }
-.pm-form-sheet { --sheet: min(80cqh, 26em); }
-.pm-form-sheet .pm-scroll { justify-content: safe space-evenly; }
-.pm-form-preview {
-  display: grid; align-items: center; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: .85em; padding: .5em; background: radial-gradient(circle at 20% 50%, #29515c, #0b2027 68%);
-}
-.pm-form-preview img { width: 100%; height: min(10em, 23cqh); object-fit: contain; }
-.pm-form-preview > div { display: grid; gap: .55em; }
-.pm-form-preview .pm-lights { justify-content: start; font-size: .86em; }
-.pm-form-preview p { color: #ffe1a6; line-height: 1.25; }
-.pm-forms { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-.pm-forms li { display: grid; text-align: center; padding: .35em 0; color: var(--dim); background: var(--deep); }
-.pm-forms img { width: 100%; height: 12cqw; object-fit: contain; min-width: 0; }
-.pm-forms .has { color: var(--t); background: var(--panel-2); }
-.pm-forms [aria-current] { box-shadow: inset 0 -3px var(--t); }
-.pm-forms .pm-shadow { filter: drop-shadow(0 0 1px #a7d4cf) drop-shadow(0 0 3px #378393); }
+.pm-form-bar strong { font-size: clamp(12px, 3.8cqw, 1.05em); text-wrap: balance; }
 .pm-advice:has(.pm-form-progress) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pm-form-progress, .pm-form-progress + :last-child { grid-column: 1 / -1; }
 .pm-form-progress { color: #ffe1a6; text-align: center; font-size: min(1em, 4.5cqw); }
@@ -78,7 +63,7 @@
 .pm-evo-items .pm-item:is(:nth-child(2), :nth-child(5)) { --y: -53%; }
 .pm-evo-items .pm-item:nth-child(3n) { --y: 109%; }
 .pm-evolution .pm-moment-words { width: 100%; text-wrap: balance; }
-.pm-ui .pm-evolution h2 { color: var(--t); font-size: min(11cqw, 3.35em); text-shadow: 0 3px #040d11, 0 0 .68em var(--t-deep); }
+.pm-ui .pm-evolution h2 { color: var(--t); font-size: min(9cqw, 3.2em); overflow-wrap: anywhere; text-shadow: 0 3px #040d11, 0 0 .68em var(--t-deep); }
 .pm-evolution .pm-moment-foot { width: 100%; height: 4em; flex: none; }
 @container (max-height: 520px) {
   .pm-evo-stage { width: min(100%, 46cqh); }
@@ -141,13 +126,14 @@
 .pm-evolution.compared :is(.pm-evo-items, .pm-dust) { display: none; }
 .pm-evolution.compared .pm-rays { width: 98%; left: 68%; top: 60%; animation: pm-turn 40s linear infinite; }
 .pm-evolution.compared .pm-moment-words { animation: none; }
+.pm-evolution.compared .pm-evo-stage { width: min(100%, 44cqh); }
 .compared .pm-evo-old { inset: auto 64% 5% 0; height: 43%; }
 .compared .pm-evo-new { inset: auto 0 4% 36%; height: 77%; }
 .compared .pm-evo-stage strong {
-  display: block; position: absolute; top: 100%; font-size: max(12px, .96em); white-space: nowrap;
+  display: block; position: absolute; top: 100%; font-size: max(12px, .96em); text-align: center; width: 100%; line-height: 1.05; text-wrap: balance; overflow-wrap: anywhere;
 }
 .compared .pm-evo-new strong { color: var(--t); }
-.compared .pm-evo-stage { margin-bottom: 1.1em; }
+.compared .pm-evo-stage { margin-bottom: 1.6em; }
 
 /* New parts never take focus or a press. */
 .pm-part-note, .pm-snap-preview { position: absolute; left: 50%; translate: -50% 0; z-index: 6; pointer-events: none; }

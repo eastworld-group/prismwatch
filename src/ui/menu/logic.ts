@@ -19,7 +19,7 @@ export function unexplained({ save, info }: Known, tab: Tab): { feature: Feature
   return feature ? { feature, ...data.FEATURE_UNLOCK[feature] } : null;
 }
 
-export const mustChoose = ({ save, info }: Known): boolean => info.features.gun && !save.armed;
+export const mustChoose = ({ save, info }: Known): boolean => info.features.gun && !save.way;
 export const wantsColour = ({ save, info }: Known): boolean => info.features.colour && !save.colour;
 export const itemSeen = (key: string) => `item-${key}`;
 

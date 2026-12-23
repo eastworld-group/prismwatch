@@ -45,9 +45,9 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       if (ctx.act({ kind: 'wear', slot: itemDef(better).slot, item: better }, 'unlock')) ctx.guard();
     }, h('span', '', itemDef(better).name), h('strong', '', 'Wear it')), 'wear-it') : null;
     const choose = mustChoose(meta) ? keyed(button('pw-plate pw-side pm-choose', leave(() => {
-      onHome(); ctx.chooseGun();
-    }), 'Choose a weapon'), 'choose-gun') : null;
-    const progress = formProgress(meta.info.form, finds, started);
+      onHome(); ctx.chooseRoad();
+    }), 'Choose your path'), 'choose-way') : null;
+    const progress = formProgress(meta, finds, started);
     advice.replaceChildren(...[progress ? h('strong', 'pm-form-progress', progress) : null, wear, choose].filter(b => b !== null));
     advice.hidden = !wear && !choose && !progress;
   }

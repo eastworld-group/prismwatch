@@ -1,9 +1,11 @@
 import { SLOTS, type Form, type FormInfo, type ItemSlot, type Meta, type Outfit, type PartName, type Save } from '../../contracts';
-import { FORMS, itemKey } from '../../data';
+import { FEATURE_UNLOCK, FORMS, itemKey, WAY_DEFS } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { formPortrait, itemArt, living } from './art';
 import { formView, itemDef, newParts, REAL_TIER, slotDef, tierName } from './inventory';
+import { changeView, FINALS, roadOutfit, roadRows, TITLES, type RoadNode } from './road';
+import { mustChoose } from './logic';
 import { keyed, type Ctx, type Sheet } from './parts';
 
 export function formLights(info: FormInfo) {
@@ -23,37 +25,71 @@ export function formBar(ctx: Ctx) {
   const bar = keyed(button('pm-form-bar', () => {
     ctx.sound('tap');
     ctx.sheet(formSheet(ctx));
-  }, formLights(form), h('strong', '', formView(form).bar), pic(ICONS.right)), 'form-bar');
+  }, formLights(form), h('strong', '', formView(ctx.meta).bar), pic(ICONS.right)), 'form-bar');
   bar.classList.toggle('ready', form.ready);
   bar.setAttribute('aria-haspopup', 'dialog');
   return bar;
 }
 
+function askChange(ctx: Ctx, node: RoadNode) {
+  const { save, info } = ctx.meta, { road } = info;
+  const { short, name, button } = changeView(save, road, node);
+  ctx.sound('tap');
+  ctx.ask({
+    title: `Change to ${name}?`,
+    text: `${TITLES[node.action.ask]}: ${node.name}. ${node.text}. Items and levels stay. Costs ${road.price} coins.`,
+    no: 'Keep', yes: button, change: true, disabled: !!short,
+  }, () => ctx.act(node.action, 'buy'));
+}
+
 function formSheet(ctx: Ctx): Sheet {
-  const { outfit, form } = ctx.meta.info, { current, next, bar } = formView(form);
-  const target = next ?? current;
-  const missing = SLOTS.filter(s => !form.met[s]).map(s => slotDef(s).name);
+  const { meta } = ctx;
   return {
-    id: 'forms', title: target.name,
+    id: 'forms',
+    get title() { return `Final forms: ${meta.save.build === null ? 0 : 1} of ${FINALS}`; },
     draw() {
-      const row = FORMS.map((def, i) => {
-        const step = (i + 1) as Form, reached = step <= form.form;
-        const tile = h('li', reached ? 'has' : '', formPortrait({ ...outfit, form: step }, !reached),
-          h('strong', '', def.needs ? tierName(def.needs) : 'D'));
-        tile.dataset['tier'] = String(def.needs ?? 1);
-        tile.title = def.name;
-        tile.setAttribute('aria-label', `${def.name}, ${reached ? 'reached' : 'locked'}`);
-        if (step === form.form) tile.setAttribute('aria-current', 'step');
-        return tile;
-      });
-      const preview = formPortrait({ ...outfit, form: next ? (form.form + 1) as Form : form.form }, !!next);
-      const need = form.needs && missing.length ? `Still need tier ${tierName(form.needs)}: ${missing.join(', ')}` : null;
-      return [
-        h('div', 'pm-form-preview', preview, h('div', '', formLights(form),
-          h('strong', '', need ?? (next ? 'All six items ready' : 'Final form')), h('p', '', target.text))),
-        h('ol', 'pm-forms', ...row),
-        form.ready ? keyed(button('pw-plate pw-main', () => evolve(ctx), bar), 'sheet-evolve') : null,
-      ];
+      const { save, info } = meta, { outfit, form, road } = info;
+      const { bar, next } = formView(meta);
+      const missing = SLOTS.filter(s => !form.met[s]).map(s => slotDef(s).name);
+      const need = form.needs ? (missing.length ? `Need ${tierName(form.needs)}: ${missing.join(', ')}` : 'All six items ready') : 'Final form';
+      const action = form.ready ? keyed(button('pw-plate pw-main', () => evolve(ctx), bar), 'sheet-evolve')
+        : mustChoose(meta) ? keyed(button('pw-plate pw-main', () => ctx.chooseRoad(), 'Choose your path'), 'sheet-way') : null;
+      const now = h('div', 'pm-form-preview', living(outfit), h('div', '', h('h3', '', road.name), formLights(form),
+        h('strong', '', need), next ? h('p', '', next.text) : null));
+      const rows = roadRows(road);
+      const pending = [!road.way && WAY_DEFS[0]!.name,
+        ...road.forks.slice(0, 2).map(f => f.taken === null && f.options[0]!.name)].filter(Boolean);
+      const tree = h('div', 'pm-road');
+      tree.dataset['way'] = road.way ?? '';
+      for (const [i, def] of FORMS.entries()) {
+        const step = (i + 1) as Form;
+        const row = rows.find(r => r.form === step);
+        const reached = step <= form.form, need = def.needs ? `All items at ${tierName(def.needs)}` : `After run ${FEATURE_UNLOCK.gun.runs}`;
+        if (!row) {
+          const mark = h('div', `pm-road-mark ${reached ? 'taken' : 'ahead'}`,
+            step === form.form + 1 ? formPortrait(roadOutfit(save, step), true) : null,
+            h('div', '', h('strong', '', def.name.split(' ')[0]! + (reached ? '' : ` · ${need}`)), h('p', 'pm-dim', def.text)));
+          tree.append(mark);
+          continue;
+        }
+        const nodes = row.nodes.map(node => {
+          const { action, state, name } = node;
+          const image = formPortrait(roadOutfit(save, step, action), state === 'ahead');
+          const caption = h('strong', '', name);
+          const tile = state === 'dim' ? button('pm-road-choice dim', () => askChange(ctx, node), image, caption)
+            : h('div', `pm-road-choice ${state}`, image, caption);
+          if (state === 'dim') tile.setAttribute('aria-label', `Change to ${name}`);
+          if (state === 'taken') tile.setAttribute('aria-current', 'true');
+          return keyed(tile, `road-${row.ask}-${action.to}`);
+        });
+        const ahead = row.nodes.every(n => n.state === 'ahead');
+        const head = h('div', 'pm-road-label', h('strong', '', TITLES[row.ask]), h('span', 'pm-dim', ahead ? need : 'Tap another to change'));
+        const fork = h('section', 'pm-road-fork', head, h('div', 'pm-road-row', ...nodes),
+          def.asks ? h('p', 'pm-dim', def.text) : null);
+        fork.dataset['ask'] = row.ask;
+        tree.append(fork);
+      }
+      return [now, action, pending.length ? h('p', 'pm-dim', `Preview uses ${pending.join(' · ')} until you choose.`) : null, tree];
     },
   };
 }
@@ -62,18 +98,21 @@ export interface Evolution {
   readonly size: 'evolve';
   readonly before: Outfit;
   readonly after: Outfit;
+  readonly from: string;
+  readonly to: string;
 }
 
-export function evolve(ctx: Ctx) {
-  const before = ctx.meta.info.outfit;
-  if (!ctx.act({ kind: 'evolve' }, 'evolve', true)) return;
-  ctx.moment({ size: 'evolve', before, after: ctx.meta.info.outfit });
+export function evolve(ctx: Ctx, choice?: 0 | 1) {
+  const { outfit: before, road, form } = ctx.meta.info;
+  if (form.asks && choice === undefined) { ctx.sound('tap'); ctx.chooseRoad(); return; }
+  if (!ctx.act({ kind: 'evolve', choice }, 'evolve', true)) return;
+  ctx.moment({ size: 'evolve', before, after: ctx.meta.info.outfit, from: road.name, to: ctx.meta.info.road.name });
 }
 
 /** The same two drawings move into the comparison when the reveal ends or is skipped. */
-export function evolutionScene({ before, after }: Evolution, heading: HTMLElement, close: () => void) {
+export function evolutionScene({ before, after, from, to }: Evolution, heading: HTMLElement, close: () => void) {
   const form = FORMS[after.form - 1]!;
-  heading.textContent = form.name;
+  heading.textContent = to;
   const items = SLOTS.map((slot, i) => {
     const piece = before.items[slot]!;
     const tile = itemArt(itemKey(piece.set, slot, piece.tier));
@@ -85,8 +124,8 @@ export function evolutionScene({ before, after }: Evolution, heading: HTMLElemen
     puff.style.setProperty('--i', String(Math.floor(i / 2)));
     return puff;
   });
-  const actor = (outfit: Outfit, side: string) => h('div', side, living(outfit), h('strong', '', FORMS[outfit.form - 1]!.name));
-  const stage = h('div', 'pm-evo-stage', h('span', 'pm-rays'), actor(before, 'pm-evo-old'), actor(after, 'pm-evo-new'),
+  const actor = (outfit: Outfit, side: string, name: string) => h('div', side, living(outfit), h('strong', '', name));
+  const stage = h('div', 'pm-evo-stage', h('span', 'pm-rays'), actor(before, 'pm-evo-old', from), actor(after, 'pm-evo-new', to),
     h('span', 'pm-evo-items', ...items), h('span', 'pm-dust', ...dust));
   const words = h('div', 'pm-moment-words', heading, h('p', 'pm-moment-text', form.text));
   const nice = keyed(button('pw-plate pw-main', close, 'Nice'), 'nice');

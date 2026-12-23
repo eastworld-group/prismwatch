@@ -1,5 +1,7 @@
-import { ITEM_TIERS, SLOTS, type FormInfo, type ItemKey, type ItemSlot, type ItemTier, type MetaInfo, type Save, type SetId } from '../../contracts';
-import { FORMS, huntOf, ITEMS, itemKey, MERGE, SET_DEFS, SLOT_DEFS, TIER_NAMES } from '../../data';
+import { ITEM_TIERS, SETS, SLOTS, type Form, type ItemKey, type ItemSlot, type ItemTier, type MetaInfo, type Save, type SetId } from '../../contracts';
+import { FORMS, huntOf, ITEMS, itemKey, MERGE, OWN_SLOTS, SET_DEFS, SLOT_DEFS, TIER_NAMES } from '../../data';
+import { named } from '../../meta/road';
+import { TITLES } from './road';
 import { mustChoose, type Known } from './logic';
 
 export const setDef = (id: SetId) => SET_DEFS.find(s => s.id === id)!;
@@ -26,7 +28,7 @@ export const bagRows = (info: MetaInfo) => info.bag.filter(b => b.spare > 0).sor
 export function setBonuses(info: MetaInfo): string[] {
   return info.sets.flatMap(({ set, pieces }) => {
     const def = setDef(set), active = def.bonuses.filter(b => b.pieces <= pieces);
-    return active.length ? [`${def.name} ${pieces} of ${SLOTS.length} · ${active.map(b => b.text).join(' · ')}`] : [];
+    return active.length ? [`${def.name} ${pieces} of ${SLOTS.length - OWN_SLOTS.length} · ${active.map(b => b.text).join(' · ')}`] : [];
   });
 }
 
@@ -38,15 +40,20 @@ export function levelView(info: MetaInfo, slot: ItemSlot) {
   };
 }
 
-export function formView({ form, needs, done, ready }: FormInfo) {
-  const current = FORMS[form - 1]!, next = FORMS[form];
-  const bar = !next || !needs ? `${current.name} · Final form` : ready ? `Evolve into ${next.name}`
-    : `${next.name}: ${done} of ${SLOTS.length} items at tier ${tierName(needs)}`;
-  return { current, next, bar };
+export function formView({ info, save }: Known) {
+  const { form, needs, done, ready, asks } = info.form;
+  const next = FORMS[form];
+  const target = asks ? TITLES[asks] : next ? named(save, (form + 1) as Form) : info.road.name;
+  if (!needs) return { next, target, bar: `${target} · Final form` };
+  if (ready) return { next, target, bar: asks ? 'Evolve' : `Evolve into ${target}` };
+  const count = `${done} of ${SLOTS.length}`, tier = tierName(needs);
+  const progress = target.length > 13 ? `${count} at ${tier}` : `${count} items at tier ${tier}`;
+  return { next, target, bar: `${target}: ${progress}` };
 }
 
 /** Count each place once. Drops into empty places can already be worn when the report opens. */
-export function formProgress({ form, met, needs, done }: FormInfo, finds: readonly ItemKey[], before: Save['worn']) {
+export function formProgress(known: Known, finds: readonly ItemKey[], before: Save['worn']) {
+  const { met, needs, done, asks } = known.info.form;
   if (!needs) return null;
   const gained = new Set<ItemSlot>();
   for (const key of finds) {
@@ -55,7 +62,8 @@ export function formProgress({ form, met, needs, done }: FormInfo, finds: readon
   }
   if (!gained.size) return null;
   const extra = [...gained].filter(s => !met[s]).length;
-  return `${done + extra} of ${SLOTS.length} for ${FORMS[form]!.name}${extra ? ' if worn' : ''}`;
+  const target = asks ? `a ${TITLES[asks].toLowerCase()}` : formView(known).target;
+  return `${done + extra} of ${SLOTS.length} for ${target}${extra ? ' if worn' : ''}`;
 }
 
 export const REAL_TIER = TIER_NAMES.indexOf('B') + 1;
@@ -73,8 +81,8 @@ export function newParts(before: Save['worn'], { worn, seen }: Save) {
 
 export function suggestion(known: Known) {
   const { info, save } = known;
-  if (info.form.ready) return { kind: 'evolve', title: formView(info.form).bar } as const;
-  if (mustChoose(known)) return { kind: 'choose', title: 'Choose a weapon' } as const;
+  if (info.form.ready) return { kind: 'evolve', title: formView(known).bar } as const;
+  if (mustChoose(known)) return { kind: 'choose', title: 'Choose your path' } as const;
   if (info.merges) return { kind: 'merge-all', title: `Merge ${info.merges}` } as const;
   const better = SLOTS.filter(s => info.slots[s].better).length;
   if (better) return { kind: 'wear-best', title: `Wear ${better} better item${better === 1 ? '' : 's'}` } as const;
@@ -97,24 +105,24 @@ export function suggestion(known: Known) {
   return { kind: 'wait', title: info.next.text, text: `${info.next.have} of ${info.next.need}` } as const;
 }
 
-/** The set can change, but all three inputs must fit the same place and tier.
- * Meta chooses donors. Preview spares in bag order before counting a worn copy. */
-export function mergeView(info: MetaInfo, key: ItemKey) {
+/** Show the selected spare first, then the most plentiful spares before using a worn copy. */
+export function mergeView({ info, save }: Known, key: ItemKey) {
   const { slot } = itemDef(key), tier = tierOf(key), next = ITEM_TIERS.at(tier);
   if (!next) return null;
-  const alike = info.bag.filter(b => tierOf(b.item) === tier && itemDef(b.item).slot === slot);
-  const choices = alike.filter(b => b.merges).map(b => b.item);
-  const keep = choices.includes(key) ? key : choices[0];
+  const alike = info.bag.filter(b => tierOf(b.item) === tier && itemDef(b.item).slot === slot)
+    .map(b => ({ ...b }))
+    .sort((a, b) => SETS.indexOf(itemDef(a.item).set) - SETS.indexOf(itemDef(b.item).set));
+  const selected = alike.find(b => b.item === key);
   const inputs: ItemKey[] = [];
-  for (const b of alike) {
-    for (let n = 0; n < b.spare && inputs.length < MERGE; n++) inputs.push(b.item);
+  while (inputs.length < MERGE) {
+    const most = alike.reduce<typeof selected>((a, b) => !a || b.spare > a.spare ? b : a, undefined);
+    const take = !inputs.length && selected?.spare ? selected : most?.spare ? most : alike.find(b => b.worn);
+    if (!take) break;
+    inputs.push(take.item);
+    if (take.spare) take.spare--; else take.worn = false;
   }
-  const worn = alike.find(b => b.worn);
-  if (inputs.length < MERGE && worn) inputs.push(worn.item);
-  if (keep && !inputs.includes(keep) && alike.some(b => b.item === keep && b.spare > 0)) {
-    inputs[MERGE - 1] = keep;
-  }
-  return { inputs, choices, keep, output: itemKey(itemDef(keep ?? key).set, slot, next) };
+  const set = OWN_SLOTS.includes(slot) ? info.road.set ?? save.goal : save.goal;
+  return { inputs, canMerge: !!selected?.merges, output: itemKey(set, slot, next) };
 }
 
 /** Read actual changes after a merge. Intermediate items used up in a chain stay out of the reveal. */
@@ -131,7 +139,7 @@ export const huntStage = (info: MetaInfo, set: SetId) => info.stages
 export function betterFind({ info, save }: Known, items: readonly ItemKey[]) {
   return [...items].sort((a, b) => tierOf(b) - tierOf(a)).find(item => {
     const { slot } = itemDef(item);
-    if (slot === 'gun' && !save.armed) return false;
+    if (slot === 'gun' && !save.way) return false;
     const { item: worn, better } = info.slots[slot];
     return info.bag.some(b => b.item === item && b.spare > 0) &&
       (item === better || !worn || tierOf(item) > tierOf(worn));
