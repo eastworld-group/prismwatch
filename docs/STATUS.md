@@ -20,8 +20,8 @@ The look moves to the rocket age of the 1930s: Rusty as a person-sized flyer wit
 - Runs can be continued. Offline play. Nothing costs money, no ads, no energy, no daily chores
 
 ## Last full test (2026-12-24)
-- `npm run check`: types, lint, build and UNIT unit tests, with the speed test on its own
-- `npm run shots`: SHOTS
+- `npm run check`: types, lint, build and 436 unit tests, with the speed test on its own
+- `npm run shots`: 81 browser tests in Chromium and WebKit. 3 skipped where an engine cannot do them
 - Reviews: Codex read the rules, a Claude subagent read Codex's screens. 16 of 17 findings fixed. See `docs/reports/v7-review.md`
 - Simulated careers from an empty save, 6 players: all 30 stages won in run 201 to 299. That is 10 to 15 hours at x2 and 7 to 10 at x4, with an estimate for time in menus. Stages 15 to 17 and 26 to 30 were smoothed a little afterwards, the last two after the final career
 - Longest streak without a new best wave: 8 to 18 runs, the two longest on stage 30. Before: 12 to 28
