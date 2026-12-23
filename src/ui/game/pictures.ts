@@ -1,4 +1,4 @@
-import type { CardDef, FamilyId, RoadId, WeaponId } from '../../contracts';
+import type { CardDef, FamilyId, PlanId, RoadId, WeaponId } from '../../contracts';
 import { WEAPON_FAMILY } from '../../data/words';
 import { cardIcon, weaponIcon } from './icons';
 
@@ -123,9 +123,11 @@ function roadPicture(id: RoadId) {
     p('w', 'M31 45H33V49H31ZM30 54H34L35 62H29Z') + at(10, 0, .69, landmarks[id]));
 }
 
-export const hasPicture = (card: CardDef) => card.effect.kind === 'road' || 'weapon' in card.effect && card.effect.kind !== 'weapon' || card.word === 'Combo' || card.word === 'Fusion' || card.word in byWord;
+export const hasPicture = (card: CardDef) => card.effect.kind === 'plan' || card.id in wrecks || card.effect.kind === 'road' || 'weapon' in card.effect && card.effect.kind !== 'weapon' || card.word === 'Combo' || card.word === 'Fusion' || card.word in byWord;
 /** A new weapon or a rank shows the weapon itself. Everything else shows what it does. */
 export function cardPicture(card: CardDef | null): string {
+  if (card?.effect.kind === 'plan') return planPicture(card.effect.plan);
+  if (card && wrecks[card.id]) return wrap(wrecks[card.id]!);
   if (card?.effect.kind === 'road') return roadPicture(card.effect.road);
   if (card?.spare && card.family) return familySign(card.family);
   if (card?.effect.kind === 'build') return weaponIcon(card.effect.weapon);
@@ -138,6 +140,7 @@ export function cardPicture(card: CardDef | null): string {
 
 /** The file of the rendered picture, one for each picture and family. */
 export function renderName(card: CardDef): string {
+  if (card.effect.kind === 'plan' || card.id in wrecks) return card.id;
   if (card.effect.kind === 'road') return `road-${card.effect.road}`;
   const { effect, family, word, needs } = card, what = effect.kind === 'build' || effect.kind === 'rank' ? `${effect.weapon}${effect.kind === 'rank' ? '-up' : ''}`
     : word === 'Combo' && needs?.weapons?.length === 2 ? needs.weapons.join('-and-') : byWord[word] ?? (effect.kind === 'fusion' ? `fusion-${effect.colour}` : card.id);
@@ -149,3 +152,55 @@ const signs: Record<FamilyId, string> = {
   swarm: shot(14, 38, 1.7, 'f') + shot(32, 26, 1.9, 'f') + shot(50, 38, 1.7, 'f'), force: l('f', 'M8 20V8H20M44 8H56V20M56 44V56H44M20 56H8V44', 6) + at(32, 32, 1, p('f', 'M0-13 13 0 0 13-13 0Z')), city: shield(32, 30, 1.9),
 };
 export const familySign = (id: FamilyId): string => wrap(signs[id]);
+
+const isFamily = (id: PlanId): id is FamilyId => id in signs;
+
+/** A family sign stamped into a winged steel badge. */
+function planPicture(id: PlanId): string {
+  if (!isFamily(id)) return wrap(trades[id]);
+  return wrap(
+    p('m', 'M1 16 32 24 63 16 60 25 32 38 4 25ZM5 30 32 41 59 30 55 39 32 51 9 39Z') +
+    p('b', 'M32 2 55 12V36L47 50 32 62 17 50 9 36V12Z') +
+    p('k', 'M32 6 51 15V35L44 47 32 56 20 47 13 35V15Z') +
+    p('f', 'M11 35 21 46 32 52 43 46 53 35 46 49 32 60 18 49Z') +
+    at(15, 12, .53, signs[id]) + dot('w', 15, 16, 1.6) + dot('w', 49, 16, 1.6));
+}
+
+const cannon = (cls: string) => at(28, 36, 1,
+  p('m', 'M-12-26H12V7H-12Z') + p(cls, 'M-15-31H15V-20H-15ZM-17-6H17V14L12 20H-12L-17 14Z') +
+  p('k', 'M-10-28H10V-24H-10ZM-13 1H13V12H-13Z') + p('w', 'M-10 4H-6V9H-10ZM-3 4H1V9H-3ZM4 4H8V9H4Z') +
+  p('o', 'M-13-17H13V-10H-13Z'), 40);
+const cache = p('o', 'M6 28 11 18H53L58 28V56H6Z') + p('k', 'M6 31H58V38H6Z') +
+  p('b', 'M10 26H16V56H10ZM48 26H54V56H48Z') + p('m', 'M21 28H43V45L32 52 21 45Z');
+const trades: Record<Exclude<PlanId, FamilyId>, string> = {
+  glass: p('w', 'M4 15 17 21 8 26ZM24 4 32 15 20 16ZM55 37 62 32 60 45ZM40 56 51 49 49 61Z') +
+    cannon('f') + p('w', 'M8 35 18 24 22 30 15 40ZM36 15 43 7 47 10 40 19Z') +
+    p('k', 'M48 7 38 21 32 19 26 33 32 31 24 46 39 25 34 26Z'),
+  fortress: shield(32, 29, 2, 'f') + shield(32, 29, 1.72, 'k') +
+    p('b', 'M8 20H14V26H20V20H26V32H38V20H44V26H50V20H56V51H8Z') +
+    p('m', 'M5 48H59V55H5Z') + p('k', 'M12 33H18V41H12ZM46 33H52V41H46ZM25 55V44L32 38 39 44V55Z') + plus(32, 18, .87),
+  'big-gun': p('f', 'M3 14 17 19 10 6 32 20 4 56ZM39 48 58 30 52 48 61 47 49 59Z') +
+    cannon('b') + boom(51, 10, .87) + l('w', 'M7 6 18 16M52 45 60 37', 3),
+  collector: l('f', 'M7 24A26 26 0 0 1 54 17M57 40A26 26 0 0 1 10 47', 4) +
+    p('f', 'M57 8V24L42 20ZM7 56V40L22 44Z') +
+    at(32, 32, 1.22, card(-12, 3, -20) + card(12, 3, 20) + p('k', 'M-10-16H10V14H-10Z') + card(0, -1)),
+  'boss-hunter': ring('f', 32, 32, 25, 3.5) +
+    p('b', 'M11 14 23 21H41L53 14 51 36 40 48H24L13 36Z') +
+    p('k', 'M16 26 29 30V36H20ZM48 26 35 30V36H44ZM25 40H39V44H25Z') +
+    p('r', 'M20 30 27 32V34H22ZM44 30 37 32V34H42Z') + l('w', 'M32 2V16M32 48V62M2 32H14M50 32H62', 4),
+  treasure: l('f', 'M9 16 5 9M20 14 18 5M44 14 46 5M55 16 59 9', 3) + cache +
+    p('k', 'M22 22H42V43L32 50 22 43Z') + bolt(32, 27, 1.46) + dot('w', 12, 51, 1.5) + dot('w', 51, 51, 1.5),
+};
+
+const wrecks: Record<string, string> = {
+  'wreck-grab': l('m', 'M4 29H16M9 39H24M3 49H19', 4) + at(31, 28, 1.75, card(0, 0), 18) +
+    dot('o', 44, 45, 16) + dot('f', 44, 44, 13) + ring('w', 44, 44, 10, 1.7) + p('w', 'M44 37 49 44 44 51 39 44Z'),
+  'wreck-carry': at(32, 23, 1.22, card(-12, 4, -22) + card(12, 4, 22) + card(0, -3)) +
+    p('m', 'M3 32H61V40L52 56H12L3 40Z') + p('k', 'M7 37H57L50 49H14Z') +
+    p('o', 'M9 37H18L13 45ZM19 49 25 37H32L26 49ZM33 49 39 37H46L40 49ZM47 49 53 37H57L50 49Z') +
+    dot('b', 16, 55, 7) + dot('b', 48, 55, 7) + dot('k', 16, 55, 3) + dot('k', 48, 55, 3),
+  'wreck-button': l('f', 'M8 18 3 11M19 12 16 4M45 12 48 4M56 18 61 11', 3) +
+    p('m', 'M3 39 11 30H53L61 39V55H3Z') + p('k', 'M7 39 12 33H52L57 39V44H7Z') +
+    p('r', 'M12 39V29Q12 15 32 15T52 29V39Z') + p('w', 'M17 29Q17 18 35 19L34 23Q23 23 22 29Z') +
+    p('o', 'M8 47H18V52H8ZM46 47H56V52H46Z') + p('k', 'M22 47H42V52H22Z') + dot('r', 32, 49.5, 2),
+};

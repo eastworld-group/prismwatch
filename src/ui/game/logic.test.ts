@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { WeaponId } from '../../contracts';
-import { CARDS, WEAPONS } from '../../data';
+import { CARDS, PLANS, TUNING, WEAPONS } from '../../data';
 import { cardIcon, effectIcon, weaponIcon } from './icons';
 import { hasPicture } from './pictures';
-import { PressGuard, copiesOf, familyProgress, nextWorth, roadLength, spareDamage, barSteps, cityIsLow, cardView, damageRows, fusionProgress, resultText, shortNumber, shownHp, skillView, takenCards } from './logic';
+import { PressGuard, planMark, waveMarks, copiesOf, familyProgress, nextWorth, roadLength, spareDamage, barSteps, cityIsLow, cardView, damageRows, fusionProgress, resultText, shortNumber, shownHp, skillView, takenCards } from './logic';
+import { gambleResult } from './gamble';
 import { createTips } from './tips';
 
 const ALL: WeaponId[] = ['seeker-missiles', 'lance-laser', 'siege-rocket', 'cryo-beam'];
@@ -13,6 +14,26 @@ const build = (ranks: Partial<Record<WeaponId, number>>, more: { cards?: string[
 });
 
 describe('one stop per wave', () => {
+  it('marks only the stops of this run and the final boss', () => {
+    const stops = { 1: 'planner', 2: 'smith', 4: 'wreck', 9: 'copier', 13: 'crossroads' } as const;
+    const marks = waveMarks(stops, 1);
+    expect(marks).toHaveLength(TUNING.waves);
+    expect(marks.filter(Boolean)).toEqual(['planner', 'smith', 'wreck', 'copier', 'crossroads', 'boss']);
+    expect(marks[8]).toBe('copier');
+    expect(marks[4]).toBeUndefined();
+    expect(waveMarks({}, 1).filter(Boolean)).toEqual(['boss']);
+    expect(waveMarks(TUNING.visitors, 8).filter(Boolean)).toEqual([...Object.values(TUNING.visitors), 'boss']);
+    expect(waveMarks(stops, TUNING.waves + 1)).toEqual([undefined, ...marks.slice(1)]);
+  });
+  it('uses the gamble event or the immediate follow-up draft, without replaying an old result', () => {
+    const cards = ['power', 'wreck-button'], draft = { visitor: null, level: 1, worth: 3, offers: ['power'] };
+    expect(gambleResult({ cards, draft }, 1)).toBe(true);
+    expect(gambleResult({ cards, draft: null }, 1)).toBe(false);
+    expect(gambleResult({ cards, draft }, -1)).toBeUndefined();
+    expect(gambleResult({ cards, draft }, 2)).toBeUndefined();
+    expect(gambleResult({ cards: ['wreck-grab'], draft }, 0)).toBeUndefined();
+    expect(gambleResult({ cards, draft: null }, 2, [{ kind: 'gamble', tick: 1, won: true }])).toBe(true);
+  });
   it('uses the stretch after this wave, including in Endless', () => {
     expect([3, 7, 11, 18, 26].map(roadLength)).toEqual([4, 4, 3, 4, 3]);
     expect([0, 1, 2, 3, 6].map(nextWorth)).toEqual([1, 1, 2, 3, 3]);
@@ -94,6 +115,23 @@ describe('press guard for panels', () => {
 });
 
 describe('card text', () => {
+  it('marks only matching family cards, including ranks, never trades or uncoloured offers', () => {
+    for (const plan of PLANS) {
+      const marked = CARDS.filter((c) => planMark(plan.id, c) === 'Your plan');
+      expect(marked).toEqual(plan.family ? CARDS.filter((c) => c.family === plan.family) : []);
+      const view = cardView(`plan-${plan.id}`, build({}));
+      expect(view.text).toBe(plan.text);
+      expect(view.price).toBe(plan.price ?? undefined);
+    }
+    expect(planMark(null, CARDS.find((c) => c.id === 'rank-popgun')!)).toBe('');
+    expect(planMark('force', CARDS.find((c) => c.id === 'rank-popgun')!)).toBe('Your plan');
+  });
+  it('honours the copier even at the copy limit and still caps weapon ranks', () => {
+    const held = { ...build({ popgun: 3 }, { cards: ['power', 'power'] }), draft: { visitor: 'copier' as const, level: 1, worth: 2, offers: [] } };
+    expect(copiesOf(CARDS.find((c) => c.id === 'power')!, held, 2)).toBe(2);
+    expect(cardView('rank-popgun', held, 2).name).toBe('Rank 3 to 4');
+    expect(cardView('wreck-carry', held)).toMatchObject({ price: 'The city takes 25% damage', text: 'A card that counts three times' });
+  });
   it('shows the weapon, both ranks and the text of the rank it reaches', () => {
     expect(cardView('rank-seeker-missiles', build({ 'seeker-missiles': 2 }))).toMatchObject({ name: 'Rank 2 to 3', text: '1 more missile, and all hit harder', colours: ['green'] });
     expect(cardView('build-cryo-beam', build({}))).toMatchObject({ name: 'Cryo Beam', colours: ['blue'] });

@@ -31,6 +31,12 @@ describe('what a card says about itself', () => {
     expect(changesOf(rank, state([], [['seeker-missiles', 3]]), 3)[0]?.to).toBe('4.8');
     expect(changesOf(rank, state([], [['seeker-missiles', 4]]), 3)).toEqual([]);
   });
+  it('counts matching ranks twice at the smith and includes trade bonuses in both totals', () => {
+    const rank = card('rank-seeker-missiles');
+    const smith = { ...state(), draft: { visitor: 'smith' as const, level: 1, worth: 2, offers: [rank.id] } };
+    expect(changesOf(rank, { ...smith, plan: 'swarm' })[0]).toEqual({ label: 'Damage', from: '2.8', to: '5' });
+    expect(changesOf(rank, { ...smith, plan: 'glass' })[0]).toEqual({ label: 'Damage', from: '5', to: '7.2' });
+  });
   it('uses the draft multiplier for shots, stat totals and skip repairs', () => {
     const triple = { ...state(), draft: { visitor: null, level: 1, worth: 3, offers: [] } };
     expect(changesOf(card('extra-missiles'), triple)[0]?.to).toBe('10');

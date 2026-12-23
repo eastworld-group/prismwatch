@@ -168,3 +168,25 @@
 .pm-merged .pm-count { top: auto; bottom: 0; }
 .pm-loot li { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 .pm-loot .pm-item .pm-letter { font-size: max(12px, .66em); }
+
+/* The white notch records the closest finish before this fight. */
+.pm-boss-bar {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .65em .45em;
+  padding: .85em .75em; color: #fff6de; font-variant-numeric: tabular-nums;
+  background: linear-gradient(110deg, #1c3941, #10252d); box-shadow: inset 0 2px #49626a;
+}
+.pm-boss-bar > strong { font-size: min(1.6em, 6.8cqw); line-height: 1.05; text-wrap: balance; }
+.pm-closest { white-space: nowrap; padding: .25em .5em; color: #a3ffe6; background: #103b37; }
+.pm-boss-line { grid-column: 1 / -1; font-size: clamp(12px, 4.1cqw, 1.12em); }
+.pm-boss-track {
+  position: relative; grid-column: 1 / -1; height: 1.35em; background: #09151b; box-shadow: 0 0 0 2px #061217;
+}
+.pm-boss-track i { position: absolute; inset-block: 0; }
+.pm-boss-left { left: 0; width: var(--left); background: linear-gradient(#ffac76, #ed673c 45%, #c8472c); }
+.pm-boss-scar { right: 0; width: var(--scar); background: repeating-linear-gradient(120deg, #204842 0 4px, #74dbc1 4px 7px); }
+.pm-boss-track .pm-boss-best { inset-block: -3px; width: 3px; transform: translateX(-50%); background: #fff6de; box-shadow: 0 0 0 1px #07161a; }
+.pm-boss-best::before { content: ""; position: absolute; left: 50%; top: -2px; transform: translateX(-50%); border: 5px solid transparent; border-top-color: #fff6de; }
+.pm-boss-bar.compact { background: none; padding: .35em 0; box-shadow: none; gap: .45em; font-size: max(12px, .92em); }
+.compact .pm-boss-track { height: .62em; }
+.pm-boss-bar.compact strong { font-size: 1em; }
+.pm-boss-bar.compact > span:first-of-type { white-space: nowrap; }

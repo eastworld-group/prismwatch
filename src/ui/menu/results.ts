@@ -10,7 +10,7 @@ import { amount, calm, counter, cratePic, goalBar, group, keyed, weaponPic, type
 import { betterFind, formProgress, itemDef, pieceView } from './inventory';
 import { turretPic } from './wall';
 import { starGoals } from './stars';
-import { sign, sky, waveLine } from './stage';
+import { bossBar, sign, sky, waveLine } from './stage';
 
 const PART_MS = 230, ROW_MS = 180;
 const ROW_ICONS: Record<Unlock['kind'], string> = { trophy: ICONS.goals, stage: ICONS.right, feature: ICONS.ascension, achievement: ICONS.goals, order: ICONS.check, crate: CRATE_ART.salvage };
@@ -92,6 +92,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
 
       const damage = damageRows(result), fell = result.won ? null : beatenBy(result), lesson = result.won || endless ? 0 : lessonOf(meta.save.losses[stage]);
       robot = living(meta.info.outfit, result.won ? 'cheer' : 'slump');
+      const progress = !result.won && !endless ? rewards.boss : null;
       const line = result.won ? `All ${WAVES} waves held` : endless ? `${result.wavesCleared} waves held` : `The city held ${result.wavesCleared} of ${WAVES} waves`;
       // On short screens keep the breakdown available without pushing rewards below the fold, and say that there is news in it.
       const news = rows.length, closed = news ? `Run details, ${news} new` : 'Run details';
@@ -103,6 +104,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       }, closed);
       more.setAttribute('aria-expanded', 'false');
       const scroll = h('div', 'pm-scroll',
+        progress ? bossBar(stage, progress) : null,
         h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),
         crateRow || items.length ? h('ul', 'pm-found-list', ...items, crateRow) : null,
         // A lost run says what broke through and what to try. The stars can wait for a win.
@@ -124,7 +126,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       el.className = `pm-results ${endless ? 'endless' : 'campaign'} ${result.won ? 'won' : 'lost'}`;
       const again = wantsColour(meta) ? button('pw-plate pw-main', leave(() => { onHome(); ctx.chooseColour(); }), 'Choose your colour') : opened ? button('pw-plate pw-main', leave(() => onPlay(Number(opened.id), false)), 'Next stage') : button('pw-plate pw-main', leave(() => onPlay(stage, endless)), 'Play again');
       el.replaceChildren(
-        h('header', 'pm-result-head', sky(stageLook(stage)), robot, h('div', '', h('p', 'pm-eyebrow', endless ? 'Endless' : `Stage ${stage}, ${stageName(stage)}`), heading, h('p', '', line), rewards.newBest ? h('span', 'pm-new', 'New best') : null)),
+        h('header', 'pm-result-head', sky(stageLook(stage)), robot, h('div', '', h('p', 'pm-eyebrow', endless ? 'Endless' : `Stage ${stage}, ${stageName(stage)}`), heading, progress ? null : h('p', '', line), rewards.newBest && !progress ? h('span', 'pm-new', 'New best') : null)),
         scroll, advice, h('div', 'pm-foot-row pm-ways', button('pw-plate pw-side', leave(onHome), 'Home'), again));
       advise();
       el.hidden = false;

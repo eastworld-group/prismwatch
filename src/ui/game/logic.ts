@@ -1,5 +1,5 @@
-import { TICKS_PER_SECOND, type CardDef, type Colour, type FusionColour, type Rarity, type RunResult, type SimState, type TurretId, type WeaponDef, type WeaponId } from '../../contracts';
-import { CARDS, FAMILIES, STAGES, STRETCHES, stageRules, TUNING, TURRETS, WEAPONS } from '../../data';
+import { TICKS_PER_SECOND, type CardDef, type Colour, type FusionColour, type Rarity, type Visitor, type RunResult, type SimState, type TurretId, type WeaponDef, type WeaponId } from '../../contracts';
+import { CARDS, FAMILIES, PLANS, STAGES, STRETCHES, stageRules, TUNING, TURRETS, WEAPONS } from '../../data';
 
 /** Everything here is free of the page, so it can be tested on its own. */
 
@@ -112,6 +112,20 @@ export function familyProgress(count: number, worth: number) {
   return { after, added: after - Math.min(count, 6) };
 }
 
+export function waveMarks(stops: SimState['stops'], wave: number): (Visitor | 'boss' | undefined)[] {
+  return Array.from({ length: TUNING.waves }, (_, i) => {
+    if (i + 1 === TUNING.waves) return 'boss';
+    const guest = stops[i + 1];
+    return guest === 'planner' && wave > TUNING.waves ? undefined : guest;
+  });
+}
+
+export const planOf = (id: SimState['plan'] | undefined) => PLANS.find((p) => p.id === id);
+export function matchesPlan(plan: SimState['plan'] | undefined, card: CardDef | null) {
+  return !!card?.family && card.family === planOf(plan)?.family;
+}
+export const planMark = (plan: SimState['plan'], card: CardDef | null) => matchesPlan(plan, card) ? 'Your plan' : '';
+
 export function roadLength(wave: number): number {
   const stretch = STRETCHES.find((s) => s.from === wave % TUNING.waves + 1);
   return stretch ? stretch.until - stretch.from + 1 : 0;
@@ -126,8 +140,9 @@ export function skipRepair({ config, draft }: Pick<SimState, 'config' | 'draft'>
 }
 
 /** Extra copies become damage, but still count towards the same family. */
-export function copiesOf(card: CardDef, build: Pick<Build, 'cards' | 'weapons'>, worth: number) {
+export function copiesOf(card: CardDef, build: Pick<Build, 'cards' | 'weapons'> & Partial<Pick<SimState, 'draft'>>, worth: number) {
   const e = card.effect;
+  if (build.draft?.visitor === 'copier' && e.kind !== 'rank') return worth;
   const room = e.kind === 'build' ? 1 : e.kind === 'rank' ? weaponDef(e.weapon)!.ranks.length - rankOf(build, e.weapon)
     : card.maxCopies - build.cards.filter((id) => id === card.id).length;
   return Math.max(0, Math.min(room, worth));
@@ -202,14 +217,15 @@ function cardColours(card: CardDef): readonly Colour[] {
 
 const names = new Map([
   ['Marked for scrap', 'Marked to burst'], ['Scrap trap', 'Mine trap'],
-  ['Sharp lock', 'Sharp aim'], ['Lock echo', 'Stay Locked'],
+  ['Scrap rush', 'Energy rush'], ['Sharp lock', 'Sharp aim'], ['Lock echo', 'Stay Locked'],
 ]);
+export const displayName = (name: string) => names.get(name) ?? name;
 function cardName(def: CardDef) {
   if (def.spare) {
     const family = FAMILIES.find((f) => f.id === def.family);
     return family ? `${family.name} · ${def.text}` : def.text;
   }
-  return names.get(def.name) ?? def.name;
+  return displayName(def.name);
 }
 
 export function cardView(id: string, build: Build, worth = 1): CardView {
@@ -218,6 +234,14 @@ export function cardView(id: string, build: Build, worth = 1): CardView {
   const copies = copiesOf(def, build, worth);
   const base = { id, name: cardName(def), text: def.text, rarity: def.rarity, colours: cardColours(def), def, hint: fusionHint(def, build, copies) };
   const e = def.effect;
+  if (e.kind === 'plan') {
+    const plan = planOf(e.plan)!;
+    return { ...base, text: plan.text, price: plan.price ?? undefined, note: '' };
+  }
+  if (e.kind === 'deal' && e.hurt) {
+    const [price, text] = def.text.split('. ');
+    return { ...base, note: '', price, text: text ?? def.text };
+  }
   if (e.kind === 'deal' && e.max && e.max < 0) {
     return { ...base, note: '', price: `Lose ${Math.round(-100 * e.max)}% of full health`, text: base.text.replace(/^Lose .*?\.\s+/, '') };
   }

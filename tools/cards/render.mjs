@@ -8,7 +8,7 @@ import { chromium } from '@playwright/test';
 import { tsImport } from 'tsx/esm/api';
 
 const load = async (p) => { const m = await tsImport(pathToFileURL(resolve(p)).href, import.meta.url); return m.default?.default ? m.default : m; };
-const { CARDS } = await load('src/data/index.ts'), { cardPicture, renderName } = await load('src/ui/game/pictures.ts');
+const { CARDS, PLANS } = await load('src/data/index.ts'), { cardPicture, renderName } = await load('src/ui/game/pictures.ts');
 const OUT = 'src/ui/game/renders', want = process.argv.slice(2), size = { width: 336, height: 504, quality: 0.82 };
 
 // The render has room for more detail than the flat picture: eyes, bolts and jaws for machines, fins and bands for shots.
@@ -27,7 +27,13 @@ DETAIL.push([/<path class="sl" stroke-width="2.4" d="M8 4H24M8 29.500H24"\/>/g, 
 const rich = (svg) => DETAIL.reduce((s, [from, to]) => s.replace(from, to), svg);
 
 const jobs = new Map();
-for (const card of CARDS) { const name = renderName(card); if (name && !jobs.has(name)) jobs.set(name, { svg: rich(cardPicture(card)), family: card.effect.kind === 'road' ? card.rarity === 'epic' ? 'fire' : 'city' : card.family }); }
+for (const card of CARDS) {
+  const name = renderName(card);
+  if (!name || jobs.has(name)) continue;
+  const family = card.effect.kind === 'plan' ? PLANS.find((p) => p.id === card.effect.plan).family
+    : card.effect.kind === 'road' ? card.rarity === 'epic' ? 'fire' : 'city' : card.family;
+  jobs.set(name, { svg: rich(cardPicture(card)), family });
+}
 const list = [...jobs].filter(([name]) => !want.length || want.some((w) => name.includes(w)));
 
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });

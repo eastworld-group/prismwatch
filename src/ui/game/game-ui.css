@@ -54,7 +54,7 @@
 .pw-console {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.9em;
   gap: .1em .65em; flex: 1; min-width: 0; align-items: center; padding: .3em .75em;
-  font-size: clamp(10px, 3.3cqw, 17px); line-height: 1.1; white-space: nowrap;
+  font-size: clamp(12px, 3.3cqw, 17px); line-height: 1.1; white-space: nowrap;
 }
 .pw-console > div { display: grid; grid-template-rows: 1.4em 1.1em; align-items: center; justify-items: stretch; }
 .pw-console .pw-wave { display: flex; grid-column: 1 / -1; gap: .5em; height: 1.55em; }
@@ -65,8 +65,8 @@
 .pw-road-chip.hard, .pw-road.hard { --f: #ffa277; }
 .pw-label { color: var(--dim); }
 .pw-city strong { color: var(--bone); font-size: 1.16em; }
-.pw-barrier { margin-left: .14em; font-size: .88em; color: var(--blue); }
-.pw-city:has(.pw-barrier:not(:empty)) .pw-label { font-size: .88em; }
+.pw-barrier { margin-left: .14em; font-size: max(12px, .88em); color: var(--blue); }
+.pw-city:has(.pw-barrier:not(:empty)) .pw-label { font-size: max(12px, .88em); }
 .pw-energy .pw-label { display: flex; align-items: center; gap: .1em; }
 .pw-core { font-size: .85em; }
 .pw-console .pw-coins { justify-items: center; color: #ffe1a6; }
@@ -114,9 +114,9 @@
   padding: .16em 0; background: rgb(12 27 33 / .91); box-shadow: inset 0 2px var(--edge);
 }
 .pw-ui .pw-slot > .pw-pic, .pw-ui .pw-slot > .pw-pic svg { width: 100%; height: auto; aspect-ratio: 1; min-width: 0; }
-.pw-rank { display: flex; align-items: center; gap: 1px; font-size: clamp(10px, 3cqw, 14px); font-variant-numeric: tabular-nums; }
+.pw-rank { display: flex; align-items: center; gap: 1px; font-size: clamp(12px, 3cqw, 14px); font-variant-numeric: tabular-nums; }
 .pw-rank .pw-pic { font-size: .65em; }
-.pw-slots:has(> :nth-child(5)) .pw-rank { flex-direction: column; gap: 0; }
+.pw-slots:has(> :nth-child(4)) .pw-rank { flex-direction: column; gap: 0; }
 [data-hand=left] .pw-slots { order: 1; justify-content: flex-end; }
 .pw-pips { display: flex; align-items: center; gap: 2px; }
 .pw-pips i { width: .43em; height: .32em; background: #35525b; } .pw-pips i.on { background: var(--worn); }
@@ -182,6 +182,10 @@
   .pw-picker .pw-word { font-size: 1.6em; }
   .pw-console .pw-wave { gap: .3em; }
   .pw-wave .pw-ticks { gap: .5px; }
+  .pw-ticks .pw-pic svg { width: 3.2cqw; }
+  .pw-console { padding-inline: .45em; column-gap: .45em; }
+  .pw-city:has(.pw-barrier:not(:empty)) strong { font-size: 1em; }
+  .pw-road-chip { padding-inline: .15em; }
 }
 .pw-card:is([data-rarity=epic], [data-rarity=legendary]) { --shine: #ffc65a; --bw: 4px; }
 .pw-card:is([data-rarity=epic], [data-rarity=legendary])::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 40%, rgb(255 246 214 / .5) 50%, transparent 60%) no-repeat 160% 0 / 250% 100%; animation: pw-sheen .9s .35s backwards; }
@@ -196,7 +200,7 @@
 .pw-card-body { display: flex; flex-direction: column; justify-content: center; gap: .16em; padding: .5em .9em .5em .8em; min-width: 0; }
 .pw-card-top { display: flex; align-items: center; justify-content: space-between; gap: .6em; padding-right: .4em; }
 .pw-marks { display: inline-flex; gap: .24em; } .pw-marks i { width: .4em; height: .4em; background: var(--ochre); transform: rotate(45deg); }
-.pw-target { display: inline-flex; align-items: center; gap: .35em; min-width: 0; font-size: .92em; color: var(--dim); } .pw-target .pw-pic { font-size: 1.3em; }
+.pw-target { display: inline-flex; align-items: center; gap: .35em; min-width: 0; font-size: max(12px, .92em); color: var(--dim); } .pw-target .pw-pic { font-size: 1.3em; }
 .pw-word { font-family: "DIN Alternate", Bahnschrift, "Roboto Condensed", sans-serif-condensed, system-ui, sans-serif; font-size: 1.95em; font-weight: 800; line-height: 1; color: #fff; }
 .pw-text { font-size: 1.06em; line-height: 1.25; color: #d9e2e0; } .pw-text b, .pw-price b { font-weight: 800; font-variant-numeric: tabular-nums; } .pw-text b { color: #fff; }
 .pw-changes { font-size: .95em; color: var(--dim); } .pw-changes s { text-decoration: none; color: var(--bone); } .pw-changes s::after { content: " \2192"; color: var(--dim); } .pw-changes b { font-size: 1.15em; color: #8ff0a4; font-variant-numeric: tabular-nums; }
@@ -224,7 +228,7 @@
 .many .pw-art .pw-pic { font-size: 3.6em; }
 .many .pw-card-body { position: relative; gap: .04em; padding: .32em .7em .32em .65em; } .many .pw-card-top { font-size: .92em; }
 .pw-picker:has(.many) .pw-plan li { padding: .2em .4em; gap: .25em; font-size: .84em; }
-.pw-picker:has(.pw-worth:not([hidden])) .many .pw-changes { display: block; font-size: .88em; }
+.pw-picker:has(.pw-worth:not([hidden])) .many .pw-changes { display: block; font-size: max(12px, .88em); }
 .pw-card .pw-word { overflow-wrap: anywhere; }
 .pw-fam .pw-dots { flex: none; }
 .many .pw-word { font-size: 1.45em; } .many .pw-text { font-size: .96em; line-height: 1.18; } .many .pw-changes { display: none; } .many .pw-fam { margin-top: .1em; font-size: .86em; }
@@ -261,3 +265,56 @@
 @media (prefers-reduced-motion: reduce) {
   .pw-ui *, .pw-ui *::before, .pw-ui *::after { animation: none !important; transition: none !important; }
 }
+
+/* Run plans use a single bevelled spine and an inset emblem. */
+.planning .pw-cards { flex: 0 1 34em; grid-auto-rows: minmax(44px, 1fr); gap: .75em; }
+.planning .pw-plan-choice {
+  --cut: 1.15em; --bw: 2px; grid-template-columns: 30% minmax(0, 1fr);
+  background: linear-gradient(100deg, var(--shine) 0 8%, #49616a 8% 36%, #28414a 75%, #65828a);
+  --face: linear-gradient(105deg, color-mix(in srgb, var(--f) 20%, #10232a), #11242b 55%, #182f36);
+}
+.planning .pw-plan-choice:not([data-family]) { --f: #ffd89a; }
+.planning .pw-card-body { gap: .42em; padding: .4em .7em; }
+.planning .pw-word { color: color-mix(in srgb, var(--f) 70%, white); }
+.planning .pw-art { margin-left: .4em; }
+.planning .pw-art img { object-fit: contain; }
+.planning .pw-price { line-height: 1.15; }
+.planning .pw-plan-choice.pressed { --face: #2c515c; }
+.pw-plan-mark {
+  grid-column: 1; grid-row: 1; align-self: end; justify-self: center; z-index: 1;
+  margin-bottom: .55em; padding: .18em .28em; color: #07161a; background: var(--f);
+  font: 750 max(12px, .86em)/1.15 system-ui, sans-serif; text-align: center;
+}
+.pw-card:has(.pw-plan-mark) .pw-art { grid-column: 1; grid-row: 1; }
+.pw-loadout { display: grid; justify-items: start; gap: .22em; }
+[data-hand=left] .pw-loadout { order: 1; justify-items: end; }
+.pw-plan-sign { --c: var(--f, var(--lamp)); display: flex; padding: .14em; background: #0c1b21ed; font-size: 1.85em; box-shadow: inset 0 -2px var(--c); }
+.visiting:has(.pw-worth:not([hidden])) .pw-pick-head { grid-template-columns: auto 1fr auto; }
+.visiting:has(.pw-worth:not([hidden])) .pw-sub { display: block; grid-column: 2 / -1; }
+@container (max-width: 360px) {
+  .planning .pw-card-body { padding-inline: .55em; gap: .28em; }
+  .planning .pw-text { font-size: 1em; }
+  .planning .pw-price { font-size: .94em; }
+  .visiting:has(.pw-worth:not([hidden])) h2 { font-size: 1.35em; }
+  .visiting .pw-worth { font-size: max(12px, .86em); }
+}
+.pw-gamble {
+  position: absolute; z-index: 3; top: calc(var(--st) + .5em); left: 50%; transform: translateX(-50%);
+  pointer-events: none; white-space: nowrap; padding: .55em 1em; background: #071419;
+  font-size: calc(1.2 * var(--size)); font-weight: 800; color: #ff9685; box-shadow: inset 0 -3px currentColor;
+}
+.pw-gamble[data-won=true] { color: #8ff0a4; }
+
+/* Match Bosses.bar's 372-unit track, centred in a 540-wide field. Only stripe
+   the missing tail, leaving the name and attack lettering visible underneath. */
+.pw-boss-scar {
+  --unit: calc(100cqw / 540);
+  position: absolute; pointer-events: none; right: calc(84 * var(--unit));
+  width: calc(372 * var(--unit) * var(--scar)); height: calc(15 * var(--unit));
+  top: calc(var(--field-top) + 121 * var(--unit)); transform: translateY(-50%);
+  background: repeating-linear-gradient(120deg, #0b222786 0 3px, #7df2d68c 3px 5px);
+}
+@container (aspect-ratio < 1/2) {
+  .pw-boss-scar { top: max(calc(191 * var(--unit)), calc(var(--field-top) + 31 * var(--unit))); height: calc(8 * var(--unit)); }
+}
+.pw-ui :is(.pw-art, .pw-chips) svg .r { fill: #ff5840; }

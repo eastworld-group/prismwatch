@@ -1,15 +1,16 @@
-import { SPEEDS, type SimState, type SkillId, type Visitor, type UiActions, type UiInfo, type WeaponId } from '../../contracts';
+import { SPEEDS, type SimState, type SkillId, type UiActions, type UiInfo, type WeaponId } from '../../contracts';
 import { ROADS, ROBOTS, TUNING } from '../../data';
 import { bar, button, h, memo, pic, setClass, setShown, setText } from './dom';
-import { ICONS, shapeSvg, skillIcon, weaponIcon } from './icons';
+import { ICONS, planIcon, shapeSvg, skillIcon, weaponIcon } from './icons';
 import { roadIcon } from './pictures';
-import { nextWorth, barSteps, cityIsLow, shortNumber, shownHp, skillView, weaponDef } from './logic';
+import { barSteps, cityIsLow, displayName, nextWorth, planOf, shortNumber, shownHp, skillView, waveMarks, weaponDef } from './logic';
 
 export interface Hud {
   readonly top: HTMLElement;
   readonly pause: HTMLElement;
   readonly bottom: HTMLElement;
   readonly alarm: HTMLElement;
+  readonly scar: HTMLElement;
   update(state: Readonly<SimState>, info: UiInfo): void;
   /** Fires the robot's skill if it is ready. */
   useSkill(): void;
@@ -32,25 +33,24 @@ function weaponSlot(id: WeaponId): { el: HTMLElement; setRank: (rank: number) =>
 }
 
 function waveTrack() {
-  const visitors: Readonly<Record<number, Visitor>> = TUNING.visitors;
-  const ticks = Array.from({ length: TUNING.waves }, (_, i) => {
-    const wave = i + 1;
-    const mark = wave === TUNING.waves ? 'boss' : visitors[wave];
-    const tick = h('i', mark ?? '', mark ? pic(ICONS[mark]) : null);
-    if (mark) {
-      tick.setAttribute('role', 'img');
-      tick.setAttribute('aria-label', `Wave ${wave}, ${mark}`);
-    }
-    return tick;
-  });
-  const el = h('span', 'pw-ticks', ...ticks);
-  const setWave = memo((wave: number) => {
-    const index = (wave - 1) % ticks.length;
-    ticks.forEach((tick, i) => {
+  const el = h('span', 'pw-ticks');
+  let last: SimState['stops'] | undefined, previous = 0;
+  const setWave = (stops: SimState['stops'], wave: number) => {
+    if (last === stops && previous === wave) return;
+    last = stops;
+    previous = wave;
+    const index = (wave - 1) % TUNING.waves, start = wave - index;
+    el.replaceChildren(...waveMarks(stops, wave).map((mark, i) => {
+      const tick = h('i', mark ?? '', mark ? pic(ICONS[mark]) : null);
+      if (mark) {
+        tick.setAttribute('role', 'img');
+        tick.setAttribute('aria-label', `Wave ${start + i}, ${mark}`);
+      }
       tick.classList.toggle('done', i < index);
       tick.classList.toggle('current', i === index);
-    });
-  });
+      return tick;
+    }));
+  };
   const setProgress = memo((value: number) => el.style.setProperty('--progress', `${value * 100}%`));
   return { el, setWave, setProgress };
 }
@@ -108,6 +108,24 @@ export function createHud(actions: UiActions): Hud {
   pause.setAttribute('aria-label', 'Pause');
   const top = h('div', 'pw-top', consoleBox, pause);
 
+  const scar = h('span', 'pw-boss-scar');
+  scar.setAttribute('aria-hidden', 'true');
+  const setScar = memo((share: number) => {
+    scar.hidden = !share;
+    scar.style.setProperty('--scar', String(share));
+  });
+  const plan = h('span', 'pw-plan-sign');
+  plan.setAttribute('role', 'img');
+  const setPlan = memo((id: SimState['plan']) => {
+    const def = planOf(id);
+    plan.hidden = !def;
+    if (!def) return;
+    plan.dataset['plan'] = def.id;
+    if (def.family) plan.dataset['family'] = def.family;
+    else delete plan.dataset['family'];
+    plan.setAttribute('aria-label', displayName(def.name));
+    plan.replaceChildren(pic(planIcon(def.id)));
+  });
   const slots = h('ul', 'pw-slots');
   slots.setAttribute('aria-label', 'Weapons');
   const ranks = new Map<WeaponId, (rank: number) => void>();
@@ -118,7 +136,7 @@ export function createHud(actions: UiActions): Hud {
   const skill = skillButton(useSkill);
   const tools = h('div', 'pw-tools', speed);
   const showSkill = memo((show: boolean) => { if (show) tools.append(skill.el); else skill.el.remove(); });
-  const bottom = h('div', 'pw-bottom', slots, tools);
+  const bottom = h('div', 'pw-bottom', h('div', 'pw-loadout', plan, slots), tools);
   const alarm = h('div', 'pw-alarm');
   alarm.setAttribute('role', 'status');
 
@@ -141,10 +159,12 @@ export function createHud(actions: UiActions): Hud {
     speedPips.forEach((pip, i) => pip.classList.toggle('on', i <= SPEEDS.indexOf(v)));
   });
   return {
-    top, pause, bottom, alarm, useSkill,
+    top, pause, bottom, alarm, scar, useSkill,
     update(state, info) {
       setWave(`${state.boss && !state.boss.mini ? 'Boss' : 'Wave'} ${state.wave}`);
-      track.setWave(state.wave);
+      track.setWave(state.stops, state.wave);
+      setPlan(state.plan);
+      setScar(state.boss && !state.boss.mini && !state.config.endless && state.phase === 'combat' && !info.paused ? state.config.bossScar ?? 0 : 0);
       track.setProgress(barSteps(state.waveTick, TUNING.waveTicks, 20));
 
       const low = cityIsLow(state.hp, state.maxHp);
@@ -191,6 +211,8 @@ export function createHud(actions: UiActions): Hud {
     reset() {
       ready = false;
       showSkill(false);
+      setPlan(null);
+      setScar(0);
       slots.replaceChildren();
       ranks.clear();
     },

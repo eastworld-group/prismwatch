@@ -2,9 +2,9 @@ import { roadInfo } from '../../meta/road';
 import { changeView, choiceLabel, FINALS, roadOutfit, roadRows } from './road';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, SAVE_VERSION, type FormInfo, type ItemKey, type MetaInfo, type Save } from '../../contracts';
-import { ITEMS, itemKey, STAGES, TIER_NAMES } from '../../data';
+import { ITEMS, itemKey, SCAR, STAGES, TIER_NAMES } from '../../data';
 import { bagGains, bagRows, betterFind, formProgress, formView, huntStage, levelView, mergeView, newParts, pieceView, setBonuses, suggestion } from './inventory';
-import { beatenBy, crateQueue, frontier, itemSeen, landing, openTabs, runTitle, seenId, stageBoss, stageBossTraits, stageName, waits, type Known } from './logic';
+import { beatenBy, bossProgress, crateQueue, frontier, itemSeen, landing, openTabs, runTitle, seenId, stageBoss, stageBossTraits, stageName, waits, type Known } from './logic';
 
 const levels = { gun: 1, pack: 1, armour: 1, core: 1, helmet: 1, glove: 1 };
 const empty = { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null };
@@ -31,6 +31,25 @@ function known(overrides: Partial<MetaInfo> = {}, progress: Partial<Save> = {}):
   } };
 }
 const entry = (item: ItemKey, count = 1, worn = false, merges = false) => ({ item, count, worn, spare: count - Number(worn), merges });
+
+describe('the boss remembers', () => {
+  it('celebrates the first meeting without a previous marker', () => {
+    expect(bossProgress({ left: .38, before: null, scar: .19 })).toEqual({
+      line: '38% left. Next time it starts at 81%.', start: 'Starts at 81%', badge: 'Closest yet', best: null,
+    });
+  });
+  it('compares unrounded finishes and keeps the old mark even when beaten', () => {
+    expect(bossProgress({ left: .373, before: .374, scar: .31 })).toMatchObject({
+      badge: 'Closest yet', best: 'Previous best: 37% left', line: '37% left. Next time it starts at 69%.',
+    });
+    for (const left of [.21, .28]) expect(bossProgress({ left, before: .21, scar: .44 })).toMatchObject({
+      badge: '', best: 'Previous best: 21% left', start: 'Starts at 56%',
+    });
+  });
+  it('shows the capped starting health and never rounds a surviving boss down to zero', () => {
+    expect(bossProgress({ left: .001, before: .1, scar: SCAR.most }).line).toBe('1% left. Next time it starts at 40%.');
+  });
+});
 
 describe('pages', () => {
   it('opens features independently', () => {
