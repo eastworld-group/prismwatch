@@ -53,7 +53,10 @@ const legs = (tier: number) => {
     ${tier >= 2 ? both((m) => plate(m('74 192 86 190 91 199 85 208 74 205'), BONE, 4), 101) + flats('75 217 85 215 86 220 74 221|110 217 120 215 121 220 109 221', BONE.mid) : disc(82, 200, 5, RUST.mid, INK, 2.500) + disc(120, 200, 5, RUST.mid, INK, 2.500)}`;
 };
 
-const body = (tier: number) => `${legs(tier)}${bin(tier)}
+/** A plug on a cable, hanging out behind him like a tail. */
+const tail = (tier: number) => `${wire(tier === 0 ? 'M120 180Q139 184 137 199' : 'M120 180Q139 180 136 197', LEATHER.hi, 2.5)}<g transform="translate(${tier === 0 ? 137 : 136} 198) rotate(${tier === 0 ? 14 : 8})">${line('-2.5 8 -2.5 14|2.5 8 2.5 14', TIN.rim, 2)}${plate('-5 0 5 0 5 9 -5 9', tier >= 2 ? PAINT : MITT, 2)}</g>`;
+
+const body = (tier: number) => `${bin(tier)}
   ${tier < 2 ? plate('62 176 131 168 134 177 64 187', WOOD, 3) + line('70 181 126 173.500', GRAIN, 1.5) + bolts('69 180 125 172 73 183.500', TIN.rim) : ''}
   ${tier === 0 ? cross(84, 156, 9) : ''}
   ${tier >= 2 ? plate('60 146 62 130 74 122 88 126 90 136 74 138', BONE, 5) + plate('140 144 138 128 126 121 112 125 112 135 126 136', BONE, 5) + flat('83 147 85.500 153 92 153.500 87 157.500 89 164 83 160 77.500 164 79 157.500 74.500 153.500 81 153', BONE.rim) : ''}`;
@@ -114,9 +117,12 @@ const rusty: DrawRobot = (tier) => {
     id, name: 'Rusty', author: 'claude',
     idea: 'A small dustbin on odd legs, a bucket for a head with one good eye, holding up a drainpipe far too long for him.',
     sockets: SOCKETS,
+    motion: { base: 'walk', wings: 'beat', weight: 0.6 },
     parts: [
+      { name: 'wings', pivot: { x: 122, y: 180 }, z: -1, svg: tail(tier) },
       { name: 'back', pivot: { x: 76, y: 146 }, z: 0, svg: back(tier) },
       { name: 'armBack', pivot: { x: 72, y: 142 }, z: 1, svg: armBack(tier) },
+      { name: 'legs', pivot: { x: 100, y: 188 }, z: 1.5, svg: legs(tier) },
       { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: body(tier) },
       { name: 'head', pivot: { x: 100, y: 132 }, z: 3, svg: head(tier) },
       { name: 'armFront', pivot: { x: 128, y: 144 }, z: 4, svg: armFront(tier) },
