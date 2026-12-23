@@ -18,16 +18,21 @@ export type WeaponId =
   | 'popgun'
   | 'lance-laser' | 'siege-rocket' | 'scorch-jet'
   | 'seeker-missiles' | 'rail-driver' | 'arc-coil'
-  | 'cryo-beam' | 'gravity-charge' | 'shield-pylon';
-export type BossId = 'rivetmaw' | 'spindle-nest' | 'kilnback' | 'splitjaw' | 'hail-cabinet' | 'siege-parliament';
+  | 'cryo-beam' | 'gravity-charge' | 'shield-pylon'
+  | 'buzz-blade';
+export type BossId = 'rivetmaw' | 'spindle-nest' | 'kilnback' | 'splitjaw' | 'hail-cabinet' | 'siege-parliament'
+  | 'shuttlewight' | 'ladlejack' | 'twinpane' | 'hollow-crown';
 /** Bosses live in the enemy pool too, so weapons need no special case. */
 /** `warhead` and `dart` are falling missiles: they come down at a slant, speed up, and blow up on the city. */
 export type EnemyId = 'warhead' | 'dart' | 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber' | BossId;
-export type RobotId = 'rusty' | 'rook' | 'juno' | 'hive' | 'isla' | 'bram' | 'nix';
+/** Everybody starts as Rusty, then becomes one of the others. */
+export type RobotId = 'rusty' | 'rook' | 'juno' | 'nix' | 'bram' | 'hive' | 'isla';
 export type SkillId = 'barrage' | 'overdrive' | 'swarm' | 'deep-freeze' | 'bulwark' | 'eclipse';
+/** Guns the player buys and puts on the city wall. They find their own targets. */
+export type TurretId = 'missile-rack' | 'chatter-gun' | 'spark-pole' | 'cold-lamp' | 'scrap-mortar' | 'repair-crane';
 export type CardId = string;
-/** What the starter robot can grow into. Each path has 3 weapons of its own and 2 robots. */
-export type PathId = 'missile' | 'laser' | 'storm';
+/** What Rusty can become at level 6. Each type is one robot with 3 weapons of its own. The player can own them all in time. */
+export type PathId = 'missile' | 'laser' | 'blade' | 'turret' | 'swarm' | 'frost';
 /** The six places on the robot that can be upgraded and wear gear. */
 export type PartSlot = 'barrel' | 'loader' | 'plating' | 'generator' | 'optics' | 'toolkit';
 /** Common, Good, Rare, Epic, Legendary. */

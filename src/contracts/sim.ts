@@ -1,7 +1,7 @@
 import type { Command } from './commands';
 import type { SimEvent } from './events';
 import type { CardEffect, Visitor } from './content';
-import type { BossId, CardId, EntityId, FusionColour, RobotId, SkillId, StageId, Tick, WeaponId } from './ids';
+import type { BossId, CardId, EntityId, FusionColour, RobotId, SkillId, StageId, Tick, TurretId, WeaponId } from './ids';
 
 export interface RunConfig {
   readonly seed: number;
@@ -9,7 +9,7 @@ export interface RunConfig {
   /** Waves never end. A boss comes every 15th. */
   readonly endless: boolean;
   readonly robot: RobotId;
-  /** 1 to 10. Sets the skill upgrades and the robot's look. */
+  /** 1 to 20. Sets the skill, its upgrades and the robot's look. */
   readonly robotLevel: number;
   /** The first is the main gun: in hand from the start, and it fires where the player aims. The others find their own targets. */
   readonly loadout: readonly WeaponId[];
@@ -17,10 +17,12 @@ export interface RunConfig {
   readonly effects: readonly CardEffect[];
   /** 0 to 10. */
   readonly ascension: number;
+  /** Guns on the wall. Pads 0 and 1 stand left of the robot, 2 and 3 right of it. */
+  readonly turrets: readonly { readonly turret: TurretId; readonly level: number; readonly pad: number }[];
 }
 
-/** `slug` flies straight along the aim. `bolt` is an enemy shot that falls to the base. `drone` circles and hunts. `charge` pulls enemies in where it bursts. */
-export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket', 'charge', 'drone', 'bolt', 'slug'] as const;
+/** `slug` flies straight along the aim. `bolt` is an enemy shot that falls to the base. `drone` circles and hunts. `charge` pulls enemies in where it bursts. `blade` flies out along the aim, turns round and comes back. */
+export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket', 'charge', 'drone', 'bolt', 'slug', 'blade'] as const;
 export type ProjectileKind = (typeof PROJECTILE_KINDS)[number];
 
 /** Pooled entities as parallel arrays. Slots 0..count-1 are alive. A dead slot is filled by the last one. */
@@ -80,6 +82,25 @@ export interface SkillState {
   cooldownMax: number;
   /** Ticks left of an effect that lasts, 0 for none. */
   active: number;
+  /** Uses stored. From level 17 it can hold 2. It can be used while this is above 0. */
+  uses: number;
+  usesMax: number;
+}
+
+export interface TurretState {
+  readonly turret: TurretId;
+  readonly pad: number;
+  readonly level: number;
+  /** Muzzle on the field. */
+  readonly x: number;
+  readonly y: number;
+  cooldown: number;
+  cooldownMax: number;
+  /** Where it points now, on the field. The renderer turns its head there. */
+  aimX: number;
+  aimY: number;
+  /** Enemies it is hitting now, for lines of lightning or light. */
+  targets: EntityId[];
 }
 
 /** From Shield Pylon and Bulwark. It takes hits before the base does. */
@@ -98,8 +119,13 @@ export interface BossState {
     tick: number;
     readonly warnTicks: number;
     /** Absolute field positions now. `lit` counts up to `need`. */
-    readonly marks: { x: number; y: number; readonly radius: number; readonly need: number; lit: number }[];
+    readonly marks: { x: number; y: number; readonly radius: number; readonly need: number; lit: number; /** False while it cannot be filled. */ open: boolean }[];
+    readonly rule: 'all' | 'mirror' | 'part' | 'true-one';
+    /** Which mark is the real one, for `true-one`. The renderer shows it twice at the start. */
+    readonly real: number;
   } | null;
+  /** Smaller, with one attack. The wave does not wait for it. */
+  readonly mini: boolean;
 }
 
 export interface WeaponState {
@@ -164,6 +190,7 @@ export interface SimState {
   /** Null until something raises one. */
   barrier: BarrierState | null;
   boss: BossState | null;
+  turrets: TurretState[];
   /** Coins found so far in this run. */
   coins: number;
   /** Elites drop a core. The next card choice then holds only rare cards or better. */
@@ -190,6 +217,7 @@ export interface RunResult {
   readonly blocked: number;
   readonly hp: number;
   readonly damageByWeapon: Readonly<Partial<Record<WeaponId, number>>>;
+  readonly damageByTurret: Readonly<Partial<Record<TurretId, number>>>;
 }
 
 export interface Sim {

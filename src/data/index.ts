@@ -9,4 +9,5 @@ export * from './robots';
 export * from './stages';
 export * from './traits';
 export * from './tuning';
+export * from './turrets';
 export * from './weapons';

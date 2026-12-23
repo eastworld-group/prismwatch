@@ -1,6 +1,6 @@
-import type { CrateId, GearKey, PartSlot, PathId, RobotId, Speed, StageId, WeaponId } from './ids';
+import type { CrateId, GearKey, PartSlot, PathId, Speed, StageId, TurretId, WeaponId } from './ids';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** The three soundtracks. All play the same theme. */
 export const TRACKS = ['march', 'neon', 'drone'] as const;
@@ -26,8 +26,8 @@ export interface Settings {
 /** A mission is a small goal that pays coins. Three are active, and a finished one is replaced at once. No timers. */
 export interface OrderState { readonly id: string; readonly progress: number }
 
-export interface SaveV2 {
-  readonly version: 2;
+export interface SaveV3 {
+  readonly version: 3;
   /** Goes up on every write. The higher valid copy wins when loading. */
   readonly revision: number;
   readonly coins: number;
@@ -35,16 +35,22 @@ export interface SaveV2 {
   readonly stagesWon: readonly StageId[];
   readonly bestWave: Readonly<Partial<Record<StageId, number>>>;
   readonly bestEndless: number;
-  /** The robot in use. */
-  readonly robot: RobotId;
-  /** The starter's level, 1 to 5. */
+  /** The type in use. Null while the robot is still Rusty. */
+  readonly path: PathId | null;
+  /** Rusty's level, 1 to 5. */
   readonly rusty: number;
-  /** Level of every opened path, 1 to 10. Both robots of a path share it. Empty until the starter reaches level 5. */
+  /** Level of every type owned, 6 to 20. Empty until Rusty has become something. */
   readonly paths: Readonly<Partial<Record<PathId, number>>>;
   /** Weapon levels, 1 to 20, and A (0) or B (1) for each trait reached. Kept for every weapon ever owned. */
   readonly weapons: Readonly<Partial<Record<WeaponId, { readonly level: number; readonly traits: readonly (0 | 1)[] }>>>;
-  /** Extra weapons from other opened paths, in the side slots of each path. */
+  /** Extra weapons from other opened paths, in the side slots of each type. */
   readonly sides: Readonly<Partial<Record<PathId, readonly WeaponId[]>>>;
+  /** The choice made at each fork of a type, A (0) or B (1). Missing in older saves, which means none yet. */
+  readonly forks: Readonly<Partial<Record<PathId, readonly (0 | 1)[]>>>;
+  /** Level of every wall gun owned, 1 to 20. Missing in older saves. */
+  readonly turrets: Readonly<Partial<Record<TurretId, number>>>;
+  /** What stands on each of the four pads of the wall. */
+  readonly pads: readonly (TurretId | null)[];
   readonly parts: Readonly<Record<PartSlot, { readonly level: number; readonly gear: GearKey | null }>>;
   /** Every piece owned, worn ones included. */
   readonly gear: Readonly<Partial<Record<GearKey, number>>>;
@@ -70,7 +76,7 @@ export interface SaveV2 {
   readonly settings: Settings;
 }
 
-export type Save = SaveV2;
+export type Save = SaveV3;
 
 export const DEFAULT_SETTINGS: Settings = {
   speed: 1, autoAim: false, aimSpeed: 1, sound: 0.8, music: 0.6, track: 'march', vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false,

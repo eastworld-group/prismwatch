@@ -1,4 +1,4 @@
-import type { BossId, CardId, Colour, EnemyId, FusionColour, PartSlot, PathId, RobotId, SkillId, StageId, WeaponId } from './ids';
+import type { BossId, CardId, Colour, EnemyId, FusionColour, PartSlot, PathId, RobotId, SkillId, StageId, TurretId, WeaponId } from './ids';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type Shape = 'triangle' | 'square' | 'circle';
@@ -29,7 +29,7 @@ export interface EnemyDef {
 }
 
 /** Multipliers start at 1 and add up: two +15% cards make 1.3. */
-export const STATS = ['damage', 'damage-red', 'damage-green', 'damage-blue', 'fire-rate', 'lock-bonus', 'lock-width', 'energy', 'splash-radius', 'slow-time', 'skill-rate', 'boss-damage'] as const;
+export const STATS = ['damage', 'damage-red', 'damage-green', 'damage-blue', 'fire-rate', 'lock-bonus', 'lock-width', 'energy', 'splash-radius', 'slow-time', 'skill-rate', 'boss-damage', 'turret-power'] as const;
 export type StatId = (typeof STATS)[number];
 
 /** Whole amounts that start at 0 and add up. `repair` is health per wave, `offers` is extra cards per choice. */
@@ -94,9 +94,26 @@ export interface GearDef {
 /** A step on a robot's road. The player sees every one of them from the start. */
 export interface RoadStep {
   readonly level: number;
-  readonly kind: 'weapon' | 'skill' | 'look' | 'side' | 'robot' | 'path';
+  readonly kind: 'weapon' | 'skill' | 'look' | 'side' | 'evolve' | 'fork' | 'power';
   readonly title: string;
   readonly text: string;
+}
+
+export interface ForkDef { readonly level: 16 | 18; readonly title: string; readonly options: readonly [TraitOption, TraitOption] }
+
+/** A gun for the city wall. */
+export interface TurretDef {
+  readonly id: TurretId;
+  readonly name: string;
+  /** What it does, in a few words. */
+  readonly job: string;
+  readonly text: string;
+  /** Coins to own it. */
+  readonly cost: number;
+  /** Numbers at level 1. `power` multiplies damage or healing. */
+  readonly stats: Readonly<Record<string, number>>;
+  /** New abilities at levels 5, 10, 15 and 20. Later stats replace earlier ones. */
+  readonly steps: readonly { readonly level: 5 | 10 | 15 | 20; readonly text: string; readonly stats: Readonly<Record<string, number>> }[];
 }
 
 export interface PathDef {
@@ -104,9 +121,10 @@ export interface PathDef {
   readonly name: string;
   readonly text: string;
   readonly colour: Colour;
-  /** The first robot opens with the path, the second at level 6. */
-  readonly robots: readonly [RobotId, RobotId];
-  /** The first is the main gun. They open at levels 1, 3 and 6. */
+  readonly robot: RobotId;
+  /** Two lasting choices, at levels 16 and 18. Changing one is free. */
+  readonly forks: readonly [ForkDef, ForkDef];
+  /** The first is the main gun. They open at levels 6, 8 and 11. */
   readonly weapons: readonly [WeaponId, WeaponId, WeaponId];
   readonly road: readonly RoadStep[];
 }
@@ -132,16 +150,17 @@ export interface CardDef {
 export interface RobotDef {
   readonly id: RobotId;
   readonly name: string;
-  /** Null for the starter, which belongs to none yet. */
+  /** Null for Rusty, who is nothing yet. */
   readonly path: PathId | null;
   readonly personality: string;
-  readonly passive: { readonly text: string; readonly effect: CardEffect };
-  /** Null for the starter. */
+  /** Its trait: what makes it different from the others. */
+  readonly passive: { readonly name: string; readonly text: string; readonly effect: CardEffect };
+  /** Null for Rusty. */
   readonly skill: null | {
     readonly id: SkillId; readonly name: string; readonly text: string; readonly cooldownTicks: number;
     readonly params: Readonly<Record<string, number>>;
-    /** Free at path levels 4, 7 and 10. Later params replace earlier ones. */
-    readonly upgrades: readonly { readonly level: 4 | 7 | 10; readonly text: string; readonly params: Readonly<Record<string, number>>; readonly cooldownTicks?: number }[];
+    /** Free at levels 9, 12 and 15. Later params replace earlier ones. */
+    readonly upgrades: readonly { readonly level: 9 | 12 | 15; readonly text: string; readonly params: Readonly<Record<string, number>>; readonly cooldownTicks?: number }[];
   };
 }
 
@@ -151,7 +170,7 @@ export interface StageDef {
   /** Which sky and city the renderer paints. */
   readonly look: 'night' | 'dusk' | 'furnace' | 'storm' | 'ice' | 'void' | 'toxic' | 'ash' | 'mirror' | 'crown';
   /** A boss wave has a boss, and only the escort listed. Its health comes from the boss, not the wave budget. */
-  readonly waves: readonly { readonly enemies: Readonly<Partial<Record<EnemyId, number>>>; readonly elite?: { readonly enemy: EnemyId; readonly points: number }; readonly boss?: BossId }[];
+  readonly waves: readonly { readonly enemies: Readonly<Partial<Record<EnemyId, number>>>; readonly elite?: { readonly enemy: EnemyId; readonly points: number }; readonly boss?: BossId; /** A smaller, weaker boss with one attack, in the middle of a stage. The wave goes on around it. */ readonly mini?: BossId }[];
 }
 
 /** One warned attack. The player stops it by holding Target Lock on its marks. */
@@ -163,9 +182,19 @@ export interface BossAttackDef {
   /** Quiet time after it. */
   readonly restTicks: number;
   /** Where to aim, as offsets from the boss. `need` is lit ticks. All marks must be filled. */
-  readonly marks: readonly { readonly x: number; readonly y: number; readonly radius: number; readonly need: number }[];
+  readonly marks: readonly { readonly x: number; readonly y: number; readonly radius: number; readonly need: number;
+    /** It travels to this offset over the whole warning. */
+    readonly to?: { readonly x: number; readonly y: number };
+    /** Only fills in this part of the warning, 0 to 1. Outside it the mark is shown closed. */
+    readonly open?: readonly [number, number] }[];
+  /**
+   * How the marks are filled. `all` (default): point at each one. `mirror`: the boss copies the gun the other way round, and the copy has to reach the mark.
+   * `part`: a half filled mark halves the harm. `true-one`: only `real` counts, the others are copies.
+   */
+  readonly rule?: 'all' | 'mirror' | 'part' | 'true-one';
+  readonly real?: number;
   /** What happens if it is not stopped. */
-  readonly hit: { readonly damage?: number; readonly spawn?: { readonly enemy: EnemyId; readonly count: number }; readonly heal?: number; readonly shield?: number; readonly jamTicks?: number };
+  readonly hit: { readonly damage?: number; readonly spawn?: { readonly enemy: EnemyId; readonly count: number }; readonly heal?: number; readonly shield?: number; readonly jamTicks?: number; /** The gun turns at half speed for this long. */ readonly tangleTicks?: number };
 }
 
 export interface BossDef {

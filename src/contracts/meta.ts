@@ -1,4 +1,4 @@
-import type { CrateId, GearKey, PartSlot, PathId, RobotId, StageId, WeaponId } from './ids';
+import type { CrateId, GearKey, PartSlot, PathId, RobotId, StageId, TurretId, WeaponId } from './ids';
 import type { RoadStep } from './content';
 import type { Save, Settings } from './save';
 import type { RunConfig, RunResult } from './sim';
@@ -6,10 +6,10 @@ import type { Outfit } from './view';
 
 export type MetaAction =
   /** Only one that is owned. */
-  | { readonly kind: 'pick-robot'; readonly robot: RobotId }
-  /** The first path is free once the starter is level 5. Its first robot is then in use. */
+  | { readonly kind: 'pick-path'; readonly path: PathId }
+  /** Becomes this type and uses it. The first is free once Rusty is level 5. It starts at level 6. */
   | { readonly kind: 'open-path'; readonly path: PathId }
-  /** Raises the starter, or the path of the robot in use. */
+  /** Raises Rusty, or the type in use. */
   | { readonly kind: 'level-robot' }
   | { readonly kind: 'level-part'; readonly slot: PartSlot }
   /** Null takes it off. */
@@ -25,8 +25,15 @@ export type MetaAction =
   | { readonly kind: 'trait'; readonly weapon: WeaponId; readonly index: number; readonly option: 0 | 1 }
   /** Weapons of other opened paths for the side slots of the path in use. */
   | { readonly kind: 'sides'; readonly weapons: readonly WeaponId[] }
+  /** The first is index 0, at level 16. */
+  | { readonly kind: 'fork'; readonly path: PathId; readonly index: 0 | 1; readonly option: 0 | 1 }
+  /** Buys it and puts it on the first empty pad that is open. */
+  | { readonly kind: 'buy-turret'; readonly turret: TurretId }
+  | { readonly kind: 'level-turret'; readonly turret: TurretId }
+  /** Null empties the pad. One that stands on another pad changes places. */
+  | { readonly kind: 'place'; readonly pad: number; readonly turret: TurretId | null }
   /** Every coin spent on it comes back. */
-  | { readonly kind: 'refund'; readonly what: { readonly path: PathId } | { readonly weapon: WeaponId } | { readonly part: PartSlot } }
+  | { readonly kind: 'refund'; readonly what: { readonly weapon: WeaponId } | { readonly part: PartSlot } | { readonly turret: TurretId } }
   | { readonly kind: 'claim-patrol'; readonly now: number }
   | { readonly kind: 'ascension'; readonly level: number }
   | { readonly kind: 'settings'; readonly settings: Partial<Settings> }
@@ -34,7 +41,7 @@ export type MetaAction =
   | { readonly kind: 'reset' };
 
 /** What the menus may show. Systems open one at a time. Parts and the robot's own level are there from the start. */
-export const FEATURES = ['crates', 'orders', 'path', 'weapons', 'patrol', 'endless', 'ascension'] as const;
+export const FEATURES = ['crates', 'orders', 'turrets', 'path', 'weapons', 'patrol', 'endless', 'ascension'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export interface Unlock {
@@ -73,17 +80,21 @@ export interface MetaInfo {
   readonly power: number;
   /** What `power` would be after an action, or null when it is not allowed or cannot be paid. */
   powerAfter(action: MetaAction): number | null;
-  readonly robots: readonly { readonly id: RobotId; readonly owned: boolean; readonly how: string }[];
   /** Level, limit and next price of the robot in use. Price is null at the top. */
-  readonly robot: { readonly level: number; readonly max: number; readonly cost: number | null; readonly road: readonly RoadStep[]; readonly next: RoadStep | null };
-  readonly paths: readonly { readonly id: PathId; readonly level: number; readonly open: boolean; /** Price to open it. */ readonly cost: number; /** Why it cannot be opened, in words, or null. */ readonly blocked: string | null }[];
+  readonly robot: { readonly id: RobotId; readonly path: PathId | null; readonly level: number; readonly max: number; readonly cost: number | null; readonly road: readonly RoadStep[]; readonly next: RoadStep | null };
+  /** Every type in the order of the data. Level is 0 for one that is not owned. */
+  readonly paths: readonly { readonly id: PathId; readonly robot: RobotId; readonly level: number; readonly open: boolean; /** Price to open it. */ readonly cost: number; /** Why it cannot be opened, in words, or null. */ readonly blocked: string | null }[];
   readonly parts: Readonly<Record<PartSlot, { readonly level: number; readonly max: number; readonly cost: number | null; /** Total bonus now and after one level, for "+20% → +30%". */ readonly now: string; readonly after: string; /** The same at the top level. */ readonly top: string; readonly gear: GearKey | null; /** A better piece is lying around. */ readonly better: boolean }>>;
   readonly outfit: Outfit;
-  /** The five weapon slots of the robot in use. The starter has one. */
+  /** The five weapon slots of the robot in use. Rusty has one. */
   readonly slots: readonly WeaponSlot[];
   /** Weapons that may go into a side slot now. */
   readonly sideChoices: readonly WeaponId[];
   weaponCost(weapon: WeaponId): number | null;
+  /** In the order of the data. `cost` buys it or its next level, null at the top. `now`, `after` and `top` are its strength in words. */
+  readonly turrets: readonly { readonly id: TurretId; readonly level: number | null; readonly cost: number | null; readonly pad: number | null; readonly now: string; readonly after: string; readonly top: string }[];
+  /** The four places on the wall. `opensAt` is the stage that opens it, or null when it is open. */
+  readonly pads: readonly { readonly turret: TurretId | null; readonly opensAt: StageId | null }[];
   canMerge(gear: GearKey): boolean;
   readonly merges: number;
   readonly crateCost: Readonly<Record<CrateId, number>>;
@@ -95,7 +106,7 @@ export interface MetaInfo {
   readonly orders: readonly { readonly id: string; readonly text: string; readonly progress: number; readonly need: number; readonly coins: number }[];
   readonly achievements: readonly { readonly id: string; readonly name: string; readonly text: string; readonly have: number; readonly need: number; readonly coins: number; readonly done: boolean }[];
   /** Upgrades that can be bought right now, for badges. */
-  readonly affordable: { readonly robot: boolean; readonly parts: readonly PartSlot[]; readonly weapons: readonly WeaponId[] };
+  readonly affordable: { readonly robot: boolean; readonly parts: readonly PartSlot[]; readonly weapons: readonly WeaponId[]; readonly turrets: readonly TurretId[] };
   readonly next: Goal;
 }
 
