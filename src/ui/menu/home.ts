@@ -2,7 +2,7 @@ import { outfitKey } from '../../art/registry';
 import { button, h, pic } from '../game/dom';
 import { living } from './art';
 import { buyNext } from './growth';
-import { mustChoose, robotDef, stageLook, unexplained } from './logic';
+import { mustChoose, robotDef, stageLook, unexplained, wantsColour } from './logic';
 import { offer } from './offer';
 import { FLOAT_MS, amount, buyButton, introLine, keyed, replay, type Ctx, type Screen } from './parts';
 import { nextView } from './road';
@@ -33,6 +33,7 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
   /** What the coins are best spent on now. When nothing can be paid, what the player is saving for. */
   function upgrade(): HTMLElement | null {
     if (mustChoose(meta)) return keyed(button('pw-plate pw-main pm-choose', () => { ctx.sound('tap'); ctx.choosePath(); }, h('strong', '', 'Choose a path')), 'offer');
+    if (wantsColour(meta)) return keyed(button('pw-plate pw-main pm-choose', () => { ctx.sound('tap'); ctx.chooseColour(); }, h('strong', '', 'Choose your colour')), 'offer');
     const best = offer(ctx, 'offer'), next = nextView(meta), { cost } = meta.info.robot;
     const words = (title: string, text: string) => h('span', 'pm-offer-words', h('strong', '', title), h('span', '', text));
     const el = best ? buyButton(ctx, words(best.title, best.gain), `Buy ${best.title}, ${best.gain}`, best.cost, () => best.buy(), 'offer')

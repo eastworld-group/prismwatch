@@ -48,7 +48,7 @@ export const PARTS: readonly PartDef[] = [
       { level: 15, text: 'A pulse hits everything every 8 s', effect: hook('pressure-valve', { damage: 25, every: 480 }) },
       { level: 25, text: '1 more card to choose from', effect: flat('offers', 1) },
       { level: 40, text: 'Every 40 kills stun everything for 1 s', effect: hook('blackout', { every: 40, ticks: 60 }) },
-      { level: 55, text: 'Every run starts with an extra card pick', effect: flat('start-energy', 7) },
+      { level: 55, text: 'After the first wave you pick 2 cards more', effect: flat('start-picks', 2) },
     ] },
   { slot: 'optics', name: 'Power Shot', stat: 'Power Shot damage', text: 'Power Shots hit harder', step: '+8%', perLevel: stat('power-damage', 0.08),
     perTier: five([0.08, 0.18, 0.35, 0.6, 1], (n) => stat('power-damage', n)), tierText: five([8, 18, 35, 60, 100], (n) => `+${n}% Power Shot damage`),

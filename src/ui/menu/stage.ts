@@ -63,6 +63,7 @@ export interface Stages {
   choose(stage: StageId, endless: boolean): void;
   /** Where Play leads, in one line. A tap opens the map. */
   line(): HTMLElement;
+  map(): Sheet;
 }
 
 export function createStages(ctx: Ctx): Stages {
@@ -75,7 +76,12 @@ export function createStages(ctx: Ctx): Stages {
 
   function map(): Sheet {
     let note = '', open: StageId | null = null, chapter = chapterOf(current());
-    const turn = (by: number) => { chapter += by; open = null; ctx.sound('tap'); ctx.refresh(); };
+    const turn = (by: number) => { 
+      const used = document.activeElement?.closest('.pm-chapter');
+      chapter += by; open = null; ctx.sound('tap'); ctx.refresh();
+      // At the last chapter the arrow just used is closed. The other one takes over.
+      if (used && !document.activeElement?.closest('.pm-chapter')) document.querySelector<HTMLElement>('.pm-chapter button:not(:disabled)')?.focus({ preventScroll: true });
+    };
     const ascension = (by: number) => {
       const { save } = meta;
       note = ctx.act({ kind: 'ascension', level: save.ascension + by }, 'tap', true) ? '' : `Win the last stage at Ascension ${save.ascension} first`;
@@ -153,12 +159,13 @@ export function createStages(ctx: Ctx): Stages {
   return {
     get stage() { return current(); },
     get endless() { return isEndless(); },
+    map,
     choose(next, noEnd) { stage = next; endless = noEnd; },
     line() {
       const { save, info } = meta, id = current(), noEnd = isEndless(), where = noEnd ? 'Endless' : `Stage ${id}`;
       const el = keyed(button('pm-where', () => { ctx.sound('tap'); ctx.sheet(map()); },
         h('strong', '', where), h('span', '', stageName(id), !noEnd && stageTwists(id).length ? `: ${stageTwists(id).map((t) => t.name).join(' and ')}` : null, info.features.ascension && save.ascension && !noEnd ? `, Ascension ${save.ascension}` : null), pic(ICONS.right)), 'map');
-      el.setAttribute('aria-label', `${where}, ${stageName(id)}. Choose another`);
+      el.setAttribute('aria-label', `${where}, ${stageName(id)}. ${noEnd ? '' : [...stageTwists(id).map((t) => `${t.name}. `), save.ascension ? `Ascension ${save.ascension}. ` : ''].join('')}Choose another`);
       return el;
     },
   };

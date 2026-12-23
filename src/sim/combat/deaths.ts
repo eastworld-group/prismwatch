@@ -57,7 +57,7 @@ export function resolveDeaths(run: Battle) {
     const blackout = hooks.get('blackout');
     if (blackout && state.kills % blackout.params.every! === 0) {
       for (let k = 0; k < e.count; k++) {
-        if (e.hp[k]! > 0 && e.y[k]! >= 0) freeze(run, source, k, blackout.params.ticks! * blackout.copies);
+        if (e.hp[k]! > 0 && e.y[k]! >= 0) freeze(run, source, k, blackout.params.ticks!);
       }
     }
     const wild = hooks.get('wildfire')?.params;

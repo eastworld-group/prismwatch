@@ -56,11 +56,24 @@ A path has 15 purchases: skill, second weapon, look, side slot, **fork: which ro
 ## Wall guns
 Six guns stand on four places on the city wall. They fire on their own and never fill boss marks. Each has 20 marks and a new ability and look at 5, 10, 15 and 20. A place opens at the start and after stages 1, 3 and 5. One new gun adds about 8% to a robot's damage, four finished ones about a third: help, not a replacement for a plan.
 
+## The campaign
+30 stages in 3 chapters. Each win leaves a **trophy**: a bonus for good, worked out from the stages won, so it cannot be lost.
+
+| Chapter | Stages | What is new |
+|---|---|---|
+| 1. The City | 1 to 10 | A new boss every stage |
+| 2. The Wastes | 11 to 20 | One **twist** a stage: Rush, Horde, Plated, Elites, No repairs, Bombs, Fast repair, Fury, Boss pack, Brood. The map says which colours do well against it |
+| 3. The Foundry | 21 to 30 | Two twists at once |
+
+After chapter 1 the player chooses **a colour**. Every run then starts with a card of it, and with two after chapter 2. It can be changed at any time, for nothing. This is the plan before the run: the twist asks a question, the colour is the answer.
+
+A card adds its share on top of everything bought. +25% is a quarter more in stage 1 and in stage 30, so picks never stop to matter.
+
 ## Bosses
-Ten stages, ten bosses, and a smaller one halfway through every stage that pays a rare card. The first six teach marks. The last four each bend one rule: marks that move and open in turn (Shuttlewight), a mark that counts half filled (Ladlejack), aiming in a mirror and finding the real pane (Twinpane), and holding still or coming back (The Hollow Crown).
+Ten bosses, and a smaller one halfway through every stage that pays a rare card. In the first chapter each stage has its own. They come back in the later chapters, where the rules of the place make them different fights. The first six teach marks. The last four each bend one rule: marks that move and open in turn (Shuttlewight), a mark that counts half filled (Ladlejack), aiming in a mirror and finding the real pane (Twinpane), and holding still or coming back (The Hollow Crown).
 
 ## Six parts, and gear
-Firepower (damage), Trigger (fire rate), City wall (city health), Energy core (energy and skill), Power Shot (its damage), Repair crew (repair). At levels 5, 15 and 25 a part gets an ability. Each part has 30 marks (Mk) **that stay with the slot**, and wears one piece of gear. Gear has 3 families a slot and 5 tiers: Common, Good, Rare, Epic, Legendary. From Rare a piece has a perk that changes how a run plays, and a stronger one at Legendary. **Any 3 pieces of one slot and tier merge** into the next tier. Gear shows on the robot in the tier's colour, at home and in battle.
+Firepower (damage), Trigger (fire rate), City wall (city health), Energy core (energy and skill), Power Shot (its damage), Repair crew (repair). At levels 5, 15, 25, 40 and 55 a part gets an ability. Each part has 60 marks (Mk) **that stay with the slot**, and wears one piece of gear. Gear has 3 families a slot and 5 tiers: Common, Good, Rare, Epic, Legendary. From Rare a piece has a perk that changes how a run plays, and a stronger one at Legendary. **Any 3 pieces of one slot and tier merge** into the next tier. Gear shows on the robot in the tier's colour, at home and in battle.
 
 **Crates** come from milestones (waves 3, 7, 11 and 15 of every stage, once), from missions, or for coins. The odds are on screen. A Prime crate holds an Epic at least every 10th time. There is nothing to buy with money, no energy, no ads, no daily chores.
 
@@ -73,7 +86,7 @@ Firepower (damage), Trigger (fire rate), City wall (city health), Energy core (e
 Three on every stage: win, win with 8 cards of one colour, win with the city at full health. They can come from different runs. Each pays coins once, and all three a Prime crate. The second asks for a plan: a simulated player who does not plan for it has it in about half of the wins, one who does in nearly all.
 
 ## What opens when
-Parts, robot purchases and the tree: at once. Crates: run 1. Missions: run 2. Wall guns: run 3. Paths: when Rusty is finished (run 4 to 6). Weapons: with the path. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Ascension: stage 10.
+Parts, robot purchases and the tree: at once. Crates: run 1. Missions: run 2. Wall guns: run 3. Paths: when Rusty is finished (run 4 to 6). Weapons: with the path. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Your colour: stage 10. Ascension: stage 30. Whoever cleared an Ascension level when the campaign had ten stages keeps it.
 
 ## Balance goals (bots check them)
 | | Goal |

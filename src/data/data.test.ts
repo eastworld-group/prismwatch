@@ -105,7 +105,7 @@ describe('content', () => {
     }
     expect(PARTS.flatMap(p => p.marks.map(({ effect: e }) => e.kind === 'behaviour' ? e.hook : e.kind === 'flat' ? e.flat : e.kind === 'stat' ? e.stat : 'both'))).toEqual([
       'execute', 'armour-break', 'tenth-shot', 'execute', 'tenth-shot', 'opening-salvo', 'reserve-rack', 'power-rush', 'opening-salvo', 'escort',
-      'emergency-weld', 'repulse', 'spare-heart', 'guard', 'last-stand', 'salvage', 'pressure-valve', 'offers', 'blackout', 'start-energy',
+      'emergency-weld', 'repulse', 'spare-heart', 'guard', 'last-stand', 'salvage', 'pressure-valve', 'offers', 'blackout', 'start-picks',
       'power-size', 'power-echo', 'power-chain', 'power-freeze', 'power-fan', 'bomb-heal', 'rerolls', 'counterweight', 'emergency-weld', 'both',
     ]);
   });

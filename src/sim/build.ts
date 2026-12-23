@@ -11,10 +11,10 @@ const weaponDefs = new Map(WEAPONS.map((w) => [w.id, w]));
  */
 const BEST: ReadonlySet<HookId> = new Set<HookId>(['execute', 'tenth-shot', 'last-stand', 'repulse',
   'power-fan', 'power-burn', 'power-pull', 'power-echo', 'power-rush', 'power-chain', 'bomb-wide',
-  'fire-line', 'wildfire', 'frost', 'thunder', 'airstrike', 'wingmen', 'ambush', 'guard']);
+  'fire-line', 'wildfire', 'frost', 'thunder', 'airstrike', 'wingmen', 'ambush', 'guard', 'blackout']);
 /** A second copy of these adds to this number. The others stay as they are. */
 const SUMS: Partial<Record<HookId, string>> = {
-  'burn-rounds': 'share', 'ice-rounds': 'slow', 'shock-rounds': 'share', 'blast-rounds': 'share', kindling: 'bonus', escort: 'count', 'power-freeze': 'ticks', 'bomb-heal': 'heal',
+  'burn-rounds': 'share', 'ice-rounds': 'slow', 'shock-rounds': 'share', 'blast-rounds': 'share', kindling: 'bonus', escort: 'count', 'power-freeze': 'ticks', 'bomb-heal': 'heal', 'emergency-weld': 'heal', 'opening-salvo': 'missiles',
 };
 function merge(hook: HookId, old: { copies: number; params: Readonly<Record<string, number>> } | undefined, params: Readonly<Record<string, number>>) {
   if (!old) return { copies: 1, params };
@@ -32,7 +32,7 @@ function merge(hook: HookId, old: { copies: number; params: Readonly<Record<stri
 /** Adds one card or permanent upgrade to a build. Weapons, ranks and fusions change the run itself, so the draft handles those. */
 export function applyEffect(build: Build, effect: CardEffect): void {
   switch (effect.kind) {
-    case 'stat': build.stats[effect.stat] += effect.amount; break;
+    case 'stat': build.stats[effect.stat] += effect.amount * (build.base?.[effect.stat] ?? 1); break;
     case 'flat': build.flats[effect.flat] += effect.amount; break;
     case 'behaviour': build.hooks.set(effect.hook, merge(effect.hook, build.hooks.get(effect.hook), effect.params)); break;
     case 'weapon': {
@@ -62,6 +62,7 @@ export function createBuild(config: RunConfig): Build {
   const build: Build = { stats, flats, hooks: new Map(), weapons: new Map(), cache: new Map() };
   applyEffect(build, robotOf(config).passive.effect);
   for (const effect of config.effects) applyEffect(build, effect);
+  build.base = { ...stats };
   return build;
 }
 

@@ -2,6 +2,7 @@ import { FIELD_W, type ThreatKind, type ThreatState } from '../../contracts';
 import { ECONOMY, THREATS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { blastAll, worth } from '../combat/power';
+import { mend } from '../combat/skills';
 
 export type ThreatPlan = { tick: number; kind: ThreatKind }[];
 export const threatRadius = (t: ThreatState) => THREATS.radius[t.kind];
@@ -35,7 +36,7 @@ export function addThreat(run: Battle, kind: ThreatKind, x?: number) {
 export function spawnThreats(run: Battle) {
   const s = run.state;
   for (let j = run.threatPlan.length - 1; j >= 0; j--) if (run.threatPlan[j]!.tick <= s.waveTick) addThreat(run, run.threatPlan.splice(j, 1)[0]!.kind);
-  if (s.boss && !s.boss.mini && s.waveTick % THREATS.bossEvery === 420) addThreat(run, 'bomb');
+  if (s.boss && !s.boss.mini && s.waveTick % Math.round(THREATS.bossEvery / run.rules.bombs) === 420 % Math.round(THREATS.bossEvery / run.rules.bombs)) addThreat(run, 'bomb');
 }
 
 /** The player shot it down. */
@@ -47,7 +48,7 @@ export function popThreat(run: Battle, index: number) {
   if (t.kind === 'bomb') {
     run.bombs.popped++;
     const heal = hooks.get('bomb-heal');
-    if (heal) s.hp = Math.min(s.maxHp, s.hp + heal.params.heal!);
+    if (heal) mend(run, heal.params.heal!);
     blastAll(run, t.x, t.y, radius, worth(run, THREATS.bombSeconds));
   } else if (t.kind === 'courier') {
     s.coins += Math.round(THREATS.courierCoins * (1 + ECONOMY.perStage * (s.config.stage - 1)));

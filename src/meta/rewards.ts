@@ -41,7 +41,7 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
     if (owned.length === STAR_GOALS.length) award('prime', `All stars on stage ${stage}`);
   }
 
-  const gear = looseGear(seed, Math.floor(r.wavesCleared / ECONOMY.wavesPerPiece) + r.elites);
+  const gear = looseGear(seed, Math.floor(r.wavesCleared / ECONOMY.wavesPerPiece) + Math.min(r.elites, ECONOMY.piecesFromElites));
   receive(s, gear);
   let newBest: boolean;
   if (endless) {

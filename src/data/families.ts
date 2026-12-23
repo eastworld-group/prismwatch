@@ -39,7 +39,7 @@ export const FAMILIES: readonly FamilyDef[] = [
 /** What a run starts with in the chosen colour: the first card after chapter one, the second after chapter two. Any robot can use them. */
 export const STARTERS: Readonly<Record<FamilyId, readonly [CardId, CardId]>> = {
   fire: ['burn-rounds', 'power-burn'], ice: ['ice-rounds', 'power-freeze'], shock: ['shock-rounds', 'power-quick'], blast: ['blast-rounds', 'power-big'],
-  swarm: ['escort', 'power-fan'], force: ['power', 'execute'], city: ['repair', 'emergency-weld'],
+  swarm: ['escort', 'power-fan'], force: ['power', 'giant-hunter'], city: ['repair', 'emergency-weld'],
 };
 
 const families = new Map(CARDS.map(c => [c.id, c.family]));

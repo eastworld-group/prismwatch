@@ -27,6 +27,8 @@ export function unexplained({ save, info }: Known, tab: Tab): { feature: Feature
 
 /** The starter is done growing and waits for a path. */
 export const mustChoose = ({ save, info }: Known): boolean => info.features.path && Object.keys(save.paths).length === 0;
+/** The first chapter is won and the player has no colour yet. */
+export const wantsColour = ({ save, info }: Known): boolean => info.features.colour && !save.colour;
 export const canChoose = (known: Known): boolean => mustChoose(known) && known.info.paths.some((p) => p.cost <= known.save.coins);
 export const cratesOwned = (save: Save): number => Object.values(save.crates).reduce((sum, n) => sum + n, 0);
 

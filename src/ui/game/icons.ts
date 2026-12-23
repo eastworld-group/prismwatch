@@ -104,7 +104,7 @@ const HOOK_ICONS: Record<HookId, string> = {
 const FLAT_ICONS: Record<FlatId, string> = {
   'base-hp': svg(p('b', 'M3 12H8V8H12V12H20V8H24V12H29V28H3Z') + p('d', 'M13 19H19V28H13Z') + p('e', 'M14.300 1H17.700V3.300H20V6.700H17.700V9H14.300V6.700H12V3.300H14.300Z')),
   repair: HOOK_ICONS.repair,
-  'start-energy': svg(p('s', 'M4 7H24V11H28V21H24V25H4Z') + p('d', 'M7 10H21V22H7Z') + p('e', 'M8.500 11.500H13V20.500H8.500ZM14.500 11.500H16.500V20.500H14.500Z')),
+  'start-picks': svg(p('s', 'M4 7H24V11H28V21H24V25H4Z') + p('d', 'M7 10H21V22H7Z') + p('e', 'M8.500 11.500H13V20.500H8.500ZM14.500 11.500H16.500V20.500H14.500Z')),
   rerolls: svg(line('b', 'M6 18A10 10 0 1 0 9.500 8', 3.4) + p('b', 'M13.500 2.500 12 12.500 4 6.500Z') + p('e', 'M16 13.500 20.500 18 16 22.500 11.500 18Z')),
   bans: svg(p('s', CARD) + line('b', 'M14 14 28 28M28 14 14 28', 3.4)),
   offers: svg(p('s', 'M9 3H21V6H12V24H9Z') + `<g transform="translate(9 3)">${p('b', CARD)}${p('e', 'M10.500 10 14.500 16 10.500 22 6.500 16Z')}</g>`),

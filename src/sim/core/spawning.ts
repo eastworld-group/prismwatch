@@ -90,8 +90,8 @@ export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, poi
   e.points[i] = points;
   e.shield[i] = hp * def.shieldShare;
   e.hp[i] = e.maxHp[i] = hp - e.shield[i]!;
-  if (points) e.shield[i]! += hp * run.rules.shield;
-  e.durability[i] = hp;
+  if (def.points > 0) e.shield[i]! += hp * run.rules.shield;
+  e.durability[i] = e.hp[i]! + e.shield[i]!;
   e.x[i] = e.prevX[i] = x;
   e.y[i] = e.prevY[i] = y;
   e.slow[i] = e.cryoSlow[i] = 1;

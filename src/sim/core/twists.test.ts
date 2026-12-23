@@ -4,6 +4,10 @@ import { createSim } from '../index';
 import { config } from './fixtures';
 import { createBattle } from './battle';
 import { draft } from '../draft';
+import { applyEffect, createBuild } from '../build';
+import { mend } from '../combat/skills';
+import { kinds, spawnEnemy } from './spawning';
+import { moveFoes } from '../foes/enemies';
 
 const battle = (stage: number) => createBattle({ ...config, stage }, draft);
 const wave = (stage: number, index: number) => battle(stage).plan.filter(s => Math.floor(s.tick / TUNING.waveTicks) === index);
@@ -22,6 +26,27 @@ it('gives every machine a shield, makes them faster, and throws more bombs', () 
   expect(run(place('rush')).speed).toBeGreaterThan(1);
   expect(run(place('bombs')).bombs).toBeGreaterThan(1);
   expect(run(1)).toMatchObject({ shield: 0, speed: 1, bombs: 1, horde: 1, elites: false });
+});
+
+it('keeps an untouched machine as tough as it came, and leaves bosses without the extra shield', () => {
+  const b = battle(place('plated')), i = spawnEnemy(b, kinds.get('warden')!, 100, 200, 1), plain = spawnEnemy(b, kinds.get('scout')!, 100, 200, 0);
+  const before = b.state.enemies.shield[i]!;
+  expect(b.state.enemies.shield[plain]).toBeCloseTo(35);
+  for (let n = 0; n < 400; n++) moveFoes(b);
+  expect(b.state.enemies.shield[i]).toBe(before);
+  const boss = spawnEnemy(b, kinds.get(STAGES[0]!.waves.at(-1)!.boss!)!, 100, 200, 0);
+  expect(b.state.enemies.shield[boss]).toBe(0);
+});
+
+it('cuts every repair where repairs are cut, not only the one after a wave', () => {
+  const hurt = (stage: number) => { const b = battle(stage); b.state.hp = 10; mend(b, 20); return b.state.hp; };
+  expect([hurt(1), hurt(place('dry'))]).toEqual([30, 14]);
+});
+
+it('adds a card on top of everything bought, so +25% is a quarter more', () => {
+  const build = createBuild({ ...config, effects: [{ kind: 'stat', stat: 'damage', amount: 3 }] }), before = build.stats.damage;
+  applyEffect(build, { kind: 'stat', stat: 'damage', amount: 0.25 });
+  expect(build.stats.damage / before).toBeCloseTo(1.25);
 });
 
 it('starts a run with the cards of the chosen colour, and stays the same run twice', () => {

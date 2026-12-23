@@ -1,5 +1,5 @@
 import type { CardDef, CardId, Colour, SimState, Visitor } from '../../contracts';
-import { CARDS, DRAFT, ENEMIES, familyCounts, PAIRS, STAGES, TUNING, kindOf, WEAPONS } from '../../data';
+import { CARDS, DRAFT, ENEMIES, familyCounts, PAIRS, stageRules, STAGES, TUNING, kindOf, WEAPONS } from '../../data';
 import { joinFamily } from '../combat/families';
 import { applyEffect, createBuild, weaponStats } from '../build';
 import type { Draft, Run } from '../run';
@@ -39,7 +39,7 @@ function eligible({ state: s, build }: Run) {
   const { banned, core } = record(s);
   const ranks = new Map(s.weapons.map(w => [w.weapon, w.rank]));
   const colours = new Map<Colour, number>();
-  let freeze = build.hooks.has('blackout') || build.hooks.has('frost') || s.skill?.id === 'deep-freeze';
+  let freeze = build.hooks.has('blackout') || build.hooks.has('frost') || build.hooks.has('power-freeze') || s.skill?.id === 'deep-freeze';
   let direct = false, slowing = build.hooks.has('ice-rounds') || build.hooks.has('frost'), burning = build.hooks.has('burn-rounds'), blasts = build.hooks.has('blast-rounds') || build.hooks.has('lock-blast') || build.hooks.has('cluster-warheads') || build.hooks.has('airstrike');
   for (const { weapon, rank } of s.weapons) {
     const colour = weapons.get(weapon)!.colour;
@@ -84,9 +84,9 @@ function eligible({ state: s, build }: Run) {
         if (!direct && (h === 'lock-blast' || h === 'hunter')) return false;
         // Parts and gear can already do what a card offers.
         const own = build.hooks.get(h);
-        if (own && (h === 'armour-break' || h === 'blackout')) return false;
+        if (own && h === 'armour-break') return false;
         // These keep the best of each number, so a card has to beat one.
-        if (own && ['repulse', 'last-stand', 'execute', 'tenth-shot'].includes(h)) {
+        if (own && ['repulse', 'last-stand', 'execute', 'tenth-shot', 'blackout'].includes(h)) {
           return Object.entries(effect.params).some(([k, v]) => k === 'cooldown' || k === 'every' ? v < (own.params[k] ?? Infinity) : v > (own.params[k] ?? 0));
         }
         return true;
@@ -180,7 +180,7 @@ function pick(run: Run, id: CardId) {
       break;
     case 'deal': {
       const change = Math.round(s.maxHp * (effect.max ?? 0));
-      const heal = Math.round(s.maxHp * (effect.heal ?? 0));
+      const heal = Math.round(s.maxHp * (effect.heal ?? 0) * mending(s));
       s.maxHp = Math.max(1, s.maxHp + change);
       s.hp = Math.min(s.maxHp, Math.max(1, s.hp + change + heal));
       s.coins += effect.coins ?? 0;
@@ -201,8 +201,11 @@ function pick(run: Run, id: CardId) {
   }
 }
 
+/** Visitors and skipped cards obey the stage too. */
+const mending = ({ config }: SimState) => stageRules(config.ascension, config.endless ? [] : STAGES.find(d => d.id === config.stage)!.twists).mend;
+
 function skip(s: SimState) {
-  s.hp = Math.min(s.maxHp, s.hp + TUNING.skipRepair);
+  s.hp = Math.min(s.maxHp, s.hp + TUNING.skipRepair * mending(s));
 }
 
 function show(run: Run, level: number, offers: CardId[], visitor: Visitor | null) {

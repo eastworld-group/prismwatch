@@ -3,11 +3,11 @@ import { ascensionRules } from './ascension';
 
 /** Every machine meets the same rules on a stage. The words are what the player plans with. */
 export const TWISTS: readonly TwistDef[] = [
-  { id: 'rush', name: 'Rush', text: 'Everything falls 25% faster', helps: ['ice', 'force'] },
-  { id: 'horde', name: 'Horde', text: 'Half as many machines again, a little weaker', helps: ['blast', 'shock'] },
-  { id: 'plated', name: 'Plated', text: 'Every machine wears a shield', helps: ['fire', 'force'] },
-  { id: 'elites', name: 'Elites', text: 'An elite leads every wave', helps: ['ice', 'force'] },
-  { id: 'dry', name: 'No repairs', text: 'Repairs do almost nothing', helps: ['city', 'ice'] },
+  { id: 'rush', name: 'Rush', text: 'Machines fall 25% faster', helps: ['ice', 'force'] },
+  { id: 'horde', name: 'Horde', text: 'Many more machines, each a little weaker', helps: ['blast', 'shock'] },
+  { id: 'plated', name: 'Plated', text: 'Machines wear an extra shield, bosses do not', helps: ['fire', 'force'] },
+  { id: 'elites', name: 'Elites', text: 'An elite in every wave before the boss', helps: ['ice', 'force'] },
+  { id: 'dry', name: 'No repairs', text: 'Repairs do 80% less', helps: ['city', 'ice'] },
   { id: 'bombs', name: 'Bombs', text: 'Three times as many bombs', helps: ['blast', 'city'] },
   { id: 'menders', name: 'Fast repair', text: 'Menders heal twice as often', helps: ['fire', 'blast'] },
   { id: 'fury', name: 'Fury', text: 'Boss attacks come faster and hit harder', helps: ['city', 'fire'] },
@@ -25,6 +25,8 @@ export function stageRules(ascension: number, twists: StageDef['twists']) {
     shield: on('plated') ? 0.35 : 0,
     elites: on('elites'),
     repair: base.repair * (on('dry') ? 0.2 : 1),
+    /** Repairs from cards, parts and visitors. Ascension leaves these alone. */
+    mend: on('dry') ? 0.2 : 1,
     bombs: on('bombs') ? 3 : 1,
     healTicks: on('menders') ? Math.min(base.healTicks, 30) : base.healTicks,
     warningCut: on('fury') ? Math.max(base.warningCut, 15) : base.warningCut,

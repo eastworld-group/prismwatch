@@ -121,7 +121,7 @@ const TROPHIES: readonly (readonly [string, CardEffect])[] = [
   ['+8% fire rate', stat('fire-rate', 0.08)], ['+50 city health', flat('base-hp', 50)], ['+50% damage', stat('damage', 0.5)],
   ['+50% Power Shot damage', stat('power-damage', 0.5)], ['+30% damage to bosses', stat('boss-damage', 0.3)], ['+60% damage', stat('damage', 0.6)],
   ['+10% fire rate', stat('fire-rate', 0.1)], ['+10% energy', stat('energy', 0.1)], ['+80% damage', stat('damage', 0.8)],
-  ['+200% damage, and 1 more card to choose from', both(stat('damage', 2), flat('offers', 1))],
+  ['+200% damage, and 2 more rerolls each run', both(stat('damage', 2), flat('rerolls', 2))],
 ];
 export const STAGES: readonly StageDef[] = PLACES.map((place, i) => ({ ...place, trophy: { text: TROPHIES[i]![0], effect: TROPHIES[i]![1] } }));
 

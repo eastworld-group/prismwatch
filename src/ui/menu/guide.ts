@@ -49,7 +49,7 @@ export function createGuide(ctx: Ctx): Guide {
         fact(pic(ICONS.goals), 'Trophies', 'The boss of every stage leaves one. It makes your robot stronger for good.')),
       group(`The road ahead: ${won} of ${STAGES.length} stages won`, h('ol', 'pm-journey', ...stages.filter((s) => chapterOf(s.id) === chapterOf(frontier(meta))).map((s) => h('li', s.won ? 'done' : s.open ? 'next' : 'later',
         h('span', 'pm-road-node', s.won ? pic(ICONS.check) : String(s.id)), h('span', 'pm-journey-words', h('strong', '', stageName(s.id)), h('span', 'pm-dim', `Boss: ${stageBoss(s.id)}`)))))),
-      h('p', 'pm-dim', 'After the last stage come Endless, with no final wave, and Ascension, ten harder versions of the whole campaign.'),
+      h('p', 'pm-dim', 'Endless has no final wave and opens early. After the last stage comes Ascension: ten harder versions of the whole campaign.'),
     ];
   }
 

@@ -32,6 +32,8 @@ export interface Ctx {
   guard(): void;
   /** The three paths over the whole screen, or straight to the page of one. */
   choosePath(path?: PathId): void;
+  /** The map, where the colour is chosen. */
+  chooseColour(): void;
   /** Marks elements for a short burst after the next draw. */
   burst(...keys: string[]): void;
   /** Scrolls the screen back to its top. */

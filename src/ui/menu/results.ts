@@ -5,7 +5,7 @@ import { ICONS } from '../game/icons';
 import { damageRows } from '../game/logic';
 import { living } from './art';
 import { COIN, CRATE_ART } from './gearIcons';
-import { mustChoose, pieceView, robotDef, runTitle, stageLook, stageName, WAVES } from './logic';
+import { mustChoose, pieceView, robotDef, runTitle, stageLook, stageName, wantsColour, WAVES } from './logic';
 import { amount, buyButton, calm, counter, cratePic, gearArt, goalBar, group, keyed, replay, weaponPic, type Ctx } from './parts';
 import { offer } from './offer';
 import { turretPic } from './wall';
@@ -108,7 +108,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       scroll.setAttribute('role', 'region');
       scroll.setAttribute('aria-label', 'Run report');
       el.className = `pm-results ${endless ? 'endless' : 'campaign'} ${result.won ? 'won' : 'lost'}`;
-      const again = opened ? button('pw-plate pw-main', leave(() => onPlay(Number(opened.id), false)), 'Next stage') : button('pw-plate pw-main', leave(() => onPlay(stage, endless)), 'Play again');
+      const again = wantsColour(meta) ? button('pw-plate pw-main', leave(() => { onHome(); ctx.chooseColour(); }), 'Choose your colour') : opened ? button('pw-plate pw-main', leave(() => onPlay(Number(opened.id), false)), 'Next stage') : button('pw-plate pw-main', leave(() => onPlay(stage, endless)), 'Play again');
       el.replaceChildren(
         h('header', 'pm-result-head', sky(stageLook(stage)), robot, h('div', '', h('p', 'pm-eyebrow', endless ? 'Endless' : `Stage ${stage}, ${stageName(stage)}`), heading, h('p', '', line), rewards.newBest ? h('span', 'pm-new', 'New best') : null)),
         scroll, h('div', 'pm-foot pm-spend', purse, advice), h('div', 'pm-foot-row pm-ways', button('pw-plate pw-side', leave(onHome), 'Home'), again));

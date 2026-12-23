@@ -33,7 +33,7 @@ export const STATS = ['damage', 'damage-red', 'damage-green', 'damage-blue', 'fi
 export type StatId = (typeof STATS)[number];
 
 /** Whole amounts that start at 0 and add up. `repair` is health per wave, `offers` is extra cards per choice. */
-export const FLATS = ['base-hp', 'repair', 'start-energy', 'rerolls', 'bans', 'offers'] as const;
+export const FLATS = ['base-hp', 'repair', 'start-picks', 'rerolls', 'bans', 'offers'] as const;
 export type FlatId = (typeof FLATS)[number];
 
 /** Behaviour cards. Each name is a rule in src/sim/combat, and its numbers come from the card. */

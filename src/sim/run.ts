@@ -5,6 +5,8 @@ import type { Rng } from './rng';
 export interface Build {
   /** Multipliers. 1 means unchanged. */
   readonly stats: Record<StatId, number>;
+  /** The multipliers the run started with. What a card adds is a share of these, so +25% is a quarter more in any stage. */
+  base?: Readonly<Record<StatId, number>>;
   /** Whole amounts. 0 means none. */
   readonly flats: Record<FlatId, number>;
   /** How many copies of each behaviour are active. */

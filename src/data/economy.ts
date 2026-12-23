@@ -30,6 +30,8 @@ export const ECONOMY = {
   perElite: 10, perBoss: 25,
   /** Each stage after the first pays this much more. */
   perStage: 0.4,
+  /** Elites and bosses of one run that leave a piece of gear. */
+  piecesFromElites: 6,
   perAscension: 0.15,
   /** Endless pays per wave only up to here, so waiting is never the best plan. */
   endlessWaves: 60,

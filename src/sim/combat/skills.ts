@@ -50,6 +50,12 @@ export function absorb(run: Battle, amount: number, x: number): number {
   return amount - blocked;
 }
 
+/** Repairs the city. Some stages allow almost none. */
+export function mend(run: Battle, amount: number) {
+  const s = run.state;
+  s.hp = Math.min(s.maxHp, s.hp + amount * run.rules.mend);
+}
+
 export function onBaseHit(run: Battle) {
   const { state: s, combat: { progress }, build: { hooks } } = run;
   const heart = hooks.get('spare-heart');
@@ -60,7 +66,7 @@ export function onBaseHit(run: Battle) {
   const weld = hooks.get('emergency-weld');
   if (weld && progress.weldedWave !== s.wave && s.hp > 0) {
     progress.weldedWave = s.wave;
-    s.hp = Math.min(s.maxHp, s.hp + weld.params.heal! * weld.copies);
+    mend(run, weld.params.heal!);
   }
   const repulse = hooks.get('repulse')?.params;
   if (repulse && s.tick >= run.repulseReady) {
@@ -79,7 +85,7 @@ export function onWaveStart(run: Battle) {
   if (progress.wave === s.wave) return;
   progress.wave = s.wave;
   const opening = run.build.hooks.get('opening-salvo');
-  if (opening) salvo(run, opening.params.missiles! * opening.copies, atLeast(run, opening.params.damage!));
+  if (opening) salvo(run, opening.params.missiles!, atLeast(run, opening.params.damage!));
   const guard = run.build.hooks.get('guard')?.params;
   if (guard) raiseBarrier(run, s.maxHp * guard.share!, s.maxHp * guard.share!);
   const wave = run.skill?.params.wave;

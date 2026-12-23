@@ -112,6 +112,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     sheet(next) { sheet.show(next); settle(); draw(); },
     openCrates(queue, opened) { opening.show(queue, opened); settle(CRATE_PAUSE); },
     guard: () => presses.rearm(),
+    chooseColour() { ctx.sheet(stages.map()); },
     choosePath(path) {
       // Also called a moment after a level, when the player may have chosen already or left.
       if (root.hidden || !choice.el.hidden || !mustChoose(meta)) return;
