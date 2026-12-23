@@ -1,0 +1,79 @@
+import type { CardEffect, PartDef, RunConfig, Save } from '../contracts';
+import { ECONOMY, PARTS, PERK_TIERS, TRAITS, TUNING, robotLevelEffect, weaponLevelEffect } from '../data';
+import { pieces } from './gear';
+import { currentPath, robotInfo, slots } from './progression';
+
+function scaled(effect: CardEffect, times: number): CardEffect {
+  switch (effect.kind) {
+    case 'all': return { kind: 'all', effects: effect.effects.map(e => scaled(e, times)) };
+    case 'stat': case 'flat': return { ...effect, amount: effect.amount * times };
+    default: throw new Error('Part levels must add stats or flat bonuses');
+  }
+}
+
+function primary(effect: CardEffect): number {
+  if (effect.kind === 'all') return primary(effect.effects[0]!);
+  if (effect.kind === 'stat') return effect.amount * (effect.stat === 'lock-bonus' ? TUNING.lock.bonus : 1);
+  if (effect.kind === 'flat') return effect.amount;
+  return 0;
+}
+
+export function bonus(part: PartDef, level: number, tier: number) {
+  const value = primary(part.perLevel) * (level - 1) + (tier ? primary(part.perTier[tier - 1]!) : 0);
+  const percent = part.step.endsWith('%');
+  return percent ? `+${Math.round(value * 100)}%` : `+${value}`;
+}
+
+function build(s: Save) {
+  const robotLevel = robotInfo(s).level;
+  const rank = currentPath(s) ? ECONOMY.robot.pathStart + robotLevel : robotLevel;
+  const effects: CardEffect[] = [robotLevelEffect(rank)];
+  const loadout = slots(s).flatMap(slot => slot.weapon ?? []);
+  for (const id of loadout) {
+    const w = s.weapons[id];
+    if (!w || id === 'popgun') continue;
+    if (w.level > 1) effects.push(weaponLevelEffect(id, w.level));
+    TRAITS[id].forEach((trait, i) => {
+      if (trait.level <= w.level) effects.push(trait.options[w.traits[i] ?? 0].effect);
+    });
+  }
+  for (const part of PARTS) {
+    const { level, gear } = s.parts[part.slot];
+    if (level > 1) effects.push(scaled(part.perLevel, level - 1));
+    if (!gear) continue;
+    const { family, tier } = pieces.get(gear)!;
+    effects.push(part.perTier[tier - 1]!);
+    if (tier >= PERK_TIERS[0]) effects.push(family.perks[tier >= PERK_TIERS[1] ? 1 : 0].effect);
+  }
+  return { robot: s.robot, robotLevel, loadout, effects };
+}
+
+export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | 'endless'>): RunConfig {
+  return { ...options, ...build(s), ascension: options.endless ? 0 : s.ascension };
+}
+
+/** Small gains can round away on Rusty. Each level, gear tier and merge also earns one whole point. */
+export function power(s: Save): number {
+  const { effects, loadout } = build(s);
+  let damage = 1, rate = 1, support = 1, weapons = loadout.length;
+  function add(e: CardEffect) {
+    switch (e.kind) {
+      case 'all': e.effects.forEach(add); break;
+      case 'stat':
+        if (e.stat === 'damage') damage += e.amount;
+        else if (e.stat === 'fire-rate') rate += e.amount;
+        else support += primary(e) / 4;
+        break;
+      case 'flat':
+        support += e.amount / (e.flat === 'base-hp' ? TUNING.baseHp * 2 : TUNING.waves);
+        break;
+      case 'weapon': weapons += e.add?.power ?? ECONOMY.weaponPower; break;
+      case 'behaviour': support += ECONOMY.weaponPower; break;
+    }
+  }
+  effects.forEach(add);
+  let points = s.counts.merges ?? 0;
+  for (const { level, gear } of Object.values(s.parts)) points += level - 1 + (gear ? pieces.get(gear)!.tier : 0);
+  for (const w of Object.values(s.weapons)) points += w.level - 1;
+  return Math.round(10 * damage * rate * support * weapons) + points;
+}
