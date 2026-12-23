@@ -1,5 +1,5 @@
 import type { OrderState, RunResult, Save } from '../contracts';
-import { ACHIEVEMENTS, ORDERS, PROGRESSION, WEAPONS } from '../data';
+import { ACHIEVEMENTS, ECONOMY, ORDERS, PROGRESSION, WEAPONS } from '../data';
 import { arsenal, outfit } from './config';
 import { ranks, tierOf } from './items';
 import { hasFeature, type Draft } from './progression';
@@ -44,16 +44,20 @@ export function payAchievements(s: Draft) {
   return done;
 }
 
+/** Missions pay by how far he is, like the runs do. */
+export const orderPay = (s: Save, coins: number) => 5 * Math.round(coins * (1 + ECONOMY.perStage * (Math.max(1, ...s.stagesWon) - 1)) / 5);
 export const orderById = new Map(ORDERS.map(o => [o.id, o]));
 
 const colourOf = new Map(WEAPONS.map(w => [w.id, w.colour]));
 export function fillOrders(s: Draft, previous: readonly OrderState[] = []) {
   if (!hasFeature(s, 'orders')) { s.orders = []; return; }
   const { loadout } = arsenal(outfit(s));
-  const fuses = new Set(loadout.map(id => colourOf.get(id))).size > 1;
-  const available = new Set(ORDERS.filter(d => (d.count !== 'fusions' || fuses) && (!d.weapon || loadout.includes(d.weapon)) && (!d.stage || s.stagesWon.includes(d.stage))).map(d => d.id));
+  // Two colours make one mix, three make all three.
+  const mixes = [0, 0, 1, 3][new Set(loadout.map(id => colourOf.get(id))).size]!;
+  const available = new Set(ORDERS.filter(d => (d.count !== 'fusions' || (d.oneRun ? d.need : 1) <= mixes) && (!d.weapon || loadout.includes(d.weapon)) && (!d.stage || s.stagesWon.includes(d.stage))).map(d => d.id));
   // Keep ongoing missions through outfit changes, even if a weapon is put away.
-  const orders = s.orders.filter((o, i) => s.orders.findIndex(other => other.id === o.id) === i).slice(0, PROGRESSION.activeMissions);
+  // Only one that he cannot finish now gives its place away.
+  const orders = s.orders.filter((o, i) => { const d = orderById.get(o.id); return s.orders.findIndex(other => other.id === o.id) === i && !(d?.count === 'fusions' && (d.oneRun ? d.need : 1) > mixes); }).slice(0, PROGRESSION.activeMissions);
   for (const order of orders) available.delete(order.id);
   const add = (o: OrderState) => {
     if (orders.length < PROGRESSION.activeMissions && available.delete(o.id)) orders.push(o);

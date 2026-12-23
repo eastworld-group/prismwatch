@@ -11,6 +11,7 @@ import { absorb, fireWeapons, hitGrowth, onBaseHit, onWaveStart, tickSkill, useS
 import { drivePower, tickPower } from '../combat/power';
 import { driveSkill, familyClocks } from '../combat/families';
 import { flyThreats, planThreats, spawnThreats } from '../foes/threats';
+import { applyEffect } from '../build';
 import type { Battle } from './battle';
 import { startBoss, tickBoss } from '../foes/boss';
 import { flyBolts, parkBolts, restoreBolts } from '../foes/bolts';
@@ -74,6 +75,16 @@ function nextWave(run: Battle) {
     if (s.config.endless) run.growth *= WAVE.endlessGrowth;
   } while (skips(run, s.wave));
   s.waveTick = 0;
+  useSpareCards(run);
+}
+
+/** Nothing earned is lost: there is no stop after the last boss, so what still waits helps against him. */
+function useSpareCards(run: Battle) {
+  const s = run.state;
+  if (s.config.endless || s.wave !== TUNING.waves || !s.picksOwed) return;
+  s.spared = s.picksOwed;
+  s.picksOwed = 0;
+  applyEffect(run.build, { kind: 'stat', stat: 'damage', amount: TUNING.spareCard * s.spared });
 }
 
 function waiting({ state: s }: Battle): Visitor | undefined {

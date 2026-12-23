@@ -118,13 +118,13 @@ it.each([[1, 2], [5, 4], [10, 4], [15, 7], [20, 7]])('pole level %i draws each a
 it.each([1, 5, 10, 15, 20])('crane level %i repairs on schedule and caps health and wave shields', level => {
   const run = arena('repair-crane', level);
   const s = run.state;
-  s.hp -= 20;
+  s.hp -= 60;
   const before = s.hp, cooldown = level < 5 ? 480 : 360;
   ticks(run, cooldown - 1);
   expect(s.hp).toBe(before);
   expect(s.barrier?.hp ?? 0).toBe(level >= 20 ? 24 : level >= 10 ? 12 : 0);
   step(run);
-  expect(s.hp - before).toBeCloseTo((level >= 15 ? 0.5 : 0.25) * (1 + TURRET.power * (level - 1)));
+  expect(s.hp - before).toBeCloseTo(Math.min(s.maxHp * TURRET.mostRepair, (level >= 15 ? 1.2 : 0.6) * (1 + TURRET.power * (level - 1))));
   s.hp = s.maxHp - 0.01;
   ticks(run, cooldown);
   expect(s.hp).toBe(s.maxHp);

@@ -115,10 +115,10 @@ function build(s: Save, lesson = 0, rating = false) {
 }
 
 export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | 'endless'>): RunConfig {
-  const lesson = options.endless ? 0 : lessonOf(s.losses[options.stage]);
+  const lesson = options.endless || s.ascension ? 0 : lessonOf(s.losses[options.stage]);
   const start = s.colour ? STARTERS[s.colour].filter((_, i) => s.stagesWon.includes(CHAPTERS[i]!.last)) : [];
   const stage = options.endless ? Math.max(1, ...s.stagesWon) as StageId : options.stage;
-  return { ...options, stage, plans: !!s.way && s.runs >= PLANS_FROM, bossScar: options.endless ? 0 : s.scars[options.stage] ?? 0, ...build(s, lesson).config, start, ascension: options.endless ? 0 : s.ascension };
+  return { ...options, stage, plans: !!s.way && s.runs >= PLANS_FROM, bossScar: options.endless || s.ascension ? 0 : s.scars[options.stage] ?? 0, ...build(s, lesson).config, start, ascension: options.endless ? 0 : s.ascension };
 }
 
 export function power(s: Save): number {

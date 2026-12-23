@@ -1,6 +1,6 @@
 import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemTier, type SetId, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
 import { CHAPTERS, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, GUN_STAGES, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MERGE, MILESTONES, OWN_SLOTS, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION, SCAR } from '../data';
-import { countRun, fillOrders, orderById, payAchievements, waveReached } from './counts';
+import { countRun, fillOrders, orderById, orderPay, payAchievements, waveReached } from './counts';
 import { Rng } from '../sim/rng';
 import { pieces, receive, shaped } from './items';
 import { bossGun, ownSet } from './road';
@@ -115,7 +115,7 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
     newBest = r.wavesCleared > previous;
     const without = (from: Save['scars']) => Object.fromEntries(Object.entries(from).filter(([id]) => Number(id) !== stage));
     if (r.won) { s.scars = without(s.scars); s.bossLeft = without(s.bossLeft); }
-    else if (r.bossLeft != null && !s.stagesWon.includes(stage)) {
+    else if (r.bossLeft != null && !ascension && !s.stagesWon.includes(stage)) {
       const old = s.scars[stage] ?? 0, before = s.bossLeft[stage] ?? null, left = r.bossLeft;
       const scar = Math.min(SCAR.most, old + Math.max(0, 1 - (r.config.bossScar ?? 0) - left) * SCAR.keeps);
       newBest ||= before === null || left < before;
@@ -125,7 +125,7 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
     }
     s.bestWave = { ...s.bestWave, [stage]: Math.max(previous, r.wavesCleared) };
     if (r.won) s.losses = Object.fromEntries(Object.entries(s.losses).filter(([id]) => Number(id) !== stage));
-    else if (!s.stagesWon.includes(stage) && r.wavesCleared >= LESSON.fromWave) s.losses = { ...s.losses, [stage]: (s.losses[stage] ?? 0) + 1 };
+    else if (!ascension && !s.stagesWon.includes(stage) && r.wavesCleared >= LESSON.fromWave) s.losses = { ...s.losses, [stage]: (s.losses[stage] ?? 0) + 1 };
     for (const { wave, crate } of MILESTONES) {
       const id = `${stage}:${wave}`;
       if (wave > r.wavesCleared || s.milestones.includes(id)) continue;
@@ -147,20 +147,20 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
   const counts = countRun(r), life = { ...s.counts };
   for (const [key, value] of Object.entries(counts)) life[key] = (life[key] ?? 0) + value;
   s.counts = life;
-  let orderPay = 0;
+  let paid = 0;
   const left: OrderState[] = [];
   for (const o of s.orders) {
     const d = orderById.get(o.id)!, got = counts[d.count] ?? 0;
     const progress = d.oneRun ? Math.max(o.progress, got) : o.progress + got;
     if (progress < d.need) { left.push({ id: o.id, progress }); continue; }
-    orderPay += d.coins;
+    paid += orderPay(save, d.coins);
     s.ordersDone++;
     unlocks.push({ kind: 'order', id: d.id, title: 'Mission done', text: d.text });
     if (s.ordersDone % PROGRESSION.missionsPerCrate === 0) award('salvage', 'Missions');
   }
   s.orders = left;
   fillOrders(s, save.orders);
-  add('Missions', orderPay);
+  add('Missions', paid);
   for (const f of FEATURES) {
     if (!hasFeature(save, f) && hasFeature(s, f)) {
       unlocks.push({ kind: 'feature', id: f, title: FEATURE_UNLOCK[f].title, text: FEATURE_UNLOCK[f].text });

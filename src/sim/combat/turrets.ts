@@ -102,7 +102,9 @@ export function fireTurrets(run: Battle) {
         raiseBarrier(run, stats.barrier, stats.barrier + (run.skill?.params.wave ?? 0));
       }
       if (!t.cooldown) {
-        s.hp = Math.min(s.maxHp, s.hp + stats.heal! * power(run, t) * run.rules.repair);
+        // Rusty's damage does not mend walls, and one repair never brings back more than a small share of the city.
+        const heal = stats.heal! * (1 + TURRET.power * (t.level - 1)) * run.build.stats['turret-power'];
+        s.hp = Math.min(s.maxHp, s.hp + Math.min(heal, s.maxHp * TURRET.mostRepair) * run.rules.repair * run.rules.mend);
         t.cooldown = t.cooldownMax;
       }
       continue;

@@ -2,7 +2,7 @@ import { FEATURES, SETS, SLOTS, type Feature, type Form, type Goal, type ItemKey
 import { ACHIEVEMENTS, CHEST_STAGES, chestLevel, CRATES, HERO, MILESTONES, SET_DEFS, SLOT_MAX, SLOT_DEFS, STAGES, SURE, STAR_GOALS, PROGRESSION } from '../data';
 import { apply } from './actions';
 import { arsenal, bonus, outfit, power, wornSets } from './config';
-import { achievementCount, orderById } from './counts';
+import { achievementCount, orderById, orderPay } from './counts';
 import { bossGun, gunInfo, named, roadInfo } from './road';
 import { best, canMerge, formInfo, heroInfo, mergeCount, pieces, ranks, tierOf } from './items';
 import { bySlot, hasFeature, slotPrice, patrol } from './progression';
@@ -83,7 +83,7 @@ export function infoFor(s: Save): MetaInfo {
     pity: CRATES.prime.pity! - s.sinceEpic, patrol: now => patrol(s, now), milestones: stage => milestones(s, stage),
     orders: s.orders.map(o => {
       const { text, need, coins } = orderById.get(o.id)!;
-      return { ...o, text, need, coins };
+      return { ...o, text, need, coins: orderPay(s, coins) };
     }),
     achievements: ACHIEVEMENTS.map(({ count, ...a }) => {
       const done = s.achievements.includes(a.id);

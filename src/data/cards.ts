@@ -44,7 +44,7 @@ const all: readonly CardDef[] = [
   ...RAW_PAIRS,
 
   // Offered as soon as two colours reach the fusion rank. Never left to luck.
-  { id: 'fusion-yellow', name: 'Yellow fusion', text: 'Direct kills explode for 20% of enemy max health', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'yellow' }, needs: { colours: ['red', 'green'] } },
+  { id: 'fusion-yellow', name: 'Yellow fusion', text: 'Direct kills explode for 40% of enemy max health', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'yellow' }, needs: { colours: ['red', 'green'] } },
   { id: 'fusion-cyan', name: 'Cyan fusion', text: 'Direct hits slow and pierce for 60% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'cyan' }, needs: { colours: ['green', 'blue'] } },
   { id: 'fusion-magenta', name: 'Magenta fusion', text: 'Direct hits jump twice for 50% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'magenta' }, needs: { colours: ['red', 'blue'] } },
 
@@ -84,7 +84,7 @@ const all: readonly CardDef[] = [
   { id: 'laser-split', name: 'Splitter lens', text: 'The laser hits one more target', rarity: 'epic', weight: 5, maxCopies: 2, effect: { kind: 'behaviour', hook: 'laser-split', params: { beams: 1 } }, needs: { weapons: laser } },
   { id: 'shatter', name: 'Shatter', text: 'Slowed enemies take 35% more damage', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'shatter', params: { bonus: 0.35 } }, needs: { slowing: true } },
   { id: 'tenth-shot', name: 'Tenth shot', text: 'Every 10th weapon shot deals 8× damage', rarity: 'epic', weight: 4, maxCopies: 1, effect: { kind: 'behaviour', hook: 'tenth-shot', params: { every: 10, multiplier: 8 } } },
-  { id: 'lock-blast', name: 'Marked for scrap', text: 'Machines destroyed in the gun’s sights explode', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'lock-blast', params: { radius: 70, share: 0.5 } } },
+  { id: 'lock-blast', name: 'Marked for scrap', text: 'Kills in the gun’s sights explode for half their health', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'lock-blast', params: { radius: 70, share: 0.5 } } },
   { id: 'armour-break', name: 'Armour breaker', text: 'Whatever the gun points at loses all armour', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'armour-break', params: {} } },
   { id: 'execute', name: 'Finisher', text: 'Hits finish non-bosses below 15% health', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'execute', params: { share: 0.15 } } },
   { id: 'repulse', name: 'Repulsor', text: 'A hit on the city throws enemies back, every 8 s', rarity: 'rare', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'repulse', params: { distance: 150, cooldown: 480 } } },

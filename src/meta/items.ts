@@ -103,7 +103,8 @@ function take(bag: Bag, key: ItemKey) {
   else bag[key] = bag[key]! - 1;
 }
 
-const made = (s: Save, slot: ItemSlot, tier: ItemTier) => shaped(itemKey(s.goal, slot, tier), ownSet(s));
+/** Merging makes gear of the goal. A worn piece that goes into it comes back in its own set, so a set bonus never breaks by surprise. */
+export const made = (s: Save, slot: ItemSlot, tier: ItemTier, worn: ItemKey | null = null) => shaped(itemKey(setOf(worn) ?? s.goal, slot, tier), ownSet(s));
 
 function single(s: Draft, key: ItemKey, bag: Bag) {
   if (!canMerge(s, key)) return 0;
@@ -113,22 +114,27 @@ function single(s: Draft, key: ItemKey, bag: Bag) {
     const most = keys.reduce((a, b) => spare(a) >= spare(b) ? a : b);
     take(bag, !i && spare(key) > 0 ? key : spare(most) > 0 ? most : worn!);
   }
-  const result = made(s, slot, ITEM_TIERS.at(tier)!);
+  const result = made(s, slot, ITEM_TIERS.at(tier)!, worn && !bag[worn] ? worn : null);
   bag[result] = (bag[result] ?? 0) + 1;
   if ((!worn || !bag[worn] || worn === key) && (slot !== 'gun' || s.way)) s.worn = { ...s.worn, [slot]: result };
   return 1;
 }
 
 // Low to high, so that one press goes as far as the pieces allow. The set with most copies goes first, so that a single piece of another set lasts longest.
-function bulk(s: Save, bag: Bag) {
+function bulk(s: Save, bag: Bag, on = { ...s.worn }) {
   let total = 0;
-  for (const slot of SLOTS) for (const keys of groups[slot].slice(0, -1)) {
+  for (const slot of SLOTS) {
+    for (const keys of groups[slot].slice(0, -1)) {
     const count = Math.floor(keys.reduce((sum, key) => sum + (bag[key] ?? 0), 0) / MERGE);
     if (!count) continue;
-    const result = made(s, slot, ITEM_TIERS.at(pieces.get(keys[0]!)!.tier)!);
+    const next = ITEM_TIERS.at(pieces.get(keys[0]!)!.tier)!;
     for (let n = count * MERGE; n; n--) take(bag, keys.reduce((a, b) => (bag[a] ?? 0) >= (bag[b] ?? 0) ? a : b));
-    bag[result] = (bag[result] ?? 0) + count;
+    const worn = on[slot], used = !!worn && keys.includes(worn) && !bag[worn], result = made(s, slot, next, used ? worn : null), rest = made(s, slot, next);
+    bag[result] = (bag[result] ?? 0) + 1;
+    if (count > 1) bag[rest] = (bag[rest] ?? 0) + count - 1;
+    if (used) on[slot] = result;
     total += count;
+    }
   }
   return total;
 }
@@ -137,11 +143,11 @@ export const mergeCount = (s: Save) => bulk(s, { ...s.bag });
 
 export function merge(s: Draft, key?: ItemKey): boolean {
   const bag = { ...s.bag };
-  const count = key === undefined ? bulk(s, bag) : single(s, key, bag);
+  const on = { ...s.worn }, count = key === undefined ? bulk(s, bag, on) : single(s, key, bag);
   if (!count) return false;
   s.bag = bag;
   if (key === undefined) {
-    s.worn = bySlot(slot => { const worn = s.worn[slot]; return worn && bag[worn] ? worn : null; });
+    s.worn = on;
     wearBest(s);
   }
   s.counts = { ...s.counts, merges: (s.counts.merges ?? 0) + count };

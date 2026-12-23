@@ -86,7 +86,7 @@ describe('merging', () => {
     expect(infoFor(out).slots.helmet.better).toBe('hive-helmet:3');
     expect(apply(out, { kind: 'merge', item: a })).toBeNull();
     const small = bag({ [a]: 1, [b]: 1, [c]: 1 }, { helmet: c });
-    expect(apply(small, { kind: 'merge', item: a })).toMatchObject({ bag: { 'hive-helmet:3': 1 }, worn: { helmet: 'hive-helmet:3' } });
+    expect(apply(small, { kind: 'merge', item: a })).toMatchObject({ bag: { 'nix-helmet:3': 1 }, worn: { helmet: 'nix-helmet:3' } });
   });
 
   it('merges everything in one press, up to SSS, and wears what is better', () => {
@@ -97,12 +97,21 @@ describe('merging', () => {
     expect(preview.bag[0]).toMatchObject({ item: 'hive-helmet:7', merges: false });
     const out = apply(s, { kind: 'merge-all' })!;
     expect(out.counts.merges).toBe(preview.merges);
-    expect(out.bag['hive-core:3']).toBe(1);
+    // The worn piece went into it, so it stays in its set.
+    expect(out.bag['isla-core:3']).toBe(1);
     expect(Object.entries(out.bag).filter(([key]) => key.includes('core')).reduce((n, [, count]) => n + count, 0)).toBe(2);
     expect(out.bag).toMatchObject({ 'rook-gun:2': 1, 'hive-glove:7': 1, 'hive-helmet:7': 3 });
-    expect(out.worn).toMatchObject({ core: 'hive-core:3', gun: 'rook-gun:2', glove: 'hive-glove:7' });
+    expect(out.worn).toMatchObject({ core: 'isla-core:3', gun: 'rook-gun:2', glove: 'hive-glove:7' });
     expect(infoFor(out).merges).toBe(0);
     expect(apply(out, { kind: 'merge-all' })).toBeNull();
+  });
+
+  it('never costs a set bonus, whatever is merged', () => {
+    const rook = Object.fromEntries((['helmet', 'armour', 'core', 'glove'] as const).map(k => [`rook-${k}:4`, k === 'glove' ? 3 : 1]));
+    const s = { ...bag(rook as Save['bag'], { helmet: 'rook-helmet:4', armour: 'rook-armour:4', core: 'rook-core:4', glove: 'rook-glove:4' }), goal: 'hive' } as Save;
+    const out = apply(s, { kind: 'merge-all' })!;
+    expect(out.worn.glove).toBe('rook-glove:5');
+    expect(infoFor(out).power).toBeGreaterThan(infoFor(s).power);
   });
 
   it('never swaps equal tiers, so a set bonus stays', () => {

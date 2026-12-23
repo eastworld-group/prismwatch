@@ -253,6 +253,8 @@ export interface SimState {
   level: number;
   /** Cards earned and not taken yet. One choice takes several at once, and the card then counts that many times. */
   picksOwed: number;
+  /** Earned cards that became plain damage when the last boss came. */
+  spared: number;
   rerollsLeft: number;
   bansLeft: number;
   /** Colour mixes in effect. */

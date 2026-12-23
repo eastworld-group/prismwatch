@@ -9,7 +9,7 @@ const weaponDefs = new Map(WEAPONS.map((w) => [w.id, w]));
  * so the stored numbers are the average. Whole numbers stay whole, because some of them count kills or ticks.
  * A few cannot be multiplied: two finishing thresholds are not one bigger threshold. Those keep the best of each number.
  */
-const BEST: ReadonlySet<HookId> = new Set<HookId>(['execute', 'tenth-shot', 'last-stand', 'repulse',
+export const BEST: ReadonlySet<HookId> = new Set<HookId>(['execute', 'tenth-shot', 'last-stand', 'repulse',
   'power-fan', 'power-burn', 'power-pull', 'power-echo', 'power-rush', 'power-chain', 'bomb-wide',
   'fire-line', 'wildfire', 'frost', 'thunder', 'airstrike', 'wingmen', 'ambush', 'guard', 'blackout']);
 /** A second copy of these adds to this number. The others stay as they are. */

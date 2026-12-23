@@ -19,6 +19,12 @@ function report(run: Battle, i: number, amount: number, colour: Colour | FusionC
   run.emit(event);
 }
 
+/** Everything that makes this weapon stronger, whatever it hits. */
+export function strength(run: Battle, source: number): number {
+  const { stats } = run.build;
+  return stats.damage * stats[colourStat[definitions.get(run.state.weapons[source]!.weapon)!.colour]] * (statsOf(run, source).power ?? 1);
+}
+
 // Secondary damage still gets the originating weapon's stats and attribution, but cannot seed another chain.
 export function damage(run: Battle, source: number, i: number, base: number, secondary: boolean, colour?: FusionColour) {
   const { state, build, deaths } = run;
@@ -29,7 +35,7 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   const { stats, hooks } = build;
   const local = statsOf(run, source);
   const boss = isBoss(run, i);
-  let raw = base * stats.damage * stats[colourStat[primary]] * (local.power ?? 1);
+  let raw = base * strength(run, source);
   raw *= hitScale(run, i, run.piercing ? undefined : weapon);
   if (state.skill?.active && run.skill) {
     const { id } = state.skill;

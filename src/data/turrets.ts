@@ -45,11 +45,11 @@ export const TURRETS: readonly TurretDef[] = [
   },
   {
     id: 'repair-crane', name: 'Repair Crane', cost: 340, job: 'Mends the city', text: 'Repairs the city while you fight',
-    stats: { heal: 0.25, cooldown: 480, barrier: 0 },
+    stats: { heal: 0.6, cooldown: 480, barrier: 0 },
     steps: [
       { level: 5, text: 'Repairs every 6 seconds', stats: { cooldown: 360 } },
       { level: 10, text: 'Every wave starts with a small barrier', stats: { barrier: 12 } },
-      { level: 15, text: 'Repairs twice as much', stats: { heal: 0.5 } },
+      { level: 15, text: 'Repairs twice as much', stats: { heal: 1.2 } },
       { level: 20, text: 'A barrier twice as strong', stats: { barrier: 24 } },
     ],
   },
@@ -67,6 +67,8 @@ export const TURRETS: readonly TurretDef[] = [
 /** Extra strength of every level after the first. The robot's own damage bonus counts for a turret too, at this share, so it never falls behind. */
 export const TURRET = {
   power: 0.74, robotShare: 0.5,
+  /** Of the city's full health, the most that one repair of the crane gives back. */
+  mostRepair: 0.03,
   /** The joints the guns turn on, matching the drawing. Shots start there and come out of the muzzle. The robot stands between 1 and 2, and the buttons in the corners leave this much room. */
   pads: [{ x: 132, y: 883 }, { x: 189, y: 883 }, { x: 351, y: 883 }, { x: 408, y: 883 }],
   /** Stage that opens each pad. The first is there from the start. */

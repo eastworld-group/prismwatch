@@ -24,7 +24,7 @@ function makeRun(seed = 1, weapons = loadout, level = 2, picksOwed = 1) {
   const events: SimEvent[] = [];
   const state: SimState = {
     config, tick: 1200, wave: 1, waveTick: 1200, kills: 0, phase: 'combat', hp: 50, maxHp: 100,
-    light: 0, lightNeeded: TUNING.energyFirstLevel + level * TUNING.energyPerLevel, level, picksOwed, cards: [], plan: null, stops: {}, road: null, roadsPaid: [], fusions: [],
+    light: 0, lightNeeded: TUNING.energyFirstLevel + level * TUNING.energyPerLevel, level, picksOwed, spared: 0, cards: [], plan: null, stops: {}, road: null, roadsPaid: [], fusions: [],
     weapons: [weapon(weapons[0]!)], draft: null, rerollsLeft: TUNING.rerolls, bansLeft: TUNING.bans,
     aim: { x: TUNING.gun.x, y: 0, auto: false, handUntil: 0 }, coins: 0,
     enemies: { count: 0, kind: new Uint16Array(1) } as SimState['enemies'], projectiles: {} as SimState['projectiles'], ground: {} as SimState['ground'],

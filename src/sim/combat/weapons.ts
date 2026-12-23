@@ -140,8 +140,9 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
   run.selected.fill(0, 0, e.count);
   w.targets.length = 0;
   const wait = run.combat.progress.beamWait;
-  const fire = wait[slot]! <= 0;
-  if (fire) wait[slot]! += BEAM_PERIOD;
+  // Above a certain speed more than one pulse is due in a tick. They land together, so none is lost.
+  const due = wait[slot]! > 0 ? 0 : 1 + Math.floor(-wait[slot]! / BEAM_PERIOD), fire = due > 0;
+  wait[slot]! += due * BEAM_PERIOD;
   wait[slot]! -= rate;
   for (let j = 0; j < count; j++) {
     const hits = aimed && !j ? aimedBeam(run, w, stats) : 0;
@@ -157,7 +158,7 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
       w.ramp = Math.min(1, w.ramp + 1 / stats.rampTicks!);
     }
     const ramp = laser ? 1 + w.ramp * (stats.rampMax! - 1) : 1;
-    let amount = stats.dps! * ramp * BEAM_PERIOD / TICKS_PER_SECOND;
+    let amount = stats.dps! * ramp * BEAM_PERIOD * Math.max(1, due) / TICKS_PER_SECOND;
     if (fire) {
       run.emit({ tick, kind: 'fire', slot, weapon: w.weapon, target: id });
       amount = shotDamage(run, slot, stats, amount);

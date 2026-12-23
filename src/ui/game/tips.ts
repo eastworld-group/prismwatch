@@ -1,7 +1,7 @@
 import type { Save, SimState } from '../../contracts';
-import { familyCounts } from '../../data';
+import { familyCounts, TUNING } from '../../data';
 
-type Playing = Pick<SimState, 'phase' | 'cards' | 'draft'> & { readonly threats: readonly { readonly kind: string }[] };
+type Playing = Pick<SimState, 'phase' | 'cards' | 'draft'> & Partial<Pick<SimState, 'spared' | 'waveTick'>> & { readonly threats: readonly { readonly kind: string }[] };
 type Tip = 'tip-pick' | 'tip-watch' | 'tip-family' | 'tip-bomb';
 
 interface TipMemory {
@@ -9,6 +9,7 @@ interface TipMemory {
   act(action: { kind: 'seen'; id: Tip }): boolean;
 }
 const SHOW_MS = 4200;
+const SPARE_TICKS = 420;
 
 /** One short line at a time, each only once. */
 export function createTips(memory?: TipMemory) {
@@ -35,6 +36,7 @@ export function createTips(memory?: TipMemory) {
       }
       if (line === FAMILY) line = '';
       if (state.phase !== 'combat') return '';
+      if (state.spared && (state.waveTick ?? 0) < SPARE_TICKS) return `${state.spared} spare ${state.spared === 1 ? 'card' : 'cards'}: +${Math.round(100 * state.spared * TUNING.spareCard)}% damage`;
       if (now < until && line) return line;
       if (!known('tip-watch')) return say('tip-watch', 'Rusty fights by himself. You choose his upgrades', now);
       if (!known('tip-bomb') && state.threats.some((t) => t.kind === 'bomb')) return say('tip-bomb', 'A bomb! Rusty saves his Power Shot for it', now);

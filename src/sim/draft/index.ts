@@ -1,7 +1,7 @@
 import type { CardDef, CardEffect, CardId, Colour, DealEffect, FamilyId, PlanId, SimState, Visitor } from '../../contracts';
 import { PLAN_FAMILY, PLANS, WEAPON_FAMILY, CARDS, DRAFT, ENEMIES, familyCounts, PAIRS, stageRules, STAGES, TUNING, kindOf, WEAPONS } from '../../data';
 import { joinFamily } from '../combat/families';
-import { applyEffect, createBuild, weaponStats } from '../build';
+import { BEST, applyEffect, createBuild, weaponStats } from '../build';
 import type { Draft, Run } from '../run';
 
 const history = new WeakMap<SimState, { first: boolean; core: boolean; now: number; shown: CardId[]; banned: Set<CardId> }>();
@@ -90,7 +90,7 @@ function eligible({ state: s, build }: Run) {
         const own = build.hooks.get(h);
         if (own && h === 'armour-break') return false;
         // These keep the best of each number, so a card has to beat one.
-        if (own && ['repulse', 'last-stand', 'execute', 'tenth-shot', 'blackout'].includes(h)) {
+        if (own && BEST.has(h)) {
           return Object.entries(effect.params).some(([k, v]) => k === 'cooldown' || k === 'every' ? v < (own.params[k] ?? Infinity) : v > (own.params[k] ?? 0));
         }
         return true;

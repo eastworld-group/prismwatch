@@ -9,6 +9,8 @@ export const TUNING = {
   hpGrowth: { early: 1.18, late: [1.42, 1.34, 1.3], lateFrom: 6 },
   /** One choice after a wave, never more. It takes up to this many earned cards at once, and the card counts that often. The rest waits. */
   cardsPerPick: 3,
+  /** Cards still waiting when the last boss comes turn into this much damage each. */
+  spareCard: 0.1,
   /** Boss health on each stage, on top of the numbers in bosses.ts and `stageHp`. */
   bossHp: [5, 10, 18, 30, 38, 44, 43, 49, 51, 48, 16, 18, 17, 20, 29, 32, 20, 18, 32, 40, 16, 11, 11, 18, 16, 13, 11, 12, 15, 16],
   /** Enemy and boss health on each stage, measured with simulated careers. Not a smooth line: some stages have harder machines, so they get less health. */
@@ -66,7 +68,7 @@ export const TUNING = {
   fusion: {
     /** Both colours need a weapon of this rank. */
     rank: 2,
-    yellow: { radius: 62, damageShare: 0.2 },
+    yellow: { radius: 62, damageShare: 0.4 },
     cyan: { slow: 0.3, slowTicks: 45, pierceShare: 0.6 },
     magenta: { jumps: 2, range: 130, damageShare: 0.5 },
   },
