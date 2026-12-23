@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, SAVE_VERSION, SPEEDS, TRACKS, type Save, type Settings } from '../contracts';
-import { ACHIEVEMENTS, ASCENSION, CRATES, MILESTONES, PART_MAX, PATH_AT, PATH_MAX, PATHS, RUSTY_MAX, STAGES, WEAPON_MAX } from '../data';
+import { ACHIEVEMENTS, ASCENSION, CRATES, MILESTONES, PART_MAX, PATH_AT, PATH_MAX, PATHS, RUSTY_MAX, STAGES, STAR_GOALS, WEAPON_MAX } from '../data';
 import { fillOrders, orderById } from './counts';
 import { pieces } from './gear';
 import { byPart, hasFeature, rebuild, weaponState, weaponsOf, type Draft } from './progression';
@@ -7,7 +7,7 @@ import { cleanTurrets } from './turrets';
 
 export function newSave(): Save {
   return {
-    version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], bestWave: {}, bestEndless: 0,
+    version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], stars: {}, bestWave: {}, bestEndless: 0,
     path: null, rusty: 1, paths: {}, weapons: {}, sides: {}, forks: {}, turrets: {}, pads: [null, null, null, null],
     parts: byPart(() => ({ level: 1, gear: null })), gear: {}, crates: { salvage: 0, prime: 0 },
     opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
@@ -110,12 +110,17 @@ export function clean(v: unknown): Save | null {
   if (record(v) && v.version === 2) v = fromV2(v);
   if (!record(v) || v.version !== SAVE_VERSION) return null;
   const s: Draft = newSave();
-  if (!Object.entries(s).every(([key, value]) => v[key] === undefined || sameShape(v[key], value))) return null;
+  if (!Object.entries(s).every(([key, value]) => key === 'stars' || v[key] === undefined || sameShape(v[key], value))) return null;
   if (!Object.keys(s.parts).some(slot => record(fields(v.parts)[slot]))) return null;
   s.revision = whole(v.revision, 1e12);
   s.coins = whole(v.coins);
   s.runs = whole(v.runs);
   s.stagesWon = STAGES.filter(d => array(v.stagesWon).includes(d.id)).map(d => d.id);
+  // Every previous win owns goal zero, even if the save predates stars.
+  s.stars = Object.fromEntries(s.stagesWon.map(id => {
+    const owned = array(fields(v.stars)[id]);
+    return [id, STAR_GOALS.flatMap((_, i) => i === 0 || owned.includes(i) ? [i] : [])];
+  }));
   s.bestWave = Object.fromEntries(STAGES.filter(d => finite(fields(v.bestWave)[d.id]))
     .map(d => [d.id, whole(fields(v.bestWave)[d.id], d.waves.length)]));
   s.bestEndless = whole(v.bestEndless);

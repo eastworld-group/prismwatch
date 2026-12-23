@@ -34,7 +34,7 @@ export function createGuide(ctx: Ctx): Guide {
       group('How a run works',
         fact(pic(ICONS.battle), `${WAVES} waves, then the boss`, 'Every run starts at wave 1 and takes a few minutes. The boss waits at the end. You can leave in the middle and go on later.'),
         fact(pic(ICONS.reroll), 'Cards last for one run', 'You pick them as you fight. They are gone when the run ends, so every run plays differently.'),
-        fact(pic(ICONS.goals), 'Winning a stage is your save point', 'It stays won, and the next stage is open for good.')),
+        fact(pic(ICONS.goals), 'Winning a stage is your save point', 'The next stage stays open. Replay a stage to earn missing stars. Collect all three for a Prime crate.')),
       group('What you keep, win or lose',
         fact(pic(ICONS.coins), 'Coins and crates', 'A lost run pays too. The further you get, the more it pays.'),
         fact(pic(ICONS.robots), 'Every upgrade', 'Your robot, parts, weapons and gear never go back.')),
@@ -70,7 +70,7 @@ export function createGuide(ctx: Ctx): Guide {
   function guns(): HTMLElement[] {
     const { info } = meta;
     return [
-      h('p', 'pm-lead', `Guns for the city wall. They fire on their own while you aim. There is room for ${info.pads.length}, and stages open the places.`),
+      h('p', 'pm-lead', `Guns for the city wall. They fire on their own. There is room for ${info.pads.length}, and stages open the places.`),
       ...info.turrets.map((t) => {
         const def = turretDef(t.id);
         return h('section', 'pm-arm', h('div', 'pm-arm-head', turretPic(t.id, TURRET_MAX), h('div', '', h('strong', 'pm-name', def.name), h('span', 'pm-dim', def.text), h('span', 'pm-arm-end', `${t.level ? `Yours is ${mark(t.level)}: ${t.now}. ` : ''}${mark(TURRET_MAX)}: ${t.top} strength`))),
@@ -82,8 +82,8 @@ export function createGuide(ctx: Ctx): Guide {
   function parts(): HTMLElement[] {
     const { info } = meta;
     return [
-      h('p', 'pm-lead', `Six parts, each with ${PART_MAX - 1} upgrades. Each part also wears one piece of gear from crates.`),
-      h('div', 'pm-ends', ...PARTS.map((p) => h('div', 'pm-end', pic(PART_ICONS[p.slot]), h('span', 'pm-end-words', h('strong', '', p.name), h('span', 'pm-dim', p.text)), h('span', 'pm-end-now', info.parts[p.slot].now), h('span', 'pm-end-top', h('em', '', mark(PART_MAX)), h('strong', '', info.parts[p.slot].top))))),
+      h('p', 'pm-lead', `Each part gains an ability at levels ${PARTS[0]!.marks.map(m => m.level).join(', ')}. Each wears one piece of gear from crates.`),
+      h('div', 'pm-ends', ...PARTS.map((p) => h('div', 'pm-end', pic(PART_ICONS[p.slot]), h('span', 'pm-end-words', h('strong', '', p.name), h('span', 'pm-dim', p.text)), h('span', 'pm-end-now', info.parts[p.slot].now), h('span', 'pm-end-top', h('em', '', `Lv ${PART_MAX}`), h('strong', '', info.parts[p.slot].top))))),
       group('Gear', h('p', 'pm-dim', `Three pieces alike merge into one of the next tier. Gear changes how a run plays from ${TIER_NAMES[PERK_TIERS[0] - 1]} on. The best odds are in the ${CRATES.prime.name.toLowerCase()}.`),
         ...PARTS.map((p) => families(p.slot))),
     ];

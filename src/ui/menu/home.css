@@ -36,9 +36,19 @@
 .pm-piece { display: grid; gap: .45em; } .pm-piece-words { display: grid; line-height: 1.28; } .pm-piece-words strong { margin-right: .4em; font-size: 1.15em; } .pm-perk { color: var(--bone); }
 .pm-piece .pm-two > .pw-btn { display: inline-flex; align-items: center; justify-content: center; gap: .6em; }
 .pm-empty { display: flex; align-items: center; gap: .9em; padding: .8em; background: var(--deep); color: var(--dim); line-height: 1.3; } .pm-empty .pw-pic { font-size: 2.6em; opacity: .6; }
-.pm-ui .pm-place { display: flex; justify-content: space-between; align-items: center; gap: .8em; width: 100%; min-height: 3.5em; padding: .3em .8em; background: #17303a; text-align: left; } .pm-ui .pm-place.on { background: #3a3020; box-shadow: inset 3px 0 0 var(--lamp); } .pm-place:disabled { opacity: .55; }
+.pm-ui .pm-place { display: flex; justify-content: space-between; align-items: center; gap: .8em; width: 100%; min-height: 3.5em; padding: .3em .8em; background: #17303a; text-align: left; } .pm-ui .pm-place.on { background: #3a3020; box-shadow: inset 3px 0 0 var(--lamp); }
 .pm-place + .pm-place { margin-top: -.25em; } .pm-place-words { display: grid; line-height: 1.25; } .pm-place-words strong { font-size: 1.1em; } .pm-place-tag, .pm-left { display: inline-flex; align-items: center; gap: .4em; } .pm-left .pw-pic { font-size: 1.6em; }
 .pm-ascension { display: flex; align-items: center; justify-content: center; font-weight: 600; } .pm-ascension > span { display: inline-flex; align-items: center; gap: .3em; min-width: 9em; justify-content: center; }
 /* Every place shows its own sky. Closed ones are far away and dark. */
-.pm-ui .pm-place { position: relative; min-height: 5em; overflow: hidden; } .pm-place > :not(.pm-sky) { position: relative; } .pm-place > .pm-sky { background-position: 50% 82%; } .pm-place > .pm-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(7 22 26 / .86) 20%, rgb(7 22 26 / .25)); } .pm-place:disabled > .pm-sky { filter: grayscale(.7) brightness(.55); } .pm-ui .pm-place.on { box-shadow: inset 0 0 0 3px var(--lamp); } .pm-ui .pm-place.on::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--lamp); pointer-events: none; } .pm-place + .pm-place { margin-top: 0; } .pm-place-words .pm-dim { color: #cfdada; }
+.pm-ui .pm-place { position: relative; min-height: 5em; overflow: hidden; } .pm-place > :not(.pm-sky) { position: relative; } .pm-place > .pm-sky { background-position: 50% 82%; } .pm-place > .pm-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(7 22 26 / .86) 20%, rgb(7 22 26 / .65)); } .pm-place.locked > .pm-sky { filter: grayscale(.7) brightness(.55); } .pm-ui .pm-place.on { box-shadow: inset 0 0 0 3px var(--lamp); } .pm-ui .pm-place.on::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--lamp); pointer-events: none; } .pm-place + .pm-place { margin-top: 0; } .pm-place-words .pm-dim { color: #cfdada; }
 .pm-play-two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .5em; } .pm-ui .pm-play-two .pm-play { display: grid; align-content: center; gap: .1em; line-height: 1.1; } .pm-play-two .pm-play span { font-size: .72em; font-weight: 400; }
+
+/* Progress stays visible on the map. Only one stage shows its goals at a time. */
+.pm-place-tag { flex-direction: column; gap: .2em; padding: .25em .35em; background: rgb(7 22 26 / .85); }
+.pm-stars { display: inline-flex; gap: .12em; }
+.pm-star { font-size: 1.15em; color: #b3c9ce; fill: none; }
+.pm-star.have { color: var(--lamp); fill: currentColor; }
+.pm-place-detail { display: grid; gap: .5em; padding: .6em .8em; background: var(--deep); }
+.pm-place-detail .pm-star-goals { display: grid; gap: .3em; }
+.pm-place-detail li { display: flex; align-items: center; gap: .5em; }
+.pm-place-detail .pw-btn { font-size: 1.1em; }

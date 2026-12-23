@@ -70,6 +70,28 @@ describe('content', () => {
     for (const h of hooks) expect(HOOKS).toContain(h);
     expect(stats.length).toBeLessThanOrEqual(CARDS.length / 2);
   });
+  it('gives each part three distinct abilities with the parameters used by combat', () => {
+    expect(PARTS.map(p => p.name)).toEqual(['Firepower', 'Trigger', 'City wall', 'Energy core', 'Power Shot', 'Repair crew']);
+    for (const { marks } of PARTS) {
+      expect(marks.map(m => m.level)).toEqual([5, 15, 25]);
+      for (const { effect } of marks) {
+        if (effect.kind !== 'behaviour') continue;
+        const card = CARDS.map(c => c.effect).find(e => e.kind === 'behaviour' && e.hook === effect.hook);
+        expect(card?.kind === 'behaviour' && Object.keys(card.params).sort()).toEqual(Object.keys(effect.params).sort());
+      }
+    }
+    expect(PARTS.flatMap(p => p.marks.map(({ effect: e }) => e.kind === 'behaviour' ? e.hook : e.kind === 'flat' ? e.flat : e.kind === 'stat' ? e.stat : null))).toEqual([
+      'execute', 'armour-break', 'tenth-shot', 'opening-salvo', 'reserve-rack', 'power-rush',
+      'emergency-weld', 'repulse', 'spare-heart', 'salvage', 'pressure-valve', 'offers',
+      'power-size', 'power-echo', 'power-chain', 'bomb-heal', 'rerolls', 'counterweight',
+    ]);
+  });
+
+  it('boosts Power Shot damage from both levels and gear', () => {
+    const optics = PARTS.find(p => p.slot === 'optics')!;
+    expect([optics.perLevel, ...optics.perTier]).toEqual([8, 8, 18, 35, 60, 100].map(n => ({ kind: 'stat', stat: 'power-damage', amount: n / 100 })));
+  });
+
   it('covers every weapon across the forks and gives each path two robots, and every part 3 families of gear', () => {
     const weapons = PATHS.flatMap((p) => p.weapons.flat()), robots = PATHS.flatMap((p) => p.robots);
     expect(new Set(weapons).size).toBe(WEAPONS.length - 1);

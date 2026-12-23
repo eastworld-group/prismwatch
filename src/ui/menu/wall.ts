@@ -71,7 +71,7 @@ export function wallSheet(ctx: Ctx, pad: number): Sheet {
     get title() { return open ? turretDef(open).name : 'Wall guns'; },
     head() {
       const { opensAt } = meta.info.pads[pad]!;
-      return { art: h('span', 'pm-node-pic', open ? art(open, meta.info.turrets.find((t) => t.id === open)!.level ?? 1) : pic(ICONS.base)), line: h('p', '', opensAt === null ? open ? turretDef(open).text : 'They fire on their own while you aim' : `Win ${stageName(opensAt)} to open this place`) };
+      return { art: h('span', 'pm-node-pic', open ? art(open, meta.info.turrets.find((t) => t.id === open)!.level ?? 1) : pic(ICONS.base)), line: h('p', '', opensAt === null ? open ? turretDef(open).text : 'They fire on their own' : `Win ${stageName(opensAt)} to open this place`) };
     },
     draw: () => (open ? page(open) : [h('ul', 'pm-rows', ...TURRETS.map((t) => row(t.id)))]),
   };

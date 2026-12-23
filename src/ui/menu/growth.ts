@@ -1,9 +1,10 @@
-import type { Outfit, PathId, RoadStep } from '../../contracts';
+import type { Outfit, PartSlot, PathId, RoadStep } from '../../contracts';
 import { PATH_AT } from '../../data';
 import { pic } from '../game/dom';
 import { effectIcon } from '../game/icons';
 import { living, portrait } from './art';
-import { branchOf, mustChoose, pathDef, robotDef } from './logic';
+import { PART_ICONS } from './gearIcons';
+import { branchOf, mustChoose, partDef, pathDef, robotDef } from './logic';
 import { calm, type Ctx } from './parts';
 import type { Moment } from './moment';
 import { stepView } from './road';
@@ -11,6 +12,13 @@ import { stepView } from './road';
 /** Long enough to see the robot hop before the screen changes. */
 const HOP_MS = 750;
 export const LETTERS = ['A', 'B'] as const;
+
+export function buyPart(ctx: Ctx, slot: PartSlot): void {
+  const def = partDef(slot), level = ctx.meta.info.parts[slot].level + 1;
+  const ability = def.marks.find(m => m.level === level);
+  if (!ctx.act({ kind: 'level-part', slot }, ability ? 'level-up' : 'buy') || !ability) return;
+  ctx.moment({ size: 'thing', eyebrow: `New ability · Level ${level}`, title: def.name, text: ability.text, art: pic(PART_ICONS[slot]), button: 'Continue' });
+}
 
 /** Two ways to go. Nothing is lost by either, since a fork can be switched for free. */
 function forkMoment(ctx: Ctx, path: PathId, index: 0 | 1 | 2, then: () => void): Moment {

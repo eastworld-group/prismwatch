@@ -1,5 +1,5 @@
 import { FEATURES, type Feature, type Choice, type Goal, type MetaInfo, type Save, type StageId } from '../contracts';
-import { ACHIEVEMENTS, CRATES, MILESTONES, PART_MAX, PARTS, PATHS, ROBOTS, STAGES, WEAPONS, PROGRESSION } from '../data';
+import { ACHIEVEMENTS, CRATES, MILESTONES, PART_MAX, PARTS, PATHS, ROBOTS, STAGES, STAR_GOALS, WEAPONS, PROGRESSION } from '../data';
 import { apply } from './actions';
 import { bonus, power } from './config';
 import { achievementCount, orderById } from './counts';
@@ -46,6 +46,7 @@ export function infoFor(s: Save): MetaInfo {
     features: Object.fromEntries(FEATURES.map(f => [f, hasFeature(s, f)])) as Record<Feature, boolean>,
     stages: STAGES.map(d => ({
       id: d.id, won: s.stagesWon.includes(d.id), open: d.id === 1 || s.stagesWon.includes(d.id - 1), best: s.bestWave[d.id] ?? 0,
+      stars: STAR_GOALS.map((_, i) => s.stars[d.id]?.includes(i) ?? false),
     })),
     power: power(s),
     powerAfter(action) {

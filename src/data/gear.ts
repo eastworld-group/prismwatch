@@ -14,19 +14,48 @@ export const PART_MAX = 30;
 
 /** Six parts on the robot. Every level is a number the player can feel, never +1%. */
 export const PARTS: readonly PartDef[] = [
-  { slot: 'barrel', name: 'Barrel', stat: 'Damage', text: 'Every shot hits harder', step: '+10%', perLevel: stat('damage', 0.1),
-    perTier: five([0.08, 0.18, 0.35, 0.6, 1], (n) => stat('damage', n)), tierText: five([8, 18, 35, 60, 100], (n) => `+${n}% damage`) },
-  { slot: 'loader', name: 'Loader', stat: 'Fire rate', text: 'All weapons fire faster', step: '+3%', perLevel: stat('fire-rate', 0.03),
-    perTier: five([0.04, 0.08, 0.14, 0.22, 0.35], (n) => stat('fire-rate', n)), tierText: five([4, 8, 14, 22, 35], (n) => `+${n}% fire rate`) },
-  { slot: 'plating', name: 'Plating', stat: 'City health', text: 'The city can take more hits', step: '+8', perLevel: flat('base-hp', 8),
-    perTier: five([10, 25, 45, 75, 120], (n) => flat('base-hp', n)), tierText: five([10, 25, 45, 75, 120], (n) => `+${n} city health`) },
-  { slot: 'generator', name: 'Generator', stat: 'Energy', text: 'More card picks, and a faster robot skill', step: '+3%', perLevel: both(stat('energy', 0.03), stat('skill-rate', 0.03)),
-    perTier: five([0.04, 0.08, 0.14, 0.22, 0.35], (n) => both(stat('energy', n), stat('skill-rate', n))), tierText: five([4, 8, 14, 22, 35], (n) => `+${n}% energy and skill speed`) },
-  // The Lock bonus starts at 25%, so a fifth of it is 5 points.
-  { slot: 'optics', name: 'Optics', stat: 'Lock damage', text: 'More damage to whatever you aim at', step: '+5%', perLevel: stat('lock-bonus', 0.2),
-    perTier: five([0.2, 0.4, 0.8, 1.4, 2.4], (n) => stat('lock-bonus', n)), tierText: five([5, 10, 20, 35, 60], (n) => `+${n}% to Locked enemies`) },
-  { slot: 'toolkit', name: 'Toolkit', stat: 'Repair', text: 'Repairs the city after every wave', step: '+1', perLevel: flat('repair', 1),
-    perTier: five([1, 2, 4, 6, 10], (n) => flat('repair', n)), tierText: five([1, 2, 4, 6, 10], (n) => `+${n} repair a wave`) },
+  { slot: 'barrel', name: 'Firepower', stat: 'Damage', text: 'Every shot hits harder', step: '+10%', perLevel: stat('damage', 0.1),
+    perTier: five([0.08, 0.18, 0.35, 0.6, 1], (n) => stat('damage', n)), tierText: five([8, 18, 35, 60, 100], (n) => `+${n}% damage`),
+    marks: [
+      { level: 5, text: 'Finishes machines below 6% health', effect: hook('execute', { share: 0.06 }) },
+      { level: 15, text: 'The gun strips its target’s armour', effect: hook('armour-break', {}) },
+      { level: 25, text: 'Every 12th shot hits 6 times as hard', effect: hook('tenth-shot', { every: 12, multiplier: 6 }) },
+    ] },
+  { slot: 'loader', name: 'Trigger', stat: 'Fire rate', text: 'All weapons fire faster', step: '+3%', perLevel: stat('fire-rate', 0.03),
+    perTier: five([0.04, 0.08, 0.14, 0.22, 0.35], (n) => stat('fire-rate', n)), tierText: five([4, 8, 14, 22, 35], (n) => `+${n}% fire rate`),
+    marks: [
+      { level: 5, text: 'Every wave opens with 6 missiles', effect: hook('opening-salvo', { missiles: 6, damage: 10 }) },
+      { level: 15, text: '4 missiles at the gun’s target every 6 s', effect: hook('reserve-rack', { missiles: 4, damage: 10, cooldown: 360 }) },
+      { level: 25, text: 'Golden shots speed up weapons 40% for 2 s', effect: hook('power-rush', { rate: 1.4, ticks: 120 }) },
+    ] },
+  { slot: 'plating', name: 'City wall', stat: 'City health', text: 'The city can take more hits', step: '+8', perLevel: flat('base-hp', 8),
+    perTier: five([10, 25, 45, 75, 120], (n) => flat('base-hp', n)), tierText: five([10, 25, 45, 75, 120], (n) => `+${n} city health`),
+    marks: [
+      { level: 5, text: 'The first hit of a wave repairs 6', effect: hook('emergency-weld', { heal: 6 }) },
+      { level: 15, text: 'City hits push machines back every 10 s', effect: hook('repulse', { distance: 120, cooldown: 600 }) },
+      { level: 25, text: 'Survive one deadly hit per run', effect: hook('spare-heart', { hp: 20 }) },
+    ] },
+  { slot: 'generator', name: 'Energy core', stat: 'Energy', text: 'More card picks, and a faster robot skill', step: '+3%', perLevel: both(stat('energy', 0.03), stat('skill-rate', 0.03)),
+    perTier: five([0.04, 0.08, 0.14, 0.22, 0.35], (n) => both(stat('energy', n), stat('skill-rate', n))), tierText: five([4, 8, 14, 22, 35], (n) => `+${n}% energy and skill speed`),
+    marks: [
+      { level: 5, text: 'Every 30 kills give 6 energy', effect: hook('salvage', { every: 30, energy: 6 }) },
+      { level: 15, text: 'A pulse hits everything every 8 s', effect: hook('pressure-valve', { damage: 25, every: 480 }) },
+      { level: 25, text: '1 more card to choose from', effect: flat('offers', 1) },
+    ] },
+  { slot: 'optics', name: 'Power Shot', stat: 'Power Shot damage', text: 'Power Shots hit harder', step: '+8%', perLevel: stat('power-damage', 0.08),
+    perTier: five([0.08, 0.18, 0.35, 0.6, 1], (n) => stat('power-damage', n)), tierText: five([8, 18, 35, 60, 100], (n) => `+${n}% Power Shot damage`),
+    marks: [
+      { level: 5, text: 'Power Shots are 20% wider', effect: stat('power-size', 0.2) },
+      { level: 15, text: 'Power Shots fire again for 35% damage', effect: hook('power-echo', { share: 0.35 }) },
+      { level: 25, text: 'Golden shots restore 60% charge', effect: hook('power-chain', { refund: 0.6 }) },
+    ] },
+  { slot: 'toolkit', name: 'Repair crew', stat: 'Repair', text: 'Repairs the city after every wave', step: '+1', perLevel: flat('repair', 1),
+    perTier: five([1, 2, 4, 6, 10], (n) => flat('repair', n)), tierText: five([1, 2, 4, 6, 10], (n) => `+${n} repair a wave`),
+    marks: [
+      { level: 5, text: 'Every bomb shot down repairs 4', effect: hook('bomb-heal', { heal: 4 }) },
+      { level: 15, text: '1 more reroll each run', effect: flat('rerolls', 1) },
+      { level: 25, text: 'City hits fire 10 missiles every 6 s', effect: hook('counterweight', { missiles: 10, damage: 12, cooldown: 360 }) },
+    ] },
 ];
 
 const gear = (slot: PartSlot, id: string, name: string, rare: readonly [string, CardEffect], legendary: readonly [string, CardEffect]): GearDef =>
@@ -48,7 +77,7 @@ export const GEAR: readonly GearDef[] = [
   gear('generator', 'kill-switch', 'Kill Switch', ['Every 45 kills stun everything for 1 s', hook('blackout', { every: 45, ticks: 60 })], ['Every 30 kills stun everything for 1.5 s', hook('blackout', { every: 30, ticks: 90 })]),
   gear('optics', 'opera-glasses', 'Opera Glasses', ['The Lock cone is 30% wider', stat('lock-width', 0.3)], ['The Lock cone is 80% wider', stat('lock-width', 0.8)]),
   gear('optics', 'welding-mask', 'Welding Mask', ['Locked enemies lose their armour', hook('armour-break', {})], ['Locked enemies lose their armour, and Lock hits harder', both(hook('armour-break', {}), stat('lock-bonus', 0.6))]),
-  gear('optics', 'sticky-lens', 'Sticky Lens', ['Enemies stay Locked 1 s after you aim away', hook('lock-echo', { ticks: 60 })], ['Enemies stay Locked 2.5 s after you aim away', hook('lock-echo', { ticks: 150 })]),
+  gear('optics', 'sticky-lens', 'Sticky Lens', ['Enemies stay Locked 1 s after the gun turns', hook('lock-echo', { ticks: 60 })], ['Enemies stay Locked 2.5 s after the gun turns', hook('lock-echo', { ticks: 150 })]),
   gear('toolkit', 'weld-kit', 'Welding Kit', ['The first hit of a wave repairs 5', hook('emergency-weld', { heal: 5 })], ['The first hit of a wave repairs 14', hook('emergency-weld', { heal: 14 })]),
   gear('toolkit', 'lucky-wrench', 'Lucky Wrench', ['1 more reroll each run', flat('rerolls', 1)], ['2 more rerolls and 1 more card to choose from', both(flat('rerolls', 2), flat('offers', 1))]),
   gear('toolkit', 'last-bolt', 'Last Bolt', ['Below 30% city health, damage is 50% higher', hook('last-stand', { below: 0.3, multiplier: 1.5 })], ['Below 40% city health, damage doubles', hook('last-stand', { below: 0.4, multiplier: 2 })]),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CardEffect, MetaAction, RunResult, Save } from '../contracts';
-import { ECONOMY, levelCost, MILESTONES, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, turretCost, TURRET_MAX, TURRETS, TRAITS, WEAPON_MAX, robotLevelEffect, weaponLevelEffect } from '../data';
+import { ECONOMY, levelCost, partCost, starPay, STAR_GOALS, MILESTONES, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, turretCost, TURRET_MAX, TURRETS, TRAITS, WEAPON_MAX, robotLevelEffect, weaponLevelEffect } from '../data';
 import { apply, createMeta, finishRun, runConfig } from './index';
 import { infoFor } from './info';
 import { clean, loadSave, newSave, pack, toText, type Box } from './save';
@@ -33,6 +33,93 @@ function memory(): Box & { data: Map<string, string>; broken: boolean; full: boo
     setItem(k: string, v: string) { if (this.full) throw new Error('full'); data.set(k, v); },
   };
 }
+
+describe('stage stars', () => {
+  const hit = { popped: 2, landed: 1 };
+  const starCoins = (out: ReturnType<typeof finishRun>) => {
+    const { parts, coins } = out.rewards;
+    expect(parts.reduce((total, p) => total + p.amount, 0)).toBe(coins);
+    return parts.find(p => p.label.includes('star'))?.amount ?? 0;
+  };
+
+  it('keeps different goals across wins and pays for the last missing goal only once', () => {
+    const start = newSave();
+    const first = finishRun(start, result(start, 15, { won: true, bombs: hit, hp: 50, maxHp: 100 }));
+    expect(first.save.stars).toEqual({ 1: [0, 2] });
+    expect(first.rewards.stars.map(s => s.text)).toEqual(['Win', 'Let no bomb through', 'Win with half the city standing']);
+    expect(first.rewards.stars.map(s => s.fresh)).toEqual([true, false, true]);
+    expect(starCoins(first)).toBe(2 * ECONOMY.star);
+    expect(first.save.crates.prime).toBe(1); // Wave 15 alone.
+    expect(infoFor(first.save).stages[0]!.stars).toEqual([true, false, true]);
+    expect(infoFor(first.save).stages[1]!.stars).toEqual([false, false, false]);
+
+    const loss = finishRun(first.save, result(first.save, 4, { hp: 85 }));
+    expect(loss.rewards.stars.map(s => s.have)).toEqual([true, false, true]);
+    expect(starCoins(loss)).toBe(0);
+    const last = finishRun(loss.save, result(loss.save, 15, { won: true, hp: 42 }));
+    expect(last.rewards.stars.map(s => s.fresh)).toEqual([false, true, false]);
+    expect(last.save.stars).toEqual({ 1: [0, 1, 2] });
+    expect(starCoins(last)).toBe(ECONOMY.star);
+    expect(last.rewards.crates).toContainEqual({ crate: 'prime', why: 'All stars on stage 1' });
+    expect(last.save.crates.prime).toBe(2);
+    const repeat = finishRun(last.save, result(last.save, 15, { won: true, hp: 85 }));
+    expect(repeat.rewards.stars.every(s => s.have && !s.fresh)).toBe(true);
+    expect(starCoins(repeat)).toBe(0);
+    expect(repeat.save.crates.prime).toBe(2);
+  });
+
+  it('can earn all three together, pays more on later stages and skips Endless', () => {
+    const s = clean({ ...newSave(), stagesWon: [1] })!;
+    const win = result(s, 15, { config: runConfig(s, { ...options, stage: 2 }), won: true, hp: 43 });
+    const out = finishRun(s, win);
+    expect(out.save.stars).toEqual({ 1: [0], 2: [0, 1, 2] });
+    expect(starCoins(out)).toBe(STAR_GOALS.length * starPay(2));
+    expect(starPay(2)).toBeGreaterThan(starPay(1));
+    expect(out.rewards.coins).toBe(out.save.coins - s.coins);
+    expect(out.save.crates.prime).toBe(2);
+    const endless = finishRun(s, { ...win, config: { ...win.config, endless: true } });
+    expect(endless.rewards.stars).toEqual([]);
+    expect(endless.save.stars).toEqual(s.stars);
+    expect(starCoins(endless)).toBe(0);
+    expect(endless.save.crates.prime).toBe(0);
+  });
+
+  it('restores wins from an older save without paying them and repairs invalid goals', () => {
+    const old = { ...newSave(), stagesWon: [1, 2], stars: undefined };
+    const s = clean(JSON.parse(JSON.stringify(old)))!;
+    expect(s.stars).toEqual({ 1: [0], 2: [0] });
+    const replay = finishRun(s, result(s, 15, { won: true, bombs: hit, hp: 42 }));
+    expect(starCoins(replay)).toBe(0);
+    expect(replay.rewards.stars[0]).toMatchObject({ have: true, fresh: false });
+    expect(clean({ ...old, stars: { 1: [2, -1, 3, '1', 1.5, 2], 2: null, 3: [1], 999: [0] } })!.stars)
+      .toEqual({ 1: [0, 2], 2: [0] });
+    expect(clean({ ...old, stars: false })!.stars).toEqual(s.stars);
+  });
+});
+
+describe('part abilities', () => {
+  it.each(PARTS)('charges the shown price and equips each $name ability at its level', ({ slot, marks }) => {
+    let s = rich(), spent = 0, lastGain = 0;
+    const action = { kind: 'level-part', slot } as const;
+    for (let to = 2; to <= PART_MAX; to++) {
+      const before = infoFor(s);
+      expect(before.parts[slot].cost).toBe(partCost(to));
+      spent += partCost(to);
+      s = act(s, action);
+      const after = infoFor(s);
+      expect(after.power).toBe(before.powerAfter(action));
+      const gain = after.power - before.power;
+      if (marks.some(m => m.level === to)) expect(gain).toBeGreaterThan(lastGain);
+      lastGain = gain;
+      expect(runConfig(s, options).effects.slice(2)).toEqual(marks.filter(m => m.level <= to).map(m => m.effect));
+    }
+    expect(s.coins).toBe(rich().coins - spent);
+    expect(infoFor(s).parts[slot].cost).toBeNull();
+    const reset = act(s, { kind: 'refund', what: { part: slot } });
+    expect(reset.coins).toBe(rich().coins);
+    expect(runConfig(reset, options).effects).toEqual(runConfig(rich(), options).effects);
+  });
+});
 
 describe('a career', () => {
   it('goes from a loss to an equipped robot and its first side weapon', () => {
