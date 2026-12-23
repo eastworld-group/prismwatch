@@ -319,7 +319,7 @@ export class BattleScene extends Phaser.Scene {
         effects.jet(x, y, 12, 560 * W, 0.35, 5 * W, GREEN, back, 2.2); effects.pop(atlas.smoke, x, y, 0.5 * W, 1.7 * W, 0.7, 0x9fb4bb, 0.6, 0.1, this.layers.bodies);
         break;
       case 'arc-coil': robot.shoot(0.6); effects.pop(atlas.star, x, y, 1.4 * W, 2.6 * W, 0.12, 0xd6ffe0, 1, 0.3, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.6 * W, 1.2 * W, 0.16, GREEN, 1, 0.2); break;
-      case 'gravity-charge': robot.shoot(1.3); effects.pop(atlas.ring, x, y, 0.9 * W, 0.12 * W, 0.26, BLUE, 1, 0.4); effects.pop(atlas.glow, x, y, 0.6 * W, 1.3 * W, 0.2, BLUE, 1, 0.2); break;
+      case 'gravity-charge': robot.shoot(1.3); effects.pop(atlas.ring, x, y, 0.9 * W, 0.12 * W, 0.26, GREEN, 1, 0.4); effects.pop(atlas.glow, x, y, 0.6 * W, 1.3 * W, 0.2, GREEN, 1, 0.2); break;
       case 'shield-pylon': effects.pop(atlas.shock, STAND.x, STAND.y - 40, 0.3, 2.4, 0.5, BLUE, 0.7, 0.1); break;
       default: robot.launch(weapon === 'siege-rocket');
     }

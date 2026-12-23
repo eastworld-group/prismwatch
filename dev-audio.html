@@ -43,7 +43,7 @@
   let running = false;
   const stress = button(nav, '×4 stress', b => b.setAttribute('aria-pressed', running = !running));
   const state = {config:{seed:42}, weapons:[{weapon:'lance-laser', targets:[1]}],
-    phase:'combat', cards:[], wave:14, hp:20, maxHp:100, focus:{active:true}};
+    phase:'combat', cards:[], wave:14, hp:20, maxHp:100, aim:{x:302,y:115,auto:false,handUntil:0}};
   const events = Array.from({length:480}, (_,i) => [
     {kind:'hit'}, {kind:'death'}, {kind:'fire',weapon:'seeker-missiles'},
     {kind:'splash',radius:40}, {kind:'splash',radius:75}, {kind:'splash',radius:115},
