@@ -212,3 +212,38 @@ it('replays with identical totals and includes wall state in the hash', () => {
   run.state.turrets[0]!.cooldown++;
   expect(hash(run)).not.toBe(before);
 });
+
+it('rack missiles find a new enemy when theirs is gone, and all go for a lone one', () => {
+  const run = arena('missile-rack', 15);
+  const { enemies: e, projectiles: p } = run.state;
+  addEnemy(run, 200, 300, 1000);
+  addEnemy(run, 200, 200, 1000);
+  fire(run);
+  expect([...p.target.slice(0, p.count)]).toEqual([1, 2, 1, 2]);
+  e.hp[0] = 0;
+  run.grid.rebuild();
+  flyProjectiles(run);
+  expect(p.count).toBe(4);
+  expect([...p.target.slice(0, 4)]).toEqual([2, 2, 2, 2]);
+});
+
+it('a crane adds its shield to the one the robot raises', () => {
+  const crane = [{ turret: 'repair-crane', level: 10, pad: 0 }] as const;
+  const shield = (robotLevel: number, turrets: typeof crane | []) => {
+    const run = createBattle({ ...config, robot: 'bram', robotLevel, turrets }, stub);
+    step(run);
+    return run.state.barrier?.hp ?? 0;
+  };
+  expect(shield(15, crane)).toBe(shield(15, []) + shield(14, crane));
+  expect(shield(14, crane)).toBeGreaterThan(0);
+});
+
+it('no weapon is credited with the kill of a wall gun', () => {
+  const run = arena('spark-pole', 20);
+  addEnemy(run, 140, 600, 1);
+  fire(run);
+  expect(run.deaths.count).toBe(1);
+  resolveDeaths(run);
+  expect(run.state.kills).toBe(1);
+  expect(run.combat.progress.hotUntil).toBe(0);
+});

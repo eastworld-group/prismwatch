@@ -40,9 +40,13 @@ export function useSkill({ skill, enemies, boss }: Readonly<SimState>) {
 
 /** Points at what lands soonest, a little ahead of it, with a thumb that is `slip` radians off. */
 export function aim({ enemies: e, boss, weapons: [main] }: Readonly<SimState>, rng: Rng, slip: number): CommandBody | undefined {
-  const mark = boss?.attack?.marks.find(m => m.lit < m.need);
+  const attack = boss?.attack, mark = attack?.marks.find((m, i) => m.open && m.lit < m.need && (attack.rule !== 'true-one' || i === attack.real));
   let x: number, y: number;
-  if (mark) ({ x, y } = mark);
+  if (mark) {
+    ({ x, y } = mark);
+    // The mirror shows where not to look.
+    if (attack!.rule === 'mirror') x = 2 * e.x[e.id.indexOf(boss!.id)]! - x;
+  }
   else {
     let best = -1, soonest = Infinity;
     for (let i = 0; i < e.count; i++) {

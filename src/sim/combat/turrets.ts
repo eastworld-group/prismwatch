@@ -1,5 +1,5 @@
 import { FIELD_H, FIELD_W, TICKS_PER_SECOND, type RunConfig, type TurretState, type WeaponId } from '../../contracts';
-import { COMBAT, TURRET, TURRETS } from '../../data';
+import { COMBAT, ENEMIES, TURRET, TURRETS } from '../../data';
 import type { Battle } from '../core/battle';
 import { fallSpeed } from '../foes/fall';
 import { damage, splash } from './damage';
@@ -38,7 +38,10 @@ function attack(run: Battle, t: TurretState, weapon: WeaponId, hit: (wall: Battl
   const stats = { ...run.build.stats, damage: 1, 'damage-red': 1, 'damage-green': 1, 'damage-blue': 1 };
   const wall: Battle = { ...run, state: { ...run.state, weapons }, damage: {},
     build: { ...run.build, stats, weapons: new Map(), cache: new Map() } };
+  const { deaths } = run, before = deaths.count;
   hit(wall);
+  // Not the kill of any weapon.
+  deaths.source.fill(WALL, before, deaths.count);
   const total = wall.damage[weapon];
   if (total) run.turretDamage[t.turret] = (run.turretDamage[t.turret] ?? 0) + total;
 }
@@ -62,7 +65,8 @@ function pick(run: Battle, t: TurretState, stats: Stats) {
 
 function lead(run: Battle, t: TurretState, i: number, speed: number) {
   const e = run.state.enemies;
-  const vx = e.vx[i]! || e.x[i]! - e.prevX[i]!, vy = fallSpeed(run, i);
+  const hovers = ENEMIES[e.kind[i]!]!.id === 'bomber' && e.y[i] === e.prevY[i];
+  const vx = e.vx[i]! || e.x[i]! - e.prevX[i]!, vy = hovers ? 0 : fallSpeed(run, i);
   // Refine the predicted position using the flight time to the previous estimate.
   for (let n = 0; n < 4; n++) {
     const dx = t.aimX - t.x, dy = t.aimY - t.y;
@@ -94,7 +98,8 @@ export function fireTurrets(run: Battle) {
     if (t.cooldown) t.cooldown--;
     if (t.turret === 'repair-crane') {
       if (!s.waveTick && stats.barrier) {
-        raiseBarrier(run, stats.barrier, stats.barrier);
+        // On top of what Bram raises each wave.
+        raiseBarrier(run, stats.barrier, stats.barrier + (run.skill?.params.wave ?? 0));
       }
       if (!t.cooldown) {
         s.hp = Math.min(s.maxHp, s.hp + stats.heal! * power(run, t) * run.rules.repair);
@@ -122,7 +127,9 @@ export function fireTurrets(run: Battle) {
       }
     } else {
       for (let j = 0; j < stats.count!; j++) {
-        const i = j ? pick(run, t, stats) : first;
+        let i = j ? pick(run, t, stats) : first;
+        // More missiles than enemies: go round again.
+        if (i < 0 && t.turret === 'missile-rack') { run.selected.fill(0, 0, e.count); i = pick(run, t, stats); }
         if (i < 0) break;
         run.selected[i] = 1;
         if (t.turret === 'missile-rack') launch(run, source, 'missile', i, amount, t.level, t.x, t.y);

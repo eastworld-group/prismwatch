@@ -6,6 +6,7 @@ import { launch, launchFromRack, salvo } from './launch';
 import { absorb, onBaseHit } from './skills';
 import { freeze } from './statuses';
 import { seekers, target } from './targeting';
+import { WALL } from './state';
 
 function onKill(run: Battle, i: number, source: number) {
   const { enemies: e, tick } = run.state;
@@ -44,10 +45,10 @@ export function resolveDeaths(run: Battle) {
     const points = e.points[i]!;
     state.kills++;
     const { hooks } = run.build;
-    const source = deaths.source[j]!;
+    const wall = deaths.source[j]! >= WALL, source = wall ? 0 : deaths.source[j]!;
     if (state.skill?.id === 'overdrive' && state.skill.active) state.skill.active += run.skill!.params.extend!;
     const swap = hooks.get('hot-swap');
-    if (swap && state.weapons[source]!.weapon === 'lance-laser') run.combat.progress.hotUntil = state.tick + swap.params.ticks! * swap.copies;
+    if (swap && !wall && state.weapons[source]!.weapon === 'lance-laser') run.combat.progress.hotUntil = state.tick + swap.params.ticks! * swap.copies;
     const salvage = hooks.get('salvage');
     if (salvage && state.kills % salvage.params.every! === 0) {
       run.draft.gainEnergy(run, salvage.params.energy! * salvage.copies / TUNING.energyPerPoint);

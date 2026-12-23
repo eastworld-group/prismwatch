@@ -25,11 +25,12 @@ export function bonus(part: PartDef, level: number, tier: number) {
   return percent ? `+${Math.round(value * 100)}%` : `+${value}`;
 }
 
+const damageIn = (e: CardEffect): number => e.kind === 'all' ? e.effects.reduce((sum, x) => sum + damageIn(x), 0) : e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0;
+
 function build(s: Save) {
   const { id: robot, level: robotLevel } = robotInfo(s), path = currentPath(s);
   const effects: CardEffect[] = [robotLevelEffect(robotLevel)];
   path?.forks.forEach(({ level, options }, i) => { if (robotLevel >= level) effects.push(options[s.forks[path.id]?.[i] ?? 0].effect); });
-  if (path && robotLevel >= PATH_AT.final) effects.push({ kind: 'stat', stat: 'damage', amount: FINAL_DAMAGE });
   const loadout = slots(s).flatMap(slot => slot.weapon ?? []);
   for (const id of loadout) {
     const w = s.weapons[id];
@@ -47,6 +48,8 @@ function build(s: Save) {
     effects.push(part.perTier[tier - 1]!);
     if (tier >= PERK_TIERS[0]) effects.push(family.perks[tier >= PERK_TIERS[1] ? 1 : 0].effect);
   }
+  // A share of everything bought, so it is what it says at any level.
+  if (path && robotLevel >= PATH_AT.final) effects.push({ kind: 'stat', stat: 'damage', amount: FINAL_DAMAGE * (1 + effects.reduce((sum, e) => sum + damageIn(e), 0)) });
   return { robot, robotLevel, loadout, effects, turrets: armed(s) };
 }
 

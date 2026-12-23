@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MetaAction, RunResult, Save } from '../contracts';
+import type { CardEffect, MetaAction, RunResult, Save } from '../contracts';
 import { ECONOMY, levelCost, MILESTONES, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, turretCost, TURRET_MAX, TURRETS, TRAITS, WEAPON_MAX, robotLevelEffect, weaponLevelEffect } from '../data';
 import { apply, createMeta, finishRun, runConfig } from './index';
 import { infoFor } from './info';
@@ -468,4 +468,12 @@ it('says when all progress was replaced, and only then', () => {
 it('does not pay the path rewards of version 2 again', () => {
   const s = clean({ ...newSave(), version: 2, rusty: 5, coins: 100, paths: { missile: 7 }, robot: 'rook', achievements: ['pathMax-4', 'pathMax-7'] })!;
   expect(s.achievements).toEqual(expect.arrayContaining(['pathMax-9', 'pathMax-12']));
+});
+
+it('makes the final machine 25% stronger than the step before, whatever else was bought', () => {
+  for (const barrel of [1, 30]) {
+    const base = rich(), at = (n: number) => clean({ ...base, paths: { missile: n }, path: 'missile', parts: { ...base.parts, barrel: { ...base.parts.barrel, level: barrel } } })!;
+    const damage = (n: number) => { let sum = 1; const add = (e: CardEffect) => { if (e.kind === 'all') e.effects.forEach(add); else if (e.kind === 'stat' && e.stat === 'damage') sum += e.amount; }; runConfig(at(n), options).effects.forEach(add); return sum; };
+    expect(damage(20) / (damage(19) + ECONOMY.robot.damage)).toBeCloseTo(1.25);
+  }
 });

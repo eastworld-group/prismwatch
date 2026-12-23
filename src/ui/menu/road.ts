@@ -17,7 +17,7 @@ export function stepView(path: PathId | null, s: RoadStep, branch: 0 | 1): StepV
   if (weapon) return path && s.level === PATH_AT.weapons[2] ? view(() => weaponPic(weapon), weaponDef(weapon).name, 'Your third weapon. It finds its own targets') : view(() => weaponPic(weapon));
   switch (s.kind) {
     case 'skill': return skill ? view(() => pic(skillIcon(skill.id)), `Skill: ${skill.name}`, skill.text) : view(() => pic(ICONS.energy));
-    case 'look': return view(() => portrait(robot, s.level), s.title, skill && up ? `New look. ${skill.name}: ${up.text}` : s.text);
+    case 'look': return view(() => portrait(robot, s.level), s.title, skill && up ? `${skill.name}: ${up.text}` : s.text);
     case 'evolve': return view(() => (path ? portrait(robot, s.level) : pic(ICONS.ascension)));
     case 'side': return view(() => pic(SIDE_SLOT));
     case 'fork': return view(() => (s.level === PATH_AT.forks[0] ? portrait(robot, s.level) : s.level === PATH_AT.forks[1] && path ? weaponPic(pathDef(path).weapons[0]) : pic(ICONS.goals)), s.title, fork ? `${fork.options[0].name} or ${fork.options[1].name}. ${s.text}` : s.text);

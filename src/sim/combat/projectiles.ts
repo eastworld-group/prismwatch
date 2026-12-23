@@ -133,9 +133,9 @@ export function flyProjectiles(run: Battle) {
     }
     const aimed = source === 0 && kind === 'missile';
     const searching = aimed && (!p.target[i] || rank >= 2);
-    const enemy = trackedEnemy(run, i, !lob && source < WALL && (searching || wait || rank >= 2), aimed);
+    const enemy = trackedEnemy(run, i, !lob && (source >= WALL || searching || wait || rank >= 2), aimed);
     if (enemy < 0 && !lob) {
-      if (searching) coast(run, i);
+      if (searching || source >= WALL) coast(run, i);
       else if (!wait) run.removeShot(i);
       continue;
     }

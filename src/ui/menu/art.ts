@@ -35,7 +35,7 @@ export const bare = (robot: RobotId, level: number, forks?: readonly [number, nu
 export function living(outfit: Outfit, className = ''): HTMLElement {
   const art = getOutfitArt(outfit);
   const tier = lookTier(outfit.robot, outfit.level);
-  const growth = outfit.robot === 'rusty' ? [0.86, 0.9, 0.94] : [0.94, 0.97, 1, 1.04, 1.12];
+  const growth = outfit.robot === 'rusty' ? [0.8, 0.84, 0.88] : [0.86, 0.88, 0.9, 0.91, 0.92];
   const parts = sortedParts(art).map((p) => `<g data-part="${p.name}" style="transform-origin:${p.pivot.x}px ${p.pivot.y}px${p.blend === 'add' ? ';mix-blend-mode:screen' : ''}">${p.svg}</g>`);
   const el = h('span', `pm-living ${className}`);
   el.dataset.base = art.motion?.base ?? 'stand';

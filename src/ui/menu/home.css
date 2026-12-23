@@ -23,8 +23,8 @@
 .pm-ui .pm-slot.worn { background: linear-gradient(var(--t-deep), rgb(13 31 37 / .96)); box-shadow: inset 0 0 0 2px var(--t); }
 .pm-ui .pm-slot.on { outline: 3px solid var(--bone); }
 .pm-slot-name { display: grid; gap: .1em; padding-top: .3em; font-size: .86em; line-height: 1.05; color: #dfe6dd; } .pm-slot-name strong { font-size: 1.2em; color: #8ff0a4; } .pm-slot-name span { white-space: nowrap; }
-.pm-slot-art { display: grid; place-items: center; align-content: center; gap: .3em; } .pm-slot-art .pw-pic { font-size: 2.8em; } .pm-slot:not(.worn) .pm-slot-art .pw-pic { opacity: .62; }
-.pm-slot-foot { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 2px; padding: .16em .35em; background: rgb(6 19 23 / .85); font-size: .92em; line-height: 1.2; color: var(--dim); } .pm-slot-foot strong { color: var(--bone); }
+.pm-slot-art { display: grid; place-items: center; align-content: center; gap: .3em; } .pm-slot-art .pw-pic { font-size: 2.8em; } .pm-slot.worn .pm-slot-art { gap: .1em; } .pm-slot.worn .pm-slot-art .pw-pic { font-size: 2.2em; } .pm-slot:not(.worn) .pm-slot-art .pw-pic { opacity: .62; }
+.pm-slot-foot { white-space: nowrap; letter-spacing: -.02em; display: flex; align-items: center; justify-content: space-between; margin: 0 2px 2px; padding: .16em .35em; background: rgb(6 19 23 / .85); font-size: .92em; line-height: 1.2; color: var(--dim); } .pm-slot-foot strong { color: var(--bone); }
 /* Can be bought: the foot lights up, and the frame breathes. */
 .pm-slot.ready .pm-slot-foot { background: linear-gradient(#e4b672, #c18f4d); color: var(--ink); } .pm-slot.ready .pm-slot-foot strong { color: inherit; } .pm-slot.ready .pm-slot-foot .o { fill: #7a4f1a; }
 .pm-slot.worn { --rim: transparent; } .pm-slot.ready::after { content: ""; position: absolute; inset: 0; box-shadow: 0 0 .9em rgb(255 200 115 / .8), inset 0 0 0 2px var(--rim, var(--lamp)); pointer-events: none; animation: pm-ready 1.9s ease-in-out infinite alternate; } @keyframes pm-ready { from { opacity: .25; } }

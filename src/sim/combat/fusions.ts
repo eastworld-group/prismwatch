@@ -54,7 +54,8 @@ export function directHit(run: Battle, source: number, i: number, base: number, 
   const x = e.x[i]!, y = e.y[i]!;
   damage(run, source, i, base, false);
   chill(run, source, i, stats);
-  if (stats.burnDps && (!stats.splash || stats.dps)) setAlight(run, source, i, stats);
+  // A blast leaves its fire on the ground. A blade burns what it cuts, blast or not.
+  if (stats.burnDps && (!stats.splash || stats.dps || run.state.weapons[source]?.weapon === 'buzz-blade')) setAlight(run, source, i, stats);
   const cold = fused(run, 'cyan');
   if (cold) slow(run, i);
   if (cold || stats.pierce) {
