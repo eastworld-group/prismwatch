@@ -115,19 +115,23 @@ export const SET_DEFS: readonly SetDef[] = [
     { name: 'Fortress', finals: ['Stronghold', 'Lighthouse'], text: 'Wall guns are 100% stronger, and +80 city health', effect: both(stat('turret-power', 1), flat('base-hp', 80)), shape: 1 }] },
 ];
 type Ends = readonly [number, number, number];
-/** Strength of the main gun and the one in the backpack, by the tier of the main gun. Measured with simulated runs, so that all six robots are equally strong at every tier. */
+/** Strength of the main gun and the one in the backpack, by the tier of the main gun. Measured with simulated runs, so that all six robots are equally strong at every tier. From tier 5 on it counts only until he chooses his type, a fifth below the finished types. */
 export const EVEN: Readonly<Record<SetId, Seven<number>>> = {
-  rook: [2.08, 1.91, 1.78, 1.91, 1.95, 1.56, 1.25],
-  juno: [0.72, 0.79, 0.9, 0.95, 0.86, 0.7, 0.65],
-  nix: [1.04, 1.09, 1.09, 0.96, 0.78, 0.7, 0.72],
-  hive: [0.62, 0.73, 0.91, 1.13, 1.22, 1.12, 1.11],
-  isla: [0.85, 0.91, 1.02, 1.08, 1.1, 1.13, 1.1],
-  bram: [0.93, 0.85, 0.68, 0.54, 0.48, 0.64, 0.72],
+  rook: [0.92, 0.89, 0.97, 0.95, 1.03, 1.17, 0.86],
+  juno: [0.78, 0.8, 0.64, 0.65, 1.09, 1.51, 2.36],
+  nix: [2.92, 2.84, 3.12, 2.8, 1.3, 2, 0.81],
+  hive: [0.35, 0.37, 0.66, 0.69, 0.85, 0.88, 1.56],
+  isla: [1.09, 1.24, 1.05, 0.98, 1.69, 2.3, 1.96],
+  bram: [0.98, 1.03, 0.83, 0.96, 1.3, 2.4, 2.8],
 };
-/** The same for the two builds of each suit, at tiers 5 to 7. */
+/** The same for the two types of each suit, at tiers 5 to 7. */
 export const EVEN_BUILD: Readonly<Record<SetId, readonly [Ends, Ends]>> = {
-  rook: [[1, 1, 1], [1, 1, 1]], juno: [[1, 1, 1], [1, 1, 1]], nix: [[1, 1, 1], [1, 1, 1]],
-  hive: [[1, 1, 1], [1, 1, 1]], isla: [[1, 1, 1], [1, 1, 1]], bram: [[1, 1, 1], [1, 1, 1]],
+  rook: [[0.67, 0.56, 0.51], [0.93, 0.69, 0.5]],
+  juno: [[0.96, 1.1, 2.05], [0.75, 1, 1.98]],
+  nix: [[1.65, 0.65, 0.53], [1.35, 0.66, 0.19]],
+  hive: [[0.72, 0.75, 0.69], [0.79, 0.53, 0.54]],
+  isla: [[1.24, 2.03, 2.82], [0.94, 1.32, 1.39]],
+  bram: [[0.95, 1.75, 2.59], [1.07, 2.27, 2.45]],
 };
 /** The four pieces of gear of a set, with any weapon and backpack, build a robot that fights beside Rusty. `tiers`: what all six need for each rank. It brings the first weapon of its set that Rusty does not carry, at this strength, and every rank of every robot adds a share to all damage for good. */
 export const HERO = { tiers: [3, 4, 5, 6, 7], power: [0.35, 0.5, 0.7, 0.85, 1], share: 0.04 } as const;
