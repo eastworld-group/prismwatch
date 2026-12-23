@@ -1,6 +1,6 @@
 import type { CrateId, ItemKey, ItemSlot, SetId, Speed, StageId, TurretId } from './ids';
 import type { FamilyId } from './content';
-import type { HeroRank } from './view';
+import type { Form, HeroRank } from './view';
 
 export const SAVE_VERSION = 4;
 
@@ -47,6 +47,8 @@ export interface SaveV4 {
   readonly worn: Readonly<Record<ItemSlot, ItemKey | null>>;
   /** Every item owned, worn ones included. */
   readonly bag: Readonly<Partial<Record<ItemKey, number>>>;
+  /** Rusty's evolution. Never goes back. */
+  readonly form: Form;
   /** The first real weapon has been chosen. */
   readonly armed: boolean;
   /** Robots built from a full set, with their rank. */

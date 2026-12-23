@@ -1,9 +1,9 @@
 import { FEATURES, SETS, SLOTS, type Feature, type Goal, type ItemKey, type MetaInfo, type Save, type StageId } from '../contracts';
-import { ACHIEVEMENTS, CRATES, HERO, MILESTONES, SET_DEFS, SLOT_MAX, SLOT_DEFS, STAGES, STAR_GOALS, PROGRESSION } from '../data';
+import { ACHIEVEMENTS, CRATES, FORMS, HERO, MILESTONES, SET_DEFS, SLOT_MAX, SLOT_DEFS, STAGES, STAR_GOALS, PROGRESSION } from '../data';
 import { apply } from './actions';
 import { arsenal, bonus, outfit, power, wornSets } from './config';
 import { achievementCount, orderById } from './counts';
-import { best, canMerge, heroInfo, mergeCount, pieces, ranks, tierOf } from './items';
+import { best, canMerge, formInfo, heroInfo, mergeCount, pieces, ranks, tierOf } from './items';
 import { bySlot, hasFeature, slotPrice, patrol } from './progression';
 import { turretInfo } from './turrets';
 
@@ -19,13 +19,14 @@ function inventory(s: Save) {
       now: bonus(def, level, tier), after: bonus(def, Math.min(level + 1, SLOT_MAX), tier), top: bonus(def, SLOT_MAX, tier),
     };
   });
-  return { slots, heroes: SETS.map(id => heroInfo(s, id)), merges: mergeCount(s) };
+  return { slots, form: formInfo(s), heroes: SETS.map(id => heroInfo(s, id)), merges: mergeCount(s) };
 }
 
-export function nextGoal(s: Save, { slots, heroes, merges } = inventory(s)): Goal {
+export function nextGoal(s: Save, { slots, form, heroes, merges } = inventory(s)): Goal {
   const crate = Object.values(CRATES).find(c => s.crates[c.id]);
   if (crate) return { text: `Open a ${crate.name}`, have: 1, need: 1 };
   if (hasFeature(s, 'gun') && !s.armed) return { text: 'Choose your first weapon', have: 1, need: 1 };
+  if (form.ready) return { text: `Evolve into ${FORMS[s.form]!.name}`, have: 1, need: 1 };
   const goal = heroes.find(h => h.set === s.goal)!;
   const ready = goal.ready ? goal : heroes.find(h => h.ready);
   if (ready && hasFeature(s, 'heroes')) {

@@ -1,4 +1,4 @@
-import type { Choice } from '../../contracts/view';
+import type { Choice } from '../kit';
 import { bolts, BONE, both, DAWN, disc, flare, flat, flats, INK, line, mass, mirror, nums, plate, prism, seam, SOCKETS, tierId, tongue, type DrawRobot, type Energy, type Ramp } from '../kit';
 
 const RED: Ramp = { lo: '#7d1f33', mid: '#c9303c', hi: '#ec5148', rim: '#ffb09a' };

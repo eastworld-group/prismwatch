@@ -109,6 +109,9 @@ export interface ItemDef {
   /** By tier, lowest first. */
   readonly perks: readonly ItemPerk[];
 }
+/** One evolution of Rusty. `needs`: the tier that all six worn items must have, or null for the first form. The bonus stays for good. */
+export interface FormDef { readonly name: string; readonly needs: ItemTier | null; readonly text: string; readonly effect: CardEffect | null; /** A share of all damage, for good. */ readonly share: number }
+
 export interface SetDef {
   readonly id: SetId;
   readonly name: string;

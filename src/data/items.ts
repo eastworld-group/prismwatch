@@ -1,4 +1,4 @@
-import type { CardEffect, ItemDef, ItemPerk, SetDef, SlotDef, StatId } from '../contracts/content';
+import type { CardEffect, FormDef, ItemDef, ItemPerk, SetDef, SlotDef, StatId } from '../contracts/content';
 import { SETS, SLOTS, type CrateId, type ItemKey, type ItemSlot, type ItemTier, type SetId, type StageId, type WeaponId } from '../contracts/ids';
 import { ROBOTS } from './robots';
 import { TRAITS } from './traits';
@@ -104,6 +104,16 @@ export const SET_DEFS: readonly SetDef[] = [
 ];
 /** A full set builds a robot that fights beside Rusty. `tiers`: what all six pieces need for each rank. It brings the first weapon of its set that Rusty does not carry, at this strength, and every rank of every robot adds a share to all damage for good. */
 export const HERO = { tiers: [3, 4, 5, 6, 7], power: [0.35, 0.5, 0.7, 0.85, 1], share: 0.04 } as const;
+/** Rusty evolves when all six worn items reach the next tier, whatever their set. */
+export const FORMS: readonly FormDef[] = [
+  { name: 'Scrap Rusty', needs: null, text: 'Built from what was lying around', effect: null, share: 0 },
+  { name: 'Tin Rusty', needs: 2, text: '+10% to all damage and +40 city health', effect: flat('base-hp', 40), share: 0.1 },
+  { name: 'Iron Rusty', needs: 3, text: '+10% to all damage and 1 more reroll each run', effect: flat('rerolls', 1), share: 0.1 },
+  { name: 'Steel Rusty', needs: 4, text: '+10% to all damage and 1 more card at the start', effect: flat('start-picks', 1), share: 0.1 },
+  { name: 'Golden Rusty', needs: 5, text: '+15% to all damage and +50% Power Shot damage', effect: stat('power-damage', 0.5), share: 0.15 },
+  { name: 'Blazing Rusty', needs: 6, text: '+15% to all damage, and all weapons fire 15% faster', effect: stat('fire-rate', 0.15), share: 0.15 },
+  { name: 'Prism Rusty', needs: 7, text: '+25% to all damage and 2 more cards at the start', effect: flat('start-picks', 2), share: 0.25 },
+];
 /** One of these is Rusty's first real weapon. The others drop later. */
 export const FIRST_GUNS: readonly SetId[] = ['rook', 'juno', 'nix'];
 

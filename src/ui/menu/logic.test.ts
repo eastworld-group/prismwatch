@@ -8,7 +8,7 @@ const levels = { gun: 1, pack: 1, armour: 1, core: 1, helmet: 1, glove: 1 };
 const empty = { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null };
 const save: Save = {
   version: SAVE_VERSION, revision: 0, coins: 50, runs: 0, stagesWon: [], bestWave: {}, losses: {}, bestEndless: 0, stars: {}, turrets: {}, pads: [],
-  levels, worn: empty, bag: {}, armed: false, heroes: {}, partner: null, goal: 'rook', crates: { salvage: 0, prime: 0 }, opened: 0,
+  levels, worn: empty, bag: {}, form: 1, armed: false, heroes: {}, partner: null, goal: 'rook', crates: { salvage: 0, prime: 0 }, opened: 0,
   sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [], counts: {}, colour: null,
   ascension: 0, ascensionBest: 0, seen: [], settings: DEFAULT_SETTINGS,
 };
@@ -20,7 +20,8 @@ const stages = (open: number) => STAGES.map(({ id }) => ({ id, open: id <= open,
 function known(overrides: Partial<MetaInfo> = {}, progress: Partial<Save> = {}): Known {
   return { save: { ...save, ...progress }, info: {
     features, slots, power: 100, powerAfter: () => null, stages: stages(1), sets: [], bag: [], heroes: [], heroBonus: '+0%',
-    outfit: { items: empty, weapons: [], partner: null }, loadout: [], turrets: [], pads: [], merges: 0,
+    form: { form: 1, needs: 2, met: { gun: false, pack: false, armour: false, core: false, helmet: false, glove: false }, done: 0, ready: false },
+    outfit: { form: 1, items: empty, weapons: [], partner: null }, loadout: [], turrets: [], pads: [], merges: 0,
     crateCost: { salvage: 0, prime: 0 }, pity: 1, patrol: () => ({ coins: 0, full: false, perHour: 0 }), milestones: () => [],
     orders: [], achievements: [], affordable: { slots: [], turrets: [] }, next: { text: 'Win stage 1', have: 0, need: 1 },
     ...overrides,

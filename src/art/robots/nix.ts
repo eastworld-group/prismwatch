@@ -1,6 +1,6 @@
 import { aura, blade, bolts, BONE, both, DAWN, disc, edgeLight, flare, flat, flats, INK, line, mass, plate, prism, seam, SOCKETS, tierId, type DrawRobot, type Energy, type Ramp } from '../kit';
 import type { Motion } from '../../contracts/art';
-import type { Choice } from '../../contracts/view';
+import type { Choice } from '../kit';
 
 const NIGHT: Ramp = { lo: '#241848', mid: '#3d2c72', hi: '#5f49a8', rim: '#c9aeff' };
 const VIOLET: Ramp = { lo: '#4a3090', mid: '#7a54cc', hi: '#a184ec', rim: '#eadcff' };

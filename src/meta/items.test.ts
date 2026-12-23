@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { SETS, SLOTS, type CrateId, type ItemKey, type ItemTier, type Save, type SetId } from '../contracts';
-import { CRATES, HERO, itemKey, lessonOf, SURE } from '../data';
-import { power } from './config';
+import { SETS, SLOTS, type CrateId, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId } from '../contracts';
+import { CRATES, FORMS, HERO, itemKey, lessonOf, SURE } from '../data';
+import { outfit, power } from './config';
 import { tierOf } from './items';
 import { apply, runConfig } from './index';
 import { infoFor } from './info';
 import { bySlot } from './progression';
 import { openCrate } from './rewards';
-import { newSave } from './save';
+import { clean, newSave } from './save';
 
 const options = { stage: 1, endless: false, seed: 1 };
 function bag(bag: Save['bag'], worn: Partial<Save['worn']> = {}): Save {
   const s = newSave();
-  return { ...s, runs: 6, armed: true, bag, worn: { ...s.worn, ...worn } };
+  return { ...s, runs: 15, armed: true, bag, worn: { ...s.worn, ...worn } };
 }
 function full(set: SetId, tier: ItemTier) {
   return Object.fromEntries(SLOTS.map(slot => [itemKey(set, slot, tier), 1]));
@@ -178,5 +178,35 @@ describe('robots and runs', () => {
       const s = bag({ ...full('juno', 3), [item]: 1 }, bySlot(k => itemKey('juno', k, 3)));
       expect(infoFor(s).powerAfter({ kind: 'wear', slot, item }), slot).toBeGreaterThan(power(s));
     }
+  });
+});
+
+describe('evolution', () => {
+  const at = (tier: ItemTier, odd: ItemTier = tier): Save => {
+    const worn = Object.fromEntries(SLOTS.map((slot, i) => [slot, itemKey(SETS[i]!, slot, slot === 'glove' ? odd : tier)])) as Record<ItemSlot, ItemKey>;
+    return { ...newSave(), armed: true, worn: { ...newSave().worn, ...worn }, bag: Object.fromEntries(Object.values(worn).map(key => [key, 1])) };
+  };
+  it('needs all six places at the next tier, from any mix of sets', () => {
+    expect(infoFor(at(2, 1)).form).toMatchObject({ form: 1, needs: 2, done: 5, ready: false });
+    expect(apply(at(2, 1), { kind: 'evolve' })).toBeNull();
+    const next = apply(at(2), { kind: 'evolve' })!;
+    expect(next.form).toBe(2);
+    expect(apply(next, { kind: 'evolve' })).toBeNull();
+  });
+  it('goes one step at a time to the last form, uses nothing up, stays, and always pays', () => {
+    let s = at(7);
+    for (let form = 2; form <= FORMS.length; form++) {
+      expect(infoFor(s).next.text).toContain(FORMS[form - 1]!.name);
+      const next = apply(s, { kind: 'evolve' })!;
+      expect(next).toMatchObject({ form, bag: s.bag, worn: s.worn });
+      expect(power(next)).toBeGreaterThan(power(s));
+      expect(outfit(next).form).toBe(form);
+      s = next;
+    }
+    expect(infoFor(s).form).toMatchObject({ needs: null, ready: false });
+    const bare = { ...s, worn: newSave().worn };
+    expect(clean(bare)!.form).toBe(7);
+    expect(clean({ ...bare, form: 99 })!.form).toBe(7);
+    expect(clean({ ...bare, form: undefined })!.form).toBe(1);
   });
 });

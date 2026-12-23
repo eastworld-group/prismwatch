@@ -1,5 +1,5 @@
 import type { CardEffect, Outfit, RunConfig, Save, SlotDef, WeaponId } from '../contracts';
-import { CHAPTERS, ECONOMY, GUN_AT, HERO, lessonOf, SET_DEFS, SLOT_DEFS, STAGES, STARTERS, TUNING, TURRET } from '../data';
+import { CHAPTERS, ECONOMY, FORMS, GUN_AT, HERO, lessonOf, SET_DEFS, SLOT_DEFS, STAGES, STARTERS, TUNING, TURRET } from '../data';
 import { pieces, ranks, setOf, tierOf } from './items';
 import { bySlot } from './progression';
 import { armed } from './turrets';
@@ -21,7 +21,7 @@ export function outfit(s: Save): Outfit {
   const pack = items.pack && sets.get(items.pack.set)!.weapons[1];
   const gun = items.gun && items.gun.tier >= GUN_AT.third ? sets.get(items.gun.set)!.weapons : null;
   const third = gun && (gun[2] === pack ? gun[3] : gun[2]);
-  return { items, weapons: [pack, third], partner: s.partner && { set: s.partner, rank: s.heroes[s.partner]! } };
+  return { form: s.form, items, weapons: [pack, third], partner: s.partner && { set: s.partner, rank: s.heroes[s.partner]! } };
 }
 
 export function arsenal({ items, weapons, partner }: Outfit) {
@@ -93,6 +93,10 @@ function build(s: Save, lesson = 0, rating = false) {
       effects.push(bonus.effect);
       share += bonus.share ?? 0;
     }
+  }
+  for (const form of FORMS.slice(0, s.form)) {
+    if (form.effect) effects.push(form.effect);
+    share += form.share;
   }
   for (const { id, trophy } of STAGES) if (s.stagesWon.includes(id)) effects.push(trophy.effect);
   if (share) effects.push({ kind: 'stat', stat: 'damage', amount: share * (1 + effects.reduce((sum, e) => sum + damageIn(e), 0)) });

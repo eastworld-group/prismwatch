@@ -1,5 +1,5 @@
 import { SLOTS, type ItemTier, type SetId, type WeaponId } from '../../contracts/ids';
-import type { HeroRank, Outfit } from '../../contracts/view';
+import type { Form, HeroRank, Outfit } from '../../contracts/view';
 import { GUN_AT, SET_DEFS } from '../../data/items';
 
 const arsenal = (id: SetId) => SET_DEFS.find(s => s.id === id)!.weapons;
@@ -21,7 +21,8 @@ export function previewOutfit(query: URLSearchParams): Outfit {
   const [name, level = '1'] = (query.get('partner') ?? '').split(':');
   const set = SET_DEFS.find(s => s.id === name)?.id;
   const partner = set && /^[1-5]$/.test(level) ? { set, rank: Number(level) as HeroRank } : null;
-  return { items, weapons, partner };
+  const form = Math.min(7, Math.max(1, Number(query.get('form')) || 1)) as Form;
+  return { form, items, weapons, partner };
 }
 
 export function previewLoadout(outfit: Outfit, loadout: WeaponId[]) {

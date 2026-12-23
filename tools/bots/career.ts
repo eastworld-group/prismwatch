@@ -1,5 +1,5 @@
 import { ITEM_TIERS, SLOTS, type CreateSim, type ItemTier, type Meta, type MetaAction, type SetId, type Speed } from '../../src/contracts';
-import { FIRST_GUNS, HERO, ITEMS, STAGES, TIER_NAMES } from '../../src/data';
+import { FIRST_GUNS, FORMS, HERO, ITEMS, STAGES, TIER_NAMES } from '../../src/data';
 import { createMeta } from '../../src/meta';
 import { tierOf } from '../../src/meta/items';
 import { simulate, type Bot } from './play';
@@ -7,7 +7,7 @@ import { simulate, type Bot } from './play';
 export interface Run { readonly stage: number; readonly won: boolean; readonly wave: number; readonly coins: number; readonly bought: number; readonly power: number; readonly best: boolean }
 export interface Career {
   readonly player: number; readonly slugs: { fired: number; hit: number }; readonly first: SetId;
-  readonly runs: Run[]; gunAt?: number; heroAt?: number; readonly tiers: Partial<Record<ItemTier, number>>;
+  readonly runs: Run[]; gunAt?: number; readonly forms: Record<number, number>; heroAt?: number; readonly tiers: Partial<Record<ItemTier, number>>;
   readonly wins: Record<number, number>; dry: number; error?: string;
 }
 
@@ -26,6 +26,7 @@ function equip(meta: Meta) {
   buildReady(meta);
   if (meta.info.merges) meta.act({ kind: 'merge-all' });
   meta.act({ kind: 'wear-best' });
+  while (meta.info.form.ready) if (!meta.act({ kind: 'evolve' })) throw Error('Rejected evolution');
   buildReady(meta);
 }
 
@@ -69,7 +70,7 @@ export function spend(meta: Meta, first: SetId): number {
 export function career(createSim: CreateSim, player: number, length: number, bot: Bot, speed: Speed = 1, slugs = { fired: 0, hit: 0 }): Career {
   const box = new Map<string, string>(), meta = createMeta({ getItem: (k) => box.get(k) ?? null, setItem: (k, v) => { box.set(k, v); } });
   const first = FIRST_GUNS[(player - 1) % FIRST_GUNS.length]!;
-  const c: Career = { player, first, slugs, runs: [], tiers: {}, wins: {}, dry: 0 };
+  const c: Career = { player, first, slugs, runs: [], tiers: {}, forms: {}, wins: {}, dry: 0 };
   let dry = 0;
   try {
     for (let i = 1; i <= length && !c.wins[STAGES.length]; i++) {
@@ -82,6 +83,7 @@ export function career(createSim: CreateSim, player: number, length: number, bot
       if (result.won) c.wins[stage] ??= i;
       if (meta.save.armed) c.gunAt ??= i;
       if (Object.keys(meta.save.heroes).length) c.heroAt ??= i;
+      for (let form = 2; form <= meta.save.form; form++) c.forms[form] ??= i;
       const top = tierOf(meta.info.bag[0]?.item ?? null);
       for (const tier of ITEM_TIERS) if (tier <= top) c.tiers[tier] ??= i;
     }
@@ -112,6 +114,7 @@ export function careerReport(all: readonly Career[], bot: Bot, length: number, s
     `| First weapon after run | ${span(ok.map(c => c.gunAt))} |`,
     `| First robot after run | ${span(ok.map(c => c.heroAt))} |`,
     ...HERO.tiers.map(t => `| First item at least tier ${TIER_NAMES[t - 1]} after run | ${span(ok.map(c => c.tiers[t]))} |`),
+    ...FORMS.slice(1).map((f, i) => `| ${f.name} after run | ${span(ok.map(c => c.forms[i + 2]))} |`),
     `| Runs among the first 10 with nothing to buy after | ${ok.reduce((n, c) => n + c.runs.slice(0, 10).filter(r => !r.bought).length, 0)} of ${ok.reduce((n, c) => n + Math.min(10, c.runs.length), 0)} |`,
     `| Campaign beaten | ${campaign(ok)} |`,
     ...FIRST_GUNS.map(set => `| First weapon · ${ITEMS.find(d => d.set === set && d.slot === 'gun')!.name} | ${campaign(ok.filter(c => c.first === set))} |`),

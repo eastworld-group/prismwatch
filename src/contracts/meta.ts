@@ -2,7 +2,7 @@ import type { CrateId, ItemKey, ItemSlot, ItemTier, SetId, StageId, TurretId, We
 import type { FamilyId } from './content';
 import type { Save, Settings } from './save';
 import type { RunConfig, RunResult } from './sim';
-import type { HeroRank, Outfit } from './view';
+import type { Form, HeroRank, Outfit } from './view';
 
 export type MetaAction =
   /** The family every run starts with. Opens with the first chapter. */
@@ -18,6 +18,8 @@ export type MetaAction =
   | { readonly kind: 'merge-all' }
   /** Wears the best item in every slot. The set of the weapon breaks ties. */
   | { readonly kind: 'wear-best' }
+  /** Rusty's next form. All six worn items must have its tier. Free, for good, one step at a time. */
+  | { readonly kind: 'evolve' }
   /** The robot to build next. */
   | { readonly kind: 'goal'; readonly set: SetId }
   /** Builds the robot of a set, or raises its rank as far as the pieces allow. Needs all six pieces of the set, each at least of the tier of that rank. Nothing is used up. The first one becomes the partner. */
@@ -79,6 +81,17 @@ export interface HeroInfo {
   readonly ready: boolean;
 }
 
+/** How far Rusty is from his next form. */
+export interface FormInfo {
+  readonly form: Form;
+  /** Tier that all six worn items need, or null at the top. */
+  readonly needs: ItemTier | null;
+  /** The places that are good enough already. */
+  readonly met: Readonly<Record<ItemSlot, boolean>>;
+  readonly done: number;
+  readonly ready: boolean;
+}
+
 /** Prices and limits the menus show, so no rule is written twice. */
 export interface MetaInfo {
   readonly features: Readonly<Record<Feature, boolean>>;
@@ -93,6 +106,7 @@ export interface MetaInfo {
   readonly sets: readonly { readonly set: SetId; readonly pieces: number }[];
   /** Every kind of item owned: best tier first, then by slot. `spare` leaves out a worn one. */
   readonly bag: readonly { readonly item: ItemKey; readonly count: number; readonly spare: number; readonly worn: boolean; readonly merges: boolean }[];
+  readonly form: FormInfo;
   /** In the order of SETS. */
   readonly heroes: readonly HeroInfo[];
   /** The bonus of all ranks together: "+12%". */

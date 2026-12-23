@@ -1,5 +1,5 @@
-import { ITEM_TIERS, SETS, SLOTS, type HeroInfo, type HeroRank, type ItemKey, type ItemSlot, type Save, type SetId } from '../contracts';
-import { HERO, ITEMS, itemKey, MERGE } from '../data';
+import { ITEM_TIERS, SETS, SLOTS, type FormInfo, type HeroInfo, type HeroRank, type ItemKey, type ItemSlot, type Save, type SetId } from '../contracts';
+import { FORMS, HERO, ITEMS, itemKey, MERGE } from '../data';
 import { bySlot, type Draft } from './progression';
 
 export const pieces = new Map(ITEMS.flatMap(item => ITEM_TIERS.map(tier =>
@@ -12,6 +12,13 @@ type Bag = Partial<Record<ItemKey, number>>;
 const descending = [...ITEM_TIERS].reverse();
 function bestTier(bag: Bag, slot: ItemSlot, set: SetId) {
   return descending.find(tier => bag[itemKey(set, slot, tier)]) ?? 0;
+}
+
+export function formInfo(s: Save): FormInfo {
+  const needs = FORMS[s.form]?.needs ?? null;
+  const met = bySlot(slot => needs === null || tierOf(s.worn[slot]) >= needs);
+  const done = SLOTS.filter(slot => met[slot]).length;
+  return { form: s.form, needs, met, done, ready: needs !== null && done === SLOTS.length };
 }
 
 export function heroInfo(s: Save, set: SetId): HeroInfo {

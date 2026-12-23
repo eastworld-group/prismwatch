@@ -1,4 +1,4 @@
-import type { Choice } from '../../contracts/view';
+import type { Choice } from '../kit';
 import { aura, bolts, both, DAWN, disc, flare, flat, flats, INK, line, mass, plate, prism, seam, SOCKETS, tierId, type DrawRobot, type Energy, type Ramp } from '../kit';
 import { keepsake } from './juno';
 

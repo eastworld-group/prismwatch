@@ -1,7 +1,7 @@
-import { FAMILY_IDS, SETS, SLOTS, type MetaAction, type Save } from '../contracts';
+import { FAMILY_IDS, SETS, SLOTS, type Form, type MetaAction, type Save } from '../contracts';
 import { ASCENSION, CRATES, FIRST_GUNS, itemKey, slotCost, turretCost } from '../data';
 import { fillOrders } from './counts';
-import { buildHero, merge, pieces, receive, wearBest } from './items';
+import { buildHero, formInfo, merge, pieces, receive, wearBest } from './items';
 import { hasFeature, slotPrice, patrol, type Draft } from './progression';
 import { cleanSettings, newSave } from './save';
 import { buyTurret, levelTurret, place } from './turrets';
@@ -32,6 +32,10 @@ export function apply(save: Save, action: MetaAction): Save | null {
     case 'goal':
       if (!SETS.includes(action.set)) return null;
       s.goal = action.set;
+      break;
+    case 'evolve':
+      if (!formInfo(s).ready) return null;
+      s.form = (s.form + 1) as Form;
       break;
     case 'build-hero':
       if (!hasFeature(s, 'heroes') || !SETS.includes(action.set) || !buildHero(s, action.set)) return null;

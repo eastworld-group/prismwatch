@@ -1,6 +1,6 @@
 import { bolts, BONE, both, DAWN, disc, flare, flat, flats, INK, line, mass, plate, prism, seam, SOCKETS, tierId, type DrawRobot, type Energy, type Ramp } from '../kit';
 import type { Motion } from '../../contracts/art';
-import type { Choice } from '../../contracts/view';
+import type { Choice } from '../kit';
 import { mitt, teeth } from './nix';
 
 const YELLOW: Ramp = { lo: '#a8691c', mid: '#efb02e', hi: '#ffcb52', rim: '#fff0ae' };

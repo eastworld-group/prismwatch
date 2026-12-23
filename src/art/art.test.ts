@@ -46,7 +46,7 @@ function outfit(items: Outfit['items']): Outfit {
   const weapons = (set: SetId) => SET_DEFS.find((s) => s.id === set)!.weapons;
   const left = items.pack && weapons(items.pack.set)[1];
   const gun = items.gun && items.gun.tier >= GUN_AT.third && weapons(items.gun.set);
-  return { items, weapons: [left, gun ? gun[gun[2] === left ? 3 : 2] : null], partner: null };
+  return { form: 1, items, weapons: [left, gun ? gun[gun[2] === left ? 3 : 2] : null], partner: null };
 }
 
 function suit(a: SetId, tier: ItemTier, b: SetId = a, mask = 0): Outfit {

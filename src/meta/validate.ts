@@ -1,5 +1,5 @@
-import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SETS, SLOTS, SPEEDS, TRACKS, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId, type Settings } from '../contracts';
-import { ACHIEVEMENTS, ASCENSION, CRATES, HERO, itemKey, MILESTONES, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
+import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SETS, SLOTS, SPEEDS, TRACKS, type Form, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId, type Settings } from '../contracts';
+import { ACHIEVEMENTS, ASCENSION, CRATES, FORMS, HERO, itemKey, MILESTONES, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
 import { fillOrders, orderById } from './counts';
 import { pieces } from './items';
 import { bySlot, hasFeature, type Draft } from './progression';
@@ -9,7 +9,7 @@ export function newSave(): Save {
   return {
     version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], stars: {}, bestWave: {}, losses: {}, bestEndless: 0,
     turrets: {}, pads: [null, null, null, null], levels: bySlot(() => 1), worn: bySlot(() => null),
-    bag: {}, armed: false, heroes: {}, partner: null, goal: 'rook', crates: { salvage: 0, prime: 0 },
+    bag: {}, form: 1, armed: false, heroes: {}, partner: null, goal: 'rook', crates: { salvage: 0, prime: 0 },
     opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
     counts: {}, colour: null, ascension: 0, ascensionBest: 0, seen: [], settings: { ...DEFAULT_SETTINGS },
   };
@@ -43,6 +43,7 @@ function inventory(v: Fields, s: Draft) {
   }
   s.bag = bag;
   s.armed = v.armed === true;
+  s.form = whole(v.form, FORMS.length, 1) as Form;
   s.levels = bySlot(slot => whole(fields(v.levels)[slot], SLOT_MAX, 1));
   s.worn = bySlot(slot => {
     const key = fields(v.worn)[slot] as ItemKey;

@@ -1,6 +1,8 @@
 import type { ArtPart, CharacterArt, Point } from '../contracts/art';
 
 /** Partner ranks 1 through 5 use these five drawings. */
+/** Which of two ways a big robot was built. The shipped ones use the first. */
+export type Choice = 0 | 1 | 2;
 export type Tier = 0 | 1 | 2 | 3 | 4;
 export const TIERS: readonly Tier[] = [0, 1, 2, 3, 4];
 /** `rebuild` is the way the main gun was rebuilt: 0 as bought, 1 the first option, 2 the second. The gun in the hand changes shape. */

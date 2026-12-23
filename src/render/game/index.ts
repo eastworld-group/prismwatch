@@ -9,6 +9,7 @@ import { BattleScene, type Costume } from './scene';
 const costume = (outfit: Outfit, look: string): Costume => ({ art: getOutfitArt(outfit), key: outfitKey(outfit), partner: outfit.partner, look: lookNamed(look) });
 /** Shown until the first `prepare`. */
 const BARE: Outfit = {
+  form: 1,
   items: { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null },
   weapons: [], partner: null,
 };
