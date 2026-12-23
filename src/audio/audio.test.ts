@@ -152,3 +152,15 @@ test('another scene or soundtrack fades the old one and starts its own', () => {
   expect(sources.length).toBeGreaterThan(before);
   expect(sources.slice(0, before).every(s => s.stopped)).toBe(true);
 });
+
+test('countdown warns, fizzles and tolls with distinct sounds', () => {
+  for (const [count, on, key] of [[0.1, true, 'boss-warning'], [0, false, 'break'], [0, true, 'breach']] as const) {
+    const { mix, sources } = fake();
+    mix.frame({
+      state: { config: {}, weapons: [], phase: 'combat', cards: [], wave: 15, hp: 5, maxHp: 5, boss: { trait: { count } } },
+      events: [{ kind: 'boss-trait', trait: 'countdown', on }],
+    } as unknown as RenderFrame);
+    expect(sources).toHaveLength(1);
+    expect(sources[0]!.buffer.duration).toBeCloseTo(sound(key).length / rate);
+  }
+});

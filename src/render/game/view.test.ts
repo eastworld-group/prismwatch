@@ -98,6 +98,75 @@ describe('bosses', () => {
     return { boss, enemies, aim: { x: 350, y: 100, auto: false, handUntil: 0 } } as unknown as SimState;
   };
 
+  it('snaps across a blink even with an interpolated enemy and suppresses calm flickers', () => {
+    for (const calm of [true, false]) {
+      const { bosses, enemies, effects, seen, wipe } = setup();
+      const trait = restingTrait();
+      const state = field({ boss: 'dead-channel', id: 1, second: false, mini: false, attack: null, stunned: 0, trait }, 230);
+      enemies.draw(state.enemies, 1, 0, 0.05, 1, 1);
+      bosses.draw(state, enemies, 0, 0.05, calm);
+      wipe();
+      state.tick = 124;
+      trait.blinked = 120;
+      state.enemies.x[0] = 410;
+      // The scene draws the boss before refreshing enemy positions.
+      const pop = vi.spyOn(effects, 'pop');
+      bosses.draw(state, enemies, 1, 0.05, calm);
+      expect(seen['under']!.some(q => q.x === 410)).toBe(true);
+      expect(pop.mock.calls.filter(c => c[6] === 0x93ebff).map(c => c[1])).toEqual(calm ? [] : [270, 410, 270, 410, 270, 410]);
+    }
+  });
+
+  it('fits both countdown tracks and the learned weapon beside the bar within budget', () => {
+    const { bosses, enemies, seen, wipe } = setup();
+    const trait = restingTrait();
+    const state = field({ boss: 'first-machine', id: 1, second: false, mini: false, attack: null, stunned: 0, trait }, 240);
+    enemies.draw(state.enemies, 1, 0, 0.05, 1, 1);
+    const draw = () => { wipe(); bosses.draw(state, enemies, 0, 0.05, true); return Object.values(seen).flat().length; };
+    const baseline = draw();
+    Object.assign(trait, { count: 0.8, stopped: 0.5, learned: 'buzz-blade' });
+    expect(draw() - baseline).toBeLessThanOrEqual(40);
+    expect(seen['foes']!.filter(q => q.pic === 'solid')).toHaveLength(28);
+    expect(seen['warn']!.some(q => q.pic === 'blade')).toBe(true);
+    trait.count = 0;
+    draw();
+    expect(seen['foes']!.filter(q => q.pic === 'solid')).toHaveLength(0);
+  });
+
+  it('links at most eight living machines, never missiles or overtime escorts', () => {
+    const { bosses, enemies, seen, wipe } = setup();
+    const state = field({ boss: 'scrap-surgeon', id: 1, second: false, mini: false, attack: null, stunned: 0, trait: restingTrait() }, 220);
+    const pool = state.enemies;
+    pool.hp[0] = 5;
+    enemies.draw(pool, 1, 0, 0.05, 1, 1);
+    Object.assign(state, { config: { ascension: 0 }, waveTick: 200 });
+    Object.assign(pool, { count: 14, id: Uint32Array.from({ length: 14 }, (_, i) => i + 1),
+      hp: new Float64Array(14).fill(5), kind: new Uint16Array(14).fill(ENEMIES.findIndex(e => e.id === 'scout')),
+      x: Float64Array.from({ length: 14 }, (_, i) => i ? i : 270), y: new Float64Array(14).fill(220) });
+    pool.hp[1] = 0;
+    pool.kind[2] = ENEMIES.findIndex(e => e.id === 'dart');
+    const links = () => { wipe(); bosses.draw(state, enemies, 0, 0.05); return seen['under']!.filter(q => q.pic === 'solid').map(q => q.x); };
+    expect(links()).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
+    state.waveTick = BOSS.overtime;
+    expect(links()).toEqual([]);
+  });
+
+  it('breaks glass once at its rim and skips sparks in reduced motion', () => {
+    for (const calm of [false, true]) {
+      const { bosses, enemies, effects, seen } = setup();
+      const state = field({ boss: 'prism-idol', id: 1, second: false, mini: false, attack: null, stunned: 0, trait: restingTrait() }, 230);
+      state.enemies.shield[0] = 10;
+      enemies.draw(state.enemies, 1, 0, 0.05, 1, 1);
+      const draw = () => bosses.draw(state, enemies, 1, 0.05, calm);
+      draw();
+      expect(seen['foes']!.filter(q => q.pic === 'cell')).toHaveLength(6);
+      const burst = vi.spyOn(effects, 'burst');
+      state.enemies.shield[0] = 0;
+      draw(); draw();
+      expect(burst).toHaveBeenCalledTimes(calm ? 0 : 6);
+    }
+  });
+
   it('keeps stop feedback at the boss and suppresses repeat captions and reduced flashes', () => {
     const { bosses, enemies, effects, seen, wipe, stage } = setup();
     const state = field({ boss: 'shuttlewight', id: 1, second: false, stunned: 0, mini: true, attack: null, trait: restingTrait() }, 190);

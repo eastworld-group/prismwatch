@@ -4,6 +4,8 @@
 // NAME: play fall landing burst volley beam elite crowd stress fusion won lost kinds foes tethers
 //       weapon&w=scorch-jet|rail-driver|arc-coil|gravity-charge|shield-pylon|siege-rocket  ground drones bolts wild core arrive
 //       boss&boss=rivetmaw&attack=clamp&half=1|2&hp=0.8&wind=0.6&lit=0.5&real=0&mini   strike|stopped (&boss &attack &half)  enter second death stun
+//       boss&trait=shell|plates|countdown|adapt|blink|descend|helpers|brood|engine|orbit (&main=weapon for adapt)
+//       road&road=quiet|storm (or another RoadId). Add &calm to preview reduced motion.
 //       skill&skill=eclipse
 // &turrets=missile-rack:20,cold-lamp:5 puts guns on the wall, from the left. In play they shoot.  &main=buzz-blade&blades=2&width=60 throws saws in play
 import type { EnemyId, EnemyPool, GearTier, ProjectileKind, ProjectilePool, RobotId, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, TurretId, WeaponId } from '../../contracts';
@@ -11,6 +13,7 @@ import { builtOutfit } from '../../art/registry';
 import { GROUND_KINDS, PROJECTILE_KINDS } from '../../contracts/sim';
 import { BOSS, restingTrait } from '../../data/bosses';
 import { ENEMIES } from '../../data/enemies';
+import { ROADS } from '../../data/roads';
 import { TUNING } from '../../data/tuning';
 import { TURRET, TURRETS } from '../../data/turrets';
 import { createFakeSim } from '../../dev/fakeSim';
@@ -192,6 +195,9 @@ function saws(): void {
 
 // ---------- Bosses ----------
 const boss = bossDefs.find((b) => b.id === query.get('boss')) ?? bossDefs[0]!, second = num('half', 1) === 2;
+const preview = bossDefs.flatMap(d => d.traits ?? []).find(d => d.kind === query.get('trait'));
+if (preview) bossDefs[bossDefs.indexOf(boss)] = { ...boss, traits: [preview] };
+const road = ROADS.find(r => r.id === query.get('road')) ?? ROADS[0]!;
 const attack = [...boss.attacks, ...boss.second.attacks].find((a) => a.id === query.get('attack')) ?? boss.attacks[0]!;
 const flip = second ? -1 : 1;
 let hulk = 0;
@@ -210,6 +216,39 @@ function warn(wind: number, lit: number): void {
 function bossTick(t: number): void {
   const tick = state.tick, b = state.boss;
   if (hulk && b) { E.prevX[0] = E.x[0]!; E.prevY[0] = E.y[0]!; E.x[0] = 270 + Math.sin(t * 0.013) * boss.sway * 0.8; }
+  if (scene === 'boss' && b && preview) {
+    const c = t % 240, trait = preview.kind, v = b.trait;
+    const signal = (on: boolean) => emit({ tick, kind: 'boss-trait', trait, on, x: E.x[0]!, y: E.y[0]! });
+    switch (trait) {
+      case 'shell': v.shut = Number(c < 120); if (c === 120 || !c) signal(!c); break;
+      case 'plates': E.shield[0] = c < 150 ? 100 : 0; if (c === 150 || !c) signal(!c); break;
+      case 'adapt': v.learned = main; break;
+      case 'helpers': if (t === 1) seeds(10, 380, 670); break;
+      case 'brood':
+        if (t % 90 === 1) {
+          E.count = 1;
+          signal(true);
+          for (let i = 0; i < 5; i++) enemy(S, E.x[0]! + (i - 2) * 32, E.y[0]! + 35, 30);
+        }
+        for (let i = 1; i < E.count; i++) { E.prevY[i] = E.y[i]!; E.y[i]! += 4; }
+        break;
+      case 'engine': if (!query.has('hp')) E.hp[0] = E.maxHp[0]! * (1 - c / 240); break;
+      case 'orbit': E.x[0] = 270 + Math.sin(t * 0.026) * 126; E.y[0] = boss.y + Math.cos(t * 0.026) * 72; break;
+      case 'descend': v.sunk = Math.min(c / 200, (240 - c) / 40); E.y[0] = boss.y + v.sunk * 330; break;
+      case 'blink':
+        E.x[0] = c < 120 ? 144 : 396;
+        if (!c || c === 120) { v.blinked = tick; signal(true); }
+        break;
+      case 'countdown': {
+        const breaks = t % 480 < 240;
+        v.count = c < 180 ? c / 180 : 0;
+        v.stopped = v.count * (breaks ? 1 : 0.42);
+        if (c === 1 || c === 180) signal(c === 1 || !breaks);
+        break;
+      }
+    }
+    if (!query.has('wind')) return;
+  }
   if (scene === 'boss' && b) {
     if (query.has('wind')) warn(num('wind', 0.6), num('lit', 0));
     else { const c = t % 240; if (c === 30) emit({ tick, kind: 'boss-warning', attack: attack.id, ticks: attack.warnTicks }); if (c >= 30 && c < 180) warn((c - 30) / 150, num('lit', 0) * Math.max(0, (c - 70) / 100)); if (c === 180) { const done = num('lit', 0) >= 1; b.attack = null; b.stunned = done ? 50 : 0; emit({ tick, kind: 'boss-attack', attack: attack.id, stopped: done, x: E.x[0]!, y: E.y[0]! }); } if (b.stunned > 0) b.stunned--; }
@@ -248,7 +287,14 @@ let beat = 0;
 const skill = (query.get('skill') ?? 'barrage') as SkillId;
 function direct(): void {
   const t = ++beat, tick = ++state.tick;
-  if (scene === 'weapon') weapon(t);
+  if (scene === 'road') {
+    if (t % 240 === 1) {
+      state.road = { id: road.id, from: 4, until: 7 };
+      emit({ tick, kind: 'road', road: road.id });
+      emit({ tick, kind: 'wave-start', wave: 4 });
+    } else if (t % 240 === 135) emit({ tick, kind: 'road-paid', road: road.id });
+  }
+  else if (scene === 'weapon') weapon(t);
   else if (scene === 'ground') { fly(); march(0.2, 120, 600); }
   else if (scene === 'drones') { if (t % 5 === 0 && P.count < 40) { const i = put(P, shotOf('drone'), 238, 784); P.vx[i] = rnd() * 6 - 3; P.vy[i] = -3 - rnd() * 3; } fly(); for (let i = 0; i < P.count; i++) { P.vx[i]! += Math.sin(t * 0.08 + i) * 0.4; } march(0.3, 60, 640); }
   else if (scene === 'bolts') { if (t % 24 === 1) { const i = put(P, shotOf('bolt'), 60 + rnd() * 420, 240); P.vx[i] = rnd() - 0.5; P.vy[i] = 3; } fly(); march(0.2, 60, 640); if (t % 90 === 1) patch('fire', 270, 500, 92, 80); if (t % 90 === 89) G.count = 0; state.weapons[0] = { weapon: 'lance-laser', rank: 4, cooldown: 0, targets: [E.id[3]!, E.id[5]!], ramp: 1, end: null }; }

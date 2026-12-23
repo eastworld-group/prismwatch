@@ -4,6 +4,7 @@ import type { SimEvent } from '../../contracts/events';
 import { FIELD_H, FIELD_W } from '../../contracts/ids';
 import type { Phase } from '../../contracts/sim';
 import type { RenderFrame } from '../../contracts/view';
+import { ROADS } from '../../data/roads';
 import { STAGES } from '../../data/stages';
 import { TUNING } from '../../data/tuning';
 import { Arcs, LIGHTNING, RAIL } from './arcs';
@@ -64,6 +65,10 @@ export class BattleScene extends Phaser.Scene {
   private cores!: Cores;
   private bosses!: Bosses;
   private numbers!: DamageNumbers;
+  private words!: Lettering;
+  private roadAge = 9;
+  private roadName = '';
+  private roadTint = WHITE;
   private banner!: Banner;
   private robot!: Robot;
   private turrets!: Turrets;
@@ -133,6 +138,7 @@ export class BattleScene extends Phaser.Scene {
     };
     this.bosses = new Bosses(atlas, layers, this.effects, this.arcs, words, stage);
     this.numbers = new DamageNumbers(atlas, layers.bodies);
+    this.words = words;
     this.banner = new Banner(atlas, layers.marks);
     this.turrets = new Turrets(this, this.ratio, atlas, layers, this.effects);
     this.enemies.onShieldBreak = (v) => { this.effects.shatter(v.x, v.y + v.size * 0.6, 9, 330, 0.9, 0x9fd4ff); this.effects.pop(atlas.ring, v.x, v.y, v.size / 80, v.size / 38, 0.3, 0x86c6ff, 1, 0.2); };
@@ -176,6 +182,7 @@ export class BattleScene extends Phaser.Scene {
     for (const part of [this.enemies, this.shots, this.effects, this.beams, this.scars, this.arcs, this.power, this.barrier, this.skills, this.cores, this.bosses, this.numbers, this.banner, this.robot]) part.clear();
     this.waiting.length = 0;
     this.strength = 1;
+    this.roadAge = 9;
     this.hold = this.shake = this.alarm = this.wash = this.wall = this.streak = 0;
     this.sinceHold = 9;
     this.lastTick = -1;
@@ -311,6 +318,19 @@ export class BattleScene extends Phaser.Scene {
       case 'family': this.flood(FAMILY_TINT[e.family], 0.8); effects.pop(atlas.shock, STAND.x, STAND.y - 55, 0.6, this.calm ? 2.4 : 9, 0.8, FAMILY_TINT[e.family], 1, 0.2); break;
       case 'core': this.cores.drop(e.x, e.y); break;
       case 'boss-start': { const small = state.boss?.mini ?? false; bosses.start(e.boss, e.id, small); if (!small) this.banner.clear(); break; }
+      case 'boss-trait':
+        bosses.traits.event(e.trait, e.on, e.x, e.y, this.calm, (state.boss?.trait.count ?? 0) > 0);
+        break;
+      case 'road': {
+        const road = ROADS.find(r => r.id === e.road);
+        this.roadTint = road?.hard ? 0xffaa62 : 0x84e5ff;
+        this.flood(this.roadTint, 0.52);
+        break;
+      }
+      case 'road-paid':
+        effects.pop(atlas.star, STAND.x, STAND.y - 55, 1, this.calm ? 1 : 2.4, 0.55, AMBER, 1, 0.2, this.layers.marks);
+        if (!this.calm) effects.jet(STAND.x, STAND.y - 55, 9, 420, 0.55, 5, AMBER, -Math.PI / 2, 2.6);
+        break;
       case 'boss-warning': bosses.warning(); break;
       case 'boss-attack': bosses.struck(e.attack, e.stopped, e.x, e.y, this.calm); if (!e.stopped) robot.flinch(0.6); break;
       case 'boss-second': bosses.half(); break;
@@ -323,9 +343,15 @@ export class BattleScene extends Phaser.Scene {
         effects.burst(STAND.x, STAND.y - 55, 40, 900, 0.7, 7, tint);
         break;
       }
-      case 'wave-start':
+      case 'wave-start': {
+        const road = state.road && e.wave >= state.road.from && e.wave <= state.road.until
+          ? ROADS.find(r => r.id === state.road?.id) : undefined;
+        this.roadAge = 0;
+        this.roadName = road?.name.toUpperCase() ?? '';
+        this.roadTint = road?.hard ? 0xffaa62 : 0x84e5ff;
         this.banner.show(e.wave);
         break;
+      }
       default:
         break;
     }
@@ -376,7 +402,7 @@ export class BattleScene extends Phaser.Scene {
     // Write first on the body layer so no number can cover a machine.
     this.numbers.draw(quick, this.pace, this.strength < 0.5);
     // The boss is drawn from the last place its picture had, then its escort in front of it.
-    this.bosses.draw(state, this.enemies, field, dt);
+    this.bosses.draw(state, this.enemies, field, dt, calm);
     this.shots.blade = bladeWidth(state);
     this.enemies.draw(state.enemies, frame.alpha, field, quick, calm ? 0.08 : 0.32, boss);
     this.shots.draw(state.projectiles, frame.alpha, quick, this.launched, robot.muzzle);
@@ -390,7 +416,14 @@ export class BattleScene extends Phaser.Scene {
     if (!this.bosses.ending) this.aftermath(state.phase, dt);
     effects.draw(quick);
     // The banner waits behind a card choice, so it is not missed.
-    if (combat) this.banner.draw(quick);
+    if (combat) {
+      this.banner.draw(quick);
+      if (this.roadAge < 1.5 && this.roadName && !state.boss) {
+        const a = Math.min(1, this.roadAge / 0.16, (1.5 - this.roadAge) / 0.35);
+        this.words.write(layers.marks, this.roadName, 270, 347, 1.1, this.roadTint, a, true, 2);
+      }
+      this.roadAge += quick;
+    }
 
     robot.draw(this.clock, dt, angleTo(state.aim.x, state.aim.y), this.beams.heat, state.phase);
 
