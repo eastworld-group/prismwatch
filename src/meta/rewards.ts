@@ -1,11 +1,11 @@
 import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemTier, type SetId, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CHAPTERS, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MILESTONES, OWN_SLOTS, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
+import { CHAPTERS, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MERGE, MILESTONES, OWN_SLOTS, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
 import { countRun, fillOrders, orderById, payAchievements, waveReached } from './counts';
 import { Rng } from '../sim/rng';
-import { receive, shaped } from './items';
+import { pieces, receive, shaped } from './items';
 import { ownSet } from './road';
 import { nextGoal } from './info';
-import { hasFeature, type Draft } from './progression';
+import { bySlot, hasFeature, type Draft } from './progression';
 
 function rollTier(rng: Rng, odds: readonly number[]): ItemTier {
   let roll = rng.float() * 100;
@@ -16,10 +16,21 @@ function rollTier(rng: Rng, odds: readonly number[]): ItemTier {
   return ITEM_TIERS.at(-1)!;
 }
 
-function drop(rng: Rng, own: SetId | null, set: SetId, tier: ItemTier) {
-  let slot = SLOTS[rng.int(SLOTS.length)]!;
+function drop(rng: Rng, own: SetId | null, set: SetId, tier: ItemTier, slot = SLOTS[rng.int(SLOTS.length)]!) {
   while (!own && OWN_SLOTS.includes(slot)) slot = SLOTS[rng.int(SLOTS.length)]!;
   return shaped(itemKey(set, slot, tier), own);
+}
+
+/** The place whose pieces, all merged, are worth least. One find of every run goes there, so a single missing item cannot hold up an evolution for long. */
+function behind(s: Save) {
+  const worth = bySlot(() => 0);
+  for (const [key, count] of Object.entries(s.bag) as [ItemKey, number][]) {
+    const { slot, tier } = pieces.get(key)!;
+    let each = count;
+    for (let t = 1; t < tier; t++) each *= MERGE;
+    worth[slot] += each;
+  }
+  return SLOTS.filter(slot => ownSet(s) || !OWN_SLOTS.includes(slot)).reduce((a, b) => worth[b] < worth[a] ? b : a);
 }
 
 export function openCrate(save: Save, crate: CrateId) {
@@ -44,9 +55,9 @@ function looseItems(s: Save, r: RunResult, stage: number) {
   const rng = new Rng(r.config.seed), odds = dropOdds(stage), hunt = huntOf(stage), own = ownSet(s);
   const others = SETS.filter(set => set !== hunt);
   const amount = Math.floor(r.wavesCleared / LOOT.wavesPerPiece) + Math.min(r.elites, LOOT.fromElites);
-  const items = Array.from({ length: amount }, () => {
+  const items = Array.from({ length: amount }, (_, i) => {
     const set = r.config.endless ? SETS[rng.int(SETS.length)]! : rng.int(100) < LOOT.hunt ? hunt : others[rng.int(others.length)]!;
-    return drop(rng, own, set, rollTier(rng, odds));
+    return drop(rng, own, set, rollTier(rng, odds), i ? undefined : behind(s));
   });
   if (r.won && !r.config.endless) items.push(drop(rng, own, hunt, Math.min(LOOT.bossBest, rollTier(rng, odds) + LOOT.bossBetter) as ItemTier));
   return items;

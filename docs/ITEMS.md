@@ -26,7 +26,7 @@ The goal: one small bucket robot who grows into one of **24 final forms**. The p
 5. **Armour, core, helmet and glove come in six sets**, each with its own ability. 2 and 4 pieces of a set pay a bonus.
 6. **Coins raise the place, not the item.** Levels 1 to 60, an ability at 5, 15, 25, 40 and 55.
 7. **Four pieces of gear of another robot build that robot** (with any weapon and backpack, tier B or better). It fights beside Rusty. Nothing is used up. Merging makes gear of the robot that the player collects: at first the other one of the path.
-8. **Every stage hunts one set** (`huntOf`): half of the gear that drops there belongs to it.
+8. **Every stage hunts one set** (`huntOf`): half of the gear that drops there belongs to it. The first find of a run always goes to the place that is furthest behind.
 9. **He stays Rusty**: his two round lamp eyes look out of every head, his red glove hangs on every body, his fire burns in every core.
 
 **The first hour.** Run 1: popgun, one chest. After run 2: the path. Then merge, raise, and evolve for the first time (Tin). Then one part after the other becomes real, until he is Iron.

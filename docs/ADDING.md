@@ -8,8 +8,8 @@ Almost everything is data. Change a file in `src/data/`, then run `npm run check
 | A family power | `src/data/families.ts` | A hook, if it does something new |
 | A weapon pair | `src/data/pairs.ts` | Nothing |
 | A weapon trait | `src/data/traits.ts` | Nothing |
-| A piece of gear | `src/data/gear.ts` | An icon in `src/ui/menu/gearIcons.ts` |
-| A step on a path | `src/data/paths.ts` | Nothing. It is what the player sees; `PATH_AT` says when things open |
+| An item | `src/data/items.ts` (`SET_DEFS`, `OTHERS`) | A drawing in `src/art/items/` and its part in `src/art/robots/` |
+| A step on the road, a final build | `src/data/items.ts` (`FORMS`, `WAY_DEFS`, `builds`) | For a build: its shape in `src/art/builds.ts`. `node tools/outfits.mjs --check-finals` checks that all 24 differ |
 | A visitor's deal | `src/data/cards.ts` | Nothing |
 | A mission or achievement | `src/data/economy.ts` | `src/meta/counts.ts` if it counts something new |
 | A stage | `src/data/stages.ts`, with a trophy, and its chapter | A number in `TUNING.stageHp` |
@@ -17,8 +17,8 @@ Almost everything is data. Change a file in `src/data/`, then run `npm run check
 | A boss | `src/data/bosses.ts` | `BossId`, and a drawing in `src/render/game/drawBosses.ts` |
 | A wall gun | `src/data/turrets.ts` | `TurretId`, how it fires in `src/sim/combat/turrets.ts`, and a drawing in `src/art/turrets.ts` |
 | An enemy | `src/data/enemies.ts` | `EnemyId`, its behaviour in `src/sim/foes/enemies.ts`, and a drawing in `src/render/game/drawEnemies.ts` |
-| A robot | `src/data/robots.ts` | `RobotId` and `SkillId`, the skill in `src/sim/combat/skills.ts`, a drawing in `src/art/robots/`, its place in `src/data/paths.ts`, and where gear sits on it in `src/art/gear.ts` |
-| A weapon | `src/data/weapons.ts` | `WeaponId`, its traits, an icon in `src/ui/game/icons.ts`, a drawing in `src/render/game/shots.ts` or `beams.ts`, and its place in `src/data/paths.ts` |
+| A robot | `src/data/robots.ts` and a set in `src/data/items.ts` | `RobotId`, `SetId` and `SkillId`, the skill in `src/sim/combat/skills.ts`, a drawing in `src/art/robots/`, and a row in `EVEN` measured with simulated runs |
+| A weapon | `src/data/weapons.ts` | `WeaponId`, its traits, an icon in `src/ui/game/icons.ts`, a drawing in `src/render/game/shots.ts` or `beams.ts`, its mount in `src/art/mounts.ts`, and a set in `src/data/items.ts` that carries it |
 
 ## What an effect can do
 

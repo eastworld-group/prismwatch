@@ -1,14 +1,14 @@
-# Prismwatch: game design, fourth version
+# Prismwatch: game design, sixth version
 
-*The player likes version 2 and asked for: fitting music, a view of what each upgrade can become, changing backgrounds, more bosses, wall guns to buy and place, and one barebones robot that becomes what they want by buying upgrades. A consultant's audit is in `docs/research/audit-v3.md`. After version 3 the player said two things: the upgrades did not feel different from each other, and the hands should have nothing to do. Version 4 answers both: the robot fights by itself, and choosing upgrades is the game.*
+*Version 6 rebuilds how the robot grows. Before, he levelled up and then turned into another robot out of nowhere. Now he wears six items, merges them, and evolves along a road the player chooses: 1, 3, 6, 12, 24 forms. The full rules are in `docs/ITEMS.md`. In battle the robot still fights by himself, and choosing upgrades is the game.*
 
 **The promise.** You own a pathetic robot. The city sends it out anyway. Every run makes it visibly better, until it is a walking arsenal of the kind *you* chose.
 
 ## The loop
-1. **Home.** Three things: your robot, the one upgrade the coins are best spent on, and a big Play button. Three buttons below: Upgrades (path, parts, weapons, wall), Home, Rewards (crates, goals). A dot means something new or a reward to take, never just that something can be bought.
+1. **Home.** Three things: your robot, the one thing to do next, and a big Play button. Three buttons below: Rusty (items, robots, wall), Home, Rewards (chests, goals). A dot means something new or a reward to take, never just that something can be bought.
 2. **Run.** Missiles and machines fall on the city. The robot fights by itself. Kills give Energy, Energy gives card picks at the end of a wave. Every wave survived gives at least one card, so whoever falls behind still gets choices. At most three at once: the rest waits for the next wave, and nothing is lost before the boss. Waves are 20 s, the boss is wave 15.
-3. **Lose or win**, get coins, gear and crates. Never nothing.
-4. **Buy**: the next thing on the robot's road, a part, a weapon, a wall gun, a merge. See it on the robot. Go again.
+3. **Lose or win**, get coins, items and chests. Never nothing. One find of every run goes to the place that is furthest behind.
+4. **Merge, wear, raise, evolve.** One big button always suggests the next step. See it on the robot. Go again.
 
 A run can be left in the middle, also by closing the page, and goes on later. A lost run starts again at wave 1. A won stage stays won.
 
@@ -34,24 +34,25 @@ The strategy is in the picks. Every card shows one big word, its own picture and
 
 - The dots on a card show how far a family is, and the third and sixth card open with a banner. Started families come back more often in the next choices, so a plan can be followed.
 - A higher weapon rank counts for the colour of that weapon.
-- Every family can reach six cards with every robot, also with Rusty.
+- Every family can reach six cards with every robot, also with Scrap Rusty.
 - A fixed amount on a card never falls below its share of what the weapons do, so an early card is still worth something at the end (`COMBAT.flatSeconds`).
 
 ## The field: wide, with things falling through it
 The field is still 540 x 960 units, but everything on it is about 30% smaller, so there is far more sky. **Warheads and darts** fall at a slant with long smoke trails, speed up on the way down, and blow a crater into the city if nobody stops them. Shot down high up, they burst harmlessly. Machines (scouts, hulks...) come between them.
 
-## The robot: one start, three paths, six endings
-Nothing levels up by itself. **Coins buy named things, one after the other**, and the whole tree is on screen from the first day.
+## The robot: one start, 24 endings
+**Rusty** is the only start: a bucket head, odd legs and a popgun. After two runs the player chooses a path and gets the first real weapon. All six items at tier C, B, A, S, SS and SSS make him evolve, and at three of these steps he asks one question.
 
-**Rusty** is the only start: a bucket head, odd legs and a popgun. Four cheap repairs, then the player buys a path:
-
-| Path | Job | Main gun, then weapons | Becomes |
+| Path | Job | Robot | Main gun, backpack, third weapon |
 |---|---|---|---|
-| Missile | Crowds | Seeker Missiles, Siege Rocket, then Gravity Charge or Arc Coil | Rook, or Hive |
-| Laser | One tough target | Lance Laser, Cryo Beam, then Scorch Jet or Gravity Charge | Juno, or Isla |
-| Blade | Lines, up close | Buzz Blade, Arc Coil, then Rail Driver or Shield Pylon | Nix, or Bram |
+| Missile | Crowds | Rook | Seeker Missiles, Siege Rocket, Arc Coil |
+| | | Hive | Seeker Missiles, Arc Coil, Gravity Charge |
+| Laser | One tough target | Juno | Lance Laser, Scorch Jet, Cryo Beam |
+| | | Isla | Lance Laser, Cryo Beam, Arc Coil |
+| Blade | Lines, up close | Nix | Buzz Blade, Rail Driver, Arc Coil |
+| | | Bram | Buzz Blade, Scorch Jet, Shield Pylon |
 
-A path has 15 purchases: skill, second weapon, look, side slot, **fork: which robot**, third weapon and look, second side slot, reactor, look, **fork: the main gun rebuilt**, second skill use, **fork: purpose**, head start, and the **final machine**. Forks can be switched for free. The numbers are in `PATH_AT` (`src/data/paths.ts`); in code the count of things bought is called `level`. Other paths cost coins, and learn from the best one at half price. Side slots carry weapons of other owned paths.
+The third weapon comes with a weapon of tier S. The side path adds a small weapon of another path. The six robots were measured against each other at every tier (`EVEN` in `src/data/items.ts`): the choice is about taste, not about the right answer.
 
 ## Wall guns
 Six guns stand on four places on the city wall. They fire on their own and never fill boss marks. Each has 20 marks and a new ability and look at 5, 10, 15 and 20. A place opens at the start and after stages 1, 3 and 5. One new gun adds about 8% to a robot's damage, four finished ones about a third: help, not a replacement for a plan.
@@ -72,13 +73,13 @@ A card adds its share on top of everything bought. +25% is a quarter more in sta
 ## Bosses
 Ten bosses, and a smaller one halfway through every stage that pays a rare card. In the first chapter each stage has its own. They come back in the later chapters, where the rules of the place make them different fights. The first six teach marks. The last four each bend one rule: marks that move and open in turn (Shuttlewight), a mark that counts half filled (Ladlejack), aiming in a mirror and finding the real pane (Twinpane), and holding still or coming back (The Hollow Crown).
 
-## Six parts, and gear
-Firepower (damage), Trigger (fire rate), City wall (city health), Energy core (energy and skill), Power Shot (its damage), Repair crew (repair). At levels 5, 15, 25, 40 and 55 a part gets an ability. Each part has 60 marks (Mk) **that stay with the slot**, and wears one piece of gear. Gear has 3 families a slot and 5 tiers: Common, Good, Rare, Epic, Legendary. From Rare a piece has a perk that changes how a run plays, and a stronger one at Legendary. **Any 3 pieces of one slot and tier merge** into the next tier. Gear shows on the robot in the tier's colour, at home and in battle.
+## Six items
+Weapon (damage), backpack (fire rate), armour (city health), core (energy and skill), helmet (Power Shot) and glove (repair). Coins raise the place, up to level 60, with an ability at 5, 15, 25, 40 and 55. Items have seven tiers: D, C, B, A, S, SS, SSS. **Any 3 of one place and tier merge** into the next. Armour, core, helmet and glove come in six sets with a bonus at 2 and 4 pieces, and four pieces of another robot build that robot, who then fights beside Rusty.
 
-**Crates** come from milestones (waves 3, 7, 11 and 15 of every stage, once), from missions, or for coins. The odds are on screen. A Prime crate holds an Epic at least every 10th time. There is nothing to buy with money, no energy, no ads, no daily chores.
+**Chests** come from milestones (waves 3, 7, 11 and 15 of every stage, once), from missions, or for coins. The odds are on screen and get better after every 5 stages won. A Prime chest holds a great item at least every 10th time. There is nothing to buy with money, no energy, no ads, no daily chores.
 
 ## In a run
-- Cards: ranks for your weapons, stats, behaviours, fusions of two colours. The three cards of a choice do three different kinds of thing where possible, and every choice holds at least one card for a weapon you have. Rusty gets no Epic or Legendary cards.
+- Cards: ranks for your weapons, stats, behaviours, fusions of two colours. The three cards of a choice do three different kinds of thing where possible, and every choice holds at least one card for a weapon you have. Without a real weapon there are no Epic or Legendary cards.
 - **The mechanic** comes after wave 5: a free gift. **The dealer** comes after wave 10: strong things for a piece of your health.
 - Colours still mix: red + green, green + blue, red + blue, each a fusion that changes every hit.
 
@@ -86,23 +87,26 @@ Firepower (damage), Trigger (fire rate), City wall (city health), Energy core (e
 Three on every stage: win, win with 8 cards of one colour, win with the city at full health. They can come from different runs. Each pays coins once, and all three a Prime crate. The second asks for a plan: a simulated player who does not plan for it has it in about half of the wins, one who does in nearly all.
 
 ## What opens when
-Parts, robot purchases and the tree: at once. Crates: run 1. Missions: run 2. Wall guns: run 3. Paths: when Rusty is finished (run 4 to 6). Weapons: with the path. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Your colour: stage 10. Ascension: stage 30. Whoever cleared an Ascension level when the campaign had ten stages keeps it.
+Items: at once. Chests: run 1. Path and first weapon: after run 2. Missions: run 4. Robots that fight beside Rusty: run 15. Wall guns: stage 2. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Your colour: stage 10. Ascension: stage 30. Whoever cleared an Ascension level when the campaign had ten stages keeps it.
 
 ## Balance goals (bots check them)
 | | Goal |
 |---|---|
-| First run, sensible player | Reaches wave 3 to 7, then falls |
+| First run, sensible player | Reaches wave 4 to 7, then falls |
 | After every run in the first 10 | At least one upgrade can be bought |
-| Path chosen | Run 4 to 6 |
-| Stage 1 won | Run 2 to 6 |
+| Path chosen | After run 2 |
+| Stage 1 won | Run 2 to 5, with the first real weapon |
+| First evolution (Tin) | Run 6 to 12 |
+| Final form (Golden) | Run 55 to 100 |
+| The six robots | Equally strong at every tier, within about a quarter |
 | A plan against random picks | At least three times the wins |
 | The seven families | Each wins about as often as the others, with no family that is a trap and none that is always best |
 | Campaign beaten | Run 160 to 330: 13 hours or more at x2, 9 or more at x4 |
-| Longest streak of losses with no new best wave | About 15 for the middle player, and never a wall: every lost try gives 6% more damage on that stage, up to 120%, until it is won |
+| Longest streak of losses with no new best wave | About 10 for the middle player, and never a wall: every lost try gives 6% more damage on that stage, up to 120%, until it is won |
 
 ## Rules that do not bend
 - The sim is pure, seeded and stepped at 60 ticks a second. Same seed and commands, same run on every engine.
 - No card is offered that does nothing for the current build.
-- Colour is always paired with a shape: red triangle, green square, blue circle. Gear tiers are also named and have 1 to 5 pips.
+- Colour is always paired with a shape: red triangle, green square, blue circle. Item tiers are also written as letters.
 - At most 8 ticks a frame. Past that the game slows down. It never freezes.
 - Nothing to buy, no ads, no energy, no daily chores. Nothing copied from another game.
