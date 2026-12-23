@@ -6,17 +6,16 @@ import { ICONS } from '../game/icons';
 import { living } from './art';
 import { gearIcon, PART_ICONS } from './gearIcons';
 import { levelRobot } from './growth';
-import { familyOf, mustChoose, robotDef, ROBOT_GAIN, tierOf, unexplained } from './logic';
+import { familyOf, mustChoose, robotDef, ROBOT_GAIN, stageLook, tierOf, unexplained } from './logic';
 import { FLOAT_MS, amount, buyButton, counter, introLine, keyed, levelTrack, pips, price, replay, type Ctx, type Screen } from './parts';
 import { partSheet } from './partSheet';
-import type { Stages } from './stage';
+import { sky, type Stages } from './stage';
 
 const svg = (box: string, inner: string, fit = '') => `<svg viewBox="${box}" ${fit} focusable="false">${inner}</svg>`;
-/** The back wall of the workshop: ribs, a beam with a hook, shelves of leftovers. */
-const WALL = svg('0 0 400 400', `<path fill="#0f2b33" d="M0 0H400V400H0Z"/><path fill="#0c242b" d="${[20, 100, 180, 260, 340].map((x) => `M${x} 0h40v330h-40Z`).join('')}"/>
-<path fill="#1b434d" d="${[18, 98, 178, 258, 338].map((x) => `M${x} 0h3v330h-3Z`).join('')}M0 330H400V334H0Z"/><path fill="#071a20" d="M0 334H400V400H0Z"/>
-<path fill="#0a1f26" d="M0 46H400V64H0Z"/><path fill="#1b434d" d="M0 46H400V49H0Z"/><path fill="none" stroke="#0a1f26" stroke-width="5" d="M62 64V112a11 11 0 1 0 16 10"/>
-<path fill="#0a1f26" d="M296 150H392V156H296ZM304 118h22v32h-22ZM332 130h30v20h-30ZM368 110h14v40h-14ZM8 210H104V216H8ZM16 186h34v24h-34ZM58 176h12v34h-12ZM76 194h22v16h-22ZM300 262H396V268H300ZM312 236h18v26h-18ZM338 244h40v18h-40Z"/>`, 'preserveAspectRatio="xMidYMax slice"');
+/** The workshop, its door open to the stage that comes next. */
+const WALL = svg('0 0 400 400', `<path fill="#0f2b33" d="M0 0H72V334H0ZM328 0H400V334H328ZM72 0H328V52H72Z"/><path fill="#0c242b" d="M20 0h34v330H20ZM346 0h34v330h-34Z"/>
+<path fill="#071a20" d="M0 334H400V400H0Z"/><path fill="#1b434d" d="M0 330H400V334H0ZM68 52h5v278h-5ZM327 52h5v278h-5ZM68 52H332V57H68Z"/>
+<path fill="#0a1f26" d="${[90, 130, 170, 210, 250, 290].map((x) => `M${x} 30h20l-12 22h-20Z`).join('')}M0 22H400V30H0Z"/><path fill="none" stroke="#0a1f26" stroke-width="5" d="M92 52V92a11 11 0 1 0 16 10"/>`, 'preserveAspectRatio="xMidYMax slice"');
 const PAD = svg('0 0 300 84', `<ellipse cx="150" cy="50" rx="146" ry="32" fill="#040e11"/><ellipse cx="150" cy="40" rx="142" ry="32" fill="#2a545c"/><ellipse cx="150" cy="36" rx="142" ry="32" fill="#1c3740"/>
 <ellipse cx="150" cy="36" rx="122" ry="26" fill="none" stroke="#d4a861" stroke-width="5" stroke-dasharray="26 15"/><ellipse cx="150" cy="36" rx="100" ry="20" fill="#24505a"/><ellipse cx="150" cy="36" rx="100" ry="20" fill="none" stroke="#0c242b" stroke-width="2"/>`);
 
@@ -27,13 +26,13 @@ export interface Home extends Screen {
 
 export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | null): Home {
   const { meta } = ctx;
-  let intro: ReturnType<typeof unexplained> = null, wears = '';
+  let intro: ReturnType<typeof unexplained> = null, wears = '', seen = '';
 
   // The robot stays on the page between draws, so it never stops breathing.
   const robot = h('div', 'pm-robot'), left = h('div', 'pm-side-slots'), right = h('div', 'pm-side-slots right'), number = h('strong'), floats = h('span', 'pm-floats');
   const power = counter(number, meta.info.power), plaque = h('div', 'pm-power', h('span', '', pic(ICONS.energy), 'Power'), number, floats);
   plaque.setAttribute('role', 'img');
-  const wall = pic(WALL, 'pm-wall'), hero = h('div', 'pm-hero', wall, h('span', 'pm-lamp'), pic(PAD, 'pm-pad'), robot, plaque, left, right);
+  const wall = pic(WALL, 'pm-wall'), door = h('div', 'pm-door'), hero = h('div', 'pm-hero', door, wall, h('span', 'pm-lamp'), pic(PAD, 'pm-pad'), robot, plaque, left, right);
 
   function slot(id: PartSlot, name: string): HTMLElement {
     const { info } = meta, part = info.parts[id], ready = info.affordable.parts.includes(id), sheet = partSheet(ctx, id);
@@ -68,6 +67,8 @@ export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | nu
     draw() {
       const { info } = meta, key = outfitKey(info.outfit);
       if (key !== wears) { wears = key; robot.replaceChildren(living(info.outfit)); }
+      const look = stageLook(stages.stage);
+      if (look !== seen) { seen = look; door.replaceChildren(sky(look, 0.9)); }
       power.to(info.power);
       plaque.setAttribute('aria-label', `Power ${amount(info.power)}`);
       PARTS.forEach((p, i) => {

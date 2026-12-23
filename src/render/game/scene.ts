@@ -11,7 +11,8 @@ import { makeAtlas, type Atlas } from './atlas';
 import { Barrier, crest } from './barrier';
 import { Beams } from './beams';
 import { Bosses, type Stage } from './bosses';
-import { LIGHTS_TOP, OVERSCAN, PAINT_TOP, paintCity, SKY_MAX, type LookName } from './city';
+import { paintCity } from './city';
+import { LIGHTS_TOP, LOOKS, OVERSCAN, PAINT_TOP, SKY_MAX, type LookName } from './skies';
 import { Effects } from './effects';
 import { BLOOD, Enemies } from './enemies';
 import { Ground } from './ground';
@@ -84,6 +85,8 @@ export class BattleScene extends Phaser.Scene {
   private next = 0;
   /** 0 to 1: how fast things are dying now. It lights the city. */
   private streak = 0;
+  /** 0 to 3: how far the sky has turned. */
+  private threat = 0;
 
   private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)');
   /** No full-screen flashes. */
@@ -136,7 +139,8 @@ export class BattleScene extends Phaser.Scene {
     const change = async () => {
       if (next.look !== this.worn.look) {
         const key = `city-${next.look}`, lights = `lights-${next.look}`, old = this.worn.look;
-        paintCity(this, key, lights, next.look, this.ratio);
+        const painted = paintCity(next.look, this.ratio);
+        this.textures.addCanvas(key, painted.city); this.textures.addCanvas(lights, painted.lights);
         if (this.city) { this.city.setTexture(key); this.windows.setTexture(lights); this.textures.remove(`city-${old}`); this.textures.remove(`lights-${old}`); }
         else {
           this.city = this.add.image(-OVERSCAN, PAINT_TOP, key).setOrigin(0).setScale(1 / this.ratio).setDepth(0);
@@ -332,6 +336,7 @@ export class BattleScene extends Phaser.Scene {
     // Things that happen 4 times as often must also be over sooner.
     const quick = dt * (this.pace < 1.5 ? 1 : this.pace < 3 ? 1.3 : 1.7), { calm } = this;
 
+    this.threaten(state.wave, dt);
     this.glow(dt);
     this.skills.draw(state.skill, this.clock, dt);
     this.scars.draw(this.clock, dt);
@@ -368,6 +373,16 @@ export class BattleScene extends Phaser.Scene {
     this.shake = Math.max(0, this.shake - dt * 2.6);
     const reach = this.shake * this.shake * 13, t = this.clock;
     this.cameras.main.setScroll(reach * Math.sin(t * 71), reach * Math.sin(t * 89 + 2) - extent.sky);
+  }
+
+  /** The sky darkens over a run: another colour after wave 5 and again after wave 10, with fires behind the roofs. */
+  private threaten(wave: number, dt: number): void {
+    const goal = clamp((wave - 1) / 5, 0, 2.8), { ground, under } = this.layers, { solid, soft } = this.atlas, [first, second] = LOOKS[this.worn.look as LookName].threats;
+    this.threat = this.lastTick < 60 ? goal : this.threat + (goal - this.threat) * Math.min(1, dt * 0.7);
+    const mid = (FIELD_H - extent.sky) / 2, tall = FIELD_H + extent.sky, a = clamp(this.threat - 0.6, 0, 1), b = clamp(this.threat - 1.6, 0, 1);
+    if (a > 0) ground.sprite(solid, FIELD_W / 2, mid, (FIELD_W + 60) / 8, (tall + 60) / 8, 0, first, 0.26 * a * (1 - b * 0.6));
+    if (b > 0) ground.sprite(solid, FIELD_W / 2, mid, (FIELD_W + 60) / 8, (tall + 60) / 8, 0, second, 0.36 * b);
+    if (a > 0) under.line(soft, -20, 880, FIELD_W + 20, 880, 150 + 130 * b, 150 + 130 * b, 0xff6a30, (0.12 + 0.16 * b) * a, (0.12 + 0.16 * b) * a);
   }
 
   /** The city answers a streak of kills: its windows light up and a warm glow climbs from the streets. */

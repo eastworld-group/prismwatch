@@ -149,7 +149,7 @@ export interface StageDef {
   readonly id: StageId;
   readonly name: string;
   /** Which sky and city the renderer paints. */
-  readonly look: 'night' | 'dusk' | 'ice' | 'furnace' | 'void';
+  readonly look: 'night' | 'dusk' | 'furnace' | 'storm' | 'ice' | 'void' | 'toxic' | 'ash' | 'mirror' | 'crown';
   /** A boss wave has a boss, and only the escort listed. Its health comes from the boss, not the wave budget. */
   readonly waves: readonly { readonly enemies: Readonly<Partial<Record<EnemyId, number>>>; readonly elite?: { readonly enemy: EnemyId; readonly points: number }; readonly boss?: BossId }[];
 }

@@ -1,10 +1,5 @@
 /* ---------- Results ---------- */
-.pm-sky { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(var(--sky-1), var(--sky-2) 62%, var(--sky-3)); --sky-1: #08191e; --sky-2: #113642; --sky-3: #2d6470; --far: #0f313b; --near: #0a2027; }
-.pm-sky[data-look=dusk] { --sky-2: #3a2c45; --sky-3: #b0644d; --far: #352538; --near: #1b1a25; }
-.pm-sky[data-look=ice] { --sky-2: #24506a; --sky-3: #9cc8d4; --far: #2a5568; --near: #123040; }
-.pm-sky[data-look=furnace] { --sky-2: #4a211b; --sky-3: #c65a2a; --far: #401d19; --near: #1f1413; }
-.pm-sky[data-look=void] { --sky-2: #1c1b3c; --sky-3: #5b4a8f; --far: #201d3f; --near: #100f22; }
-.pm-city { position: absolute; left: 0; right: 0; bottom: 0; height: 34%; } .pm-ui .pm-city svg { width: 100%; height: 100%; } .pm-city .far { fill: var(--far); } .pm-city .near { fill: var(--near); }
+.pm-sky { position: absolute; inset: 0; background: #08191e 50% 100% / cover; }
 .pm-result-head { position: relative; display: grid; grid-template-columns: 8em minmax(0, 1fr); align-items: end; gap: .8em; margin: calc(-1 * var(--st) - .35em) calc(-1 * var(--sr) - .7em) 0 calc(-1 * var(--sl) - .7em); padding: calc(var(--st) + .8em) calc(var(--sr) + .7em) .7em calc(var(--sl) + .7em); }
 /* Darker behind the words: some skies are pale. */
 .pm-result-head .pm-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 25%, rgb(7 22 26 / .6) 50%); }
