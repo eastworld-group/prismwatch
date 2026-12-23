@@ -12,7 +12,7 @@ const save: Save = {
   version: SAVE_VERSION, revision: 0, coins: 50, runs: 0, stagesWon: [], bestWave: {}, losses: {}, scars: {}, bossLeft: {}, bestEndless: 0, stars: {}, turrets: {}, pads: [],
   levels, worn: empty, bag: {}, form: 1, way: null, robot: null, side: null, build: null, heroes: {}, partner: null, guns: [], goal: 'rook', crates: { salvage: 0, prime: 0 }, opened: 0,
   sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [], counts: {}, colour: null,
-  ascension: 0, ascensionBest: 0, seen: [], settings: DEFAULT_SETTINGS,
+  ascension: 0, ascensionBest: 0, paid: [], seen: [], settings: DEFAULT_SETTINGS,
 };
 const features = { crates: false, gun: false, orders: false, heroes: false, turrets: false, patrol: false, endless: false, colour: false, ascension: false };
 const max = { level: 60, max: 60, cost: null, now: '+59', after: '+59', top: '+59', item: null, better: null };

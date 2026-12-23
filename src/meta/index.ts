@@ -5,6 +5,7 @@ import { payAchievements } from './counts';
 import { releaseHistory } from './history';
 import { infoFor } from './info';
 import { finishRun, openCrate } from './rewards';
+import { PAID } from './validate';
 import { fromText, initialSave, newSave, readSave, storeSave, toText, type Box } from './save';
 
 export { apply, finishRun, runConfig };
@@ -70,10 +71,11 @@ export function createMeta(box: Box): Meta {
       return { save: opened.save, value: opened.drops };
     }),
     runConfig: options => runConfig(save, options),
-    finish: result => commit(from => {
-      const out = finishRun(from, result);
-      return { save: out.save, value: out.rewards };
-    })!,
+    finish: ((result, run) => commit(from => {
+      if (run !== undefined && from.paid.includes(run)) return null;
+      const { save: next, rewards } = finishRun(from, result);
+      return { save: run === undefined ? next : { ...next, paid: [run, ...from.paid].slice(0, PAID) }, value: rewards };
+    })) as Meta['finish'],
     exportText: () => toText(save),
     importText(text) {
       const found = fromText(text);

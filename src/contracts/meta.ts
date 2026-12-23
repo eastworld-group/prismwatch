@@ -195,8 +195,9 @@ export interface Meta {
   /** Opens one crate that is owned. Its items are in the save before this returns. Null when there is none. */
   openCrate(crate: CrateId): readonly ItemKey[] | null;
   runConfig(options: { readonly stage: StageId; readonly endless: boolean; readonly seed: number }): RunConfig;
-  /** Pays out a finished run and saves. Call once per run. */
+  /** Pays out a finished run and saves. With a run number it pays once, whichever tab finishes first, and gives null after that. */
   finish(result: RunResult): Rewards;
+  finish(result: RunResult, run: number | undefined): Rewards | null;
   exportText(): string;
   /** False when the text is not a valid save. The old save is then untouched. */
   importText(text: string): boolean;

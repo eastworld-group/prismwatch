@@ -7,13 +7,16 @@ import { nextHero, pieces, reshape } from './items';
 import { bySlot, hasFeature, type Draft } from './progression';
 import { cleanTurrets } from './turrets';
 
+/** How many finished runs are remembered, so that none is paid twice. */
+export const PAID = 8;
+
 export function newSave(): Save {
   return {
     version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], stars: {}, bestWave: {}, losses: {}, scars: {}, bossLeft: {}, bestEndless: 0,
     turrets: {}, pads: [null, null, null, null], levels: bySlot(() => 1), worn: bySlot(() => null),
     bag: {}, form: 1, way: null, robot: null, side: null, build: null, heroes: {}, partner: null, guns: [], goal: 'hive', crates: { salvage: 0, prime: 0 },
     opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
-    counts: {}, colour: null, ascension: 0, ascensionBest: 0, seen: [], settings: { ...DEFAULT_SETTINGS },
+    counts: {}, colour: null, ascension: 0, ascensionBest: 0, paid: [], seen: [], settings: { ...DEFAULT_SETTINGS },
   };
 }
 
@@ -197,6 +200,7 @@ export function clean(v: unknown): Save | null {
   if (hasFeature(s, 'ascension')) {
     s.ascension = whole(v.ascension, Math.min(ASCENSION.length, s.ascensionBest + 1));
   }
+  s.paid = array(v.paid).filter((n): n is number => Number.isSafeInteger(n)).slice(0, PAID);
   s.seen = [...new Set(array(v.seen))].filter((x): x is string => typeof x === 'string').slice(0, 500);
   s.settings = cleanSettings(v.settings);
   return s;

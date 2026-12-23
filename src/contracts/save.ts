@@ -86,6 +86,8 @@ export interface SaveV4 {
   readonly ascension: number;
   readonly ascensionBest: number;
   /** Hints and unlock notices already shown. */
+  /** Numbers of the last runs that were paid, newest first. */
+  readonly paid: readonly number[];
   readonly seen: readonly string[];
   readonly settings: Settings;
 }

@@ -87,9 +87,14 @@ async function start(): Promise<void> {
       },
       onResult: (result) => {
         live = false;
-        const rewards = meta.finish(result);
+        // A run can be open in two tabs. The first to finish is paid. Test pages repeat one seed.
+        const rewards = meta.finish(result, params.has('seed') ? undefined : result.config.seed);
         // A dying boss gets its moment before the numbers come.
-        window.setTimeout(() => { view.hide(); audio.setScene('menu'); menu.showResult(result, rewards); }, result.won ? 3400 : 1500);
+        window.setTimeout(() => {
+          view.hide(); audio.setScene('menu');
+          if (rewards) menu.showResult(result, rewards);
+          else { menu.showHome(); notice('That run has already ended.'); }
+        }, result.won ? 3400 : 1500);
       },
       onLeave: () => { live = false; view.hide(); audio.setScene('menu'); menu.showHome(); },
     });

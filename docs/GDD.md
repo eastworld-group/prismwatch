@@ -107,7 +107,7 @@ Items: at once. Chests: run 1. Path and first weapon: after run 2. Missions: run
 | A plan against random picks | At least three times the wins |
 | The seven families | Each wins about as often as the others, with no family that is a trap and none that is always best |
 | Campaign beaten | Run 160 to 330: 13 hours or more at x2, 9 or more at x4 |
-| Longest streak of losses with no new best wave | About 10 for the middle player, and never a wall: every lost try gives 6% more damage on that stage, up to 120%, until it is won |
+| Longest streak of losses with no new best wave | About 10 for the middle player, and never a wall: a try that got past wave 3 and lost gives more damage on that stage until it is won: 5% after one, 45% after five, 140% after ten, at most 480% after twenty |
 
 ## Rules that do not bend
 - Nothing hangs in the air for good. Cold and pushes lose their grip on a machine they have already held back for long.

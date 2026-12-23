@@ -276,6 +276,19 @@ describe('storage', () => {
   });
 });
 
+describe('a run that is open in two tabs', () => {
+  it('is paid to whichever finishes first, also after a restart', () => {
+    const box = memory(), one = createMeta(box), two = createMeta(box);
+    expect(one.finish(result(one.save, 7), 42)).not.toBeNull();
+    const { coins, runs } = one.save;
+    expect(two.finish(result(two.save, 9), 42)).toBeNull();
+    expect(createMeta(box).finish(result(two.save, 9), 42)).toBeNull();
+    expect(two.save).toMatchObject({ coins, runs });
+    expect(two.finish(result(two.save, 9), 43)).not.toBeNull();
+    expect(two.save.paid).toEqual([43, 42]);
+  });
+});
+
 describe('the wall', () => {
   it('buys on the first open pad, moves, swaps, stores and refunds only the levels', () => {
     const a = 'missile-rack', b = 'chatter-gun', c = 'cold-lamp';
