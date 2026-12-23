@@ -1,13 +1,28 @@
 import type Phaser from 'phaser';
 import { ART_H, ART_W, type CharacterArt, type Motion, PART_NAMES } from '../../contracts/art';
-import type { Phase } from '../../contracts/sim';
+import type { Phase, RunConfig } from '../../contracts/sim';
 import { TUNING } from '../../data/tuning';
 import { loadArt, makePuppet, type Puppet } from '../artTextures';
+import { AIM_LIMIT } from './aim';
 import { clamp, lerp } from './paint';
 
 /** Where the robot stands. It is posed at `height` and drawn at `scale` of that. Its muzzle and racks then land on TUNING.gun and TUNING.racks. */
 export const STAND = { x: 270, y: 905, height: 250, scale: 0.42 } as const;
-const S = STAND.scale;
+const PARTNER_SCALE = STAND.scale * 0.8;
+
+// Prefer the vacant inner pad, breaking ties away from Rusty's right hand.
+// When both inner pads are armed, stand on the upper edge above the barrels.
+export function partnerStand(turrets: RunConfig['turrets']) {
+  let left = 0, right = 0;
+  for (const t of turrets) {
+    if (t.pad < 2) left += t.pad === 1 ? 2 : 1;
+    else right += t.pad === 2 ? 2 : 1;
+  }
+  const high = Math.min(left, right) >= 2;
+  return high ? (left <= right ? HIGH_LEFT : HIGH_RIGHT) : (left <= right ? LEFT : RIGHT);
+}
+const LEFT = { x: 191, y: STAND.y }, RIGHT = { x: 349, y: STAND.y };
+const HIGH_LEFT = { x: 160, y: 834 }, HIGH_RIGHT = { x: 380, y: 834 };
 const K = STAND.height / ART_H;
 const GUN = ['prop', 'glow'] as const;
 const DROP = { head: 13, back: 5, armBack: 7, armFront: 9, body: 0 } as const;
@@ -103,7 +118,7 @@ export function robotPose(profile: Motion | undefined, time: number, lean: numbe
   return out;
 }
 /** The mouth of the gun when it points straight up, in the robot's own units. */
-const MOUTH = { x: (TUNING.gun.x - STAND.x) / S, y: (TUNING.gun.y - STAND.y) / S };
+const MOUTH = { x: (TUNING.gun.x - STAND.x) / STAND.scale, y: (TUNING.gun.y - STAND.y) / STAND.scale };
 /** How far the hand follows, so that the barrel lies on the line it fires along: 0 stays, 1 lies on it. */
 const FOLLOW = 0.75;
 
@@ -113,6 +128,13 @@ export class Robot {
   private readonly pose = poseBuffer();
   private readonly kicks: Kicks = { gun: 0, rack: 0, skill: 0, spin: 0 };
   private readonly barrel: { x: number; y: number };
+  private stand: { x: number; y: number } = STAND;
+  place(turrets: RunConfig['turrets']): void { this.stand = partnerStand(turrets); }
+
+  angleTo(x: number, y: number): number {
+    return clamp(Math.atan2(x - this.stand.x - MOUTH.x * this.scale, this.stand.y + MOUTH.y * this.scale - y), -AIM_LIMIT, AIM_LIMIT);
+  }
+
   readonly muzzle = { x: 0, y: 0 };
   /** Where the barrel points, in radians from straight up. */
   turn = 0;
@@ -125,13 +147,15 @@ export class Robot {
   private tinted = false;
 
   /** `key` names this drawing's textures: a robot looks different at every tier. */
-  static async load(scene: Phaser.Scene, art: CharacterArt, key: string, ratio: number): Promise<Robot> {
-    await loadArt(scene, art, K * S * ratio, key);
-    return new Robot(scene, art, key);
+  static async load(scene: Phaser.Scene, art: CharacterArt, key: string, ratio: number, partner = false): Promise<Robot> {
+    const scale = partner ? PARTNER_SCALE : STAND.scale;
+    await loadArt(scene, art, K * scale * ratio, key);
+    return new Robot(scene, art, key, scale);
   }
 
-  private constructor(private readonly scene: Phaser.Scene, private readonly art: CharacterArt, private readonly key: string) {
-    this.puppet = makePuppet(scene, art, STAND.height, key).setPosition(STAND.x, STAND.y).setDepth(6);
+  private constructor(private readonly scene: Phaser.Scene, private readonly art: CharacterArt, private readonly key: string, private readonly scale: number) {
+    if (scale === PARTNER_SCALE) this.stand = LEFT;
+    this.puppet = makePuppet(scene, art, STAND.height, key).setPosition(STAND.x, STAND.y).setDepth(scale === PARTNER_SCALE ? 5.9 : 6);
     for (const [name, part] of this.puppet.parts) this.rest.set(name, { x: part.x, y: part.y, sx: part.scaleX, sy: part.scaleY });
     const muzzle = art.sockets?.muzzle ?? { x: ART_W / 2, y: 20 }, hand = art.parts.find((p) => p.name === 'prop')?.pivot ?? muzzle;
     this.barrel = { x: (muzzle.x - hand.x) * K, y: (muzzle.y - hand.y) * K };
@@ -145,7 +169,7 @@ export class Robot {
   }
 
   clear(): void {
-    this.kicks.skill = this.kicks.spin = this.kicks.rack = this.kicks.gun = this.hurt = this.lean = this.cheer = this.slump = 0;
+    this.turn = this.kicks.skill = this.kicks.spin = this.kicks.rack = this.kicks.gun = this.hurt = this.lean = this.cheer = this.slump = 0;
   }
 
   launch(heavy: boolean): void { this.kicks.rack = Math.min(1.6, Math.max(this.kicks.rack, heavy ? 1.6 : 0.8)); }
@@ -168,8 +192,8 @@ export class Robot {
   }
 
   /** `aim` is the angle from straight up at which the gun points. `heat` lights the muzzle. */
-  draw(time: number, dt: number, aim: number, heat: number, phase: Phase): void {
-    const { puppet, rest } = this, p = puppet.parts;
+  draw(time: number, dt: number, aim: number, heat: number, phase: Phase, lift = 0): void {
+    const { puppet, rest, scale: S, stand } = this, p = puppet.parts;
     const ease = 1 - Math.exp(-11 * dt), won = phase === 'won', lost = phase === 'lost';
     this.turn = aim;
     this.lean += (aim - this.lean) * ease;
@@ -184,7 +208,7 @@ export class Robot {
     const { hurt } = this, jolt = hurt * this.sway;
     const pose = robotPose(this.art.motion, time, this.lean, kicks, cheer, slump, this.pose);
     const { breath, hop, bodyX, bodyY } = pose;
-    puppet.setPosition(STAND.x + jolt * 5 * S, STAND.y + (slump * 2 - hop) * S);
+    puppet.setPosition(stand.x + jolt * 5 * S, stand.y - lift + (slump * 2 - hop) * S);
     const squash = pose.squash + hurt * 0.03;
     puppet.setScale(S * (1 + squash), S * (1 - squash - slump * 0.035));
     puppet.rotation = jolt * 0.035 + cheer * Math.sin(time * 6.4) * 0.03;

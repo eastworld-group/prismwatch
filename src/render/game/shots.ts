@@ -1,4 +1,5 @@
-import type { EntityId } from '../../contracts/ids';
+import type { Point } from '../../contracts/art';
+import type { EntityId, WeaponId } from '../../contracts/ids';
 import { PROJECTILE_KINDS, type ProjectilePool, type SimState } from '../../contracts/sim';
 import { TUNING } from '../../data/tuning';
 import { WEAPONS } from '../../data/weapons';
@@ -7,6 +8,20 @@ import type { Atlas } from './atlas';
 import { AMBER, BLUE, GREEN, type Layers, type Pic, WHITE, WORLD } from './paint';
 
 export const CHARGE = PROJECTILE_KINDS.indexOf('charge'), DRONE = PROJECTILE_KINDS.indexOf('drone'), BOLT = PROJECTILE_KINDS.indexOf('bolt'), SLUG = PROJECTILE_KINDS.indexOf('slug'), BLADE = PROJECTILE_KINDS.indexOf('blade');
+
+// The live sim exposes the firing slot. Staged previews have only kind and position.
+type SourcedPool = ProjectilePool & { readonly source?: Uint16Array };
+const PARTNER_KIND: Partial<Record<WeaponId, number>> = {
+  'seeker-missiles': PROJECTILE_KINDS.indexOf('missile'), 'siege-rocket': PROJECTILE_KINDS.indexOf('rocket'),
+  'gravity-charge': CHARGE, 'buzz-blade': BLADE,
+};
+
+function fromPartner(pool: SourcedPool, i: number, slot: number, weapon: WeaponId): boolean {
+  if (pool.kind[i] !== PARTNER_KIND[weapon]) return false;
+  if (pool.source) return pool.source[i] === slot;
+  const origin = pool.kind[i] === BLADE ? TUNING.gun : TUNING.racks[0]!;
+  return Math.abs(pool.prevX[i]! - origin.x) < 65 && Math.abs(pool.prevY[i]! - origin.y) < 65;
+}
 
 const POINTS = 10;
 /** Trails that may go on glowing after their missile is gone. */
@@ -34,7 +49,7 @@ export function bladeWidth({ weapons, config }: Readonly<SimState>): number {
   return width || 48;
 }
 
-interface ShotView { id: EntityId; kind: number; x: number; y: number; turn: number; seen: number; age: number; fade: number; /** From the robot's gun, not from the wall. */ own: boolean; n: number; head: number; readonly tx: Float32Array; readonly ty: Float32Array }
+interface ShotView { id: EntityId; kind: number; x: number; y: number; turn: number; seen: number; age: number; fade: number; /** From the robot's gun, not from the wall. */ own: boolean; partner: boolean; offsetX: number; offsetY: number; n: number; head: number; readonly tx: Float32Array; readonly ty: Float32Array }
 
 export class Shots {
   private readonly views = new Map<EntityId, ShotView>();
@@ -61,7 +76,7 @@ export class Shots {
     return this.views.size;
   }
 
-  draw(pool: ProjectilePool, alpha: number, dt: number, launched: (x: number, y: number, kind: number) => void, muzzle?: { readonly x: number; readonly y: number }): void {
+  draw(pool: ProjectilePool, alpha: number, dt: number, launched: (x: number, y: number, kind: number, partner?: boolean) => void, muzzle?: Point, partnerSlot = -1, partnerMuzzle?: Point, partnerWeapon?: WeaponId): void {
     const frame = ++this.frame, { views, layers, atlas } = this;
     // Past a few hundred, trails are drawn with fewer pieces. In such a crowd nobody can tell.
     const step = pool.count > 380 ? 3 : pool.count > 160 ? 2 : 1;
@@ -73,15 +88,26 @@ export class Shots {
       if (v) {
         if (Math.abs(x - px) + Math.abs(y - py) < 90) { x = px + (x - px) * alpha; y = py + (y - py) * alpha; }
       } else {
-        v = this.spare.pop() ?? { id: 0, kind: 0, x: 0, y: 0, turn: 0, seen: 0, age: 0, fade: 1, own: false, n: 0, head: 0, tx: new Float32Array(POINTS), ty: new Float32Array(POINTS) };
+        v = this.spare.pop() ?? { id: 0, kind: 0, x: 0, y: 0, turn: 0, seen: 0, age: 0, fade: 1, own: false, partner: false, offsetX: 0, offsetY: 0, n: 0, head: 0, tx: new Float32Array(POINTS), ty: new Float32Array(POINTS) };
         v.id = id; v.kind = pool.kind[i]!; v.n = v.head = 0; v.age = 0; v.fade = 1;
         // Its path leads back to the gun. A wall gun stands beside that line.
         v.own = Math.abs((x - TUNING.gun.x) * vy - (y - TUNING.gun.y) * vx) < 14 * Math.hypot(vx, vy);
         views.set(id, v);
-        launched(x, y, v.kind);
+        v.partner = false;
+        if (partnerMuzzle && partnerWeapon && fromPartner(pool, i, partnerSlot, partnerWeapon)) {
+          v.partner = true;
+          v.offsetX = partnerMuzzle.x - x;
+          v.offsetY = partnerMuzzle.y - y;
+          launched(partnerMuzzle.x, partnerMuzzle.y, v.kind, true);
+        } else launched(x, y, v.kind);
         fresh = true;
       }
-      if ((v.kind === SLUG || v.kind === BLADE) && v.own && muzzle) {
+      if (v.partner) {
+        // Freeze the launch offset, even if the robot turns before this shot rejoins the sim.
+        const remaining = Math.max(0, 1 - v.age / 0.1);
+        x += v.offsetX * remaining * remaining;
+        y += v.offsetY * remaining * remaining;
+      } else if ((v.kind === SLUG || v.kind === BLADE) && v.own && muzzle) {
         const dx = x - TUNING.gun.x, dy = y - TUNING.gun.y, off = 1 - Math.sqrt(dx * dx + dy * dy) / JOIN;
         if (off > 0) { x += (muzzle.x - TUNING.gun.x) * off; y += (muzzle.y - TUNING.gun.y) * off; }
       }

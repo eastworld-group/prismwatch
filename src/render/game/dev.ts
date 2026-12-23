@@ -1,6 +1,6 @@
 // The private test page behind dev-render.html. Not part of the game.
-// ?scene=NAME &speed=1|2|4 &hide=1 &freeze=SECONDS (holds the picture there) &robot=rusty &level=1 &look=night|dusk|ice|furnace|void &effects=0.3
-// &aim=DEGREES from straight up &main=popgun|lance-laser|rail-driver|seeker-missiles &gear=0..5
+// ?scene=NAME &speed=1|2|4 &hide=1 &freeze=SECONDS (holds the picture there) &items=r3 &partner=rook:2 &look=night|dusk|ice|furnace|void &effects=0.3
+// &aim=DEGREES from straight up &main=popgun|lance-laser|rail-driver|seeker-missiles
 // NAME: play fall landing burst volley beam elite crowd stress fusion won lost kinds foes tethers
 //       weapon&w=scorch-jet|rail-driver|arc-coil|gravity-charge|shield-pylon|siege-rocket  ground drones bolts wild core arrive
 //       boss&boss=rivetmaw&attack=clamp&half=1|2&hp=0.8&wind=0.6&lit=0.5&real=0&mini   strike|stopped (&boss &attack &half)  enter second death stun
@@ -8,8 +8,7 @@
 //       road&road=quiet|storm (or another RoadId). Add &calm to preview reduced motion.
 //       skill&skill=eclipse
 // &turrets=missile-rack:20,cold-lamp:5 puts guns on the wall, from the left. In play they shoot.  &main=buzz-blade&blades=2&width=60 throws saws in play
-import type { EnemyId, EnemyPool, GearTier, ProjectileKind, ProjectilePool, RobotId, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, TurretId, WeaponId } from '../../contracts';
-import { builtOutfit } from '../../art/registry';
+import type { EnemyId, EnemyPool, ProjectileKind, ProjectilePool, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, TurretId, WeaponId } from '../../contracts';
 import { GROUND_KINDS, PROJECTILE_KINDS } from '../../contracts/sim';
 import { BOSS, restingTrait } from '../../data/bosses';
 import { ENEMIES } from '../../data/enemies';
@@ -17,26 +16,29 @@ import { ROADS } from '../../data/roads';
 import { TUNING } from '../../data/tuning';
 import { TURRET, TURRETS } from '../../data/turrets';
 import { createFakeSim } from '../../dev/fakeSim';
+import { createSim } from '../../sim';
 import { FixedClock } from '../clock';
 import { bossDefs } from './bosses';
 import { createGameView, setViewSettings } from './index';
+import { previewLoadout, previewMain, previewOutfit } from './preview';
 
 const query = new URLSearchParams(location.search), scene = query.get('scene') ?? 'play', num = (key: string, or: number) => Number(query.get(key) ?? or);
-/** These run on the fake sim. The others are staged by hand below. */
+/** Partner play uses the live sim for the full arsenal. Other previews use the fake sim or hand-staged scenes. */
 const PLAY = ['play', 'fall', 'landing', 'burst', 'volley', 'beam', 'elite', 'crowd', 'stress', 'fusion'];
-const WEAPON = (query.get('w') ?? 'scorch-jet') as WeaponId, main = (query.get('main') ?? 'popgun') as WeaponId;
+const outfit = previewOutfit(query), live = scene === 'play' && !!outfit.partner;
+const WEAPON = (query.get('w') ?? 'scorch-jet') as WeaponId, main = (query.get('main') ?? previewMain(outfit)) as WeaponId;
 const loadout: WeaponId[] = scene === 'fall' || scene === 'landing' || scene === 'burst' ? [] : scene === 'beam' ? ['lance-laser', 'cryo-beam'] : scene === 'weapon' ? [WEAPON] : scene === 'stress' || scene === 'crowd' ? ['lance-laser', 'seeker-missiles', 'cryo-beam'] : [main];
-const gear = num('gear', 0) as GearTier | 0, outfit = builtOutfit((query.get('robot') ?? 'rusty') as RobotId, num('level', 1), [num('rebuild', 0), num('purpose', 0)], { barrel: gear, loader: gear, plating: gear, generator: gear, optics: gear, toolkit: gear });
+const ready = previewLoadout(outfit, loadout);
 const turrets = (query.get('turrets') ?? '').split(',').filter(Boolean).map((text, pad) => { const [id, level] = text.split(':'); return { turret: id as TurretId, level: Number(level ?? 1), pad }; });
-const config: RunConfig = { seed: num('seed', 7), stage: 1, robot: outfit.robot, loadout, turrets, effects: query.has('width') ? [{ kind: 'weapon', weapon: 'buzz-blade', add: { width: num('width', 48) } }] : [], endless: false, robotLevel: outfit.level, ascension: 0 };
+const config: RunConfig = { seed: num('seed', 7), stage: 1, robot: outfit.items.gun?.set ?? 'rusty', ready, loadout, turrets, effects: query.has('width') ? [{ kind: 'weapon', weapon: 'buzz-blade', add: { width: num('width', 48) } }] : [], endless: false, gunTier: outfit.items.gun?.tier ?? 0, ascension: 0 };
 
 const kindOf = (id: EnemyId) => ENEMIES.findIndex((e) => e.id === id), shotOf = (id: ProjectileKind) => PROJECTILE_KINDS.indexOf(id);
 
-const sim: Sim = createFakeSim(config), state = sim.state as SimState;
+const sim: Sim = live ? createSim(config) : createFakeSim(config), state = sim.state as SimState;
 const clock = new FixedClock();
 clock.speed = num('speed', 1) as Speed;
 const { gun } = TUNING;
-state.turrets = turrets.map((t) => { const { x, y } = TURRET.pads[t.pad]!; return { ...t, x, y, cooldown: 30 + t.pad * 20, cooldownMax: 1, aimX: x, aimY: 0, targets: [] }; });
+if (!live) state.turrets = turrets.map((t) => { const { x, y } = TURRET.pads[t.pad]!; return { ...t, x, y, cooldown: 30 + t.pad * 20, cooldownMax: 1, aimX: x, aimY: 0, targets: [] }; });
 const E = state.enemies, P = state.projectiles, G = state.ground;
 const lean = (num('aim', 0) * Math.PI) / 180;
 Object.assign(state.aim, { x: TUNING.gun.x + Math.sin(lean) * 700, y: TUNING.gun.y - Math.cos(lean) * 700 });
@@ -330,8 +332,8 @@ view.onFrame = (seconds) => {
     if (scene === 'stress') { state.tick++; for (let i = 0; i < E.count; i++) { E.prevX[i] = E.x[i]!; E.prevY[i] = E.y[i]!; E.y[i]! += 0.25; if (E.y[i]! > 820) E.y[i] = E.prevY[i] = -20; } flood(events, 400, 600); for (const w of state.weapons) { w.targets = [E.id[3]!, E.id[9]!]; w.ramp = (state.tick % 180) / 180; if (w === state.weapons[0]) w.end = { x: gun.x, y: 200 }; } }
     else if (!PLAY.includes(scene)) direct();
     else {
-      if (turrets.length) wallTick();
-      if (main === 'buzz-blade') saws();
+      if (!live && turrets.length) wallTick();
+      if (!live && main === 'buzz-blade') saws();
       sim.step(); sim.drainEvents(events);
       // Nobody picks cards here.
       if (state.phase === 'draft') sim.send({ kind: 'skip', tick: state.tick, seq: 0 });

@@ -1,5 +1,5 @@
 import type { CharacterArt, Motion } from '../../contracts/art';
-import { Robot, robotPose, STAND } from './robot';
+import { partnerStand, Robot, robotPose, STAND } from './robot';
 import { describe, expect, it, vi } from 'vitest';
 import type { BossState, EnemyPool, ProjectilePool, SimState } from '../../contracts/sim';
 import { BOSS, BOSSES, restingTrait } from '../../data/bosses';
@@ -9,6 +9,8 @@ import { TURRET } from '../../data/turrets';
 import { Aim, angleTo } from './aim';
 import { Arcs } from './arcs';
 import type { Atlas } from './atlas';
+import { Beams } from './beams';
+import { previewLoadout, previewMain, previewOutfit } from './preview';
 import { Bosses } from './bosses';
 import { CHUNKS, Effects, POPS, SPARKS } from './effects';
 import { Enemies } from './enemies';
@@ -263,6 +265,73 @@ describe('entities are followed by id', () => {
   });
 });
 
+describe('a partner on the wall', () => {
+  it('previews full and mixed sets and gives the partner the first unused weapon', () => {
+    const outfit = previewOutfit(new URLSearchParams('items=r3&partner=rook:2'));
+    expect(Object.values(outfit.items)).toEqual(Array(6).fill({ set: 'rook', tier: 3 }));
+    expect(outfit.partner).toEqual({ set: 'rook', rank: 2 });
+    const loadout = [previewMain(outfit)];
+    expect(previewLoadout(outfit, loadout)).toEqual([{ weapon: 'siege-rocket', rank: 1 }, { weapon: 'gravity-charge', rank: 1 }]);
+    expect(loadout).toEqual(['seeker-missiles', 'siege-rocket', 'gravity-charge']);
+    const mixed = previewOutfit(new URLSearchParams('items=j7i3000b1&partner=nix:6'));
+    expect(mixed.items.glove).toEqual({ set: 'bram', tier: 1 });
+    expect(mixed.items.core).toBeNull();
+    expect(mixed.weapons).toEqual(['cryo-beam', 'gravity-charge']);
+    expect(mixed.partner).toBeNull();
+  });
+
+  it('prefers the open side and clears the guns with all four pads occupied', () => {
+    const pads = TURRET.pads.map((_, pad) => ({ pad, turret: 'cold-lamp' as const, level: 20 }));
+    expect(partnerStand([]).x).toBeLessThan(STAND.x);
+    expect(partnerStand(pads.slice(0, 2)).x).toBeGreaterThan(STAND.x);
+    expect(partnerStand(pads.slice(2)).x).toBeLessThan(STAND.x);
+    const full = partnerStand(pads);
+    expect(full.y).toBeLessThan(TURRET.pads[0]!.y - 40);
+    expect(Math.abs(full.x - STAND.x)).toBeGreaterThan(80);
+  });
+
+  it('moves only the partner volley, then rejoins the simulation even after the gun turns', () => {
+    const { layers, seen, wipe } = board(), shots = new Shots(atlas, layers), launched = vi.fn();
+    const pool = { ...shotPool(), source: new Uint16Array([0, 2, 32768]) };
+    pool.count = 3;
+    pool.id.set([9, 10, 11]);
+    pool.x.set([302, 239, 132]); pool.y.set([815, 810, 883]);
+    const muzzle = { x: 194, y: 834 };
+    const draw = () => {
+      wipe();
+      shots.draw(pool, 1, 0.025, launched, TUNING.gun, 2, muzzle, 'seeker-missiles');
+      return seen['shots']!.map(s => s.x);
+    };
+    expect(draw()).toEqual([302, 194, 132]);
+    expect(launched).toHaveBeenNthCalledWith(2, 194, 834, 0, true);
+    muzzle.x = 390;
+    expect(draw()[1]).toBeGreaterThan(194);
+    expect(draw()[1]).toBeLessThan(239);
+    draw();
+    expect(draw()).toEqual([302, 239, 132]);
+    expect(pool.x[1]).toBe(239);
+    expect(pool.y[1]).toBe(810);
+    expect(launched).toHaveBeenCalledTimes(3);
+  });
+
+  it('draws concurrent beams from separate barrels without sharing heat', () => {
+    const { layers, seen, wipe } = board(), enemies = new Enemies(atlas, layers), pool = enemyPool();
+    const effects = new Effects(atlas, layers.fx, layers.ground);
+    pool.count = 1; pool.id[0] = 4; pool.x[0] = 220; pool.y[0] = 310;
+    enemies.draw(pool, 1, 0, 0.016, 1);
+    const weapons = (['lance-laser', 'cryo-beam'] as const).map(weapon => ({ weapon, targets: [4], rank: 1, cooldown: 0, ramp: 1, end: null }));
+    const main = new Beams(atlas, layers, effects), partner = new Beams(atlas, layers, effects);
+    wipe();
+    main.draw(weapons, enemies, TUNING.gun, 0, 0.016, 1);
+    expect(seen['fx']![0]).toMatchObject(TUNING.gun);
+    wipe();
+    partner.draw(weapons, enemies, { x: 191, y: 830 }, 0, 0.016, 1, true);
+    expect(seen['fx']![0]).toMatchObject({ x: 191, y: 830 });
+    expect(main.heat).toBeGreaterThan(partner.heat);
+    expect(partner.heat).toBeGreaterThan(0);
+  });
+});
+
 describe('shots from the wall', () => {
   it('leave from their own gun, while the robot\'s slugs start at its muzzle', () => {
     const { layers, seen } = board(), shots = new Shots(atlas, layers), pool = shotPool(), { gun } = TUNING, pad = TURRET.pads[2]!;
@@ -454,7 +523,7 @@ describe('robot motion', () => {
       setDepth() { return this; }
       add() {}
     }
-    const rig = async (motion?: Motion) => {
+    const rig = async (motion?: Motion, partner = false) => {
       const images: ImageStub[] = [];
       const scene = { textures: { exists: () => true }, add: {
         container: () => new ImageStub(),
@@ -469,10 +538,22 @@ describe('robot motion', () => {
           { name: 'prop', pivot: { x: 152, y: 170 }, svg: '', z: 5 },
         ] }),
       };
-      const robot = await Robot.load(scene as unknown as Parameters<typeof Robot.load>[0], art, 'test', 1);
+      const robot = await Robot.load(scene as unknown as Parameters<typeof Robot.load>[0], art, 'test', 1, partner);
       return { robot, wing: images[0]! };
     };
+    const buddy = (await rig(undefined, true)).robot;
+    const left = buddy.muzzle.x;
+    expect(left).toBeLessThan(STAND.x);
+    buddy.place([{ pad: 1, turret: 'missile-rack', level: 1 }]);
+    buddy.draw(0, 0, 0, 0, 'combat');
+    expect(buddy.muzzle.x).toBeGreaterThan(STAND.x);
+    expect(buddy.angleTo(TUNING.gun.x, 150)).toBeLessThan(0);
+    const idleY = buddy.muzzle.y;
+    buddy.shoot();
+    buddy.draw(0, 0, 0, 0, 'combat');
+    expect(buddy.muzzle.y).toBeGreaterThan(idleY);
     const plain = await rig(), { robot, wing } = await rig({ ...still, base: 'float', wings: 'spin' });
+    expect(STAND.y - idleY).toBeCloseTo((STAND.y - plain.robot.muzzle.y) * 0.8);
     for (const aim of [-1, 0, 1]) {
       for (const r of [plain.robot, robot]) { r.shoot(); r.draw(aim + 2, 0.02, aim, 0, 'combat'); }
       expect(robot.muzzle).toEqual(plain.robot.muzzle);

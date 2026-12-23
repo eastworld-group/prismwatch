@@ -1,14 +1,15 @@
 import Phaser from 'phaser';
+import { getHeroArt } from '../../art/registry';
 import type { CharacterArt } from '../../contracts/art';
 import type { SimEvent } from '../../contracts/events';
 import { FIELD_H, FIELD_W } from '../../contracts/ids';
 import type { Phase } from '../../contracts/sim';
-import type { RenderFrame } from '../../contracts/view';
+import type { Outfit, RenderFrame } from '../../contracts/view';
 import { ROADS } from '../../data/roads';
 import { STAGES } from '../../data/stages';
 import { TUNING } from '../../data/tuning';
 import { Arcs, LIGHTNING, RAIL } from './arcs';
-import { Aim, angleTo } from './aim';
+import { Aim, angleTo, JOIN } from './aim';
 import { loadBosses, makeAtlas, type Atlas } from './atlas';
 import { Barrier, crest } from './barrier';
 import { Beams } from './beams';
@@ -44,7 +45,7 @@ export interface BattleHooks {
   failed(error: unknown): void;
 }
 /** Everything that has to be loaded for one battle. */
-export interface Costume { readonly art: CharacterArt; readonly key: string; readonly look: LookName }
+export interface Costume { readonly art: CharacterArt; readonly key: string; readonly look: LookName; readonly partner: Outfit['partner'] }
 
 /** Draws one battle. It reads the frame it is given and keeps only what it needs to look alive. */
 export class BattleScene extends Phaser.Scene {
@@ -71,6 +72,14 @@ export class BattleScene extends Phaser.Scene {
   private roadTint = WHITE;
   private banner!: Banner;
   private robot!: Robot;
+  private partner: Robot | null = null;
+  private partnerKey = '';
+  private partnerSlot = -1;
+  private partnerTarget = 0;
+  private partnerCooldown = 0;
+  private entrance = 0;
+  private partnerArc = false;
+  private partnerBeams!: Beams;
   private turrets!: Turrets;
   private city!: Phaser.GameObjects.Image;
   private windows!: Phaser.GameObjects.Image;
@@ -124,6 +133,7 @@ export class BattleScene extends Phaser.Scene {
     this.shots = new Shots(atlas, layers);
     this.effects = new Effects(atlas, layers.fx, layers.ground);
     this.beams = new Beams(atlas, layers, this.effects);
+    this.partnerBeams = new Beams(atlas, layers, this.effects);
     this.aim = new Aim(atlas, layers);
     this.scars = new Scars(atlas, layers);
     this.arcs = new Arcs(atlas, layers);
@@ -168,6 +178,13 @@ export class BattleScene extends Phaser.Scene {
         this.robot = robot;
         this.worn.key = next.key;
       }
+      const hero = next.partner, key = hero ? `partner-${hero.set}-${hero.rank}` : '';
+      if (key !== this.partnerKey) {
+        const partner = hero ? await Robot.load(this, getHeroArt(hero.set, hero.rank), key, this.ratio, true) : null;
+        this.partner?.destroy();
+        this.partner = partner;
+        this.partnerKey = key;
+      }
     };
     // One that failed must not stop the next.
     return (this.dressing = this.dressing.catch(() => undefined).then(change));
@@ -181,6 +198,11 @@ export class BattleScene extends Phaser.Scene {
     if (!this.running) return;
     for (const part of [this.enemies, this.shots, this.effects, this.beams, this.scars, this.arcs, this.power, this.barrier, this.skills, this.cores, this.bosses, this.numbers, this.banner, this.robot]) part.clear();
     this.waiting.length = 0;
+    this.partner?.clear();
+    this.partnerBeams.clear();
+    this.partnerSlot = -1;
+    this.partnerTarget = this.partnerCooldown = this.entrance = 0;
+    this.partnerArc = false;
     this.strength = 1;
     this.roadAge = 9;
     this.hold = this.shake = this.alarm = this.wash = this.wall = this.streak = 0;
@@ -217,6 +239,11 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.measure(frame, seconds);
+    if (this.partner) {
+      if (frame.state.tick > 20 || this.still.matches || frame.state.phase !== 'combat') this.entrance = 0;
+      else this.entrance = Math.max(0, 1 - frame.state.tick / 20) ** 3 * 32;
+      this.posePartner(frame, dt);
+    }
     this.effects.beginFrame(this.pace, frame.state.ground.count, this.calm);
     for (const e of this.waiting) this.read(e, frame);
     this.waiting.length = 0;
@@ -224,6 +251,38 @@ export class BattleScene extends Phaser.Scene {
     this.paint(frame, dt);
     if (this.eliteDied && this.pace < 1.5 && this.sinceHold > HIT_STOP_GAP && !this.calm) { this.hold = HIT_STOP; this.sinceHold = 0; }
     this.eliteDied = false;
+  }
+
+  /** Pose before consuming flashes, so even the first volley starts at the turned barrel. */
+  private posePartner({ state, events }: RenderFrame, dt: number): void {
+    const partner = this.partner!, { config, weapons, enemies } = state;
+    if (this.partnerSlot < 0) {
+      partner.place(config.turrets);
+      const weapon = config.loadout[config.loadout.length - 1];
+      for (let i = 1; i < weapons.length; i++) if (weapons[i]!.weapon === weapon) this.partnerSlot = i;
+    }
+    const slot = this.partnerSlot;
+    for (const e of this.waiting) if (e.kind === 'fire' && e.slot === slot) this.partnerTarget = e.target;
+    for (const e of events) if (e.kind === 'fire' && e.slot === slot) this.partnerTarget = e.target;
+    const weapon = weapons[slot];
+    // The pylon raises a barrier without emitting a fire event.
+    if (weapon?.weapon === 'shield-pylon') {
+      if (dt > 0 && weapon.cooldown > this.partnerCooldown) this.fire(weapon.weapon, partner);
+      this.partnerCooldown = weapon.cooldown;
+    }
+    this.partnerTarget = weapon?.targets[0] ?? this.partnerTarget;
+    let aim = partner.turn;
+    if (this.partnerTarget) {
+      const target = this.enemies.find(this.partnerTarget);
+      if (target) aim = partner.angleTo(target.x, target.y);
+      else {
+        // First frame of a new target, before Enemies has built its view.
+        const i = enemies.id.indexOf(this.partnerTarget);
+        if (i >= 0 && i < enemies.count) aim = partner.angleTo(enemies.x[i]!, enemies.y[i]!);
+        else this.partnerTarget = 0;
+      }
+    }
+    partner.draw(this.clock, dt, aim, this.partnerBeams.heat, state.phase, this.entrance);
   }
 
   private met = 0;
@@ -269,15 +328,27 @@ export class BattleScene extends Phaser.Scene {
         effects.splash(e.x, e.y, e.radius, LIGHT[e.colour] ?? WHITE);
         if (e.radius > 90) this.jolt(0.12);
         break;
-      case 'arc':
+      case 'arc': {
+        // The first segment immediately follows its fire event. Chain jumps keep their own origins.
+        const muzzle = this.partnerArc && this.partner ? this.partner.muzzle : robot.muzzle;
+        this.partnerArc = false;
         if (e.rail) {
-          this.arcs.add(RAIL, robot.muzzle.x, robot.muzzle.y, e.to.x, e.to.y, LIGHT[e.colour] ?? GREEN);
+          const tint = LIGHT[e.colour] ?? GREEN;
+          // Rail pierces along the sim ray. Only bend its first stretch out of the partner's hand.
+          const dx = e.to.x - e.from.x, dy = e.to.y - e.from.y;
+          const join = muzzle === robot.muzzle ? 1 : JOIN / Math.hypot(dx, dy);
+          if (join < 1) {
+            const x = e.from.x + dx * join, y = e.from.y + dy * join;
+            this.arcs.add(RAIL, muzzle.x, muzzle.y, x, y, tint);
+            this.arcs.add(RAIL, x, y, e.to.x, e.to.y, tint);
+          } else this.arcs.add(RAIL, muzzle.x, muzzle.y, e.to.x, e.to.y, tint);
           this.jolt(0.16);
         } else {
-          const own = e.from.x === TUNING.gun.x && e.from.y === TUNING.gun.y, from = own ? robot.muzzle : this.turrets.muzzleAt(e.from.x, e.from.y) ?? e.from;
+          const own = e.from.x === TUNING.gun.x && e.from.y === TUNING.gun.y, from = own ? muzzle : this.turrets.muzzleAt(e.from.x, e.from.y) ?? e.from;
           this.arcs.add(LIGHTNING, from.x, from.y, e.to.x, e.to.y, LIGHT[e.colour] ?? WHITE, (own ? 1.25 : 0.9) * WORLD);
         }
         break;
+      }
       case 'death': {
         const v = this.enemies.find(e.id);
         this.streak = Math.min(1, this.streak + (e.elite ? 0.25 : 0.045));
@@ -290,13 +361,14 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'fire':
-        this.fire(e.weapon);
+        this.partnerArc = e.slot === this.partnerSlot && (e.weapon === 'arc-coil' || e.weapon === 'rail-driver');
+        this.fire(e.weapon, this.partner && e.slot === this.partnerSlot ? this.partner : robot);
         break;
       case 'base-hit': {
         const force = clamp(e.amount / Math.max(1, state.maxHp) * 6, 0.15, 1);
         this.alarm = Math.min(1, Math.max(this.alarm, 0.45 + force * 0.55));
         this.wall = 1;
-        robot.flinch(force);
+        robot.flinch(force); this.partner?.flinch(force);
         this.jolt(0.3 + force * 0.5);
         if (!e.enemy) { effects.sting(e.x, TUNING.baseLine); break; }
         effects.impact(e.x, TUNING.baseLine + 8, force);
@@ -332,7 +404,7 @@ export class BattleScene extends Phaser.Scene {
         if (!this.calm) effects.jet(STAND.x, STAND.y - 55, 9, 420, 0.55, 5, AMBER, -Math.PI / 2, 2.6);
         break;
       case 'boss-warning': bosses.warning(); break;
-      case 'boss-attack': bosses.struck(e.attack, e.stopped, e.x, e.y, this.calm); if (!e.stopped) robot.flinch(0.6); break;
+      case 'boss-attack': bosses.struck(e.attack, e.stopped, e.x, e.y, this.calm); if (!e.stopped) { robot.flinch(0.6); this.partner?.flinch(0.6); } break;
       case 'boss-second': bosses.half(); break;
       case 'boss-death': bosses.die(e.x, e.y); this.streak = 1; break;
       case 'fusion': {
@@ -358,8 +430,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Every weapon has its own flash at the muzzle. What leaves the racks gets one in `launched`. */
-  private fire(weapon: string): void {
-    const { effects, robot, atlas } = this, { x, y } = robot.muzzle, back = robot.turn + Math.PI / 2, W = WORLD;
+  private fire(weapon: string, robot: Robot): void {
+    const { effects, atlas } = this, { x, y } = robot.muzzle, back = robot.turn + Math.PI / 2, W = WORLD;
     switch (weapon) {
       case 'popgun':
         robot.shoot(1.5);
@@ -376,8 +448,11 @@ export class BattleScene extends Phaser.Scene {
       case 'buzz-blade': robot.shoot(1.6); effects.pop(atlas.star, x, y, 1.2 * W, 2.4 * W, 0.1, 0xe6f8ff, 1, 0.3, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.6 * W, 1.4 * W, 0.16, BLUE, 1, 0.2); break;
       case 'arc-coil': robot.shoot(0.6); effects.pop(atlas.star, x, y, 1.4 * W, 2.6 * W, 0.12, 0xd6ffe0, 1, 0.3, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.6 * W, 1.2 * W, 0.16, GREEN, 1, 0.2); break;
       case 'gravity-charge': robot.shoot(1.3); effects.pop(atlas.ring, x, y, 0.9 * W, 0.12 * W, 0.26, GREEN, 1, 0.4); effects.pop(atlas.glow, x, y, 0.6 * W, 1.3 * W, 0.2, GREEN, 1, 0.2); break;
-      case 'shield-pylon': effects.pop(atlas.shock, STAND.x, STAND.y - 40, 0.3, 2.4, 0.5, BLUE, 0.7, 0.1); break;
-      default: robot.launch(weapon === 'siege-rocket');
+      case 'shield-pylon':
+        if (robot === this.partner) { robot.shoot(); effects.pop(atlas.shock, x, y, 0.3, 2.4, 0.5, BLUE, 0.7, 0.1); }
+        else effects.pop(atlas.shock, STAND.x, STAND.y - 40, 0.3, 2.4, 0.5, BLUE, 0.7, 0.1);
+        break;
+      default: robot.launch(weapon === 'siege-rocket'); if (robot === this.partner) robot.shoot();
     }
   }
 
@@ -405,9 +480,13 @@ export class BattleScene extends Phaser.Scene {
     this.bosses.draw(state, this.enemies, field, dt, calm);
     this.shots.blade = bladeWidth(state);
     this.enemies.draw(state.enemies, frame.alpha, field, quick, calm ? 0.08 : 0.32, boss);
-    this.shots.draw(state.projectiles, frame.alpha, quick, this.launched, robot.muzzle);
-    if (combat) this.beams.draw(state.weapons, this.enemies, robot.muzzle, this.clock, dt);
-    else this.beams.heat = 0;
+    // A restored run opens paused with shots already in flight.
+    const launch = frame.paused ? undefined : this.partner?.muzzle;
+    this.shots.draw(state.projectiles, frame.alpha, quick, this.launched, robot.muzzle, this.partnerSlot, launch, state.weapons[this.partnerSlot]?.weapon);
+    if (combat) {
+      this.beams.draw(state.weapons, this.enemies, robot.muzzle, this.clock, dt, this.partnerSlot);
+      if (this.partner) this.partnerBeams.draw(state.weapons, this.enemies, this.partner.muzzle, this.clock, dt, this.partnerSlot, true);
+    } else this.beams.heat = this.partnerBeams.heat = 0;
     this.turrets.draw(state.turrets, state.config, this.enemies, state.phase, this.clock, quick);
     if (combat) this.power.draw(state.power, state.threats, robot.muzzle, { x: STAND.x, y: STAND.y - 45 }, frame.alpha, field, quick);
     this.arcs.draw(quick);
@@ -425,7 +504,7 @@ export class BattleScene extends Phaser.Scene {
       this.roadAge += quick;
     }
 
-    robot.draw(this.clock, dt, angleTo(state.aim.x, state.aim.y), this.beams.heat, state.phase);
+    robot.draw(this.clock, dt, angleTo(state.aim.x, state.aim.y), this.beams.heat, state.phase, this.entrance);
 
     const mid = (FIELD_H - extent.sky) / 2, tall = FIELD_H + extent.sky, rim = (tint: number, alpha: number) => layers.screen.sprite(atlas.edge, FIELD_W / 2, mid, (FIELD_W + 30) / atlas.edge.w, (tall + 30) / atlas.edge.h, 0, tint, alpha);
     if (this.alarm > 0) {
@@ -486,11 +565,12 @@ export class BattleScene extends Phaser.Scene {
     else this.effects.puff(STAND.x + (Math.random() - 0.5) * 46, STAND.y - 80);
   }
 
-  private readonly launched = (x: number, y: number, kind: number): void => {
+  private readonly launched = (x: number, y: number, kind: number, partner = false): void => {
     if (kind === BOLT) { this.enemies.fired(x, y); this.effects.pop(this.atlas.glow, x, y, 1.6, 0.4, 0.25, 0xff5a2a, 1, 0.2); return; }
     // Only what leaves the robot. Small missiles are born in the sky. A slug's flash comes with its shot.
-    if (y < TUNING.gun.y - 40 || kind === SLUG || kind === BLADE) return;
-    ({ x, y } = this.turrets.muzzleAt(x, y) ?? { x, y });
+    if ((!partner && y < TUNING.gun.y - 40) || kind === SLUG || kind === BLADE) return;
+    const turret = partner ? null : this.turrets.muzzleAt(x, y);
+    if (turret) { x = turret.x; y = turret.y; }
     if (kind === CHARGE) this.effects.pop(this.atlas.glow, x, y, 0.3, 0.7, 0.2, BLUE, 1, 0.2);
     else this.effects.launch(x, y, kind === 2, kind === 2 ? RED : GREEN);
     if (kind === DRONE) this.effects.burst(x, y, 2, 130, 0.2, 2.2, GREEN);
