@@ -2,7 +2,7 @@
 //   node tools/sheet.mjs                                every robot at every tier: colour, silhouette, and 140 px tall
 //   node tools/sheet.mjs docs/art/robots.png            the same, written there
 //   node tools/sheet.mjs src/art/robots/<file>.ts       one robot, large
-//   node tools/sheet.mjs src/art/robots/<file>.ts joints   the same, new and at the last tier, with its joints turned as far as the game turns them
+//   node tools/sheet.mjs src/art/robots/<file>.ts joints   the same, new and as the final machine, with its joints turned as far as the game turns them
 // It also reports broken art and anything cut off by the edge of the canvas.
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -16,7 +16,7 @@ const load = async (p) => {
   return m.default?.default ? m.default : m;
 };
 const one = arg.endsWith('.ts');
-const arts = one ? [0, 1, 2, 3].map((await load(arg)).default) : (await load('src/art/registry.ts')).robotArt;
+const arts = one ? (arg.includes('rusty') ? [0, 1, 2] : [0, 1, 2, 3, 4]).map((await load(arg)).default) : (await load('src/art/registry.ts')).robotArt;
 const { toSvg, sortedParts } = await load('src/art/svg.ts');
 const { validateArt } = await load('src/art/validate.ts');
 for (const art of arts) {
@@ -27,8 +27,9 @@ for (const art of arts) {
 const NIGHT = '#07161a', PAPER = '#dfe9e6';
 const cell = (svg, bg, h) => `<div style="background:${bg};padding:${h > 200 ? 12 : 8}px">${svg.replace(/width="\d+" height="\d+"/, `height="${h}" style="display:block"`)}</div>`;
 const row = (cells) => `<div style="display:flex">${cells.join('')}</div>`;
+// The game never clips a turned part, so the poses have a margin.
 // The largest turns in src/render/game/robot.ts: aim, launch kick, cheer.
-const pose = (art, turns) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="200" height="240">${sortedParts(art).map((p) => {
+const pose = (art, turns) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 240 260" width="240" height="260">${sortedParts(art).map((p) => {
   const arm = art.parts.find((q) => q.name === 'armFront').pivot, turn = turns[p.name] ?? 0;
   const carried = p.name === 'prop' || p.name === 'glow' ? `rotate(${turns.armFront ?? 0} ${arm.x} ${arm.y}) ` : '';
   return `<g transform="${carried}rotate(${turn} ${p.pivot.x} ${p.pivot.y})"${p.blend ? ' style="mix-blend-mode:screen"' : ''}>${p.svg}</g>`;
@@ -40,14 +41,13 @@ const POSES = [
 ];
 
 let html;
-if (mode === 'joints') html = [0, 3].map((t) => row(POSES.map((p) => cell(pose(arts[t], p), NIGHT, 400)))).join('');
+if (mode === 'joints') html = [0, arts.length - 1].map((t) => row(POSES.map((p) => cell(pose(arts[t], p), NIGHT, 400)))).join('');
 else if (one) html = row(arts.map((a) => cell(toSvg(a), NIGHT, 560))) + row(arts.map((a) => cell(toSvg(a, { silhouette: true }), PAPER, 300)).concat(arts.map((a) => cell(toSvg(a), NIGHT, 140))));
 else {
   const rows = [];
-  for (let i = 0; i < arts.length; i += 4) {
-    const four = arts.slice(i, i + 4);
-    const small = (o, bg) => row(four.map((a) => cell(toSvg(a, o), bg, 140)));
-    rows.push(row([...four.map((a) => cell(toSvg(a), NIGHT, 240)), `<div>${small({ silhouette: true }, PAPER)}${small({}, NIGHT)}</div>`]));
+  for (const looks of Object.values(Object.groupBy(arts, (a) => a.name))) {
+    const small = (o, bg) => row(looks.map((a) => cell(toSvg(a, o), bg, 140)));
+    rows.push(row([...looks.map((a) => cell(toSvg(a), NIGHT, 240)), `<div>${small({ silhouette: true }, PAPER)}${small({}, NIGHT)}</div>`]));
   }
   html = rows.join('');
 }

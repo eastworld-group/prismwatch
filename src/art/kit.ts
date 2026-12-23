@@ -1,8 +1,8 @@
 import type { ArtPart, CharacterArt, Point } from '../contracts/art';
 
-/** 0 for a new robot, then one more at levels 4, 7 and 10. */
-export type Tier = 0 | 1 | 2 | 3;
-export const TIERS: readonly Tier[] = [0, 1, 2, 3];
+/** 0 for a new robot, then one more at each new look. 4 is the final machine. `registry.ts` says when. */
+export type Tier = 0 | 1 | 2 | 3 | 4;
+export const TIERS: readonly Tier[] = [0, 1, 2, 3, 4];
 export type DrawRobot = (tier: Tier) => CharacterArt;
 
 /** The sim fires from fixed points, so every robot at every tier has its launchers here. */
@@ -26,6 +26,8 @@ export const INK = '#11242e';
 /** Worn bone armour, the same on every robot the city built. */
 export const BONE: Ramp = { lo: '#94835f', mid: '#d5c8a3', hi: '#e6dbb9', rim: '#fff3d2' };
 export const STEEL: Ramp = { lo: '#273f4c', mid: '#466270', hi: '#628189', rim: '#9ccdc7' };
+/** Pale gold with white edges. Only the final machines wear it, so they look like a class of their own. */
+export const DAWN: Ramp = { lo: '#b8742a', mid: '#ffdc86', hi: '#fff0bf', rim: '#ffffff' };
 
 const n = (v: number) => String(Math.round(v * 10) / 10);
 export const nums = (points: string): number[] => points.trim().split(/[\s,]+/).map(Number);
@@ -90,6 +92,34 @@ export function plate(points: string, ramp: Ramp, bevel = 4, ink = INK): string 
   }
   return out;
 }
+
+/** The outline of a curved tongue from a wide foot to a point. `bend` pushes its middle to the left of the way it grows, `w` is half its width. */
+const tonguePath = (x0: number, y0: number, x1: number, y1: number, bend: number, w: number, foot: number, from = -1, to = 1): string => {
+  const len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = (y1 - y0) / len, ny = -(x1 - x0) / len;
+  const cx = (x0 + x1) / 2 + nx * bend * 2, cy = (y0 + y1) / 2 + ny * bend * 2;
+  const at = (x: number, y: number, k: number) => `${n(x + nx * k)} ${n(y + ny * k)}`;
+  return `M${at(x0, y0, from * foot)}Q${at(cx, cy, from * w * 2)} ${n(x1)} ${n(y1)}Q${at(cx, cy, to * w * 2)} ${at(x0, y0, to * foot)}Z`;
+};
+/** A flat tongue, for fire and water. */
+export const tongue = (x0: number, y0: number, x1: number, y1: number, bend: number, w: number, fill: string, foot = w): string => `<path fill="${fill}" d="${tonguePath(x0, y0, x1, y1, bend, w, foot)}"/>`;
+/** A curved blade: a light side and a dark side that meet in a ridge. */
+export const blade = (x0: number, y0: number, x1: number, y1: number, bend: number, w: number, c: Ramp, foot = w, edge = INK): string => {
+  const lit = -(y1 - y0) * 0.5 + (x1 - x0) * 0.87 > 0, half = (left: boolean) => tonguePath(x0, y0, x1, y1, bend, w, foot, left ? 0 : -1, left ? 1 : 0);
+  return `<path fill="${c.mid}" stroke="${edge}" stroke-width="3" stroke-linejoin="round" d="${tonguePath(x0, y0, x1, y1, bend, w, foot)}"/><path fill="${c.hi}" d="${half(lit)}"/><path fill="${c.lo}" d="${half(!lit)}"/>`;
+};
+/** A line of light along the outer edge of a blade with the same numbers. */
+export const edgeLight = (x0: number, y0: number, x1: number, y1: number, bend: number, w: number, e: Energy, width = 2.5, foot = w): string => {
+  const side = bend < 0 ? -1 : 1, inset = Math.max(0, w - width * 0.6), d = tonguePath(x0, y0, x1, y1, bend, inset, foot * (inset / w), side, side).split('Q').slice(0, 2).join('Q');
+  return `<g fill="none"><path stroke="${e.main}" stroke-width="${width}" d="${d}"/><path stroke="${e.core}" stroke-width="${n(width * 0.4)}" d="${d}"/></g>`;
+};
+/** Soft light behind a part. Keep it inside the canvas, so no edge ever shows. */
+export const aura = (id: string, x: number, y: number, rx: number, ry: number, colour: string, strength = 0.5): string =>
+  `<defs><radialGradient id="${id}"><stop stop-color="${colour}" stop-opacity="${strength}"/><stop offset=".55" stop-color="${colour}" stop-opacity="${Math.round(strength * 45) / 100}"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient></defs><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#${id})"/>`;
+/** The cut stone that every final machine carries, in its own light. */
+export const prism = (x: number, y: number, r: number, e: Energy): string => {
+  const p = (list: string) => nums(list).map((v, i) => n((i % 2 ? y : x) + v * r)).join(' ');
+  return plate(p('0 -1.55 1.05 0 0 1.55 -1.05 0'), DAWN, r * 0.28) + flat(p('0 -1.05 0.7 0 0 1.05 -0.7 0'), e.main) + flat(p('0 -1.05 0 0 -0.7 0'), '#ffffff') + flat(p('0 -1.05 0.7 0 0 0'), e.core) + flat(p('0 1.05 0.7 0 0 0'), e.deep);
+};
 
 /** The light at the mouth of the weapon. It moves with the weapon. */
 export function flare(id: string, e: Energy, x: number, y: number, rx: number, ry: number, pivot: Point, extra = ''): ArtPart {

@@ -1,4 +1,4 @@
-import { bolts, BONE, both, disc, flats, line, mass, plate, seam, SOCKETS, STEEL, tierId, type DrawRobot, type Energy, type Ramp } from '../kit';
+import { aura, bolts, BONE, both, DAWN, disc, flat, flats, INK, line, mass, plate, prism, seam, SOCKETS, STEEL, tierId, type DrawRobot, type Energy, type Ramp } from '../kit';
 
 const ink = '#11242e';
 const rim = '#9ccdc7';
@@ -65,8 +65,8 @@ function leg(flip: boolean) {
   </g>`;
 }
 
-const body = `
-  ${leg(false)}${leg(true)}
+const legs = leg(false) + leg(true);
+const torso = `
   <path fill="${ink}" d="M53 95L75 80 126 83 146 106 126 140 122 162 109 172H82L64 159 62 139Z"/>
   <path fill="#435761" d="M65 144L96 151 125 142 120 159 97 165 69 158Z"/>
   <path fill="${ink}" d="M67 149L96 156 123 148V152L96 160 67 153Z"/>
@@ -147,12 +147,12 @@ const BLUE: Energy = { deep: '#2a5f8c', main: '#5ab8ff', core: '#dbfaff' };
 const boots = both((m) => plate(m('20 229 20 214 38 199 68 200 86 217 86 229'), STEEL, 5) + plate(m('38 188 42 168 58 156 76 168 76 188 58 198'), BONE, 5) + flats(m('50 172 58 167 66 172 66 182 58 187 50 182'), '#94835f') + bolts(m('30 220 42 220 70 222'), STEEL.rim, 4), 98);
 const skirt = both((m) => plate(m('60 142 92 152 86 178 66 180 48 168'), GOLD, 5) + flats(m('66 154 82 159 80 164 64 159'), ink), 98);
 const collar = both((m) => plate(m('56 90 66 62 82 72 86 96 72 96'), STEEL, 4), 102);
-const shoulderBack = plate('4 108 8 76 30 60 60 68 72 92 46 86 22 98', BONE, 6) + flats('26 74 34 70 28 84 20 88|38 70 46 70 40 82 32 82', '#77684e');
-const shoulderFront = plate('112 104 122 74 146 66 168 80 170 104 148 94 130 98', BONE, 6);
+const shoulderBack = (lit: boolean) => plate('4 108 8 76 30 60 60 68 72 92 46 86 22 98', BONE, 6) + flats('26 74 34 70 28 84 20 88|38 70 46 70 40 82 32 82', lit ? AMBER.main : '#77684e') + (lit ? plate('4 111 6 100 22 88 46 78 74 84 74 94 46 88 24 98', GOLD, 3) : '');
+const shoulderFront = (lit: boolean) => plate('112 104 122 74 146 66 168 80 170 104 148 94 130 98', BONE, 6) + (lit ? plate('110 106 114 94 146 82 172 96 171 108 148 94 130 100', GOLD, 3) : '');
 const merlon = plate('94 52 95 34 112 34 114 50', GOLD, 4);
 
 const bigRocket = (x: number, y: number, tip: string) => `<g transform="translate(${x} ${y}) rotate(-13) scale(1.3)">${rocket(0, 0).replace('#ff5a47', tip)}</g>`;
-const bigRack = (tier: number) => `${bigRocket(41, 2, '#ffb14a')}${tier === 3 ? '' : bigRocket(65, 10, '#ffb14a')}${bigRocket(9, 44, '#ffb14a')}
+const bigRack = (tier: number) => `${bigRocket(41, 2, '#ffb14a')}${tier >= 3 ? '' : bigRocket(65, 10, '#ffb14a')}${bigRocket(9, 44, '#ffb14a')}
   ${mass('2 76 14 60 66 36 78 84 74 112 30 118 10 104', '#638a92')}${plate('4 78 14 62 26 58 34 100 20 108 10 100', STEEL)}${plate('54 42 66 38 76 80 72 100 62 100', STEEL)}`;
 const sideGun = (x: number, top: number, end: number, w: number) =>
   mass(`${x} ${top} ${x + w} ${top} ${x + w} ${end} ${x} ${end}`, '#799da3') + flats(`${x + 2} ${top + 6} ${x + w - 2} ${top + 6} ${x + w - 2} ${top + 26} ${x + 2} ${top + 26}`, BLUE.main)
@@ -168,26 +168,48 @@ const wall = (m: (p: string) => string) => plate(m('3 136 13 134 14 144 22 143 2
   + plate(m('6 152 40 150 40 202 26 214 9 200'), STEEL, 4) + line(m('8 168 40 167|9 186 40 185|22 151 22 168|30 168 30 185|20 186 20 206'), ink, 2) + flats(m('12 172 18 172 18 182 12 182'), AMBER.main);
 const star = disc(99, 124, 21, ink, '#ffe1a6', 3) + disc(99, 124, 15, AMBER.main) + flats('99 104 104 119 119 124 104 129 99 144 94 129 79 124 94 119', AMBER.core);
 
+// The final machine: a citadel that walks. Towers behind his head, a gate between his legs, a gun in every wall.
+const wallTop = (l: number, r: number, top: number, teeth: number, drop = 7) => {
+  const u = (r - l) / (teeth * 2 - 1);
+  return Array.from({ length: teeth }, (_, i) => { const x = l + i * 2 * u; return `${x} ${top} ${x + u} ${top}${i < teeth - 1 ? ` ${x + u} ${top + drop} ${x + 2 * u} ${top + drop}` : ''}`; }).join(' ');
+};
+const slit = (x: number, y: number, h = 12) => flat(`${x - 3} ${y} ${x + 3} ${y} ${x + 3} ${y + h} ${x - 3} ${y + h}`, INK) + flat(`${x - 1.6} ${y + 1.5} ${x + 1.6} ${y + 1.5} ${x + 1.6} ${y + h - 1.5} ${x - 1.6} ${y + h - 1.5}`, AMBER.main);
+const port = (x: number, y: number, r: number) => disc(x, y, r, DAWN.mid, INK, 3) + disc(x, y, r * 0.74, STEEL.lo, INK, 2) + disc(x, y, r * 0.46, AMBER.main) + disc(x - r * 0.1, y - r * 0.12, r * 0.24, AMBER.core);
+const tower = (x: number, flag: number) => `${line(`${x} 18 ${x} 2`, INK, 5)}${line(`${x} 18 ${x} 3`, DAWN.rim, 2)}${plate(`${x} 2 ${x + flag * 15} 6 ${x} 12`, { lo: '#a8322c', mid: '#ff5a47', hi: '#ff8468', rim: '#ffd0b8' }, 2)}
+  ${plate(`${x - 11} 30 ${x + 11} 30 ${x + 13} 110 ${x - 13} 110`, STEEL, 4)}${line(`${x - 11} 58 ${x + 11} 58|${x - 11} 70 ${x + 11} 70`, INK, 1.5)}${slit(x, 46, 16)}
+  ${plate(`${x - 15} 36 ${wallTop(x - 15, x + 15, 14, 3)} ${x + 15} 36 ${x + 10} 42 ${x - 10} 42`, DAWN, 3)}`;
+const bastions = both((m) => mass(m('54 146 98 146 96 196 48 196'), '#54747e') + plate(m('52 156 88 152 90 186 48 186'), STEEL, 5)
+  + plate(m(`2 224 6 188 ${wallTop(6, 80, 188, 5)} 80 224`), STEEL, 5) + line(m('6 204 28 204|62 204 72 204|5 214 26 214|64 214 72 214|18 204 18 214|76 204 76 214'), INK, 1.5)
+  + plate(m(`28 194 32 164 ${wallTop(32, 80, 164, 3)} 84 194 56 202`), BONE, 5) + plate(m('2.500 229 4 220 79 220 82 229'), DAWN, 3), 98)
+  + port(45, 205, 14) + port(151, 205, 14) + slit(13, 196) + slit(183, 196) + slit(56, 176) + slit(140, 176);
+const gate = (id: string) => `${plate('74 150 122 150 128 168 126 208 116 214 80 214 70 208 68 168', DAWN, 5)}<path fill="${INK}" d="M80 211V184A18 18 0 0 1 116 184V211Z"/><path fill="${AMBER.main}" d="M83 211V185A15 15 0 0 1 113 185V211Z"/><path fill="${AMBER.core}" d="M89 211V192A9 9 0 0 1 107 192V211Z"/>
+  ${line('90 170 90 216|98 168 98 220|106 170 106 216|82 182 114 182|82 193 114 193|82 204 114 204', INK, 2.500)}${aura(`${id}-gate`, 98, 208, 60, 30, AMBER.main, 0.5)}`;
+const bastionBack = plate(`2 112 6 70 ${wallTop(6, 70, 58, 3, 8)} 76 94 48 90 22 102`, BONE, 6) + flats('26 74 34 70 28 84 20 88|38 70 46 70 40 82 32 82', AMBER.main) + plate('4 104 24 92 50 82 74 88 76 98 48 94 22 108 4 116', DAWN, 3);
+const bastionFront = plate(`112 104 116 70 ${wallTop(116, 172, 62, 3, 8)} 174 106 148 94 130 98`, BONE, 6) + plate('110 102 130 90 150 86 174 98 174 110 148 98 130 102 112 112', DAWN, 3);
+const helm = `${plate('72 60 80 46 90 42 119 42 129 48 133 62 118 57 88 57', DAWN, 4)}${plate('88 52 92 36 98 43 105 30 112 43 118 36 122 52 105 60', BRIGHT, 4)}${prism(105, 48, 7, AMBER)}`;
+const siege = `<g transform="${tilt}">${sideGun(134, 50, 116, 11)}${sideGun(182, 58, 128, 9)}</g>${cannon}<g transform="${tilt}">${plate('141 62 187 62 189 76 164 84 139 76', DAWN, 4)}${plate('141 134 164 142 188 134 188 150 176 162 151 162 141 152', DAWN, 5)}${prism(164, 144, 9, BLUE)}</g>`;
+const heart = disc(99, 124, 24, INK, DAWN.mid, 4) + disc(99, 124, 18, AMBER.main) + disc(99, 124, 13, AMBER.core) + prism(99, 124, 13, AMBER);
+
 const rook: DrawRobot = (tier) => {
-  const id = tierId('rook', tier), up = (from: number, svg: string) => (tier >= from ? svg : '');
+  const id = tierId('rook', tier), last = tier === 4, up = (from: number, svg: string) => (tier >= from ? svg : '');
   return {
     id, name: 'Rook', author: 'codex',
     idea: 'A squat fortress braces on flared boots, its low brow between a staggered rocket rack and a forked siege cannon.',
     sockets: SOCKETS,
     parts: [
-      { name: 'back', pivot: { x: 47, y: 87 }, z: 0, svg: up(3, both(wall)) + up(2, bigRack(tier)) + rack },
-      { name: 'armBack', pivot: { x: 57, y: 102 }, z: 1, svg: fist + up(1, shoulderBack) },
-      { name: 'body', pivot: { x: 96, y: 228 }, z: 2, svg: body + up(1, skirt + boots + collar) + up(2, bodySeams) + up(3, star) },
-      { name: 'head', pivot: { x: 105, y: 89 }, z: 3, svg: (tier === 1 || tier === 2 ? merlon : '') + head + up(3, crown) },
-      { name: 'armFront', pivot: { x: 137, y: 100 }, z: 4, svg: arm + up(1, shoulderFront) },
-      { name: 'prop', pivot: { x: 164, y: 137 }, z: 5, svg: up(2, sideGuns(tier)) + cannon },
+      { name: 'back', pivot: { x: 47, y: 87 }, z: 0, svg: (last ? aura(`${id}-sky`, 100, 60, 84, 60, AMBER.main, 0.35) + tower(74, -1) + tower(125, 1) : up(3, both(wall))) + up(2, bigRack(tier)) + rack },
+      { name: 'armBack', pivot: { x: 57, y: 102 }, z: 1, svg: fist + (last ? plate('8 146 20 132 44 140 45 150 21 143 7 157', DAWN, 3) + bastionBack : up(1, shoulderBack(tier > 1))) },
+      { name: 'body', pivot: { x: 96, y: 228 }, z: 2, svg: last ? bastions + gate(id) + torso + collar + seam('66 128 70 142 96 150 124 143 129 126', AMBER) + heart : legs + torso + up(1, skirt + boots + collar) + up(2, bodySeams) + up(3, star) },
+      { name: 'head', pivot: { x: 105, y: 89 }, z: 3, svg: (tier === 1 || tier === 2 ? merlon : '') + head + (last ? helm : up(3, crown)) },
+      { name: 'armFront', pivot: { x: 137, y: 100 }, z: 4, svg: arm + (last ? bastionFront : up(1, shoulderFront(tier > 1))) },
+      { name: 'prop', pivot: { x: 164, y: 137 }, z: 5, svg: last ? siege : up(2, sideGuns(tier)) + cannon },
       {
         name: 'glow', pivot: { x: 164, y: 137 }, z: 6, blend: 'add',
         svg: `<defs><radialGradient id="${id}-flare">
         <stop stop-color="#5ab8ff" stop-opacity=".8"/>
         <stop offset="1" stop-color="#000000" stop-opacity="0"/>
       </radialGradient></defs>
-      <ellipse transform="${tilt}" cx="164" cy="31" rx="${19 + tier * 2}" ry="${21 + tier * 2}" fill="url(#${id}-flare)"/>`,
+      <ellipse transform="${tilt}" cx="164" cy="31" rx="${19 + Math.min(tier, 3) * 2}" ry="${21 + Math.min(tier, 3) * 2}" fill="url(#${id}-flare)"/>`,
       },
     ],
   };

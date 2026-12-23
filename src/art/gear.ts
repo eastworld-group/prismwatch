@@ -137,12 +137,14 @@ const DRAW: Readonly<Record<PartSlot, { readonly part: PartName; readonly draw: 
 
 export interface Piece { readonly part: PartName; /** Drawn before the part. */ readonly under: string; /** Drawn after it. */ readonly over: string }
 
-/** One piece of gear, drawn to fit the robot. Gradient ids start with `id`. */
-export function gearPiece(robot: RobotId, slot: PartSlot, tier: GearTier, id: string): Piece {
+/** One piece of gear, drawn to fit the robot. Gradient ids start with `id`. The back of a final machine would hide a generator, so `final` puts it in front. */
+export function gearPiece(robot: RobotId, slot: PartSlot, tier: GearTier, id: string, final: boolean): Piece {
   const { part, draw, shine } = DRAW[slot], { x, y, scale, turn, width } = FITS[robot][slot], m = METALS[tier];
   const svg = `<g transform="translate(${x} ${y})${turn ? ` rotate(${turn})` : ''}${scale === 1 ? '' : ` scale(${scale})`}">${draw(tier, m, width)}</g>`;
   // The light ends inside the canvas, so no edge ever shows.
   const r = Math.min(shine, x, ART_W - x), light = `${id}-${slot}`;
   const halo = tier < 5 ? '' : `<defs><radialGradient id="${light}"><stop stop-color="#ffd34f" stop-opacity="${part === 'body' ? 0.3 : 0.6}"/><stop offset="1" stop-color="#ffb01c" stop-opacity="0"/></radialGradient></defs><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${shine}" fill="url(#${light})"/>`;
-  return slot === 'generator' ? { part, under: halo + (tier === 5 ? ring(m) : '') + svg, over: '' } : { part, under: halo, over: svg };
+  if (slot !== 'generator') return { part, under: halo, over: svg };
+  const under = halo + (tier === 5 ? ring(m) : '');
+  return final ? { part, under, over: svg } : { part, under: under + svg, over: '' };
 }
