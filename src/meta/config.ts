@@ -22,7 +22,7 @@ export function outfit(s: Save): Outfit {
   const pack = items.pack && sets.get(items.pack.set)!.weapons[1];
   const gun = items.gun && items.gun.tier >= GUN_AT.third ? sets.get(items.gun.set)!.weapons : null;
   const third = gun && (gun[2] === pack ? gun[3] : gun[2]);
-  const side = items.gun && sideWay(s);
+  const side = sideWay(s);
   return { form: s.form, robot: ownSet(s), side: sideWay(s)?.id ?? null, build: s.build, items, weapons: [pack, third, side && side.side.weapon], partner: s.partner && { set: s.partner, rank: s.heroes[s.partner]! } };
 }
 

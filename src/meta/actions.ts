@@ -43,8 +43,8 @@ export function apply(save: Save, action: MetaAction): Save | null {
       s.goal = action.set;
       break;
     case 'evolve': {
-      const { ready, asks } = formInfo(s), { choice } = action;
-      if (!ready || (asks && choice !== 0 && choice !== 1)) return null;
+      const { ready, asks } = formInfo(s), { choice, from = s.form } = action;
+      if (!ready || from !== s.form || (asks && choice !== 0 && choice !== 1)) return null;
       s.form = (s.form + 1) as Form;
       if (asks) turn(s, asks, choice!);
       break;

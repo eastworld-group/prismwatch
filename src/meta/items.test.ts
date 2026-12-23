@@ -138,13 +138,28 @@ describe('robots and runs', () => {
     expect(power(raised)).toBeGreaterThan(power(alone));
   });
 
+  it('never offers a robot before robots are open', () => {
+    const early: Save = { ...bag(full('hive', 3)), robot: 0, runs: 3, stagesWon: [] };
+    const offered = infoFor(early).heroes.some(h => h.ready);
+    expect(offered && !apply(early, { kind: 'build-hero', set: 'hive' })).toBe(false);
+  });
+
+  it('keeps the side weapon while no main weapon is worn', () => {
+    const s: Save = { ...bag({ 'rook-pack:3': 1 }, { pack: 'rook-pack:3' }), form: 3, robot: 0, side: 0 };
+    expect(runConfig(s, options).loadout).toEqual(['popgun', 'siege-rocket', 'lance-laser']);
+  });
+
+  it('refuses old text without any progress in it', () => {
+    for (const v of [{ version: 3, gear: {} }, { version: 2, paths: {} }, { version: 3, parts: { barrel: {} } }, { version: 4, levels: { core: null } }]) expect(clean(v)).toBeNull();
+  });
+
   it('carries five different weapons on each of the 24 roads, with their ranks and strengths', () => {
     const s: Save = { ...bag({ 'rook-gun:7': 1, 'rook-pack:6': 1 }, { gun: 'rook-gun:7', pack: 'rook-pack:6' }),
       form: 5, robot: 0, side: 1, build: 0, heroes: { hive: 2 }, partner: 'hive' };
     const run = runConfig(s, options);
-    expect(run.loadout).toEqual(['seeker-missiles', 'siege-rocket', 'gravity-charge', 'buzz-blade', 'arc-coil']);
-    expect(run.ready).toEqual([{ weapon: 'siege-rocket', rank: 1 }, { weapon: 'gravity-charge', rank: 2 }, { weapon: 'buzz-blade', rank: 1 }, { weapon: 'arc-coil', rank: 1 }]);
-    expect(run.effects).toContainEqual({ kind: 'weapon', weapon: 'arc-coil', mul: { power: HERO.power[1] } });
+    expect(run.loadout).toEqual(['seeker-missiles', 'siege-rocket', 'arc-coil', 'buzz-blade', 'gravity-charge']);
+    expect(run.ready).toEqual([{ weapon: 'siege-rocket', rank: 1 }, { weapon: 'arc-coil', rank: 2 }, { weapon: 'buzz-blade', rank: 1 }, { weapon: 'gravity-charge', rank: 1 }]);
+    expect(run.effects).toContainEqual({ kind: 'weapon', weapon: 'gravity-charge', mul: { power: HERO.power[1] } });
     expect(run.effects).toContainEqual({ kind: 'weapon', weapon: 'buzz-blade', mul: { power: SIDE_POWER } });
     expect(run.effects).toContainEqual(SET_DEFS[0]!.builds[0].effect);
     expect(infoFor(s).outfit).toMatchObject({ robot: 'rook', side: 'blade', build: 0, partner: { set: 'hive', rank: 2 } });
@@ -190,6 +205,11 @@ describe('evolution', () => {
     expect(next.form).toBe(2);
     expect(infoFor(next).form).toMatchObject({ needs: 3, asks: 'side' });
     expect(apply(next, { kind: 'evolve', choice: 0 })).toBeNull();
+    // Better items than needed: a second tap must not answer the next question.
+    const twice = apply(at(5), { kind: 'evolve', choice: 0, from: 1 })!;
+    expect(twice).toMatchObject({ form: 2, robot: 0, side: null });
+    expect(apply(twice, { kind: 'evolve', choice: 0, from: 1 })).toBeNull();
+    expect(apply(twice, { kind: 'evolve', choice: 0, from: 2 })).toMatchObject({ form: 3, side: 0 });
   });
   it('asks for a robot, a side path and a build on the way, uses nothing up, and always pays', () => {
     let s = at(7);

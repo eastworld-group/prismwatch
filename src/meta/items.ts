@@ -1,7 +1,7 @@
 import { ITEM_TIERS, SETS, SLOTS, type FormInfo, type HeroInfo, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId } from '../contracts';
 import { FORMS, HERO, ITEMS, itemKey, MERGE, OWN_SLOTS } from '../data';
 import { ownSet, sibling } from './road';
-import { bySlot, type Draft } from './progression';
+import { bySlot, hasFeature, type Draft } from './progression';
 
 export const pieces = new Map(ITEMS.flatMap(item => ITEM_TIERS.map(tier =>
   [itemKey(item.set, item.slot, tier), { ...item, tier }] as const)));
@@ -51,7 +51,7 @@ export function heroInfo(s: Save, set: SetId): HeroInfo {
   const rank = s.heroes[set] ?? 0, needs = HERO.tiers.at(rank) ?? null;
   const have = bySlot(slot => bestTier(s.bag, slot, set));
   const done = SLOTS.filter(slot => needs === null || have[slot] >= needs).length;
-  return { set, rank, needs, have, done, ready: needs !== null && done === SLOTS.length && set !== ownSet(s) };
+  return { set, rank, needs, have, done, ready: hasFeature(s, 'heroes') && needs !== null && done === SLOTS.length && set !== ownSet(s) };
 }
 
 export function buildHero(s: Draft, set: SetId) {

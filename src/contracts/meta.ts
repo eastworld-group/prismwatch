@@ -19,7 +19,8 @@ export type MetaAction =
   /** Wears the best item in every slot. The set of `goal` breaks ties. */
   | { readonly kind: 'wear-best' }
   /** Rusty's next form. All six worn items must have its tier. Free, for good, one step at a time. `choice` answers what the form asks, see `FormInfo.asks`. */
-  | { readonly kind: 'evolve'; readonly choice?: 0 | 1 }
+  /** `from`: the form the question was asked for, so a second tap cannot answer the next one. */
+  | { readonly kind: 'evolve'; readonly choice?: 0 | 1; readonly from?: Form }
   /** Takes the other way at a fork that was passed, or another path (`to` counts WAYS). Costs `road.price`. Form, items and levels stay. His weapons change shape. */
   | { readonly kind: 'change'; readonly ask: 'way'; readonly to: 0 | 1 | 2 }
   | { readonly kind: 'change'; readonly ask: Ask; readonly to: 0 | 1 }

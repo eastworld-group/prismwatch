@@ -32,7 +32,7 @@ export function createChoices(ctx: Ctx, closed: () => void) {
     const row = roadRows(info.road).find(r => r.ask === ask)!;
     let selected: 0 | 1 | null = null;
     const confirm = keyed(button('pw-plate pw-main', () => {
-      if (selected !== null) evolve(ctx, selected);
+      if (selected !== null) evolve(ctx, selected, info.form.form);
     }, 'Choose one'), 'choose');
     confirm.disabled = true;
     const cards = row.nodes.map(({ name, text, action }, i) => {

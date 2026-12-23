@@ -135,19 +135,22 @@ function fromV3(v: Fields): Fields {
   return { ...v, version: SAVE_VERSION, achievements, bag, worn, levels, coins, goal: null, way: active?.id ?? null, robot: active ? Number(active.set === active.second) : null, heroes: {}, partner: null };
 }
 
+/** Old saves always hold a level or a count. Text without one must not replace a real save. */
+const played = (v: Fields) => [...Object.values(fields(v.parts)).map(p => fields(p).level), ...Object.values(fields(v.paths)), ...Object.values(fields(v.gear))].some(finite);
+
 /**
  * Rejects anything that is not a save, then repairs single values and rebuilds what follows from them.
  * A missing field starts at its default, so a later version can add one without losing anybody's progress.
  */
 export function clean(v: unknown): Save | null {
-  if (record(v) && v.version === 2 && (record(v.parts) || record(v.paths) || record(v.gear))) v = fromV2(v);
+  if (record(v) && (v.version === 2 || v.version === 3) && !played(v)) return null;
+  if (record(v) && v.version === 2) v = fromV2(v);
   if (record(v) && v.version === 3) {
-    if (!record(v.parts) && !record(v.paths) && !record(v.gear)) return null;
     v = fromV3(v);
   }
   if (!record(v) || v.version !== SAVE_VERSION) return null;
   const s: Draft = newSave();
-  if (!SLOTS.some(slot => fields(v.levels)[slot] !== undefined) && !Object.keys(fields(v.bag)).some(key => pieces.has(key as ItemKey))) return null;
+  if (!SLOTS.some(slot => finite(fields(v.levels)[slot])) && !Object.keys(fields(v.bag)).some(key => pieces.has(key as ItemKey))) return null;
   s.revision = whole(v.revision, 1e12);
   s.coins = whole(v.coins);
   s.runs = whole(v.runs);

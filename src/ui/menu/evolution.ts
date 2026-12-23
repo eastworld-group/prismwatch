@@ -100,10 +100,10 @@ export interface Evolution {
   readonly to: string;
 }
 
-export function evolve(ctx: Ctx, choice?: 0 | 1) {
+export function evolve(ctx: Ctx, choice?: 0 | 1, from = ctx.meta.info.form.form) {
   const { outfit: before, road, form } = ctx.meta.info;
   if (form.asks && choice === undefined) { ctx.sound('tap'); ctx.chooseRoad(); return; }
-  if (!ctx.act({ kind: 'evolve', choice }, 'evolve', true)) return;
+  if (!ctx.act({ kind: 'evolve', choice, from }, 'evolve', true)) return;
   ctx.moment({ size: 'evolve', before, after: ctx.meta.info.outfit, from: road.name, to: ctx.meta.info.road.name });
 }
 

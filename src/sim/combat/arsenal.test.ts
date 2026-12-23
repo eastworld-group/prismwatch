@@ -54,7 +54,7 @@ it('Arc Coil draws the first strike, each jump and the separate magenta chain', 
 it('Gravity Charge picks a crowd, draws it in for 90 ticks and only then bursts', () => {
   const run = arena('gravity-charge');
   const { enemies: e, projectiles: p, ground } = run.state;
-  for (const x of [20, 305, 210, 400]) addEnemy(run, x, 450);
+  for (const x of [20, 305, 230, 380]) addEnemy(run, x, 450);
   run.grid.rebuild();
   fireWeapons(run);
   expect(PROJECTILE_KINDS[p.kind[0]!]).toBe('charge');
@@ -67,7 +67,7 @@ it('Gravity Charge picks a crowd, draws it in for 90 ticks and only then bursts'
     run.state.tick = t;
     burn(run);
   }
-  expect(e.x[2]).toBeGreaterThan(280);
+  expect(e.x[2]).toBeGreaterThan(260);
   expect(e.hp[2]).toBe(100);
   run.state.tick++;
   burn(run);

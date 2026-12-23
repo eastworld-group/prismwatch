@@ -23,7 +23,8 @@ function merge(hook: HookId, old: { copies: number; params: Readonly<Record<stri
     const before = old.params[k] ?? v;
     if (SUMS[hook]) { next[k] = k === SUMS[hook] ? before + v : Math.max(before, v); continue; }
     if (BEST.has(hook)) { next[k] = k === 'cooldown' || k === 'every' ? Math.min(before, v) : Math.max(before, v); continue; }
-    const mean = (before * old.copies + v) / (old.copies + 1);
+    // Two that happen every 6 and every 15 kills become two at once every 9, so none is lost.
+    const mean = k === 'every' ? (old.copies + 1) / (old.copies / before + 1 / v) : (before * old.copies + v) / (old.copies + 1);
     next[k] = Number.isInteger(before) && Number.isInteger(v) ? Math.round(mean) : mean;
   }
   return { copies: old.copies + 1, params: next };

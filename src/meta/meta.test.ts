@@ -130,7 +130,7 @@ describe('a career', () => {
     const win = result(s, 15, { won: true, coins: 81, elites: 3, kills: 180, bosses: ['rivetmaw'] });
     const out = finishRun(s, win);
     expect(pack(s)).toBe(original);
-    expect(out.rewards.items).toHaveLength(Math.floor(15 / LOOT.wavesPerPiece) + win.elites + 1);
+    expect(out.rewards.items).toHaveLength(Math.floor(15 / LOOT.wavesPerPiece) + Math.min(win.elites, LOOT.fromElites) + 1);
     expect(out.rewards.parts.reduce((n, p) => n + p.amount, 0)).toBe(out.rewards.coins);
     expect(out.save.coins - s.coins).toBe(out.rewards.coins);
     expect(out.rewards.parts).toContainEqual({ label: 'Found in battle', amount: 81 });
@@ -418,7 +418,8 @@ it('pays a chest even on a short first run, then offers the first weapon before 
   const s = newSave(), first = finishRun(s, result(s, 1));
   expect(first.save.crates.salvage).toBe(1);
   const next = finishRun(first.save, result(first.save, 6));
-  expect(next.rewards.items.some(k => k.includes('-gun:'))).toBe(false);
+  expect(next.rewards.items.some(k => /-(gun|pack):/.test(k))).toBe(false);
+  for (let opened = 0; opened < 60; opened++) expect(openCrate({ ...first.save, opened }, 'salvage')!.drops.some(k => /-(gun|pack):/.test(k))).toBe(false);
   expect(next.rewards.next.text).toMatch(/Open/);
   const armed = act({ ...next.save, crates: s.crates }, { kind: 'choose-way', way: 'missile' });
   expect(infoFor({ ...next.save, crates: s.crates }).next.text).toMatch(/Choose/);
@@ -428,14 +429,15 @@ it('pays a chest even on a short first run, then offers the first weapon before 
 it('hunts the stage set on half the drops, always from the boss, and never in Endless', () => {
   const s = act(rich({ stagesWon: [1, 26] }), { kind: 'choose-way', way: 'blade' });
   const win = result(s, 15, { won: true, elites: 12 });
+  const loose = Math.floor(15 / LOOT.wavesPerPiece) + LOOT.fromElites;
   const sample = (endless: boolean) => {
     const counts = { all: 0, total: 0, rook: 0, juno: 0, d: 0 };
     for (let seed = 0; seed < 450; seed++) {
       const { rewards, save } = finishRun(s, { ...win, won: !endless, config: { ...win.config, seed, endless } });
       expect(save.worn.gun).toBe('nix-gun:1');
-      expect(rewards.items).toHaveLength(endless ? 6 : 7);
+      expect(rewards.items).toHaveLength(endless ? loose : loose + 1);
       if (!endless) expect(rewards.items.at(-1)).toMatch(/^(rook-\w+|nix-(gun|pack)):[23]$/);
-      for (const key of rewards.items.slice(0, 6)) {
+      for (const key of rewards.items.slice(0, loose)) {
         if (key.endsWith(':1')) counts.d++;
         counts.all++;
         if (/-(gun|pack):/.test(key)) { expect(key).toMatch(/^nix/); continue; }

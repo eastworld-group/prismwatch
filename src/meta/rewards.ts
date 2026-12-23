@@ -1,5 +1,5 @@
 import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemTier, type SetId, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CHAPTERS, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
+import { CHAPTERS, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MILESTONES, OWN_SLOTS, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
 import { countRun, fillOrders, orderById, payAchievements, waveReached } from './counts';
 import { Rng } from '../sim/rng';
 import { receive, shaped } from './items';
@@ -18,7 +18,7 @@ function rollTier(rng: Rng, odds: readonly number[]): ItemTier {
 
 function drop(rng: Rng, own: SetId | null, set: SetId, tier: ItemTier) {
   let slot = SLOTS[rng.int(SLOTS.length)]!;
-  while (!own && slot === 'gun') slot = SLOTS[rng.int(SLOTS.length)]!;
+  while (!own && OWN_SLOTS.includes(slot)) slot = SLOTS[rng.int(SLOTS.length)]!;
   return shaped(itemKey(set, slot, tier), own);
 }
 

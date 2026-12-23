@@ -52,6 +52,7 @@ function appendWave(plan: Spawn[], rng: Rng, wave: Wave, start: number, growth: 
 /** Health of machines on this wave, before the road and Ascension. */
 export function stageGrowth(stage: number, wave: number) {
   let growth: number = TUNING.stageHp[stage - 1]!;
+  if (stage === 1) growth *= TUNING.welcome[wave - 1] ?? 1;
   for (let w = 1; w < wave; w++) growth *= waveGrowth(w);
   return growth;
 }

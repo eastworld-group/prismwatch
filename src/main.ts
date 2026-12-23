@@ -142,8 +142,8 @@ async function start(): Promise<void> {
     // Never lose a run to a phone call.
     if (document.hidden && !menu.visible) session.actions.setPaused(true);
   });
-  // Only from the menu, where everything is saved.
-  keepFresh(() => menu.visible && !starting && !live);
+  // Only from the menu, with everything saved and no run waiting to be continued.
+  keepFresh(() => menu.visible && !starting && !live && !waiting && meta.saved);
   message.remove();
   document.documentElement.dataset['ready'] = 'true';
   if (params.has('test')) Object.assign(window, { session, meta, menu });

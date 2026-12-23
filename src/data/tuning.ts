@@ -12,7 +12,9 @@ export const TUNING = {
   /** On top of the numbers in bosses.ts. */
   bossHp: 2.6,
   /** Enemy and boss health on each stage, measured with simulated careers. Not a smooth line: some stages have harder machines, so they get less health. */
-  stageHp: [1.6, 29, 110, 180, 270, 400, 680, 1100, 3100, 8000, 34000, 62000, 90000, 72000, 105000, 135000, 250000, 195000, 165000, 190000, 400000, 280000, 680000, 880000, 1000000, 1150000, 2100000, 2500000, 2500000, 3000000],
+  stageHp: [10, 50, 110, 180, 270, 400, 680, 1100, 3100, 8000, 34000, 62000, 90000, 72000, 105000, 135000, 250000, 195000, 165000, 190000, 400000, 280000, 680000, 880000, 1000000, 1150000, 2100000, 2500000, 2500000, 3000000],
+  /** The first waves of stage 1 are weaker still, so that a very first run gets to build something. */
+  welcome: [0.25, 0.4, 0.55, 0.7, 0.85],
   /** Waves with an elite. */
   eliteWaveHp: 1.35,
   /** A share of an armoured enemy's hit always gets through. */

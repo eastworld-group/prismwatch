@@ -271,8 +271,8 @@ describe('a partner on the wall', () => {
     expect(Object.values(outfit.items)).toEqual(Array(6).fill({ set: 'rook', tier: 3 }));
     expect(outfit.partner).toEqual({ set: 'rook', rank: 2 });
     const loadout = [previewMain(outfit)];
-    expect(previewLoadout(outfit, loadout)).toEqual([{ weapon: 'siege-rocket', rank: 1 }, { weapon: 'gravity-charge', rank: 1 }]);
-    expect(loadout).toEqual(['seeker-missiles', 'siege-rocket', 'gravity-charge']);
+    expect(previewLoadout(outfit, loadout)).toEqual([{ weapon: 'siege-rocket', rank: 1 }, { weapon: 'arc-coil', rank: 1 }]);
+    expect(loadout).toEqual(['seeker-missiles', 'siege-rocket', 'arc-coil']);
     const mixed = previewOutfit(new URLSearchParams('items=j7i3000b1&partner=nix:6'));
     expect(mixed.items.glove).toEqual({ set: 'bram', tier: 1 });
     expect(mixed.items.core).toBeNull();
