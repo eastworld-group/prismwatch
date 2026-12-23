@@ -6,6 +6,7 @@ You may edit only: `src/meta/**`, `src/data/economy.ts`, `src/data/gear.ts`, `sr
 
 ## Why
 The player says all upgrades feel the same ("+10%", "+3%") and that nothing pulls them back to a stage they have won.
+The player does not want to use their hands: the robot aims, fires the Power Shot and uses its skill by itself, and upgrades decide the fight. Every third Power Shot is golden by itself. So never write text that asks for aiming or timing.
 Few things on a screen, big clear words, no clutter.
 
 ## 1. Stars
@@ -23,12 +24,12 @@ The slot ids stay. Names say what they do. Update `PARTS`:
 
 | slot | name | stat | each level | level 5 | level 15 | level 25 |
 |---|---|---|---|---|---|---|
-| barrel | Firepower | Damage | +10% damage (as now) | Finishes machines below 6% health | Aimed at, machines lose their armour | Every 12th shot hits 6 times as hard |
-| loader | Trigger | Fire rate | +3% (as now) | Every wave opens with 6 missiles | 4 missiles at what you aim at, every 6 s | A golden Power Shot makes weapons 40% faster for 2 s |
+| barrel | Firepower | Damage | +10% damage (as now) | Finishes machines below 6% health | What the gun points at loses its armour | Every 12th shot hits 6 times as hard |
+| loader | Trigger | Fire rate | +3% (as now) | Every wave opens with 6 missiles | 4 missiles at what the gun points at, every 6 s | A golden Power Shot makes weapons 40% faster for 2 s |
 | plating | City wall | City health | +8 (as now) | The first hit of a wave repairs 6 | A hit on the city throws machines back, every 10 s | Survive one deadly hit a run |
 | generator | Energy core | Energy | as now | Every 30 kills give 6 energy | A pulse hits everything every 8 s | 1 more card to choose from |
 | optics | Power Shot | Power Shot damage | +8% `power-damage` instead of lock bonus | Power Shots are 20% wider | Power Shots go off again for 35% | A golden shot gives 60% of the charge back |
-| toolkit | Repair crew | Repair | +1 (as now) | Every bomb you shoot down repairs 4 | 1 more reroll each run | A hit on the city fires 10 missiles, every 6 s |
+| toolkit | Repair crew | Repair | +1 (as now) | Every bomb shot down repairs 4 | 1 more reroll each run | A hit on the city fires 10 missiles, every 6 s |
 
 - All of these use hooks, stats and flats that exist (`execute`, `armour-break`, `tenth-shot`, `opening-salvo`, `reserve-rack`, `power-rush`, `emergency-weld`, `repulse`, `spare-heart`, `salvage`, `pressure-valve`, `power-size`, `power-echo`, `power-chain`, `bomb-heal`, `counterweight`). See the cards in `src/data/cards.ts` for the parameter names. `optics` gear tiers also give `power-damage` now: 8, 18, 35, 60, 100%. Its perks stay.
 - `src/meta/config.ts` adds every mark reached to `effects`. A level bought up to a mark must raise `power` more than a plain one, so the suggestions prefer it.
