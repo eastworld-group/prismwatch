@@ -24,9 +24,9 @@ export function createPaths(ctx: Ctx): Screen {
       id: `node-${path ?? 'rusty'}-${r.level}`, title: view().title,
       head: () => ({ art: h('span', 'pm-node-pic', view().art()), line: h('p', '', view().text) }),
       draw() {
-        const { save, info } = meta, level = levelOf(path), has = level >= r.level, using = save.path === path, fork = path && has ? forkAt(r.level) : -1, looks = r.steps.some((s) => s.kind === 'look' || s.kind === 'evolve') || forkAt(r.level) === 0;
+        const { save, info } = meta, level = levelOf(path), has = level >= r.level, using = save.path === path, fork = path && has ? forkAt(r.level) : -1, looks = r.steps.some((s) => ['look', 'evolve', 'weapon', 'fork'].includes(s.kind));
         const more = r.steps.slice(1).map((s) => { const v = stepView(path, s, branch()); return h('div', 'pm-fact', h('span', 'pm-node-pic', v.art()), h('div', '', h('strong', '', v.title), h('span', '', v.text))); });
-        const show = looks ? h('div', `pm-node-stage ${r.level === PATH_AT.final ? 'final' : ''}`, living(bare(robotAt(path, r.level, branch()), r.level))) : null;
+        const show = looks ? h('div', `pm-node-stage ${r.level === PATH_AT.final ? 'final' : ''}`, living(bare(robotAt(path, r.level, branch()), r.level, path ? [save.forks[path]?.[1] ?? 0, save.forks[path]?.[2] ?? 0] : undefined))) : null;
         return [state(), ...more, ways(), show, h('p', 'pm-dim', `Every purchase here also gives ${ROBOT_GAIN}.`)];
 
         function ways(): HTMLElement | null {

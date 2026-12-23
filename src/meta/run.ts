@@ -36,6 +36,7 @@ function validCommand(c: Command) {
     case 'speed': return c.speed === 1 || c.speed === 2 || c.speed === 4;
     case 'auto-aim': return typeof c.enabled === 'boolean';
     case 'pick': case 'ban': return typeof c.card === 'string';
+    case 'focus': return c.weapon === null || typeof c.weapon === 'string';
     case 'skill': case 'reroll': case 'skip': return true;
     default: return false;
   }

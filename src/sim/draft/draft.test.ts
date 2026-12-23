@@ -25,7 +25,7 @@ function makeRun(seed = 1, weapons = loadout, level = 2, picksOwed = 1) {
   const state: SimState = {
     config, tick: 1200, wave: 1, waveTick: 1200, kills: 0, phase: 'combat', hp: 50, maxHp: 100,
     light: 0, lightNeeded: TUNING.energyFirstLevel + level * TUNING.energyPerLevel, level, picksOwed, cards: [], fusions: [],
-    weapons: [weapon(weapons[0]!)], draft: null, rerollsLeft: TUNING.rerolls, bansLeft: TUNING.bans,
+    weapons: [weapon(weapons[0]!)], draft: null, rerollsLeft: TUNING.rerolls, bansLeft: TUNING.bans, focus: null,
     aim: { x: TUNING.gun.x, y: 0, auto: false, handUntil: 0 }, coins: 0,
     enemies: { count: 0, kind: new Uint16Array(1) } as SimState['enemies'], projectiles: {} as SimState['projectiles'], ground: {} as SimState['ground'],
     turrets: [], skill: { id: 'barrage', uses: 1, usesMax: 1, cooldown: 0, cooldownMax: 1, active: 0 }, barrier: null, boss: null, cores: 0,
@@ -346,4 +346,27 @@ it('never offers a card that would weaken the same rule from worn gear', () => {
     return run.state.draft?.offers.includes(only.id) ?? false;
   };
   expect([seen(false), seen(true)]).toEqual([true, false]);
+});
+
+it('holds a card for the weapon in focus in every choice while one is left', () => {
+  const mine = (id: string, w: WeaponId) => { const { effect: e, needs } = byId.get(id)!; return 'weapon' in e ? e.weapon === w : !!needs?.weapons?.includes(w); };
+  let without = 0;
+  for (let seed = 0; seed < 150; seed++) {
+    for (const focus of [null, 'cryo-beam'] as const) {
+      const run = makeRun(seed, loadout, 6, 6);
+      run.state.weapons = loadout.map(w => weapon(w));
+      draft.open(run);
+      draft.command(run, { kind: 'focus', weapon: focus });
+      expect(run.state.draft).not.toBeNull();
+      draft.command(run, { kind: 'pick', card: offers(run)[0]! });
+      const found = offers(run).some(id => mine(id, 'cryo-beam'));
+      if (focus) expect(found).toBe(true); else without += Number(!found);
+      expect(offers(run)).toHaveLength(TUNING.offers);
+    }
+  }
+  expect(without).toBeGreaterThan(20);
+  const run = makeRun();
+  draft.open(run);
+  draft.command(run, { kind: 'focus', weapon: 'popgun' });
+  expect(run.state.focus).toBeNull();
 });

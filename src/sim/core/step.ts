@@ -28,7 +28,7 @@ export function send(run: Battle, command: Command) {
   queue[i] = command;
 }
 
-const forDraft = (c: Command) => c.kind === 'pick' || c.kind === 'skip' || c.kind === 'ban' || c.kind === 'reroll';
+const forDraft = (c: Command) => c.kind === 'pick' || c.kind === 'skip' || c.kind === 'ban' || c.kind === 'reroll' || c.kind === 'focus';
 
 function applyCommands(run: Battle) {
   const { state, commands } = run;

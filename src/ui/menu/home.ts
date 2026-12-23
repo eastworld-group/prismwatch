@@ -36,14 +36,15 @@ export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | nu
   plaque.setAttribute('role', 'img');
   const wall = pic(WALL, 'pm-wall'), door = h('div', 'pm-door'), hero = h('div', 'pm-hero', door, wall, h('span', 'pm-lamp'), pic(PAD, 'pm-pad'), robot, plaque, left, right);
 
-  function slot(id: PartSlot, name: string): HTMLElement {
+  /** Says what the part does and what it gives now. Its own name waits on the sheet. */
+  function slot(id: PartSlot, name: string, stat: string): HTMLElement {
     const { info } = meta, part = info.parts[id], ready = info.affordable.parts.includes(id), sheet = partSheet(ctx, id);
     const art = h('span', 'pm-slot-art', pic(part.gear ? gearIcon(familyOf(part.gear).id) : PART_ICONS[id]), part.gear ? pips(tierOf(part.gear)) : null);
     const el = keyed(button(`pm-slot ${ready ? 'ready' : ''} ${part.gear ? 'worn' : ''} ${openPart() === sheet.id ? 'on' : ''}`, () => { ctx.sound('tap'); ctx.sheet(sheet); },
-      h('span', 'pm-slot-name', name), art, h('span', 'pm-slot-foot', h('strong', '', mark(part.level)), part.cost === null ? h('span', '', 'Top') : price(part.cost)),
+      h('span', 'pm-slot-name', h('strong', '', part.now), h('span', '', stat)), art, h('span', 'pm-slot-foot', h('span', '', mark(part.level)), part.cost === null ? h('span', '', 'Top') : price(part.cost)),
       part.better ? h('span', 'pm-better', pic(ICONS.ascension)) : null), `slot-${id}`);
     if (part.gear) el.dataset['tier'] = String(tierOf(part.gear));
-    el.setAttribute('aria-label', `${name}, ${mark(part.level)}${part.cost === null ? '' : `, next one ${part.cost} coins`}${ready ? ', can be bought' : ''}${part.better ? ', better gear waits' : ''}`);
+    el.setAttribute('aria-label', `${name}, ${stat} ${part.now}, ${mark(part.level)}${part.cost === null ? '' : `, next one ${part.cost} coins`}${ready ? ', can be bought' : ''}${part.better ? ', better gear waits' : ''}`);
     return el;
   }
 
@@ -82,7 +83,7 @@ export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | nu
       power.to(info.power);
       plaque.setAttribute('aria-label', `Power ${amount(info.power)}`);
       PARTS.forEach((p, i) => {
-        const side = i % 2 ? right : left, at = Math.floor(i / 2), old = side.children[at], el = slot(p.slot, p.name);
+        const side = i % 2 ? right : left, at = Math.floor(i / 2), old = side.children[at], el = slot(p.slot, p.name, p.stat);
         if (old) old.replaceWith(el); else side.append(el);
       });
       const under = [introLine(intro), wallStrip(ctx), levelButton(), stages.card()].filter((n) => n !== null);

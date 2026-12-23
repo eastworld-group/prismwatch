@@ -91,8 +91,8 @@ it.each([true, false])('runs to a terminal result and stays there (win = %s)', w
     expect(sim.result()?.ticks).toBe(death.tick + 1);
     expect(sim.result()?.bosses).toEqual(['rivetmaw']);
     expect(sim.result()?.elites).toBe(3);
-    expect(sim.result()?.coins).toBe(2 * ECONOMY.perElite + ECONOMY.perBoss);
-    expect(events.filter(e => e.kind === 'core')).toHaveLength(2);
+    expect(sim.result()?.coins).toBe(3 * ECONOMY.perElite + ECONOMY.perBoss);
+    expect(events.filter(e => e.kind === 'core')).toHaveLength(3);
     expect(sim.result()?.wavesCleared).toBe(TUNING.waves);
     expect(sim.result()?.damageByWeapon['lance-laser']).toBeGreaterThan(0);
     expect(sim.state.enemies.count).toBe(0);

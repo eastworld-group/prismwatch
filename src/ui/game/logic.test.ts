@@ -74,8 +74,8 @@ describe('press guard for panels', () => {
 
 describe('card text', () => {
   it('shows the weapon, both ranks and the text of the rank it reaches', () => {
-    expect(cardView('rank-seeker-missiles', build({ 'seeker-missiles': 2 }))).toMatchObject({ name: 'Seeker Missiles', note: 'Rank 2 to 3', text: 'Missiles hit harder', colours: ['green'] });
-    expect(cardView('build-cryo-beam', build({}))).toMatchObject({ name: 'Cryo Beam', note: 'New weapon', colours: ['blue'] });
+    expect(cardView('rank-seeker-missiles', build({ 'seeker-missiles': 2 }))).toMatchObject({ name: 'Rank 2 to 3', text: 'Missiles hit harder', colours: ['green'] });
+    expect(cardView('build-cryo-beam', build({}))).toMatchObject({ name: 'Cryo Beam', colours: ['blue'] });
   });
   it('counts copies and gives cards the colour they help', () => {
     expect(cardView('power', build({}, { cards: ['power', 'repair', 'power'] })).note).toBe('Have 2 of 4');
@@ -89,7 +89,7 @@ describe('card text', () => {
     expect(cardView('shady-core', rusty)).toMatchObject({ price: 'Lose 20% of full health', text: '2 picks, Rare or better' });
     expect(cardView('loose-change', rusty).price).toBeUndefined();
     expect(cardView('patch-up', rusty).price).toBeUndefined();
-    expect(cardView('rank-popgun', rusty)).toMatchObject({ note: 'Rank 1 to 2', hint: null });
+    expect(cardView('rank-popgun', rusty)).toMatchObject({ name: 'Rank 1 to 2', hint: null });
   });
   it('survives a card it does not know', () => {
     expect(cardView('strange-new-card', build({}))).toMatchObject({ name: 'Strange new card', def: null });
@@ -114,7 +114,7 @@ describe('fusion hint', () => {
     expect(hint('build-seeker-missiles', build({ 'cryo-beam': 1, 'lance-laser': 2 }))?.recipe.colour).toBe('yellow');
   });
   it('says so when the card is the last step', () => {
-    expect(hint('rank-seeker-missiles', build({ 'seeker-missiles': 1, 'cryo-beam': 2 }))).toMatchObject({ text: 'Unlocks Cyan (green + blue)', completes: true });
+    expect(hint('rank-seeker-missiles', build({ 'seeker-missiles': 1, 'cryo-beam': 2 }))).toMatchObject({ text: 'Unlocks Cyan: Direct hits slow and pierce for 60% damage', completes: true });
   });
   it('stays quiet when the card brings no fusion closer', () => {
     expect(hint('rank-seeker-missiles', build({ 'seeker-missiles': 3 }))).toBeNull();

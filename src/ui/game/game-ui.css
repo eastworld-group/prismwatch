@@ -154,11 +154,17 @@
 .pw-bay .pw-pic { font-size: 3.7em; }
 .pw-card-body { display: flex; flex-direction: column; justify-content: center; gap: .18em; padding: .5em .9em .5em .8em; min-width: 0; }
 .pw-card-top { display: flex; align-items: center; justify-content: space-between; gap: .6em; padding-right: .4em; font-size: .8em; }
-.pw-rarity { display: inline-flex; align-items: center; gap: .45em; color: var(--worn); }
 .pw-marks { display: inline-flex; gap: .28em; } .pw-marks i { width: .5em; height: .5em; background: var(--ochre); transform: rotate(45deg); }
-.pw-note { color: var(--bone); white-space: nowrap; }
-.pw-note b, .pw-text b, .pw-price b { font-size: 1.1em; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
-.pw-note b, .pw-text b { color: #ffe1a6; }
+.pw-target { display: inline-flex; align-items: center; gap: .4em; min-width: 0; font-size: 1.12em; font-weight: 700; color: var(--c, var(--worn)); }
+.pw-card:not([data-colour]) .pw-target { color: var(--bone); }
+.pw-goal { display: inline-flex; align-items: center; gap: .35em; margin-left: auto; padding: .1em .55em .1em .4em; background: rgb(255 255 255 / .08); color: var(--bone); white-space: nowrap; } .pw-goal .pw-pic { font-size: 1.35em; }
+.pw-goal.mine { background: var(--lamp); color: var(--ink); font-weight: 800; padding: .1em .6em; } .pw-card.mine { --edge: var(--lamp); }
+.pw-changes { display: flex; flex-wrap: wrap; gap: .15em .9em; margin-top: .1em; font-size: 1em; color: var(--dim); } .pw-changes s { text-decoration: none; color: var(--bone); } .pw-changes s::after { content: " \2192"; color: var(--dim); } .pw-changes b { font-size: 1.2em; color: #8ff0a4; font-variant-numeric: tabular-nums; }
+.pw-build { display: grid; gap: .3em; padding: 0 .3em; } .pw-focus-line { font-size: .95em; color: var(--dim); }
+.pw-chips-row { display: flex; gap: .4em; } .pw-weapon { flex: 1 1 0; max-width: 6em; min-height: 3.6em; display: grid; justify-items: center; align-content: center; gap: .25em; } .pw-weapon .pw-pic { font-size: 1.9em; } .pw-weapon.off .pw-pic { opacity: .35; }
+.pw-weapon[aria-pressed=true] { --edge: var(--lamp); --bw: 3px; --face: #3a3020; } .pw-pips { display: flex; gap: .2em; } .pw-pips i { width: .55em; height: .28em; background: rgb(255 255 255 / .18); } .pw-pips i.on { background: var(--c); }
+.pw-text b, .pw-price b { font-size: 1.1em; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pw-text b { color: #ffe1a6; }
 .pw-price { color: #ff8e80; font-size: 1em; font-weight: 700; margin-top: .16em; }
 .pw-name { display: flex; align-items: center; gap: .35em; font-size: 1.32em; font-weight: 750; line-height: 1.15; }
 .pw-shapes { gap: .15em; font-size: .85em; }
@@ -176,13 +182,11 @@
 .waiting .pw-card:not(.chosen), .waiting .pw-act { opacity: .4; }
 .pw-card.chosen { --edge: var(--lamp); --bw: 4px; }
 
-/* Four or five cards: name, note and rarity share a line. The rarity word goes, its marks stay. */
-.many .pw-card { grid-template-columns: 4em minmax(0, 1fr); }
-.many .pw-bay .pw-pic { font-size: 3em; }
-.many .pw-card-body { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-content: center; gap: .1em .6em; padding: .35em .8em .4em .7em; }
-.many .pw-card-top { display: contents; } .many .pw-name { grid-area: 1 / 1; font-size: 1.15em; } .many .pw-note { grid-area: 1 / 2; font-size: .8em; }
-.many .pw-rarity { grid-area: 1 / 3; font-size: 0; gap: 0; padding-right: .3rem; } .many .pw-marks { font-size: .8rem; gap: .2em; }
-.many .pw-text { grid-column: 1 / -1; font-size: 1em; line-height: 1.22; } .many .pw-hint { grid-column: 1 / -1; margin-top: .1em; padding-top: .15em; font-size: .9em; }
+/* Four or five cards: the same lines, closer together. */
+.many .pw-card { grid-template-columns: 3.8em minmax(0, 1fr); }
+.many .pw-bay .pw-pic { font-size: 2.8em; }
+.many .pw-card-body { gap: .06em; padding: .3em .7em .3em .65em; }
+.many .pw-name { font-size: 1.12em; } .many .pw-text { font-size: .98em; line-height: 1.2; } .many .pw-changes { font-size: .9em; margin: 0; } .many .pw-hint { margin-top: .05em; padding-top: .1em; font-size: .88em; }
 
 /* ---------- Panels ---------- */
 .pw-panel { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; gap: .8em; pointer-events: auto; background: linear-gradient(rgb(7 20 25 / .95), rgb(7 20 25 / .98)); padding: calc(var(--st) + 1.1em) calc(var(--sr) + 1em) calc(var(--sb) + 1em) calc(var(--sl) + 1em); }

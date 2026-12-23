@@ -91,7 +91,7 @@ export interface TurretState {
   readonly turret: TurretId;
   readonly pad: number;
   readonly level: number;
-  /** Muzzle on the field. */
+  /** The joint it turns on. Shots appear at the muzzle. */
   readonly x: number;
   readonly y: number;
   cooldown: number;
@@ -177,6 +177,8 @@ export interface SimState {
   picksOwed: number;
   rerollsLeft: number;
   bansLeft: number;
+  /** The weapon the player builds around, or null. */
+  focus: WeaponId | null;
   /** Colour mixes in effect. */
   fusions: FusionColour[];
   kills: number;

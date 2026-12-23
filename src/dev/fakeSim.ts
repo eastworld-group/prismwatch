@@ -19,7 +19,7 @@ export function createFakeSim(config: RunConfig): Sim {
   const blade = WEAPONS.find(w => w.id === 'buzz-blade')!.ranks[0]!.stats;
   const skill = skillOf(config), usesMax = config.robotLevel >= PATH_AT.skillTwice ? 2 : 1;
   const state: SimState = {
-    config, tick: 0, phase: 'combat', wave: 1, waveTick: 0, hp: 100, maxHp: 100, light: 0, lightNeeded: 8, level: 1, picksOwed: 0, rerollsLeft: 1, bansLeft: 1, kills: 0,
+    config, tick: 0, phase: 'combat', wave: 1, waveTick: 0, hp: 100, maxHp: 100, light: 0, lightNeeded: 8, level: 1, picksOwed: 0, rerollsLeft: 1, bansLeft: 1, focus: null, kills: 0,
     fusions: [], cards: [], draft: null, aim: { x: gun.x, y: gun.y - 700, auto: false, handUntil: 0 },
     weapons: config.loadout.map((weapon) => ({ weapon, rank: 1, cooldown: 0, targets: [], ramp: 0, end: null })),
     enemies, projectiles: shots, ground, turrets: [],

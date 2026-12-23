@@ -68,17 +68,18 @@ it('rack explosions hit neighbours only from level ten', () => {
 it.each([[1, 1, 24], [5, 2, 24], [10, 2, 24], [15, 2, 16], [20, 4, 16]])('chatter level %i leads the nearest enemy and pierces from ten', (level, count, cooldown) => {
   const run = arena('chatter-gun', level);
   const { enemies: e, turrets: [t], projectiles: p } = run.state;
-  addEnemy(run, 48, 600);
-  addEnemy(run, 48, 540);
+  const { x } = t!;
+  addEnemy(run, x, 600);
+  addEnemy(run, x, 540);
   addEnemy(run, 510, 740);
   e.vx[0] = e.vx[1] = 1;
   fire(run);
   expect(p.count).toBe(count);
   expect(PROJECTILE_KINDS[p.kind[0]!]).toBe('slug');
   expect(t!.cooldown).toBe(cooldown);
-  expect(t!.aimX).toBeGreaterThan(48);
+  expect(t!.aimX).toBeGreaterThan(x);
   expect(t!.aimY).toBeGreaterThan(600);
-  for (let i = 0; i < 24; i++) { flyProjectiles(run); advanceEnemies(run); }
+  for (let i = 0; i < 28; i++) { flyProjectiles(run); advanceEnemies(run); }
   expect(e.hp[0]).toBeLessThan(100);
   expect(e.hp[1]! < 100).toBe(level >= 10);
   expect(e.hp[2]).toBe(100);
@@ -149,11 +150,11 @@ it('shares the pylon cap and preserves permanent health when Bulwark expires', (
 it.each([1, 5, 10, 15, 20])('mortar level %i seeks a crowd and leaves fire from ten', level => {
   const run = arena('scrap-mortar', level);
   const { enemies: e, ground, turrets: [t] } = run.state;
-  for (const x of [470, 40, 70, 90]) addEnemy(run, x, 690, 1000);
+  for (const x of [470, 120, 150, 170]) addEnemy(run, x, 690, 1000);
   step(run);
-  expect(t!.aimX).toBe(40);
+  expect(t!.aimX).toBe(120);
   expect(t!.cooldown).toBe(level >= 20 ? 130 : 260);
-  ticks(run, 30);
+  ticks(run, 36);
   expect(e.hp[0]).toBe(1000);
   const event = run.events.find(ev => ev.kind === 'splash')!;
   expect(event.radius).toBe(level >= 5 ? 104 : 78);

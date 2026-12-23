@@ -1,4 +1,4 @@
-import type { CardDef, CardId, Colour, SimState, Visitor } from '../../contracts';
+import type { CardDef, CardId, Colour, SimState, Visitor, WeaponId } from '../../contracts';
 import { CARDS, DRAFT, ENEMIES, PAIRS, STAGES, TUNING, WEAPONS } from '../../data';
 import { applyEffect, createBuild, weaponStats } from '../build';
 import type { Draft, Run } from '../run';
@@ -18,6 +18,9 @@ function record(s: SimState) {
 
 const pairs = new Set(PAIRS.map(c => c.id));
 const fusions = CARDS.filter(c => c.effect.kind === 'fusion');
+/** A card that makes this weapon better, or puts it on the robot. */
+const about = ({ effect: e, needs }: CardDef, weapon: WeaponId) =>
+  'weapon' in e ? e.weapon === weapon : e.kind !== 'all' && !!needs?.weapons?.includes(weapon);
 const growth = (c: CardDef) => c.effect.kind === 'build' || c.effect.kind === 'rank';
 const personal = (c: CardDef) => !growth(c) && !!c.needs?.weapons?.length;
 const fits = (c: CardDef) => c.effect.kind === 'fusion' || personal(c);
@@ -140,6 +143,8 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
     const reservedFit = Number(!offers.some(fits) && available.some(fits));
     for (let n = offers.filter(build).length; n < DRAFT.openingBuilds && offers.length < limit - reservedFit; n++) draw(build);
   }
+  const { focus } = run.state;
+  if (focus && !offers.some(c => about(c, focus))) draw(c => about(c, focus));
   if (!offers.some(growth)) draw(growth);
   if (needPersonal) draw(personal);
   if (!offers.some(fits)) draw(fits);
@@ -244,6 +249,10 @@ export const draft: Draft = {
     const current = s.draft;
     if (s.phase !== 'draft' || !current) return;
     const { offers, visitor } = current;
+    if (command.kind === 'focus') {
+      if (command.weapon === null || s.config.loadout.includes(command.weapon)) s.focus = command.weapon;
+      return;
+    }
     if (visitor && (command.kind === 'ban' || command.kind === 'reroll')) return;
     switch (command.kind) {
       case 'reroll':

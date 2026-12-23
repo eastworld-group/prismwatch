@@ -1,0 +1,110 @@
+import { TICKS_PER_SECOND, type CardDef, type CardEffect, type HookId, type SimState, type StatId, type WeaponId } from '../../contracts';
+import { CARDS, TUNING } from '../../data';
+import { applyEffect, createBuild, weaponStats } from '../../sim/build';
+import type { Build } from '../../sim/run';
+import { weaponDef } from './logic';
+
+/** What a card is for, in the words of somebody playing. Every card has exactly one. */
+export const GOALS = {
+  harder: { label: 'Hits harder', stat: 'damage' }, more: { label: 'Hits more', stat: 'splash-radius' }, faster: { label: 'Fires faster', stat: 'fire-rate' },
+  boss: { label: 'Kills bosses', stat: 'boss-damage' }, slow: { label: 'Slows them', stat: 'slow-time' }, city: { label: 'Saves the city', stat: null },
+  energy: { label: 'More cards', stat: 'energy' }, skill: { label: 'Skill', stat: 'skill-rate' }, aim: { label: 'Easier aim', stat: 'lock-width' }, weapon: { label: 'New weapon', stat: null },
+} as const satisfies Record<string, { label: string; stat: StatId | null }>;
+export type GoalId = keyof typeof GOALS;
+
+const HOOK_GOALS: Readonly<Record<HookId, GoalId>> = {
+  'extra-missiles': 'more', 'cluster-warheads': 'more', 'laser-split': 'more', 'tenth-shot': 'harder', repulse: 'city', shatter: 'harder', 'lock-blast': 'more', execute: 'harder',
+  'last-stand': 'harder', 'free-missile': 'more', 'armour-break': 'harder', repair: 'city', 'lock-echo': 'aim', 'reserve-rack': 'more', conductive: 'more', 'emergency-weld': 'city',
+  'spare-heart': 'city', counterweight: 'city', 'pressure-valve': 'more', salvage: 'energy', blackout: 'slow', undertow: 'slow', 'ice-shards': 'more', 'thermal-debt': 'harder',
+  'deep-crater': 'more', 'hot-swap': 'harder', hunter: 'more', 'opening-salvo': 'more',
+};
+const STAT_GOALS: Readonly<Record<StatId, GoalId>> = {
+  damage: 'harder', 'damage-red': 'harder', 'damage-green': 'harder', 'damage-blue': 'harder', 'fire-rate': 'faster', 'lock-bonus': 'harder', 'lock-width': 'aim', energy: 'energy',
+  'splash-radius': 'more', 'slow-time': 'slow', 'skill-rate': 'skill', 'boss-damage': 'boss', 'turret-power': 'harder',
+};
+const goalOfNumbers = (keys: readonly string[]): GoalId =>
+  keys.some((k) => /^(slow|freeze|pull)/.test(k)) ? 'slow' : keys.some((k) => /^(every|burn)/.test(k)) && !keys.includes('splash') ? 'harder' : keys.includes('damage') || keys.includes('dps') ? 'harder' : 'more';
+
+export function goalOf(effect: CardEffect): GoalId | null {
+  switch (effect.kind) {
+    case 'build': return 'weapon';
+    case 'rank': return null;
+    case 'fusion': return 'more';
+    case 'stat': return STAT_GOALS[effect.stat];
+    case 'behaviour': return HOOK_GOALS[effect.hook];
+    case 'weapon': return goalOfNumbers(Object.keys({ ...effect.add, ...effect.mul }));
+    case 'flat': return effect.flat === 'base-hp' || effect.flat === 'repair' ? 'city' : 'energy';
+    case 'all': return 'more';
+    case 'deal': return null;
+  }
+}
+
+/** The one weapon a card improves, if there is one. */
+export function weaponOf({ effect, needs }: CardDef): WeaponId | null {
+  if ('weapon' in effect) return effect.weapon;
+  return effect.kind !== 'all' && needs?.weapons?.length === 1 ? needs.weapons[0]! : null;
+}
+
+/** What a card works on: a weapon, a pair, a colour, the city or everything. */
+export function targetOf(card: CardDef): string {
+  const { effect: e, needs } = card, weapon = weaponOf(card);
+  if (weapon) return weaponDef(weapon)?.name ?? '';
+  if (e.kind === 'all') return (needs?.weapons ?? []).map((w) => weaponDef(w)?.name).join(' + ');
+  if (e.kind === 'fusion') return 'All direct hits';
+  if (e.kind === 'deal') return '';
+  if (e.kind === 'stat' && e.stat.startsWith('damage-')) return `All ${e.stat.slice(7)} weapons`;
+  switch (goalOf(e)) {
+    case 'city': return 'City';
+    case 'skill': return 'Robot skill';
+    case 'energy': return 'Energy';
+    default: return 'All weapons';
+  }
+}
+
+export interface Change { readonly label: string; readonly from: string; readonly to: string }
+
+const whole = (v: number) => String(v < 10 ? Math.round(v * 10) / 10 : Math.round(v));
+const seconds = (v: number) => `${whole(v / TICKS_PER_SECOND)} s`;
+const percent = (v: number) => `${Math.round(v * 100)}%`;
+/** In the order a player cares. Damage counts the weapon's own power and everything taken so far. */
+const NUMBERS: readonly [key: string, label: string, show: (v: number) => string][] = [
+  ['damage', 'Damage', whole], ['dps', 'Damage per second', whole], ['count', 'Shots', whole], ['beams', 'Beams', whole], ['cooldown', 'Reload', seconds], ['pierce', 'Goes through', whole],
+  ['jumps', 'Jumps', whole], ['minis', 'Small missiles', whole], ['mines', 'Mines', whole], ['splash', 'Blast size', whole], ['width', 'Blade width', whole], ['pull', 'Pull', whole],
+  ['slow', 'Slow', percent], ['slowTicks', 'Slow time', seconds], ['freezeTicks', 'Freeze time', seconds], ['burnDps', 'Burn per second', whole], ['turn', '', whole],
+];
+
+function buildOf(state: Pick<SimState, 'config' | 'cards'>): Build {
+  const build = createBuild(state.config);
+  for (const id of state.cards) { const card = CARDS.find((c) => c.id === id); if (card) applyEffect(build, card.effect); }
+  return build;
+}
+
+function numbersOf(build: Build, weapon: WeaponId, rank: number): Map<string, number> {
+  const stats = weaponStats(build, weapon, rank), colour = weaponDef(weapon)!.colour;
+  const power = stats['power']! * build.stats.damage * build.stats[`damage-${colour}`];
+  return new Map(NUMBERS.flatMap(([key]) => {
+    const v = stats[key];
+    if (v === undefined) return [];
+    return [[key, key === 'damage' || key === 'dps' ? v * power : key === 'cooldown' ? v / build.stats['fire-rate'] : key === 'splash' ? v * build.stats['splash-radius'] : v] as const];
+  }));
+}
+
+/** The numbers that move when this card is taken, before and after, at most two. */
+export function changesOf(card: CardDef, state: Pick<SimState, 'config' | 'cards' | 'weapons'>): Change[] {
+  const e = card.effect;
+  if (e.kind === 'stat') {
+    const total = buildOf(state).stats[e.stat] - 1, unit = e.stat === 'lock-bonus' ? TUNING.lock.bonus : 1;
+    const show = (v: number) => `+${Math.round(v * unit * 100)}%`;
+    return total > 0.001 ? [{ label: 'Total', from: show(total), to: show(total + e.amount) }] : [];
+  }
+  if (e.kind !== 'weapon' && e.kind !== 'rank') return [];
+  const rank = state.weapons.find((w) => w.weapon === e.weapon)?.rank;
+  if (!rank || (e.kind === 'rank' && !weaponDef(e.weapon)?.ranks[rank])) return [];
+  const build = buildOf(state), before = numbersOf(build, e.weapon, rank);
+  if (e.kind === 'weapon') applyEffect(build, e);
+  const after = numbersOf(build, e.weapon, e.kind === 'rank' ? rank + 1 : rank);
+  return NUMBERS.flatMap(([key, label, show]): Change[] => {
+    const to = after.get(key), from = before.get(key) ?? 0;
+    return !label || to === undefined || show(to) === show(from) ? [] : [{ label, from: show(from), to: show(to) }];
+  }).slice(0, 2);
+}

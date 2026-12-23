@@ -1,8 +1,9 @@
 import type { SimState, UiActions, Visitor } from '../../contracts';
 import { TUNING } from '../../data';
 import { button, h, memo, pic, setClass, setText, type PressButton } from './dom';
-import { ICONS, PORTRAITS, cardIcon, shapeSvg } from './icons';
-import { RARITIES, cardView, type CardView } from './logic';
+import { CITY_ICON, ICONS, PORTRAITS, cardIcon, shapeSvg, statIcon, weaponIcon } from './icons';
+import { RARITIES, cardView, weaponDef } from './logic';
+import { GOALS, changesOf, goalOf, targetOf, weaponOf, type GoalId } from './preview';
 
 /** If the run ignores a choice, the cards come back to life after this long. */
 const GIVE_UP_MS = 700;
@@ -30,23 +31,33 @@ function numbers(text: string) {
   return text.split(/([+]?\d+(?:\.\d+)?(?:%|×|st|nd|rd|th)?)/).map((part, i) => i % 2 ? h('b', '', part) : part);
 }
 
-function cardButton(view: CardView, onPress: () => void): PressButton {
-  const rarity = RARITIES[view.rarity];
+function cardButton(id: string, state: Readonly<SimState>, onPress: () => void): PressButton {
+  const view = cardView(id, state), { def } = view, weapon = def && weaponOf(def), goal = def && goalOf(def.effect);
+  const rarity = RARITIES[view.rarity], fresh = def?.effect.kind === 'build', focused = weapon !== null && weapon === state.focus;
+  const target = fresh ? 'New weapon' : def ? targetOf(def) : '';
   const marks = h('span', 'pw-marks', ...Array.from({ length: rarity.marks }, () => h('i')));
+  marks.title = rarity.label;
   const shapes = pic(view.colours.map(shapeSvg).join(''), 'pw-shapes');
-  const hint = view.hint && h('span', 'pw-hint', pic(view.hint.recipe.parts.map(shapeSvg).join('')), view.hint.text);
+  const changes = def ? changesOf(def, state) : [];
   const el = button('pw-card pw-plate', onPress,
-    h('span', 'pw-bay', pic(cardIcon(view.def))),
+    h('span', 'pw-bay', pic(cardIcon(def))),
     h('span', 'pw-card-body',
-      h('span', 'pw-card-top', h('span', 'pw-rarity', marks, rarity.label), view.note ? h('span', 'pw-note', ...numbers(view.note)) : null),
-      h('strong', 'pw-name', view.colours.length ? shapes : null, view.name),
+      h('span', 'pw-card-top',
+        target ? h('span', 'pw-target', view.colours.length ? shapes : null, target) : null,
+        focused ? h('span', 'pw-goal mine', 'Your focus') : goal && !fresh ? h('span', 'pw-goal', pic(goalIcon(goal)), GOALS[goal].label) : null, marks),
+      h('strong', 'pw-name', view.name),
       h('span', 'pw-text', ...numbers(view.text)),
+      changes.length ? h('span', 'pw-changes', ...changes.map((c) => h('span', '', `${c.label} `, h('s', '', c.from), ' ', h('b', '', c.to))))
+        : view.note ? h('span', 'pw-changes', h('span', '', view.note)) : null,
       view.price ? h('span', 'pw-price', ...numbers(view.price)) : null,
-      hint));
+      view.hint && h('span', 'pw-hint', pic(view.hint.recipe.parts.map(shapeSvg).join('')), view.hint.text)));
+  el.classList.toggle('mine', focused);
   el.dataset['rarity'] = view.rarity;
   if (view.colours.length === 1) el.dataset['colour'] = view.colours[0];
   return el;
 }
+
+const goalIcon = (goal: GoalId) => { const { stat } = GOALS[goal]; return stat ? statIcon(stat) : CITY_ICON; };
 
 export function createPicker(actions: UiActions): Picker {
   const title = h('h2', '', 'Pick a card'), sub = h('span', 'pw-sub');
@@ -74,13 +85,30 @@ export function createPicker(actions: UiActions): Picker {
   skip.setLeft(`Repair ${TUNING.skipRepair}`);
   const portrait = h('span', 'pw-portrait');
   const actionsRow = h('div', 'pw-acts', reroll.el, ban.el, skip.el);
-  const el = h('section', 'pw-picker', h('header', 'pw-pick-head', portrait, title, sub), cards, actionsRow);
+  // What the run is made of. One tap makes a weapon the focus, a second tap lets it go.
+  const chips = h('div', 'pw-chips-row'), focusLine = h('p', 'pw-focus-line'), strip = h('div', 'pw-build', focusLine, chips);
+  const setLine = setText(focusLine);
+  const drawBuild = (state: Readonly<SimState>) => {
+    const { loadout } = state.config, { focus } = state;
+    strip.hidden = !!visitor || loadout.length < 2;
+    setLine(focus ? `Focus: ${weaponDef(focus)?.name}. Every choice has a card for it` : 'Tap a weapon to focus your build on it');
+    chips.replaceChildren(...loadout.map((weapon) => {
+      const def = weaponDef(weapon), rank = state.weapons.find((w) => w.weapon === weapon)?.rank ?? 0, on = focus === weapon;
+      const chip = button(`pw-plate pw-weapon ${rank ? '' : 'off'}`, () => actions.send({ kind: 'focus', weapon: on ? null : weapon }),
+        pic(weaponIcon(weapon)), h('span', 'pw-pips', ...Array.from({ length: def?.ranks.length ?? 4 }, (_, i) => h('i', i < rank ? 'on' : ''))));
+      chip.setAttribute('aria-pressed', String(on));
+      chip.setAttribute('aria-label', `Focus on ${def?.name}, ${rank ? `rank ${rank}` : 'not built yet'}`);
+      if (def) chip.dataset['colour'] = def.colour;
+      return chip;
+    }));
+  };
+  const el = h('section', 'pw-picker', h('header', 'pw-pick-head', portrait, title, sub), strip, cards, actionsRow);
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-labelledby', title.id);
   el.hidden = true;
 
   let visitor: Visitor | null = null;
-  let held = false, level = 0, tip = '';
+  let held = false, level = 0, tip = '', focus: SimState['focus'] = null;
   const setSub = setText(sub), setTitle = setText(title), markHeld = setClass(el, 'held');
   const words = () => {
     const guest = visitor && guests[visitor];
@@ -116,17 +144,22 @@ export function createPicker(actions: UiActions): Picker {
       setBans(state.bansLeft);
       const { offers, visitor: guest } = state.draft;
       const next = `${guest}|${state.draft.level}|${state.picksOwed}|${state.cards.length}|${offers.join()}`;
-      if (next === key && !el.hidden) return false;
+      if (next === key && !el.hidden) {
+        if (state.focus !== focus) { focus = state.focus; drawBuild(state); }
+        return false;
+      }
       key = next;
+      focus = state.focus;
       level = state.draft.level;
       visitor = guest;
       el.classList.toggle('visiting', !!visitor);
       reroll.el.hidden = ban.el.hidden = !!visitor;
       portrait.hidden = !visitor;
+      drawBuild(state);
       if (visitor) portrait.replaceChildren(pic(PORTRAITS[visitor]));
       awake();
       cards.replaceChildren(...offers.map((id) => {
-        const card = cardButton(cardView(id, state), () => {
+        const card = cardButton(id, state, () => {
           // Read before `choose`, which leaves ban mode.
           const kind = banning ? 'ban' : 'pick';
           choose(card, () => actions.send({ kind, card: id }));

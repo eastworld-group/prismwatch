@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import type { RunConfig, WeaponId } from '../../contracts';
+import { CARDS } from '../../data';
+import { createSim } from '../../sim';
+import { GOALS, changesOf, goalOf, targetOf, weaponOf } from './preview';
+
+const config: RunConfig = { seed: 3, stage: 1, robot: 'rook', robotLevel: 6, loadout: ['seeker-missiles', 'siege-rocket', 'arc-coil'], effects: [], turrets: [], endless: false, ascension: 0 };
+const card = (id: string) => CARDS.find((c) => c.id === id)!;
+const state = (cards: string[] = [], weapons: [WeaponId, number][] = [['seeker-missiles', 1]]) => ({ ...createSim(config).state, cards, weapons: weapons.map(([weapon, rank]) => ({ weapon, rank, cooldown: 0, targets: [], ramp: 0, end: null })) });
+
+describe('what a card says about itself', () => {
+  it('names what every normal card works on and what it is good for', () => {
+    for (const c of CARDS) {
+      if (c.visitor) continue;
+      expect(targetOf(c), c.id).not.toBe('');
+      const goal = goalOf(c.effect);
+      if (c.effect.kind !== 'rank') expect(GOALS[goal!], c.id).toBeDefined();
+    }
+  });
+  it('puts a card with the one weapon it improves', () => {
+    expect(weaponOf(card('backfill'))).toBe('seeker-missiles');
+    expect(weaponOf(card('rank-arc-coil'))).toBe('arc-coil');
+    expect(weaponOf(card('cluster'))).toBe('seeker-missiles');
+    expect(weaponOf(card('power'))).toBeNull();
+    expect(weaponOf(card('pair-hail'))).toBeNull();
+  });
+  it('shows real numbers, before and after, with everything taken so far', () => {
+    expect(changesOf(card('rank-seeker-missiles'), state())).toEqual([{ label: 'Shots', from: '4', to: '6' }]);
+    expect(changesOf(card('power'), state(['power']))).toEqual([{ label: 'Total', from: '+15%', to: '+30%' }]);
+    const plain = changesOf(card('rank-seeker-missiles'), state([], [['seeker-missiles', 2]]))[0]!;
+    const strong = changesOf(card('rank-seeker-missiles'), state(['power', 'power'], [['seeker-missiles', 2]]))[0]!;
+    expect(plain.label).toBe('Damage');
+    expect(Number(strong.to)).toBeCloseTo(Number(plain.to) * 1.3, 0);
+  });
+  it('never shows two equal numbers, and never more than two rows', () => {
+    const all = state([], config.loadout.map((w) => [w, 2]));
+    for (const c of CARDS) {
+      const rows = changesOf(c, all);
+      expect(rows.length).toBeLessThanOrEqual(2);
+      for (const r of rows) expect(r.from, c.id).not.toBe(r.to);
+    }
+  });
+});

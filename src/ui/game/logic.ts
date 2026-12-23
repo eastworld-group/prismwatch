@@ -128,7 +128,7 @@ export function fusionHint(card: CardDef, build: Build): FusionHint | null {
   return {
     recipe: found,
     completes,
-    text: completes ? `Unlocks ${found.name} (${a} + ${b})` : `${capital(a)} rank ${FUSION_RANK} + ${b} rank ${FUSION_RANK} = ${found.name}`,
+    text: completes ? `Unlocks ${found.name}: ${found.text}` : `${capital(a)} rank ${FUSION_RANK} + ${b} rank ${FUSION_RANK} = ${found.name}`,
   };
 }
 
@@ -152,7 +152,7 @@ export interface CardView {
   readonly id: string;
   readonly name: string;
   readonly text: string;
-  /** Short line under the name: "Rank 2 to 3", "New weapon", "Have 1 of 4". */
+  /** Short line under the name: "Have 1 of 4". */
   readonly note: string;
   readonly price?: string;
   readonly rarity: Rarity;
@@ -185,10 +185,10 @@ export function cardView(id: string, build: Build): CardView {
   if (e.kind === 'deal' && e.max && e.max < 0) {
     return { ...base, note: '', price: `Lose ${Math.round(-100 * e.max)}% of full health`, text: base.text.replace(/^Lose .*?\.\s+/, '') };
   }
-  if (e.kind === 'build') return { ...base, note: 'New weapon' };
+  if (e.kind === 'build') return { ...base, note: '' };
   if (e.kind === 'rank') {
     const weapon = weaponDef(e.weapon), from = rankOf(build, e.weapon);
-    return { ...base, name: weapon?.name ?? def.name, text: weapon?.ranks[from]?.text ?? def.text, note: `Rank ${from} to ${from + 1}` };
+    return { ...base, name: `Rank ${from} to ${from + 1}`, text: weapon?.ranks[from]?.text ?? def.text, note: '' };
   }
   if (e.kind === 'fusion') return { ...base, note: `${base.colours.map((c, i) => (i ? c : capital(c))).join(' + ')}` };
   const have = build.cards.filter((c) => c === id).length;

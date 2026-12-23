@@ -120,6 +120,8 @@ export const FUSION_ICONS: Record<FusionColour, string> = { yellow: fusionIcon('
 const UNKNOWN = svg(RING);
 export const weaponIcon = (id: WeaponId): string => WEAPON_ICONS[id] ?? UNKNOWN;
 
+export const statIcon = (id: StatId): string => STAT_ICONS[id];
+export const CITY_ICON = FLAT_ICONS['base-hp'];
 export const skillIcon = (id: SkillId): string => SKILL_ICONS[id];
 
 

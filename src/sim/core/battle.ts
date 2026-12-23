@@ -65,7 +65,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     config, tick: 0, phase: 'combat', wave: 1, waveTick: 0,
     hp, maxHp: hp, level: 1, light: flats['start-energy'],
     lightNeeded: TUNING.energyFirstLevel + TUNING.energyPerLevel,
-    picksOwed: 0, rerollsLeft: TUNING.rerolls + flats.rerolls, bansLeft: TUNING.bans + flats.bans, kills: 0,
+    picksOwed: 0, rerollsLeft: TUNING.rerolls + flats.rerolls, bansLeft: TUNING.bans + flats.bans, focus: null, kills: 0,
     fusions: [], cards: [], draft: null, enemies, projectiles, ground: fires,
     skill: skill && { id: skill.id, cooldown: 0, cooldownMax: Math.ceil(skill.cooldown / build.stats['skill-rate']), active: 0, uses: usesMax, usesMax },
     turrets, barrier: null, boss: null, cores: 0,

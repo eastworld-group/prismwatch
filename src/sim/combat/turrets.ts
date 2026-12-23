@@ -74,10 +74,10 @@ function lead(run: Battle, t: TurretState, i: number, speed: number) {
 
 function spark(run: Battle, t: TurretState, i: number, stats: Stats, amount: number) {
   const { enemies: e, tick } = run.state;
-  run.emit({ tick, kind: 'arc', from: { x: t.x, y: t.y }, to: { x: t.aimX, y: t.aimY }, colour: 'green', rail: false });
+  run.emit({ tick, kind: 'arc', from: { x: t.x, y: t.y }, to: { x: t.aimX, y: t.aimY }, colour: 'magenta', rail: false });
   attack(run, t, 'arc-coil', wall => {
     damage(wall, 0, i, amount, true);
-    jump(wall, 0, t.aimX, t.aimY, i, amount, stats.jumps! - 1, COMBAT.jumpRange, 'green');
+    jump(wall, 0, t.aimX, t.aimY, i, amount, stats.jumps! - 1, COMBAT.jumpRange, 'magenta');
   });
   for (let j = 0; j < e.count; j++) {
     if (!run.combat.chained[j]) continue;
