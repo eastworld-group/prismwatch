@@ -61,3 +61,4 @@
 .pm-odds { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .pm-odds li { display: flex; justify-content: space-between; color: var(--t); background: var(--deep); padding: .1em .6em; }
 .pm-fact .pm-item, .pm-fact .pm-portrait { width: 100%; }
+.pm-sheet .pm-text { -webkit-touch-callout: default; }

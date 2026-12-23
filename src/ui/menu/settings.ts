@@ -1,4 +1,5 @@
 import { SPEEDS, type Settings, type Track } from '../../contracts';
+import { loadHistory, releaseHistory, report, summary } from '../../meta/history';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { group, keyed, type Ctx, type Screen } from './parts';
@@ -78,12 +79,53 @@ export function createSettings(ctx: Ctx, onReset: () => void): Screen {
       h('div', 'pm-three', button('pw-plate pw-side', () => void copy(), 'Copy'), button('pw-plate pw-side', () => void paste(), 'Paste'), button('pw-plate pw-side', load, 'Load')), status);
   }
 
+  function showRuns() {
+    const history = loadHistory({ getItem: key => localStorage.getItem(key) });
+    const s = summary(history), latest = history.at(-1);
+    const lines = latest ? [
+      `${s.wins} won out of ${s.runs}`,
+      `Average time · ${s.averageSeconds} s`,
+      `Best win streak · ${s.bestStreak}`,
+      s.favourites[0] && 'Most picked · ' + s.favourites[0].name,
+      s.breakthrough && 'Most damage · ' + s.breakthrough.name,
+      latest.endless ? 'Last run · Endless' : `Stage ${latest.stage} · ${s.tries[latest.stage]} ${s.tries[latest.stage] === 1 ? 'try' : 'tries'}`,
+    ] : ['No runs on this device yet.'];
+    const text = h('textarea', 'pm-text'), status = h('p', 'pm-note');
+    text.setAttribute('aria-label', 'Run report');
+    Object.assign(text, { hidden: true, readOnly: true, rows: 4, value: report(history) });
+    status.setAttribute('role', 'status');
+    const copy = async () => {
+      try {
+        await navigator.clipboard.writeText(text.value);
+        text.hidden = true;
+        status.textContent = 'Copied.';
+      } catch {
+        text.hidden = false;
+        text.focus();
+        text.select();
+        text.setSelectionRange(0, text.value.length);
+        status.textContent = 'Selected. Copy it now.';
+      }
+    };
+    const action = keyed(button('pw-plate pw-side', () => void copy(), 'Copy report'), 'copy-report');
+    const body = [...lines.map(line => line ? h('p', '', line) : null), action, status, text];
+    ctx.sound('tap');
+    ctx.sheet({ id: 'history', title: 'Your runs', draw: () => body });
+  }
+
+  function runsRow() {
+    const row = keyed(button('pm-setting', showRuns, h('strong', '', 'Your runs'), h('span', 'pm-dim', 'View')), 'history');
+    row.setAttribute('aria-label', 'Your runs');
+    row.setAttribute('aria-haspopup', 'dialog');
+    return row;
+  }
+
   function resetBox(): HTMLElement {
     const input = h('input', 'pm-word');
     Object.assign(input, { type: 'text', autocomplete: 'off', spellcheck: false, id: 'pm-reset' });
     input.setAttribute('autocapitalize', 'characters');
     keyed(input, 'reset-word');
-    const go = button('pw-plate pw-side pw-danger', () => { if (input.value.trim().toUpperCase() === WORD && ctx.act({ kind: 'reset' }, 'back', true)) onReset(); }, 'Delete all progress');
+    const go = button('pw-plate pw-side pw-danger', () => { if (input.value.trim().toUpperCase() === WORD && ctx.act({ kind: 'reset' }, 'back', true)) { releaseHistory(localStorage); onReset(); } }, 'Delete all progress');
     go.disabled = true;
     input.addEventListener('input', () => { go.disabled = input.value.trim().toUpperCase() !== WORD; });
     const label = h('label', '', `Type ${WORD} to delete all progress. This cannot be undone.`);
@@ -106,7 +148,7 @@ export function createSettings(ctx: Ctx, onReset: () => void): Screen {
           group('Comfort',
             choice('Text size', settings.textSize, [['normal', 'Normal'], ['large', 'Large']] as const, (textSize) => set({ textSize })),
             choice('Skill button', settings.leftHanded ? 'left' : 'right', [['left', 'Left'], ['right', 'Right']] as const, (side) => set({ leftHanded: side === 'left' }))),
-          saveBox(), resetBox(),
+          runsRow(), saveBox(), resetBox(),
           h('p', 'pm-credits', pic(ICONS.energy), 'Prismwatch. Built with Phaser (MIT licence). All art and sound is made in code.'),
         ],
       };

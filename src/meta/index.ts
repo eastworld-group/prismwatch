@@ -2,6 +2,7 @@ import type { Meta, Save } from '../contracts';
 import { apply } from './actions';
 import { runConfig } from './config';
 import { payAchievements } from './counts';
+import { releaseHistory } from './history';
 import { infoFor } from './info';
 import { finishRun, openCrate } from './rewards';
 import { fromText, initialSave, newSave, readSave, storeSave, toText, type Box } from './save';
@@ -11,12 +12,14 @@ export { apply, finishRun, runConfig };
 type Change<T> = (from: Save) => { save: Save; value: T } | null;
 
 export function createMeta(box: Box): Meta {
+  // If optional history filled the last of the quota, evict it and retry progress first.
+  const persist = (value: Save) => storeSave(box, value) || (releaseHistory(box) && storeSave(box, value));
   const first = initialSave(box);
   let save = first.save ?? newSave(), info = infoFor(save);
   let saved = first.readable;
   if (first.empty && first.save) {
     save = { ...save, revision: 1 };
-    saved = storeSave(box, save);
+    saved = persist(save);
   }
   let stored = saved ? save.revision : -1;
   const waiting: Change<unknown>[] = [];
@@ -37,7 +40,7 @@ export function createMeta(box: Box): Meta {
     if (!next) return null;
     save = { ...next.save, revision: Math.max(0, stored) + 1 };
     info = infoFor(save);
-    saved = readable && storeSave(box, save);
+    saved = readable && persist(save);
     if (saved) { stored = save.revision; waiting.length = 0; }
     else waiting.push(change);
     meta.onChange?.();

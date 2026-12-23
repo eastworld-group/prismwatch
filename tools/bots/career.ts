@@ -1,8 +1,9 @@
-import { ITEM_TIERS, SLOTS, WAYS, type CreateSim, type ItemTier, type Meta, type MetaAction, type Speed, type WayId } from '../../src/contracts';
+import { ITEM_TIERS, SLOTS, WAYS, type CreateSim, type ItemTier, type Meta, type MetaAction, type RunResult, type Speed, type WeaponId, type WayId } from '../../src/contracts';
 import { FORMS, gunId, HERO, STAGES, TIER_NAMES, WAY_DEFS } from '../../src/data';
 import { createMeta } from '../../src/meta';
 import { tierOf } from '../../src/meta/items';
-import { simulate, type Bot } from './play';
+import { buildDef } from '../../src/meta/road';
+import { simulate, type Bot, type Trace } from './play';
 
 /** Which way a simulated player goes at every fork. */
 export interface Plan { readonly way: WayId; readonly robot: 0 | 1; readonly side: 0 | 1; readonly build: 0 | 1 }
@@ -12,7 +13,12 @@ export const planOf = (player: number): Plan => {
 };
 
 export interface Run { readonly stage: number; readonly won: boolean; readonly wave: number; readonly coins: number; readonly bought: number; readonly power: number; readonly best: boolean }
+export interface Sample extends Trace, Pick<RunResult, 'won' | 'bossLeft' | 'hurtBy' | 'damageByWeapon' | 'powerDamage' | 'damageByTurret'> {
+  stage: number; wave: number; main: WeaponId; build: string; held: string[];
+  earned: number; spent: number; bought: number; evolutions: number;
+}
 export interface Career {
+  readonly samples: Sample[];
   readonly player: number; readonly slugs: { fired: number; hit: number }; readonly plan: Plan;
   readonly runs: Run[]; gunAt?: number; readonly forms: Record<number, number>; heroAt?: number; readonly tiers: Partial<Record<ItemTier, number>>;
   readonly wins: Record<number, number>; dry: number; error?: string;
@@ -40,7 +46,7 @@ function equip(meta: Meta, plan: Plan) {
   meta.act({ kind: 'arm', gun });
 }
 
-export function spend(meta: Meta, plan: Plan): number {
+export function spend(meta: Meta, plan: Plan, ledger?: { spent: number }): number {
   let bought = 0;
   if (!meta.save.way && meta.info.features.gun && !meta.act({ kind: 'choose-way', way: plan.way })) throw Error('Rejected path');
   if (meta.info.features.colour && !meta.save.colour) {
@@ -49,14 +55,14 @@ export function spend(meta: Meta, plan: Plan): number {
   equip(meta, plan);
   for (;;) {
     const { info, save } = meta, now = info.power;
-    const options: { action: MetaAction; score: number }[] = [];
+    const options: { action: MetaAction; score: number; cost: number }[] = [];
     const add = (action: MetaAction, cost: number | null) => {
       if (cost === null || cost > save.coins) return;
       const after = info.powerAfter(action);
-      if (after !== null) options.push({ action, score: (after - now) / cost });
+      if (after !== null) options.push({ action, cost, score: (after - now) / cost });
     };
     for (const slot of SLOTS) add({ kind: 'level-slot', slot }, info.slots[slot].cost);
-    if (info.features.crates) for (const crate of ['salvage', 'prime'] as const) add({ kind: 'buy-crate', crate }, info.crateCost[crate]);
+    if (info.features.crates) for (const crate of save.stagesWon.length < 10 ? ['salvage', 'prime'] as const : ['prime'] as const) add({ kind: 'buy-crate', crate }, info.crateCost[crate]);
     if (info.features.turrets) {
       const empty = info.pads.findIndex(p => p.opensAt === null && !p.turret);
       const stored = info.turrets.find(t => t.level && t.pad === null);
@@ -72,22 +78,36 @@ export function spend(meta: Meta, plan: Plan): number {
     const best = options.sort((a, b) => b.score - a.score)[0];
     if (!best) return bought;
     if (!meta.act(best.action)) throw Error('Rejected purchase ' + JSON.stringify(best.action));
+    if (ledger) ledger.spent += best.cost;
     bought++;
     if (best.action.kind === 'buy-crate') equip(meta, plan);
   }
 }
 
-export function career(createSim: CreateSim, player: number, length: number, bot: Bot, speed: Speed = 1, slugs = { fired: 0, hit: 0 }): Career {
+export function career(createSim: CreateSim, player: number, length: number, bot: Bot, speed: Speed = 1, slugs = { fired: 0, hit: 0 }, fromStage?: number): Career {
   const box = new Map<string, string>(), meta = createMeta({ getItem: (k) => box.get(k) ?? null, setItem: (k, v) => { box.set(k, v); } });
   const plan = planOf(player);
-  const c: Career = { player, plan, slugs, runs: [], tiers: {}, forms: {}, wins: {}, dry: 0 };
+  const c: Career = { player, plan, slugs, samples: [], runs: [], tiers: {}, forms: {}, wins: {}, dry: 0 };
   let dry = 0;
   try {
-    for (let i = 1; i <= length && !c.wins[STAGES.length]; i++) {
+    for (let i = 1; (fromStage ? c.samples.length < length : i <= length) && !c.wins[STAGES.length]; i++) {
       const stage = meta.info.stages.filter(s => s.open).at(-1)!.id;
-      const result = simulate(createSim, bot, meta.runConfig({ seed: player * 1000 + i, stage, endless: false }), speed);
-      const { coins, newBest } = meta.finish(result), bought = spend(meta, plan);
-      c.runs.push({ stage, won: result.won, wave: result.wavesCleared + Number(!result.won), coins, bought, power: meta.info.power, best: newBest || result.won });
+      // Warm up naturally so later stages see earned gear, perks and coins.
+      if (fromStage && stage < fromStage && i > 1000) throw Error('Could not reach stage ' + fromStage);
+      const trace: Trace | undefined = fromStage && stage >= fromStage ? { offered: [], taken: [], seconds: 0 } : undefined;
+      const before = meta.save, ledger = { spent: 0 };
+      const result = simulate(createSim, bot, meta.runConfig({ seed: player * 1000 + i, stage, endless: false }), speed, trace);
+      const { coins, newBest } = meta.finish(result), bought = spend(meta, plan, ledger);
+      const wave = result.wavesCleared + Number(!result.won);
+      if (trace) {
+        const { won, config, cards, bossLeft, hurtBy, damageByWeapon, powerDamage, damageByTurret } = result;
+        c.samples.push({ ...trace, stage, wave, won, bossLeft, hurtBy, damageByWeapon, powerDamage, damageByTurret,
+          main: config.loadout[0]!, build: config.robot + ' / ' + (buildDef(before)?.name ?? 'base'),
+          // Plans and roads are choices too, but the sim keeps them outside its card list.
+          held: [...new Set([...cards, ...trace.taken])], bought, spent: ledger.spent,
+          earned: meta.save.coins - before.coins + ledger.spent, evolutions: meta.save.form - before.form });
+      }
+      c.runs.push({ stage, won: result.won, wave, coins, bought, power: meta.info.power, best: newBest || result.won });
       dry = newBest || result.won ? 0 : dry + 1;
       c.dry = Math.max(c.dry, dry);
       if (result.won) c.wins[stage] ??= i;
