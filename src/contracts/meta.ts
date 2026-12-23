@@ -74,7 +74,11 @@ export interface Rewards {
   /** Something always close: the next milestone, unlock or useful upgrade. */
   readonly next: Goal;
 }
-export interface Goal { readonly text: string; readonly have: number; readonly need: number }
+export interface Goal {
+  readonly text: string; readonly have: number; readonly need: number;
+  /** It can be done right now, on the page with the items. */
+  readonly now?: true;
+}
 
 /** A robot that is built from a full set. */
 export interface HeroInfo {

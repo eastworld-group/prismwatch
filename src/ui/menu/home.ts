@@ -38,17 +38,13 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
     const chests = info.features.crates && Object.values(save.crates).some(Boolean);
     const robotReady = info.features.heroes && info.heroes.some(h => h.ready);
     const open = chests ? () => ctx.go('crates') : mustChoose(meta) ? () => ctx.chooseRoad()
-      : info.form.ready ? () => ctx.go('items') : robotReady ? () => ctx.go('robots') : null;
-    if (!open) {
-      // The prewritten goal names the first gun of the suit, even with its other weapon in hand.
-      const { better } = info.slots.gun;
-      if (better && info.next.text === `Wear ${itemDef(better).name}`) {
-        return goalBar({ ...info.next, text: `Wear ${pieceView(better, info).name}` });
-      }
-      return goalBar(info.next);
-    }
+      : info.form.ready ? () => ctx.go('items') : robotReady ? () => ctx.go('robots') : info.next.now ? () => ctx.go('items') : null;
+    if (!open) return goalBar(info.next);
+    // The prewritten goal names the first gun of the suit, even with its other weapon in hand.
+    const { better } = info.slots.gun;
+    const text = better && info.next.text === `Wear ${itemDef(better).name}` ? `Wear ${pieceView(better, info).name}` : info.next.text;
     return keyed(button('pw-plate pw-side pm-offer', () => { ctx.sound('tap'); open(); },
-      h('strong', '', info.next.text), pic(ICONS.right)), 'offer');
+      h('strong', '', text), pic(ICONS.right)), 'offer');
   }
 
   /** A run that was left in the middle comes first. */

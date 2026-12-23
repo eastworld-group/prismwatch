@@ -61,7 +61,9 @@
   .pm-report-toggle { display: block; }
   .campaign .pm-scroll:not(.expanded) .pm-found-why { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .campaign .pm-pay .pm-parts { grid-column: 1 / -1; }
-  .campaign .pm-scroll:not(.expanded) :is(.pm-parts, .pm-waves, .pm-unlocks, .pm-group, .pm-goal) { display: none; }
+  .campaign .pm-scroll:not(.expanded) :is(.pm-parts, .pm-waves, .pm-unlocks, .pm-group) { display: none; }
+  /* After a loss the way forward matters more than a full list. */
+  .campaign .pm-scroll:not(.expanded, :has(.pm-fell)) .pm-goal { display: none; }
 }
 /* Why the city fell, and what to try. */
 .pm-fell { display: flex; align-items: center; justify-content: space-between; gap: .8em; padding: .7em .9em; background: var(--panel); box-shadow: inset 3px 0 0 #ff7a5c; line-height: 1.3; }

@@ -57,6 +57,7 @@
 .pm-twists li > span:first-child { display: grid; }
 .pm-twists strong { color: var(--lamp); }
 .pm-helps { display: inline-flex; align-items: center; gap: .35em; flex: none; }
+.pm-help-family { display: inline-flex; align-items: center; gap: .2em; line-height: 1; }
 .pm-sign { display: inline-flex; font-size: 1.5em; color: var(--f, var(--bone)); }
 .pm-prize { display: flex; align-items: center; gap: .6em; margin: 0; line-height: 1.25; }
 .pm-prize .pw-pic { font-size: 1.5em; color: var(--lamp); }

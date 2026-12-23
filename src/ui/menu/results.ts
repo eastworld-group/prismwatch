@@ -1,5 +1,5 @@
 import type { CrateId, Goal, GunInfo, ItemKey, Rewards, RunResult, Save, StageId, TurretId, Unlock, WeaponId } from '../../contracts';
-import { CRATES, LESSON, lessonOf } from '../../data';
+import { CRATES, FAMILIES, LESSON, lessonOf } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { damageRows } from '../game/logic';
@@ -107,6 +107,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
         for (const c of left) crates.set(c.crate, (crates.get(c.crate) ?? 0) + 1);
         if (!left.length) { crateRow?.remove(); crateRow = null; }
         crateRow?.replaceChildren(...[...crates].map(([id, n]) => h('span', 'pm-found', cratePic(id), n > 1 ? h('span', 'pm-count', `x${n}`) : null)), h('span', 'pm-found-why', [...new Set(left.map((c) => c.why))].join(', ')), openAll);
+        openAll.setAttribute('aria-label', `Open ${[...crates].map(([id, n]) => `${n} ${CRATES[id].name}${n > 1 ? 's' : ''}`).join(' and ')}`);
       };
       drawCrates();
       const gun = meta.info.guns.find(g => g.gun === rewards.gun);
@@ -138,7 +139,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
         h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),
         crateRow || items.length ? h('ul', 'pm-found-list', ...items, crateRow) : null,
         // A lost run says what broke through and what to try. The stars can wait for a win.
-        fell ? h('section', 'pm-fell', h('span', '', h('span', 'pm-dim', 'What broke through'), h('strong', '', fell.name), h('span', 'pm-dim', `${fell.percent}% of the damage to the city`)), h('span', 'pm-helps', h('span', 'pm-dim', 'Try'), ...fell.helps.map(sign)))
+        fell ? h('section', 'pm-fell', h('span', '', h('span', 'pm-dim', 'What broke through'), h('strong', '', fell.name), h('span', 'pm-dim', `${fell.percent}% of the damage to the city`)), h('span', 'pm-helps', h('span', 'pm-dim', 'Try'), ...fell.helps.map(id => h('span', 'pm-help-family', sign(id), h('strong', '', FAMILIES.find(f => f.id === id)!.name)))))
           : rewards.stars.length ? starGoals(rewards.stars) : null,
         lesson ? h('p', 'pm-prize new', pic(ICONS.battle), h('span', '', h('strong', '', result.wavesCleared >= LESSON.fromWave && meta.save.losses[stage]! <= LESSON.most ? 'Lesson learned' : 'Lessons'), `+${Math.round(lesson * 100)}% damage on this stage until you win`)) : null,
         ...rewards.unlocks.filter((u) => u.kind === 'trophy').map((u) => h('p', 'pm-prize new', pic(ICONS.goals), h('span', '', h('strong', '', u.title), u.text))),

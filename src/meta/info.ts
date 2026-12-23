@@ -40,16 +40,16 @@ export function nextGoal(s: Save, { slots, form, heroes, merges } = inventory(s)
   if (milestone && milestone.wave - have <= PROGRESSION.milestoneRange) {
     return { text: `Clear wave ${milestone.wave} for a ${CRATES[milestone.crate].name}`, have, need: milestone.wave };
   }
-  if (merges) return { text: 'Merge items', have: merges, need: merges };
+  if (merges) return { text: 'Merge items', have: merges, need: merges, now: true };
   for (const slot of SLOTS) {
     const { better } = slots[slot];
-    if (better) return { text: `Wear ${pieces.get(better)!.name}`, have: 1, need: 1 };
+    if (better) return { text: `Wear ${pieces.get(better)!.name}`, have: 1, need: 1, now: true };
   }
   let cheapest: Goal | undefined;
   for (const { name, slot } of SLOT_DEFS) {
     const { cost, level } = slots[slot];
     if (cost !== null && cost <= s.coins && (!cheapest || cost < cheapest.need))
-      cheapest = { text: `Raise ${name} to level ${level + 1}`, have: s.coins, need: cost };
+      cheapest = { text: `Raise ${name} to level ${level + 1}`, have: s.coins, need: cost, now: true };
   }
   const name = SET_DEFS.find(d => d.id === s.goal)!.name;
   return cheapest ?? { text: `${name}: ${goal.done} of ${SLOTS.length} pieces`, have: goal.done, need: SLOTS.length };

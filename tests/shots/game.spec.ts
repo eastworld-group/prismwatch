@@ -380,7 +380,7 @@ test('results open only the crates of this run, and one at a time is fine', asyn
   const crates = () => page.evaluate(() => ({ ...window.meta.save.crates })), had = await crates();
   expect(had.salvage).toBeGreaterThan(2);
   const opening = page.locator('.pm-opening'), inside = (name: string) => opening.getByRole('button', { name, exact: true }).tap();
-  await page.locator('.pm-found-list').getByRole('button', { name: 'Open' }).tap();
+  await page.locator('.pm-found-list').getByRole('button', { name: /^Open / }).tap();
   await page.waitForTimeout(500);
   await page.screenshot(shot(info, 'crate'));
   await inside('Open');
