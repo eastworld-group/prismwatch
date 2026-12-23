@@ -15,7 +15,8 @@
 
 ## Last full test (2026-12-23)
 - `npm run check`: types, lint, build and 333 unit tests pass
-- `npm run shots`: 33 browser tests pass in Chromium and WebKit
+- `npm run shots`: 33 browser tests pass in Chromium and WebKit, here and on the live link. 3 skipped where an engine cannot do them
+- A stored copy of the first version still opens once, then the second start is the second version (tried in Chromium and WebKit)
 - `npm run bots`: 48 simulated players for each way of playing, from an empty save (lowest / middle / highest)
 
 | | Turns the gun by hand | Auto-aim | Never touches the battle |
