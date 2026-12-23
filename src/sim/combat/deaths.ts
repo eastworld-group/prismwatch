@@ -70,7 +70,6 @@ export function resolveDeaths(run: Battle) {
       run.combat.progress.drones--;
       salvo(run, hunter.copies, atLeast(run, hunter.params.damage!), true, 1, false, source);
     }
-    run.combat.progress.struck.delete(e.id[i]!);
     if (e.elite[i]) run.elites++;
     run.draft.gainEnergy(run, points);
     run.emit({

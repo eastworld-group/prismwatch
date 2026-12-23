@@ -1,4 +1,4 @@
-import { SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
+import { SETS, SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
 import { CHAPTERS, ECONOMY, EVEN, EVEN_BUILD, FORMS, GUN_AT, HERO, lessonOf, OWN_SLOTS, PLANS_FROM, SET_DEFS, SIDE_POWER, SLOT_DEFS, STAGES, STARTERS, TUNING, TURRET } from '../data';
 import { pieces, ranks, setOf, tierOf } from './items';
 import { buildDef, ownSet, sideWay } from './road';
@@ -67,8 +67,9 @@ export function bonus(def: SlotDef, level: number, tier: number) {
 const damageIn = (e: CardEffect): number => e.kind === 'all' ? e.effects.reduce((sum, x) => sum + damageIn(x), 0) : e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0;
 
 function build(s: Save, lesson = 0, rating = false) {
-  // The rating counts the backpack weapon where he bought it, also when a build makes it the main gun.
-  const look = outfit(rating ? { ...s, build: null } : s), guns = arsenal(look), effects: CardEffect[] = [], end = buildDef(s), side = look.weapons[2];
+  // The rating also counts a wingmate who has to stay at home, because Rusty became his suit.
+  // It counts the backpack weapon where he bought it, also when a build makes it the main gun.
+  const look = outfit(rating ? { ...s, build: null, partner: s.partner ?? SETS.find(set => s.heroes[set]) ?? null } : s), guns = arsenal(look), effects: CardEffect[] = [], end = buildDef(s), side = look.weapons[2];
   if (side) effects.push({ kind: 'weapon', weapon: side, mul: { power: SIDE_POWER } });
   if (end && look.items.gun) effects.push(end.effect);
   if (look.items.gun && !rating) {

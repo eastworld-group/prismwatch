@@ -86,3 +86,34 @@ describe('the twelve types', () => {
     expect(run.state.weapons[0]!.targets).toHaveLength(3);
   });
 });
+
+it('BOULDER always climbs and ends, whatever stands beside him', () => {
+  for (const [x, y] of [[gun.x + 100, gun.y], [gun.x + 100, gun.y - 30], [gun.x - 200, gun.y + 20]] as const) {
+    const run = type('rook', 1);
+    run.build.weapons.get('siege-rocket')!.add.count = 2;
+    addEnemy(run, x, y, 1e6);
+    run.grid.rebuild();
+    fireWeapons(run);
+    expect(run.state.projectiles.count).toBe(3);
+    for (let i = 0; i < 600; i++) flyProjectiles(run);
+    expect(run.state.projectiles.count).toBe(0);
+  }
+});
+
+it('BOULDER leaves what it destroys where it was', () => {
+  const run = type('rook', 1), i = addEnemy(run, gun.x, 600, 1);
+  run.grid.rebuild();
+  fireWeapons(run);
+  for (let k = 0; k < 200; k++) flyProjectiles(run);
+  expect(run.state.enemies.hp[i]).toBeLessThanOrEqual(0);
+  expect(run.state.enemies.y[i]).toBe(600);
+});
+
+it('several giant rockets leave the gun side by side', () => {
+  const run = type('rook', 0), p = run.state.projectiles;
+  run.build.weapons.get('siege-rocket')!.add.count = 2;
+  addEnemy(run, gun.x, 300, 1e6);
+  run.grid.rebuild();
+  fireWeapons(run);
+  expect(new Set(p.vx.slice(0, p.count)).size).toBe(3);
+});

@@ -107,6 +107,7 @@ function blade(run: Battle, i: number, stats: Stats) {
   }
 }
 
+const pushed: number[] = [];
 /** Rolls on through everything it meets and bounces off the sides. The first hit bursts, and a boss breaks it. */
 function boulder(run: Battle, i: number, stats: Stats) {
   const { projectiles: p, enemies: e } = run.state, { blades } = run.combat.progress;
@@ -120,21 +121,23 @@ function boulder(run: Battle, i: number, stats: Stats) {
   p.prevY[i] = p.y[i]!;
   p.x[i] = x;
   p.y[i]! += p.vy[i]!;
-  let shoved = false, broken = p.y[i]! < 0 || p.y[i]! > FIELD_H;
+  pushed.length = 0;
+  let broken = p.y[i]! < 0 || p.y[i]! > FIELD_H;
   for (let j = 0; j < e.count && !broken; j++) {
     if (!cuts(p, i, flight, stats.roll!, e, j)) continue;
     const boss = isBoss(run, j);
     directHit(run, source, j, amount, stats);
     if (!flight.age++ || boss) aftermath(run, source, e.x[j]!, e.y[j]!, j, amount, stats);
     if (boss) broken = true;
-    else {
-      const shove = Math.min(e.y[j]!, stats.shove! * gripOn(run, j));
-      e.y[j]! -= shove;
-      e.held[j]! += shove;
-      shoved = true;
-    }
+    else if (e.hp[j]! > 0) pushed.push(j);
   }
-  if (shoved) run.grid.rebuild();
+  // Only once every hit has burst, so all of them find their neighbours where they were.
+  for (const j of pushed) if (e.hp[j]! > 0) {
+    const shove = Math.min(e.y[j]!, stats.shove! * gripOn(run, j));
+    e.y[j]! -= shove;
+    e.held[j]! += shove;
+  }
+  if (pushed.length) run.grid.rebuild();
   if (broken) {
     delete blades[id];
     run.removeShot(i);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SETS, SLOTS, WAYS, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId } from '../contracts';
-import { CRATES, FORMS, HERO, itemKey, lessonOf, SET_DEFS, SIDE_POWER, STAGES, SURE } from '../data';
+import { CRATES, FORMS, HERO, itemKey, lessonOf, PAIRS, SET_DEFS, SIDE_POWER, STAGES, SURE, WAY_DEFS } from '../data';
 import { outfit, power } from './config';
 import { tierOf } from './items';
 import { apply, runConfig } from './index';
@@ -172,6 +172,19 @@ describe('robots and runs', () => {
         expect(new Set(runConfig({ ...road, heroes: { [partner]: 1 }, partner }, options).loadout).size).toBe(5);
     }
     expect(names.size).toBe(24);
+  });
+
+  it('can bring together the two weapons of every pair on some road', () => {
+    const loadouts = SETS.flatMap(set => ([0, 1] as const).flatMap(side => ([0, 1] as const).flatMap(build => [null, ...SETS.filter(p => p !== set)].map(partner => {
+      const way = WAYS.find(id => WAY_DEFS.find(d => d.id === id)!.sets.includes(set))!, robot = WAY_DEFS.find(d => d.id === way)!.sets.indexOf(set) as 0 | 1;
+      const s: Save = { ...bag({ [`${set}-gun:7`]: 1, [`${set}-pack:7`]: 1 }, { gun: `${set}-gun:7`, pack: `${set}-pack:7` }), form: 7, way, robot, side, build, heroes: partner ? { [partner]: 1 } : {}, partner };
+      return runConfig(s, options).loadout;
+    }))));
+    for (const { id, needs } of PAIRS) expect(loadouts.some(l => needs!.weapons!.every(w => l.includes(w))), id).toBe(true);
+  });
+  it('lets a mission for the Rail Driver go on with the weapon that Nix carries now', () => {
+    const nix: Save = { ...bag({ 'nix-gun:3': 1, 'nix-pack:3': 1 }, { gun: 'nix-gun:3', pack: 'nix-pack:3' }), way: 'blade', robot: 0, form: 3, side: 0, build: null, runs: 40 };
+    expect(clean({ ...nix, orders: [{ id: 'rail-damage', progress: 3000 }] })!.orders).toContainEqual({ id: 'gravity-damage', progress: 1500 });
   });
 
   it('replaces earlier perks and adds every damage share once on top of bought damage', () => {

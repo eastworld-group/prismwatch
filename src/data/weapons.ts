@@ -32,7 +32,7 @@ export const WEAPONS: readonly WeaponDef[] = [
       { text: 'Cuts through enemies twice, out and back', stats: { power: 1, cooldown: 72, count: 1, damage: 4.5, speed: 42, width: 46, reach: 800 } },
       { text: 'Slows enemies for the return cut', behaviour: 'snag', stats: { power: 1, cooldown: 72, count: 1, damage: 8, speed: 42, width: 50, reach: 800, slow: 0.35, slowTicks: 90 } },
       { text: 'A wider blade bites deeper', stats: { power: 1, cooldown: 70, count: 1, damage: 14, speed: 44, width: 60, reach: 800, slow: 0.35, slowTicks: 90 } },
-      { text: 'Throws a second blade alongside the first', behaviour: 'twin', stats: { power: 1, cooldown: 70, count: 2, damage: 18, speed: 44, width: 60, reach: 800, slow: 0.35, slowTicks: 90 } },
+      { text: 'Throws 1 more blade', behaviour: 'twin', stats: { power: 1, cooldown: 70, count: 2, damage: 18, speed: 44, width: 60, reach: 800, slow: 0.35, slowTicks: 90 } },
     ],
   },
   {
@@ -42,7 +42,7 @@ export const WEAPONS: readonly WeaponDef[] = [
       { text: 'A constant beam that ramps up', stats: { power: 1, dps: 14.5, rampMax: 2.4, rampTicks: 150, beams: 1, keep: 0 } },
       { text: 'Keeps half its ramp when it changes target', behaviour: 'keep-ramp', stats: { power: 1, dps: 17.5, rampMax: 2.6, rampTicks: 140, beams: 1, keep: 0.5 } },
       { text: 'Burns hotter', stats: { power: 1, dps: 24, rampMax: 2.8, rampTicks: 130, beams: 1, keep: 0.5 } },
-      { text: 'Splits into 2 beams', behaviour: 'split', stats: { power: 1, dps: 25.5, rampMax: 3, rampTicks: 120, beams: 2, keep: 0.6 } },
+      { text: 'Splits off 1 more beam', behaviour: 'split', stats: { power: 1, dps: 25.5, rampMax: 3, rampTicks: 120, beams: 2, keep: 0.6 } },
     ],
   },
   {
@@ -52,7 +52,7 @@ export const WEAPONS: readonly WeaponDef[] = [
       { text: 'A heavy rocket with a big blast', stats: { power: 1, cooldown: 170, count: 1, damage: 78, splash: 72, turn: 0.05, speed: 4.6 } },
       { text: 'Leaves burning ground', behaviour: 'burn', stats: { power: 1, cooldown: 165, count: 1, damage: 90, splash: 78, turn: 0.05, speed: 4.8, burnDps: 27, burnTicks: 120 } },
       { text: 'Bigger warhead', stats: { power: 1, cooldown: 155, count: 1, damage: 126, splash: 92, turn: 0.055, speed: 5, burnDps: 36, burnTicks: 130 } },
-      { text: 'Fires 2 rockets', behaviour: 'twin', stats: { power: 1, cooldown: 155, count: 2, damage: 126, splash: 96, turn: 0.06, speed: 5.2, burnDps: 42, burnTicks: 140 } },
+      { text: 'Fires 1 more', behaviour: 'twin', stats: { power: 1, cooldown: 155, count: 2, damage: 126, splash: 96, turn: 0.06, speed: 5.2, burnDps: 42, burnTicks: 140 } },
     ],
   },
   {
@@ -60,9 +60,9 @@ export const WEAPONS: readonly WeaponDef[] = [
     job: 'Slows whatever it touches',
     ranks: [
       { text: 'Slows its target by 45%', stats: { power: 1, dps: 30, slow: 0.45, slowTicks: 50, beams: 1 } },
-      { text: 'Reaches 2 targets', behaviour: 'split', stats: { power: 1, dps: 36, slow: 0.45, slowTicks: 60, beams: 2 } },
+      { text: 'Reaches 1 more target', behaviour: 'split', stats: { power: 1, dps: 36, slow: 0.45, slowTicks: 60, beams: 2 } },
       { text: 'Colder, for longer', stats: { power: 1, dps: 48, slow: 0.55, slowTicks: 80, beams: 2 } },
-      { text: 'Reaches 3 targets and freezes them solid for a moment', behaviour: 'freeze', stats: { power: 1, dps: 60, slow: 0.6, slowTicks: 90, beams: 3, freezeEvery: 180, freezeTicks: 45 } },
+      { text: 'Reaches 1 more target and freezes all solid for a moment', behaviour: 'freeze', stats: { power: 1, dps: 60, slow: 0.6, slowTicks: 90, beams: 3, freezeEvery: 180, freezeTicks: 45 } },
     ],
   },
   {
@@ -90,7 +90,7 @@ export const WEAPONS: readonly WeaponDef[] = [
     job: 'Jumps between close enemies',
     ranks: [
       { text: 'Lightning jumps twice', stats: { power: 1, cooldown: 60, count: 1, damage: 32, jumps: 2, jumpRange: 130, jumpShare: 0.5 } },
-      { text: 'Lightning slows enemies and jumps three times', behaviour: 'shock', stats: { power: 1, cooldown: 60, count: 1, damage: 42, jumps: 3, jumpRange: 140, jumpShare: 0.5, slow: 0.2, slowTicks: 45 } },
+      { text: 'Lightning slows enemies and jumps once more', behaviour: 'shock', stats: { power: 1, cooldown: 60, count: 1, damage: 42, jumps: 3, jumpRange: 140, jumpShare: 0.5, slow: 0.2, slowTicks: 45 } },
       { text: 'Longer jumps and stronger shocks', stats: { power: 1, cooldown: 55, count: 1, damage: 51, jumps: 4, jumpRange: 165, jumpShare: 0.55, slow: 0.25, slowTicks: 60 } },
       { text: 'The first hit also explodes', behaviour: 'thunder', stats: { power: 1, cooldown: 50, count: 1, damage: 55, jumps: 5, jumpRange: 180, jumpShare: 0.6, slow: 0.3, slowTicks: 75, splash: 65 } },
     ],
@@ -124,7 +124,7 @@ export const COMBAT = {
   beamPeriod: 6, pullTicks: 90, echoTicks: 45, salvoDelay: 24,
   mineTicks: 60, mineRadius: 85, pullRadius: 110, jumpRange: 130, jumpShare: 0.5,
   freezeTicks: 45, slowTicks: 60, burnTicks: 90,
-  bladeSpread: 0.055, boulderSpread: 0.3,
+  bladeSpread: 0.055, boulderSpread: 0.3, boulderClimb: 0.7, rocketSpread: 0.4,
   droneSpeed: 9, droneTurn: 0.25,
   /** One shot can hit hundreds. Only this many of its hits also burst, or a crowd would cost its own size squared. */
   burstsPerShot: 12,

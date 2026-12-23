@@ -2,7 +2,9 @@ import type { Point } from '../../contracts/art';
 import type { EntityId, WeaponId } from '../../contracts/ids';
 import { PROJECTILE_KINDS, type ProjectilePool, type SimState } from '../../contracts/sim';
 import { TUNING } from '../../data/tuning';
+import { CARDS } from '../../data/cards';
 import { WEAPONS } from '../../data/weapons';
+import type { CardEffect } from '../../contracts/content';
 import { JOIN } from './aim';
 import type { Atlas } from './atlas';
 import { AMBER, BLUE, GREEN, type Layers, type Pic, WHITE, WORLD } from './paint';
@@ -41,20 +43,19 @@ const LOOK = [
   { gap: 12, width: 34, tint: 0xc98a4a, hot: 0xffd9a0, flame: 0 },
 ] as const;
 
-const SAW = WEAPONS.find((w) => w.id === 'buzz-blade');
-/** How wide Buzz Blade cuts now, by the numbers the rules use. */
-export function bladeWidth({ weapons, config }: Readonly<SimState>): number {
-  let width = 0;
-  for (const w of weapons) if (w.weapon === 'buzz-blade') width = SAW?.ranks[w.rank - 1]?.stats['width'] ?? 0;
-  for (const e of config.effects) if (e.kind === 'weapon' && e.weapon === 'buzz-blade') width = width * (e.mul?.['width'] ?? 1) + (e.add?.['width'] ?? 0);
-  return width || 48;
-}
-
-/** How much further than usual the main flame reaches. */
-export function flameFar({ config }: Readonly<SimState>): number {
-  let far = 0;
-  for (const e of config.effects) if (e.kind === 'weapon' && e.weapon === 'scorch-jet') far += e.add?.['far'] ?? 0;
-  return far;
+const DEFS = new Map(WEAPONS.map((w) => [w.id, w])), CARD = new Map(CARDS.map((c) => [c.id, c.effect]));
+/** One number of a weapon as the rules use it now, with everything from gear and cards: all additions first, then the factors. */
+export function weaponNumber({ weapons, config, cards }: Readonly<SimState>, weapon: WeaponId, key: string): number {
+  const held = weapons.find((w) => w.weapon === weapon);
+  if (!held) return 0;
+  let sum = DEFS.get(weapon)!.ranks[held.rank - 1]?.stats[key] ?? 0, mul = 1;
+  const add = (e: CardEffect): void => {
+    if (e.kind === 'all') e.effects.forEach(add);
+    else if (e.kind === 'weapon' && e.weapon === weapon) { sum += e.add?.[key] ?? 0; mul *= e.mul?.[key] ?? 1; }
+  };
+  config.effects.forEach(add);
+  for (const id of cards) { const e = CARD.get(id); if (e) add(e); }
+  return sum * mul;
 }
 
 interface ShotView { id: EntityId; kind: number; x: number; y: number; turn: number; seen: number; age: number; fade: number; /** From the robot's gun, not from the wall. */ own: boolean; partner: boolean; offsetX: number; offsetY: number; n: number; head: number; readonly tx: Float32Array; readonly ty: Float32Array }
@@ -98,8 +99,9 @@ export class Shots {
       } else {
         v = this.spare.pop() ?? { id: 0, kind: 0, x: 0, y: 0, turn: 0, seen: 0, age: 0, fade: 1, own: false, partner: false, offsetX: 0, offsetY: 0, n: 0, head: 0, tx: new Float32Array(POINTS), ty: new Float32Array(POINTS) };
         v.id = id; v.kind = pool.kind[i]!; v.n = v.head = 0; v.age = 0; v.fade = 1;
-        // Its path leads back to the gun. A wall gun stands beside that line.
-        v.own = Math.abs((x - TUNING.gun.x) * vy - (y - TUNING.gun.y) * vx) < 14 * Math.hypot(vx, vy);
+        // Without its source, as in staged previews: its path leads back to the gun. A wall gun stands beside that line.
+        const { source } = pool as SourcedPool;
+        v.own = source ? source[i] === 0 : Math.abs((x - TUNING.gun.x) * vy - (y - TUNING.gun.y) * vx) < 14 * Math.hypot(vx, vy);
         views.set(id, v);
         v.partner = false;
         if (partnerMuzzle && partnerWeapon && fromPartner(pool, i, partnerSlot, partnerWeapon)) {

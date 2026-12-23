@@ -61,7 +61,10 @@ export function launchFromRack(run: Battle, source: number, enemy: number, damag
   const weapon = run.state.weapons[source]!;
   const kind = free ? 'missile' : weapon.weapon === 'siege-rocket' ? 'rocket'
     : weapon.weapon === 'gravity-charge' ? 'charge' : 'missile';
-  launch(run, source, kind, enemy, damage, free ? 1 : weapon.rank, rack.x, rack.y, free);
+  // More than one from the same muzzle would hide behind each other, so the others start at an angle and turn in.
+  const fan = source === 0 && !free ? Math.ceil(index / 2) * (index % 2 ? 1 : -1) * COMBAT.rocketSpread : 0;
+  const { enemies: e } = run.state, dx = fan ? e.x[enemy]! - rack.x : 0, dy = fan ? e.y[enemy]! - rack.y : 0;
+  launch(run, source, kind, enemy, damage, free ? 1 : weapon.rank, rack.x, rack.y, free, 1, dx - dy * fan, dy + dx * fan);
 }
 
 // Skills and hooks may fire before the first enemy is visible.

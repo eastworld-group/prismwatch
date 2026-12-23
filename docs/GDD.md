@@ -49,7 +49,7 @@ The field is still 540 x 960 units, but everything on it is about 30% smaller, s
 | | | Hive | Seeker Missiles, Arc Coil, Gravity Charge |
 | Laser | One tough target | Juno | Lance Laser, Scorch Jet, Cryo Beam |
 | | | Isla | Lance Laser, Cryo Beam, Arc Coil |
-| Blade | Lines, up close | Nix | Buzz Blade, Gravity Charge, Arc Coil |
+| Blade | Lines, up close | Nix | Buzz Blade, Gravity Charge, Rail Driver |
 | | | Bram | Buzz Blade, Scorch Jet, Shield Pylon |
 
 From tier S he becomes one of **twelve types**: Rocket, Boulder, Swarm, Lightning, Laser, Fire, Prism, Frost, Blade, Gravity, Saw or Fortress. See `ITEMS.md`.

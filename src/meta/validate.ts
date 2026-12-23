@@ -1,5 +1,7 @@
 import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SETS, SLOTS, SPEEDS, TRACKS, WAYS, type Ask, type Form, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId, type Settings } from '../contracts';
-import { ACHIEVEMENTS, ASCENSION, CRATES, FORMS, HERO, itemKey, MILESTONES, SCAR, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
+import { ACHIEVEMENTS, ASCENSION, CRATES, FORMS, HERO, itemKey, MILESTONES, ORDERS, SCAR, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
+import { arsenal, outfit } from './config';
+import { ownSet } from './road';
 import { fillOrders, orderById } from './counts';
 import { nextHero, pieces, reshape } from './items';
 import { bySlot, hasFeature, type Draft } from './progression';
@@ -176,9 +178,13 @@ export function clean(v: unknown): Save | null {
   s.milestones = [...new Set(array(v.milestones))].filter((id): id is string => typeof id === 'string' && valid.has(id));
   s.patrolSince = hasFeature(s, 'patrol') ? whole(v.patrolSince, Number.MAX_SAFE_INTEGER) : 0;
   s.ordersDone = whole(v.ordersDone);
+  const own = ownSet(s), guns = arsenal(outfit(s)).loadout;
   s.orders = array(v.orders).flatMap(o => {
     if (!record(o) || typeof o.id !== 'string') return [];
-    const def = orderById.get(o.id);
+    // Nix once carried the Rail Driver from the start. Its mission goes on with what he carries now.
+    const old = orderById.get(o.id), swap = old?.weapon === 'rail-driver' && own === 'nix' && !guns.includes('rail-driver');
+    const def = swap ? ORDERS.find(d => d.weapon === 'gravity-charge') : old;
+    if (swap && def) return [{ id: def.id, progress: whole(Math.floor(whole(o.progress) / old!.need * def.need), def.need - 1) }];
     return def ? [{ id: def.id, progress: whole(o.progress, def.need - 1) }] : [];
   });
   fillOrders(s);

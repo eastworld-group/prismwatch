@@ -100,7 +100,9 @@ function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats
       instant(run, slot, i, stats, def, dx - dy * fan, dy + dx * fan);
     } else if (stats.roll) {
       const fan = Math.ceil(j / 2) * (j % 2 ? 1 : -1) * COMBAT.boulderSpread;
-      launch(run, slot, 'boulder', i, stats.damage!, w.rank, gun.x, gun.y, false, 1, dx - dy * fan, dx || dy ? dy + dx * fan : -1);
+      // Always clearly upward, or a rock thrown at something beside him would roll from side to side for ever.
+      const x = dx - dy * fan, y = Math.min(-1, dy + dx * fan, -COMBAT.boulderClimb * Math.abs(x));
+      launch(run, slot, 'boulder', i, stats.damage!, w.rank, gun.x, gun.y, false, 1, x, y);
     } else launchFromRack(run, slot, i, stats.damage!, j);
   }
   w.cooldown = main || w.targets.length ? w.cooldown + stats.cooldown! : 0;

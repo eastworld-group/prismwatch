@@ -25,7 +25,7 @@ import { FAMILY as FAMILY_TINT, Power } from './power';
 import { QuadLayer } from './quads';
 import { Robot, STAND } from './robot';
 import { Scars } from './scars';
-import { BLADE, bladeWidth, BOLT, BOULDER, CHARGE, DRONE, flameFar, Shots, SLUG } from './shots';
+import { BLADE, BOLT, BOULDER, CHARGE, DRONE, Shots, SLUG, weaponNumber } from './shots';
 import { Cores, SKILL_TINT, Skills } from './skills';
 import { Lettering } from './text';
 import { Turrets } from './turrets';
@@ -66,6 +66,8 @@ export class BattleScene extends Phaser.Scene {
   private cores!: Cores;
   private bosses!: Bosses;
   private numbers!: DamageNumbers;
+  /** Cards and ranks at the last look at the build. */
+  private counted = -1;
   private words!: Lettering;
   private roadAge = 9;
   private roadName = '';
@@ -200,6 +202,7 @@ export class BattleScene extends Phaser.Scene {
     this.waiting.length = 0;
     this.partner?.clear();
     this.partnerBeams.clear();
+    this.counted = -1;
     this.partnerSlot = -1;
     this.partnerTarget = this.partnerCooldown = this.entrance = 0;
     this.partnerArc = false;
@@ -478,8 +481,15 @@ export class BattleScene extends Phaser.Scene {
     this.numbers.draw(quick, this.pace, this.strength < 0.5);
     // The boss is drawn from the last place its picture had, then its escort in front of it.
     this.bosses.draw(state, this.enemies, field, dt, calm);
-    this.shots.blade = bladeWidth(state);
-    this.beams.far = flameFar(state);
+    // Gear and cards change these numbers only between waves.
+    const numbers = state.cards.length * 8 + state.weapons.reduce((n, w) => n + w.rank, 0);
+    if (numbers !== this.counted) {
+      this.counted = numbers;
+      this.shots.blade = weaponNumber(state, 'buzz-blade', 'width') || 48;
+      this.beams.far = this.partnerBeams.far = weaponNumber(state, 'scorch-jet', 'far');
+      this.beams.half = this.partnerBeams.half = Math.acos(Math.min(1, weaponNumber(state, 'scorch-jet', 'cone') || 0.92));
+      this.beams.jets = this.partnerBeams.jets = Math.max(1, weaponNumber(state, 'scorch-jet', 'beams'));
+    }
     this.enemies.draw(state.enemies, frame.alpha, field, quick, calm ? 0.08 : 0.32, boss);
     // A restored run opens paused with shots already in flight.
     const launch = frame.paused ? undefined : this.partner?.muzzle;

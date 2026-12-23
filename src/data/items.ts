@@ -93,7 +93,7 @@ export const SET_DEFS: readonly SetDef[] = [
     { pieces: 4, text: '+35% red damage and +25% to all damage', effect: stat('damage-red', 0.35), share: SHARE }], builds: [
     { name: 'Laser', finals: ['Comet', 'Razorwind'], text: 'One beam goes through 2 more machines and heats up twice as fast', effect: gun('lance-laser', { rampTicks: 0.5 }, { pierce: 2 }), shape: 1 },
     { name: 'Fire', finals: ['Meteor', 'Wildfire'], text: 'A flamethrower becomes the main gun and reaches twice as far', swap: true, effect: gun('scorch-jet', {}, { far: 330 }), shape: 2 }] },
-  { id: 'nix', name: 'Nix', text: 'One more card to choose from, and black holes', shot: 'disc', weapons: ['buzz-blade', 'gravity-charge', 'arc-coil', 'rail-driver'], bonuses: [
+  { id: 'nix', name: 'Nix', text: 'One more card to choose from, and black holes', shot: 'disc', weapons: ['buzz-blade', 'gravity-charge', 'rail-driver', 'arc-coil'], bonuses: [
     { pieces: 2, text: 'Finishes machines below 10% health', effect: hook('execute', { share: 0.1 }) },
     { pieces: 4, text: '2 more cards at the start and +25% to all damage', effect: flat('start-picks', 2), share: SHARE }], builds: [
     { name: 'Blade', finals: ['Night Hunter', 'Shadowflame'], text: 'One more blade per throw, each 80% as strong', effect: gun('buzz-blade', { damage: 0.8 }, { count: 1 }), shape: 1 },
@@ -112,7 +112,7 @@ export const SET_DEFS: readonly SetDef[] = [
     { pieces: 2, text: 'Wall guns are 30% stronger, and +60 city health', effect: both(stat('turret-power', 0.3), flat('base-hp', 60)) },
     { pieces: 4, text: 'Wall guns are 50% stronger and +25% to all damage', effect: stat('turret-power', 0.5), share: SHARE }], builds: [
     { name: 'Saw', finals: ['Ripsaw', 'Forgefire'], text: 'One huge saw, 80% wider, hits 30% harder, but reloads 20% slower', effect: gun('buzz-blade', { damage: 1.3, width: 1.8, cooldown: 1.2 }), shape: 2 },
-    { name: 'Fortress', finals: ['Stronghold', 'Lighthouse'], text: 'Wall guns are twice as strong, and +80 city health', effect: both(stat('turret-power', 1), flat('base-hp', 80)), shape: 1 }] },
+    { name: 'Fortress', finals: ['Stronghold', 'Lighthouse'], text: 'Wall guns are 100% stronger, and +80 city health', effect: both(stat('turret-power', 1), flat('base-hp', 80)), shape: 1 }] },
 ];
 type Ends = readonly [number, number, number];
 /** Strength of the main gun and the one in the backpack, by the tier of the main gun. Measured with simulated runs, so that all six robots are equally strong at every tier. */
@@ -176,7 +176,7 @@ function gunPerks(set: SetDef): readonly ItemPerk[] {
 function packPerks(set: SetDef): readonly ItemPerk[] {
   const weapon = set.weapons[1], way = SECOND.has(set.id) ? 1 : 0, { name } = WEAPONS.find((w) => w.id === weapon)!;
   return [
-    { tier: 1, text: `Carries the ${name}` },
+    { tier: 1, text: `Brings the ${name}` },
     ...[0, 1, 2, 3].map((i) => { const { text, effect } = TRAITS[weapon][i]!.options[way]; return { tier: (i + 2) as ItemTier, text, effect }; }),
     { tier: 6, text: `${name} is 50% stronger`, effect: gun(weapon, {}, { power: 0.5 }) },
     { tier: 7, text: `${name} is twice as strong again`, effect: gun(weapon, { power: 2 }) },
@@ -222,7 +222,7 @@ const OTHERS: Readonly<Record<SetId, Readonly<Record<Exclude<ItemSlot, 'gun' | '
   },
 };
 const GUN_NAMES: Readonly<Record<SetId, readonly [gun: string, pack: string]>> = {
-  rook: ['Rook Launcher', 'Siege Pack'], juno: ['Juno Lance', 'Flame Tank'], nix: ['Nix Saw', 'Rail Quiver'],
+  rook: ['Rook Launcher', 'Siege Pack'], juno: ['Juno Lance', 'Flame Tank'], nix: ['Nix Saw', 'Void Quiver'],
   hive: ['Hive Launcher', 'Spark Hive'], isla: ['Isla Lance', 'Frost Pack'], bram: ['Bram Saw', 'Forge Pack'],
 };
 
