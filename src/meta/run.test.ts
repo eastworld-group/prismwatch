@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { clearRun, loadRun, RUN_BUILD, storeRun, type StoredRun } from './run';
+import { clearRun, loadRun, REPLAY_VERSION, storeRun, type StoredRun } from './run';
 
 const run: StoredRun = {
-  build: RUN_BUILD, tick: 36000, wave: 30, hash: 0xffffffff,
+  version: REPLAY_VERSION, tick: 36000, wave: 30, hash: 0xffffffff,
   config: { seed: 3, stage: 1, endless: true, robot: 'rusty', gunTier: 0, loadout: ['popgun'], effects: [], ascension: 0, turrets: [] },
   commands: Array.from({ length: 18000 }, (_, seq) => ({ kind: 'aim', tick: seq * 2, seq, x: 321, y: 455 })),
 };
@@ -22,15 +22,29 @@ describe('stored runs', () => {
     expect(loadRun(box)).toBeNull();
   });
 
-  it('rejects corruption, invalid metadata and other builds', () => {
+  it('rejects corruption, invalid metadata and other replay versions', () => {
     const box = storage();
     storeRun(box, run);
     box.setItem('', box.getItem().replace('321', '322'));
     expect(loadRun(box)).toBeNull();
-    for (const change of [{ build: 'old' }, { tick: -1 }, { wave: 0 }, { hash: NaN }]) {
+    for (const change of [{ version: REPLAY_VERSION + 1 }, { tick: -1 }, { wave: 0 }, { hash: NaN }]) {
       storeRun(box, { ...run, commands: [], ...change });
       expect(loadRun(box)).toBeNull();
     }
+  });
+
+  it('knows a run from before the versions and reports an incompatible run once', () => {
+    const box = storage();
+    const legacy = { ...run, version: undefined, build: 'index-Bv0x9.js', commands: [] };
+    storeRun(box, legacy as unknown as StoredRun);
+    // Those were made with the first rules.
+    expect(loadRun(box)).toBeNull();
+    storeRun(box, { ...run, version: REPLAY_VERSION + 1, commands: [] });
+    let notices = 0;
+    const invalid = () => { notices++; clearRun(box); };
+    expect(loadRun(box, invalid)).toBeNull();
+    expect(loadRun(box, invalid)).toBeNull();
+    expect(notices).toBe(1);
   });
 
   it('tolerates inaccessible storage', () => {

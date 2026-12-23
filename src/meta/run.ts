@@ -1,12 +1,12 @@
 import { ITEM_TIERS, type Command, type Outfit, type RunConfig } from '../contracts';
 import type { Box } from './save';
 
-// Vite gives the production bundle a content-hashed filename.
-export const RUN_BUILD = import.meta.url.split('/').pop()!;
+// Raise this whenever the simulation or its data changes a replay's outcome.
+export const REPLAY_VERSION = 2;
 const KEY = 'prismwatch.run';
 
 export interface StoredRun {
-  readonly build: string;
+  readonly version: number;
   readonly config: RunConfig;
   readonly commands: readonly Command[];
   readonly tick: number;
@@ -44,15 +44,24 @@ function validCommand(c: Command) {
   }
 }
 
-export function loadRun(box: Box): StoredRun | null {
+export function loadRun(box: Box, onInvalid?: () => void): StoredRun | null {
+  let text;
+  try { text = box.getItem(KEY); } catch { return null; }
+  if (!text) return null;
+  const run = decode(text);
+  if (!run) onInvalid?.();
+  return run;
+}
+
+function decode(text: string): StoredRun | null {
   try {
-    const text = box.getItem(KEY);
-    if (!text) return null;
     const dot = text.indexOf('.'), body = text.slice(dot + 1);
     if (dot < 1 || sum(body) !== text.slice(0, dot)) return null;
-    const run = JSON.parse(body) as StoredRun;
+    const run = JSON.parse(body) as StoredRun & { build?: string };
+    // Older saves used a bundle filename. They were made with version 1 of the rules.
+    const version = run.version === undefined && typeof run.build === 'string' ? 1 : run.version;
     const { config, tick, wave, hash } = run;
-    if (run.build !== RUN_BUILD || !Number.isSafeInteger(tick) || tick < 0 ||
+    if (version !== REPLAY_VERSION || !Number.isSafeInteger(tick) || tick < 0 ||
         !Number.isSafeInteger(wave) || wave < 1 || hash !== (hash >>> 0) ||
         !Number.isSafeInteger(config.seed) || !Number.isSafeInteger(config.stage) ||
         typeof config.robot !== 'string' || typeof config.endless !== 'boolean' ||
@@ -74,7 +83,7 @@ export function loadRun(box: Box): StoredRun | null {
       last = c.tick;
       lastSeq = c.seq;
     }
-    return { ...run, commands };
+    return { ...run, version, commands };
   } catch { return null; }
 }
 

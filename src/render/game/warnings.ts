@@ -31,14 +31,14 @@ export class Warnings {
   clear(): void { this.open = this.count = 0; }
 
   /** `x` and `y` are the drawn boss, `middle` its true middle. `dx` and `dy` move the marks with it, between two ticks. */
-  draw(boss: BossState | null, aim: Pick<AimState, 'x' | 'y'>, x: number, y: number, radius: number, middle: number, dx: number, dy: number, time: number, dt: number): void {
+  draw(boss: BossState | null, aim: Pick<AimState, 'x' | 'y'>, x: number, y: number, radius: number, middle: number, dx: number, dy: number, time: number, dt: number, calm = false): void {
     const attack = boss?.attack;
     if (!attack) { this.open = this.count = 0; return; }
     const fresh = this.open === 0;
     if (fresh) for (const m of this.marks) { m.lit = m.glow = m.full = m.open = m.vx = m.vy = 0; m.seen = false; }
     this.open = Math.min(1, this.open + dt * 5);
     const { warn } = this.layers, { solid } = this.atlas, left = clamp(1 - attack.tick / attack.warnTicks, 0, 1), hurry = left < 0.34;
-    const tint = hurry ? (Math.sin(time * 26) > 0.2 ? 0xffc9a0 : URGENT) : DANGER, r = radius + 20 + (1 - this.open) * 60;
+    const tint = hurry ? (!calm && Math.sin(time * 26) > 0.2 ? 0xffc9a0 : URGENT) : DANGER, r = radius + 20 + (1 - this.open) * 60;
     // The clock: a ring round the boss that burns down.
     arc(warn, solid, x, y, r - 5.5, r + 5.5, 0, ROUND, 56, INK, 0.62 * this.open);
     arc(warn, solid, x, y, r - 2.8, r + 2.8, TOP, TOP + ROUND * left, 56, tint, this.open);
@@ -71,7 +71,7 @@ export class Warnings {
     if (mirror && hint >= 0) this.reflect(aim, middle, this.marks[hint]!, time);
     for (let i = 0; i < this.count; i++) {
       const from = attack.marks[i]!, m = this.marks[i]!, share = clamp(from.lit / from.need, 0, 1), beat = time + (choice ? 0 : i * 0.4);
-      if (showing) this.show(m, i === attack.real, attack.tick, tint);
+      if (showing) this.show(m, i === attack.real, calm ? SHOWN / 4 : attack.tick, tint);
       else if (m.full === 0 && !from.open) this.shut(m);
       else {
         if (m.full === 0) this.arrows(m, tint, time);

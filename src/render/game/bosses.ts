@@ -6,10 +6,10 @@ import { BOSS } from '../../data/bosses';
 import { angleTo } from './aim';
 import type { Arcs } from './arcs';
 import { STATIC, STRIKE } from './arcs';
-import type { Atlas } from './atlas';
+import { SMALL_FONT, type Atlas } from './atlas';
 import type { Effects } from './effects';
 import type { Enemies } from './enemies';
-import { AMBER, clamp, extent, type Layers, lerp, RED, WHITE } from './paint';
+import { AMBER, clamp, extent, type Layers, lerp, RED, settings, WHITE } from './paint';
 import { type Pose, Rig } from './rig';
 import { BOSS_TINT, ease, paintBoss } from './rigs';
 import { Traits } from './traits';
@@ -17,6 +17,9 @@ import type { Lettering } from './text';
 import { Shout, Warnings } from './warnings';
 
 export const bossDefs: BossDef[] = [...BOSSES];
+const BRIGHT_RED = 0xff6a4a;
+/** The atlas is in field units. Keep small labels at 12 CSS px, or 14 with Large text. */
+const labelScale = (base: number) => Math.max(base, 12 / (SMALL_FONT * extent.pixels)) * (settings.largeText ? 14 / 12 : 1);
 const words = (id: string) => id.replace(/-/g, ' ').toUpperCase();
 const attackOf = (boss: BossId, id: string): BossAttackDef | undefined => {
   const def = bossDefs.find((d) => d.id === boss);
@@ -183,12 +186,18 @@ export class Bosses {
     this.sinceStop += dt;
     this.caption = Math.max(0, this.caption - dt);
     pose.t = time;
-    if (now && now.id !== this.id && this.end < 0) this.meet(now.boss, now.id, 0, now.mini);
+    if (now && now.id !== this.id && this.end < 0) {
+      this.meet(now.boss, now.id, 0, now.mini);
+      if (dt === 0) this.barIn = 1;
+    }
     const seen = now && now.id === this.id ? enemies.find(now.id) : undefined;
-    if (now && seen && this.end < 0) {
+    if (now && (seen || dt === 0) && this.end < 0) {
       const pool = state.enemies;
       let slot = -1;
       for (let i = 0; i < pool.count; i++) if (pool.id[i] === now.id) { slot = i; break; }
+      // Continue opens paused, before the first enemy positions have been drawn.
+      if (slot < 0 && !seen) return;
+      const position = seen ?? { x: pool.x[slot]!, y: pool.y[slot]!, flash: 0 };
       const share = slot < 0 ? 0 : clamp(pool.hp[slot]! / (pool.maxHp[slot]! || 1), 0, 1), cold = slot >= 0 && pool.slow[slot]! < 0.98, shield = slot < 0 ? 0 : pool.shield[slot]!;
       const attack = now.attack, stunned = now.stunned > 0;
       if (attack && attack.id !== this.attackId) { this.attack = (attackOf(now.boss, attack.id)?.name ?? words(attack.id)).toUpperCase(); this.faces = now.second ? 1 : 0; }
@@ -197,15 +206,15 @@ export class Bosses {
       pose.strike = Math.max(0, pose.strike - dt * 2.2); pose.stun = ease(pose.stun, stunned ? 1 : 0, dt, 8); pose.health = share;
       pose.second = now.second ? 1 : 0; pose.flip = clamp(pose.flip + (now.second ? -dt : dt) * 2.4, -1, 1);
       pose.drift = slot < 0 ? 0 : ease(pose.drift, clamp((pool.x[slot]! - pool.prevX[slot]!) * 0.9, -1, 1), dt, 4); pose.aim = angleTo(state.aim.x, state.aim.y);
-      const px = slot < 0 ? seen.x : pool.x[slot]!, py = slot < 0 ? seen.y : pool.y[slot]!;
+      const px = slot < 0 ? position.x : pool.x[slot]!, py = slot < 0 ? position.y : pool.y[slot]!;
       const snap = this.traits.snap(now.trait, state.tick, px, py, calm);
-      const x = snap ? px : seen.x, y = snap ? py : seen.y;
+      const x = snap ? px : position.x, y = snap ? py : position.y;
       this.place(attack, px, py);
       this.faces = Math.max(0, this.faces - dt * 1.8); pose.turn = this.faces > 0 ? Math.cos(this.faces * Math.PI * 2) : 1;
       this.knock = ease(this.knock, 0, dt, 5); this.roll = ease(this.roll, 0, dt, 3.4);
       const tense = attack ? pose.wind * pose.wind : 0;
       rig.x = x + Math.sin(time * 83) * tense * 2.6; rig.y = y + Math.sin(time * 1.7) * 4 - this.knock * 30 + pose.stun * 9 + Math.sin(time * 71) * tense * 1.6;
-      rig.rotation = this.roll * 0.24 + pose.stun * Math.sin(time * 2.6) * 0.05; rig.scale = this.size * (1 + this.knock * 0.05); rig.flash = seen.flash * 0.5;
+      rig.rotation = this.roll * 0.24 + pose.stun * Math.sin(time * 2.6) * 0.05; rig.scale = this.size * (1 + this.knock * 0.05); rig.flash = position.flash * 0.5;
       rig.shade = pose.stun > 0.5 ? 0xb9c0da : cold ? 0xc4e6ff : WHITE;
       const tint = BOSS_TINT[now.boss];
       this.layers.under.sprite(this.atlas.glow, rig.x, rig.y, this.radius / 21, this.radius / 26, 0, pose.stun > 0.5 ? AMBER : tint, 0.4 + pose.second * 0.2 + pose.stun * 0.3);
@@ -216,11 +225,11 @@ export class Bosses {
       if (this.caption > 0 && !attack) {
         this.text.write(this.layers.marks, 'STOPPED!', clamp(rig.x, 90, FIELD_W - 90), rig.y + this.radius + 26, 0.62, 0xffe07a, Math.min(1, this.caption / 0.18));
       }
-      this.warnings.draw(now, state.aim, rig.x, rig.y, this.radius, x, x - px, y - py, time, dt);
-      if (this.small) this.tag(share, dt); else this.bar(share, stunned, attack !== null, time, dt, now.trait.learned);
+      this.warnings.draw(now, state.aim, rig.x, rig.y, this.radius, x, x - px, y - py, time, dt, calm);
+      if (this.small) this.tag(share, dt); else this.bar(share, stunned, attack !== null, time, dt, now.trait.learned, calm);
     } else if (this.end >= 0 && known) this.finale(known, dt);
     else if (!now) { if (known && this.small) this.leave(); this.boss = null; this.id = 0; }
-    this.entrance(dt);
+    this.entrance(dt, calm);
     this.shout.draw(dt);
   }
 
@@ -262,33 +271,39 @@ export class Bosses {
 
   /** The small boss carries its name and its health with it. */
   private tag(share: number, dt: number): void {
-    const { marks } = this.layers, { solid } = this.atlas, wide = 104, x = clamp(this.rig.x, 70, 470), y = this.rig.y - this.radius - 30;
+    const { marks } = this.layers, { solid } = this.atlas, wide = 104, size = labelScale(0.78);
+    const edge = Math.max(70, (this.text.width(this.name, size, true) + this.name.length * 0.6) / 2 + 8);
+    const x = clamp(this.rig.x, edge, FIELD_W - edge), y = this.rig.y - this.radius - 30;
     this.trail = Math.max(share, this.trail - dt * 0.3);
     marks.sprite(solid, x, y, (wide + 5) / 8, 12 / 8, 0, 0x05070d, 0.92); marks.sprite(solid, x, y, wide / 8, 7 / 8, 0, 0x3a2029, 1);
     for (const [part, tint] of [[this.trail, 0xffe9c8], [share, 0xe8632a]] as const) if (part > 0.01) marks.sprite(solid, x - (wide * (1 - part)) / 2, y, (wide * part) / 8, 7 / 8, 0, tint, 1);
-    this.text.write(marks, this.name, x, y - 15, 0.78, 0xf4ead2, 1, true, 0.6);
+    this.text.write(marks, this.name, x, y - 8 - 9 * size, size, 0xf4ead2, 1, true, 0.6);
   }
 
   /** Its name and health, under the HUD on a short screen and in the open sky on a tall one. */
-  private bar(share: number, stunned: boolean, warned: boolean, time: number, dt: number, learned: BossState['trait']['learned']): void {
+  private bar(share: number, stunned: boolean, warned: boolean, time: number, dt: number, learned: BossState['trait']['learned'], calm: boolean): void {
     const { warn } = this.layers, { solid } = this.atlas, width = 372;
     this.barIn = Math.min(1, this.barIn + dt * 1.4);
     this.trail = Math.max(share, this.trail - dt * 0.16);
     // A short screen has no room between the HUD and the boss, so there the words lie on the bar.
-    const roomy = extent.sky > 120, y = roomy ? Math.max(31, 191 - extent.sky) : 121, high = roomy ? 8 : 15, a = this.barIn, fill = this.barIn * width;
+    const roomy = extent.sky > 120, size = labelScale(0.95), gap = 7 + 9 * size;
+    const y = roomy ? Math.max(31, 191 - extent.sky) : Math.max(121, 66 / extent.pixels + gap - extent.sky);
+    const high = roomy ? 8 : 15, a = this.barIn, fill = this.barIn * width;
     const tint = stunned ? 0xffd24a : this.pose.second > 0.5 ? 0xe8283c : 0xe8632a;
     warn.sprite(solid, 270, y, (width + 6) / 8, (high + 6) / 8, 0, 0x05070d, 0.92 * a); warn.sprite(solid, 270, y, width / 8, high / 8, 0, 0x3a2029, a);
     const strip = (part: number, colour: number, alpha: number) => { const w = fill * part; if (w > 0.5) warn.sprite(solid, 270 - width / 2 + w / 2, y, w / 8, high / 8, 0, colour, alpha); };
-    strip(this.trail, 0xffe9c8, a); strip(share, stunned && Math.sin(time * 20) > 0 ? WHITE : tint, a);
+    strip(this.trail, 0xffe9c8, a); strip(share, stunned && calm ? BRIGHT_RED : stunned && Math.sin(time * 20) > 0 ? WHITE : tint, a);
     warn.sprite(solid, 270, y, 2.4 / 8, (high + 6) / 8, 0, 0x05070d, a);
     if (learned) this.traits.badge(learned, y, a);
     const note = warned ? this.attack : stunned ? 'STAGGERED' : '', colour = warned ? 0xffc08a : roomy ? 0xffe07a : WHITE;
-    if (roomy) { this.text.write(warn, this.name, 270, y - 16, 1, 0xf4ead2, a, true, 1.2); if (note) this.text.write(warn, note, 270, y + 18, 0.95, colour, a, true, 0.8); }
-    else this.text.write(warn, note || this.name, 270, y, 0.95, note ? colour : 0xf4ead2, a, true, 1.2);
+    if (roomy) {
+      this.text.write(warn, this.name, 270, y - gap, labelScale(1), 0xf4ead2, a, true, 1.2);
+      if (note) this.text.write(warn, note, 270, y + gap + 2, size, colour, a, true, 0.8);
+    } else this.text.write(warn, note || this.name, 270, y, size, note ? colour : 0xf4ead2, a, true, 1.2);
   }
 
   /** Its name on a strip of hazard tape. The fight goes on behind it. */
-  private entrance(dt: number): void {
+  private entrance(dt: number, calm: boolean): void {
     if (this.card >= CARD || !this.boss) return;
     const { marks } = this.layers, { solid, soft } = this.atlas, t = this.card, come = clamp(t / 0.18, 0, 1), go = clamp((CARD - t) / 0.22, 0, 1), a = Math.min(come, go), y = 452, tall = 58 * a, tint = BOSS_TINT[this.boss];
     this.card += dt;
@@ -299,8 +314,8 @@ export class Bosses {
       for (let i = -1; i < 20; i++) { const x = i * 30 + ((side * t * 60) % 30); marks.quad(solid, x, edge + 4.5, x + 7, edge - 4.5, x + 21, edge - 4.5, x + 14, edge + 4.5, AMBER, a, a); }
     }
     this.layers.foeLight.line(soft, -20, y, 560, y, 150, 150, tint, 0.35 * a, 0.35 * a);
-    const fit = Math.min(1.25, 490 / this.text.width(this.name, 1)), size = fit * lerp(1.5, 1, come * (2 - come)) * (1 + t * 0.025);
-    this.text.write(marks, 'WARNING', 270, y - 34, 1, Math.sin(t * 20) > -0.3 ? 0xff6a4a : 0x7a2a22, a, true, 7);
+    const fit = Math.min(settings.largeText ? 1.4 : 1.25, 490 / this.text.width(this.name, 1)), size = fit * lerp(1.5, 1, come * (2 - come)) * (1 + t * 0.025);
+    this.text.write(marks, 'WARNING', 270, y - 34, labelScale(1), calm || Math.sin(t * 20) > -0.3 ? BRIGHT_RED : 0x7a2a22, a, true, 7);
     this.text.write(marks, this.name, 270 + (1 - come) * 60, y + 8, size, 0xfff0d2, a);
   }
 

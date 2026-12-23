@@ -14,11 +14,11 @@ type Point = { readonly x: number; readonly y: number };
 
 /** The robot's big shot, what only it can stop, and the attacks a family unlocks. */
 export class Power {
-  private rays: Ray[] = [];
+  private readonly rays: Ray[] = [];
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects: Effects, private readonly arcs: Arcs, private readonly jolt: (force: number) => void) {}
 
-  clear(): void { this.rays = []; }
+  clear(): void { this.rays.length = 0; }
 
   fired(e: Extract<SimEvent, { kind: 'power-fire' }>, muzzle: Point): void {
     const { effects, atlas } = this, tint = e.perfect ? GOLD : SHOT[e.shot], big = e.perfect ? 1.4 : 1;
@@ -70,13 +70,15 @@ export class Power {
     this.charge(power, muzzle, heart, time);
     for (const f of power.flights) this.flight(power, f, alpha, time);
     for (const t of threats) this.threat(t, alpha, time);
+    let live = 0;
     for (const r of this.rays) {
       const f = r.age / 0.34, a = (1 - f) * (1 - f);
       fx.line(soft, r.x0, r.y0, r.x1, r.y1, r.wide * (1.5 - f), r.wide * (1.5 - f), r.tint, a, a);
       fx.line(soft, r.x0, r.y0, r.x1, r.y1, r.wide * 0.45 * (1 - f), r.wide * 0.45 * (1 - f), WHITE, a, a);
       r.age += dt;
+      if (r.age < 0.34) this.rays[live++] = r;
     }
-    this.rays = this.rays.filter((r) => r.age < 0.34);
+    this.rays.length = live;
   }
 
   /** An arc round the robot fills up. In the wind-up light runs into the gun and a line shows where it will go. */

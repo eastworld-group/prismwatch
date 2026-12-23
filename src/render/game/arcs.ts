@@ -1,6 +1,7 @@
 import type { Atlas } from './atlas';
 import { clamp, extent, type Layers, noise, WHITE, WORLD } from './paint';
 
+const SIDES = [-1, 1] as const;
 const SLOTS = 72;
 export const LIGHTNING = 0, RAIL = 1, STRIKE = 2, STATIC = 3;
 const LIFE = [0.17, 0.62, 0.7, 0.5] as const;
@@ -76,7 +77,7 @@ export class Arcs {
     fx.line(soft, s.x0, s.y0, s.x1, s.y1, (8 + 22 * slash) * w, (8 + 28 * slash) * w, 0xe6ffee, Math.min(1, fade * 1.6), Math.min(1, fade * 1.3));
     if (slash > 0) { fx.sprite(glow, s.x0, s.y0, 2.6 * slash, 2.6 * slash, 0, s.tint, slash); fx.line(soft, s.x0, s.y0, s.x1, s.y1, 15 * w, 17 * w, WHITE, slash, slash); }
     const parts = Math.min(34, Math.round(d / 30)), grow = (3 + 15 * Math.sqrt(f)) * w;
-    for (const side of [-1, 1]) {
+    for (const side of SIDES) {
       let px = s.x0, py = s.y0;
       for (let i = 1; i <= parts; i++) {
         const g = i / parts, off = Math.sin(g * d * 0.05 + f * 3) * grow * side, qx = s.x0 + dx * g + nx * off, qy = s.y0 + dy * g + ny * off;

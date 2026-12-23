@@ -1,14 +1,12 @@
 import './ui/page.css';
-import type { GameAudio, RunConfig, StageId, UiSound } from './contracts';
+import type { RunConfig, StageId, UiSound } from './contracts';
 import { createAudio } from './audio';
 import { STAGES } from './data';
 import { Session } from './game/session';
 import { createMeta } from './meta';
-import { clearRun, loadRun, storeRun } from './meta/run';
-import { keepFresh, startOffline } from './offline';
+import { clearRun, loadRun, storeRun, type StoredRun } from './meta/run';
+import { startOffline } from './offline';
 import type { Box } from './meta/save';
-import { createSim } from './sim';
-import { createGameUi } from './ui/game';
 import { createMenu } from './ui/menu';
 
 const params = new URLSearchParams(location.search);
@@ -30,123 +28,140 @@ function notice(text: string): void {
   }
   if (note.textContent !== text) note.textContent = text;
 }
-/** Shown while progress cannot be stored, so nobody finds out by losing it. */
 const UNSAVED = 'This browser is not saving your progress. Copy your save in Settings.';
 const UNKEPT = 'This browser has no room to keep your run. Finish it before you close the game.';
+const INCOMPATIBLE = 'This run can’t be continued. Your other progress is safe.';
 
 async function start(): Promise<void> {
-  if (await startOffline()) return;
-  const meta = createMeta(storage), audio: GameAudio = createAudio();
-  const { createGameView, setViewSettings } = await import('./render/game');
+  const meta = createMeta(storage), audio = createAudio();
   let where: { stage: StageId; endless: boolean } = { stage: 1, endless: false };
   const newRun = (): RunConfig => meta.runConfig({ ...where, seed: params.has('seed') ? Number(params.get('seed')) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0]! });
 
   // Test pages keep no run, so each starts clean. `keep` turns it on.
-  const keeps = !params.has('test') || params.has('keep');
-  /** The run that can be continued. Only a run on the screen may replace it. */
-  let waiting = keeps ? loadRun(storage) : null, live = false, kept = true, outfit = meta.info.outfit;
+  const test = params.has('test'), keeps = !test || params.has('keep');
+  let incompatible = false;
+  let waiting = keeps ? loadRun(storage, () => { incompatible = true; clearRun(storage); }) : null;
+  let starting = false, live = false, kept = true, outfit = meta.info.outfit;
   const forget = () => { waiting = null; if (keeps) clearRun(storage); };
-
-  const session = new Session({
-    createSim, newRun, settings: () => ({ speed: meta.save.settings.speed }),
-    onSettings: ({ speed }) => { meta.act({ kind: 'settings', settings: { speed } }); },
-    onSnapshot: (run) => {
-      if (!live || !keeps) return;
-      if (!run) return forget();
-      waiting = { ...run, outfit };
-      kept = storeRun(storage, waiting);
-      status();
-    },
-    onFrame: (frame) => {
-      audio.frame(frame);
-      if (!menu.visible) audio.setScene(frame.state.boss ? 'boss' : 'battle');
-    },
-    onResult: (result) => {
-      // Saved at once, so closing the game now loses nothing.
-      live = false;
-      const rewards = meta.finish(result);
-      // A dying boss gets its moment before the numbers come.
-      window.setTimeout(() => { audio.setScene('menu'); menu.showResult(result, rewards); }, result.won ? 3400 : 1500);
-    },
-    onLeave: () => { live = false; audio.setScene('menu'); menu.showHome(); },
-  });
-
-  const view = createGameView(stage), ui = createGameUi(stage, session.actions, meta);
+  const status = () => notice(!meta.saved ? UNSAVED : kept ? '' : UNKEPT);
+  let setViewSettings: typeof import('./render/game').setViewSettings | undefined;
   const settings = () => {
     const s = meta.save.settings;
     audio.setVolumes(s.sound, s.music);
     audio.setTrack(s.track);
-    setViewSettings({ shake: s.shake, flashes: s.flashes, effects: s.effects });
+    setViewSettings?.({ shake: s.shake, flashes: s.flashes, effects: s.effects, largeText: s.textSize === 'large' });
   };
-  const status = () => notice(!meta.saved ? UNSAVED : kept ? '' : UNKEPT);
-  let starting = false;
-  const play = async (next: StageId, endless: boolean) => {
-    if (starting || !meta.info.stages.some((s) => s.id === next && s.open) || (endless && !meta.info.features.endless)) return;
-    starting = true;
-    try {
-      where = { stage: next, endless };
-      outfit = meta.info.outfit;
-      await view.prepare(outfit, STAGES.find((s) => s.id === next)?.look ?? 'night');
-      menu.hide();
-      live = true;
-      session.actions.restart();
-      status();
-      // The player may have left while the robot was loading.
-      if (document.hidden) session.actions.setPaused(true);
-    } catch {
-      if (!menu.visible) menu.showHome();
-      notice('That robot could not be loaded. Try again.');
-    } finally { starting = false; }
-  };
-  /** The same fight again, up to the moment it was left. It waits paused. */
-  const resume = async () => {
-    if (starting || !waiting) return;
-    // Another tab may have finished it.
-    if (keeps && !loadRun(storage)) { forget(); menu.showHome(); notice('That run has already ended.'); return; }
-    starting = true;
-    const run = waiting, { config } = run;
-    try {
-      where = { stage: config.stage, endless: config.endless };
-      outfit = run.outfit ?? meta.info.outfit;
-      await view.prepare(outfit, STAGES.find((s) => s.id === config.stage)?.look ?? 'night');
-      if (await session.resume(run)) { menu.hide(); live = true; status(); return; }
-      forget();
-      menu.showHome();
-      notice('That run is from an older version, so it cannot go on.');
-    } catch {
-      notice('That robot could not be loaded. Try again.');
-    } finally { starting = false; }
-  };
+
   const menu = createMenu(stage, meta, {
-    play: (id, endless) => { void play(id, endless); }, resume: () => { void resume(); },
-    waiting: () => waiting && { stage: waiting.config.stage, wave: waiting.wave }, 
+    play: (id, endless) => { void enter(id, endless); },
+    resume: () => { if (waiting) void enter(waiting.config.stage, waiting.config.endless, waiting); },
+    waiting: () => waiting && { stage: waiting.config.stage, wave: waiting.wave },
     sound: (name: UiSound) => audio.ui(name),
   });
   meta.onChange = () => { settings(); status(); };
-  // The run that waits belongs to the progress that was there before.
   meta.onReplaced = forget;
   settings();
   status();
+  if (!test) menu.showHome();
+  if (incompatible) notice(INCOMPATIBLE);
 
-  await view.ready;
-  await view.prepare(meta.info.outfit, 'night');
-  session.attach(view, ui);
-  // Home first, always: this is your robot, and this is what it could become.
-  if (params.has('test')) await play(1, false);
-  else { session.actions.setPaused(true); menu.showHome(); }
+  async function loadBattle() {
+    const [render, { createSim }, { createGameUi }] = await Promise.all([import('./render/game'), import('./sim'), import('./ui/game')]);
+    setViewSettings = render.setViewSettings;
+    settings();
+    const view = render.createGameView(stage, true);
+    await view.ready;
+    const session = new Session({
+      createSim, newRun, settings: () => ({ speed: meta.save.settings.speed }),
+      onSettings: ({ speed }) => { meta.act({ kind: 'settings', settings: { speed } }); },
+      onSnapshot: (run) => {
+        if (!live || !keeps) return;
+        if (!run) return forget();
+        waiting = { ...run, outfit };
+        kept = storeRun(storage, waiting);
+        status();
+      },
+      onFrame: (frame) => {
+        audio.frame(frame);
+        if (!menu.visible) audio.setScene(frame.state.boss ? 'boss' : 'battle');
+      },
+      onResult: (result) => {
+        live = false;
+        const rewards = meta.finish(result);
+        // A dying boss gets its moment before the numbers come.
+        window.setTimeout(() => { view.hide(); audio.setScene('menu'); menu.showResult(result, rewards); }, result.won ? 3400 : 1500);
+      },
+      onLeave: () => { live = false; view.hide(); audio.setScene('menu'); menu.showHome(); },
+    });
+    session.attach(view, createGameUi(stage, session.actions, meta));
+    // This layer arrived after the menu covered its siblings. Keep its shortcuts quiet too.
+    const controls = stage.querySelector<HTMLElement>('.pw-ui:not(.pm-ui)')!;
+    controls.inert = menu.visible;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && !menu.visible) session.actions.setPaused(true);
+    });
+    if (test) Object.assign(window, { session, meta, menu });
+    // An outfit that fails to decode gets another chance on Play.
+    if (!starting) await view.prepare(meta.info.outfit, 'night').catch(() => {});
+    return { view, session, controls };
+  }
+
+  // Give Home a paint before fetching and booting Phaser. Early taps join the same preparation.
+  const painted = new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  const battle = painted.then(loadBattle).catch(() => null);
+  async function enter(next: StageId, endless: boolean, run?: StoredRun) {
+    if (starting || (!run && (!meta.info.stages.some(s => s.id === next && s.open) || (endless && !meta.info.features.endless)))) return;
+    starting = true;
+    const panel = stage.querySelector<HTMLElement>('.pm-ui')!;
+    panel.inert = true;
+    message.inert = false;
+    message.textContent = 'Preparing the battle…';
+    message.setAttribute('role', 'status');
+    Object.assign(message.style, { zIndex: '10', background: 'rgba(7,22,26,.9)', color: 'var(--bone)' });
+    stage.append(message);
+    try {
+      const ready = await battle;
+      if (!ready) {
+        if (!menu.visible) menu.showHome();
+        notice('Battle graphics couldn’t start. You can still copy your save in Settings.');
+        return;
+      }
+      const { view, session } = ready;
+      where = { stage: next, endless };
+      outfit = run?.outfit ?? meta.info.outfit;
+      await view.prepare(outfit, STAGES.find(s => s.id === next)?.look ?? 'night');
+      if (run) {
+        // Another tab may have finished it while the battle loaded.
+        if (keeps && !loadRun(storage)) { forget(); menu.showHome(); notice('That run has already ended.'); return; }
+        if (!await session.resume(run)) { forget(); menu.showHome(); notice(INCOMPATIBLE); return; }
+        live = true;
+      } else {
+        live = true;
+        session.actions.restart();
+        if (document.hidden) session.actions.setPaused(true);
+      }
+      ready.controls.inert = false; // Continue focuses the pause title on the first frame.
+      view.show();
+      menu.hide();
+      status();
+    } catch {
+      if (!menu.visible) menu.showHome();
+      notice('That robot could not be loaded. Try again.');
+    } finally {
+      starting = false;
+      panel.inert = false;
+      message.remove();
+    }
+  }
 
   const wake = () => audio.unlock();
-  for (const kind of ['pointerup', 'touchend', 'keydown'] as const) window.addEventListener(kind, wake, { passive: true });
-  document.addEventListener('visibilitychange', () => {
-    audio.setSuspended(document.hidden);
-    // Never lose a run to a phone call.
-    if (document.hidden && !menu.visible) session.actions.setPaused(true);
-  });
-  // Only from the menu, with everything saved and no run waiting to be continued.
-  keepFresh(() => menu.visible && !starting && !live && !waiting && meta.saved);
+  for (const kind of ['pointerup', 'touchend', 'keydown', 'click'] as const) window.addEventListener(kind, wake, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => audio.setSuspended(document.hidden));
+  startOffline(() => menu.visible && !starting && !live && !waiting && meta.saved &&
+    !!stage.querySelector('.pm-frame[data-place="home"]:not([hidden], [inert], .sheeted)'));
   message.remove();
+  if (test) await enter(1, false);
   document.documentElement.dataset['ready'] = 'true';
-  if (params.has('test')) Object.assign(window, { session, meta, menu });
 }
 
 stage.addEventListener('contextmenu', (e) => e.preventDefault());

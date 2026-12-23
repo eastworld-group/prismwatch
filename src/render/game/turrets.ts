@@ -1,3 +1,4 @@
+import { registerCanvas } from '../artTextures';
 import type Phaser from 'phaser';
 import { svgDataUri } from '../../art/svg';
 import { TURRET_BOX, TURRET_PIVOT, turretArt, turretLook, turretPart } from '../../art/turrets';
@@ -61,7 +62,7 @@ export class Turrets {
     this.guns = list.map(({ id, look, pad, x, y, art }, i) => {
       const [base, head] = pictures[i]!.map((canvas, part) => {
         const key = `turret-${pad}-${part}`;
-        this.scene.textures.addCanvas(key, canvas);
+        registerCanvas(this.scene, key, canvas);
         return this.scene.add.image(x, y, key).setOrigin(TURRET_PIVOT.x / TURRET_BOX, TURRET_PIVOT.y / TURRET_BOX).setDepth(DEPTH).setScale(0);
       }) as [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
       return { id, look, x, y, base, head, reach: (TURRET_PIVOT.y - art.muzzle.y) * K, muzzle: { x, y }, turn: 0, kick: 0, cooldown: Infinity, age: 0 };

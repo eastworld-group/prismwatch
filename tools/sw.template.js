@@ -19,7 +19,7 @@ self.addEventListener('activate', (event) => {
     .then((keys) => Promise.all(keys.filter((key) => key.startsWith(PREFIX) && key !== CACHE).map((key) => caches.delete(key)))));
 });
 
-// The page asks for this only while it is starting, never during a run.
+// The page asks for this only on an idle Home screen.
 self.addEventListener('message', (event) => {
   if (event.data === 'use-new-version') void self.skipWaiting();
 });

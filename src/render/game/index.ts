@@ -19,21 +19,34 @@ const BARE: Outfit = {
 };
 
 /** What the player may turn down. It works at once, also in the middle of a battle. `effects` fades weapon light from 0.3 to 1, never enemies or warnings. */
-export function setViewSettings(next: { readonly shake?: boolean; readonly flashes?: boolean; readonly effects?: number }): void {
+export function setViewSettings(next: { readonly shake?: boolean; readonly flashes?: boolean; readonly effects?: number; readonly largeText?: boolean }): void {
   if (next.shake !== undefined) settings.shake = next.shake;
   if (next.flashes !== undefined) settings.flashes = next.flashes;
+  if (next.largeText !== undefined) settings.largeText = next.largeText;
   if (next.effects !== undefined) settings.effects = clamp(next.effects, 0.3, 1);
 }
 
 /** Draws the battle inside `parent`, a box between 9:16 and 9:20. It asks for a frame through `onFrame`. */
-export function createGameView(parent: HTMLElement): GameView & { readonly quads: Readonly<Record<string, number>> } {
+export function createGameView(parent: HTMLElement, behindMenu = false): GameView & { show(): void; hide(): void; wake(): void; readonly quads: Readonly<Record<string, number>> } {
   // Above 2 the extra pixels cost graphics memory and are hard to see.
   const ratio = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2);
   let game: Phaser.Game | null = null, scene: BattleScene | null = null;
   let done!: () => void, failed!: (error: unknown) => void;
   const ready = new Promise<void>((resolve, reject) => { done = resolve; failed = reject; });
 
+  let covered = behindMenu;
+  // Phaser 4 wakes with a synchronous tick. Discard time spent reading the menu.
+  function wake() {
+    if (!game || covered || game.loop.running || document.hidden) return;
+    if (game.scale.getParentBounds()) game.scale.refresh();
+    game.loop.resetDelta();
+    game.loop.wake();
+  }
+  const sizes = new ResizeObserver(wake);
   const view = {
+    wake,
+    show() { covered = false; wake(); },
+    hide() { covered = true; game?.loop.sleep(); },
     ready,
     onFrame: null as GameView['onFrame'],
     /** Quads drawn in the last frame by layer, for the test page. */
@@ -47,19 +60,31 @@ export function createGameView(parent: HTMLElement): GameView & { readonly quads
       scene?.reset();
     },
     destroy() {
+      sizes.disconnect();
+      document.removeEventListener('visibilitychange', wake);
       game?.destroy(true);
+      game?.loop.wake(); // destruction runs on the next tick
       game = null; scene = null;
     },
   };
 
   scene = new BattleScene(costume(BARE, 'night'), ratio, {
-    frame: (seconds) => view.onFrame?.(seconds) ?? null,
+    frame: (seconds) => {
+      const frame = view.onFrame?.(seconds) ?? null;
+      // sleep cancels the next request, leaving this frame to finish rendering.
+      if (behindMenu && (frame?.paused || frame?.state.phase === 'draft')) game?.loop.sleep();
+      return frame;
+    },
     ready: () => {
       if (!game) return;
+      if (covered) game.loop.sleep();
+      sizes.observe(parent);
+      game.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, wake);
+      document.addEventListener('visibilitychange', wake);
       done();
     },
     // Leaving before the drawings are ready is not a failure.
-    failed: (error) => { if (game) failed(error); },
+    failed: (error) => { if (game) { game.loop.sleep(); failed(error); } },
   });
   try {
     game = new Phaser.Game({
@@ -68,10 +93,12 @@ export function createGameView(parent: HTMLElement): GameView & { readonly quads
       backgroundColor: '#07161a',
       // The field always fits. A taller box gives more sky, which the scene puts above the field.
       scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.NO_CENTER, width: FIELD_W * ratio, height: FIELD_H * ratio, expandParent: false },
+      // Boot starts the loop immediately after this callback. Decode the art without drawing Home.
+      callbacks: { postBoot: game => { if (covered) queueMicrotask(() => game.loop.sleep()); } },
+      autoFocus: false,
       banner: false,
       audio: { noAudio: true },
       input: { mouse: false, touch: false, keyboard: false, gamepad: false },
-      render: { powerPreference: 'high-performance' },
       scene,
     });
   } catch (error) {

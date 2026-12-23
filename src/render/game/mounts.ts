@@ -3,7 +3,7 @@ import { getMountArt } from '../../art/registry';
 import { svgDataUri } from '../../art/svg';
 import { ART_W, type Bolt } from '../../contracts/art';
 import type { WeaponId } from '../../contracts/ids';
-import type { Puppet } from '../artTextures';
+import { registerCanvas, type Puppet } from '../artTextures';
 
 const BOX = 60, FOOT = 54, POP = 0.34;
 /** Small enough that his own suit and gun stay the main thing. */
@@ -57,7 +57,7 @@ export class Mounts {
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = side;
         canvas.getContext('2d')!.drawImage(picture, 0, 0, side, side);
-        this.scene.textures.addCanvas(key, canvas);
+        registerCanvas(this.scene, key, canvas);
       }
     }
     if (run !== this.run || mount.weapon !== weapon || mount.rank !== rank || !this.puppet.active) return;

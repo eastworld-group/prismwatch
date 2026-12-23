@@ -36,12 +36,13 @@ export const heat = (scene: Scene, danger: number) => scene === 'boss' ? 3 : sce
 
 const SIZE = 2048;
 /** Saw waves with fewer and fewer overtones, one an octave, so high notes stay clean. */
-const SAWS = Array.from({ length: 7 }, (_, octave) => {
+let saws: Float32Array[] | undefined;
+const makeSaws = () => Array.from({ length: 7 }, (_, octave) => {
   const table = new Float32Array(SIZE + 1), top = Math.min(180, Math.floor(10500 / (45 * 2 ** octave)));
   for (let k = 1; k <= top; k++) for (let i = 0; i <= SIZE; i++) table[i] = table[i]! + Math.sin((2 * Math.PI * k * i) / SIZE) / k * 0.6;
   return table;
 });
-const sawFor = (hz: number) => SAWS[Math.max(0, Math.min(6, Math.ceil(Math.log2(hz / 45))))]!;
+const sawFor = (hz: number) => (saws ??= makeSaws())[Math.max(0, Math.min(6, Math.ceil(Math.log2(hz / 45))))]!;
 
 interface Tone {
   readonly hz: number; readonly at: number; readonly length: number; readonly level: number;

@@ -1,3 +1,4 @@
+import { registerCanvas } from '../artTextures';
 import Phaser from 'phaser';
 import { getHeroArt } from '../../art/registry';
 import type { CharacterArt } from '../../contracts/art';
@@ -30,6 +31,7 @@ import { Cores, SKILL_TINT, Skills } from './skills';
 import { Lettering } from './text';
 import { Turrets } from './turrets';
 
+const HEART = { x: STAND.x, y: STAND.y - 45 };
 const ATLAS = 'battle-atlas';
 /** How long the picture is held when an elite dies. */
 const HIT_STOP = 0.06;
@@ -119,6 +121,11 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Scene creation runs asynchronously, outside the Game constructor's try/catch.
+    try { this.setup(); } catch (error) { this.hooks.failed(error); }
+  }
+
+  private setup(): void {
     this.cameras.main.setOrigin(0).setZoom(this.ratio);
     this.measureSky();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.measureSky, this);
@@ -166,7 +173,7 @@ export class BattleScene extends Phaser.Scene {
       if (next.look !== this.worn.look) {
         const key = `city-${next.look}`, lights = `lights-${next.look}`, old = this.worn.look;
         const painted = paintCity(next.look, this.ratio);
-        this.textures.addCanvas(key, painted.city); this.textures.addCanvas(lights, painted.lights);
+        registerCanvas(this, key, painted.city); registerCanvas(this, lights, painted.lights);
         if (this.city) { this.city.setTexture(key); this.windows.setTexture(lights); this.textures.remove(`city-${old}`); this.textures.remove(`lights-${old}`); }
         else {
           this.city = this.add.image(-OVERSCAN, PAINT_TOP, key).setOrigin(0).setScale(1 / this.ratio).setDepth(0);
@@ -193,6 +200,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private measureSky(): void {
+    extent.pixels = this.scale.displaySize.width * this.ratio / this.scale.width || 1;
     extent.sky = clamp(this.scale.height / this.ratio - FIELD_H, 0, SKY_MAX);
   }
 
@@ -225,8 +233,9 @@ export class BattleScene extends Phaser.Scene {
     // Raw: Phaser's smoothed delta would make game time drift.
     const seconds = this.game.loop.rawDelta / 1000, frame = this.hooks.frame(seconds);
     // The picture never leaps, even if the tab slept.
-    const dt = frame?.paused ? 0 : Math.min(seconds, 0.05);
-    if (this.hold > 0 && frame && !frame.paused) {
+    const still = frame?.paused || frame?.state.phase === 'draft';
+    const dt = still ? 0 : Math.min(seconds, 0.05);
+    if (this.hold > 0 && frame && !still) {
       this.hold -= dt;
       // The run goes on underneath. Its events wait, and the array they came in is not ours to keep.
       if (this.hold > 0) { for (const e of frame.events) this.waiting.push(e); return; }
@@ -499,7 +508,7 @@ export class BattleScene extends Phaser.Scene {
       if (this.partner) this.partnerBeams.draw(state.weapons, this.enemies, this.partner.muzzle, this.clock, dt, this.partnerSlot, true);
     } else this.beams.heat = this.partnerBeams.heat = 0;
     this.turrets.draw(state.turrets, state.config, this.enemies, state.phase, this.clock, quick);
-    if (combat) this.power.draw(state.power, state.threats, robot.muzzle, { x: STAND.x, y: STAND.y - 45 }, frame.alpha, field, quick);
+    if (combat) this.power.draw(state.power, state.threats, robot.muzzle, HEART, frame.alpha, field, quick);
     this.arcs.draw(quick);
     this.barrier.draw(state.barrier, state.skill?.id === 'bulwark' && state.skill.active > 0, this.clock, dt);
     this.cores.draw(this.clock, dt);

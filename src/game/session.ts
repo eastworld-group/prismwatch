@@ -3,7 +3,7 @@ import { FixedClock } from '../render/clock';
 import { outfit, power } from '../meta/config';
 import { BattleLog, recordRun, reopenRun, type HistoryRun, type HistorySnapshot } from '../meta/history';
 import { loadSave, type Box } from '../meta/save';
-import { RUN_BUILD } from '../meta/run';
+import { REPLAY_VERSION } from '../meta/run';
 
 // Access localStorage only inside guarded Box calls, including the property lookup.
 const device: Box = { getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) };
@@ -42,7 +42,7 @@ export class Session {
   private resultShown = false;
   private left = false;
   private restoring: Sim | null = null;
-  private view: GameView | null = null;
+  private view: (GameView & { wake?(): void }) | null = null;
   private ui: GameUi | null = null;
 
   constructor(private readonly options: SessionOptions) {
@@ -67,6 +67,7 @@ export class Session {
       this.paused = paused;
       this.clock.reset();
       if (paused) this.snapshot();
+      this.view?.wake?.();
     },
     restart: () => {
       // Home constructs an idle session at tick zero before the first Play.
@@ -74,6 +75,7 @@ export class Session {
       this.begin();
       this.view?.reset();
       this.ui?.reset();
+      this.view?.wake?.();
     },
     leave: () => {
       if (this.left) return;
@@ -128,12 +130,12 @@ export class Session {
     const { tick, wave, config, phase } = this.state;
     if (!this.options.onSnapshot || phase === 'won' || phase === 'lost') return;
     const hash = this.hash;
-    this.options.onSnapshot({ build: RUN_BUILD, config, tick, wave, hash, startingPower: this.gear.power, commands: [...this.commands] });
+    this.options.onSnapshot({ version: REPLAY_VERSION, config, tick, wave, hash, startingPower: this.gear.power, commands: [...this.commands] });
     return hash;
   }
 
   async resume(run: HistorySnapshot): Promise<boolean> {
-    if (this.restoring || run.build !== RUN_BUILD || !Number.isSafeInteger(run.tick) || run.tick < 0) return false;
+    if (this.restoring || run.version !== REPLAY_VERSION || !Number.isSafeInteger(run.tick) || run.tick < 0) return false;
     let sim: Sim;
     try { sim = this.options.createSim(run.config); } catch { return false; }
     this.restoring = sim;
@@ -213,7 +215,7 @@ export class Session {
     this.commands.push(command);
     this.sim.send(command);
     // A draft choice must show at once, not on the next due tick.
-    if (this.sim.state.phase === 'draft') this.stepOnce(command);
+    if (this.sim.state.phase === 'draft') { this.stepOnce(command); this.view?.wake?.(); }
   }
 
   /** False ends the frame here: a draft has opened, or a boss begins to warn and the rest must run at x1. */
@@ -236,8 +238,8 @@ export class Session {
     } else this.clock.reset();
 
     this.ui?.update(state, { speed: this.speed, paused: this.paused, fps: this.view?.fps ?? 0 });
-    const result = this.sim.result();
-    if (result && !this.resultShown) {
+    const result = !this.resultShown && (state.phase === 'won' || state.phase === 'lost') && this.sim.result();
+    if (result) {
       this.resultShown = true;
       this.options.onSnapshot?.(null);
       this.options.onResult(result);

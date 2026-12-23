@@ -7,6 +7,7 @@ import type { Enemies } from './enemies';
 import { BLUE, clamp, extent, ICE, type Layers, lerp, noise, RED, WORLD } from './paint';
 
 /** Scorch Jet's usual reach. */
+const SIDES = [-1, 1] as const;
 const JET = WEAPONS.find((w) => w.id === 'scorch-jet'), JET_REACH = JET?.range ?? 330;
 const TONGUES = 76;
 
@@ -142,7 +143,7 @@ export class Beams {
     const nx = -dy / d, ny = dx / d, parts = 14;
     fx.line(soft, gun.x, gun.y, x, y, 13 * WORLD, 17 * WORLD, 0x3f9fff, 0.36, 0.32);
     fx.line(soft, gun.x, gun.y, x, y, 2, 2.4, ICE, 0.5, 0.5);
-    for (const side of [-1, 1]) {
+    for (const side of SIDES) {
       let px = gun.x, py = gun.y;
       for (let i = 1; i <= parts; i++) {
         const f = i / parts, bend = Math.sin(f * d * 0.045 - time * 15) * 5.5 * WORLD * side * Math.min(1, (1 - f) * 6);

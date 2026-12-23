@@ -16,7 +16,7 @@ import { CHUNKS, Effects, POPS, SPARKS } from './effects';
 import { Enemies } from './enemies';
 import { PUFFS } from './fallers';
 import { DamageNumbers, numberCap } from './numbers';
-import type { Layers, Painter } from './paint';
+import { extent, settings, type Layers, type Painter } from './paint';
 import { SCARS, Scars } from './scars';
 import { Shots, SLUG } from './shots';
 import { Lettering } from './text';
@@ -99,6 +99,51 @@ describe('bosses', () => {
     const enemies = enemyPool(); enemies.count = 1; enemies.id[0] = 1; enemies.x[0] = enemies.prevX[0] = 270; enemies.y[0] = enemies.prevY[0] = y; enemies.elite[0] = boss.mini ? 1 : 0;
     return { boss, enemies, aim: { x: 350, y: 100, auto: false, handUntil: 0 } } as unknown as SimState;
   };
+
+  it('keeps boss, mini and attack labels readable at 320 by 568, and warning and stagger colours steady', () => {
+    const pixels = 568 / 960;
+    const before = { ...extent };
+    extent.pixels = pixels;
+    try {
+      for (const large of [false, true]) {
+        settings.largeText = large;
+        const { bosses, enemies, layers } = setup();
+        const marks = vi.spyOn(layers.marks, 'sprite'), warn = vi.spyOn(layers.warn, 'sprite');
+        const state = field({ boss: 'rivetmaw', id: 1, second: false, mini: false, attack: null, stunned: 0, trait: restingTrait() }, 240);
+        // A restored fight opens paused and must be complete on its only frame.
+        bosses.draw(state, enemies, 0, 0, true);
+        expect(warn.mock.calls.some(([pic]) => (pic as { name?: string }).name === 'small:R')).toBe(true);
+        bosses.clear();
+        enemies.draw(state.enemies, 1, 0, 0.05, 1, 1);
+        const check = (on: typeof marks, letter: string) => {
+          const first = on.mock.calls.find(([pic]) => (pic as { name?: string }).name === 'small:' + letter);
+          expect(first![4] * 18 * pixels).toBeCloseTo(large ? 14 : 12);
+          return first![6];
+        };
+        bosses.start('rivetmaw', 1, true);
+        bosses.draw(state, enemies, 0, .05, true);
+        check(marks, 'R');
+        bosses.start('rivetmaw', 1, false);
+        for (let i = 1; i <= 24; i++) {
+          marks.mockClear(); warn.mockClear();
+          bosses.draw(state, enemies, i * .05, .05, true);
+          check(warn, 'R');
+          expect(check(marks, 'W')).toBe(0xff6a4a);
+        }
+        state.boss!.attack = { id: 'cannon', tick: 110, warnTicks: 120, real: 0, rule: 'all', marks: [] };
+        warn.mockClear();
+        bosses.draw(state, enemies, 1.3, .05, true);
+        check(warn, 'C');
+        state.boss!.attack = null;
+        state.boss!.stunned = 1;
+        for (const time of [.08, .24]) {
+          warn.mockClear();
+          bosses.draw(state, enemies, time, .05, true);
+          expect(warn.mock.calls[3]![6]).toBe(0xff6a4a);
+        }
+      }
+    } finally { Object.assign(extent, before); settings.largeText = false; }
+  });
 
   it('snaps across a blink even with an interpolated enemy and suppresses calm flickers', () => {
     for (const calm of [true, false]) {

@@ -78,12 +78,14 @@ function random(seed: number) {
 }
 
 // Mix partials into one buffer per cue or bar. No per-note audio nodes.
-const wave = Float32Array.from({length: 16384}, (_, i) => {
+let table: Float32Array | undefined;
+const makeWave = () => Float32Array.from({length: 16384}, (_, i) => {
   const p = 2 * Math.PI * i / 16384;
   return Math.sin(p) + .22 * Math.sin(2*p);
 });
 
 function mix(out: Float32Array, notes: Note[]) {
+  const wave = table ??= makeWave();
   let seed = 407;
   for (const [hz, ms, level, end = hz, air = 0, delay = 0, attack = 2] of notes) {
     const start = Math.round(delay * 24);

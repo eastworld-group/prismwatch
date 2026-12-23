@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { restingTrait, STRETCHES } from '../data';
 import { createSim } from '../sim';
 import type { CreateSim, BossState, GameUi, GameView, RunConfig, RunResult, SimState, Speed } from '../contracts';
@@ -145,11 +145,16 @@ function reachDraft(game: Game, choices: number) {
 
 describe('continue', () => {
   it('clears a loss once and never snapshots the results screen', () => {
-    const game = play(4, createSim, { ...config, robot: 'rusty', loadout: ['popgun'], stage: 10 });
+    const result = vi.fn();
+    const game = play(4, cfg => {
+      const sim = createSim(cfg);
+      return { ...sim, result: () => { result(); return sim.result(); } };
+    }, { ...config, robot: 'rusty', loadout: ['popgun'], stage: 10 });
     while (!game.results.length) advance(game);
     expect(game.results[0]?.won).toBe(false);
     game.session.actions.setPaused(true);
     game.frames(3);
+    expect(result).toHaveBeenCalledTimes(1);
     expect(game.snapshots.at(-1)).toBeNull();
     expect(game.snapshots.filter(run => run === null)).toHaveLength(1);
   });
