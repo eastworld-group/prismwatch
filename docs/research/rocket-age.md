@@ -1,6 +1,6 @@
 # The rocket age: Rusty's new theme
 
-**Decided:** the theme is the rocket age of the 1930s, the character may be redrawn from scratch, and his name stays **Rusty** in every form. No giant robot. **We take the era, never a known character.**
+**Decided:** the theme is the rocket age of the 1930s, the character may be redrawn from scratch, and his name stays **Rusty** in every form. The game stays **Prismwatch**. **No big round cartoon eyes.** No giant robot. **We take the era, never a known character.**
 
 ## Where the look comes from
 | Finding | What we do with it |
@@ -21,7 +21,7 @@ The film character belongs to others: Disney holds the rights, and the family of
 A mail pilot's mechanic made of tin who found a rocket pack that was far too big for him. The city has no other flyer left. He is cheeky and brave, and gets better gear, not a new soul.
 
 - **Figure:** a slim flyer of human size. Leather jacket, breeches, broad belt, tall boots, harness with two bottles. Long legs, small waist, angular planes.
-- **Always there:** two round amber lamps for eyes, a patched red glove with a star, a porthole with a fire in his chest.
+- **Always there:** flying goggles with narrow amber glass that glows, set low under a brow plate, without pupils or white, a patched red glove with a star, a porthole with a fire in his chest.
 - **Growth:** tin and patches, then enamel and leather, then brass, chrome and gold. Pack and weapon grow, his body does not.
 - **Three tempers:** missile = the showman, orange, gold and navy, round fat rockets. Laser = the racer, oxblood, chrome and cream, long thin lines and rings. Blade = the night flyer, plum, copper and dark blue, sharp crescents and propellers.
 - **Names:** always Rusty first, then a rank or a title, such as Rocket Rusty or Ace Rusty.

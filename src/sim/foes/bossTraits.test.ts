@@ -202,7 +202,7 @@ it('breaks a countdown with damage, waits a third, then hits through the barrier
   advance(run, trait.ticks - 1);
   run.state.barrier = { hp: 5, maxHp: 5 };
   step(run);
-  expect(run.hurtBy.boss).toBeCloseTo((trait.damage * run.rules.bossDamage - 5) * hitGrowth(run));
+  expect(run.hurtBy.boss).toBeCloseTo(trait.damage * run.rules.bossDamage * hitGrowth(run) - 5);
   expect(events().map(e => e.on)).toEqual([true, false, true, true]);
 });
 

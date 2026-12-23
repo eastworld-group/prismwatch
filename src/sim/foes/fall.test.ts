@@ -31,7 +31,7 @@ it('freezes a new machine completely', () => {
   expect(FOES.held[0]).toBeLessThan(FOES.held[1]);
 });
 
-it('hits harder on later stages, and the barrier feels none of it', () => {
+it('hits harder on later stages, and the barrier feels it too', () => {
   const lost = (stage: number, barrier: number) => {
     const run = arena();
     (run.state.config as { stage: number }).stage = stage;
@@ -44,5 +44,6 @@ it('hits harder on later stages, and the barrier feels none of it', () => {
   const [first] = lost(TUNING.hitGrowth.from, 0), [late, growth] = lost(30, 0);
   expect(growth).toBeCloseTo(1 + 25 * TUNING.hitGrowth.step);
   expect(late).toBeCloseTo(first * growth);
-  expect(lost(30, first)[0]).toBe(0);
+  expect(lost(30, late)[0]).toBeCloseTo(0);
+  expect(lost(30, first)[0]).toBeCloseTo(late - first);
 });

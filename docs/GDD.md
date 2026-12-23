@@ -71,6 +71,8 @@ After chapter 1 the player chooses **a colour**. Every run then starts with a ca
 A card adds its share on top of everything bought. +25% is a quarter more in stage 1 and in stage 30, so picks never stop to matter.
 
 ## Bosses
+**A boss remembers.** 35% of the damage done to the last boss of a stage stays until the stage is won, up to 60% of its health. The results and the map show it, so a lost run still moves something. When the last boss lands, the leftover crowd pulls back and it fights alone.
+
 Ten bosses, and a smaller one halfway through every stage that pays a rare card. In the first chapter each stage has its own. They come back in the later chapters, where the rules of the place make them different fights. The first six teach marks. The last four each bend one rule: marks that move and open in turn (Shuttlewight), a mark that counts half filled (Ladlejack), aiming in a mirror and finding the real pane (Twinpane), and holding still or coming back (The Hollow Crown).
 
 ## Six items
@@ -80,7 +82,8 @@ Weapon (damage), backpack (fire rate), armour (city health), core (energy and sk
 
 ## In a run
 - Cards: ranks for your weapons, stats, behaviours, fusions of two colours. The three cards of a choice do three different kinds of thing where possible, and every choice holds at least one card for a weapon you have. Without a real weapon there are no Epic or Legendary cards.
-- **The mechanic** comes after wave 5: a free gift. **The dealer** comes after wave 10: strong things for a piece of your health.
+- **A plan** after wave 1, from the third run on: one of three. A family plan brings many more cards of one colour and +12% damage for each. A trade changes the whole run for a price, such as Glass cannon or Fortress.
+- **Guests** come after two of the waves, others in every run: the mechanic (a gift), the dealer (strong things for city health), the wreck (a gamble), the copier (one of your cards twice more) and the smith (a weapon up two ranks). The bar at the top shows who comes and when. A full run has 16 stops and collects about 28 cards.
 - Colours still mix: red + green, green + blue, red + blue, each a fusion that changes every hit.
 
 ## Stage stars
@@ -105,6 +108,8 @@ Items: at once. Chests: run 1. Path and first weapon: after run 2. Missions: run
 | Longest streak of losses with no new best wave | About 10 for the middle player, and never a wall: every lost try gives 6% more damage on that stage, up to 120%, until it is won |
 
 ## Rules that do not bend
+- Nothing hangs in the air for good. Cold and pushes lose their grip on a machine they have already held back for long.
+- Hits on the city grow with the stage, as the city does. A run that kills nothing ends around wave 4 to 7 everywhere.
 - The sim is pure, seeded and stepped at 60 ticks a second. Same seed and commands, same run on every engine.
 - No card is offered that does nothing for the current build.
 - Colour is always paired with a shape: red triangle, green square, blue circle. Item tiers are also written as letters.

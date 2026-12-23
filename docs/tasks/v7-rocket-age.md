@@ -12,7 +12,7 @@ Rusty is as tall as a person and built like one: about seven heads high, long le
 - Test: put him beside a street lamp. He must look like somebody who could walk through a door.
 
 ## What we learned and what holds in every style
-- One robot grows. He is **Rusty** in every picture: two round amber lamp eyes with pupils, a red patched glove, a fire in his chest. Never another person, never a sudden transformation: from one step to the next he keeps parts that can be recognised.
+- One robot grows. He is **Rusty** in every picture: flying goggles with narrow amber glass that glows, set low under a brow plate, without pupils or white, a red patched glove, a fire in his chest. Never another person, never a sudden transformation: from one step to the next he keeps parts that can be recognised.
 - "A small bucket with add-ons" was rejected. From the third picture on he is a cool, grown hero whose gear is truly new, and he stays the same height.
 - The first Rusty is worn and funny, but not sad and not a baby. Brave from the start.
 - The weapon must show the path at once: missile, laser or blade. Someone must tell the paths apart from black silhouettes alone.
