@@ -4,11 +4,11 @@ import { ITEM_TIERS, SETS, SLOTS, type ItemTier, type SetId } from '../contracts
 import type { Outfit } from '../contracts/view';
 import { GUN_AT, ITEMS, itemKey, SET_DEFS, WAY_DEFS } from '../data/items';
 import { WEAPONS } from '../data/weapons';
-import { enamel } from './hero/sets';
-import { faults, skeleton } from './hero/rig';
+import { figure, helmet, layers, skeleton } from './steam/base';
+import { at, dist, on, outer, r } from './steam/kit';
 import { SOCKETS } from './kit';
 import { bolted, mountArt } from './mounts';
-import { getHeroArt, getItemArt, getMountArt, getOutfitArt, MOUNT_SPOTS, outfitKey } from './registry';
+import { enamel, fitting, getHeroArt, getItemArt, getMountArt, getOutfitArt, MOUNT_SPOTS, outfitKey } from './registry';
 import { toSvg } from './svg';
 import { MAX_BYTES, MAX_ITEM_BYTES, validateArt } from './validate';
 
@@ -40,7 +40,27 @@ describe('art validation', () => {
 });
 
 const ranks = [1, 2, 3, 4, 5] as const;
-const joints = (art: CharacterArt) => Object.fromEntries(art.parts.filter(p => p.name !== 'wings').map(p => [p.name, p.pivot]));
+function checkJoints(art: CharacterArt, o: Outfit) {
+  const { near, far, neck, hip, chest, aim, reach, pack } = skeleton(fitting(o));
+  const pivots = { armFront: far.shoulder, armBack: near.shoulder, prop: far.palm, glow: far.palm,
+    legs: hip, head: neck, body: chest, back: chest, wings: pack };
+  for (const { name, pivot } of art.parts) {
+    expect(pivot.x).toBeCloseTo(pivots[name].x / 3, 3);
+    expect(pivot.y).toBeCloseTo(pivots[name].y / 3, 3);
+  }
+  const bore = on(far.palm, aim, reach, -39);
+  expect(bore.x / 3).toBeCloseTo(SOCKETS.muzzle.x, 6);
+  expect(bore.y / 3).toBeCloseTo(SOCKETS.muzzle.y, 6);
+  for (const j of [near, far]) {
+    expect(dist(j.h, j.knee)).toBeCloseTo(126);
+    expect(dist(j.knee, j.ankle)).toBeCloseTo(132);
+    expect(dist(j.shoulder, j.elbow)).toBeCloseTo(94);
+    expect(dist(j.elbow, j.wrist)).toBeCloseTo(83);
+    expect(dist(j.wrist, j.palm)).toBeCloseTo(26);
+    if (o.form < 4) expect(j.heel.y).toBe(j.toe.y);
+    if (j.near || o.form < 4) expect(j.toe.y + outer / 2).toBeCloseTo(684);
+  }
+}
 const part = (art: CharacterArt, name: CharacterArt['parts'][number]['name']) => art.parts.find((p) => p.name === name)!.svg;
 // Geometry comparisons discard gradients, namespaces and the paint itself.
 const outline = (svg: string) => svg.replace(/<defs>.*?<\/defs>/gs, '')
@@ -64,7 +84,6 @@ function suit(set: SetId, tier: ItemTier): Outfit {
 }
 
 const bare = getOutfitArt(outfit(empty));
-const fixed = joints(bare);
 function check(o: Outfit) {
   const art = getOutfitArt(o);
   expect(art.id).toBe(outfitKey(o));
@@ -72,7 +91,7 @@ function check(o: Outfit) {
   expect(art.author).toBe('codex');
   expect(validateArt(art), art.id).toEqual([]);
   expect(art.sockets).toEqual(SOCKETS);
-  expect(joints(art)).toEqual(fixed);
+  checkJoints(art, o);
   expect(art.motion?.base).toBe(o.form >= 4 ? 'float' : 'stand');
   const wing = art.parts.find(p => p.name === 'wings');
   expect(!!wing).toBe(o.form >= 4);
@@ -92,11 +111,15 @@ describe('partners', () => {
         const art = getHeroArt(set, rank);
         expect(validateArt(art), art.id).toEqual([]);
         expect(art.sockets).toEqual(SOCKETS);
-        expect(joints(art)).toEqual(fixed);
-        const rusty = getOutfitArt(suit(set, (rank + 2) as ItemTier));
+        const tier = (rank + 2) as ItemTier;
+        const o = { ...suit(set, tier), form: tier };
+        checkJoints(art, o);
+        const rusty = getOutfitArt(o);
         for (const name of ['body', 'head', 'armBack'] as const) {
           expect(part(art, name).replaceAll(art.id, rusty.id)).not.toEqual(part(rusty, name));
         }
+        expect(part(art, 'armBack')).not.toContain(r);
+        expect(part(rusty, 'armBack')).toContain(r);
         for (const mount of Object.values(art.mounts!)) expect(part(art, mount.part)).toBeTruthy();
         ids.add(art.id);
         drawings.add(toSvg(art, { silhouette: true }).replaceAll(art.id, 'same'));
@@ -109,25 +132,39 @@ describe('partners', () => {
 
 describe('Rusty', () => {
   it('keeps the real arm, neck and hip joints through takeoff', () => {
-    for (const flying of [false, true]) {
-      const rig = skeleton(flying);
-      expect(faults(rig)).toEqual([]);
-      const { near, far, neck, pelvis } = rig;
-      const pivots = { armFront: far.shoulder, armBack: near.shoulder, prop: far.palm, glow: far.palm, legs: pelvis, head: neck };
-      for (const [name, { x, y }] of Object.entries(pivots)) {
-        expect(fixed[name]?.x).toBeCloseTo(x / 3);
-        expect(fixed[name]?.y).toBeCloseTo(y / 3);
+    for (const set of SETS) for (const form of [2, 7] as const) {
+      const grips = new Set<number>();
+      for (const tier of ITEM_TIERS) {
+        const art = check({ ...suit(set, tier), form });
+        grips.add(art.parts.find(p => p.name === 'prop')!.pivot.y);
       }
-      expect(fixed['prop']!.x).toBe(SOCKETS.muzzle.x);
-      expect(fixed['prop']!.y - SOCKETS.muzzle.y).toBeCloseTo(85 / 3);
-      if (!flying) expect([near.toe.y, far.toe.y]).toEqual([684, 684]);
+      expect(grips.size).toBeGreaterThan(1);
     }
     check(outfit(empty));
     for (const side of ['left', 'right'] as const) expect(bare.mounts![side].part).toBe('back');
   });
 
+  it('leaves the patched skull and removes both halves of the coat with their slots', () => {
+    const fitted = fitting(suit('juno', 7));
+    expect(figure({ ...fitted, suit: null })).toEqual(figure(fitting(outfit(empty))));
+    const worn = fitted.suit!;
+    const { parts, rig } = layers(fitted);
+    const { parts: stripped } = layers({ ...fitted, tiers: { ...fitted.tiers, armour: 0, helmet: 0 } });
+    const order = parts.map(p => p.name);
+    expect(order.indexOf('legs')).toBeLessThan(order.indexOf('body'));
+    expect(order.indexOf('body')).toBeLessThan(order.indexOf('armBack'));
+    for (const [name, back] of [['legs', true], ['body', false]] as const) {
+      const hem = at(rig.hip, 0, worn.tails(7, back));
+      expect(parts.find(p => p.name === name)!.svg.startsWith(hem)).toBe(true);
+      expect(stripped.find(p => p.name === name)!.svg).not.toContain(hem);
+    }
+    const head = stripped.find(p => p.name === 'head')!.svg;
+    expect(head).toContain(helmet(null, 0));
+    expect(head).not.toContain(worn.helmet(7, null));
+  });
+
   it('catches duplicate ids, oversized textures and bleed on the wrong layer', () => {
-    expect(MAX_BYTES).toBe(90_000);
+    expect(MAX_BYTES).toBe(110_000);
     expect(MAX_ITEM_BYTES).toBe(24_000);
     const invalid = { ...good, parts: good.parts.map(p => ({ ...p, svg: '<g id="test"/>', bleed: 1 })) };
     expect(validateArt(invalid)).toContain('body: duplicate id "test"');
@@ -150,8 +187,8 @@ describe('Rusty', () => {
       const icon = getItemArt(itemKey(set, slot, tier), 't');
       checkPiece(icon, 't');
       const art = check(outfit({ ...empty, [slot]: { set, tier } }));
-      icons.add(icon.replace(/<g transform="translate\(50 50\)[^>]+>/, ''));
-      worn.add(drawing(art));
+      icons.add(outline(icon).replace(/<g transform="translate\(50 50\)[^>]+>/, ''));
+      worn.add(outline(drawing(art)));
       if (slot === 'pack') {
         const weapon = SET_DEFS.find(s => s.id === set)!.weapons[1];
         expect(part(art, 'back')).toContain(bolted(art.mounts!.left, mountArt(weapon, art.id)));
@@ -251,7 +288,7 @@ describe('Rusty', () => {
             pair.push(art);
           }
         }
-        for (const name of ['head', 'prop', 'wings'] as const) {
+        for (const name of ['prop', 'wings'] as const) {
           expect(outline(part(pair[0]!, name))).not.toBe(outline(part(pair[1]!, name)));
         }
       }

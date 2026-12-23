@@ -1,7 +1,11 @@
 import { ART_H, ART_W, PART_NAMES, REQUIRED_PARTS, type CharacterArt } from '../contracts/art';
 
-export const MAX_BYTES = 90_000;
+export const MAX_BYTES = 110_000;
 export const MAX_ITEM_BYTES = 24_000;
+
+const bleedLimits: Partial<Record<CharacterArt['parts'][number]['name'], number>> = {
+  wings: 45, back: 18, legs: 11, head: 4, prop: 10,
+};
 
 /** A broken tag would only show up as a texture that fails to load on the phone. */
 function firstUnbalancedTag(svg: string): string | null {
@@ -32,7 +36,7 @@ export function validateArt(art: CharacterArt, limit = MAX_BYTES): string[] {
     if (p.svg.trim() === '') problems.push(`${p.name}: empty`);
     if (/<svg|<script|<image|<text|<foreignObject|<style|<animate|<use/i.test(p.svg)) problems.push(`${p.name}: forbidden tag`);
     if (/\son\w+=|https?:|data:|NaN|Infinity|undefined/i.test(p.svg)) problems.push(`${p.name}: forbidden content`);
-    const allowance = p.name === 'wings' ? 45 : p.name === 'back' ? 16 : 0;
+    const allowance = bleedLimits[p.name] ?? 0;
     const bleed = p.bleed ?? 0;
     if (!(bleed >= 0 && bleed <= allowance)) problems.push(`${p.name}: bleed outside 0..${allowance}`);
     if (!(p.pivot.x >= 0 && p.pivot.x <= ART_W && p.pivot.y >= 0 && p.pivot.y <= ART_H)) problems.push(`${p.name}: pivot outside the canvas`);

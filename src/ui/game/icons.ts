@@ -6,6 +6,7 @@ import { COLOUR_SHAPE, type CardDef, type CardEffect, type Colour, type FlatId, 
  */
 const svg = (inner: string, box = 32) => `<svg viewBox="0 0 ${box} ${box}" focusable="false">${inner}</svg>`;
 const p = (cls: string, d: string) => `<path class="${cls}" d="${d}"/>`;
+const disc = (cls: string, x: number, y: number, r: number) => `<circle class="${cls}" cx="${x}" cy="${y}" r="${r}"/>`;
 const line = (cls: string, d: string, w: number) => `<path class="${cls}l" stroke-width="${w}" d="${d}"/>`;
 const at = (x: number, y: number, k: number, inner: string, turn = 0) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${k})">${inner}</g>`;
 
@@ -196,7 +197,7 @@ export const ICONS = {
   core: svg(p('b', 'M16 1 29 16 16 31 3 16Z') + p('d', 'M16 6 24.500 16 16 26 7.500 16Z') + p('e', 'M16 10 21 16 16 22 11 16Z')),
   scrap: svg(p('o', 'M10 4H22L29 16 22 28H10L3 16Z') + p('d', 'M16 9.500A6.500 6.500 0 1 1 15.900 9.500Z') + p('w', 'M10 4H22L23.500 6.600H11.500L6 16H3Z')),
   battle: svg(at(9.500, 21, .9, MISSILE) + at(22.500, 21, .9, MISSILE) + p('e', 'M16 1 22 9H18V15H14V9H10Z')),
-  robots: svg(p('s', 'M7 10 25 2 23 6 27 5 24 9 9 14Z') + p('b', 'M6 17Q6 7 17 7 27 8 27 17L25 25 19 30H11L6 25Z') + p('d', 'M13 13H28V19L15 21Z') + p('e', 'M15 19 28 17V19L15 21Z') + p('s', 'M9 15a4 4 0 1 0 .1 0ZM12 30H20V32H12Z')),
+  robots: svg(p('s', 'M7 13C7 6 12 3 17 3S26 6 26 12L31 15 30 17H6Z') + p('b', 'M7 17H27V22L23 26H12L7 22Z') + p('d', 'M10 14H29V21H10Z') + disc('o', 15, 17.500, 4) + disc('o', 24.500, 17.500, 4) + disc('w', 15, 17.500, 1.900) + disc('w', 24.500, 17.500, 1.900) + disc('d', 6.500, 18.500, 3) + `<path fill="#dc3432" d="M9 25H24L26 30H7Z"/>`),
   weapons: svg(at(9, 17, 1.150, MISSILE) + line('e', 'M23 20V2', 4) + p('b', 'M18 18H28V25H18Z') + p('s', 'M16 25H30V30H16Z')),
   base: svg(p('b', 'M3 10H8V6H12V10H20V6H24V10H29V29H3Z') + p('d', 'M12.500 20H19.500V29H12.500Z') + p('e', 'M7 14H11V17H7ZM21 14H25V17H21Z')),
   modules: svg(p('s', 'M11 1H13.500V5H11ZM18.500 1H21V5H18.500ZM11 27H13.500V31H11ZM18.500 27H21V31H18.500ZM1 11H5V13.500H1ZM1 18.500H5V21H1ZM27 11H31V13.500H27ZM27 18.500H31V21H27Z') + p('b', 'M5 5H27V27H5Z') + p('d', 'M9 9H23V23H9Z') + LOCK_MARK),

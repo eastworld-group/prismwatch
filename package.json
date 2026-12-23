@@ -13,7 +13,7 @@
     "speed": "vitest run src/sim/core/timing.test.ts",
     "check": "node tools/check.mjs",
     "bots": "tsx tools/bots/run.ts",
-    "icons": "node tools/icons.mjs",
+    "icons": "tsx tools/icons.mts",
     "shots": "playwright test",
     "deploy": "npm run check && node tools/deploy.mjs"
   },

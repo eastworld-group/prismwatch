@@ -1,0 +1,226 @@
+import type { Build, Suit, Tier } from '../contract'
+import { band, box, disc, e, f, facet, g, hub, ink, line, p, repeat, stud, trim, tube, xy,
+  b, c, hot, is, l, ll, ls, m, ml, sun, w, wl } from '../kit'
+import { bell, cartridge, steam } from './nix'
+
+const pine='#123c39', green='#207956', mint='#75d993', spark='#afff64'
+const reach=(t:Tier)=>181+13*t
+const scale=(v:number,s:string)=>g('scale('+v+')',s)
+const size=(t:Tier)=>[.3,.33,.45,.52,.62,.78,.89,1][t]??1
+const wall='M-96 -134H-58V-108H-23V-151H22V-108H58V-134H96L90 81L0 156L-90 81Z'
+
+function saw(t:Tier){
+  const point=(a:number,r:number)=>[Math.round(r*Math.cos(a)),Math.round(r*Math.sin(a))].join(' ')
+  const teeth=Array.from({length:14},(_,i)=>i*Math.PI/7)
+  const edge='M'+repeat(teeth,a=>[point(a,120),point(a+.18,150),point(a+.32,151),point(a+.29,120)].join(' ')+' ')+'Z'
+  const metal=trim(t)
+  return p(edge,t===7?w:'#b1bcc3',8)
+    +repeat(teeth,a=>f('M'+point(a,119)+' '+point(a+.18,149)+' '+point(a+.08,115)+'Z',a>2.9?wl:ml))
+    +disc(0,0,111,m,5)+disc(0,0,103,t>=3?green:c,5)
+    +f('M-95 -28Q-48 74 86 46A98 98 0 0 1 -95 -28',t>=3?pine:ls)
+    +repeat([0,45,90,135,180,225,270,315],a=>xy(0,0,
+      p('M-29 -66Q-9 -95 28 -85L9 -67L-10 -60Z',t>=5?spark:ink,5)
+      +f('M-22 -67Q-7 -84 21 -83L11 -78Z',t>=6?wl:mint),a))
+    +hub(0,0,51,51,metal,6)+hub(0,0,32,32,is)
+    +disc(0,0,16,t>=6?spark:metal)
+}
+
+// Lancet windows in the heat shield. The same casting caps the boiler.
+function windowAt(x:number,y:number,t:Tier){
+  return xy(x,y,p('M-10 19V-6Q-9 -15 0 -21Q9 -15 10 -6V19Z',hot,5)
+    +f('M-6 15V-7L0 -15L6 -7V15Z',t>=6?wl:sun)+line('M-9 4H9',ls,3))
+}
+function shield(t:Tier){
+  const metal=trim(t)
+  return p(wall,m,8)
+    +f('M-92 -128H-68V67L-4 136L-4 149L-87 79Z',is)
+    +f('M63 -129H91L86 79L69 89Z',ml)
+    +p('M-58 -77L0 -89L58 -77V59L0 120L-58 59Z',pine,5)
+    +f('M0 -85L54 -73V58L0 113Z',green)
+    +p('M-98 -101L0 -117L98 -101V-78L0 -93L-98 -78Z',metal,6)
+    +f('M1 -112L90 -98L90 -91L1 -104Z',wl)
+    +repeat([-77,77],x=>windowAt(x,-36,t)+windowAt(x,21,t)+stud(x,64,metal,7))
+    +repeat([-33,0,33],x=>windowAt(x,-49,t))
+    +p('M-37 52V13Q0 -38 37 13V52L0 85Z',metal,6)
+    +p('M-27 47V18Q0 -18 27 18V47L0 71Z',hot)
+    +f('M-18 43L-10 21L-4 33L7 10L18 41L1 60Z',wl)
+    +line('M-54 74L0 128L54 74',metal,8)
+    +(t>=6?line('M-93 -116H-64M-14 -136H14M65 -116H91',sun,7):'')
+    +(t===7?repeat([-45,45],x=>stud(x,7,w,6))+line('M-77 80L0 144L77 80',w,6):'')
+}
+
+function gun(t:Tier,build:Build){
+  const len=reach(t), metal=trim(t), fort=t>=5&&build===1
+  const axle=len-132*size(t)
+  const handle=box(-18,-40,36,86,5,l,7)+box(-23,32,46,17,6,metal)
+    +box(-49,-65,126,48,10,m,7)+box(-50,-68,19,54,4,metal)
+    +tube('M0 33L89 12L98 -32',b,11)
+  const head=fort?xy(axle,-39,scale(size(t),shield(t)),69):
+    xy(axle,-39,g('scale('+size(t)*.82+' '+size(t)+')',saw(t)),69)
+  const drive=xy(axle,-39,scale(size(t),
+    p('M-127 -42Q-94 -149 34 -127L23 -101Q-68 -113 -83 -35Z',metal,8)
+    +p('M-124 -41Q-88 -141 32 -125L12 -111Q-79 -117 -99 -45Z',t>=3?green:c,4)
+    +line('M-92 -84Q-47 -124 10 -118',t>=6?spark:wl,5)))
+    +tube('M43 -45L'+axle+' -39',m,33)
+    +line('M44 -55L'+axle+' -48M44 -35L'+axle+' -30',metal,5)
+    +hub(axle,-39,21,21,metal,5)+stud(axle,-39, t>=5?spark:is,10)
+  // Recoil cradle rides above the shield's inner shoulder.
+  const turret=xy(axle,-39,scale(size(t),xy(-73,-99,
+    box(-13,-105,26,87,5,m,6)+band(0,-110,39,30,metal,6)
+    +band(0,-77,31,38,hot)+line('M4 -70V-45',sun,7)
+    +hub(0,0,37,44,green,7)+band(0,1,77,20,metal)+stud(0,10,m,7),24)),69)
+  return handle+head+(fort?turret:drive)
+    +xy(22,-61,scale(.69+.065*t,cartridge(t,fort?hot:green,fort?sun:spark)))
+    +(t>=4?stud(-32,-44,metal,7):'')+(t>=6?line('M-10 -22H32',fort?sun:spark,4):'')
+}
+
+function wings(t:Tier,build:Build){
+  if(t<4)return ''
+  if(t>=5&&build===1) {
+    const shutter=band(0,-126,66,214,m,7)+band(0,-75,69,15,trim(t))
+      +band(0,24,69,15,trim(t))+windowAt(0,-27,t)+stud(0,31,b,6)
+    return xy(-54,-64,scale(size(t),
+      xy(-37,2,shutter,-13)+shutter+tube('M-61 34H32',trim(t),10)+hub(-51,35,16,16,m)),-25)
+  }
+  const half=scale(size(t)*.78,saw(t)+p('M-146 0H146L118 54L51 101H-46L-126 56Z',m)
+    +line('M-119 19H116',trim(t),12)+hub(0,0,33,33,b))
+  return tube('M0 0L-66 -103L-1 -33',m,22)+tube('M-16 26L-66 -103',c,12)
+    +xy(-64,-108,half,-49)+(t>=5?xy(-54,5,scale(.7,half),-101):'')
+}
+
+function pack(t:Tier,build:Build,flying:boolean){
+  const metal=trim(t), fort=t>=5&&build===1
+  const stack=band(0,-141,88,114,m,7)+band(0,-126,91,21,metal)
+    +p('M-50 -126V-159H-26V-141H-10V-165H10V-141H26V-159H50V-126Z',metal)
+    +windowAt(-18,-80,t)+windowAt(18,-80,t)
+  const gauge=hub(-7,-20,38,38,metal,7)+disc(-7,-20,29,wl)
+    +line('M-29 -23L-22 -22M-8 -43V-37M12 -32L7 -29',ink,4)
+    +line('M-15 -11L8 -37',l,5)+stud(-7,-20,t===6?hot:c,6)
+  return xy(0,106,bell(t,flying))+hub(0,-51,46,46,c,7)
+    +band(0,-60,96,127,t>=3?green:m,7)+band(0,44,108,20,metal,6)
+    +tube('M-26 -61H-50Q-70 -60 -65 -35V23H-28',c,12)
+    +(t>=2?gauge:band(0,-24,98,21,metal))
+    +(t>=3?band(0,-96,62,17,metal,6):'')
+    +(fort?xy(-20,-57,stack,-25):t>=4?xy(0,-90,scale(.31,saw(t)))+tube('M-30 -88L-42 -18M28 -87L25 -13',is,9):'')
+    +(t>=5?band(0,19,90,16,metal):'')
+    +(t>=6?steam(-56,-47):'')+(t===7?line('M-26 28H27',fort?sun:spark,6):'')
+}
+function glove(t:Tier){
+  const metal=trim(t)
+  const ram=band(0,-114,21,107,ml)+band(0,-104,34,66,m,6)
+    +band(0,-54,39,20,metal)+hub(0,-96,16,16,metal)+stud(0,-96,is,7)
+  const forge=facet('M-69 -88L-46 -127H44L71 -88V-5L43 12H-47L-69 -12Z',m,
+    'M-66 -83L-45 -123L-27 -122L-39 -76L-26 8L-62 -9Z','M4 -122H41L65 -89L59 -35L34 -93Z','M-62 -72L-56 -17L-62 -27Z')
+    +band(0,-118,130,23,metal,6)
+    +p('M-51 -20V-70Q0 -121 51 -70V-20Z',t>=3?green:l)
+    +p('M-39 -23V-64Q0 -104 39 -64V-23Z',hot,6)
+    +f('M-33 -26Q-36 -48 -18 -57L-16 -41L3 -71L12 -44L24 -55L32 -26Z',sun)
+    +(t>=6?f('M-16 -27L2 -54L18 -27Z',wl)+e(0,-50,64,61,'url(#amber)',0):'')
+    +(t<5?line('M-18 -71V-23M0 -79V-23M18 -71V-23',is,8):
+      xy(-68,0,ram)+xy(68,0,ram))
+    +band(0,-24,145,26,metal,6)+stud(-39,-11,m,6)+stud(39,-11,m,6)
+    +(t===7?line('M-26 -10H24',sun,6)+band(0,-140,77,22,w,6):'')
+  return t<2?band(0,-30,65,38,m,7)+stud(-14,-9):
+    scale(.33+size(t)*.78,forge)+(t>=4?xy(-48,-21,hub(0,0,17,17,metal)+stud(0,0,ink,7)):'')
+}
+
+function helmet(t:Tier){
+  const metal=trim(t)
+  const crown=facet('M-73 -12Q-76 -85 -9 -83Q50 -83 63 -34L-21 -32Z',b,
+    'M-71 -16Q-75 -60 -38 -73Q-57 -52 -28 -33Z','M-19 -77Q33 -79 51 -45L30 -52Z')
+  if(t<2)return crown+line('M-42 -48L-28 -51L-18 -62',ls,3)
+  const mask=facet('M-48 -93L10 -107L68 -93L78 -50L48 -31L-12 -35L-43 -55Z',t>=3?green:m,
+    'M-43 -89L-13 -97L-14 -54L43 -33L-12 -37L-42 -57Z','M-9 -99L10 -104L65 -90L68 -81Z')
+    +box(-23,-84,86,36,6,metal,5)+box(-16,-78,72,23,3,is)
+    +f('M-12 -74H16L2 -59H-11ZM24 -74H33L19 -59H9Z',t>=6?spark:mint)
+    +(t>=4?line('M-31 -87L-27 -51M65 -48L51 -39',metal,5):'')
+    +(t>=5?band(14,-111,76,15,metal):'')
+    +(t===7?line('M-2 -103H30',wl,5):'')
+  return crown+tube('M-54 12L-59 -46L-26 -74',metal,14)
+    +hub(-55,13,21,22,m)+stud(-55,13,metal,10)+xy(0,-16,scale(t<4?.84:1,xy(0,16,mask)),6)
+}
+
+function tails(t:Tier,back:boolean){
+  const metal=trim(t)
+  if(back)return t<3?'':scale(.67+t*.05,
+    p('M-39 -36Q-79 57 -161 74L-123 81L-142 99Q-78 100 -2 52L28 -16Z',ls)
+    +f('M-121 90L-17 5L-48 59Z',l)
+    +line('M-128 93Q-77 89 -26 60',t>=6?hot:ll,5))
+  const hide=facet('M-45 -38L43 -31Q48 44 71 95L49 115L-20 135L-85 105Q-50 59 -45 -38Z',l,
+    'M-42 -30L42 -20L43 28L8 47L24 34L-16 43L-48 103L-17 129L-81 104Q-48 51 -42 -30Z',
+    'M34 31L43 24L64 92L50 105L45 69L29 80L40 54Z','M-71 101L-40 61L-61 99Z')
+  const wrench=xy(23,49,p('M-5 25V-14Q-23 -28 -5 -42V-27L6 -26L9 -42Q24 -24 7 -12V26Z',ml,4)
+    +line('M0 -9V17',wl,3),16)
+  return scale(t<2?.63:t<4?.78:t<5?.92:1,hide
+    +(t===1?xy(-21,80,box(-21,-18,44,35,4,ll)+line('M-13 -23V-11M0 -22V-11M13 -22V-11',w,3),18):'')
+    +(t>=2?wrench+xy(-7,37,band(0,-19,13,51,b)+box(-19,-26,38,18,3,m),-9)
+      +p('M-28 42L38 35L42 80L8 97L-33 85Z',ls,5)
+      +line('M-25 51L35 44',ll,5)+stud(-19,56)+stud(31,52):'')
+    +(t>=3?p('M-86 102L-57 69L-39 91L-13 109L-20 132Z',green,5)+f('M-72 101L-55 80L-61 99L-28 121Z',mint):'')
+    +(t>=4?line('M-71 104L-20 125L44 107L60 94',metal,6):'')
+    +(t>=5?band(1,62,57,17,metal)+stud(1,70,is,5):'')
+    +(t>=6?line('M-10 111L42 96',sun,4)+steam(-60,87):'')
+    +(t===7?line('M-53 92L-28 107',wl,5):''))
+}
+
+function chest(t:Tier){
+  return p('M-14 -9L8 12L54 0L58 83L46 120H-41L-49 85L-14 74Z',l,5)
+    +f('M-42 90L-8 80L37 110L-37 115Z',ls)+line('M-30 103L44 107',ll,4)
+    +(t>=2?line('M-17 -9L45 91',ls,14)+stud(-22,90):'')
+    +(t>=4?band(7,105,92,14,trim(t)):'')
+}
+function shoulder(t:Tier,near:boolean){
+  const metal=trim(t)
+  const sleeve=facet('M-48 6Q-40 -55 1 -49Q41 -50 47 3L31 30L-38 37Z',l,
+    'M-46 7Q-40 -33 -19 -37L-22 -11L22 -16L8 2L37 0L28 27L-34 34Z','M-10 -42Q27 -49 39 -12L22 -9L18 -20Z')
+    +p('M-45 16L-4 17L33 2L45 15L33 31L-12 43L-48 36Z',w,5)
+    +f('M-39 21L-2 24L-19 30L13 30L-13 40L-44 33Z','#b37754')
+  return xy(0,0,sleeve
+    +(t>=2?facet('M-51 0Q-42 -54 0 -53Q37 -53 47 -17L21 1L-48 12Z',t>=3?green:c,
+      'M-50 2Q-42 -39 -12 -46L-18 -23L24 -14L17 -1L-44 8Z',
+      'M-9 -47Q22 -50 38 -21L16 -22Z','M-45 3L-36 -18L-38 1Z'):'')
+    +(t>=3?stud(-28,-10,metal,6):'')
+    +(t>=4?p('M-51 0L20 -9L48 -26L49 -11L22 4L-50 14Z',metal,5):'')
+    +(t>=5?line('M-8 -36L-1 -17M5 -37L12 -18M18 -35L24 -21',ink,6):'')
+    +(t>=6?line('M-8 -35L-2 -19M5 -35L11 -20',hot,3):'')
+    +(t===7?line('M-16 -45Q14 -52 32 -32',wl,4):''),near?-15:20)
+}
+
+function core(t:Tier){
+  const metal=trim(t)
+  return scale(.79+.035*t,hub(0,0,42,44,metal,6)+disc(0,0,33,is)
+    +p('M-24 19V-10Q0 -42 24 -10V19Z',hot,4)
+    +f('M-20 17L-16 -5L-6 3L6 -18L19 17Z',sun)
+    +(t>=2?line('M-24 19H24',c,7):'')
+    +(t>=3?band(0,17,55,11,green):'')
+    +(t>=4?repeat([-1,1],a=>g('scale('+a+' 1)',p('M25 -12L43 -21V17L25 21Z',t>=5?l:m,4)
+      +line('M31 -6V12',metal,4))):'')
+    +(t>=5?stud(0,-35,wl,5):'')
+    +(t>=6?f('M-9 14L3 -5L10 14Z',wl)+disc(0,0,48,'url(#amber)',0):'')
+    +(t===7?line('M-16 -19L0 -29L17 -19',wl,4):''))
+}
+
+export const bram: Suit = {
+  set:'bram',coat:[pine,green,mint],
+  stand:{hip:214,lean:15,look:-6,feet:[106,326],hand:[158,407],aim:-69},
+  fly:{hip:215,lean:17,look:-6,feet:[[10,41,38],[-54,22,17]],hand:[164,391],aim:-69},
+  reach,gun,wings,pack,glove,helmet,
+  tails,chest,shoulder,core,
+  bracer(t,near){
+    return near?'':tube('M-24 14L-28 65',ml,11)+band(0,57,62,20,trim(t),5)
+      +(t>=3?band(0,35,57,21,green):'')+(t>=5?line('M-15 43H14',spark,4):'')
+  },
+  greave(t){return t<3?'':p('M-22 53L13 59L29 44L22 79L6 96L-22 81Z',l,4)
+    +line('M-17 72L8 81L22 65',trim(t),5)+stud(-13,67)},
+  crop(slot,t){
+    switch(slot){
+      case 'gun':return {x:reach(t)/2-15,y:-35,span:reach(t)+101}
+      case 'pack':return {x:-7,y:t>=5?-43:0,span:t>=5?344:275}
+      case 'helmet':return {x:-9,y:-19,span:232}
+      case 'armour':return {x:0,y:68,span:282}
+      case 'core':return {x:0,y:0,span:119}
+      case 'glove':return {x:0,y:24-60*size(t),span:113+140*size(t)}
+    }
+  },
+}
+
