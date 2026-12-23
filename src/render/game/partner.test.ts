@@ -16,7 +16,7 @@ it('reuses partner textures across changes to Rusty and replaces them only on a 
   const first: Costume = { art: getOutfitArt(outfit), key: outfitKey(outfit), look: 'night', partner: outfit.partner };
   const scene = new BattleScene(first, 1, { frame: () => null, ready: vi.fn(), failed: vi.fn() });
   const image = { setOrigin() { return this; }, setScale() { return this; }, setDepth() { return this; }, setBlendMode() { return this; }, setVisible() { return this; } };
-  Object.assign(scene, { textures: { addCanvas: vi.fn() }, add: { image: () => image } });
+  Object.assign(scene, { textures: { create: () => ({ add: vi.fn() }) }, add: { image: () => image } });
   const removed: string[] = [];
   const load = vi.spyOn(Robot, 'load').mockImplementation(async (_scene, _art, key) => ({ destroy: () => removed.push(key) }) as unknown as Robot);
   await Promise.all([scene.dress(first), scene.dress(first)]);

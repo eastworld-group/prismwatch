@@ -1,3 +1,4 @@
+import { registerCanvas } from '../artTextures';
 import type Phaser from 'phaser';
 import { box, disc, eye, gear, poly, radial, stroke, trace, white, whole, type Ctx, type Pts, type Spec } from './canvas';
 import { bossSpecs, type BossPic } from './drawBosses';
@@ -9,6 +10,7 @@ import type { Pic } from './paint';
 import { isLate, latePics } from './rigs';
 
 const PAD = 3;
+export const SMALL_FONT = 18;
 const FONT = '"SF Pro Rounded", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif';
 /** What boss names, warnings and shouts may be written with. */
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-!.';
@@ -115,7 +117,7 @@ function shotShapes(): Spec<PicName>[] {
 /** The machine lettering of names and shouts: square, heavy, outlined. */
 function lettering(measure: (font: string, text: string) => number): Spec<PicName>[] {
   const list: Spec<PicName>[] = [];
-  for (const [prefix, size, outline] of [['big', 46, 4], ['small', 18, 2.2]] as const) for (const letter of LETTERS) {
+  for (const [prefix, size, outline] of [['big', 46, 4], ['small', SMALL_FONT, 2.2]] as const) for (const letter of LETTERS) {
     const font = `900 ${size}px ${FONT}`;
     list.push({ name: `${prefix}:${letter}`, w: Math.ceil(measure(font, letter)) + outline * 2, h: size * 1.1, draw: (c) => {
       c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
@@ -285,7 +287,7 @@ export function makeAtlas(scene: Phaser.Scene, key: string, ratio: number): Atla
     // Phaser 4 keeps textures upside down, so v counts from the bottom.
     atlas[s.name] = { uv: { u0: (cx - pw / 2) / canvas.width, v0: 1 - (cy - ph / 2) / canvas.height, u1: (cx + pw / 2) / canvas.width, v1: 1 - (cy + ph / 2) / canvas.height }, w: s.w, h: s.h };
   }
-  const texture = scene.textures.addCanvas(key, canvas)!;
+  const texture = registerCanvas(scene, key, canvas);
   const held: (BossId | null)[] = [null, null];
   latePics.clear();
   loadBosses = (wanted) => {
@@ -309,7 +311,7 @@ export function makeAtlas(scene: Phaser.Scene, key: string, ratio: number): Atla
       }
       latePics.set(id, pics);
     }
-    if (missing.length) texture.refresh();
+    if (missing.length) texture.source[0]!.update();
   };
   return atlas as Atlas;
 }

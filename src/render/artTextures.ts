@@ -2,6 +2,13 @@ import type Phaser from 'phaser';
 import { ART_H, ART_W, type CharacterArt } from '../contracts/art';
 import { sortedParts, svgDataUri, wrapSvg } from '../art/svg';
 
+/** Keep the canvas as Phaser's re-upload source without CanvasTexture's extra ImageData copy. */
+export function registerCanvas(scene: Phaser.Scene, key: string, canvas: HTMLCanvasElement): Phaser.Textures.Texture {
+  const texture = scene.textures.create(key, canvas)!;
+  texture.add('__BASE', 0, 0, 0, canvas.width, canvas.height);
+  return texture;
+}
+
 /** Draws each part once at the size it is shown, so nothing is parsed or scaled per frame. */
 export async function loadArt(scene: Phaser.Scene, art: CharacterArt, scale: number, name = art.id): Promise<void> {
   // All decoded before any is registered, so a failure leaves nothing behind.
@@ -20,7 +27,7 @@ export async function loadArt(scene: Phaser.Scene, art: CharacterArt, scale: num
       return { key, canvas };
     }),
   );
-  for (const d of drawn) if (d && !scene.textures.exists(d.key)) scene.textures.addCanvas(d.key, d.canvas);
+  for (const d of drawn) if (d && !scene.textures.exists(d.key)) registerCanvas(scene, d.key, d.canvas);
 }
 
 export type Puppet = Phaser.GameObjects.Container & { parts: Map<string, Phaser.GameObjects.Image> };

@@ -10,65 +10,77 @@ export function createAudio(): GameAudio {
 export function player(): GameAudio & { preview(key: Effect): void; readonly voices: number } {
   let ctx: AudioContext | undefined, mix: ReturnType<typeof mixer> | undefined;
   let scene: Scene = 'menu', track: Track = 'march', sound = .8, music = .6, suspended = false;
-  let timer: number | undefined;
+  let timer: number | undefined, touched = false, interrupted = false;
 
-  function tick() { mix?.schedule(scene, track); }
+  const wanted = () => !suspended && !document.hidden && (sound > 0 || music > 0);
+  // State can change before the corresponding event reaches us.
+  const running = () => ctx?.state === 'running' && wanted();
+  function tick() { if (running() && music) mix?.schedule(scene, track); }
 
   function sync() {
-    if (!ctx) return;
-    if (suspended || document.hidden || ctx.state === 'closed') {
+    const active = running();
+    if (!active) interrupted = true;
+    if (!active || !music) {
       window.clearInterval(timer);
       timer = undefined;
-      if (ctx.state !== 'closed') void ctx.suspend().catch(() => {});
+    }
+    if (!ctx || ctx.state === 'closed') return;
+    if (!wanted()) {
+      if (ctx.state === 'running') void ctx.suspend().catch(() => {});
       return;
     }
-    // Safari can enter "interrupted" during a phone call. Retry on the next tap too.
-    if (ctx.state !== 'running') void ctx.resume().catch(() => {});
-    if (timer === undefined) {
+    // A phone call may leave resume pending until the next gesture.
+    if (ctx.state !== 'running') {
+      void ctx.resume().catch(() => {});
+      return;
+    }
+    mix ??= mixer(ctx, sound, music);
+    mix.volumes(sound, music);
+    // The last frame before sleep may have been a beam or a whistle.
+    if (interrupted) { mix.stopLoops(); interrupted = false; }
+    if (music && timer === undefined) {
       tick();
       timer = window.setInterval(tick, 100);
     }
   }
 
+  function unlock() {
+    touched = true;
+    if (!wanted()) return;
+    if (!ctx || ctx.state === 'closed') {
+      if (ctx) { ctx.onstatechange = null; mix = undefined; sync(); }
+      const Context = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Context) return;
+      try { ctx = new Context(); } catch { return; }
+      ctx.onstatechange = sync;
+    }
+    sync();
+  }
+
   return {
-    unlock() {
-      if (!ctx) {
-        try {
-          const Context = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-          if (!Context) return;
-          ctx = new Context();
-          mix = mixer(ctx, sound, music);
-          ctx.onstatechange = () => {
-            if (ctx?.state !== 'running' || document.hidden || suspended) sync();
-          };
-          document.addEventListener('visibilitychange', sync);
-        } catch {
-          void ctx?.close().catch(() => {});
-          ctx = undefined;
-          return;
-        }
-      }
-      sync();
-    },
-    frame(f) { if (timer !== undefined) mix?.frame(f); },
-    ui(k) { if (timer !== undefined) mix?.play(k); },
+    unlock,
+    frame(f) { if (running()) mix?.frame(f); },
+    ui(k) { if (running() && sound) mix?.play(k); },
     setVolumes(s, m) {
+      if (s === sound && m === music) return;
       sound = s;
       music = m;
-      mix?.volumes(s, m);
+      if (ctx?.state === 'running' && !s && !m) mix?.volumes(0, 0);
+      if (touched && !ctx && wanted()) unlock();
+      else sync();
     },
     setScene(name) {
       if (name === scene) return;
       scene = name;
-      if (timer !== undefined) tick();
+      if (running()) mix?.schedule(scene, track);
     },
     setTrack(name) {
       if (name === track) return;
       track = name;
-      if (timer !== undefined) tick();
+      tick();
     },
     setSuspended(value) { suspended = value; sync(); },
     get voices() { return mix?.voices ?? 0; },
-    preview(k) { mix?.play(k); },
+    preview(k) { if (running() && sound) mix?.play(k); },
   };
 }

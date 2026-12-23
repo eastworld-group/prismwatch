@@ -3,6 +3,7 @@ import { TUNING } from '../../data/tuning';
 import type { Atlas } from './atlas';
 import { BLUE, clamp, ICE, type Layers, WHITE } from './paint';
 
+const SIDES = [-1.15, 1.15] as const;
 const LENGTH = 1500, STRIPS = 14;
 /** The drawn muzzle lies a little beside the true line of fire. The line and the slugs join it over this distance. */
 export const JOIN = 220;
@@ -30,7 +31,7 @@ export class Aim {
     // Two fans from the middle line, where the light is, to the edges, where there is none.
     for (let i = 0; i < STRIPS; i++) {
       const a = (LENGTH * i) / STRIPS, b = (LENGTH * (i + 1)) / STRIPS, alpha = bright * (0.3 + 0.14 * this.hold) * (1 - (i / STRIPS) * 0.8), oa = aside * Math.max(0, 1 - a / JOIN), ob = aside * Math.max(0, 1 - b / JOIN), ax = gun.x + dx * a - dy * oa, ay = gun.y + dy * a + dx * oa, bx = gun.x + dx * b - dy * ob, by = gun.y + dy * b + dx * ob;
-      for (const side of [-1.15, 1.15]) { const wa = a * lock.halfWidth * side, wb = b * lock.halfWidth * side; under.quad(solid, ax, ay, bx, by, bx - dy * wb, by + dx * wb, ax - dy * wa, ay + dx * wa, BLUE, alpha, 0); }
+      for (const side of SIDES) { const wa = a * lock.halfWidth * side, wb = b * lock.halfWidth * side; under.quad(solid, ax, ay, bx, by, bx - dy * wb, by + dx * wb, ax - dy * wa, ay + dx * wa, BLUE, alpha, 0); }
     }
     under.sprite(glow, muzzle.x, muzzle.y, 0.3, 0.3, 0, BLUE, 0.7 * bright);
     if (beam) return;

@@ -51,9 +51,9 @@ export interface Layers {
 export const WORLD = 0.7;
 
 /** What the player may turn down. Warnings and enemies ignore all of it. */
-export const settings = { shake: true, flashes: true, effects: 1 };
-/** Sky above the field, in field units. 0 on a 9:16 screen, up to 240 on a tall phone. */
-export const extent = { sky: 0 };
+export const settings = { shake: true, flashes: true, effects: 1, largeText: false };
+/** Sky above the field, in field units. Also CSS pixels per field unit. */
+export const extent = { sky: 0, pixels: 1 };
 
 export const RED = 0xff5a47, GREEN = 0x6fe08a, BLUE = 0x5ab8ff, AMBER = 0xffc873, ICE = 0xaee8ff, WHITE = 0xffffff;
 

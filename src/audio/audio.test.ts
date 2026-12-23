@@ -1,6 +1,7 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { TRACKS, type RenderFrame, type Track } from '../contracts';
 import { ENEMIES, TUNING } from '../data';
+import { player } from './index';
 import { mixer } from './mixer';
 import { perform, rate, write, type Scene } from './music';
 import { effects, sound } from './synth';
@@ -19,7 +20,7 @@ function fake() {
   });
   const source = () => ({
     ...node(), onended: null as null | (() => void), playbackRate: param(), buffer: {duration: 0},
-    start() {}, stopped: false, stop() { this.stopped = true; },
+    start() {}, stopped: false, stopAt: 0, stop(at = 0) { this.stopped = true; this.stopAt = at; },
   });
   const sources: ReturnType<typeof source>[] = [];
   const ctx = {
@@ -95,6 +96,8 @@ test('music shares the cap, oldest quiet voice goes first and ended voices detac
   for (const k of effects.filter(k => !['hit','tap','fusion'].includes(k)).slice(0,25)) mix.play(k);
   expect(sources).toHaveLength(29);
   expect(mix.voices).toBe(28);
+  expect(sources[2]!.stopAt).toBeCloseTo(ctx.currentTime + .012, 4);
+  expect(sources[2]!.disconnected).toBe(false);
   expect(sources.filter(s => s.stopped)).toEqual([sources[2]]);
   for (const s of sources) s.onended?.();
   expect(mix.voices).toBe(0);
@@ -163,4 +166,76 @@ test('countdown warns, fizzles and tolls with distinct sounds', () => {
     expect(sources).toHaveLength(1);
     expect(sources[0]!.buffer.duration).toBeCloseTo(sound(key).length / rate);
   }
+});
+
+test('weapon cooldowns are independent, and a sound can occupy only two voices', () => {
+  for (const [weapon, starts] of [['popgun', 6], ['seeker-missiles', 6], ['siege-rocket', 3], ['rail-driver', 4],
+    ['arc-coil', 6], ['gravity-charge', 3], ['buzz-blade', 4]] as const) {
+    const { ctx, mix, sources } = fake();
+    for (let i = 0; i < 12; i++) {
+      ctx.currentTime = i / 12;
+      mix.play(weapon);
+      sources.at(-1)?.onended?.();
+    }
+    expect(sources, weapon).toHaveLength(starts);
+  }
+  const { ctx, mix, sources } = fake();
+  mix.play('boss-warning');
+  mix.play('coins');
+  for (let i = 0; i < 12; i++) { ctx.currentTime = i / 12; mix.play('siege-rocket'); }
+  expect(sources).toHaveLength(4);
+  for (const k of effects) mix.play(k);
+  expect(sources[0]!.stopped || sources[1]!.stopped).toBe(false);
+});
+
+test('silence, interruption, return to running, and replacing a closed context on touch', () => {
+  const { ctx, sources } = fake();
+  const audio = player(), resume = vi.fn(async () => {}), suspend = vi.fn(async () => {});
+  const createBuffer = vi.spyOn(ctx, 'createBuffer');
+  const context = { ...ctx, state: 'suspended', resume, suspend, onstatechange() {} };
+  const make = vi.fn(function () { return context; });
+  const interval = vi.fn(() => 1);
+  vi.stubGlobal('window', { AudioContext: make, setInterval: interval, clearInterval: vi.fn() });
+  vi.stubGlobal('document', { hidden: false });
+  try {
+    audio.setVolumes(0, 0);
+    audio.unlock();
+    expect(make).not.toHaveBeenCalled();
+    audio.setVolumes(.8, .6);
+    expect(resume).toHaveBeenCalled();
+    audio.ui('buy');
+    expect(createBuffer).not.toHaveBeenCalled();
+    expect(interval).not.toHaveBeenCalled();
+    context.state = 'running';
+    context.onstatechange();
+    expect(interval).toHaveBeenCalledTimes(1);
+    audio.ui('buy');
+    audio.frame({ state: { config: { stage: 1 }, weapons: [{ weapon: 'cryo-beam', targets: [1] }], phase: 'combat', cards: [], wave: 1, hp: 5, maxHp: 5 }, events: [] } as unknown as RenderFrame);
+    const beam = sources.at(-1)!;
+    const count = sources.length;
+    expect(count).toBeGreaterThan(0);
+    context.state = 'interrupted';
+    audio.ui('tap');
+    context.onstatechange();
+    audio.setScene('boss');
+    expect(sources).toHaveLength(count);
+    context.state = 'running';
+    context.onstatechange();
+    expect(interval).toHaveBeenCalledTimes(2);
+    expect(beam.stopped).toBe(true);
+    audio.setVolumes(0, 0);
+    expect(suspend).toHaveBeenCalled();
+    createBuffer.mockClear();
+    audio.ui('unlock');
+    audio.setScene('menu');
+    expect(createBuffer).not.toHaveBeenCalled();
+    audio.setVolumes(.7, 0);
+    audio.ui('tap');
+    expect(createBuffer).toHaveBeenCalledTimes(1);
+    context.state = 'closed';
+    context.onstatechange();
+    expect(make).toHaveBeenCalledTimes(1);
+    audio.unlock();
+    expect(make).toHaveBeenCalledTimes(2);
+  } finally { vi.unstubAllGlobals(); }
 });

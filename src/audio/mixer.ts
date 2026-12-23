@@ -54,8 +54,15 @@ interface Voice {
 const SLICE_MS = 4;
 const quiet = new Set<Effect>(['hit', 'small', 'death', 'count', 'tap']);
 const duck = new Set<Effect>(['fusion', 'boss-warning', 'boss-death']);
+const protectedCues = new Set<Effect>([
+  ...duck, 'win', 'loss', 'threat', 'courier', 'boss-start', 'stopped', 'breach', 'power-ready',
+  'draft-open', 'power-gold', 'beacon', 'pick', 'coins', 'gold', 'core', 'elite', 'buy', 'level-up', 'unlock', 'merge', 'crate', 'evolve',
+]);
 const held = new Set<Effect>(loops);
 const spacing: Partial<Record<Effect, number>> = {
+  popgun: .115, 'seeker-missiles': .16, 'siege-rocket': .26, 'buzz-blade': .18,
+  'rail-driver': .2, 'arc-coil': .145, 'gravity-charge': .3, barrier: .2,
+  'lance-laser': .085, 'cryo-beam': .1, 'scorch-jet': .12,
   whistle: 0, crack: .09, thud: .15, hit: .15, death: .076, small: .085, medium: .12, large: .17,
 };
 
@@ -72,7 +79,6 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
   fx.connect(limiter);
   music.connect(dip).connect(limiter);
   const echo = ctx.createConvolver(), wet = ctx.createGain();
-  echo.buffer = stereo(room(ctx.sampleRate), ctx.sampleRate);
   wet.gain.value = .34;
   dip.connect(echo).connect(wet).connect(limiter);
   limiter.connect(ctx.destination);
@@ -91,8 +97,9 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
       let oldest: Voice | undefined;
       for (const v of active) if (!oldest || v.priority < oldest.priority) oldest = v;
       if (!oldest || priority < oldest.priority) return;
-      oldest.src.stop();
-      oldest.clean();
+      // Release the slot now, but leave the tail connected until onended.
+      fade(oldest, .012);
+      active.delete(oldest);
     }
     const src = ctx.createBufferSource(), gain = ctx.createGain();
     src.buffer = data;
@@ -117,16 +124,15 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
   }
 
   function play(key: Effect, count = 1, loop = false) {
+    if (!sfxLevel) return;
     const now = ctx.currentTime;
     if (now - (last.get(key) ?? -1) < (spacing[key] ?? .055)) return;
-    if (key === 'whistle') {
-      let occupied = 0;
-      for (const v of active) if (v.key === key && ++occupied >= heights.length) return;
-    }
+    let occupied = 0;
+    for (const v of active) if (v.key === key && ++occupied >= 2) return;
     let data = buffers.get(key);
     if (!data) buffers.set(key, data = buffer(sound(key)));
     const special = duck.has(key);
-    const v = voice(key, data, special || loop || key === 'win' || key === 'loss' ? 2 : quiet.has(key) ? 0 : 1);
+    const v = voice(key, data, protectedCues.has(key) ? 3 : loop ? 2 : quiet.has(key) ? 0 : 1);
     if (!v) return;
     last.set(key, now);
     if (special) {
@@ -176,6 +182,7 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
   function frame({state: s, events, paused}: RenderFrame) {
     ({ stage } = s.config);
     danger = Math.min(1, (s.wave-1)/Math.max(1, TUNING.waves-1) + .72*(1-s.hp/s.maxHp));
+    if (!sfxLevel) { cards = s.cards.length; return; }
     batch.clear();
     for (const event of events) {
       const k = cue(event, (s.boss?.trait.count ?? 0) > 0);
@@ -222,7 +229,8 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
       next = now + .05;
       due = now + .9;
     }
-    if (next > now + 6) return;
+    if (!musicLevel || next > now + 6) return;
+    echo.buffer ??= stereo(room(ctx.sampleRate), ctx.sampleRate);
     bar ??= perform(write(wanted, name, index, danger, stage));
     const until = performance.now() + SLICE_MS;
     if (!bar.work(() => now >= due || performance.now() < until) || next > now + .8) return;
@@ -237,8 +245,18 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
 
   return {
     play, frame, schedule,
+    stopLoops() {
+      for (const v of active) if (v.src.loop && v.priority >= 0) fade(v, .045);
+    },
     get voices() { return active.size; },
     volumes(s: number, m: number) {
+      if (s === sfxLevel && m === musicLevel) return;
+      sfxLevel = s;
+      musicLevel = m;
+      if (!m) { bar = undefined; track = undefined; }
+      for (const v of active) {
+        if (v.priority >= 0 && !(v.key === 'music' ? m : s)) fade(v, .012);
+      }
       fx.gain.setTargetAtTime(s, ctx.currentTime, .022);
       music.gain.setTargetAtTime(m, ctx.currentTime, .045);
     },
