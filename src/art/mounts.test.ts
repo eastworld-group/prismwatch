@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { WeaponId } from '../contracts/ids';
-import { PATHS } from '../data/paths';
+import { SET_DEFS } from '../data/items';
 import { WEAPONS } from '../data/weapons';
-import { badgeArt, mountArt } from './mounts';
+import { mountArt } from './mounts';
 import { validateArt } from './validate';
 
-const MAX_MOUNT = 2_200, MAX_BADGE = 700;
+const MAX_MOUNT = 2_200;
 const GUNS = WEAPONS.map((w) => w.id);
 /** Problems of a drawing on its own. It is not a robot, so it has no limbs and no glow. */
 const problems = (svg: string, limit: number) =>
@@ -33,18 +32,7 @@ describe('carried weapons', () => {
       for (const [name, value] of Object.entries(light)) expect(svg.includes(value), `${id} ${name}`).toBe(name === colour);
     }
   });
-  it('has a drawing for every weapon a path gives', () => {
-    for (const { weapons } of PATHS) for (const id of weapons.flat() as WeaponId[]) expect(GUNS).toContain(id);
+  it('covers every pack, third and fallback weapon', () => {
+    for (const { weapons } of SET_DEFS) for (const id of weapons.slice(1)) expect(GUNS).toContain(id);
   });
-});
-
-describe('badges', () => {
-  const all = PATHS.flatMap((p) => ([1, 2] as const).map((purpose) => [p.id, purpose] as const));
-  it.each(all)('%s %i is valid, light and inside its box', (path, purpose) => {
-    const svg = badgeArt(path, purpose);
-    expect(problems(svg, MAX_BADGE)).toEqual([]);
-    inside(svg, [-11, -11, 11, 11]);
-  });
-  it('gives each purpose its own emblem', () => expect(new Set(all.map(([path, purpose]) => badgeArt(path, purpose))).size).toBe(6));
-  it('shows nothing before a purpose is chosen', () => { for (const { id } of PATHS) expect(badgeArt(id, 0)).toBe(''); });
 });

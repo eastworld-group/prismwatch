@@ -1,11 +1,10 @@
 import type { ArtPart, CharacterArt, Point } from '../contracts/art';
-import type { Choice } from '../contracts/view';
 
-/** 0 for a new robot, then one more at each new look. 4 is the final machine. `registry.ts` says when. */
+/** Partner ranks 1 through 5 use these five drawings. */
 export type Tier = 0 | 1 | 2 | 3 | 4;
 export const TIERS: readonly Tier[] = [0, 1, 2, 3, 4];
 /** `rebuild` is the way the main gun was rebuilt: 0 as bought, 1 the first option, 2 the second. The gun in the hand changes shape. */
-export type DrawRobot = (tier: Tier, rebuild?: Choice) => CharacterArt;
+export type DrawRobot = (tier: Tier, rebuild?: 0 | 1 | 2) => CharacterArt;
 
 /** The sim fires from fixed points, so every robot at every tier has its launchers here. */
 export const SOCKETS = { muzzle: { x: 173, y: 22 }, racks: [{ x: 30, y: 12 }, { x: 14, y: 26 }, { x: 49, y: 19 }] } as const;
@@ -132,3 +131,14 @@ export function flare(id: string, e: Energy, x: number, y: number, rx: number, r
 }
 
 export const tierId = (robot: string, tier: Tier): string => (tier ? `${robot}-${tier}` : robot);
+
+/** Shared with menus. Indexed by ItemTier, D = 1 through SSS = 7. */
+export const TIER_LOOK = {
+  1: { main: '#98a9b6', light: '#dce7ec', dark: '#53677a', glow: '#d4e2ef' },
+  2: { main: '#4ed880', light: '#bcffac', dark: '#157251', glow: '#80ff9b' },
+  3: { main: '#449aff', light: '#a2e5ff', dark: '#224eae', glow: '#57cfff' },
+  4: { main: '#b36aff', light: '#efbcff', dark: '#6430b0', glow: '#dc85ff' },
+  5: { main: '#ffc034', light: '#fff397', dark: '#ae5516', glow: '#ffe269' },
+  6: { main: '#ff5126', light: '#ffb451', dark: '#aa1931', glow: '#ff6320' },
+  7: { main: '#fffdf5', light: '#ffffff', dark: '#95b9df', glow: '#92faff' },
+} as const;
