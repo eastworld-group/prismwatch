@@ -27,7 +27,6 @@ export function markTargetX(run: Battle, index: number) {
 
 export function startBoss(run: Battle) {
   const { state: s } = run;
-  if (s.enemies.count === s.enemies.capacity) return;
   const wave = s.config.endless ? undefined : STAGES.find(stage => stage.id === s.config.stage)!.waves[s.wave - 1];
   const final = s.wave % TUNING.waves === 0, nest = !final && !wave?.mini && hasNest(run, s.wave);
   // A nest holds a boss this chapter has shown already.
@@ -36,12 +35,15 @@ export function startBoss(run: Battle) {
   const bossId = nest ? known[run.combatRng.int(known.length)]!.id : wave?.mini ?? wave?.boss;
   const def = s.config.endless && final ? BOSSES[(s.wave / TUNING.waves - 1) % BOSSES.length] : bossId && definitions.get(bossId);
   if (!def) return;
+  if (!(final && !mini) && s.enemies.count === s.enemies.capacity) return;
   let hp = def.hp * run.rules.hp * (mini ? BOSS.miniHp : TUNING.bossHp[s.config.stage - 1]!);
   if (s.config.endless) {
     // The first boss already includes 14 waves of growth.
     hp *= TUNING.stageHp[s.config.stage - 1]! * TUNING.endlessStart;
     for (let n = TUNING.waves; n < s.wave; n++) hp *= WAVE.endlessGrowth;
   } else hp *= TUNING.stageHp[s.config.stage - 1]!;
+  // The last boss fights alone: what is left of the crowd pulls back. Otherwise the crowd is the wall, and nobody ever scratches the boss.
+  if (final && !mini) for (let j = s.enemies.count - 1; j >= 0; j--) run.removeEnemy(j);
   const i = spawnEnemy(run, kinds.get(def.id)!, hp, FIELD_W / 2, 0, mini, -def.radius * (mini ? BOSS.miniSize : 1));
   const id = s.enemies.id[i]!;
   // What earlier tries broke stays broken. Full health does not change, so the bar shows it.
