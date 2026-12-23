@@ -1,4 +1,6 @@
-import { aura, blade, bolts, BONE, both, DAWN, edgeLight, flare, flat, flats, INK, line, mass, plate, prism, seam, SOCKETS, tierId, type DrawRobot, type Energy, type Ramp } from '../kit';
+import { aura, blade, bolts, BONE, both, DAWN, disc, edgeLight, flare, flat, flats, INK, line, mass, plate, prism, seam, SOCKETS, tierId, type DrawRobot, type Energy, type Ramp } from '../kit';
+import type { Motion } from '../../contracts/art';
+import type { Choice } from '../../contracts/view';
 
 const NIGHT: Ramp = { lo: '#241848', mid: '#3d2c72', hi: '#5f49a8', rim: '#c9aeff' };
 const VIOLET: Ramp = { lo: '#4a3090', mid: '#7a54cc', hi: '#a184ec', rim: '#eadcff' };
@@ -7,8 +9,19 @@ const RIFT: Energy = { deep: '#7a1f95', main: '#f050ff', core: '#ffeaff' };
 const RED: Energy = { deep: '#8c1f1a', main: '#ff4a38', core: '#ffe3d2' };
 const GREEN: Energy = { deep: '#2c7a3e', main: '#6fe08a', core: '#ecffe8' };
 const BLUE: Energy = { deep: '#1f5a94', main: '#5ab8ff', core: '#e4f6ff' };
+const MITT: Ramp = { lo: '#7a2c33', mid: '#c8463f', hi: '#e06a52', rim: '#ffb496' };
 const EDGE = '#8b6fc4';
 const VOID = '#05020d';
+
+/** The teeth of the blade he throws, drawn like the one in flight: white steel that leans the way it spins. */
+export const teeth = (x: number, y: number, r: number, count = 9, turn = 0): string => {
+  const step = (2 * Math.PI) / count, on = (a: number, k: number) => `${(x + Math.cos(a) * k).toFixed(1)} ${(y + Math.sin(a) * k).toFixed(1)}`;
+  const every = (d: (a: number) => string) => Array.from({ length: count }, (_, i) => d(i * step + turn)).join('');
+  const edge = every((a) => `L${on(a, r)}L${on(a + 0.06, r * 0.68)}`).replace('L', 'M');
+  return `<path fill="#f2fdff" stroke="${INK}" stroke-width="3" stroke-linejoin="round" d="${edge}Z"/><path fill="#b5d2e6" d="${every((a) => `M${on(a, r * 0.95)}L${on(a + 0.06, r * 0.68)}L${on(a - 0.16, r * 0.68)}Z`)}"/>`;
+};
+/** Rusty's oven mitt. He kept it. The middle of the palm is at x y. */
+export const mitt = (x: number, y: number, turn = 0): string => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(.42)">${plate('7 -9 18 -13 23 -6 18 6 8 8', MITT, 3)}${plate('-11 -11 12 -14 15 2 9 17 -6 19 -14 8', MITT, 4)}${plate('-12 -18 12 -21 13 -12 -12 -8', BONE, 2)}${flat('0 -6 3 1 10 1.500 5 6 7 13 0 9 -6 13 -4 6 -9 2 -2 1', BONE.rim)}</g>`;
 
 /** A black sun: a dark disc inside a ring of light. */
 const eclipse = (x: number, y: number, r: number, width = 3) =>
@@ -16,9 +29,9 @@ const eclipse = (x: number, y: number, r: number, width = 3) =>
 
 const legs = (tier: number) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
-  return `${plate('90 146 110 146 112 176 100 214 88 176', NIGHT, 4)}
-  ${both((m) => `${plate(m('90 142 76 146 74 176 62 210 82 188 94 160'), VIOLET, 4)}
-    ${mass(m('92 142 76 142 52 162 48 178 62 196 50 212 38 229 80 229 74 212 82 198 72 180 92 164'), EDGE)}
+  return `${plate('88 142 112 142 112 176 100 214 88 176', NIGHT, 4)}
+  ${both((m) => `${plate(m('94 138 76 146 74 176 62 210 82 188 94 160'), VIOLET, 4)}
+    ${mass(m('98 138 76 142 52 162 48 178 62 196 50 212 38 229 80 229 74 212 82 198 72 180 92 164'), EDGE)}
     ${plate(m('90 144 76 144 54 164 52 176 70 180 90 162'), NIGHT, 5)}${plate(m('54 178 70 180 80 198 68 210 60 206 64 196'), NIGHT, 4)}
     ${plate(m('52 211 62 206 60 218 56 229 39 229'), VIOLET, 4)}${plate(m('64 208 74 208 79 229 62 229'), VIOLET, 4)}
     ${plate(m('46 148 58 160 70 164 72 176 58 186 46 172'), VIOLET, 4)}`)}
@@ -30,8 +43,7 @@ const legs = (tier: number) => {
 
 const body = (tier: number) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
-  return `${tier === 4 ? '' : legs(tier)}
-  ${mass('64 86 88 78 112 78 136 86 130 112 114 130 118 148 82 148 86 130 70 112', EDGE)}
+  return `${mass('64 86 88 78 112 78 136 86 130 112 114 130 118 148 82 148 86 130 70 112', EDGE)}
   ${plate('86 134 114 134 116 146 100 158 84 146', VIOLET, 4)}
   ${both((m) => plate(m('66 88 88 80 96 90 82 104 72 106'), VIOLET, 5) + plate(m('74 108 86 104 92 114 88 124 80 120'), VIOLET, 3) + plate(m('82 124 92 122 96 130 94 138 86 134'), NIGHT, 3))}
   ${flat('100 84 122 98 118 122 100 136 82 122 78 98', VOID)}
@@ -44,10 +56,9 @@ const body = (tier: number) => {
 const head = (tier: number) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
   const horn = '86 62 72 58 64 44 64 26 72 8 74 27 79 41 94 50';
-  const right = '114 62 128 58 136 44 136 26 128 8 126 27 121 41 106 50';
-  return `${flat('92 78 108 78 110 96 90 96', INK)}${tier === 3 ? corona : ''}
-  ${plate(horn, NIGHT, 4)}${tier >= 2 ? plate(right, NIGHT, 4) : plate('114 62 128 58 136 45 134 33 128 38 126 31 121 41 106 50', NIGHT, 4)}
-  ${tier === 0 ? '' : tier === 1 ? plate('119 62 131 57 139 43 134 36 122 48', TEAL, 3) + bolts('130 48 126 55', BONE.rim) : seam('70 22 69 42 78 54|130 22 131 42 122 54', RIFT)}
+  // The right horn was shot off. The third weapon stands behind what is left of it.
+  return `${flat('92 78 108 78 110 96 90 96', INK)}${plate(horn, NIGHT, 4)}${plate('114 62 127 58 134 49 131 40 126 44 123 37 119 43 106 50', NIGHT, 4)}
+  ${tier === 0 ? '' : plate('117 62 129 58 135 48 128 42 119 48', tier >= 4 ? DAWN : TEAL, 3) + bolts('128 50 124 56', BONE.rim)}${tier >= 2 ? seam('70 22 69 42 78 54', RIFT) : ''}
   ${plate('100 44 114 52 120 66 112 84 100 100 88 84 80 66 86 52', NIGHT, 5)}
   ${plate('100 42 108 52 104 66 100 72 96 66 92 52', VIOLET, 3)}
   ${flat('82 66 97 76 98 84 88 79', VOID)}${flat('118 66 103 76 102 84 112 79', VOID)}
@@ -57,9 +68,6 @@ const head = (tier: number) => {
   ${up(2, flat('100 46 105 56 100 68 95 56', VOID) + flat('100 48 103 56 100 66 97 56', GREEN.main) + flat('100 51 101.500 56 100 62 98.500 56', GREEN.core))}`;
 };
 
-const RAYS = [-100, -75, -50, -25, 0, 25, 50, 75, 100];
-const corona = `<g fill="${RIFT.main}" stroke="${INK}" stroke-width="2">${RAYS.map((a, i) => `<path transform="rotate(${a} 100 58)" d="M90 18L100 ${i % 2 ? 8 : 2}L110 18Z"/>`).join('')}</g><path fill="${INK}" d="M66 86A44 44 0 1 1 134 86Z"/><path fill="${VOID}" stroke="${RIFT.main}" stroke-width="8" d="M71 84A39 39 0 1 1 129 84"/><path fill="none" stroke="${RIFT.core}" stroke-width="3" d="M71 84A39 39 0 1 1 129 84"/>`;
-
 /** One claw is far too big for him. It was made for pulling cities apart. */
 const armBack = (tier: number) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
@@ -67,69 +75,80 @@ const armBack = (tier: number) => {
   ${plate('20 128 38 114 44 126 40 150 26 156 16 148', NIGHT, 4)}
   ${plate('10 168 2 188 6 216 15 196 21 176', VIOLET, 3)}${plate('20 174 16 198 24 222 30 198 32 174', VIOLET, 3)}${plate('32 170 34 194 44 214 44 190 42 166', VIOLET, 3)}${plate('40 152 54 164 56 184 47 172 36 166', VIOLET, 3)}
   ${plate('10 150 34 142 46 154 42 172 26 180 8 172', NIGHT, 5)}${flat('18 156 34 152 36 164 22 168', VOID)}${flat('21 158 33 155 34 162 23 165', RIFT.main)}
-  ${plate('32 104 40 86 56 80 72 90 70 108 52 118', BONE, 5)}${flats('38 100 46 84 52 82 44 108', TEAL.mid)}${bolts('62 90 62 102', BONE.lo)}
+  ${plate('32 104 40 86 56 80 72 90 70 108 52 118', BONE, 5)}${flats('38 100 46 84 52 82 44 108', TEAL.mid)}
   ${up(1, plate('12 118 24 92 44 74 66 78 78 92 58 88 38 98 26 112', BONE, 5) + flats('28 98 44 80 50 80 36 96', TEAL.mid) + plate('2 140 14 124 24 118 20 138 12 154', NIGHT, 4))}
-  ${up(2, seam('24 128 34 120|9 192 8 206|24 194 24 212|38 188 41 204', RIFT, 1.8))}`;
+  ${up(2, seam('24 128 34 120|9 192 8 206|24 194 24 212|38 188 41 204', RIFT, 1.8))}${mitt(58, 104, 8)}`;
 };
 
 const armFront = (tier: number) => `${mass('130 90 148 92 160 110 164 126 174 134 166 152 148 148 142 122', EDGE)}${plate('142 116 158 112 168 134 158 146 146 142', NIGHT, 4)}
   ${plate('126 96 134 78 152 70 150 84 162 92 160 108 142 116', VIOLET, 5)}
-  ${tier >= 1 ? plate('122 94 130 72 144 50 146 70 164 60 160 76 174 84 170 102 152 92 134 98', NIGHT, 5) : ''}`;
+  ${tier >= 1 ? plate('122 96 128 78 142 68 150 78 166 74 163 84 176 92 170 106 152 94 134 100', NIGHT, 5) : ''}`;
 
-/** Two fangs grown around a hole in the light. */
-const fangs = (tier: number) => {
-  const up = (from: number, svg: string) => (tier >= from ? svg : '');
-  const fang = tier >= 2 ? '152 106 145 82 144.500 50 151 28 163 10 159 34 156 54 158 78 166 98' : '154 104 146 80 145 54 152 32 164 14 159 36 157 56 160 78 166 98';
-  return `${up(2, plate('152 122 136 108 128 86 128 60 138 84 156 102', VIOLET, 4))}${flat('166 30 176 30 178 100 164 100', RIFT.deep)}${flat('168 30 174 30 175 100 167 100', RIFT.main)}${flat('170 30 172 30 172 100 170 100', RIFT.core)}
-  ${both((m) => up(2, plate(m('152 114 146 106 144.500 90 145 74 150 92 160 102'), VIOLET, 3)) + plate(m(fang), NIGHT, 5) + line(m(tier >= 2 ? '161 16 155 36 152 54 156 80' : '162 21 157 38 154.500 56 157 80'), RIFT.main, 2), 171)}
-  ${eclipse(172, 24, tier >= 2 ? 8 : 6.5, 2.500)}
-  ${plate('154 58 188 58 184 68 171 72 158 68', VIOLET, 3)}
-  ${plate('152 98 190 98 197 116 190 146 171 166 152 146 145 116', NIGHT, 6)}${plate('158 102 184 102 188 114 180 126 162 126 154 114', VIOLET, 4)}
-  ${flats('155 132 164 134 166 150 158 144|187 132 178 134 176 150 184 144', RIFT.main)}${eclipse(171, 114, 5, 2)}`;
+type Disc = readonly [x: number, y: number, r: number];
+/** One saw, two for Pair, one enormous one for Guillotine. The first throws from the muzzle. */
+const moons = (rebuild: Choice): readonly Disc[] => (rebuild === 1 ? [[174.5, 43, 23.5], [167, 90, 23.5]] : rebuild === 2 ? [[158.5, 59, 39.5]] : [[169.5, 48, 28.5]]);
+
+/** A toothed moon: the black sun sits off its middle, so the steel around it is a crescent. */
+const moon = ([x, y, r]: Disc) => {
+  const cx = x + r * 0.17, cy = y + r * 0.17, hole = r * 0.45;
+  return `${teeth(x, y, r, 9, 0.35)}${eclipse(cx, cy, hole, r * 0.1)}`;
+};
+/** His other hand grew around the axle and will not let go. */
+const moonsaw = (tier: number, rebuild: Choice) => {
+  const up = (from: number, svg: string) => (tier >= from ? svg : ''), discs = moons(rebuild), [hx, hy, hr] = discs[discs.length - 1]!;
+  const ax = hx + hr * 0.17, ay = hy + hr * 0.17, grip = hr * 0.42;
+  const prong = (side: 1 | -1, w: number, c: Ramp) => blade(171 + side * 12, 112, ax + side * (grip - 1), ay + 1, side * (hr * 0.3 + 4), w, c, 6);
+  return `${plate(`${ax - 6} ${ay} ${ax + 6} ${ay} 179 112 163 112`, NIGHT, 3)}${discs.map(moon).reverse().join('')}
+  ${rebuild === 1 ? plate('174 46 180 46 173 92 167 92', NIGHT, 2) + line('177 50 170.500 88', RIFT.main) + disc(177.3, 45.8, 4.5, RIFT.main, INK, 2) : ''}
+  ${rebuild === 1 ? '' : prong(-1, 4, NIGHT) + prong(1, 4, NIGHT)}${disc(ax, ay, grip * 0.42, RIFT.main, INK, 2)}${disc(ax, ay, grip * 0.18, RIFT.core)}
+  ${up(3, both((m) => plate(m('156 114 148 106 145 92 153 99 162 108'), VIOLET, 3), 171))}
+  ${plate('155 106 187 106 193 120 187 144 171 162 155 144 149 120', NIGHT, 6)}${plate('160 110 182 110 186 120 179 131 163 131 156 120', tier >= 4 ? DAWN : VIOLET, 4)}
+  ${up(1, plate('157 101 185 101 187 109 155 109', tier >= 4 ? DAWN : BONE, 3))}${up(2, flats('156 134 164 137 166 150 159 143|186 134 178 137 176 150 183 143', RIFT.main))}
+  ${tier >= 4 ? prism(171, 121, 7, RIFT) : eclipse(171, 120, 5, 2)}`;
 };
 
-const TALONS = ['14 26 4 44 3 66 14 84 36 98 42 86 24 74 15 58 14 42', '49 19 40 36 40 54 48 70 58 88 66 76 55 60 51 46 50 32', '30 12 20 32 19 54 28 74 46 94 54 82 40 64 33 48 32 28'];
-const back = (tier: number) => {
-  const up = (from: number, svg: string) => (tier >= from ? svg : '');
-  return `${tier === 3 ? wings : ''}${tier === 2 ? coat : ''}${tier === 4 ? '' : up(2, tail)}${tier === 2 ? plate('66 8 59 26 58 44 62 60 70 80 78 70 71 54 68 40 67 24', VIOLET, 3) : ''}${up(2, plate('2 62 3 84 14 104 34 112 40 100 22 92 10 78', VIOLET, 3))}
-  ${TALONS.map((t) => plate(t, NIGHT, 4)).join('')}
-  ${line('15.500 38 17 56 26 72|51 30 53 46 58 60|31.500 24 34.500 46 42 62', RIFT.main, tier >= 2 ? 3 : 2)}${up(2, line('15.500 40 17 56 26 72|51 32 53 46 58 60|31.500 26 34.500 46 42 62', RIFT.core, 1))}
-  ${plate('32 86 50 74 72 80 76 102 58 114 38 104', VIOLET, 5)}${eclipse(54, 94, 6, 2)}`;
-};
+/** Where the second weapon is bolted on. Until then there is only the plate. */
+const back = (tier: number) => `${mass('26 72 44 70 60 92 34 100', EDGE)}${plate('22 71 43 70 47 82 26 86', tier ? BONE : NIGHT, 3)}${bolts('28 77 40 76', INK)}`;
 
-/** What is left of the wings he came down on. */
-const wings = both((m) => ['80 118 46 144 18 172 5 208 30 192 58 172 84 146', '86 138 62 168 40 200 30 229 54 214 74 192 92 160']
-  .map((w) => plate(m(w), VIOLET, 5)).join('') + line(m('12 197 28 178 56 156|38 220 50 202 70 176'), RIFT.main, 3) + line(m('12 197 28 178 56 156|38 220 50 202 70 176'), RIFT.core, 1));
-
-/** A bladed tail, curled up on the side away from the claw. */
-const tail = mass('104 158 130 190 158 206 178 200 186 184 190 190 184 210 162 222 130 212 100 180', EDGE) + plate('112 172 126 184 128 202 112 190', NIGHT, 3) + plate('130 188 148 200 146 214 130 206', NIGHT, 3) + plate('152 202 172 202 170 216 150 216', NIGHT, 3)
-  + plate('174 204 178 186 192 160 197 178 192 200 180 214', VIOLET, 4) + line('181 204 185 190 191 174', RIFT.main);
-
-// The final machine: a reaper. He no longer stands. He hangs over a hole in the ground, with a fan of scythes behind him.
-const scythe = (x0: number, y0: number, x1: number, y1: number, bend: number, w: number, c: Ramp = NIGHT) => blade(x0, y0, x1, y1, bend, w, c, w * 0.7) + edgeLight(x0, y0, x1, y1, bend, w, RIFT, 3, w * 0.7);
+const scythe = (x0: number, y0: number, x1: number, y1: number, bend: number, w: number, c: Ramp = NIGHT) => blade(x0, y0, x1, y1, bend, w, c, w * 0.6) + edgeLight(x0, y0, x1, y1, bend, w, RIFT, 3, w * 0.6);
 /** The same scythe on both sides. */
 const pair = (x0: number, y0: number, x1: number, y1: number, bend: number, w: number, c?: Ramp) => scythe(x0, y0, x1, y1, bend, w, c) + scythe(200 - x0, y0, 200 - x1, y1, -bend, w, c);
-/** The first two, folded down like the tails of a coat. */
-const coat = pair(84, 136, 30, 214, -14, 9, VIOLET);
-const fan = blade(100, 70, 100, 3, 0, 9, DAWN, 6) + pair(92, 84, 78, 3, 7, 10) + pair(76, 110, 2, 112, -16, 10) + pair(76, 122, 3, 168, -16, 11, VIOLET) + pair(82, 134, 14, 226, -17, 12) + pair(92, 150, 52, 206, -9, 8, VIOLET);
-const hover = (id: string) => `${aura(`${id}-rift`, 100, 214, 80, 25, RIFT.main, 0.7)}<ellipse cx="100" cy="222" rx="44" ry="9" fill="${VOID}" stroke="${RIFT.main}" stroke-width="5"/><ellipse cx="100" cy="222" rx="44" ry="9" fill="none" stroke="${RIFT.core}" stroke-width="1.500"/>
-  ${plate('91 194 109 194 106 210 100 225 94 210', NIGHT, 4)}${plate('86 172 114 172 111 194 100 203 89 194', NIGHT, 5)}${plate('80 148 120 148 117 172 100 183 83 172', NIGHT, 5)}${plate('80 138 120 138 124 152 100 164 76 152', DAWN, 4)}
-  ${seam('90 176 100 182 110 176|93 197 100 202 107 197', RIFT)}${both((m) => plate(m('80 146 66 150 56 168 62 184 70 168 82 162'), VIOLET, 4))}`;
-const mantle = both((m) => plate(m('58 92 50 66 64 40 70 66 88 80 98 96 78 92'), NIGHT, 4) + plate(m('62 92 70 78 86 84 98 98 80 96'), DAWN, 3));
+/** Folded down like the tails of a coat, one more pair at each look. At the end they open. */
+const TAILS = [pair(84, 152, 16, 212, 6, 7, VIOLET), pair(82, 148, 5, 190, 9, 9, VIOLET), pair(84, 152, 18, 224, 8, 9), pair(84, 70, 52, 5, 8, 7)];
+const wings = (tier: number) => {
+  if (tier < 4) return TAILS.slice(tier ? 1 : 0, tier ? tier + 1 : 1).reverse().join('');
+  return both((m) => line(m('96 100 68 26|90 104 12 62|90 112 4 108|90 118 8 150|92 126 34 180'), NIGHT.hi, 4)) + pair(68, 26, 64, -42, 17, 9) + pair(12, 62, -36, -8, 17, 10, VIOLET) + pair(4, 108, -42, 62, 15, 10) + pair(8, 150, -42, 136, 15, 10, VIOLET) + pair(34, 180, -30, 212, 14, 10);
+};
+/** At the end he no longer stands. He hangs over a hole in the ground. */
+const hover = (id: string) => `${aura(`${id}-rift`, 100, 214, 80, 25, RIFT.main, 0.6)}<ellipse cx="100" cy="222" rx="44" ry="9" fill="${VOID}" stroke="${RIFT.main}" stroke-width="5"/><ellipse cx="100" cy="222" rx="44" ry="9" fill="none" stroke="${RIFT.core}" stroke-width="1.500"/>
+  ${plate('91 194 109 194 106 210 100 225 94 210', NIGHT, 4)}${plate('86 172 114 172 111 194 100 203 89 194', NIGHT, 5)}${plate('82 142 118 142 117 172 100 183 83 172', NIGHT, 5)}
+  ${seam('90 176 100 182 110 176|93 197 100 202 107 197', RIFT)}${both((m) => plate(m('84 144 68 152 60 170 66 188 74 170 86 160'), VIOLET, 4))}`;
 
-const nix: DrawRobot = (tier) => {
+const FLOAT: Motion = { base: 'float', wings: 'fan', weight: 0.8 }, WALK: Motion = { ...FLOAT, base: 'walk' };
+
+const nix: DrawRobot = (tier, rebuild = 0) => {
   const id = tierId('nix', tier), last = tier === 4, hand = { x: 171, y: 134 };
   return {
     id, name: 'Nix', author: 'claude',
-    idea: 'A horned invader with one city-made shoulder: crescent horns, one monstrous claw, talons for launchers and two fangs around a black sun.',
+    idea: 'A horned invader with one city-made shoulder and one monstrous claw, holding up a toothed moon.',
     sockets: SOCKETS,
+    mounts: {
+      left: { part: 'back', x: 32, y: 72, scale: 1, turn: -2 },
+      right: { part: 'back', x: 119, y: 59, scale: 0.85, turn: 4 },
+      hipLeft: { part: 'body', x: 77, y: 158, scale: 0.68, turn: -28 },
+      hipRight: { part: 'body', x: 123, y: 158, scale: 0.68, turn: 28 },
+    },
+    badge: { part: 'body', x: 100, y: 146, scale: 0.9, turn: 0 },
+    motion: last ? FLOAT : WALK,
     parts: [
-      { name: 'back', pivot: { x: 56, y: 96 }, z: 0, svg: (last ? aura(`${id}-sky`, 100, 90, 98, 88, RIFT.main, 0.35) + fan : '') + back(tier) },
+      { name: 'wings', pivot: { x: 100, y: 112 }, z: -1, svg: wings(tier), ...(last ? { bleed: 45 } : {}) },
+      { name: 'back', pivot: { x: 56, y: 96 }, z: 0, svg: back(tier) },
       { name: 'armBack', pivot: { x: 56, y: 98 }, z: 1, svg: armBack(tier) + (last ? plate('8 152 36 142 48 154 46 162 34 152 8 160', DAWN, 3) : '') },
-      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: last ? hover(id) + body(tier) + mantle + eclipse(100, 117, 15, 4) + prism(100, 117, 8, RIFT) : body(tier) },
+      { name: 'legs', pivot: { x: 100, y: 152 }, z: 1.5, svg: last ? hover(id) : legs(tier) },
+      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: body(tier) + (last ? both((m) => plate(m('62 92 70 78 86 84 98 98 80 96'), DAWN, 3)) : '') },
       { name: 'head', pivot: { x: 100, y: 88 }, z: 3, svg: head(tier) + (last ? both((m) => plate(m('70 62 84 54 97 62 100 72 84 64'), DAWN, 3)) + prism(100, 52, 8, GREEN) : '') },
       { name: 'armFront', pivot: { x: 144, y: 98 }, z: 4, svg: armFront(tier) },
-      { name: 'prop', pivot: hand, z: 5, svg: fangs(tier) + (last ? plate('150 52 192 52 188 64 171 72 154 64', DAWN, 4) + plate('146 118 158 126 171 130 184 126 196 118 190 146 171 168 152 146', DAWN, 5) + prism(171, 146, 9, RIFT) : '') },
+      { name: 'prop', pivot: hand, z: 5, svg: moonsaw(tier, rebuild) },
       flare(id, RIFT, 172, 24, 18 + tier * 2, 19, hand),
     ],
   };
