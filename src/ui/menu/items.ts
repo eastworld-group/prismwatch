@@ -96,7 +96,7 @@ export function createItems(ctx: Ctx): Screen {
 function setSheet(ctx: Ctx): Sheet {
   return {
     id: 'sets', title: 'Set bonus',
-    draw: () => [h('p', 'pm-dim', 'Wear gear of one robot together.'), ...setBonuses(ctx.meta.info).map(s => h('section', 'pm-set-info',
+    draw: () => [h('p', 'pm-dim', 'Wear gear of one suit together.'), ...setBonuses(ctx.meta.info).map(s => h('section', 'pm-set-info',
       h('h3', '', s.name), h('ul', 'pm-perks', ...s.bonuses.map(b => h('li', b.on ? '' : 'locked', h('strong', '', String(b.pieces)), h('span', '', b.text))))))],
   };
 }

@@ -26,7 +26,7 @@ export function createGuide(ctx: Ctx): Guide {
     return [
       group('How a run works',
         fact(pic(ICONS.battle), `Boss on wave ${WAVES}`, 'Every run starts at wave 1 and takes a few minutes. The boss waits at the end. You can leave in the middle and go on later.'),
-        fact(pic(ICONS.robots), 'The robot fights by itself', 'It aims, fires and uses its skill. You decide what it becomes.'),
+        fact(pic(ICONS.robots), 'Rusty fights by himself', 'He aims, fires and uses his skill. You decide what he becomes.'),
         fact(pic(ICONS.reroll), 'One stop after every wave', 'A card, a guest or a road. Cards last for one run.'),
         fact(pic(ICONS.mechanic), 'Guests change every run', 'The bar at the top shows who comes and when.'),
         fact(pic(ICONS.planner), 'Pick a plan', `After ${PLANS_FROM} runs and a path choice, pick a plan after wave 1. Choose a family to see more of its cards and gain +${Math.round(100 * PLAN_FAMILY.damage)}% damage per card. Or take a trade for the whole run.`),
@@ -42,7 +42,7 @@ export function createGuide(ctx: Ctx): Guide {
         fact(pic(ICONS.robots), 'Every upgrade', 'Rusty keeps his items and levels.')),
       group('Chapters',
         ...JOURNEY.map((c, i) => fact(pic(stages.find((s) => s.id === c.last)!.won ? ICONS.check : ICONS.right), `${i + 1}. ${c.name}`, `${c.text}. Stages ${c.first} to ${c.last}.`)),
-        fact(pic(ICONS.goals), 'Trophies', 'The boss of every stage leaves one. It makes your robot stronger for good.')),
+        fact(pic(ICONS.goals), 'Trophies', 'The boss of every stage leaves one. It makes Rusty stronger for good.')),
       group(`The road ahead: ${won} of ${STAGES.length} stages won`, h('ol', 'pm-journey', ...stages.filter((s) => chapterOf(s.id) === chapterOf(frontier(meta))).map((s) => h('li', s.won ? 'done' : s.open ? 'next' : 'later',
         h('span', 'pm-road-node', s.won ? pic(ICONS.check) : String(s.id)), h('span', 'pm-journey-words', h('strong', '', stageName(s.id)), h('span', 'pm-dim', `Boss: ${stageBoss(s.id)}`)))))),
       h('p', 'pm-dim', 'Endless has no final wave and opens early. After the last stage comes Ascension: ten harder versions of the whole campaign.'),
@@ -52,18 +52,18 @@ export function createGuide(ctx: Ctx): Guide {
   function items(): HTMLElement[] {
     return [group('Rusty’s road',
       fact(formPortrait(meta.info.outfit, false), 'Path', 'After two runs, pick Missile, Laser or Blade.'),
-      fact(portrait('rook', 1), 'Robot', 'At C, pick one of two robots.'),
+      fact(portrait('rook', 1), 'Suit', 'At C, pick one of two suits.'),
       fact(pic(ICONS.weapons), 'Side path', 'At B, add a weapon from another path.'),
       fact(pic(ICONS.crossroads), 'Final build', 'At S, choose how Rusty fights.'),
       fact(pic(ICONS.ascension), `${FINALS} final forms`, 'Change any choice for coins. Keep your items and levels.')),
     group('Items',
       fact(itemArt(itemKey('rook', 'gun', 1)), 'Evolution', 'Get all six items to the next tier. Rusty evolves.'),
-      fact(itemArt(itemKey('rook', 'pack', 2)), 'Wear', 'Tap a bag item to wear it. Your weapon and backpack follow your robot.'),
+      fact(itemArt(itemKey('rook', 'pack', 2)), 'Wear', 'Tap a bag item to wear it. Your weapon and backpack follow your suit.'),
       fact(itemArt(itemKey('rook', 'armour', 3)), 'Gear', 'Armour, core, helmet and glove have sets. Match 2 or 4 for a bonus.'),
       fact(pic(COIN), 'Levels', 'Coins raise a place. Its level stays when you swap items.')),
     group('Merging',
       fact(pic(MERGE_ICON), 'Merge', `${MERGE} for the same place and tier make one tier higher. Choose the gear set in Robots.`)),
-    group('Second robot',
+    group('Wingmate',
       fact(portrait('hive', 1), 'Fight together', `Collect another robot’s four pieces of gear, plus any weapon and backpack. All six need ${tierName(HERO.tiers[0])} or better. You keep them.`))];
   }
 

@@ -123,7 +123,7 @@ describe('Rusty evolves', () => {
   const final: FormInfo = { ...ready, form: 7, needs: null, asks: null, ready: false };
 
   it('names the next tier from zero through five, the action at six, and the last form', () => {
-    expect(formView(known()).bar).toBe('Robot: 0 of 6 items at tier C');
+    expect(formView(known()).bar).toBe('Suit: 0 of 6 items at tier C');
     expect(formView(known({ form: five })).bar).toBe('Side path: 5 of 6 items at tier B');
     expect(formView(known({ form: ready })).bar).toBe('Evolve');
     const built = { way: 'missile', robot: 0, side: 0, build: 1, form: 7 } as const;

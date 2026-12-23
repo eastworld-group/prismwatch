@@ -60,7 +60,7 @@ export function targetOf(card: CardDef): string {
   if (e.kind === 'stat' && e.stat.startsWith('damage-')) return `All ${e.stat.slice(7)} weapons`;
   switch (goalOf(e)) {
     case 'city': return 'City';
-    case 'skill': return 'Robot skill';
+    case 'skill': return 'Suit skill';
     case 'energy': return 'Energy';
     default: return 'All weapons';
   }

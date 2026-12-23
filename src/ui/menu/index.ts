@@ -32,7 +32,7 @@ import { createWall } from './wall';
 
 type Place = Tab | 'settings' | 'guide';
 const isSide = (place: Place): place is 'settings' | 'guide' => place === 'settings' || place === 'guide';
-const TAB_NAMES: Record<Tab, string> = { items: 'Items', robots: 'Robots', wall: 'Wall', home: 'Home', crates: 'Chests', goals: 'Goals' };
+const TAB_NAMES: Record<Tab, string> = { items: 'Items', robots: 'Crew', wall: 'Wall', home: 'Home', crates: 'Chests', goals: 'Goals' };
 const GROUP_NAMES: Record<Group, string> = { rusty: 'Rusty', home: 'Home', rewards: 'Rewards' };
 const GROUP_ICONS: Record<Group, string> = { rusty: ICONS.ascension, home: ICONS.robots, rewards: CRATE_ART.salvage };
 /** A tap meant for the battle must not land on a result, nor one meant for a button on what it opens. */

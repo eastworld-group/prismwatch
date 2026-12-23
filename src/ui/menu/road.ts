@@ -4,7 +4,7 @@ import { outfit } from '../../meta/config';
 import { named, ownSet } from '../../meta/road';
 import { pieces, shaped } from '../../meta/items';
 
-export const TITLES = { way: 'Path', robot: 'Robot', side: 'Side path', build: 'Final build' };
+export const TITLES = { way: 'Path', robot: 'Suit', side: 'Side path', build: 'Final build' };
 export const FINALS = SET_DEFS.reduce((count, set) => count + set.builds.reduce((n, build) => n + build.finals.length, 0), 0);
 type Change = Extract<MetaAction, { kind: 'change' }>;
 type State = 'ahead' | 'taken' | 'dim';
