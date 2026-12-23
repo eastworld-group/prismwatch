@@ -22,3 +22,12 @@ The materials, clothes, helmet, weapons and light of version D are liked. The bo
 **First** paint only big flat shapes on the bones, look at the sheet, and correct the body until all seven figures would convince as clothed people without any detail. **Then** bring back the materials. At least three rounds for each step. The sheet `shots/style.png` shows below the figures your painting with the bones laid over it: shoulders, elbows, wrists, hips, knees and ankles must lie inside the right part.
 
 You cannot start a browser. A service draws the sheet some seconds after you write the files. Do not commit, install or deploy. Finish with a short report: what you changed, and which figure is still the weakest.
+
+# Second round: the lead's review
+The bodies stand now. The lead changed four poses in `rig.mjs` (1, 2, 3, 6): straight legs, a wide stance, no more crouching. Keep these legs. What is still wrong, most important first:
+1. **The pack is the star of the upgrade story, and in 2 and 3 it is almost hidden.** Move it out to the left and up, so that both noses rise above the shoulder line and at least 60% of the near bottle can be seen. It stays strapped on and parallel to the spine. Each step must be clearly bigger: 1 a dented bottle on a rope, 2 two slim steel bottles, 3 two brass ones with the turbine, 4 and 8 the largest.
+2. **Hands.** At the moment a fist hangs beside or under the weapon. Draw a visible grip that leaves the weapon and ends in the fist: palm behind it, four fingers across it, thumb on top. Front hand of a launcher: the palm carries the barrel from below, fingers come up on the near side. The popgun has a pistol grip inside the fist, not next to it.
+3. **Launcher in 2 and 3** is held at the crotch. Hold it at the ribs: rear grip beside the lower ribs with the elbow back, front hand under the barrel, the furnace in the chest still visible. Change `at` and `angle` in the poses until it does, `faults()` must stay empty.
+4. **Arms are too thick**, above all the near upper arm and the elbow. Take away about a fifth, let the forearm taper to the wrist, fewer and larger folds.
+5. The near thigh is too smooth and bright beside the busy jacket. Two or three folds from hip and knee are enough. Breeches a little fuller above the knee, that is the costume of the time.
+6. In 4 the near fist hangs without a purpose. Give it a job: it holds the strap at the chest, or points to the sky. In 8 as well, but another one.

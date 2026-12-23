@@ -1,13 +1,15 @@
 // Deco Rocket • all coordinates in the local space of a 600 × 720 costume plate.
 // Run with node draw.mjs from anywhere. Only the used swatches go into each plate.
 import {writeFileSync} from 'node:fs'
+import { BONES as B, GROUND, skeleton, faults, limb, on } from './rig.mjs'
+const flat=process.argv.includes('--flat')
 const names = ['1-scrap','2-missile','3-iron','4-rook','5-juno','6-nix','7-scene','8-wings']
 let flying, file, rank, scrap, ace, race, night, beyond, final, defs, colors
 const n = x => +x.toFixed(2)
 const many = (count,fn) => Array.from({length:count},(_,i)=>fn(i)).join('')
 const group = (t,s,a='') => `<g transform="${t}" ${a}>${s}</g>\n`
 const at = (x,y,s,angle=0,sx=1,sy=sx) => group(`translate(${n(x)} ${n(y)}) rotate(${n(angle)}) scale(${n(sx)} ${n(sy)})`,s)
-const part = (name,s) => `<g id="${file}-${name}">${s}</g>\n`
+const part = (name,s) => `<g id="${name}">${s}</g>\n`
 const paint = key => {
   if(key==='none'||key.startsWith('#')) return key
   if(!colors[key]) throw Error(key)
@@ -59,6 +61,9 @@ function palette(){
   grad('halo','ffb934:0:.85 ff7404:.34:.42 ff3f00:1:0','cx=".5"')
   grad('shine','fffffa:0:1 fff6bc:.25:.72 ffa95e:1:0','cx=".5"')
   grad('exhaust','ffffec fff575 ff8926:.55:.88 ff3107:1:0',vert)
+  grad('contact','030615:0:.85 060923:.6:.55 0b1023:1:0','cx=".5"')
+  grad('wool','e49955 f3cd90 eccfa4 d8b28c b08870 997967 695365 3d354a 64556a')
+  grad('cool','f6af6c d8bd9b bda28b 96807e 756176 534765 32314c 312a45 48506c')
   grad('hide','d78545 59323a 2e2231 221c2a 151325 212039 52313a')
   grad('visor','3c314d:0 18223e:.26 07132a:.53 1b141f:.75 7b351e:.94 ff9800:1',vert)
   grad('edge','ed6222 ffb019 fff4a3 ffc129 ff6800')
@@ -80,9 +85,6 @@ function palette(){
 }
 function bolt(x,y,r=2.5){return e(ink,x,y+1,r)+e('chromeB',x,y,r)}
 const star=(x,y,r)=>at(x,y,p(light,'M0 -12L3 -4 12 -4 5 2 7 11 0 6 -7 11 -5 2 -12 -4 -3 -4Z'),0,r/12)
-function link(x,y,u,v,size,s,width=1){
-  return at(x,y,s,-Math.atan2(u-x,v-y)*180/Math.PI,width,Math.hypot(u-x,v-y)/size)
-}
 function glint(x,y,s){
   return at(x,y,e('shine',0,0,21)+p(snow,'M-24 0L-2 -2 0 -17 2 -2 24 0 2 2 0 17 -2 2Z'),-21,s)
 }
@@ -101,7 +103,7 @@ function bottle(x,y,angle,scale,back=false){
   const casing=scrap?'tin':rank===1?'chrome':beyond?'mirror':'gold'
   const cap=scrap?'copper':rank===1?'chrome':rank===2?'gold':beyond?'mirror':'shell'
   return at(x,y,
-    jet(0,224,43,flying?288:final?185:112)+
+    jet(0,224,43,race?89:flying?215:final?159:102)+
     p('navy','M-19 176H19L26 224Q0 233 -26 224Z')+
     many(5,i=>box(i===4?'metal':'chrome',-21-i,188+i*8,42+i*2,5,2))+
     p(casing,'M-33 39Q-33 12 0 -9Q33 15 33 45V162Q32 184 9 193H-9Q-33 184 -33 162Z')+
@@ -142,7 +144,7 @@ function fin(){
     many(3,i=>at(0,i*14,p('metalD','M-52 60L-2 101 7 116 -49 69Z')))
 }
 function rack(){
-  return at(110,171,
+  return at(0,0,
     many(3,i=>at(-49+i*37,10-i*14,
       box('navy',-19,-51,38,113,5)+at(0,-95,rocket(0,0,.92),-90)+
       box('metal',-20,-59,40,9,2)+
@@ -152,14 +154,14 @@ function rack(){
     many(3,i=>p('metal',`M${-70+i*3} ${20+i*11}l100 -14 -3 6 -95 15Z`)),-5)
 }
 function turbine(){
-  return at(118,204,e('goldD',0,0,106)+e('navyB',0,0,97)+e('goldD',0,0,94)+
+  return at(0,0,e('goldD',0,0,106)+e('navyB',0,0,97)+e('goldD',0,0,94)+
     many(18,i=>at(0,0,p(night?'goldD':'chromeD','M-6 -27Q-7 -54 24 -88L-3 -91Q-28 -66 -14 -27Z')+
       p('shellD','M-6 -27Q-7 -54 24 -88L15 -90Q-20 -55 -6 -27Z'),20*i))+
     e('halo',0,0,94)+e('goldD',0,0,46)+e('navy',0,0,39)+e('shellB',0,0,32)+
     e('metalD',0,0,17)+e('amber',0,0,12),-12,.8,1)
 }
 function wing(side){
-  return at(side<0?195:286,217,
+  return at(0,0,
     many(6,j=>{
       const i=5-j
       return at(-6*i,10*i,
@@ -181,29 +183,14 @@ function wing(side){
     e('mirror',2,0,41)+e('navyB',2,0,32)+e('amber',2,0,22)+e('halo',2,0,55),0,side,1)
 }
 function engine(){
-  return at(105,139,
+  return at(0,0,
     p('gold','M-38 0Q-19 -40 0 -47Q36 -22 39 0L20 170 -23 170Z')+
     p('navy','M-36 1H37L29 53H-28Z')+
     many(5,i=>box('chrome',-37+i,2+i*10,74-i*2,6,2))+
     p('shell','M-34 51H34L20 146 -21 146Z')+
     p('cream','M-28 52L0 75 27 52 1 120Z')+
-    many(3,i=>box('gold',-22-i*2,140+i*9,44+i*4,6,2))+jet(0,163,48,173),9)
+    many(3,i=>box('gold',-22-i*2,140+i*9,44+i*4,6,2))+jet(0,163,48,135),0)
 }
-function pack(){
-  let mount=box('navy',116,192,118,80,24)
-  if(beyond)mount=wing(-1)+wing(1)+mount
-  else if(ace) mount+=rack()
-  if(race) mount+=at(111,117,fin(),-6,1.18,1.46)+at(156,109,fin(),7,.88,1.32)
-  if(scrap)return part('backpack',mount+bottle(119,110,7,1.29))
-  if(rank===1)return part('backpack',mount+bottle(166,135,2,.92,true)+bottle(111,130,7,1)+
-    l('leather',10,'M90 214Q47 206 81 279')+l('gold',2,'M90 212Q47 205 81 277'))
-  if(rank===2)return part('backpack',mount+bottle(164,113,3,.95,true)+bottle(90,122,6,1.04)+
-    at(121,220,at(-118,-204,turbine()),0,.49,.52))
-  const twins=bottle(166,120,2,.92,true)+bottle(107,ace?200:147,6,ace?.91:1)
-  const vent=night?turbine():race?engine():at(108,166,fin(),-4,.94,.96)
-  return part('backpack',mount+twins+vent)
-}
-// The same windscreen and jaw tooling is used from Scrap through Beyond.
 function comb(){
   return many(3,j=>{
     const i=2-j
@@ -214,13 +201,13 @@ function comb(){
       (beyond?e('shine',12,-4,18,6)+p(snow,'M-12 5Q-1 -4 22 -7L18 -3Z'):''))
   })
 }
-function head(){
+function helmet(){
   const crown=scrap?'tin':rank===1?'chrome':final?'shell':'gold'
   const jaw=scrap?'tin':rank===1?'chrome':beyond?'mirror':'gold'
   const filter=e('navy',-28,17,17,16)+e(beyond?'mirror':jaw+'D',-30,16,15,15)+
     e('navyB',-31,16,11)+e('chromeD',-32,16,8)+e(ink,-32,16,6)+
     many(6,i=>at(-32,16,e('gold',0,-4,1.1),i*60))+e('amber',-32,16,2.4)
-  return part('helmet',at(254,94,
+  return (
     p(jaw,'M-40 -5Q-36 -39 4 -40Q45 -39 44 -4L42 23 30 41 4 44 -32 28Z')+
     p('navyD','M-36 13L-11 19 8 40 30 40 23 45 2 44 -31 29Z')+
     p(jaw,'M-20 9L43 6 43 25Q38 39 28 41L11 41Q2 39 -20 9Z')+
@@ -240,96 +227,13 @@ function head(){
     p(light,'M-33 -12Q-6 -26 45 -18L46 -16Q6 -22 -33 -12Z')+
     (scrap?scuffs(-12,-26,.52)+p('navyD','M-37 -20L-25 -14 -14 -20 -26 -18Z'):
       many(3,i=>at(-25+i*8,-19,p('gold','M-5 0L8 -15 12 -14 2 0Z'))))+
-    comb()+filter+(rank>=2?glint(-33,-24,.65):''),
-    flying?-22:[-15,-12,-4,-1,-9,-1][rank],.94,.94))
+    comb()+filter+(rank>=2?glint(-33,-24,.65):''))
 }
-function core(){
-  return part('core',at(267,213,
-    e(ink,0,3,35)+e('metalD',0,0,34)+e('navyD',0,0,29)+e('gold',0,0,26)+e('heart',0,0,24)+
-    p('#ffae00','M-5 22Q-24 12 -14 -7Q-14 4 -8 3Q3 -7 -3 -22Q10 -17 10 0L15 -8Q24 12 5 22Z')+
-    p(light,'M-3 21Q-15 15 -10 5L-6 12Q4 3 4 -8Q17 17 2 21Z')+e('halo',0,2,52,52,.55)+many(8,i=>at(0,0,bolt(0,31.4,1.45),i*45))+
-    p(snow,'M0 20Q-8 15 2 5Q12 20 0 20'),0,.94,1))
-}
-function strap(x,y,a,length){
-  return at(x,y,
-    box('leather',-10,0,20,length,6)+l('#ffce76',1,`M-7 3v${length-9}M7 3v${length-9}`,.7,'stroke-dasharray="3 3"')+
-    box('metalD',-13,29,26,26,4)+box('leather',-9,33,18,18,2)+box('goldY',-9,39,18,4)+
-    many(3,i=>bolt(0,64+i*9,1.7)),a)
-}
+
 function patch(x,y,angle,s=1){
   return at(x,y,box('leatherD',-20,-14,40,28,4)+
     l('#edaf69',1.6,'M-18 -11H17V11H-17Z',1,'stroke-dasharray="3 3"')+
     p('shade','M-14 5L4 -7 -3 1 12 -5 0 5Z'),angle,s)
-}
-function facing(){
-  if(ace)return p('gold','M195 155L262 178 298 146 324 157 308 227 260 280 202 233Z')+
-    p(beyond?'mirror':'navy','M201 154L262 181 297 149 319 159 304 221 260 273 207 229Z')+
-    many(4,i=>at(265,211,p('metal','M0 10L-12 -74 -2 -65 0 -44 6 -59Z'),-65+18*i))+
-    p('metal','M222 220L260 252 302 222 260 269Z')
-  if(race)return p('cream','M189 172L210 155 263 189 305 150 325 161 307 203 253 282Z')+
-    p('shell','M214 192L259 230 306 190 254 268Z')
-  if(night)return p('navy','M189 172L210 155 265 180 305 150 325 161 307 216 258 293Z')+
-    many(3,i=>at(265,220+i*12,p('metal','M-45 -18Q-28 8 0 9Q24 9 39 -19Q21 13 -1 24Z')))
-  if(rank===2)return p('creamD','M193 163L245 182 263 216 301 159 314 168 305 215 265 251Z')
-  return ''
-}
-function jacket(){
-  return part('armour',
-    p('coat','M169 187Q177 161 218 150L279 144Q337 152 332 192Q334 220 310 244L304 259 300 260 302 272 295 280 297 294 291 303Q245 322 185 303L182 291 192 278 188 266 190 250Q168 222 169 187')+
-    p('coatB','M187 171Q219 159 257 176L292 154Q329 163 330 199L322 221Q300 208 272 229L215 210Z')+
-    p('shade','M191 212Q200 227 241 230L294 224Q249 253 201 237L221 248 188 239Z')+
-    p('coatD','M206 224Q238 249 298 230L238 258 262 254 294 242Q254 270 223 261L248 278 196 262Z')+
-    p('shade','M199 259Q228 271 245 272L217 273 233 284Q209 269 191 267Z M294 244L269 264 304 253 286 272 298 270 280 290 282 267 262 275Z')+
-    p('coatD','M185 281L220 270 199 281Q219 294 257 295L289 286 295 300Q249 322 185 303L182 291 213 296Z')+
-    p('leather','M185 296Q240 315 293 294V310Q253 329 185 309Z')+
-    p('metal','M184 295Q241 314 293 293V296Q232 316 184 298Z')+
-    l(ink,7,'M283 165L221 302')+l('gold',3.5,'M283 165L221 302',1,'stroke-dasharray="1.8 1"')+
-    at(239,262,box('metal',-3,-2,6,16,2)+box(ink,-1,6,2,5),24)+facing()+
-    strap(203,155,scrap?1:-11,134)+strap(307,155,11,133)+
-    p('shade','M193 146L297 141 295 167 250 209 211 192Z')+
-    p(race?'cream':'leather','M195 124Q240 112 296 127L289 159 250 179 206 160Z')+
-    p('navy','M200 125Q251 119 292 129L271 150 221 150Z')+
-    box('navy',232,112,42,49,4)+p('shade','M219 118L287 113 279 167 252 173 215 144Z')+
-    p(rank===2||ace?'creamD':'coatD','M191 122Q205 141 253 155L262 179 244 183 207 166Z M294 123L299 157 271 179 266 155Z')+
-    p(race?'cream':'metal','M191 122Q216 140 252 151L256 160Q218 146 194 131Z M268 151L294 123 293 133 268 158Z')+
-    p('shade','M205 150L247 169 257 161 263 179 244 182Z')+
-    l('#ffeea0',1.15,'M201 138L211 162 244 179 257 176M271 174L295 155 294 144',.7,'stroke-dasharray="3 2"')+
-    bolt(229,160,3)+(scrap?patch(222,247,19,.7):'')+core())
-}
-function holster(){
-  const pistol=rank>=2&&!night
-  return part('holster',at(181,356,
-    box('leather',-7,-33,28,52,4)+box('metal',-5,-12,25,9,2)+
-    p('leather','M-24 6Q8 -9 29 1L20 75Q-12 91 -17 67Z')+
-    (pistol?at(0,10,
-      p('leatherD','M-6 7Q-26 -13 -44 -13L-43 -28 -7 -20 8 -4Z')+
-      box('metalY',-48,-30,10,21,3)+box('navy',-13,-27,26,69,7)+
-      box('shell',-15,-20,30,20,6)+e('metalD',0,-9,8)+e('amber',0,-10,4)+
-      many(3,i=>box('metal',-13+i,61+i*7,26-i*2,4,2))+e('amber',0,83,7,6),3):'')+
-    p('leather','M-24 5Q-6 23 29 2L21 63Q-9 80 -17 62Z')+
-    l('#ffc485',1.4,'M-20 14L-14 59Q-3 73 17 60L23 14',.76,'stroke-dasharray="3 3"')+
-    p('metal','M-25 5Q-7 20 29 1V7Q0 24 -24 10Z')+
-    p('leatherD','M-23 10L1 32 27 10 24 25 2 43 -21 31Z')+bolt(1,35,4),12))
-}
-function boot(x,y,side){
-  const lifted=flying||ace||(race&&side<0)
-  const spark=scrap&&side<0
-  return at(x,y,
-    (lifted?jet(-14,30,32,flying?193:90):'')+
-    p(ink,'M-28 19L-21 -26 21 -18Q30 -1 55 6Q76 12 69 35Q44 42 15 36L4 32 0 38H-28Z')+
-    p('leather','M-27 20L-21 -32 20 -31Q26 -4 58 8L67 25Q42 32 11 24L-27 24Z')+
-    p('navyD','M-25 -28Q-1 -13 26 -19L20 -12 32 -5 18 -3 34 5Q10 17 -10 -4L-26 -3Z')+
-    p('leatherY','M-13 -27Q4 -14 24 -21Q20 -13 9 -15L-5 -16 19 -10 29 -12Q22 -4 0 -8Z')+
-    p('metalD','M5 22Q8 3 25 -4L34 0Q20 6 17 25Z')+
-    p(final?'shellB':rank===2?'chromeB':'leatherB','M15 25Q26 2 47 4Q73 5 69 28Q43 34 15 25Z')+
-    p('rim','M24 15Q46 -6 67 15Q50 1 24 15')+
-    p('navyY','M-29 2Q-9 3 10 20L11 27 -29 25Z')+
-    box('metal',-29,19,32,6,2)+box('chrome',-29,27,32,3,1)+
-    e('metalD',-10,0,16)+e('navyB',-10,0,11)+e('amber',-10,0,6)+
-    p('metal','M2 22Q32 33 70 24L70 29Q46 37 3 27Z')+
-    (scrap&&!spark?'':e('halo',-12,34,42,19)+e(light,-12,34,15,2))+
-    (spark?many(9,i=>at(-13,30,p(i%2?light:hot,'M0 13L3 24 0 47Z'),55+i*10,.4+(i%4)*.22)):''),
-    lifted?(side<0?41:27):0,side<0?(lifted?.93:-.84):1,1)
 }
 function laces(){
   return p('hide','M-14 24L8 23 8 115 -13 119Z')+
@@ -339,83 +243,6 @@ function laces(){
       l('#c89265',2.2,'M-9 0L9 11M9 0L-9 11')+
       l('#ffe5ac',1,'M-9 0L9 11')))
 }
-function gaiter(front){
-  if(scrap)return p('leather','M-24 -8H26Q30 59 19 129H-23Q-17 82 -27 41Z')+
-    p(front?'tin':'copper','M-30 -8L26 -21 30 28 -24 45Z')+
-    many(4,i=>bolt(i%2?-19:19,i<2?-3:22))+
-    scuffs(0,10,.8)+box('leather',-23,60,46,14,3)+box('tin',-24,70,48,5,1)+
-    p('leatherD','M-22 83L19 93 25 84 21 102 24 117 -18 105 -20 94 12 97Z')
-
-  const guards=rank>1?
-    p('metal','M-31 12L-13 -24 24 -10 32 6 20 47 13 29 -11 27 -22 44Z')+
-    p(rank===2?'chrome':beyond?'mirror':'shell','M-29 11L-12 -19 23 -6 27 5 18 34 12 23 -11 21 -22 33Z')+
-    p('rim','M-30 8L-13 -24 17 -13 -10 -18Z')+
-    p(rank===2?'chrome':'metal','M-28 26L-14 19 -16 113 -22 99Z M11 22L26 43 16 106 12 109Z')+
-    (final?many(3,i=>at(-3,i*5-4,p('metal','M-16 -3L1 1 20 -3 1 5Z'))):''):''
-  return p('hide','M-21 -15L22 -19Q35 21 26 54Q16 101 23 135L-23 141Q-18 94 -28 62Q-38 28 -21 -15Z')+
-    p('hide','M-25 -12L13 -13Q24 15 18 50L6 117 -20 125Q-19 90 -27 60Q-34 25 -25 -12Z')+
-    p('leather','M-32 -15Q0 -2 32 -17L30 12Q1 23 -32 14Z')+
-    p('metal','M-32 -16Q0 -5 32 -18V-12Q0 2 -32 -11Z')+
-    p('shade','M-25 20Q0 10 26 20L19 83 -18 89Z')+laces()+guards+
-    p('rim','M-30 11L-24 13 -24 62 -18 94Q-32 50 -30 11')+
-    p('leather','M-25 111L20 101 22 116 -25 128Z')+
-    box('metalD',-19,112,17,12,2)+box('leather',-15,114,10,7,1)+
-    (final?
-      at(-24,35,
-        p('metal','M-11 -5Q-8 -18 0 -26Q10 -20 11 -5L7 65H-6Z')+
-        p('shell','M-11 -5L-20 -32Q-21 9 -6 52Z')+
-        many(4,i=>box('chrome',-8,49+i*6,16,4,1))+e('halo',0,73,20,26)+e(light,0,72,7,2),-4):'')
-}
-function breeches(front){
-  return p('cloth','M-31 -20Q-46 0 -49 31Q-52 51 -39 65L-35 76 -26 88 -27 99 -21 108 -25 114 -19 142Q3 156 23 145L24 123 29 117 23 109Q34 81 34 55L39 25Q31 -13 23 -20Z')+
-    p('shade','M-30 -18L28 -24 37 7Q28 36 0 38L20 19Q-6 38 -40 56L-10 21 -46 29Z',.63)+
-    p('clothD','M-35 61Q-6 45 24 24Q7 46 -10 53L13 48 -14 61Z',.6)+
-    p('rim','M-24 15L-30 43 -13 28 -24 47 -34 50Z',.42)+
-    p('clothD','M-45 53Q-33 77 -4 88L25 93Q0 94 -17 90L6 102Q-28 102 -36 72Z')+
-    p('clothD','M-23 90Q0 106 25 99L18 109 29 117 9 125 17 120 -19 128 -23 118 8 110 -22 106Z')+
-    p('shade','M-19 106Q9 112 23 102L7 114 -16 116 11 115 -19 127Z')+
-    p('rim','M-42 57L-23 82 -7 88 -26 82Z M-22 106L2 109 -14 111Z',.54)+
-    (scrap&&!front?patch(3,61,13):'')+
-    (race?p('cream','M-20 -10Q-39 42 -11 87L-3 94Q-22 50 -6 -6Z')+l(hot,2,'M-4 10Q-15 59 4 91'):'')+
-    (front?p('rim','M-27 -21Q-63 31 -33 70L-12 98 -40 70Q-67 33 -27 -21Z')+
-      l(hot,1.6,'M-23 -9Q-51 40 -28 66L-8 90',.54):'')
-}
-function leg(side,kx,ky,x,y){
-  const front=side===-1
-  return part(front?'near-hip':'far-hip',
-    link(front?213:270,357,kx,ky,150,breeches(front))+
-    link(kx,ky,x,y,146,at(0,0,gaiter(front),0,side<0?1:-1,1))+
-    boot(x,y,side))
-}
-function legs(){
-  const poses=[
-    [137,499,180,652,358,498,331,650],[189,501,88,652,382,465,408,625],
-    [178,501,132,652,341,487,363,628],[177,492,119,621,399,413,325,535],
-    [162,482,123,590,377,483,397,652],[219,488,160,652,367,485,405,622]]
-  const [a,b,c,d,f,g,h,i]=beyond?[219,478,154,606,374,456,324,582]:flying?[214,504,154,633,403,414,337,550]:poses[rank]
-  return leg(1,f,g,h,i)+p('clothD','M185 312L296 311 310 364Q268 408 230 390L178 370Z')+
-    leg(-1,a,b,c,d)+part('belt',p('leather','M186 300Q232 311 293 300L298 334Q252 350 181 333Z')+
-    l('#fbc278',1.2,'M184 328Q247 340 296 329',.8,'stroke-dasharray="3 3"')+many(3,i=>bolt(205+12*i,319+i,1.8))+
-    box('metalD',240,308,43,32,5)+box('navy',245,313,33,22,3)+star(261,323,10))+holster()
-}
-function sleeve(x,y,u,v){
-  return link(x,y,u,v,120,
-    p('coat','M-24 -18Q0 -46 23 -16Q31 9 24 46L21 57 26 66 20 76 24 84 18 101 21 113Q5 147 -23 119L-27 99 -25 94 -33 76 -30 69Q-38 17 -24 -18Z')+
-    p('shade','M-30 21Q-7 2 28 6L23 51 -7 40 -22 54Z')+
-    p('coatD','M-30 44Q-9 66 23 51Q11 66 -8 63L18 73 -15 74 -31 65Z')+
-    p('shade','M-30 55Q-17 69 12 71L-10 76 17 83 -18 83 -30 68Z')+
-    p('coatD','M-31 68L-15 74 -24 73Q-13 89 16 86L-6 95 17 102 -3 119 -23 111 -26 99 -24 95 -30 85Z')+
-    p('rim','M-27 4Q-34 47 -26 65L-14 73 -28 68 -17 83 -29 74 -24 89 -33 76 -30 66Q-38 41 -30 9Z')+
-    p('rim','M-24 36Q-26 47 -13 57L-21 42Z M-20 84L-6 89 -23 87Z',.5)+
-    p('coatD','M18 18Q9 44 -13 50L9 45 17 41 4 55 21 45Z')+
-    p('rim','M-26 60L-10 69 -24 64Z M-23 78L-9 85 -18 83Z M-25 97L-8 104 -20 103Z')+
-    l('#fda155',1,'M-16 14Q-25 31 -15 51M-13 76L-7 84 -9 93',.56,'stroke-dasharray="3 2"')+
-    (scrap?patch(-11,48,10,.77):race?p('cream','M-26 11L-13 5 -8 50 -15 65 -10 75 -16 84 -21 68Z'): '')+
-    p(rank===2?'chromeB':ace?'metalB':race?'creamB':'shellB','M-32 24Q-33 -35 1 -32Q27 -32 27 10Q-2 -1 -32 24Z')+
-    p('metal','M-32 21Q-8 -4 27 7V14Q0 5 -32 29Z')+
-    (rank===1?patch(-14,48,-16,.55):'')+(rank>1?glint(-21,-20,.56):'')+p('rim','M-32 24Q-34 -32 -1 -32Q-27 -25 -32 24')+
-    (scrap?scuffs(-4,-8,.53)+bolt(-21,4)+bolt(7,-16):many(3,i=>p(race||ace?'shell':'metal',`M${-22+i*3} ${6-i*6}q14 -11 ${42-i*7} -10q-21 2 -41 14`))))
-}
 function gauge(){
   return at(-4,62,
     e('navy',0,2,20)+e('metalD',0,0,19)+e('glass',0,0,15)+
@@ -423,31 +250,6 @@ function gauge(){
     many(7,i=>at(0,0,p(ink,'M-1 -12H1V-8H-1Z'),i*35-105))+
     p('#870925','M-4 5L7 -9 0 4Z')+bolt(0,0,2.2)+
     (final?e('halo',0,0,29,29,.52)+glint(10,-12,.48):''))
-}
-function fore(x,y,u,v,near=false){
-  return link(x,y,u,v,110,
-    e('coatB',0,4,24)+p('coat','M-23 -5Q-16 -10 22 -4L26 10 22 22 25 32 17 86 -18 86 -27 19Z')+
-    p('coatD','M-24 -1L-12 9 21 21 -9 18 25 32 -17 37 -26 18 -7 23Z')+
-    p('leather','M-30 26Q0 46 30 26L20 96 -19 96Z')+
-    p('metal','M-30 26Q0 46 30 26V33Q1 55 -30 33Z')+
-    p(race?'cream':rank>=2?'shell':'leather','M-25 38Q-6 48 19 39L5 77 -18 84Z')+
-    (final?p('metal','M-24 38L-14 44 -11 78Z M-10 45L-2 45 -5 75Z M1 44L13 42 0 72Z'):'')+
-    box('navy',-22,79,44,13,3)+box('metal',-22,82,44,5)+bolt(-11,53,3)+((rank===1&&near)||rank>1?gauge():''))
-}
-function glove(red){
-  const color=red?'red':'leather'
-  return p(color+'B','M-28 -12Q-24 -33 -4 -27L22 -22 26 11Q9 31 -20 20L-26 10Z')+
-    p(color+'D','M-20 -18Q-12 -40 3 -35L18 -29Q24 -20 9 -19L1 -22 -7 -10Z')+
-    p('rim','M-16 -25Q-8 -45 13 -32Q-6 -35 -9 -20Z')+
-    many(4,i=>at(9-i,-20+i*11,box(color+'Y',0,0,22-i*1.4,12,5)+
-      p('shade','M9 1L13 1 15 9 11 9Z')+l(light,1,'M4 2H10',.7),i*3-7))+
-    (red?at(-7,-3,box('#b50d27',-16,-15,32,30,4)+l('#ffbe89',1.6,'M-14 -13H14V13H-14Z',1,'stroke-dasharray="3 3"')+star(0,0,12),8):'')
-}
-function palm(){
-  return p('leatherB','M-34 5Q-24 -12 -25 -25L-17 -33 24 -26Q31 13 1 18L-25 24Z')+
-    many(4,i=>at(-20+i*12,-40+Math.abs(2-i)*4,
-      box('leather',0,0,13,36,6)+p('rim','M1 7Q3 -4 10 2Q5 2 2 16Z')+
-      p('shade','M0 12Q5 15 13 11V20H1Z')+p('gold','M1 12Q5 14 12 11V13Q8 15 1 13Z'),-7+i*3))
 }
 function rocket(x,y,s){
   return at(x,y,box('chromeY',-46,-17,47,34)+
@@ -468,15 +270,21 @@ function rotor(){
     e('halo',0,0,47)+many(6,i=>at(0,0,bolt(0,25,2.1),60*i))
 }
 function barrel(i){
-  const y=-55+(i-(rank-1)/2)*(ace?39:42)
-  const length=rank===1?64:ace&&i===1?108:80
-  return at(130,y,
-    box('navyY',-49,-22,50+length,44,8)+
-    box('chromeY',length-38,-22,19,44)+box('metalY',length-14,-24,16,48,3)+
-    e('metalY',length+3,0,10,24)+e(ink,length+4,0,8,20)+
-    rocket(length+45,0,.97)+
-    p('metalY',`M-7 -22H${length-36}L${length-42} -16H-7Z`)+
-    many(4,j=>box('metalY',length-70+7*j,-10,4,20,2)))
+  const y=-32+(i-(rank-1)/2)*30
+  const length=rank===1?202:222
+  return at(0,y,
+    box('navyY',110,-15,length-110,30,6)+
+    box('chromeY',length-42,-15,26,30)+box('metalY',length-14,-16,16,32,3)+
+    e('metalY',length+3,0,7,16)+e(ink,length+4,0,5,14)+
+    at(length+35,0,rocket(0,0,.75),0,1.12,1)+
+    p('metalY',`M136 -15H${length-42}L${length-46} -11H136Z`)+
+    many(4,j=>box('metalY',153+7*j,-8,4,16,2)))
+}
+function bearing(x,y,r){
+  return at(x,y,
+    e('navyD',0,0,34)+e('metalD',0,0,30)+e('navyB',0,0,23)+
+    e('shellB',0,0,18)+(final?star(0,0,14):bolt(0,0,8))+
+    many(6,i=>at(0,0,bolt(0,26,1.8),60*i))+(rank>=2?glint(-15,-23,.82):''),0,r/34)
 }
 function lensRing(x,r){
   return at(x,-50,e('navy',0,0,14,r)+e('metalY',3,0,13,r)+e('redY',8,0,11,r-3)+
@@ -491,64 +299,412 @@ function lance(){
     p('shellY','M86 -86L199 -141 147 -110 111 -74Z')
 }
 function gun(){
-  const grip=box('leather',-11,-47,25,86,5)+box('metalY',-13,29,30,9,4)
-  if(night) return grip+box('metalY',-37,-30,74,12,6)+at(0,-67,rotor(),15,.91)
-  if(scrap)return grip+box('tinY',-37,-70,88,45,8)+box('chromeY',47,-60,53,25)+
+  if(scrap)return box('tinY',-37,-70,88,45,8)+box('chromeY',47,-60,53,25)+
     many(4,i=>box('copperY',51+i*10,-66,6,37,2))+
     box('copperY',88,-71,24,47,5)+e(ink,112,-47,8,21)+e('heart',114,-47,5,14)+
     box('leatherY',-19,-80,21,13,4)+box('tinY',-50,-57,24,19,2)+
     e('chromeD',-5,-48,18)+e('navy',-5,-48,13)+bolt(-5,-48,7)+scuffs(26,-52,.5)
-  const nose=race?lance():many(rank,barrel)
-  const body=rank===1?'tin':'shell'
-  return grip+box('navyY',95,-32,71,29,7)+
-    box('chromeY',-80,-71,201,48,12)+box('leatherY',-86,-77,25,58,7)+
-    nose+
-    p('navyY','M-57 -23L-42 -72 48 -87 161 -85 142 -13 56 -12 32 -23Z')+
-    p(body+'Y','M-61 -22L-53 -60Q-11 -85 90 -87L105 -22Z')+
-    p('rim','M-53 -60Q0 -89 94 -87L98 -81Q6 -85 -53 -60Z')+
-    p('metalY','M-61 -27L105 -32V-22H-61Z')+
-    (rank===1?scuffs(2,-48,.85):
-      p('navyY','M-46 -45Q-3 -70 96 -74L96 -39Z')+
-      many(3,i=>p(race?'creamY':'metalY',`M${-40+15*i} ${-51+4*i}L76 ${-72+12*i}v7Z`)))+
-    (ace?p('metalY','M-35 -69L-85 -126Q-6 -114 65 -75Z')+
-      p('shellY','M-30 -71L-85 -126 15 -79Z')+
-      p('metalY','M110 -112L58 -79V-15L99 6 161 -1V-113Z'):'')+
-    box('metalY',90,-83,61,68,7)+
-    many(3,i=>box('navyY',113+i*9,-82,5,66,2))+
-    e('navyD',81,-55,34)+e('metalD',81,-55,30)+e('navyB',81,-55,23)+
-    e('shellB',81,-55,18)+(final?star(81,-55,14):bolt(81,-55,8))+
-    many(6,i=>at(81,-55,bolt(0,26,1.8),60*i))+
-    bolt(-41,-34)+bolt(-39,-57)+(rank>=2?glint(66,-78,.82):'')
+  if(race)return at(0,-8,lance()+
+    box('shellY',-20,-72,145,51,14)+p('creamY','M-18 -41L83 -73V-35Z')+
+    box('metalY',90,-83,61,68,7)+many(3,i=>box('navyY',113+i*9,-82,5,66,2)),0,.7,.53)+
+    bearing(57,-36,20)
+  // Leave a shallow comb behind the trigger to clear the fire port. The
+  // shroud widens towards the muzzles, independently of the grip spacing.
+  const twin=rank===2
+  return box('chromeY',-76,-43,138,17,5)+box('leatherY',-82,-48,19,29,5)+
+    box('navyY',98,-31,74,24,5)+many(rank,barrel)+
+    p('navyY','M-61 -26L-47 -40 33 -43 98 -58 153 -53 146 -5 73 -8 38 -26Z')+
+    p(twin?'shellY':'tinY','M-64 -26L-60 -36Q-41 -42 13 -41Q56 -41 98 -59L109 -13 62 -13 39 -26Z')+
+    p('rim','M-60 -36Q-41 -42 13 -41Q56 -41 98 -59L97 -55Q63 -40 10 -39Q-38 -40 -60 -36Z')+
+    p('metalY','M-64 -29L36 -30 69 -17H110V-12H64L37 -25H-64Z')+
+    (twin?p('navyY','M5 -34L95 -52 94 -16Z')+
+      many(3,i=>p('metalY',`M${-28+25*i} ${-34+i*3}L100 ${-53+13*i}v5Z`)):scuffs(-3,-33,.52))+
+    box('metalY',97,twin?-64:-54,53,twin?65:45,6)+
+    many(3,i=>box('navyY',114+i*10,twin?-63:-53,5,twin?63:43,2))+
+    bearing(89,-33,twin?27:24)+bolt(-48,-33,2.7)
 }
-function arms(){
-  const [x,y,a]=beyond?[247,355,6]:flying?[288,362,-42]:[[220,329,-10],[246,347,-5],[272,348,-31],[301,354,-44],[268,356,-35],[112,403,165]][rank]
-  const reach=beyond?117:133
-  const u=night?413:scrap?413:x+reach*Math.cos(a*Math.PI/180)
-  const v=night?310:scrap?222:y+reach*Math.sin(a*Math.PI/180)
-  const ax=beyond?145:night?156:scrap?121:ace?182:rank===1?134:149,ay=night?295:scrap?297:rank===1?293:310
-  const bx=night?368:ace?349:351,by=beyond?321:night||scrap?297:ace?306:318
-  const far=part('far-shoulder',sleeve(314,190,bx,by)+fore(bx,by,u,v)+
-    (night?at(u,v,gun(),25)+at(u,v,glove(false),25,-1,1):scrap?part('weapon',at(u,v,gun(),-61))+at(u,v,glove(false),-61):''))
-  const near=(scrap?'':part('weapon',at(x,y,gun(),a,beyond?.88:1,1)))+(night||scrap?'':at(u,v,palm(),a))+
-    part('near-shoulder',sleeve(183,193,ax,ay)+fore(ax,ay,x,y,true)+part('glove',at(x,y,glove(true),night?5:a)))
-  return {near,far}
+// Local frames: x across a bone, y along it. Only the skeleton supplies world anchors.
+let rig
+const pos = (o,s,a=0,sx=1,sy=sx)=>at(o.x,o.y,s,a,sx,sy)
+const direction = (u,v)=>Math.atan2(u.x-v.x,v.y-u.y)*180/Math.PI
+const along = (u,v,s)=>pos(u,s,direction(u,v))
+const pt = q=>n(q.x)+' '+n(q.y)
+const local = (q,o,a)=>on({x:0,y:0},-a,q.x-o.x,q.y-o.y)
+const cut = (name,d,content)=>{
+  const key=file+'-'+name
+  return '<clipPath id="'+key+'"><path d="'+d+'"/></clipPath><g clip-path="url(#'+key+')">'+content+'</g>'
 }
-function scarf(){
-  if(!final)return ''
-  if(night)return p('shellY','M245 143C134 143 168 58 42 64Q95 75 102 108L80 102Q128 154 201 158Z')+
-    p('metalY','M225 152Q156 154 142 116Q177 147 225 152Z M46 64Q137 68 155 119Q105 67 46 64Z')
-  if(ace)return p('navyY','M220 131Q175 111 160 163L175 195Q193 157 232 151Z')+
-    p('metalY','M171 148L178 142 190 168 183 175Z')
-  return p('creamY','M236 141C179 156 173 -4 34 40L81 54 62 71C136 35 152 169 221 156Z')+
-    p('shellY','M39 40C167 8 162 140 214 143C151 142 165 24 53 45Z')+
-    p('creamD','M63 70Q118 16 170 121Q119 47 63 70Z')
+const dark='#222333', rust='#a34e2b', pale='#efd3a1', accent=()=>night?'#813b98':race?'#a61722':'#ff8324'
+function headLayer(){
+  const {head,pose}=rig
+  const d='M-40 -6Q-39 -40 -3 -43L26 -53 19 -39Q52 -22 41 22L26 43 2 43 -31 26Z'
+  const art=p('#dfae5a',d)+p(dark,'M-27 -12Q6 -21 45 -12L44 10Q23 21 -19 12Z')
+  return pos(head,flat?art:helmet(),pose.lean/2+pose.look,B.head/88)
+}
+function packLayer(){
+  const {pose,chest,near}=rig
+  const shoulder=local(near.shoulder,chest,pose.lean)
+  const tank=box('#586377',-27,-17,54,169,23)+box(dark,-19,143,38,27,3)
+  if(!flat){
+    // All pack measurements are relative to the near shoulder in the spine frame.
+    // The crossbars run all the way from the outside cradle to the belt.
+    const pair=rank===1?[-120,-68,.76]:rank===2?[-134,-84,.89]:[-128,-82,1.01]
+    const [x,y,scale]=pair
+    const mate=x+scale*67
+    const rail=(w,h)=>at(w,h,
+      box('navyY',0,0,43-w,19,6)+box('metalY',0,2,43-w,6,2)+
+      many(4,i=>bolt(12+i*32,10,2.4)))
+    const mount=box('hide',-36,-7,98,139,14)+
+      (scrap?rail(-65,74):
+        p('navy',`M${x} 0H-20L38 94 27 124 ${x} 92Z`)+
+        rail(x,-10)+rail(x,86)+l('metal',8,`M${mate} -7L24 104`))
+    const tanks=scrap?bottle(-49,-24,0,.79):
+      bottle(mate,y+16,0,scale*.94,true)+bottle(x,y,0,scale)
+    const gear=night?at(-102,-6,turbine(),0,.88):
+      race?at(-103,-51,fin(),0,.86)+at(-91,-29,engine(),0,.92):
+      ace?at(-97,-33,rack(),0,.89)+at(-93,38,fin(),0,.68):
+      rank===2?at(x+33,-12,turbine(),0,.49):''
+    const wings=beyond?at(-56,26,wing(-1),0,.96,.75)+at(5,21,wing(1),-24,.78,.86):''
+    return pos(chest,wings+at(shoulder.x,shoulder.y,mount+tanks+
+      (beyond?at(-106,6,fin(),0,.68):gear)),pose.lean)
+  }
+  return pos(chest,at(shoulder.x,shoulder.y,
+    box(dark,-21,14,72,104,13)+(scrap?'':at(-5,-3,tank))+
+    at(scrap?-25:-42,-2,tank,0,scrap?1.16:1)),pose.lean)
+}
+function core(){
+  return at(race?-15:14,race?35:rig.pose.hands[1]==='front'?27:37,
+    e(ink,0,3,35)+e('metalD',0,0,34)+e('navyD',0,0,29)+e('gold',0,0,26)+e('heart',0,0,24)+
+    p('#ffae00','M-5 22Q-24 12 -14 -7Q-14 4 -8 3Q3 -7 -3 -22Q10 -17 10 0L15 -8Q24 12 5 22Z')+
+    p(light,'M-3 21Q-15 15 -10 5L-6 12Q4 3 4 -8Q17 17 2 21Z')+e('halo',0,2,52,52,.55)+many(8,i=>at(0,0,bolt(0,31.4,1.45),i*45))+
+    p(snow,'M0 20Q-8 15 2 5Q12 20 0 20'),0,race?.63:.79,race?.7:.84)
+}
+function strap(x,y,a,length){
+  return at(x,y,
+    box('leather',-10,0,20,length,6)+l('#ffce76',1,`M-7 3v${length-9}M7 3v${length-9}`,.7,'stroke-dasharray="3 3"')+
+    box('metalD',-13,29,26,26,4)+box('leather',-9,33,18,18,2)+box('goldY',-9,39,18,4)+
+    many(3,i=>bolt(0,64+i*9,1.7)),a)
+}
+function holster(){
+  const pistol=rank>=2&&!night
+  return at(-14,12,
+    box('leather',-7,-33,28,52,4)+box('metal',-5,-12,25,9,2)+
+    p('leather','M-24 6Q8 -9 29 1L20 75Q-12 91 -17 67Z')+
+    (pistol?at(0,10,
+      p('leatherD','M-6 7Q-26 -13 -44 -13L-43 -28 -7 -20 8 -4Z')+
+      box('metalY',-48,-30,10,21,3)+box('navy',-13,-27,26,69,7)+
+      box('shell',-15,-20,30,20,6)+e('metalD',0,-9,8)+e('amber',0,-10,4)+
+      many(3,i=>box('metal',-13+i,61+i*7,26-i*2,4,2))+e('amber',0,83,7,6),3):'')+
+    p('leather','M-24 5Q-6 23 29 2L21 63Q-9 80 -17 62Z')+
+    l('#ffc485',1.4,'M-20 14L-14 59Q-3 73 17 60L23 14',.76,'stroke-dasharray="3 3"')+
+    p('metal','M-25 5Q-7 20 29 1V7Q0 24 -24 10Z')+
+    p('leatherD','M-23 10L1 32 27 10 24 25 2 43 -21 31Z')+bolt(1,35,4),0,.84)
+}
+function flyingCoat(d,m,f,h,j,collar){
+  const {chest,pelvis,pose,near}=rig
+  const strapOver=(start,end)=>strap(start.x,start.y,direction(start,end),Math.hypot(start.x-end.x,start.y-end.y))
+  const facing=final?p(beyond?'mirror':race?'cream':'navy','M-58 -6L9 15 57 -11 59 39 13 90 -47 41Z')+
+    many(3,i=>at(11,45+i*10,p('metal','M-55 -32L0 3 45 -31 36 -15 0 12 -52 -17Z'))):''
+  const coat=p('coat',d)+cut('tailoring',d,
+    p('coatB','M-80 -28H73V34Q12 64 -65 48Z')+
+    p('shade','M-66 12Q-24 57 57 37L28 74 -65 64Z')+
+    p('coatD','M-64 45Q-24 81 44 52L18 69 39 64Q-17 94 -50 68Z')+
+    p('coatD','M-62 76L-8 94 57 68 18 95 44 89 -20 112Z')+
+    p('shade','M-51 90L-5 107 56 80 37 121 -43 128Z')+
+    p('coatD','M-67 99L-33 99 -3 121 49 101 64 128 -55 144Z')+
+    l(ink,7,'M34 -6L-20 142')+l('gold',3,'M34 -6L-20 142',1,'stroke-dasharray="1.5 1"')+
+    at(-13,118,box('gold',-3,-6,6,16,2),23)+facing+
+    strapOver(on(m,0,18,-19),on(h,0,1,-19))+
+    strapOver(on(f,0,-5,-18),on(j,0,10,-18))+
+    (rank<2?patch(-11,85,-12,.72):'')+
+    p('shade','M-64 -8H64L20 42 -53 19Z'))
+  const collarArt=p('leather',collar)+p('hide','M-44 -41Q-3 -64 45 -42L26 -13 0 -10Z')+
+    p(rank>=2?'creamD':'coatD','M-48 -45Q-29 -24 6 -21L15 3 -4 7 -36 -9Z M45 -42L44 -12 21 4 17 -22Z')+
+    p('metal','M-48 -45Q-32 -31 6 -23L9 -17 -42 -34Z M17 -22L45 -43 44 -35 17 -16Z')+
+    l('#fbc687',1.1,'M-41 -30L-31 -11 -5 3 10 1M23 -1L39 -14 42 -29',.86,'stroke-dasharray="3 2"')+bolt(-21,-11)
+  const belt=p('leather','M-54 -32Q-2 -21 52 -32L56 -4Q8 8 -55 -4Z')+
+    p('metal','M-54 -32Q-2 -21 52 -32V-29Q3 -18 -54 -29Z')+
+    many(3,i=>bolt(-37+i*12,-17,2.5))+box('metalD',-3,-29,40,29,4)+
+    box('navy',2,-24,30,19,2)+star(17,-15,8)
+  return pos(chest,coat+collarArt+core(),pose.lean)+pos(pelvis,belt,pose.hips)+
+    pos(near.hip,holster(),direction(near.hip,near.knee))
+}
+function torsoLayer(){
+  const {chest,near,far,pelvis,pose}=rig
+  const c=q=>local(q,chest,pose.lean), m=c(near.shoulder), f=c(far.shoulder)
+  const h=c(near.hip), j=c(far.hip), height=B.spine
+  const jacket='M'+pt(on(m,0,-3,-18))+'Q0 -34 '+pt(on(f,0,8,-16))+
+    'Q'+pt(on(f,0,29,36))+' '+pt(on(j,0,22,-55))+
+    'L'+pt(on(j,0,29,3))+'Q0 '+(height+18)+' '+pt(on(h,0,-27,4))+
+    'L'+pt(on(h,0,-19,-55))+'Q'+pt(on(m,0,-17,45))+' '+pt(on(m,0,-3,-18))+'Z'
+  const collar='M-47 -45Q-18 -27 11 -24L46 -43 43 -7 16 6 -37 -12Z'
+  const pelvisShape=pos(pelvis,p(flat?'#d8b886':'cool','M-43 -20H42L36 3Q11 6 6 17Q-2 8 -30 6Z'),pose.hips)
+  if(!flat)return pelvisShape+flyingCoat(jacket,m,f,h,j,collar)
+  return pelvisShape+pos(chest,p(rust,jacket)+p('#582529',collar)+e('#f6ac3d',race?-16:14,race?32:36,24),pose.lean)+
+    pos(pelvis,p(dark,'M-52 -31Q0 -21 52 -31L56 -5Q1 5 -56 -6Z'),pose.hips)
+}
+function foot(a,near){
+  const path='M-16 -16Q1 -23 15 -16Q24 3 42 7Q57 10 53 28Q26 34 2 28H-20Q-23 15 -16 -16Z'
+  if(!flat){
+    const depth=near?.94:1
+    const resting=!a.sole
+    const jetLength=race&&near?30:flying?132:beyond?78:near?42:69
+    const shadow=resting?e('contact',a.ankle.x+16,GROUND[near?'near':'far'],59,11):''
+    const art=(!resting?jet(-8,29,23,jetLength):'')+
+      p('hide',path)+p('leatherD','M-19 13Q13 12 20 -5L29 2Q19 16 5 27L-21 28Z')+
+      p(near?'leatherY':'navyY','M-13 -16Q-4 -6 17 -15L15 -9 21 0 -4 -2 11 1 -9 4Z')+
+      p('metal','M4 23Q15 6 29 2L35 5 13 26Z')+
+      p(final?'shellB':rank===2?'chromeB':'leatherB','M12 26Q20 5 36 6Q56 9 53 26Z')+
+      p('rim','M21 14Q36 -2 50 15Q36 5 21 14')+
+      e('metalD',-7,5,13)+e('navyB',-7,5,9)+e('amber',-7,5,4.5)+
+      p('navyY','M-21 22Q23 28 54 23L53 34H6L1 31 -2 34H-21Z')+
+      p('metal','M-21 23Q18 27 54 22V26Q17 31 -21 26Z')+
+      (!near?p('#141d38',path,.22):'')+
+      (scrap&&near?many(7,i=>at(-18,21,p(i%2?light:hot,'M-1 4L1 14 -1 36Z'),60+20*i,.44+i%3*.19)):'')+
+      (final||near?e('halo',-10,29,26,14)+e(light,-10,28,9,1.5):'')
+    return shadow+pos(a.ankle,art,a.sole,depth,1)
+  }
+  return pos(a.ankle,p(near?dark:'#141628',path)+p('#101126','M-20 25H54L53 34H-20Z'),a.sole)
+}
+// Use the rig's continuous envelope, rounding the two sides of its joint.
+// The inside seam meets before the joint, the outside travels around it.
+function tailored(a,b,c,leg){
+  const radii=leg?[33,22,16]:[21,16,11.5]
+  const base=limb(a,b,c,radii)
+  const first=direction(a,b), second=direction(b,c)
+  const turn=((second-first+540)%360)-180
+  if(Math.abs(turn)<2)return base
+  const [top,r,end]=radii
+  const side=(sign)=>{
+    const upper=(x,y)=>pt(on(a,first,x*sign,y))
+    const lower=(x,y)=>pt(on(b,second,x*sign,y))
+    const elbow=(x,y)=>pt(on(b,first,x*sign,y))
+    const inside=turn*sign<0
+    const sweep=turn>0?1:0
+    const inset=inside?Math.min(58,r*Math.tan(Math.abs(turn)*Math.PI/360)):0
+    const joint=inside?'Q'+elbow(r,-inset)+' '+lower(r,inset+7):
+      'A'+r+' '+r+' 0 0 '+sweep+' '+lower(r,0)
+    const start=inside?elbow(r,-inset-7):elbow(r,0)
+    const startLower=inside?lower(r,inset+7):lower(r,0)
+    const width=leg?38:20.5
+    // Tight elbows need room for the forearm on the inside of a bend.
+    const run=(leg?B.thigh:B.upperArm)-inset-(inside?7:0)
+    const high=[upper(top,0),upper(width+2,run*.18),upper(width,run*.31),upper(width-3,run*.49)]
+    const mid=leg?[upper(35,run*.69),upper(31,run*.77),start]:[upper(18,run*.67),upper(16,run*.87),start]
+    const low=leg?[lower(26,inset+36),lower(27,65+inset*.42),lower(22,91)]:[lower(18,inset+14),lower(17,61+inset*.36),lower(13,86)]
+    const cuff=[lower(end,leg?126:94),pt(on(c,second,sign*end,0))]
+    if(sign===-1)return 'M'+high[0]+'C'+high.slice(1).join(' ')+'C'+mid.join(' ')+joint+'C'+low.join(' ')+'Q'+cuff.join(' ')
+    const back=inside?'Q'+elbow(r,-inset)+' '+start:'A'+r+' '+r+' 0 0 '+(1-sweep)+' '+start
+    return 'A'+end+' '+end+' 0 0 0 '+cuff[1]+'Q'+cuff[0]+' '+low[2]+'C'+low[1]+' '+low[0]+' '+startLower+back+
+      'C'+mid[1]+' '+mid[0]+' '+high[3]+'C'+high[2]+' '+high[1]+' '+high[0]
+  }
+  return side(-1)+side(1)+'A'+top+' '+top+' 0 0 0 '+pt(on(a,first,-top,0))+'Z'
+}
+function bootShaft(near){
+  const guard=rank===2?'chrome':beyond?'mirror':'shell'
+  return p('hide','M-33 14Q1 4 34 15V166H-33Z')+
+    p('leather','M-32 14Q2 3 31 13L28 30Q-4 20 -29 31Z')+
+    p('metal','M-32 13Q-3 2 32 13V16Q0 7 -32 17Z')+
+    p('shade','M-27 28Q-6 20 24 28L14 97 -18 94Z')+
+    pos({x:near?3:7,y:6},laces(),0,near?.85:.69,1.02)+
+    (rank>=2?p('metal','M-28 1L0 -13 26 1 22 47 13 78 12 24 -12 24 -16 74 -27 55Z')+
+      p(guard,'M-26 4L1 -10 26 5 21 31 16 45 12 19 -10 19 -18 42Z')+
+      p('shade','M-22 3Q-2 13 18 3L11 19 -10 19Z',.65)+
+      many(3,i=>at(0,i*4,p('metal','M-14 3L2 7 17 2 2 10Z')))+
+      p(guard,'M-24 32L-16 90 -18 121 -27 108Z'):'')+
+    p('rim','M-23 10L-19 11 -23 68 -14 127 -28 82Z',.72)+
+    box('leather',-22,118,44,14,3)+box('metal',-21,120,12,10,2)+box('hide',-18,122,7,6,1)+
+    p('leatherY','M-20 132L18 136 22 145 -12 141 18 150 -18 150Z')+
+    (scrap?p(near?'tin':'copper','M-26 2L20 -3 29 29 -28 47Z')+scuffs(-2,18,.54)+bolt(-15,11)+bolt(14,24):'')
+}
+function suitLeg(a,near,d){
+  const upper=along(a.hip,a.knee,
+    box(near?'wool':'cool',-41,-43,82,239)+
+    p('shade','M-45 -9H41V34L13 65 -32 78Z',.78)+
+    p('clothD','M-37 24Q-9 25 31 9Q14 27 -16 40L9 43 -28 52Z',.82)+
+    p('shade','M-25 39Q2 44 38 11L35 35 7 60 23 39 -18 51Z',.76)+
+    p('rim','M-36 27L-25 40Q-33 61 -21 94L-37 77Z',.52)+
+    l('#76504a',1.5,'M-24 -8Q-33 65 -18 119',.65)+
+    l('#ffe0a0',1.5,'M-26 -8Q-35 65 -20 119',.8)+
+    p('clothD','M-37 69Q-5 107 29 89Q17 102 -2 104L26 116 -15 123 -30 105Z')+
+    p('shade','M-30 89Q-9 106 29 97L6 112 -13 104Z')+
+    p('clothD','M-32 113Q-4 131 25 113L12 130 21 138 -18 151 -28 132Z')+
+    p('shade','M-26 119Q5 133 25 116L9 135 -21 129Z')+
+    p('rim','M-28 100Q-21 112 -5 116L-22 113Z M-15 138L16 130 -12 143Z',.62)+
+    (scrap&&!near?patch(4,79,12,.78):''))
+  const lower=along(a.knee,a.ankle,
+    p(near?'wool':'cool','M-25 -14Q-6 -21 24 -8L33 29 -32 32Z')+
+    p('shade','M-33 -17L4 -1 24 -5 17 11 -27 17Z',.72)+bootShaft(near))
+  return p(near?'wool':'cool',d)+cut(near?'nearTrouser':'farTrouser',d,upper+lower)+
+    (!near?p('#112044',d,.21):'')+
+    (final?along(a.knee,a.ankle,at(-21,60,p('metal','M-9 0L0 -21Q13 0 7 50H-5Z')+
+      p('shell','M-9 1L-16 -25 -8 30Z')+many(3,i=>box('chrome',-7,36+i*6,14,4,1))+
+      e('halo',0,53,20,28)+e(light,0,53,7,2),0,.86)):'')
+}
+function legLayer(a,near){
+  const d=tailored(a.hip,a.knee,a.ankle,true)
+  if(!flat)return suitLeg(a,near,d)+foot(a,near)
+  const boot=along(a.knee,a.ankle,p(near?dark:'#141628','M-35 17Q0 6 35 15V176H-35Z'))
+  return p(near?pale:'#aa998c',d)+cut(near?'frontBoot':'backBoot',d,boot)+foot(a,near)
+}
+function jacketSleeve(a,near,d){
+  const inside=Math.sign(Math.sin((direction(a.elbow,a.wrist)-direction(a.shoulder,a.elbow))*Math.PI/180))
+  const upper=along(a.shoulder,a.elbow,
+    box('coat',-23,-28,46,157)+
+    p('shade','M-29 12Q-3 -3 30 15V52L-28 66Z')+
+    p('rim','M-19 20Q-18 49 -10 74L-20 57Z',.54)+
+    l('#fcaf63',1.1,'M-13 9Q-12 38 -8 61',.58,'stroke-dasharray="3 2"')+
+    at(0,68,p('coatD','M-21 -12Q1 -3 21 -7L17 9 -10 17 8 21 -20 30Z')+
+      p('shade','M-20 3Q-9 13 18 8L-12 19Z'),0,inside,1)+
+    (rank<2?patch(-6,34,17,.64):''))
+  const forearm=along(a.elbow,a.wrist,
+    p('coat','M-19 9Q-15 -16 -3 -17Q11 -16 17 8V115H-18Z')+
+    p('rim','M-15 -7Q-4 -18 7 -11Q-6 -12 -15 -1Z',.46)+
+    p('coatD','M-18 1Q-5 12 18 8L-5 20 16 22Q5 34 -19 28Z')+
+    p('shade','M-19 9Q4 17 18 11L-1 23 -14 19Z')+
+    p('leather','M-24 36Q0 49 24 36V114H-22Z')+
+    p('metal','M-24 37Q0 49 24 37V42Q0 55 -24 42Z')+
+    (rank>1?p(beyond?'mirror':race?'cream':'shell','M-21 46Q0 53 22 45L14 84 -16 92Z')+
+      p('metal','M-18 46L-12 49 -9 87 -16 92Z'):'')+
+    box('navy',-22,90,44,13,2)+box('metal',-21,92,42,4)+
+    (rank>1||rank===1&&near?at(2.5,20,gauge(),0,.73):''))
+  const cap=along(a.shoulder,a.elbow,at(0,0,
+    p(rank===2?'chromeB':rank<2?'coatB':ace?'goldB':'shellB','M-28 18Q-32 -25 -4 -29Q27 -33 29 16Q-1 -1 -28 18Z')+
+    p('rim','M-28 16Q-33 -20 -5 -29Q-29 -15 -28 16Z')+
+    p(rank<2?'leather':'metal','M-28 16Q0 -1 29 14V20Q2 6 -28 22Z')+
+    (rank>1?many(3,i=>p('metal',`M-22 ${6-i*5}q17 -12 ${42-i*6} -3q-20 -5 -40 6`))+glint(-21,-14,.49):bolt(-8,0,3)),0,.85))
+  return p('coat',d)+cut(near?'sleeveNear':'sleeveFar',d,upper+forearm)+cap+(!near?p('#121b3b',d,.28):'')
+}
+function armLayer(a,near){
+  const d=tailored(a.shoulder,a.elbow,a.wrist,false)
+  if(!flat)return jacketSleeve(a,near,d)
+  return p(near?'#bf6333':'#653338',d)+
+    cut(near?'frontCuff':'backCuff',d,along(a.elbow,a.wrist,box(dark,-28,59,56,65)))+
+    along(a.shoulder,a.elbow,p(near?accent():'#683e38','M-28 19Q-35 -23 -5 -29Q27 -33 29 16Q-1 0 -28 19Z'))
+}
+function handleAngle(a){
+  if(night)return direction(a.wrist,a.palm)+180
+  return rig.weapon.angle
+}
+function role(a){return night?'blade':rig.pose.hands[a===rig.near?0:1]}
+function holding(a){return ['blade','rear','front'].includes(role(a))}
+// At a forward station the palm is under the load. The four fingertips turn up
+// on the visible side of a steel saddle that bolts to the lower barrel.
+function cradle(){
+  return p('leatherB','M-23 -4Q-32 -12 -27 -27Q-25 -33 -18 -24L-8 -14 18 -16 22 5Q12 22 -12 16Z')+
+    box('navyY',-25,-37,50,33,7)+box('metalY',-25,-12,50,9,3)+
+    p('leatherD','M-23 -9Q-18 0 22 -10Q20 22 -10 16L-24 7Z')+
+    many(4,i=>at(-16+i*10,-2,
+      p('leather','M-5 6V-22Q-4 -28 2 -27L6 -23V-4Q6 2 2 6Z')+
+      p('coatB','M-5 -18V-26Q0 -32 5 -26V-18Q1 -21 -5 -18Z')+
+      p('rim','M-5 -22Q-6 -33 4 -27Q-3 -29 -5 -22Z')+
+      l(ink,1.4,'M-4 -9L5 -10M-3 -18H5',.8),-12+3*i,1,[.89,1.13,1.04,.78][i]))+
+    p('rim','M-19 6Q6 9 18 0Q8 13 -19 6',.6)
+}
+function gripShaft(trigger){
+  return (trigger?l('metal',3.6,'M9 1Q36 5 31 -33')+p('gold','M15 -32L22 -32 18 -14 24 -9 15 -12Z'):'')+
+    p('hide','M-13 -46H13L9 -4 12 24 -10 24 -8 -7Z')+
+    box('metalY',-12,20,25,6,2)+box(ink,-13,-37,26,15,2)+
+    box('metalY',-14,-35,28,4,1)+box('#ce8748',-8,-31,3,10)+
+    box('metalY',-13,-23,26,3,1)+
+    p('metal','M-8 -21H-4L-6 20H-10Z')
+}
+function pointingHand(a){
+  // Align the index knuckle with the raised forearm.
+  return pos(a.palm,
+    p('redB','M-13 19L-18 8Q-24 -5 -13 -17L9 -22Q21 -17 17 5L10 21Z')+
+    p('red','M2 -12L6 -46Q9 -54 15 -48L15 -30 13 -9Z')+
+    l('#6d132a',1.6,'M5 -32L14 -30M5 -40L14 -39')+
+    p('rim','M5 -35L7 -47Q10 -54 14 -48L9 -46Z')+
+    many(3,i=>at(-13+i*8,-11-i*2,box('red',-5,-8,10,15,4)+p('rim','M-4 -3Q-1 -12 4 -5Z')))+
+    p('redD','M9 4Q28 -9 25 -17Q21 -21 16 -13L8 -10Z')+
+    at(-2,1,box('#ae1426',-12,-10,24,21,2)+
+      l(light,1.2,'M-10 -9H10V9H-10Z',1,'stroke-dasharray="2 2"')+star(0,0,9),-8),
+    direction(a.wrist,a.palm)+180)
+}
+function handLayer(a,near){
+  const angle=holding(a)?handleAngle(a):direction(a.wrist,a.palm)
+  const color=near?'#ce2530':'#382030'
+  if(!flat){
+    const c=near?'red':'leather'
+    const wrist=along(a.wrist,a.palm,p(c,'M-11 -8Q0 -3 11 -8L16 18 -15 19Z'))
+    if(near&&(beyond||flying))return wrist+pointingHand(a)
+    if(role(a)==='front')return wrist+pos(a.palm,cradle(),angle)
+    const palm=p(c+'B','M-22 -10Q-16 -23 3 -18Q17 -16 19 1L13 14Q-2 26 -17 14Z')
+    const digits=many(4,i=>at(near?0:-9,-13+i*8.3,
+      p(c+'Y','M-3 -3Q0 -6 6 -5L21 -4Q27 -1 21 5L3 5Q-4 5 -3 -3Z')+
+      p(c+'B','M13 -4Q20 -6 23 -1Q24 6 15 4Z')+
+      p('rim','M-1 -2Q3 -7 17 -4L10 -2Z',.82)+
+      l(ink,1.1,'M12 -3L14 3',.76),
+      -6+i*4,near?.87:1.1-i*.054,1))
+    const thumb=p(c+'D','M-19 3Q-24 -8 -13 -17L1 -19Q9 -18 11 -11Q10 -7 4 -7L-5 -10 -10 2Z')+
+      p('rim','M-18 -8Q-10 -25 7 -16Q-7 -18 -18 -8Z')+
+      p(c+'B','M-2 -18Q7 -19 10 -12Q11 -7 4 -8L-4 -12Z')
+    const badge=near?at(-8,1,box('#a61127',-11,-11,22,22,3)+l('#ffc279',1.3,'M-10 -10H10V10H-10Z',1,'stroke-dasharray="3 2"')+star(0,0,9),5):''
+    // The tang is drawn between the palm and curled fingers. Its exposed
+    // ends meet the receiver and pommel in the weapon group.
+    const shaft=holding(a)?box('hide',-8,-20,17,41,2):''
+    if(near&&ace){
+      const web=box('leather',-7,-28,15,55)+l(light,1,'M-5 -28V27M5 -28V27',.72,'stroke-dasharray="2 3"')
+      return wrist+pos(a.palm,palm+web+digits+thumb+badge,-4)
+    }
+    return wrist+pos(a.palm,palm+shaft+digits+thumb+badge,angle)
+  }
+  const fingers=box(color,-17,-17,35,35,10)+at(-9,-12,box(color,-11,-7,26,14,7),-12)
+  return along(a.wrist,a.palm,p(color,'M-14 -6H14L19 20H-18Z'))+pos(a.palm,fingers,angle)
+}
+function handle(a){
+  if(!flat){
+    if(role(a)==='front')return pos(a.palm,box('navyY',-24,-39,48,32,5),handleAngle(a))
+    return pos(a.palm,gripShaft(role(a)==='rear'),handleAngle(a))
+  }
+  return pos(a.palm,box('#382430',-8,-38,16,67,4)+box('#db9646',-11,24,22,5,2),handleAngle(a))
+}
+// Short raised receiver, with circular bearings and the same barrel cluster as the long gun.
+function shoulderGun(){
+  const count=ace?3:2
+  const len=ace&&!beyond?135:165
+  return box('leatherY',-53,-79,36,50,9)+box('goldY',-50,-80,11,54,3)+
+    many(count,i=>{
+      const length=len-(count===3&&i!==1?21:0)
+      return at(0,-54+(i-(count-1)/2)*29,
+        box('navyY',5,-15,length-53,30,5)+
+        box('chromeY',length-78,-16,18,32,2)+
+        box('goldY',length-59,-16,10,32,3)+
+        e('metalY',length-49,0,7,16)+e(ink,length-48,0,5,14)+
+        at(length-32,0,rocket(0,0,.69),0,.8,1))
+    })+
+    p('shellY','M-48 -33V-75L4 -92 31 -88V-23L8 -14 -25 -17Z')+
+    p('metalY','M-47 -75L-37 -85 20 -84 34 -96V-14L11 -9 -37 -19 -37 -24 17 -19 17 -78Z')+
+    many(3,i=>box('metalY',30+i*5,-86,3,68,1))+
+    p('navyY','M-41 -69L9 -81 9 -34 -41 -46Z')+
+    many(3,i=>p('goldY',`M-42 ${i*6-65}L7 ${i*11-72}v6Z`))+
+    e('metalD',4,-53,27)+e('navyB',4,-53,22)+e('shellB',4,-53,17)+
+    (ace?star(4,-53,13):bolt(4,-53,7))+glint(-12,-73,.76)
+}
+function weaponLayer(){
+  const {near,far,weapon:w}=rig
+  if(!flat){
+    if(night)return [near,far].map(a=>handle(a)+pos(a.palm,
+      box('metalY',-25,-39,50,12,4)+at(0,-53,rotor(),a===near?12:32,a===near?.69:.52),handleAngle(a))).join('')
+    const origin=role(near)==='rear'?near.palm:far.palm
+    const casing=ace||flying?at(14,-16,shoulderGun()):scrap?at(0,-9,gun(),0,.9,.83):gun()
+    return [near,far].filter(holding).map(handle).join('')+pos(origin,casing,w.angle)
+  }
+  if(night)return [near,far].map(a=>handle(a)+pos(a.palm,
+    at(0,-57,many(3,i=>at(0,0,p(accent(),'M-6 2Q-31 -62 23 -95L9 4Z'),i*120))+e(dark,0,0,20)),handleAngle(a))).join('')
+  const origin={x:w.at[0],y:w.at[1]}
+  const length=scrap?86:race?264:beyond||flying?176:ace?143:278
+  const width=scrap?26:race?28:ace?74:43
+  const housing=box(accent(),race?-11:-40,-width-(race?12:16),length+(race?11:40),width,10)
+  return pos(origin,housing,w.angle)+[far,near].filter(holding).map(handle).join('')
 }
 function figure(){
-  const {near,far}=arms()
-  const upper=pack()+scarf()+far+jacket()+head()+near
-  const size=[.78,.87,1,1,.96,1][rank]
-  return at(beyond?302:[275,255,245,247,227,256][rank],690,
-    at(-245,-690,legs()+at(244,322,at(-244,-322,upper),beyond?0:flying?3:[13,14,0,-4,11,5][rank])),0,beyond?.91:size)
+  const {near,far}=rig
+  return part('pack',packLayer())+part('farArm',armLayer(far,false))+
+    part('farLeg',legLayer(far,false))+part('nearLeg',legLayer(near,true))+
+    part('torso',torsoLayer())+part('head',headLayer())+part('weapon',weaponLayer())+
+    part('farHand',handLayer(far,false))+part('nearArm',armLayer(near,true))+part('nearHand',handLayer(near,true))
 }
 // Layer the skyline from the hazy horizon to the nearest elevated roadway.
 function blimp(x,y,s){
@@ -624,8 +780,8 @@ function scene(){
     e('blaze',276,501,419)+
     many(17,i=>at(276,465,p('ray','M0 0L-26 670H47Z'),i*21))+
     e('sun',276,465,173)+e('shine',276,465,265)+
-    blimp(110,157,.82)+blimp(522,263,.32)+
-    falling(403,186,32,1.12)+falling(478,136,32,.68)+falling(459,238,32,.82)
+    blimp(110,157,.82)+blimp(538,158,.32)+
+    falling(403,186,32,1.12)+falling(478,136,32,.68)+falling(392,237,32,.82)
   const skyline=many(32,i=>box('#bd5866',i*20,504+i*53%141,17+i%12,405))+
     many(16,i=>tower(10+i*40,539+i*113%150,22+i*7%40,i%2,i<7))+
     box('haze',0,455,600,364)+
@@ -635,16 +791,19 @@ function scene(){
   const searchlights=many(3,i=>at([69,521,561][i],[704,733,843][i],
     p('beam','M-65 -740H70L4 0H-4Z')+e('shine',0,0,38),[40,-37,-54][i]))
   const front=tower(91,745,92,2,true)+tower(589,704,127,3)+tower(501,821,95,2)+tower(-16,626,116,2,true)+car(461,600,.78)+car(523,629,.49)+car(34,544,.54)
-  return part('sunset',sky)+part('city',skyline+front+box('dusk',0,503,600,564)+searchlights)+foreground()+at(277,466,at(-245,-322,figure()),13,.89)
+  return part('sunset',sky)+part('city',skyline+front+box('dusk',0,503,600,564)+searchlights)+foreground()+at(5,166,figure(),0,.96)
 }
 for(const [i,name] of names.entries()){
   flying=i===6
   file=name
   rank=i===7?3:i===6?2:i
   scrap=!rank; race=rank===4; night=rank===5; ace=rank===3; beyond=i===7; final=rank>2
+  rig=skeleton(flying?'8-wings':name)
+  const errors=faults(rig)
+  if(errors.length)throw Error(name+' '+errors.join(', '))
   defs=new Set()
   palette()
-  const body=i===6?scene():figure()
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 ${i===6?1067:720}">\n<defs>\n${[...defs].map(k=>colors[k]).join('')}</defs>\n${body}</svg>\n`
+  const body=flying&&!flat?scene():figure()
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 ${flying&&!flat?1067:720}">\n<defs>\n${[...defs].map(k=>colors[k]).join('')}</defs>\n${body}</svg>\n`
   writeFileSync(new URL(file+'.svg',import.meta.url),svg)
 }
