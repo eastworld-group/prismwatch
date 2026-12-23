@@ -1,8 +1,8 @@
-import type { CardEffect } from '../contracts/content';
 import type { StageId, WeaponId } from '../contracts/ids';
 import type { Feature } from '../contracts/meta';
 import type { RunResult } from '../contracts/sim';
 import { familyCounts } from './families';
+import { TIER_NAMES } from './items';
 
 /** Cards of one colour that the second star asks for. More than a power needs, so it takes a plan. */
 export const STAR_FAMILY = 8;
@@ -23,27 +23,19 @@ export const ECONOMY = {
   firstWin: 80,
   /** Once per goal, scaled by stage. */
   star: 60,
-  /** Extra Power for unlocking a part ability, even on the starter robot. */
-  partMarkPower: 5,
+  /** Extra Power for unlocking an ability of a place. */
+  markPower: 5,
   perBlocked: 3,
   /** Found on the field. */
   perElite: 10, perBoss: 25,
   /** Each stage after the first pays this much more. */
   perStage: 0.2,
-  /** Elites and bosses of one run that leave a piece of gear. */
-  piecesFromElites: 6,
   perAscension: 0.15,
   /** Endless pays per wave only up to here, so waiting is never the best plan. */
   endlessWaves: 60,
-  /** One loose piece of gear for this many waves cleared, and one for each elite. */
-  wavesPerPiece: 5,
-  /** Damage and city health of every purchase on the road. */
-  robot: { damage: 0.12, baseHp: 5 },
   weaponPower: 0.06,
   /** Each wall gun supports a fraction of the main arsenal. */
   turretShare: 0.06,
-  /** Another path. Up to the level of the best one, its levels then cost this share: it learns from the others. */
-  firstPath: 100, openPath: 250, catchUp: 0.5,
   /** Coins gathered while away. It fills up and then waits, so nothing is ever missed by not coming back sooner. */
   patrol: { hours: 8, perHour: 8, perStage: 4 },
 } as const;
@@ -57,29 +49,25 @@ export function lessonOf(losses = 0): number {
 
 export const starPay = (stage: StageId): number => Math.round(ECONOMY.star * (1 + ECONOMY.perStage * (stage - 1)));
 
-/** Missions, loose gear and what the home screen suggests. `goodChance`: how often a loose piece is Good and not Common. */
+/** Missions and what the home screen suggests. */
 export const PROGRESSION = {
   activeMissions: 3,
   missionsPerCrate: 3,
   healthyAbove: 80,
-  goodChance: 0.1,
   milestoneRange: 4,
 } as const;
 
 /** Cost to reach a level, by the level reached. The first few come fast, the last ones are a goal. */
-export const partCost = (to: number): number => Math.round(8 + 4 * (to - 1) + 0.5 * (to - 1) * (to - 1));
-/** What each purchase on the road costs. Up to 5 it is Rusty. 6 is the path itself, see `firstPath` and `openPath`. */
-export const levelCost = (to: number): number => (to < 6 ? [20, 30, 45, 60][to - 2]! : 60 + 20 * (to - 7) + (to - 7) * (to - 7));
-export const weaponCost = (to: number): number => 20 + 10 * (to - 2);
-export const RUSTY_MAX = 5, PATH_MAX = 20, WEAPON_MAX = 40, TURRET_MAX = 20;
+export const slotCost = (to: number): number => Math.round(8 + 4 * (to - 1) + 0.5 * (to - 1) * (to - 1));
+export const TURRET_MAX = 20;
 
 /** One new system at a time. `rusty` is Rusty's level, `path` any path owned. */
-export const FEATURE_UNLOCK: Readonly<Record<Feature, { readonly runs?: number; readonly stage?: StageId; readonly rusty?: number; readonly path?: true; readonly title: string; readonly text: string }>> = {
-  crates: { runs: 1, title: 'Crates', text: 'Open them for gear. Three alike make one better' },
-  orders: { runs: 2, title: 'Missions', text: 'Three small goals that pay coins. A new one arrives when you finish one' },
-  turrets: { runs: 3, title: 'Wall guns', text: 'Buy guns for the city wall. They fire on their own' },
-  path: { rusty: 5, title: 'Paths', text: 'Choose what Rusty becomes: missile, laser or blade' },
-  weapons: { path: true, title: 'Weapons', text: 'Raise the weapons of your path, and choose how they grow' },
+export const FEATURE_UNLOCK: Readonly<Record<Feature, { readonly runs?: number; readonly stage?: StageId; readonly title: string; readonly text: string }>> = {
+  crates: { runs: 1, title: 'Chests', text: 'Open them for items. Three alike make one better' },
+  gun: { runs: 2, title: 'A real weapon', text: 'No more popgun. Choose how Rusty fights' },
+  orders: { runs: 4, title: 'Missions', text: 'Three small goals that pay coins. A new one arrives when you finish one' },
+  heroes: { runs: 6, title: 'Build a robot', text: 'All six pieces of a set make a new robot. It fights beside Rusty' },
+  turrets: { stage: 2, title: 'Wall guns', text: 'Buy guns for the city wall. They fire on their own' },
   patrol: { stage: 1, title: 'Patrol', text: 'Your robot gathers coins while you are away' },
   endless: { stage: 3, title: 'Endless', text: 'No final wave. How far can you get?' },
   colour: { stage: 10, title: 'Your colour', text: 'Choose a colour. Every run now starts with a card of it' },
@@ -138,18 +126,11 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   ...steps('blocked', 'blocked', (n) => `Stop ${n} boss attacks`, [['Not today', 5, 30], ['Steady hands', 40, 80], ['Untouchable', 150, 150]]),
   ...steps('fusions', 'fusions', (n) => (n === '1' ? 'Make a fusion' : `Make ${n} fusions`), [['Mixed signals', 1, 20], ['Full spectrum', 25, 60], ['Pure light', 100, 120]]),
   ...steps('elites', 'elites', (n) => `Destroy ${n} elites`, [['Core collector', 10, 30], ['Core hoarder', 80, 100]]),
-  ...steps('robots', 'robots', (n) => `Own ${n} robots`, [['Company', 2, 40], ['Garage band', 4, 100], ['Full hangar', 7, 300]]),
-  ...steps('pathMax', 'pathMax', (n) => `Raise a path to level ${n}`, [['All grown up', 9, 40], ['Heavy frame', 12, 80], ['The final machine', 20, 400]]),
-  ...steps('weaponMax', 'weaponMax', (n) => `Raise a weapon to level ${n}`, [['First trait', 5, 20], ['Well oiled', 10, 40], ['Masterwork', 20, 120], ['One of a kind', 40, 800]]),
-  ...steps('partMax', 'partMax', (n) => `Raise a part to level ${n}`, [['Oiled up', 5, 20], ['Overbuilt', 15, 80], ['Heavy duty', 30, 300], ['No room left', 60, 1500]]),
-  ...steps('tierMax', 'tierMax', (n) => `Own a piece of ${['', 'Common', 'Good', 'Rare', 'Epic', 'Legendary'][Number(n)]} gear`, [['Shiny', 3, 30], ['Purple reign', 4, 80], ['Museum piece', 5, 300]]),
-  ...steps('merges', 'merges', (n) => (n === '1' ? 'Merge gear once' : `Merge gear ${n} times`), [['Three into one', 1, 10], ['Scrapyard chef', 30, 100]]),
+  ...steps('heroes', 'heroes', (n) => (n === '1' ? 'Build a robot' : `Build ${n} robots`), [['Company', 1, 100], ['Garage band', 3, 300], ['Full hangar', 6, 1000]]),
+  ...steps('heroRanks', 'heroRanks', (n) => `Reach ${n} robot ranks in all`, [['Well built', 5, 200], ['Masterwork', 15, 1000], ['Dream team', 30, 5000]]),
+  ...steps('slotMax', 'slotMax', (n) => `Raise a place to level ${n}`, [['Oiled up', 5, 20], ['Overbuilt', 15, 80], ['Heavy duty', 30, 300], ['No room left', 60, 1500]]),
+  ...steps('tierMax', 'tierMax', (n) => `Own an item of tier ${TIER_NAMES[Number(n) - 1]}`, [['Shiny', 3, 30], ['Purple reign', 4, 80], ['Museum piece', 5, 300], ['Crown jewel', 6, 800], ['One of a kind', 7, 2000]]),
+  ...steps('merges', 'merges', (n) => (n === '1' ? 'Merge items once' : `Merge items ${n} times`), [['Three into one', 1, 10], ['Scrapyard chef', 30, 100]]),
   ...steps('endless', 'endless', (n) => `Reach wave ${n} in Endless`, [['Still here', 20, 50], ['Night shift', 35, 100], ['No sunrise', 60, 200]]),
   ...steps('ascension', 'ascension', (n) => `Clear Ascension ${n}`, [['Higher', 1, 100], ['Highest', 10, 500]]),
 ];
-
-export const robotLevelEffect = (level: number): CardEffect => ({ kind: 'all', effects: [
-  { kind: 'stat', stat: 'damage', amount: ECONOMY.robot.damage * (level - 1) },
-  { kind: 'flat', flat: 'base-hp', amount: ECONOMY.robot.baseHp * (level - 1) },
-] });
-export const weaponLevelEffect = (weapon: WeaponId, level: number): CardEffect => ({ kind: 'weapon', weapon, add: { power: ECONOMY.weaponPower * (level - 1) } });

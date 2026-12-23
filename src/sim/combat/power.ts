@@ -1,5 +1,5 @@
 import { FIELD_W, type PowerFlight, type PowerKind, type RobotId } from '../../contracts';
-import { COMBAT, POWER, ROBOTS, TUNING } from '../../data';
+import { COMBAT, POWER, SET_DEFS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { markTargetX } from '../foes/boss';
 import { popThreat, threatRadius } from '../foes/threats';
@@ -13,12 +13,7 @@ import { crowd } from './crowd';
 const { gun } = TUNING;
 const colourStat = { red: 'damage-red', green: 'damage-green', blue: 'damage-blue' } as const;
 const REACH = 1200;
-/** A path in the shot's own words. */
-const shots = { missile: 'rocket', laser: 'beam', blade: 'disc' } as const;
-export const shotKind = (robot: RobotId): PowerKind => {
-  const path = ROBOTS.find(r => r.id === robot)?.path;
-  return path ? shots[path] : 'ball';
-};
+export const shotKind = (robot: RobotId): PowerKind => SET_DEFS.find(s => s.id === robot)?.shot ?? 'ball';
 
 /** A fixed amount from a card or part, which keeps up with the robot: it never falls below its share of what the weapons do. */
 export const atLeast = (run: Battle, amount: number) => Math.max(amount, worth(run, amount * COMBAT.flatSeconds));

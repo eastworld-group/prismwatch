@@ -92,7 +92,8 @@ it('spare-heart saves the base only once, even over a wave break', () => {
 
 it('salvage, blackout and hunter pay on the kill threshold', () => {
   const run = arena();
-  equip(run, 'salvage', { every: 2, energy: 3 });
+  const needed = TUNING.energyFirstLevel + TUNING.energyPerLevel;
+  equip(run, 'salvage', { every: 2, energy: needed });
   equip(run, 'blackout', { every: 2, ticks: 20 });
   equip(run, 'hunter', { every: 2, damage: 8 });
   for (const y of [120, 300, 500]) addEnemy(run, 200, y);
@@ -102,8 +103,8 @@ it('salvage, blackout and hunter pay on the kill threshold', () => {
   expect(run.state.projectiles.count).toBe(0);
   damage(run, 0, 0, 100, false);
   resolveDeaths(run);
-  // 7 Energy in all, and the next level took its share.
-  expect(run.state).toMatchObject({ light: 7 - TUNING.energyFirstLevel - TUNING.energyPerLevel, level: 2 });
+  // The two kills brought 4, and the next level took its share.
+  expect(run.state).toMatchObject({ light: 4, level: 2 });
   expect(run.state.enemies.frozenUntil[0]).toBe(20);
   expect(PROJECTILE_KINDS[run.state.projectiles.kind[0]!]).toBe('drone');
 });

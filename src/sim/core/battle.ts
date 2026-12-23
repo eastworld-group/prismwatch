@@ -1,5 +1,5 @@
 import type { BossId, Command, HurtBy, RoadId, RunConfig, SimEvent, SimState, TurretId, TwistId, WeaponId } from '../../contracts';
-import { PATH_AT, STAGES, stageRules, TUNING } from '../../data';
+import { GUN_AT, STAGES, stageRules, TUNING } from '../../data';
 import { createTurret, turretStats } from '../combat/turrets';
 import { Grid } from '../combat/grid';
 import { createCombat } from '../combat/state';
@@ -81,7 +81,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
   const events: SimEvent[] = [];
   const skill = skillOf(config), { flats } = build, hp = TUNING.baseHp + flats['base-hp'];
   const turrets = config.turrets.map(createTurret);
-  const usesMax = config.robotLevel >= PATH_AT.skillTwice ? 2 : 1;
+  const usesMax = config.gunTier >= GUN_AT.skillTwice ? 2 : 1;
   const state: Battle['state'] = {
     config, tick: 0, phase: 'combat', wave: 1, waveTick: 0,
     hp, maxHp: hp, level: 1, light: 0,
@@ -94,10 +94,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     weapons: [{ weapon: main, rank: 1, cooldown: 0, targets: [], ramp: 0,
       end: main === 'lance-laser' ? { x: TUNING.gun.x, y: 0 } : null }],
   };
-  const third = config.loadout[2];
-  if (third && config.robotLevel >= PATH_AT.headStart) {
-    state.weapons.push({ weapon: third, rank: 2, cooldown: 0, targets: [], ramp: 0, end: null });
-  }
+  for (const { weapon, rank } of config.ready ?? []) state.weapons.push({ weapon, rank, cooldown: 0, targets: [], ramp: 0, end: null });
   const turretDamage: Battle['turretDamage'] = {};
   Object.assign(combat.progress, { turretDamage });
   const twists = config.endless ? [] : stage.twists, rules = { ...stageRules(config.ascension, twists), couriers: 0 };

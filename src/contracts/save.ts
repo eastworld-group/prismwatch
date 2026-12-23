@@ -1,7 +1,8 @@
-import type { CrateId, GearKey, PartSlot, PathId, Speed, StageId, TurretId, WeaponId } from './ids';
+import type { CrateId, ItemKey, ItemSlot, SetId, Speed, StageId, TurretId } from './ids';
 import type { FamilyId } from './content';
+import type { HeroRank } from './view';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** The three soundtracks. All play the same theme. */
 export const TRACKS = ['march', 'neon', 'drone'] as const;
@@ -24,8 +25,8 @@ export interface Settings {
 /** A mission is a small goal that pays coins. Three are active, and a finished one is replaced at once. No timers. */
 export interface OrderState { readonly id: string; readonly progress: number }
 
-export interface SaveV3 {
-  readonly version: 3;
+export interface SaveV4 {
+  readonly version: 4;
   /** Goes up on every write. The higher valid copy wins when loading. */
   readonly revision: number;
   readonly coins: number;
@@ -37,29 +38,27 @@ export interface SaveV3 {
   readonly bestEndless: number;
   /** Stars earned on each stage, as the numbers of the goals in STAR_GOALS that were met, 0 to 2. Kept from different runs. Missing in older saves. */
   readonly stars: Readonly<Partial<Record<StageId, readonly number[]>>>;
-  /** The path in use. Null while the robot is still Rusty. */
-  readonly path: PathId | null;
-  /** Rusty's level, 1 to 5. */
-  readonly rusty: number;
-  /** Level of every path owned, 6 to 20. Empty until Rusty has become something. */
-  readonly paths: Readonly<Partial<Record<PathId, number>>>;
-  /** Weapon levels, 1 to 20, and A (0) or B (1) for each trait reached. Kept for every weapon ever owned. */
-  readonly weapons: Readonly<Partial<Record<WeaponId, { readonly level: number; readonly traits: readonly (0 | 1)[] }>>>;
-  /** Extra weapons from other opened paths, in the side slots of each path. */
-  readonly sides: Readonly<Partial<Record<PathId, readonly WeaponId[]>>>;
-  /** The choice made at each of the three forks of a path, A (0) or B (1). Missing in older saves, which means none yet. */
-  readonly forks: Readonly<Partial<Record<PathId, readonly (0 | 1)[]>>>;
   /** Level of every wall gun owned, 1 to 20. Missing in older saves. */
   readonly turrets: Readonly<Partial<Record<TurretId, number>>>;
   /** What stands on each of the four pads of the wall. */
   readonly pads: readonly (TurretId | null)[];
-  readonly parts: Readonly<Record<PartSlot, { readonly level: number; readonly gear: GearKey | null }>>;
-  /** Every piece owned, worn ones included. */
-  readonly gear: Readonly<Partial<Record<GearKey, number>>>;
+  /** Level of each of the six places, 1 to 60. */
+  readonly levels: Readonly<Record<ItemSlot, number>>;
+  readonly worn: Readonly<Record<ItemSlot, ItemKey | null>>;
+  /** Every item owned, worn ones included. */
+  readonly bag: Readonly<Partial<Record<ItemKey, number>>>;
+  /** The first real weapon has been chosen. */
+  readonly armed: boolean;
+  /** Robots built from a full set, with their rank. */
+  readonly heroes: Readonly<Partial<Record<SetId, HeroRank>>>;
+  /** Which of them fights beside Rusty. */
+  readonly partner: SetId | null;
+  /** The robot the player is building. Merging makes pieces of its set. */
+  readonly goal: SetId;
   readonly crates: Readonly<Record<CrateId, number>>;
   /** Crates opened in all. Also seeds what the next one holds. */
   readonly opened: number;
-  /** Prime crates since the last Epic. */
+  /** Prime chests since the last sure piece, see `SURE`. */
   readonly sinceEpic: number;
   /** Milestone crates already paid, as "stage:wave". */
   readonly milestones: readonly string[];
@@ -80,7 +79,7 @@ export interface SaveV3 {
   readonly settings: Settings;
 }
 
-export type Save = SaveV3;
+export type Save = SaveV4;
 
 export const DEFAULT_SETTINGS: Settings = {
   speed: 1, sound: 0.8, music: 0.6, track: 'march', vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false,

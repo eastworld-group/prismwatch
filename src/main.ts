@@ -107,7 +107,7 @@ async function start(): Promise<void> {
     const run = waiting, { config } = run;
     try {
       where = { stage: config.stage, endless: config.endless };
-      outfit = run.outfit ?? { ...meta.info.outfit, robot: config.robot, level: config.robotLevel };
+      outfit = run.outfit ?? meta.info.outfit;
       await view.prepare(outfit, STAGES.find((s) => s.id === config.stage)?.look ?? 'night');
       if (await session.resume(run)) { menu.hide(); live = true; status(); return; }
       forget();

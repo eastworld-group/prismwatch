@@ -5,7 +5,7 @@ import { createSim } from '../../sim';
 import { skipRepair } from './logic';
 import { GOALS, changesOf, goalOf, targetOf, weaponOf } from './preview';
 
-const config: RunConfig = { seed: 3, stage: 1, robot: 'rook', robotLevel: 6, loadout: ['seeker-missiles', 'siege-rocket', 'arc-coil'], effects: [], turrets: [], endless: false, ascension: 0 };
+const config: RunConfig = { seed: 3, stage: 1, robot: 'rook', gunTier: 6, loadout: ['seeker-missiles', 'siege-rocket', 'arc-coil'], effects: [], turrets: [], endless: false, ascension: 0 };
 const card = (id: string) => CARDS.find((c) => c.id === id)!;
 const state = (cards: string[] = [], weapons: [WeaponId, number][] = [['seeker-missiles', 1]]) => ({ ...createSim(config).state, cards, weapons: weapons.map(([weapon, rank]) => ({ weapon, rank, cooldown: 0, targets: [], ramp: 0, end: null })) });
 

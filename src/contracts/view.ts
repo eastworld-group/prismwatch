@@ -1,6 +1,6 @@
 import type { CommandBody } from './commands';
 import type { SimEvent } from './events';
-import type { GearTier, PartSlot, RobotId, Speed, WeaponId } from './ids';
+import type { ItemSlot, ItemTier, SetId, Speed, WeaponId } from './ids';
 import type { SimState } from './sim';
 
 /** What the renderer gets once per screen frame. Everything in it is borrowed and read-only. */
@@ -14,20 +14,15 @@ export interface RenderFrame {
   readonly paused: boolean;
 }
 
-/** 1 is the first option of a fork, 2 the second. */
-export type Choice = 0 | 1 | 2;
+/** Rank of a robot that was built from a full set, 1 to 5. */
+export type HeroRank = 1 | 2 | 3 | 4 | 5;
 
-/** Everything that changes how the robot looks. */
+/** Everything that changes how Rusty looks, and who stands beside him. */
 export interface Outfit {
-  readonly robot: RobotId;
-  readonly level: number;
-  /** Tier of the gear in each slot, 0 for none. */
-  readonly gear: Readonly<Record<PartSlot, GearTier | 0>>;
-  /** What it carries besides its main gun: second and third weapon on the shoulders, then the two hips. Null is an empty place. */
+  readonly items: Readonly<Record<ItemSlot, { readonly set: SetId; readonly tier: ItemTier } | null>>;
+  /** What he carries besides his main gun: the weapon in the backpack, then the third. Null is an empty place. */
   readonly weapons: readonly (WeaponId | null)[];
-  /** Which way the main gun was rebuilt, and what the robot is for. 0 is not chosen yet. */
-  readonly rebuild: Choice;
-  readonly purpose: Choice;
+  readonly partner: { readonly set: SetId; readonly rank: HeroRank } | null;
 }
 
 /** Owned by src/render/game. The session never touches Phaser, and the view never touches the sim. */

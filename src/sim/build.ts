@@ -1,5 +1,5 @@
 import { FLATS, STATS, type CardEffect, type FlatId, type HookId, type RobotDef, type RunConfig, type StatId, type WeaponId } from '../contracts';
-import { PATH_AT, ROBOTS, WEAPONS } from '../data';
+import { GUN_AT, ROBOTS, WEAPONS } from '../data';
 import type { Build } from './run';
 
 const weaponDefs = new Map(WEAPONS.map((w) => [w.id, w]));
@@ -69,9 +69,9 @@ export function createBuild(config: RunConfig): Build {
 /** The robot's skill at this level. */
 export function skillOf(config: RunConfig) {
   const { skill } = robotOf(config);
-  if (!skill || config.robotLevel < PATH_AT.skill) return null;
+  if (!skill || config.gunTier < GUN_AT.skill) return null;
   let cooldown = skill.cooldownTicks, params: Record<string, number> = { ...skill.params };
-  for (const up of skill.upgrades) if (config.robotLevel >= up.level) {
+  for (const up of skill.upgrades) if (config.gunTier >= up.tier) {
     params = { ...params, ...up.params };
     cooldown = up.cooldownTicks ?? cooldown;
   }

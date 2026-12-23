@@ -7,7 +7,7 @@ import { createBattle, type Battle } from './battle';
 
 export const config: RunConfig = {
   stage: 1, seed: 81, robot: 'rook', loadout: ['seeker-missiles', 'lance-laser', 'cryo-beam', 'siege-rocket'],
-  effects: [], turrets: [], endless: false, robotLevel: 1, ascension: 0,
+  effects: [], turrets: [], endless: false, gunTier: 0, ascension: 0,
 };
 
 /** Without the one card every wave gives, so tests of the battle run straight on. Earned cards still open a choice. */

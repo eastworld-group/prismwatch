@@ -7,7 +7,7 @@ import { loadRun, storeRun, type StoredRun } from '../meta/run';
 import { Rng } from '../sim/rng';
 import { Session } from './session';
 
-const config: RunConfig = { turrets: [], seed: 7, stage: 1, robot: 'rook', loadout: ['seeker-missiles', 'lance-laser'], effects: [], endless: false, robotLevel: 1, ascension: 0 };
+const config: RunConfig = { turrets: [], seed: 7, stage: 1, robot: 'rook', loadout: ['seeker-missiles', 'lance-laser'], effects: [], endless: false, gunTier: 1, ascension: 0 };
 
 function play(speed: Speed, factory: CreateSim = createFakeSim, start = config) {
   const snapshots: (StoredRun | null)[] = [];
@@ -117,7 +117,7 @@ describe('Session', () => {
 type Game = ReturnType<typeof play>;
 
 const campaign: RunConfig = {
-  ...config, robotLevel: 10, stage: 2,
+  ...config, gunTier: 2, stage: 2,
   effects: [{ kind: 'stat', stat: 'damage', amount: 3 }, { kind: 'flat', flat: 'base-hp', amount: 10000 }, { kind: 'flat', flat: 'rerolls', amount: 3 }],
 };
 

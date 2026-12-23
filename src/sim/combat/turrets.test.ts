@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { PROJECTILE_KINDS, type TurretId } from '../../contracts';
+import { type ItemTier, PROJECTILE_KINDS, type TurretId } from '../../contracts';
 import { TURRET, TURRETS, restingTrait } from '../../data';
 import { createBattle, type Battle } from '../core/battle';
 import { createSimWith } from '../core/create';
@@ -131,7 +131,7 @@ it.each([1, 5, 10, 15, 20])('crane level %i repairs on schedule and caps health 
 });
 
 it('shares the pylon cap and preserves permanent health when Bulwark expires', () => {
-  const run = createBattle({ ...config, robot: 'bram', robotLevel: 9, loadout: ['shield-pylon'],
+  const run = createBattle({ ...config, robot: 'bram', gunTier: 2, loadout: ['shield-pylon'],
     turrets: [{ turret: 'repair-crane', level: 10, pad: 0 }] }, stub);
   useSkill(run);
   step(run);
@@ -229,13 +229,13 @@ it('rack missiles find a new enemy when theirs is gone, and all go for a lone on
 
 it('a crane adds its shield to the one the robot raises', () => {
   const crane = [{ turret: 'repair-crane', level: 10, pad: 0 }] as const;
-  const shield = (robotLevel: number, turrets: typeof crane | []) => {
-    const run = createBattle({ ...config, robot: 'bram', robotLevel, turrets }, stub);
+  const shield = (gunTier: ItemTier, turrets: typeof crane | []) => {
+    const run = createBattle({ ...config, robot: 'bram', gunTier, turrets }, stub);
     step(run);
     return run.state.barrier?.hp ?? 0;
   };
-  expect(shield(15, crane)).toBe(shield(15, []) + shield(14, crane));
-  expect(shield(14, crane)).toBeGreaterThan(0);
+  expect(shield(4, crane)).toBe(shield(4, []) + shield(3, crane));
+  expect(shield(3, crane)).toBeGreaterThan(0);
 });
 
 it('no weapon is credited with the kill of a wall gun', () => {

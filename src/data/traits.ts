@@ -5,15 +5,14 @@ type Choice = [name: string, text: string, add: Record<string, number>, mul?: Re
 type Pair = [Choice, Choice];
 
 function branches(weapon: WeaponId, ...pairs: [Pair, Pair, Pair, Pair]): TraitDef[] {
-  const levels = [5, 10, 15, 20] as const;
   function option([name, text, add, mul]: Choice): TraitOption {
     return { name, text, effect: { kind: 'weapon', weapon, add, mul } };
   }
-  return pairs.map(([a, b], i) => ({ level: levels[i]!, options: [option(a), option(b)] }));
+  return pairs.map(([a, b]) => ({ options: [option(a), option(b)] }));
 }
 
 export const TRAITS: Readonly<Record<WeaponId, readonly TraitDef[]>> = {
-  // The starter's gun is raised by the robot and its parts alone.
+  // The starter's gun is never changed.
   popgun: [],
   'seeker-missiles': branches('seeker-missiles',
     [['Side Racks', 'Fire two more missiles per volley', { count: 2 }],

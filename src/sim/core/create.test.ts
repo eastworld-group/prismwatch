@@ -136,13 +136,9 @@ it('accepts weapons and fusions added in a draft and attributes all hit damage t
   expect(amounts.reduce((sum, n) => sum + n, 0)).toBeCloseTo(hits.reduce((sum, e) => sum + e.amount, 0));
 });
 
-it('starts only the main gun and the rank-two third weapon from purchase 19', () => {
-  expect(create({ ...config, robotLevel: 18 }).state.weapons).toHaveLength(1);
-  for (const robotLevel of [19, 20]) {
-    const sim = create({ ...config, robotLevel });
-    expect(sim.state.weapons).toMatchObject([
-      { weapon: config.loadout[0], rank: 1 }, { weapon: config.loadout[2], rank: 2 },
-    ]);
-    expect(sim.state.cards).toEqual([]);
-  }
+it('starts with the main gun and whatever is ready, and nothing else of the loadout', () => {
+  expect(create(config).state.weapons).toHaveLength(1);
+  const sim = create({ ...config, ready: [{ weapon: config.loadout[2]!, rank: 2 }] });
+  expect(sim.state.weapons).toMatchObject([{ weapon: config.loadout[0], rank: 1 }, { weapon: config.loadout[2], rank: 2 }]);
+  expect(sim.state.cards).toEqual([]);
 });

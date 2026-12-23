@@ -142,7 +142,7 @@ it('all trait options change a fixed fight, independently of their build data', 
   for (const { id } of WEAPONS) {
     if (id === 'popgun') continue;
     const plain = fight(id);
-    expect(TRAITS[id].map(t => t.level)).toEqual([5, 10, 15, 20]);
+    expect(TRAITS[id]).toHaveLength(4);
     for (const { options } of TRAITS[id]) {
       for (const option of options) {
         names.add(option.name);

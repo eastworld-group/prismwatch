@@ -1,4 +1,4 @@
-import type { BossId, CardId, Colour, EnemyId, FusionColour, PartSlot, PathId, RoadId, RobotId, SkillId, StageId, TurretId, WeaponId } from './ids';
+import type { BossId, CardId, Colour, EnemyId, FusionColour, ItemSlot, ItemTier, RoadId, RobotId, SetId, SkillId, StageId, TurretId, WeaponId } from './ids';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type Shape = 'triangle' | 'square' | 'circle';
@@ -67,16 +67,14 @@ export type CardEffect =
   /** Several at once. Used by gear, traits, pair cards and visitors. */
   | { readonly kind: 'all'; readonly effects: readonly CardEffect[] };
 
-/** Permanent choice for one weapon at levels 5, 10, 15 and 20. Swapping between A and B is free. */
-export interface TraitDef {
-  readonly level: 5 | 10 | 15 | 20;
-  readonly options: readonly [TraitOption, TraitOption];
-}
+/** Four changes to a weapon, each in two ways. Items bring them, see src/data/items.ts. */
+export interface TraitDef { readonly options: readonly [TraitOption, TraitOption] }
 export interface TraitOption { readonly name: string; readonly text: string; readonly effect: CardEffect }
 
-/** One of the six places on the robot. Its level stays when the gear in it changes. */
-export interface PartDef {
-  readonly slot: PartSlot;
+type Seven<T> = readonly [T, T, T, T, T, T, T];
+/** One of the six places on Rusty. Its level stays when the item in it changes. */
+export interface SlotDef {
+  readonly slot: ItemSlot;
   readonly name: string;
   /** What it improves, in a word or two: "Damage". */
   readonly stat: string;
@@ -85,31 +83,41 @@ export interface PartDef {
   readonly perLevel: CardEffect;
   /** How one level reads: "+10%". */
   readonly step: string;
-  /** What gear of each tier adds, common first. */
-  readonly perTier: readonly [CardEffect, CardEffect, CardEffect, CardEffect, CardEffect];
-  readonly tierText: readonly [string, string, string, string, string];
-  /** New abilities, not numbers. */
+  /** What an item of each tier adds, D first. */
+  readonly perTier: Seven<CardEffect>;
+  readonly tierText: Seven<string>;
+  /** New abilities, not numbers. They belong to the place, not to the item. */
   readonly marks: readonly { readonly level: 5 | 15 | 25 | 40 | 55; readonly text: string; readonly effect: CardEffect }[];
 }
 
-/** A kind of gear. The same family exists in all 5 tiers. */
-export interface GearDef {
-  readonly id: string;
-  readonly slot: PartSlot;
-  readonly name: string;
-  /** Works from Rare up. The second one replaces it at Legendary. */
-  readonly perks: readonly [{ readonly text: string; readonly effect: CardEffect }, { readonly text: string; readonly effect: CardEffect }];
-}
-
-/** A step on a robot's road. The player sees every one of them from the start. */
-export interface RoadStep {
-  readonly level: number;
-  readonly kind: 'weapon' | 'skill' | 'look' | 'side' | 'evolve' | 'fork' | 'power';
-  readonly title: string;
+/** What an item can do from a tier on. */
+export interface ItemPerk {
+  readonly tier: ItemTier;
   readonly text: string;
+  /** Missing when a rule of the battle does it, such as the skill. */
+  readonly effect?: CardEffect;
+  /** Part of all damage the player has, added on top. */
+  readonly share?: number;
+  /** Takes the place of the perk before it. */
+  readonly better?: true;
 }
-
-export interface ForkDef { readonly level: 11 | 16 | 18; readonly title: string; readonly options: readonly [TraitOption, TraitOption] }
+/** A kind of item. The same one exists in all 7 tiers. */
+export interface ItemDef {
+  readonly set: SetId;
+  readonly slot: ItemSlot;
+  readonly name: string;
+  /** By tier, lowest first. */
+  readonly perks: readonly ItemPerk[];
+}
+export interface SetDef {
+  readonly id: SetId;
+  readonly name: string;
+  readonly text: string;
+  /** What his Power Shots look like. */
+  readonly shot: Exclude<import('./sim').PowerKind, 'ball'>;
+  readonly weapons: readonly [main: WeaponId, pack: WeaponId, third: WeaponId, instead: WeaponId];
+  readonly bonuses: readonly { readonly pieces: 3 | 6; readonly text: string; readonly effect: CardEffect; readonly share?: number }[];
+}
 
 /** A gun for the city wall. */
 export interface TurretDef {
@@ -124,20 +132,6 @@ export interface TurretDef {
   readonly stats: Readonly<Record<string, number>>;
   /** New abilities at levels 5, 10, 15 and 20. Later stats replace earlier ones. */
   readonly steps: readonly { readonly level: 5 | 10 | 15 | 20; readonly text: string; readonly stats: Readonly<Record<string, number>> }[];
-}
-
-export interface PathDef {
-  readonly id: PathId;
-  readonly name: string;
-  readonly text: string;
-  readonly colour: Colour;
-  /** What it is from level 6, and what the second option of the first fork makes of it. */
-  readonly robots: readonly [RobotId, RobotId];
-  /** Three lasting choices, at levels 11, 16 and 18: which robot, which gun, which purpose. Changing one is free. */
-  readonly forks: readonly [ForkDef, ForkDef, ForkDef];
-  /** The first is the main gun. They open at levels 6, 8 and 12. The last place depends on the robot. */
-  readonly weapons: readonly [WeaponId, WeaponId, readonly [WeaponId, WeaponId]];
-  readonly road: readonly RoadStep[];
 }
 
 /** Who or what waits after some waves, in place of cards. A crossroads offers two roads. TUNING.visitors says when. */
@@ -176,20 +170,19 @@ export interface CardDef {
   readonly needs?: { readonly weapons?: readonly WeaponId[]; readonly colours?: readonly Colour[]; readonly cards?: readonly CardId[]; readonly minLevel?: number; /** Something in this build must slow, burn or explode first. */ readonly slowing?: boolean; readonly burning?: boolean; readonly blasts?: boolean };
 }
 
+interface SkillUpgrade { readonly tier: 2 | 3 | 4; readonly text: string; readonly params: Readonly<Record<string, number>>; readonly cooldownTicks?: number }
+/** How Rusty fights with a weapon of each set, and with none. */
 export interface RobotDef {
   readonly id: RobotId;
   readonly name: string;
-  /** Null for Rusty, who is nothing yet. */
-  readonly path: PathId | null;
-  readonly personality: string;
   /** Its trait: what makes it different from the others. */
   readonly passive: { readonly name: string; readonly text: string; readonly effect: CardEffect };
   /** Null for Rusty. */
   readonly skill: null | {
     readonly id: SkillId; readonly name: string; readonly text: string; readonly cooldownTicks: number;
     readonly params: Readonly<Record<string, number>>;
-    /** Free at levels 9, 12 and 15. Later params replace earlier ones. */
-    readonly upgrades: readonly { readonly level: 9 | 12 | 15; readonly text: string; readonly params: Readonly<Record<string, number>>; readonly cooldownTicks?: number }[];
+    /** Later params replace earlier ones. `tier` is that of the weapon. */
+    readonly upgrades: readonly [SkillUpgrade, SkillUpgrade, SkillUpgrade];
   };
 }
 

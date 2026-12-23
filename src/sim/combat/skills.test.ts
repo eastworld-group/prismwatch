@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { FIELD_W, type RobotId } from '../../contracts';
+import { FIELD_W, type ItemTier, type RobotId } from '../../contracts';
 import { COMBAT, TUNING } from '../../data';
 import { createBattle } from '../core/battle';
 import { addEnemy, config } from '../core/fixtures';
@@ -11,8 +11,8 @@ import { directHit } from './fusions';
 import { flyProjectiles } from './projectiles';
 import { absorb, tickSkill, useSkill } from './skills';
 
-function pilot(robot: RobotId, level = 15) {
-  const run = createBattle({ ...config, robot, robotLevel: level }, draft);
+function pilot(robot: RobotId, tier: ItemTier | 0 = 4) {
+  const run = createBattle({ ...config, robot, gunTier: tier }, draft);
   run.empty = true;
   return run;
 }
@@ -112,13 +112,13 @@ it('Eclipse temporarily enables all fusions without granting permanent cards', (
 });
 
 it('stores two uses from 17, preserves a running refill and recharges one use at a time', () => {
-  expect(pilot('rook', 6).state.skill).toBeNull();
-  expect(pilot('rook', 7).skill!.params.missiles).toBe(24);
-  expect(pilot('rook', 9).skill!.params.missiles).toBe(34);
-  expect(pilot('rook', 12).skill!.params.salvos).toBe(2);
-  expect(pilot('rook', 15).skill!.cooldown).toBe(1500);
-  expect(pilot('rook', 16).state.skill!.usesMax).toBe(1);
-  const run = pilot('juno', 17), skill = run.state.skill!;
+  expect(pilot('rook', 0).state.skill).toBeNull();
+  expect(pilot('rook', 1).skill!.params.missiles).toBe(24);
+  expect(pilot('rook', 2).skill!.params.missiles).toBe(34);
+  expect(pilot('rook', 3).skill!.params.salvos).toBe(2);
+  expect(pilot('rook', 4).skill!.cooldown).toBe(1500);
+  expect(pilot('rook', 5).state.skill!.usesMax).toBe(1);
+  const run = pilot('juno', 6), skill = run.state.skill!;
   expect(skill).toMatchObject({ usesMax: 2, uses: 2, cooldown: 0 });
   useSkill(run);
   tickSkill(run);
@@ -134,7 +134,7 @@ it('stores two uses from 17, preserves a running refill and recharges one use at
 });
 
 it('both stored barrages send their follow-up volley', () => {
-  const run = pilot('rook', 17);
+  const run = pilot('rook', 6);
   useSkill(run);
   useSkill(run);
   for (let t = 0; t < COMBAT.salvoDelay; t++) {

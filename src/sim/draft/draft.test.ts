@@ -20,7 +20,7 @@ function weapon(weapon: WeaponId, rank = 1) {
 }
 
 function makeRun(seed = 1, weapons = loadout, level = 2, picksOwed = 1) {
-  const config: RunConfig = { seed, loadout: weapons, robot: 'rook', stage: 1, ascension: 0, effects: [], turrets: [], endless: false, robotLevel: 1 };
+  const config: RunConfig = { seed, loadout: weapons, robot: 'rook', stage: 1, ascension: 0, effects: [], turrets: [], endless: false, gunTier: 1 };
   const events: SimEvent[] = [];
   const state: SimState = {
     config, tick: 1200, wave: 1, waveTick: 1200, kills: 0, phase: 'combat', hp: 50, maxHp: 100,

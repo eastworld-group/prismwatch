@@ -1,6 +1,6 @@
 # Task: the crossroads, cards that count more than once, and boss traits on screen
 
-Read `AGENTS.md`. The player plays on an iPhone with one thumb: calm screens, few words, big targets. The battle is hands-free, so nothing may ask for aim or timing.
+Read `AGENTS.md`. Made for one thumb on a phone: calm screens, few words, big targets. The battle is hands-free, so nothing may ask for aim or timing.
 
 What is new in the run (already in the sim): every wave ends in **one** stop. Usually one choice of cards, where the picked card counts `draft.worth` times (1 to 3): the energy of a good wave makes the card bigger, not the number of menus. After waves 3, 7 and 11 the stop is a **crossroads** (`draft.visitor === 'crossroads'`): two roads, first the calm one, then the hard one that pays. See `src/data/roads.ts`, `RoadDef`, `SimState.road`, `src/data/lateBosses.ts` (`BOSS_TRAITS`).
 

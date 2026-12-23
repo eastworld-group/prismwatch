@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { PATH_AT, TUNING, restingTrait } from '../../data';
+import { GUN_AT, TUNING, restingTrait } from '../../data';
 import { createBattle } from '../core/battle';
 import { addEnemy, arena, config, stub } from '../core/fixtures';
 import { send, step } from '../core/step';
@@ -46,16 +46,16 @@ it('Auto-aim yields to the hand then turns at a bounded rate with a reduced bonu
   expect(e.hp[1]).toBeCloseTo(100 - 10 * (1 + lock.bonus));
 });
 
-it('ignores skill commands for Rusty and for a path below its skill level', () => {
+it('ignores skill commands for Rusty and for a weapon without one', () => {
   for (const robot of ['rusty', 'rook'] as const) {
-    const run = createBattle({ ...config, robot, robotLevel: robot === 'rusty' ? 5 : PATH_AT.skill - 1 }, stub);
+    const run = createBattle({ ...config, robot, gunTier: 0 }, stub);
     send(run, { kind: 'skill', tick: 0, seq: 0 });
     step(run);
     expect(run.state.skill).toBeNull();
     expect(run.skill).toBeNull();
     expect(run.events.some(e => e.kind === 'skill')).toBe(false);
   }
-  expect(createBattle({ ...config, robotLevel: PATH_AT.skill }, stub).skill?.id).toBe('barrage');
+  expect(createBattle({ ...config, gunTier: GUN_AT.skill }, stub).skill?.id).toBe('barrage');
 });
 
 it('Auto-aim turns to a low enemy it can reach and leaves one it cannot', () => {

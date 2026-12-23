@@ -1,7 +1,7 @@
 import type { Command } from './commands';
 import type { SimEvent } from './events';
 import type { CardEffect, Visitor } from './content';
-import type { BossId, CardId, EnemyId, EntityId, FusionColour, RoadId, RobotId, SkillId, Speed, StageId, Tick, TurretId, WeaponId } from './ids';
+import type { BossId, CardId, EnemyId, EntityId, FusionColour, ItemTier, RoadId, RobotId, SkillId, Speed, StageId, Tick, TurretId, WeaponId } from './ids';
 
 export interface RunConfig {
   readonly seed: number;
@@ -9,11 +9,13 @@ export interface RunConfig {
   /** Waves never end. A boss comes every 15th. */
   readonly endless: boolean;
   readonly robot: RobotId;
-  /** 1 to 20. Sets the skill, its upgrades and the robot's look. */
-  readonly robotLevel: number;
+  /** Tier of the weapon he wears, 0 for the popgun. Sets the skill and its upgrades. */
+  readonly gunTier: ItemTier | 0;
   /** The first is the main gun: in hand from the start, and it fires where the player aims. The others find their own targets. */
   readonly loadout: readonly WeaponId[];
-  /** Everything permanent: levels, traits, parts, gear. The sim does not know where they came from. */
+  /** Weapons that fire from the first wave besides the main gun: what he wears, and his partner. Others of the loadout need a card. */
+  readonly ready?: readonly { readonly weapon: WeaponId; readonly rank: number }[];
+  /** Everything permanent: levels, items, sets, trophies. The sim does not know where they came from. */
   readonly effects: readonly CardEffect[];
   /** Cards the run starts with. */
   readonly start?: readonly CardId[];

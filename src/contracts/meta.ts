@@ -1,49 +1,45 @@
-import type { CrateId, GearKey, PartSlot, PathId, RobotId, StageId, TurretId, WeaponId } from './ids';
-import type { FamilyId, RoadStep } from './content';
+import type { CrateId, ItemKey, ItemSlot, ItemTier, SetId, StageId, TurretId, WeaponId } from './ids';
+import type { FamilyId } from './content';
 import type { Save, Settings } from './save';
 import type { RunConfig, RunResult } from './sim';
-import type { Outfit } from './view';
+import type { HeroRank, Outfit } from './view';
 
 export type MetaAction =
   /** The family every run starts with. Opens with the first chapter. */
   | { readonly kind: 'colour'; readonly family: FamilyId }
-  /** Only one that is owned. */
-  | { readonly kind: 'pick-path'; readonly path: PathId }
-  /** Takes this path and uses it. Costs coins, and can be bought once Rusty is level 5. It starts at level 6. */
-  | { readonly kind: 'open-path'; readonly path: PathId }
-  /** Buys the next thing on the road of the robot in use. */
-  | { readonly kind: 'level-robot' }
-  | { readonly kind: 'level-part'; readonly slot: PartSlot }
+  /** Rusty's first real weapon, one of FIRST_GUNS. Free, once, when the feature `gun` is open. */
+  | { readonly kind: 'first-gun'; readonly set: SetId }
+  | { readonly kind: 'level-slot'; readonly slot: ItemSlot }
   /** Null takes it off. */
-  | { readonly kind: 'wear'; readonly slot: PartSlot; readonly gear: GearKey | null }
-  /** Three pieces of one slot and tier become one of the next tier. This piece decides the family. Uses spare pieces first, common families before rare finds. */
-  | { readonly kind: 'merge'; readonly gear: GearKey }
-  /** Every merge that is possible, and wears whatever is better than what is worn. */
+  | { readonly kind: 'wear'; readonly slot: ItemSlot; readonly item: ItemKey | null }
+  /** Three items of one slot and tier become one of the next tier. This one decides the set. Uses spare ones first, and never a worn one while others do. */
+  | { readonly kind: 'merge'; readonly item: ItemKey }
+  /** Every merge that is possible. Makes pieces of the set of `goal` until its next robot is ready, then raises what is worn. Never uses up a worn item or the best piece of the goal's set in a slot. Wears what is better, but leaves the weapon to the player unless it is the same set. */
   | { readonly kind: 'merge-all' }
-  /** Wears the best piece in every slot. */
+  /** Wears the best item in every slot. The set of the weapon breaks ties. */
   | { readonly kind: 'wear-best' }
+  /** The robot to build next. */
+  | { readonly kind: 'goal'; readonly set: SetId }
+  /** Builds the robot of a set, or raises its rank as far as the pieces allow. Needs all six pieces of the set, each at least of the tier of that rank. Nothing is used up. The first one becomes the partner. */
+  | { readonly kind: 'build-hero'; readonly set: SetId }
+  /** Who fights beside Rusty. Null is nobody. */
+  | { readonly kind: 'partner'; readonly set: SetId | null }
   | { readonly kind: 'buy-crate'; readonly crate: CrateId }
-  | { readonly kind: 'level-weapon'; readonly weapon: WeaponId }
-  | { readonly kind: 'trait'; readonly weapon: WeaponId; readonly index: number; readonly option: 0 | 1 }
-  /** Weapons of other opened paths for the side slots of the path in use. */
-  | { readonly kind: 'sides'; readonly weapons: readonly WeaponId[] }
-  /** Index 0 is at level 11 and decides the robot. */
-  | { readonly kind: 'fork'; readonly path: PathId; readonly index: 0 | 1 | 2; readonly option: 0 | 1 }
   /** Buys it and puts it on the first empty pad that is open. */
   | { readonly kind: 'buy-turret'; readonly turret: TurretId }
   | { readonly kind: 'level-turret'; readonly turret: TurretId }
   /** Null empties the pad. One that stands on another pad changes places. */
   | { readonly kind: 'place'; readonly pad: number; readonly turret: TurretId | null }
   /** Every coin spent on it comes back. */
-  | { readonly kind: 'refund'; readonly what: { readonly weapon: WeaponId } | { readonly part: PartSlot } | { readonly turret: TurretId } }
+  | { readonly kind: 'refund'; readonly what: { readonly slot: ItemSlot } | { readonly turret: TurretId } }
   | { readonly kind: 'claim-patrol'; readonly now: number }
   | { readonly kind: 'ascension'; readonly level: number }
   | { readonly kind: 'settings'; readonly settings: Partial<Settings> }
   | { readonly kind: 'seen'; readonly id: string }
   | { readonly kind: 'reset' };
 
-/** What the menus may show. Systems open one at a time. Parts and the robot's own level are there from the start. */
-export const FEATURES = ['crates', 'orders', 'turrets', 'path', 'weapons', 'patrol', 'endless', 'colour', 'ascension'] as const;
+/** What the menus may show. Systems open one at a time. Rusty and his six places are there from the start. */
+export const FEATURES = ['crates', 'gun', 'orders', 'heroes', 'turrets', 'patrol', 'endless', 'colour', 'ascension'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export interface Unlock {
@@ -57,8 +53,8 @@ export interface Rewards {
   readonly coins: number;
   /** Adds up to `coins`. */
   readonly parts: readonly { readonly label: string; readonly amount: number }[];
-  /** Loose gear found in the run. Already in the save. */
-  readonly gear: readonly GearKey[];
+  /** Items found in the run, the boss's last. Already in the save. */
+  readonly items: readonly ItemKey[];
   readonly crates: readonly { readonly crate: CrateId; readonly why: string }[];
   readonly unlocks: readonly Unlock[];
   readonly newBest: boolean;
@@ -69,11 +65,18 @@ export interface Rewards {
 }
 export interface Goal { readonly text: string; readonly have: number; readonly need: number }
 
-export interface WeaponSlot {
-  readonly weapon: WeaponId | null;
-  readonly kind: 'main' | 'path' | 'side';
-  /** Path level that opens it, when it is still closed. */
-  readonly opensAt: number | null;
+/** A robot that is built from a full set. */
+export interface HeroInfo {
+  readonly set: SetId;
+  readonly rank: HeroRank | 0;
+  /** Tier that every piece needs for the next rank, or null at the top. */
+  readonly needs: ItemTier | null;
+  /** Best tier owned in each slot, 0 for none. */
+  readonly have: Readonly<Record<ItemSlot, ItemTier | 0>>;
+  /** How many of the six are good enough for the next rank. */
+  readonly done: number;
+  /** It can be built or raised now. */
+  readonly ready: boolean;
 }
 
 /** Prices and limits the menus show, so no rule is written twice. */
@@ -84,25 +87,27 @@ export interface MetaInfo {
   readonly power: number;
   /** What `power` would be after an action, or null when it is not allowed or cannot be paid. */
   powerAfter(action: MetaAction): number | null;
-  /** Level, limit and next price of the robot in use. Price is null at the top. */
-  readonly robot: { readonly id: RobotId; readonly path: PathId | null; readonly level: number; readonly max: number; readonly cost: number | null; readonly road: readonly RoadStep[]; readonly next: RoadStep | null };
-  /** Every path in the order of the data. Level is 0 for one that is not owned. */
-  readonly paths: readonly { readonly id: PathId; readonly robot: RobotId; readonly level: number; readonly open: boolean; /** Price to open it. */ readonly cost: number; /** Why it cannot be opened, in words, or null. */ readonly blocked: string | null }[];
-  readonly parts: Readonly<Record<PartSlot, { readonly level: number; readonly max: number; readonly cost: number | null; /** Total bonus now and after one level, for "+20% → +30%". */ readonly now: string; readonly after: string; /** The same at the top level. */ readonly top: string; readonly gear: GearKey | null; /** A better piece is lying around. */ readonly better: boolean }>>;
+  /** `now`, `after` and `top` are the whole bonus in words: "+20%", after one level "+30%", and at the last level. `better`: an item in the bag that beats the worn one, or null. */
+  readonly slots: Readonly<Record<ItemSlot, { readonly level: number; readonly max: number; readonly cost: number | null; readonly now: string; readonly after: string; readonly top: string; readonly item: ItemKey | null; readonly better: ItemKey | null }>>;
+  /** Pieces worn of each set, most first. Only sets with at least one. */
+  readonly sets: readonly { readonly set: SetId; readonly pieces: number }[];
+  /** Every kind of item owned: best tier first, then by slot. `spare` leaves out a worn one. */
+  readonly bag: readonly { readonly item: ItemKey; readonly count: number; readonly spare: number; readonly worn: boolean; readonly merges: boolean }[];
+  /** In the order of SETS. */
+  readonly heroes: readonly HeroInfo[];
+  /** The bonus of all ranks together: "+12%". */
+  readonly heroBonus: string;
   readonly outfit: Outfit;
-  /** The five weapon slots of the robot in use. Rusty has one. */
-  readonly slots: readonly WeaponSlot[];
-  /** Weapons that may go into a side slot now. */
-  readonly sideChoices: readonly WeaponId[];
-  weaponCost(weapon: WeaponId): number | null;
+  /** What fires in battle: main gun, backpack, third, partner. */
+  readonly loadout: readonly WeaponId[];
   /** In the order of the data. `cost` buys it or its next level, null at the top. `now`, `after` and `top` are its strength in words. */
   readonly turrets: readonly { readonly id: TurretId; readonly level: number | null; readonly cost: number | null; readonly pad: number | null; readonly now: string; readonly after: string; readonly top: string }[];
   /** The four places on the wall. `opensAt` is the stage that opens it, or null when it is open. */
   readonly pads: readonly { readonly turret: TurretId | null; readonly opensAt: StageId | null }[];
-  canMerge(gear: GearKey): boolean;
+  /** How many merges are possible now. */
   readonly merges: number;
   readonly crateCost: Readonly<Record<CrateId, number>>;
-  /** Prime crates until an Epic is certain. */
+  /** Prime chests until a piece of the tier `SURE` is certain. */
   readonly pity: number;
   patrol(now: number): { readonly coins: number; readonly full: boolean; readonly perHour: number };
   /** The crates a stage pays the first time each of these waves is cleared. */
@@ -110,7 +115,7 @@ export interface MetaInfo {
   readonly orders: readonly { readonly id: string; readonly text: string; readonly progress: number; readonly need: number; readonly coins: number }[];
   readonly achievements: readonly { readonly id: string; readonly name: string; readonly text: string; readonly have: number; readonly need: number; readonly coins: number; readonly done: boolean }[];
   /** Upgrades that can be bought right now, for badges. */
-  readonly affordable: { readonly robot: boolean; readonly parts: readonly PartSlot[]; readonly weapons: readonly WeaponId[]; readonly turrets: readonly TurretId[] };
+  readonly affordable: { readonly slots: readonly ItemSlot[]; readonly turrets: readonly TurretId[] };
   readonly next: Goal;
 }
 
@@ -122,8 +127,8 @@ export interface Meta {
   readonly saved: boolean;
   /** False when it is not allowed or cannot be paid. Nothing changes then. */
   act(action: MetaAction): boolean;
-  /** Opens one crate that is owned. Its gear is in the save before this returns. Null when there is none. */
-  openCrate(crate: CrateId): readonly GearKey[] | null;
+  /** Opens one crate that is owned. Its items are in the save before this returns. Null when there is none. */
+  openCrate(crate: CrateId): readonly ItemKey[] | null;
   runConfig(options: { readonly stage: StageId; readonly endless: boolean; readonly seed: number }): RunConfig;
   /** Pays out a finished run and saves. Call once per run. */
   finish(result: RunResult): Rewards;

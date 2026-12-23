@@ -2,7 +2,7 @@ import type { Command, EnemyId, EnemyPool, GroundPool, ProjectileKind, Projectil
 import { PROJECTILE_KINDS } from '../contracts/sim';
 import { skillOf } from '../sim/build';
 import { cuts, moveBlade, throwBlade, type Flight } from '../sim/combat/blade';
-import { ELITE, ENEMIES, FOES, PATH_AT, TUNING, WEAPONS } from '../data';
+import { ELITE, ENEMIES, FOES, GUN_AT, TUNING, WEAPONS } from '../data';
 
 const kindOf = (id: EnemyId) => ENEMIES.findIndex((e) => e.id === id), shotOf = (id: ProjectileKind) => PROJECTILE_KINDS.indexOf(id);
 const { gun, racks, lock, baseLine } = TUNING;
@@ -17,7 +17,7 @@ export function createFakeSim(config: RunConfig): Sim {
   const ground: GroundPool = { count: 0, capacity: 64, kind: new Uint16Array(64), x: f(64), y: f(64), radius: f(64), remaining: new Uint16Array(64) };
   const blades: Record<number, Flight> = {};
   const blade = WEAPONS.find(w => w.id === 'buzz-blade')!.ranks[0]!.stats;
-  const skill = skillOf(config), usesMax = config.robotLevel >= PATH_AT.skillTwice ? 2 : 1;
+  const skill = skillOf(config), usesMax = config.gunTier >= GUN_AT.skillTwice ? 2 : 1;
   const state: SimState = {
     config, tick: 0, phase: 'combat', wave: 1, waveTick: 0, hp: 100, maxHp: 100, light: 0, lightNeeded: 8, level: 1, picksOwed: 0, road: null, rerollsLeft: 1, bansLeft: 1, kills: 0,
     fusions: [], cards: [], draft: null, aim: { x: gun.x, y: gun.y - 700, auto: false, handUntil: 0 },

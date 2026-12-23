@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { ITEM_TIERS, SETS, SLOTS } from '../contracts/ids';
 import { HOOKS, STATS, TWIST_IDS } from '../contracts/content';
 import { FIELD_W, TICKS_PER_SECOND } from '../contracts';
-import { ASCENSION, ascensionRules, BOSSES, CARDS, CHAPTERS, CRATES, ECONOMY, ENEMIES, FAMILIES, GEAR, levelCost, partCost, PARTS, PATHS, ROBOTS, STAGES, stageRules, STARTERS, TUNING, TWISTS, WEAPONS } from './index';
+import { ASCENSION, ascensionRules, BOSSES, CARDS, CHAPTERS, CRATES, dropOdds, ECONOMY, ENEMIES, FAMILIES, huntOf, ITEMS, MERGE, ROBOTS, SET_DEFS, SLOT_DEFS, slotCost, stageRules, STAGES, STARTERS, TUNING, TWISTS, WEAPONS } from './index';
 
 const points = Object.fromEntries(ENEMIES.map((e) => [e.id, e.points]));
 
@@ -93,9 +94,9 @@ describe('content', () => {
     for (const h of hooks) expect(HOOKS).toContain(h);
     expect(stats.length).toBeLessThanOrEqual(CARDS.length / 2);
   });
-  it('gives each part five distinct abilities with the parameters used by combat', () => {
-    expect(PARTS.map(p => p.name)).toEqual(['Firepower', 'Trigger', 'City wall', 'Energy core', 'Power Shot', 'Repair crew']);
-    for (const { marks } of PARTS) {
+  it('gives each place five distinct abilities with the parameters used by combat', () => {
+    expect(SLOT_DEFS.map(p => p.slot)).toEqual([...SLOTS]);
+    for (const { marks } of SLOT_DEFS) {
       expect(marks.map(m => m.level)).toEqual([5, 15, 25, 40, 55]);
       for (const { effect } of marks) {
         if (effect.kind !== 'behaviour') continue;
@@ -103,31 +104,42 @@ describe('content', () => {
         expect(card?.kind === 'behaviour' && Object.keys(card.params).sort()).toEqual(Object.keys(effect.params).sort());
       }
     }
-    expect(PARTS.flatMap(p => p.marks.map(({ effect: e }) => e.kind === 'behaviour' ? e.hook : e.kind === 'flat' ? e.flat : e.kind === 'stat' ? e.stat : 'both'))).toEqual([
+    expect(SLOT_DEFS.flatMap(p => p.marks.map(({ effect: e }) => e.kind === 'behaviour' ? e.hook : e.kind === 'flat' ? e.flat : e.kind === 'stat' ? e.stat : 'both'))).toEqual([
       'execute', 'armour-break', 'tenth-shot', 'execute', 'tenth-shot', 'opening-salvo', 'reserve-rack', 'power-rush', 'opening-salvo', 'escort',
       'emergency-weld', 'repulse', 'spare-heart', 'guard', 'last-stand', 'salvage', 'pressure-valve', 'offers', 'blackout', 'start-picks',
       'power-size', 'power-echo', 'power-chain', 'power-freeze', 'power-fan', 'bomb-heal', 'rerolls', 'counterweight', 'emergency-weld', 'both',
     ]);
   });
 
-  it('boosts Power Shot damage from both levels and gear', () => {
-    const optics = PARTS.find(p => p.slot === 'optics')!;
-    expect([optics.perLevel, ...optics.perTier]).toEqual([8, 8, 18, 35, 60, 100].map(n => ({ kind: 'stat', stat: 'power-damage', amount: n / 100 })));
+  it('has one item for each set and place, and every tier but the first brings something new to some of them', () => {
+    expect(ITEMS).toHaveLength(SETS.length * SLOTS.length);
+    expect(new Set(ITEMS.map((i) => i.name)).size).toBe(ITEMS.length);
+    for (const { slot, name, perks } of ITEMS) {
+      const tiers = perks.map((p) => p.tier);
+      expect(tiers, name).toEqual([...tiers].sort());
+      expect(new Set(tiers), name).toEqual(new Set(slot === 'gun' || slot === 'pack' ? ITEM_TIERS : [3, 5, 7]));
+      for (const p of perks) if (p.effect?.kind === 'behaviour') expect(HOOKS).toContain(p.effect.hook);
+    }
   });
 
-  it('covers every weapon across the forks and gives each path two robots, and every part 3 families of gear', () => {
-    const weapons = PATHS.flatMap((p) => p.weapons.flat()), robots = PATHS.flatMap((p) => p.robots);
-    expect(new Set(weapons).size).toBe(WEAPONS.length - 1);
-    expect(new Set(robots).size).toBe(ROBOTS.length - 1);
-    for (const p of PATHS) {
-      expect(p.forks.map(f => f.level)).toEqual([11, 16, 18]);
-      expect(new Set(p.weapons.flat()).size).toBe(4);
-      for (const id of p.robots) expect(ROBOTS.find(r => r.id === id)?.path).toBe(p.id);
+  it('gives each set four weapons and a bonus for three and for six pieces, and every weapon to some set', () => {
+    expect(SET_DEFS.map((s) => s.id)).toEqual([...SETS]);
+    for (const s of SET_DEFS) {
+      expect(new Set(s.weapons).size).toBe(4);
+      expect(s.bonuses.map((b) => b.pieces)).toEqual([3, 6]);
+      expect(ROBOTS.find((r) => r.id === s.id)?.skill?.upgrades.map((u) => u.tier)).toEqual([2, 3, 4]);
     }
-    for (const part of PARTS) expect(GEAR.filter((g) => g.slot === part.slot)).toHaveLength(3);
-    for (const c of Object.values(CRATES)) expect(c.odds.reduce((a, b) => a + b)).toBe(100);
+    expect(new Set(SET_DEFS.flatMap((s) => s.weapons)).size).toBe(WEAPONS.length - 1);
   });
+
+  it('never offers less than certainty: every table of chances adds up to 100, and later stages drop better items', () => {
+    for (const c of Object.values(CRATES)) expect(c.odds.reduce((a, b) => a + b)).toBe(100);
+    const worth = STAGES.map(({ id }) => { const odds = dropOdds(id); expect(odds.reduce((a, b) => a + b)).toBe(100); return odds.reduce((sum, chance, i) => sum + chance * MERGE ** i, 0); });
+    expect(worth).toEqual([...worth].sort((a, b) => a - b));
+    expect(new Set(STAGES.slice(0, SETS.length).map((s) => huntOf(s.id)))).toEqual(new Set(SETS));
+  });
+
   it('pays enough for a first upgrade even when the very first run ends in wave 1', () => {
-    expect(ECONOMY.base).toBeGreaterThanOrEqual(Math.max(partCost(2), levelCost(2)));
+    expect(ECONOMY.base).toBeGreaterThanOrEqual(slotCost(2));
   });
 });

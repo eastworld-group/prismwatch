@@ -30,19 +30,22 @@ export type RoadId = 'quiet' | 'short-cut' | 'supply' | 'storm' | 'nest' | 'patr
 /** Bosses live in the enemy pool too, so weapons need no special case. */
 /** `warhead` and `dart` are falling missiles: they come down at a slant, speed up, and blow up on the city. */
 export type EnemyId = 'warhead' | 'dart' | 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber' | BossId;
-/** Everybody starts as Rusty. Each path begins as one robot, and can become the other at level 11. */
-export type RobotId = 'rusty' | 'rook' | 'juno' | 'nix' | 'bram' | 'hive' | 'isla';
+/** Six sets of items. */
+export const SETS = ['rook', 'juno', 'nix', 'hive', 'isla', 'bram'] as const;
+export type SetId = (typeof SETS)[number];
+/** There is one robot, Rusty. The set of the weapon he wears decides how he fights. `rusty` is him with his popgun. */
+export type RobotId = 'rusty' | SetId;
 export type SkillId = 'barrage' | 'overdrive' | 'swarm' | 'deep-freeze' | 'bulwark' | 'eclipse';
 /** Guns the player buys and puts on the city wall. They find their own targets. */
 export type TurretId = 'missile-rack' | 'chatter-gun' | 'spark-pole' | 'cold-lamp' | 'scrap-mortar' | 'repair-crane';
 export type CardId = string;
-/** What Rusty can become at level 6. The player can own all three in time. */
-export type PathId = 'missile' | 'laser' | 'blade';
-/** The six places on the robot that can be upgraded and wear gear. */
-export type PartSlot = 'barrel' | 'loader' | 'plating' | 'generator' | 'optics' | 'toolkit';
-/** Common, Good, Rare, Epic, Legendary. */
-export type GearTier = 1 | 2 | 3 | 4 | 5;
-/** Family and tier, for example "long-barrel:2". Equal keys are equal gear, so an inventory is only counts. */
-export type GearKey = `${string}:${GearTier}`;
+/** The six places on Rusty that wear an item. */
+export const SLOTS = ['gun', 'pack', 'armour', 'core', 'helmet', 'glove'] as const;
+export type ItemSlot = (typeof SLOTS)[number];
+/** D, C, B, A, S, SS, SSS. */
+export const ITEM_TIERS = [1, 2, 3, 4, 5, 6, 7] as const;
+export type ItemTier = (typeof ITEM_TIERS)[number];
+/** Set, place and tier, for example "rook-gun:2". Equal keys are equal items, so a bag is only counts. */
+export type ItemKey = `${SetId}-${ItemSlot}:${ItemTier}`;
 export type CrateId = 'salvage' | 'prime';
 export type StageId = number;
