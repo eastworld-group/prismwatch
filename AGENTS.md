@@ -1,6 +1,6 @@
 # Prismwatch: rules for every worker
 
-A portrait, one-thumb robot missile defense game for the browser, with roguelite upgrades. Read `docs/GDD.md` first, then your task file. `GAME_PLAN.md` is the full plan.
+A portrait missile defense game for the browser, with roguelite upgrades. The hero is a rocket flyer in a 1930s Art Deco world (`docs/research/rocket-age.md`). Read `docs/GDD.md` first, then your task file. `GAME_PLAN.md` is the full plan.
 
 ## Hard rules
 - Edit only the paths your task file lists. If you need another file changed, say so in your report.
@@ -15,5 +15,4 @@ A portrait, one-thumb robot missile defense game for the browser, with roguelite
 ## Commands
 - `npm run check`: types, lint, unit tests and build, side by side, then the speed test alone
 - `npm run dev`, `npm run shots` (Playwright), `npm run bots -- --players 30 --bot lazy|random|human`
-- `node tools/sheet.mjs src/art/robots/<file>.ts`: render a character sheet
-- `node tools/outfits.mjs`: render robots in their gear (see the top of the file)
+- `node tools/outfits.mjs`: render Rusty in his gear (see the top of the file)

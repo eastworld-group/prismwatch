@@ -2,17 +2,17 @@
 
 *Version 6 rebuilds how the robot grows. Before, he levelled up and then turned into another robot out of nowhere. Now he wears six items, merges them, and evolves along a road the player chooses: 1, 3, 6, 12, 24 forms. The full rules are in `docs/ITEMS.md`. In battle the robot still fights by himself, and choosing upgrades is the game.*
 
-**The promise.** You own a pathetic robot. The city sends it out anyway. Every run makes it visibly better, until it is a walking arsenal of the kind *you* chose.
+**The promise.** You are Rusty, a mechanic with a dented rocket bottle on a rope, in a city of the 1930s that never was. Every run makes his gear visibly better, until he is a rocket ace with golden wings of the kind *you* chose. He never turns into somebody else.
 
 ## The loop
-1. **Home.** Three things: your robot, the one thing to do next, and a big Play button. Three buttons below: Rusty (items, robots, wall), Home, Rewards (chests, goals). A dot means something new or a reward to take, never just that something can be bought.
-2. **Run.** Missiles and machines fall on the city. The robot fights by itself. Kills give Energy, Energy gives card picks at the end of a wave. Every wave survived gives at least one card, so whoever falls behind still gets choices. At most three at once: the rest waits for the next wave, and nothing is lost before the boss. Waves are 20 s, the boss is wave 15.
+1. **Home.** Three things: Rusty, the one thing to do next, and a big Play button. Three buttons below: Rusty (items, crew, wall), Home, Rewards (chests, goals). A dot means something new or a reward to take, never just that something can be bought.
+2. **Run.** Missiles and machines fall on the city. Rusty fights by itself. Kills give Energy, Energy gives card picks at the end of a wave. Every wave survived gives at least one card, so whoever falls behind still gets choices. At most three at once: the rest waits for the next wave, and nothing is lost before the boss. Waves are 20 s, the boss is wave 15.
 3. **Lose or win**, get coins, items and chests. Never nothing. One find of every run goes to the place that is furthest behind.
 4. **Merge, wear, raise, evolve.** One big button always suggests the next step. See it on the robot. Go again.
 
 A run can be left in the middle, also by closing the page, and goes on later. A lost run starts again at wave 1. A won stage stays won.
 
-## The robot fights, the player decides
+## Rusty fights, the player decides
 - **Nothing in a battle asks for a hand.** The robot turns its gun, stops boss attacks, fires its Power Shot and uses its skill. A tap on the skill uses it early, and that is all a finger can do. No text ever tells the player to aim or to time something.
 - What the gun points at takes 25% more damage from everything. The other weapons aim for themselves.
 - **Power Shot**: charges by itself and grows with the robot. It goes to bombs first, then to where it hits the most. Every third one is golden: stronger, and it gives charge back. Its form follows the path: a blast, a beam or a cut.
@@ -40,10 +40,10 @@ The strategy is in the picks. Every card shows one big word, its own picture and
 ## The field: wide, with things falling through it
 The field is still 540 x 960 units, but everything on it is about 30% smaller, so there is far more sky. **Warheads and darts** fall at a slant with long smoke trails, speed up on the way down, and blow a crater into the city if nobody stops them. Shot down high up, they burst harmlessly. Machines (scouts, hulks...) come between them.
 
-## The robot: one start, 24 endings
-**Rusty** is the only start: a bucket head, odd legs and a popgun. After two runs the player chooses a path and gets the first real weapon. All six items at tier C, B, A, S, SS and SSS make him evolve, and at three of these steps he asks one question.
+## Rusty: one start, 24 endings
+**Rusty** is the only start: a cracked helmet, a patched jacket and a popgun. After two runs the player chooses a path and gets the first real weapon. All six items at tier C, B, A, S, SS and SSS make him evolve, and at three of these steps he asks one question.
 
-| Path | Job | Robot | Main gun, backpack, third weapon |
+| Path | Job | Suit | Main gun, backpack, third weapon |
 |---|---|---|---|
 | Missile | Crowds | Rook | Seeker Missiles, Siege Rocket, Arc Coil |
 | | | Hive | Seeker Missiles, Arc Coil, Gravity Charge |
@@ -52,7 +52,7 @@ The field is still 540 x 960 units, but everything on it is about 30% smaller, s
 | Blade | Lines, up close | Nix | Buzz Blade, Rail Driver, Arc Coil |
 | | | Bram | Buzz Blade, Scorch Jet, Shield Pylon |
 
-The third weapon comes with a weapon of tier S. The side path adds a small weapon of another path. The six robots were measured against each other at every tier (`EVEN` in `src/data/items.ts`): the choice is about taste, not about the right answer.
+The third weapon comes with a weapon of tier S. The side path adds a small weapon of another path. The six suits were measured against each other at every tier (`EVEN` in `src/data/items.ts`): the choice is about taste, not about the right answer.
 
 ## Wall guns
 Six guns stand on four places on the city wall. They fire on their own and never fill boss marks. Each has 20 marks and a new ability and look at 5, 10, 15 and 20. A place opens at the start and after stages 1, 3 and 5. One new gun adds about 8% to a robot's damage, four finished ones about a third: help, not a replacement for a plan.
@@ -90,7 +90,7 @@ Weapon (damage), backpack (fire rate), armour (city health), core (energy and sk
 Three on every stage: win, win with 8 cards of one colour, win with the city at full health. They can come from different runs. Each pays coins once, and all three a Prime crate. The second asks for a plan: a simulated player who does not plan for it has it in about half of the wins, one who does in nearly all.
 
 ## What opens when
-Items: at once. Chests: run 1. Path and first weapon: after run 2. Missions: run 4. Robots that fight beside Rusty: run 15. Wall guns: stage 2. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Your colour: stage 10. Ascension: stage 30. Whoever cleared an Ascension level when the campaign had ten stages keeps it.
+Items: at once. Chests: run 1. Path and first weapon: after run 2. Missions: run 4. Wingmates that fight beside Rusty: run 15. Wall guns: stage 2. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Your colour: stage 10. Ascension: stage 30. Whoever cleared an Ascension level when the campaign had ten stages keeps it.
 
 ## Balance goals (bots check them)
 | | Goal |
@@ -101,7 +101,7 @@ Items: at once. Chests: run 1. Path and first weapon: after run 2. Missions: run
 | Stage 1 won | Run 2 to 5, with the first real weapon |
 | First evolution (Tin) | Run 6 to 12 |
 | Final form (Golden) | Run 55 to 100 |
-| The six robots | Equally strong at every tier, within about a quarter |
+| The six suits | Equally strong at every tier, within about a quarter |
 | A plan against random picks | At least three times the wins |
 | The seven families | Each wins about as often as the others, with no family that is a trap and none that is always best |
 | Campaign beaten | Run 160 to 330: 13 hours or more at x2, 9 or more at x4 |

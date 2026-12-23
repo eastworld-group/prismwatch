@@ -8,7 +8,7 @@ Almost everything is data. Change a file in `src/data/`, then run `npm run check
 | A family power | `src/data/families.ts` | A hook, if it does something new |
 | A weapon pair | `src/data/pairs.ts` | Nothing |
 | A weapon trait | `src/data/traits.ts` | Nothing |
-| An item | `src/data/items.ts` (`SET_DEFS`, `OTHERS`) | A drawing in `src/art/items/` and its part in `src/art/robots/` |
+| An item | `src/data/items.ts` (`SET_DEFS`, `OTHERS`) | A drawing in `src/art/hero/`, which draws the piece on him and its icon |
 | A step on the road, a final build | `src/data/items.ts` (`FORMS`, `WAY_DEFS`, `builds`) | For a build: its shape in `src/art/builds.ts`. `node tools/outfits.mjs --check-finals` checks that all 24 differ |
 | A visitor's deal | `src/data/cards.ts` | Nothing |
 | A plan | `src/data/plans.ts` | Nothing. A family plan comes with its family |
@@ -19,7 +19,7 @@ Almost everything is data. Change a file in `src/data/`, then run `npm run check
 | A boss | `src/data/bosses.ts` | `BossId`, and a drawing in `src/render/game/drawBosses.ts` |
 | A wall gun | `src/data/turrets.ts` | `TurretId`, how it fires in `src/sim/combat/turrets.ts`, and a drawing in `src/art/turrets.ts` |
 | An enemy | `src/data/enemies.ts` | `EnemyId`, its behaviour in `src/sim/foes/enemies.ts`, and a drawing in `src/render/game/drawEnemies.ts` |
-| A robot | `src/data/robots.ts` and a set in `src/data/items.ts` | `RobotId`, `SetId` and `SkillId`, the skill in `src/sim/combat/skills.ts`, a drawing in `src/art/robots/`, and a row in `EVEN` measured with simulated runs |
+| A suit | `src/data/robots.ts` and a set in `src/data/items.ts` | `RobotId`, `SetId` and `SkillId`, the skill in `src/sim/combat/skills.ts`, a look in `src/art/hero/`, and a row in `EVEN` measured with simulated runs |
 | A weapon | `src/data/weapons.ts` | `WeaponId`, its traits, an icon in `src/ui/game/icons.ts`, a drawing in `src/render/game/shots.ts` or `beams.ts`, its mount in `src/art/mounts.ts`, and a set in `src/data/items.ts` that carries it |
 
 ## What an effect can do
