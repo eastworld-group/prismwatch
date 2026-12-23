@@ -33,8 +33,15 @@ export const bare = (robot: RobotId, level: number, forks?: readonly [number, nu
 
 /** The robot in parts that breathe, look around and glow. The styles move them around the joints set here. */
 export function living(outfit: Outfit, className = ''): HTMLElement {
-  const parts = sortedParts(getOutfitArt(outfit)).map((p) => `<g data-part="${p.name}" style="transform-origin:${p.pivot.x}px ${p.pivot.y}px${p.blend === 'add' ? ';mix-blend-mode:screen' : ''}">${p.svg}</g>`);
+  const art = getOutfitArt(outfit);
+  const tier = lookTier(outfit.robot, outfit.level);
+  const growth = outfit.robot === 'rusty' ? [0.86, 0.9, 0.94] : [0.94, 0.97, 1, 1.04, 1.12];
+  const parts = sortedParts(art).map((p) => `<g data-part="${p.name}" style="transform-origin:${p.pivot.x}px ${p.pivot.y}px${p.blend === 'add' ? ';mix-blend-mode:screen' : ''}">${p.svg}</g>`);
   const el = h('span', `pm-living ${className}`);
+  el.dataset.base = art.motion?.base ?? 'stand';
+  el.dataset.wings = art.motion?.wings ?? 'still';
+  el.style.setProperty('--weight', String(art.motion?.weight ?? 1));
+  el.style.setProperty('--grow', String(growth[tier] ?? 1));
   el.innerHTML = wrapSvg(parts.join(''));
   el.setAttribute('aria-hidden', 'true');
   return el;

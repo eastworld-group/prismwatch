@@ -8,7 +8,6 @@
 .pm-ui .pm-result-head h1 { font-size: 3.1em; line-height: 1; outline: none; } .won h1 { color: var(--lamp); } .lost h1 { color: #fff6de; }
 .pm-new { display: block; width: max-content; margin-top: .3em; padding: .05em .6em; background: var(--lamp); color: var(--ink); }
 .cheer { animation: pm-cheer .62s ease-out 5; } @keyframes pm-cheer { 45% { transform: translateY(-.7em) rotate(1.5deg); } } .cheer.hop, .slump.hop { animation: pm-jump .55s ease-out; }
-.slump [data-part=head] { animation: none; transform: translateY(9px) rotate(14deg); } .slump [data-part=glow] { animation: none; opacity: .15; } .slump [data-part=prop] { animation: none; transform: rotate(9deg); }
 .pm-pay { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .4em 1.2em; } .pm-total { display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 .35em; line-height: 1.1; } .pm-total .pw-pic { grid-row: 1 / 3; font-size: 3em; } .pm-total-number { min-width: 1.6em; font-size: 2.8em; line-height: 1; color: #ffe1a6; } .pm-total > span:last-child { color: var(--dim); }
 .pm-parts { display: grid; } .pm-parts li { display: flex; justify-content: space-between; gap: .5em; line-height: 1.4; }
 .pm-parts li, .pm-unlock, .pm-found-list > li, .pm-opening .pm-foot-row { transition: opacity .2s, transform .25s cubic-bezier(.2, 1.6, .4, 1); }

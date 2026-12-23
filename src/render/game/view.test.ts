@@ -1,3 +1,5 @@
+import type { CharacterArt, Motion } from '../../contracts/art';
+import { Robot, robotPose, STAND } from './robot';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BossState, EnemyPool, ProjectilePool, SimState } from '../../contracts/sim';
 import { BOSS, BOSSES } from '../../data/bosses';
@@ -336,5 +338,97 @@ describe('aiming', () => {
     const at = sent.length;
     key('keyup', 'ArrowRight'); frame();
     expect(sent).toHaveLength(at);
+  });
+});
+
+describe('robot motion', () => {
+  const bases = ['walk', 'roll', 'sway', 'crawl', 'float', 'stand'] as const;
+  const idle = { gun: 0, rack: 0, spin: 0, skill: 0 };
+  const fired = { ...idle, gun: 2.6, rack: 1.6 };
+  const still: Motion = { base: 'stand', wings: 'still', weight: 1 };
+  const neutral = { x: 0, y: 0, turn: 0, sx: 1, sy: 1 };
+
+  it('keeps stand and still at rest even when firing and defaults to both', () => {
+    const pose = robotPose(undefined, 2, 1, fired, 0, 0);
+    expect(pose).toEqual(robotPose(still, 2, 1, fired, 0, 0));
+    expect(pose.legs).toEqual(neutral);
+    expect(pose.wings).toEqual(neutral);
+  });
+
+  it('moves every active base and keeps the hip within five units of the torso', () => {
+    for (const base of bases) {
+      const profile = { ...still, base };
+      if (base !== 'stand') expect(robotPose(profile, 1, 1, fired, 0, 0).legs, base).not.toEqual(neutral);
+      let gap = 0;
+      for (let i = 0; i < 360; i++) {
+        const { bodyX, bodyY, legs } = robotPose(profile, i / 60, Math.sin(i) * 1.5, fired, 0, i / 360);
+        gap = Math.max(gap, Math.hypot(legs.x - bodyX, legs.y - bodyY));
+      }
+      expect(gap, base).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('cycles each active wing, beats harder, fans out and folds on defeat', () => {
+    for (const wings of ['beat', 'flicker', 'spin', 'fan'] as const) {
+      const profile = { ...still, wings };
+      expect(robotPose(profile, 1, 0, idle, 0, 0).wings).not.toEqual(robotPose(profile, 0, 0, idle, 0, 0).wings);
+      const lost = robotPose(profile, 1, 0, idle, 0, 1);
+      expect(lost.wings.sx).toBeLessThan(0.7);
+      expect(lost.legs.y).toBeGreaterThan(0);
+    }
+    const beat = { ...still, wings: 'beat' } as const, fan = { ...still, wings: 'fan' } as const;
+    expect(robotPose(beat, 0.1, 0, fired, 0, 0).wings.sx).toBeGreaterThan(robotPose(beat, 0.1, 0, idle, 0, 0).wings.sx);
+    expect(robotPose(fan, 0, 0, { ...idle, skill: 1 }, 0, 0).wings.sx).toBeGreaterThan(1);
+    expect(robotPose(fan, 0, 0, idle, 1, 0).wings.sx).toBeGreaterThan(1);
+  });
+
+  it('breathes slower, kicks and hops less and lands harder with weight', () => {
+    const at = (weight: number, t: number) => robotPose({ ...still, weight }, t, 0, fired, 1, 0);
+    const heavy = at(2, 0.2), light = at(0.5, 0.2);
+    expect(heavy.breath).toBeLessThan(light.breath);
+    expect(heavy.recoil).toBeLessThan(light.recoil);
+    expect(heavy.hop).toBeLessThan(light.hop);
+    expect(at(2, 0).squash).toBeGreaterThan(at(0.5, 0).squash);
+  });
+
+  it('keeps the original muzzle path and padded wing size through repeated turns', async () => {
+    class ImageStub {
+      originX = 0; originY = 0; scaleX = 1; scaleY = 1; rotation = 0;
+      constructor(public x = 0, public y = 0) {}
+      setPosition(x: number, y: number) { this.x = x; this.y = y; return this; }
+      setOrigin(x: number, y: number) { this.originX = x; this.originY = y; return this; }
+      setScale(x: number, y: number) { this.scaleX = x; this.scaleY = y; return this; }
+      setDisplaySize(x: number, y: number) { return this.setScale(x / 127, y / 145); }
+      setDepth() { return this; }
+      add() {}
+    }
+    const rig = async (motion?: Motion) => {
+      const images: ImageStub[] = [];
+      const scene = { textures: { exists: () => true }, add: {
+        container: () => new ImageStub(),
+        image: (x: number, y: number) => { const image = new ImageStub(x, y); images.push(image); return image; },
+      } };
+      const art: CharacterArt = {
+        id: 'test', name: 'Test', author: 'codex', idea: '', sockets: { muzzle: { x: 173, y: 22 }, racks: [{ x: 30, y: 12 }] },
+        parts: [{ name: 'prop', pivot: { x: 152, y: 170 }, svg: '', z: 5 }],
+        ...(motion && { motion, parts: [
+          { name: 'wings', pivot: { x: 92, y: 108 }, bleed: 45, svg: '', z: -1 },
+          { name: 'legs', pivot: { x: 100, y: 155 }, svg: '', z: 1 },
+          { name: 'prop', pivot: { x: 152, y: 170 }, svg: '', z: 5 },
+        ] }),
+      };
+      const robot = await Robot.load(scene as unknown as Parameters<typeof Robot.load>[0], art, 'test', 1);
+      return { robot, wing: images[0]! };
+    };
+    const plain = await rig(), { robot, wing } = await rig({ ...still, base: 'float', wings: 'spin' });
+    for (const aim of [-1, 0, 1]) {
+      for (const r of [plain.robot, robot]) { r.shoot(); r.draw(aim + 2, 0.02, aim, 0, 'combat'); }
+      expect(robot.muzzle).toEqual(plain.robot.muzzle);
+    }
+    expect(wing.rotation).toBeGreaterThan(3 * 0.55);
+    expect(wing.originX).toBeCloseTo(137 / 290);
+    expect(wing.originY).toBeCloseTo(153 / 330);
+    expect(wing.scaleX * 127).toBeCloseTo(290 * STAND.height / 240);
+    expect(wing.scaleY * 145).toBeCloseTo(330 * STAND.height / 240);
   });
 });
