@@ -98,6 +98,9 @@ function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats
     } else if (def.id === 'rail-driver' || def.id === 'arc-coil') {
       const fan = main ? Math.ceil(j / 2) * (j % 2 ? 1 : -1) * TUNING.lock.halfWidth : 0;
       instant(run, slot, i, stats, def, dx - dy * fan, dy + dx * fan);
+    } else if (stats.roll) {
+      const fan = Math.ceil(j / 2) * (j % 2 ? 1 : -1) * COMBAT.boulderSpread;
+      launch(run, slot, 'boulder', i, stats.damage!, w.rank, gun.x, gun.y, false, 1, dx - dy * fan, dx || dy ? dy + dx * fan : -1);
     } else launchFromRack(run, slot, i, stats.damage!, j);
   }
   w.cooldown = main || w.targets.length ? w.cooldown + stats.cooldown! : 0;
@@ -130,7 +133,7 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
   const split = run.build.hooks.get('laser-split');
   const count = (stats.beams ?? 1) + (laser && split ? split.params.beams! * split.copies : 0);
   const aimed = laser && slot === 0;
-  const previous = w.targets[0];
+  const previous = w.targets[0], range = def.range + (stats.far ?? 0);
   const hot = laser && tick < run.combat.progress.hotUntil;
   run.selected.fill(0, 0, e.count);
   w.targets.length = 0;
@@ -144,7 +147,7 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
       if (!hot) w.ramp = 0;
       continue;
     }
-    const i = hits ? run.combat.line[0]! : target(run, def, run.selected, 0, aimed);
+    const i = hits ? run.combat.line[0]! : target(run, def, run.selected, 0, aimed, range);
     if (i < 0) break;
     const id = e.id[i]!;
     if (laser && j === 0) {
@@ -170,7 +173,7 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
       if (run.selected[k] || e.hp[k]! <= 0 || e.y[k]! < 0) continue;
       const dx = e.x[k]! - gun.x, dy = e.y[k]! - gun.y;
       const dot = ax * dx + ay * dy, distance = dx * dx + dy * dy;
-      if (distance > def.range * def.range || dot <= 0 || dot * dot < threshold * distance) continue;
+      if (distance > range * range || dot <= 0 || dot * dot < threshold * distance) continue;
       beamTarget(run, slot, k, stats, fire, amount);
     }
   }

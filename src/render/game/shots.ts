@@ -7,7 +7,7 @@ import { JOIN } from './aim';
 import type { Atlas } from './atlas';
 import { AMBER, BLUE, GREEN, type Layers, type Pic, WHITE, WORLD } from './paint';
 
-export const CHARGE = PROJECTILE_KINDS.indexOf('charge'), DRONE = PROJECTILE_KINDS.indexOf('drone'), BOLT = PROJECTILE_KINDS.indexOf('bolt'), SLUG = PROJECTILE_KINDS.indexOf('slug'), BLADE = PROJECTILE_KINDS.indexOf('blade');
+export const CHARGE = PROJECTILE_KINDS.indexOf('charge'), DRONE = PROJECTILE_KINDS.indexOf('drone'), BOLT = PROJECTILE_KINDS.indexOf('bolt'), SLUG = PROJECTILE_KINDS.indexOf('slug'), BLADE = PROJECTILE_KINDS.indexOf('blade'), BOULDER = PROJECTILE_KINDS.indexOf('boulder');
 
 // The live sim exposes the firing slot. Staged previews have only kind and position.
 type SourcedPool = ProjectilePool & { readonly source?: Uint16Array };
@@ -38,6 +38,7 @@ const LOOK = [
   { gap: 7, width: 9, tint: 0xff3a2a, hot: 0xff8a5a, flame: 0.5 },
   { gap: 9, width: 9, tint: AMBER, hot: 0xfff0c0, flame: 0.3 },
   { gap: 9, width: 0, tint: BLUE, hot: 0xd6f1ff, flame: 0 },
+  { gap: 12, width: 34, tint: 0xc98a4a, hot: 0xffd9a0, flame: 0 },
 ] as const;
 
 const SAW = WEAPONS.find((w) => w.id === 'buzz-blade');
@@ -47,6 +48,13 @@ export function bladeWidth({ weapons, config }: Readonly<SimState>): number {
   for (const w of weapons) if (w.weapon === 'buzz-blade') width = SAW?.ranks[w.rank - 1]?.stats['width'] ?? 0;
   for (const e of config.effects) if (e.kind === 'weapon' && e.weapon === 'buzz-blade') width = width * (e.mul?.['width'] ?? 1) + (e.add?.['width'] ?? 0);
   return width || 48;
+}
+
+/** How much further than usual the main flame reaches. */
+export function flameFar({ config }: Readonly<SimState>): number {
+  let far = 0;
+  for (const e of config.effects) if (e.kind === 'weapon' && e.weapon === 'scorch-jet') far += e.add?.['far'] ?? 0;
+  return far;
 }
 
 interface ShotView { id: EntityId; kind: number; x: number; y: number; turn: number; seen: number; age: number; fade: number; /** From the robot's gun, not from the wall. */ own: boolean; partner: boolean; offsetX: number; offsetY: number; n: number; head: number; readonly tx: Float32Array; readonly ty: Float32Array }
@@ -107,7 +115,7 @@ export class Shots {
         const remaining = Math.max(0, 1 - v.age / 0.1);
         x += v.offsetX * remaining * remaining;
         y += v.offsetY * remaining * remaining;
-      } else if ((v.kind === SLUG || v.kind === BLADE) && v.own && muzzle) {
+      } else if ((v.kind === SLUG || v.kind === BLADE || v.kind === BOULDER) && v.own && muzzle) {
         const dx = x - TUNING.gun.x, dy = y - TUNING.gun.y, off = 1 - Math.sqrt(dx * dx + dy * dy) / JOIN;
         if (off > 0) { x += (muzzle.x - TUNING.gun.x) * off; y += (muzzle.y - TUNING.gun.y) * off; }
       }
@@ -132,6 +140,11 @@ export class Shots {
         layers.trails.sprite(atlas.glow, x, y, 0.95 * k, 0.95 * k, 0, look.tint, 0.7);
         layers.shots.sprite(body, x, y, k, k, spin, WHITE, 1);
         layers.fx.sprite(atlas.ring, x, y, 0.3 * k, 0.3 * k, 0, look.hot, 0.6);
+      } else if (v.kind === BOULDER) {
+        // It rolls the way it goes, and shakes dust off.
+        const side = vx < 0 ? -1 : 1, puff = v.age * 5 % 1;
+        layers.shots.sprite(atlas.smoke, x - Math.sin(id + Math.floor(v.age * 5)) * 26, y + 46 + puff * 34, 0.9 + puff, 0.9 + puff, id, 0xb79a7e, 0.55 * (1 - puff));
+        layers.shots.sprite(body, x, y, 1, 1, side * v.age * 7, WHITE, 1);
       } else if (v.kind === CHARGE) {
         layers.trails.sprite(atlas.glow, x, y, 0.7 * WORLD * flick, 0.7 * WORLD * flick, 0, BLUE, 0.9);
         layers.shots.sprite(body, x, y, WORLD, WORLD, v.age * 9, WHITE, 1);

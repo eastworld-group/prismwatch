@@ -30,7 +30,7 @@ export interface RunConfig {
 }
 
 /** `slug` flies straight along the aim. `bolt` is an enemy shot that falls to the base. `drone` circles and hunts. `charge` pulls enemies in where it bursts. `blade` flies out along the aim, turns round and comes back. */
-export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket', 'charge', 'drone', 'bolt', 'slug', 'blade'] as const;
+export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket', 'charge', 'drone', 'bolt', 'slug', 'blade', 'boulder'] as const;
 export type ProjectileKind = (typeof PROJECTILE_KINDS)[number];
 
 /** Pooled entities as parallel arrays. Slots 0..count-1 are alive. A dead slot is filled by the last one. */

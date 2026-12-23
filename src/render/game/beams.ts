@@ -26,6 +26,8 @@ export class Beams {
   private flame = 0;
   private jet = -Math.PI / 2;
   private jetHalf = 0.4;
+  /** How much further the flame reaches than usual. */
+  far = 0;
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects: Effects) {}
 
@@ -84,7 +86,7 @@ export class Beams {
 
   /** A roaring wedge: white at the muzzle, orange tongues, then red and smoke where its reach ends. */
   private scorch(gun: Muzzle, time: number, spark: boolean): void {
-    const { fx, trails, shots } = this.layers, { soft, glow, flame, smoke } = this.atlas, reach = JET_REACH * (0.45 + 0.55 * this.flame), half = this.jetHalf;
+    const { fx, trails, shots } = this.layers, { soft, glow, flame, smoke } = this.atlas, reach = (JET_REACH + this.far) * (0.45 + 0.55 * this.flame), half = this.jetHalf;
     const c = Math.cos(this.jet), s = Math.sin(this.jet);
     trails.sprite(glow, gun.x + c * reach * 0.55, gun.y + s * reach * 0.55, reach / 62, reach / 62, 0, 0xff5a1e, 0.5 * this.flame);
     // The body of the flame: a filled wedge under the tongues, so it reads as one jet.

@@ -51,6 +51,7 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
   const scale = speed / Math.max(1, Math.sqrt(dx * dx + dy * dy));
   p.vx[i] = dx * scale;
   p.vy[i] = dy * scale;
+  if (kind === 'boulder') run.combat.progress.blades[p.id[i]!] = { age: 0, turn: 0, dx: 0, dy: 0, hit: {} };
   if (kind === 'blade') run.combat.progress.blades[p.id[i]!] = throwBlade(p.vx[i]!, p.vy[i]!, stats);
 }
 

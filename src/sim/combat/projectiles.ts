@@ -8,7 +8,8 @@ import { trace } from './rays';
 import { directHit, fused } from './fusions';
 import { aftermath, blast, gravity } from './ground';
 import { wallImpact } from './turrets';
-import { WALL, statsOf, type Stats } from './state';
+import { gripOn } from '../foes/fall';
+import { WALL, isBoss, statsOf, type Stats } from './state';
 import { radiusOf, seekers, target } from './targeting';
 
 function trackedEnemy(run: Battle, i: number, retarget: boolean, aimed: boolean): number {
@@ -106,6 +107,40 @@ function blade(run: Battle, i: number, stats: Stats) {
   }
 }
 
+/** Rolls on through everything it meets and bounces off the sides. The first hit bursts, and a boss breaks it. */
+function boulder(run: Battle, i: number, stats: Stats) {
+  const { projectiles: p, enemies: e } = run.state, { blades } = run.combat.progress;
+  const id = p.id[i]!, flight = blades[id]!, source = p.source[i]!, amount = p.damage[i]!;
+  let x = p.x[i]! + p.vx[i]!;
+  if (x < 0 || x > FIELD_W) {
+    p.vx[i] = -p.vx[i]!;
+    x = p.x[i]! + p.vx[i]!;
+  }
+  p.prevX[i] = p.x[i]!;
+  p.prevY[i] = p.y[i]!;
+  p.x[i] = x;
+  p.y[i]! += p.vy[i]!;
+  let shoved = false, broken = p.y[i]! < 0 || p.y[i]! > FIELD_H;
+  for (let j = 0; j < e.count && !broken; j++) {
+    if (!cuts(p, i, flight, stats.roll!, e, j)) continue;
+    const boss = isBoss(run, j);
+    directHit(run, source, j, amount, stats);
+    if (!flight.age++ || boss) aftermath(run, source, e.x[j]!, e.y[j]!, j, amount, stats);
+    if (boss) broken = true;
+    else {
+      const shove = Math.min(e.y[j]!, stats.shove! * gripOn(run, j));
+      e.y[j]! -= shove;
+      e.held[j]! += shove;
+      shoved = true;
+    }
+  }
+  if (shoved) run.grid.rebuild();
+  if (broken) {
+    delete blades[id];
+    run.removeShot(i);
+  }
+}
+
 export function flyProjectiles(run: Battle) {
   const { projectiles: p, enemies: e } = run.state;
   // Consecutive shots usually belong to the same volley.
@@ -125,6 +160,10 @@ export function flyProjectiles(run: Battle) {
     }
     if (kind === 'blade') {
       blade(run, i, stats);
+      continue;
+    }
+    if (kind === 'boulder') {
+      boulder(run, i, stats);
       continue;
     }
     if (kind === 'slug') {

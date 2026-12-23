@@ -86,34 +86,35 @@ export const SET_DEFS: readonly SetDef[] = [
   { id: 'rook', name: 'Rook', text: 'Huge blasts from a walking castle', shot: 'rocket', weapons: ['seeker-missiles', 'siege-rocket', 'arc-coil', 'gravity-charge'], bonuses: [
     { pieces: 2, text: 'Every blast is 25% wider', effect: stat('splash-radius', 0.25) },
     { pieces: 4, text: '+50% boss damage and +25% to all damage', effect: stat('boss-damage', 0.5), share: SHARE }], builds: [
-    { name: 'Siege', finals: ['Sunlance', 'Ironfang'], text: 'Missiles pierce one more enemy and hit 60% harder, but reload 25% slower', effect: gun('seeker-missiles', { damage: 1.6, cooldown: 1.25 }, { pierce: 1 }), shape: 2 },
-    { name: 'Bombard', finals: ['Volcano', 'Earthsplitter'], text: 'Every blast is 35% wider, and Siege Rockets are 50% stronger', effect: both(stat('splash-radius', 0.35), gun('siege-rocket', {}, { power: 0.5 })), shape: 1 }] },
+    { name: 'Rocket', finals: ['Sunlance', 'Ironfang'], text: 'One giant rocket becomes the main gun. Its blast is 40% wider', swap: true, effect: gun('siege-rocket', { splash: 1.4 }), shape: 2 },
+    { name: 'Boulder', finals: ['Volcano', 'Earthsplitter'], text: 'Fires a rock that rolls through everything and throws machines back', swap: true, effect: gun('siege-rocket', {}, { roll: 96, shove: 70 }), shape: 1 }] },
   { id: 'juno', name: 'Juno', text: 'Fires fast and burns what comes close', shot: 'beam', weapons: ['lance-laser', 'scorch-jet', 'cryo-beam', 'gravity-charge'], bonuses: [
     { pieces: 2, text: 'All weapons fire 20% faster', effect: stat('fire-rate', 0.2) },
     { pieces: 4, text: '+35% red damage and +25% to all damage', effect: stat('damage-red', 0.35), share: SHARE }], builds: [
-    { name: 'Needle', finals: ['Comet', 'Razorwind'], text: 'The beam heats up twice as fast', effect: gun('lance-laser', { rampTicks: 0.5 }), shape: 1 },
-    { name: 'Inferno', finals: ['Meteor', 'Wildfire'], text: '+35% red damage, and the Scorch Jet is 50% stronger', effect: both(stat('damage-red', 0.35), gun('scorch-jet', {}, { power: 0.5 })), shape: 2 }] },
-  { id: 'nix', name: 'Nix', text: 'One more card to choose from, and a rail gun', shot: 'disc', weapons: ['buzz-blade', 'rail-driver', 'arc-coil', 'gravity-charge'], bonuses: [
+    { name: 'Laser', finals: ['Comet', 'Razorwind'], text: 'One beam goes through 2 more machines and heats up twice as fast', effect: gun('lance-laser', { rampTicks: 0.5 }, { pierce: 2 }), shape: 1 },
+    { name: 'Fire', finals: ['Meteor', 'Wildfire'], text: 'A flamethrower becomes the main gun and reaches twice as far', swap: true, effect: gun('scorch-jet', {}, { far: 330 }), shape: 2 }] },
+  { id: 'nix', name: 'Nix', text: 'One more card to choose from, and black holes', shot: 'disc', weapons: ['buzz-blade', 'gravity-charge', 'arc-coil', 'rail-driver'], bonuses: [
     { pieces: 2, text: 'Finishes machines below 10% health', effect: hook('execute', { share: 0.1 }) },
     { pieces: 4, text: '2 more cards at the start and +25% to all damage', effect: flat('start-picks', 2), share: SHARE }], builds: [
-    { name: 'Twin', finals: ['Night Hunter', 'Shadowflame'], text: 'One more blade per throw, each 80% as strong', effect: gun('buzz-blade', { damage: 0.8 }, { count: 1 }), shape: 1 },
-    { name: 'Reaper', finals: ['Doomcaller', 'Eclipse'], text: 'Finishes machines below 15% health, and blades hit 20% harder', effect: both(hook('execute', { share: 0.15 }), gun('buzz-blade', { damage: 1.2 })), shape: 2 }] },
+    { name: 'Blade', finals: ['Night Hunter', 'Shadowflame'], text: 'One more blade per throw, each 80% as strong', effect: gun('buzz-blade', { damage: 0.8 }, { count: 1 }), shape: 1 },
+    { name: 'Gravity', finals: ['Doomcaller', 'Eclipse'], text: 'Black holes become the main gun, twice as often, and swallow crowds', swap: true, effect: gun('gravity-charge', { cooldown: 0.5, pull: 1.3 }), shape: 2 }] },
   { id: 'hive', name: 'Hive', text: 'A cloud of missiles, and lightning', shot: 'rocket', weapons: ['seeker-missiles', 'arc-coil', 'gravity-charge', 'siege-rocket'], bonuses: [
     { pieces: 2, text: 'A drone flies along and fires missiles', effect: hook('escort', { every: 60, count: 1, seconds: 0.35 }) },
     { pieces: 4, text: '2 more drones and +25% to all damage', effect: hook('escort', { every: 60, count: 2, seconds: 0.35 }), share: SHARE }], builds: [
     { name: 'Swarm', finals: ['Firefly', 'Hornet'], text: 'Twice the missiles, each 58% as strong', effect: gun('seeker-missiles', { count: 2, damage: 0.58, miniDamage: 0.58 }), shape: 1 },
-    { name: 'Queen', finals: ['Sun Queen', 'Mantis Queen'], text: '2 more drones fly along, and missiles hit 25% harder', effect: both(hook('escort', { every: 60, count: 2, seconds: 0.35 }), gun('seeker-missiles', { damage: 1.25 })), shape: 2 }] },
+    { name: 'Lightning', finals: ['Thunderhead', 'Stormcaller'], text: 'Lightning becomes the main gun and jumps to 3 more machines', swap: true, effect: gun('arc-coil', {}, { jumps: 3 }), shape: 2 }] },
   { id: 'isla', name: 'Isla', text: 'Slows everything, and slowed machines break', shot: 'beam', weapons: ['lance-laser', 'cryo-beam', 'arc-coil', 'gravity-charge'], bonuses: [
     { pieces: 2, text: 'Slowed enemies take 25% more damage', effect: hook('shatter', { bonus: 0.25 }) },
     { pieces: 4, text: 'Slows last 50% longer and +25% to all damage', effect: stat('slow-time', 0.5), share: SHARE }], builds: [
-    { name: 'Fan', finals: ['Aurora', 'Snowblade'], text: 'One more beam, each 65% as strong', effect: gun('lance-laser', { dps: 0.65 }, { beams: 1 }), shape: 2 },
-    { name: 'Glacier', finals: ['Avalanche', 'Icebreaker'], text: 'Slowed enemies take 25% more damage, and slows last 30% longer', effect: both(hook('shatter', { bonus: 0.25 }), stat('slow-time', 0.3)), shape: 1 }] },
+    { name: 'Prism', finals: ['Aurora', 'Snowblade'], text: 'A crystal splits the laser into 2 more beams, each 55% as strong', effect: gun('lance-laser', { dps: 0.55 }, { beams: 2 }), shape: 2 },
+    { name: 'Frost', finals: ['Avalanche', 'Icebreaker'], text: 'A freezing lamp becomes the main gun. Slowed machines take 25% more damage', swap: true, effect: both(hook('shatter', { bonus: 0.25 }), gun('cryo-beam', {}, { beams: 1 })), shape: 1 }] },
   { id: 'bram', name: 'Bram', text: 'A tougher city, and a forge flame', shot: 'disc', weapons: ['buzz-blade', 'scorch-jet', 'shield-pylon', 'gravity-charge'], bonuses: [
     { pieces: 2, text: 'Wall guns are 30% stronger, and +60 city health', effect: both(stat('turret-power', 0.3), flat('base-hp', 60)) },
     { pieces: 4, text: 'Wall guns are 50% stronger and +25% to all damage', effect: stat('turret-power', 0.5), share: SHARE }], builds: [
-    { name: 'Guillotine', finals: ['Warhammer', 'Forgefire'], text: 'Blades are 60% wider and hit 30% harder, but reload 20% slower', effect: gun('buzz-blade', { damage: 1.3, width: 1.6, cooldown: 1.2 }), shape: 2 },
-    { name: 'Foreman', finals: ['Stronghold', 'Lighthouse'], text: 'Wall guns are 50% stronger, and +60 city health', effect: both(stat('turret-power', 0.5), flat('base-hp', 60)), shape: 1 }] },
+    { name: 'Saw', finals: ['Ripsaw', 'Forgefire'], text: 'One huge saw, 80% wider, hits 30% harder, but reloads 20% slower', effect: gun('buzz-blade', { damage: 1.3, width: 1.8, cooldown: 1.2 }), shape: 2 },
+    { name: 'Fortress', finals: ['Stronghold', 'Lighthouse'], text: 'Wall guns are twice as strong, and +80 city health', effect: both(stat('turret-power', 1), flat('base-hp', 80)), shape: 1 }] },
 ];
+type Ends = readonly [number, number, number];
 /** Strength of the main gun and the one in the backpack, by the tier of the main gun. Measured with simulated runs, so that all six robots are equally strong at every tier. */
 export const EVEN: Readonly<Record<SetId, Seven<number>>> = {
   rook: [2.08, 1.91, 1.78, 1.91, 1.95, 1.56, 1.25],
@@ -122,6 +123,11 @@ export const EVEN: Readonly<Record<SetId, Seven<number>>> = {
   hive: [0.62, 0.73, 0.91, 1.13, 1.22, 1.12, 1.11],
   isla: [0.85, 0.91, 1.02, 1.08, 1.1, 1.13, 1.1],
   bram: [0.93, 0.85, 0.68, 0.54, 0.48, 0.64, 0.72],
+};
+/** The same for the two builds of each suit, at tiers 5 to 7. */
+export const EVEN_BUILD: Readonly<Record<SetId, readonly [Ends, Ends]>> = {
+  rook: [[1, 1, 1], [1, 1, 1]], juno: [[1, 1, 1], [1, 1, 1]], nix: [[1, 1, 1], [1, 1, 1]],
+  hive: [[1, 1, 1], [1, 1, 1]], isla: [[1, 1, 1], [1, 1, 1]], bram: [[1, 1, 1], [1, 1, 1]],
 };
 /** The four pieces of gear of a set, with any weapon and backpack, build a robot that fights beside Rusty. `tiers`: what all six need for each rank. It brings the first weapon of its set that Rusty does not carry, at this strength, and every rank of every robot adds a share to all damage for good. */
 export const HERO = { tiers: [3, 4, 5, 6, 7], power: [0.35, 0.5, 0.7, 0.85, 1], share: 0.04 } as const;

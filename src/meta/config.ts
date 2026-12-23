@@ -1,5 +1,5 @@
 import { SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
-import { CHAPTERS, ECONOMY, EVEN, FORMS, GUN_AT, HERO, lessonOf, OWN_SLOTS, PLANS_FROM, SET_DEFS, SIDE_POWER, SLOT_DEFS, STAGES, STARTERS, TUNING, TURRET } from '../data';
+import { CHAPTERS, ECONOMY, EVEN, EVEN_BUILD, FORMS, GUN_AT, HERO, lessonOf, OWN_SLOTS, PLANS_FROM, SET_DEFS, SIDE_POWER, SLOT_DEFS, STAGES, STARTERS, TUNING, TURRET } from '../data';
 import { pieces, ranks, setOf, tierOf } from './items';
 import { buildDef, ownSet, sideWay } from './road';
 import { bySlot } from './progression';
@@ -19,16 +19,17 @@ export function outfit(s: Save): Outfit {
     const { set, tier } = pieces.get(key)!;
     return { set, tier };
   });
-  const pack = items.pack && sets.get(items.pack.set)!.weapons[1];
-  const gun = items.gun && items.gun.tier >= GUN_AT.third ? sets.get(items.gun.set)!.weapons : null;
-  const third = gun && (gun[2] === pack ? gun[3] : gun[2]);
+  const own = items.gun && sets.get(items.gun.set)!.weapons, swap = !!buildDef(s)?.swap;
+  // His backpack always belongs to the robot that he is, so gun and backpack can change places.
+  const pack = items.pack && sets.get(items.pack.set)!.weapons[swap ? 0 : 1];
+  const third = own && items.gun!.tier >= GUN_AT.third ? own.slice(2).find(id => id !== pack)! : null;
   const side = sideWay(s);
   return { form: s.form, robot: ownSet(s), side: sideWay(s)?.id ?? null, build: s.build, items, weapons: [pack, third, side && side.side.weapon], partner: s.partner && { set: s.partner, rank: s.heroes[s.partner]! } };
 }
 
-export function arsenal({ items, weapons, partner }: Outfit) {
+export function arsenal({ items, weapons, partner, robot: own, build }: Outfit) {
   const robot: RunConfig['robot'] = items.gun?.set ?? 'rusty', gunTier = items.gun?.tier ?? 0;
-  const loadout: WeaponId[] = [items.gun ? sets.get(items.gun.set)!.weapons[0] : 'popgun'];
+  const loadout: WeaponId[] = [items.gun ? sets.get(items.gun.set)!.weapons[own && build !== null && sets.get(own)!.builds[build].swap ? 1 : 0] : 'popgun'];
   const ready: { weapon: WeaponId; rank: number }[] = [];
   weapons.forEach((weapon, i) => {
     if (!weapon) return;
@@ -66,11 +67,12 @@ export function bonus(def: SlotDef, level: number, tier: number) {
 const damageIn = (e: CardEffect): number => e.kind === 'all' ? e.effects.reduce((sum, x) => sum + damageIn(x), 0) : e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0;
 
 function build(s: Save, lesson = 0, rating = false) {
-  const look = outfit(s), guns = arsenal(look), effects: CardEffect[] = [], end = buildDef(s), side = look.weapons[2];
+  // The rating counts the backpack weapon where he bought it, also when a build makes it the main gun.
+  const look = outfit(rating ? { ...s, build: null } : s), guns = arsenal(look), effects: CardEffect[] = [], end = buildDef(s), side = look.weapons[2];
   if (side) effects.push({ kind: 'weapon', weapon: side, mul: { power: SIDE_POWER } });
   if (end && look.items.gun) effects.push(end.effect);
   if (look.items.gun && !rating) {
-    const { set, tier } = look.items.gun, even = EVEN[set][tier - 1]!;
+    const { set, tier } = look.items.gun, even = s.build !== null && tier >= 5 ? EVEN_BUILD[set][s.build][tier - 5]! : EVEN[set][tier - 1]!;
     if (even !== 1) for (const weapon of sets.get(set)!.weapons.slice(0, 2)) if (guns.loadout.includes(weapon)) effects.push({ kind: 'weapon', weapon, mul: { power: even } });
   }
   let share = lesson + ranks(s) * HERO.share;

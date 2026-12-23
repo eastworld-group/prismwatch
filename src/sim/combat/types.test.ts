@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { PROJECTILE_KINDS, type SetId } from '../../contracts';
+import { restingTrait, SET_DEFS, TUNING } from '../../data';
+import { createBattle } from '../core/battle';
+import { addEnemy, config, stub } from '../core/fixtures';
+import { flyProjectiles } from './projectiles';
+import { fireWeapons } from './weapons';
+
+const { gun } = TUNING;
+function type(id: SetId, build: 0 | 1) {
+  const { weapons, builds } = SET_DEFS.find(s => s.id === id)!, { effect, swap } = builds[build];
+  const run = createBattle({ ...config, loadout: [weapons[swap ? 1 : 0]], effects: [effect] }, stub);
+  run.empty = true;
+  return run;
+}
+const kinds = (run: ReturnType<typeof type>) => Array.from(run.state.projectiles.kind.slice(0, run.state.projectiles.count), k => PROJECTILE_KINDS[k]);
+
+describe('the twelve types', () => {
+  it('fight with eight different main weapons, and no build shares its weapon and its effect', () => {
+    const all = SET_DEFS.flatMap(s => s.builds.map(b => ({ name: b.name, main: s.weapons[b.swap ? 1 : 0], effect: JSON.stringify(b.effect) })));
+    expect(new Set(all.map(t => t.name)).size).toBe(12);
+    expect(new Set(all.map(t => t.main + t.effect)).size).toBe(12);
+    expect(new Set(all.map(t => t.main))).toEqual(new Set(['siege-rocket', 'seeker-missiles', 'arc-coil', 'lance-laser', 'scorch-jet', 'cryo-beam', 'buzz-blade', 'gravity-charge']));
+  });
+
+  it('BOULDER rolls through a crowd, hits each machine once, throws it back and leaves at the top', () => {
+    const run = type('rook', 1), e = run.state.enemies;
+    for (const y of [620, 460, 300]) addEnemy(run, gun.x, y, 10_000);
+    run.grid.rebuild();
+    fireWeapons(run);
+    expect(kinds(run)).toEqual(['boulder']);
+    for (let i = 0; i < 400 && run.state.projectiles.count; i++) flyProjectiles(run);
+    expect(run.state.projectiles.count).toBe(0);
+    expect(run.combat.progress.blades).toEqual({});
+    const { damage } = run.build.cache.values().next().value!;
+    for (let i = 0; i < 3; i++) {
+      expect(e.hp[i]).toBeLessThanOrEqual(10_000 - damage!);
+      expect(e.hp[i]).toBeGreaterThan(10_000 - 2.5 * damage!);
+      expect(e.y[i]).toBeLessThan([620, 460, 300][i]!);
+    }
+  });
+
+  it('BOULDER breaks on a boss, which stays where it is', () => {
+    const run = type('rook', 1), boss = addEnemy(run, gun.x, 400, 10_000, 'rivetmaw');
+    run.state.boss = { id: run.state.enemies.id[boss]!, boss: 'rivetmaw', mini: false, second: false, stunned: 0, attack: null, trait: restingTrait() };
+    const behind = addEnemy(run, gun.x, 120, 10_000);
+    run.grid.rebuild();
+    fireWeapons(run);
+    for (let i = 0; i < 400 && run.state.projectiles.count; i++) flyProjectiles(run);
+    expect(run.state.enemies.hp[boss]).toBeLessThan(10_000);
+    expect(run.state.enemies.y[boss]).toBe(400);
+    expect(run.state.enemies.hp[behind]).toBe(10_000);
+  });
+
+  it('BOULDER bounces off the side of the field', () => {
+    const run = type('rook', 1), p = run.state.projectiles;
+    addEnemy(run, 12, 500, 10_000);
+    run.grid.rebuild();
+    fireWeapons(run);
+    let turned = false;
+    for (let i = 0; i < 400 && p.count; i++) {
+      flyProjectiles(run);
+      if (p.count) {
+        expect(p.x[0]).toBeGreaterThanOrEqual(0);
+        turned ||= p.vx[0]! > 0;
+      }
+    }
+    expect(turned).toBe(true);
+  });
+
+  it('FIRE reaches twice as far as the same flame on his back', () => {
+    const run = type('juno', 1), far = addEnemy(run, gun.x, gun.y - 600), out = addEnemy(run, gun.x, gun.y - 700);
+    run.grid.rebuild();
+    fireWeapons(run);
+    expect(run.state.enemies.hp[far]).toBeLessThan(100);
+    expect(run.state.enemies.hp[out]).toBe(100);
+  });
+
+  it('PRISM splits the beam three ways', () => {
+    const run = type('isla', 0);
+    for (const x of [60, 270, 480]) addEnemy(run, x, 400);
+    run.state.aim.x = 270;
+    run.state.aim.y = 400;
+    run.grid.rebuild();
+    fireWeapons(run);
+    expect(run.state.weapons[0]!.targets).toHaveLength(3);
+  });
+});

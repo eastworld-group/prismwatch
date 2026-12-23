@@ -119,7 +119,7 @@ export type Ask = 'robot' | 'side' | 'build';
 /** `side` is what the path gives to a robot of another path. */
 export interface WayDef { readonly id: WayId; readonly name: string; readonly text: string; readonly sets: readonly [SetId, SetId]; readonly side: { readonly weapon: WeaponId; readonly text: string } }
 /** One of two ends of the road for a robot. `finals`: the names of the final form, by the side path (the two other paths, in the order of WAYS). */
-export interface BuildDef { readonly name: string; readonly finals: readonly [string, string]; readonly text: string; readonly effect: CardEffect; /** Shape of the big weapon. */ readonly shape: 1 | 2 }
+export interface BuildDef { readonly name: string; readonly finals: readonly [string, string]; readonly text: string; readonly effect: CardEffect; /** The weapon of the backpack becomes the main gun, and the old gun goes on his back. */ readonly swap?: true; /** Shape of the big weapon. */ readonly shape: 1 | 2 }
 
 /** One evolution of Rusty. `needs`: the tier that all six worn items must have, or null for the first form. The bonus stays for good. */
 export interface FormDef { /** What the player chooses on the way into this form. */ readonly asks?: Ask; readonly name: string; readonly needs: ItemTier | null; readonly text: string; readonly effect: CardEffect | null; /** A share of all damage, for good. */ readonly share: number }

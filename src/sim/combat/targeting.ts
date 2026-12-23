@@ -13,7 +13,7 @@ export function radiusOf(e: EnemyPool, i: number) {
   return ENEMIES[kind]!.radius * (e.elite[i] ? isBossKind[kind] ? BOSS.miniSize : ELITE.radius : 1);
 }
 
-export function target(run: Battle, def: WeaponDef, used?: Uint8Array, radius = 0, aimed = false): number {
+export function target(run: Battle, def: WeaponDef, used?: Uint8Array, radius = 0, aimed = false, range = def.range): number {
   const { enemies: e, aim } = run.state;
   const crowd = def.id === 'gravity-charge' || def.id === 'siege-rocket';
   const preferLock = !crowd && def.id !== 'cryo-beam' && !(aimed && def.id === 'lance-laser');
@@ -21,7 +21,7 @@ export function target(run: Battle, def: WeaponDef, used?: Uint8Array, radius = 
   for (let i = 0; i < e.count; i++) {
     if (e.hp[i]! <= 0 || e.y[i]! < 0 || used?.[i]) continue;
     const dx = e.x[i]! - gun.x, dy = e.y[i]! - gun.y;
-    if (dx * dx + dy * dy > def.range * def.range) continue;
+    if (dx * dx + dy * dy > range * range) continue;
     const priority = preferLock && best >= 0 ? e.lit[i]! - e.lit[best]! : 0;
     if (priority < 0) continue;
     const value = crowd ? run.grid.circle(e.x[i]!, e.y[i]!, radius)

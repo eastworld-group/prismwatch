@@ -44,26 +44,20 @@ it.each([['rook', 'hive'], ['juno', 'isla'], ['nix', 'bram']] as const)('%s and 
   }
 });
 
-it('Swarm doubles even extra launchers and Siege carries damage through a target on a longer reload', () => {
+it('Swarm doubles even extra launchers', () => {
   function volley(id: SetId, change = false) {
     const run = fight(id, change);
     hook(run, 'extra-missiles');
     fireWeapons(run);
-    const { projectiles: p, weapons, enemies } = run.state;
-    const shots = p.count, hit = p.damage[0]!;
-    for (let i = 0; i < 70; i++) flyProjectiles(run);
-    return { shots, hit, time: weapons[0]!.cooldown, behind: 100 - enemies.hp[1]! };
+    const { projectiles: p } = run.state;
+    return { shots: p.count, hit: p.damage[0]! };
   }
-  const base = volley('hive'), flock = volley('hive', true), harpoon = volley('rook', true);
+  const base = volley('hive'), flock = volley('hive', true);
   expect(flock.shots).toBe(2 * base.shots);
   expect(flock.hit).toBeCloseTo(0.58 * base.hit);
-  expect(harpoon.hit).toBeCloseTo(1.6 * base.hit);
-  expect(harpoon.time).toBeCloseTo(base.time * 1.25);
-  expect(base.behind).toBe(0);
-  expect(harpoon.behind).toBeGreaterThan(0);
 });
 
-it('Needle doubles heat gain and Fan adds a weaker beam', () => {
+it('Laser heats up twice as fast and Prism adds two weaker beams', () => {
   function laser(id: SetId, change = false) {
     const run = fight(id, change);
     fireWeapons(run);
@@ -72,11 +66,11 @@ it('Needle doubles heat gain and Fan adds a weaker beam', () => {
   const base = laser('juno'), needle = laser('juno', true), fan = laser('isla', true);
   expect(needle.beam.ramp).toBeCloseTo(2 * base.beam.ramp);
   expect(needle.hit).toBeGreaterThan(base.hit);
-  expect(fan.beam.targets.length).toBe(base.beam.targets.length + 1);
-  expect(fan.hit).toBeCloseTo(base.hit * 0.65);
+  expect(fan.beam.targets.length).toBe(3);
+  expect(fan.hit).toBeCloseTo(base.hit * 0.55);
 });
 
-it('Twin adds another blade and Guillotine cuts a wider path with a heavier, slower throw', () => {
+it('Blade adds another disc and Saw cuts a wider path with a heavier, slower throw', () => {
   function cut(id: SetId, change = false) {
     const run = fight(id, change);
     fireWeapons(run);

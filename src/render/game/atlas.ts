@@ -29,7 +29,7 @@ function rocketShape(c: Ctx, w: number, h: number, nose: string, band: string): 
 
 export type PicName =
   | 'solid' | 'soft' | 'glow' | 'flare' | 'spark' | 'ring' | 'shock' | 'chunk' | 'smoke' | 'edge' | 'word'
-  | 'missile' | 'mini-missile' | 'rocket' | 'charge' | 'drone' | 'bolt' | 'slug' | 'blade' | 'scar' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
+  | 'missile' | 'mini-missile' | 'rocket' | 'charge' | 'drone' | 'bolt' | 'slug' | 'blade' | 'boulder' | 'scar' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
   | 'flame' | 'swirl' | 'disc' | 'cell' | 'shard' | 'crystal' | 'mine' | 'frost' | 'corona' | 'shield' | 'star' | 'tick' | 'core' | 'plus' | 'bomb' | 'courier' | 'beacon'
   | EnemyPic | BossPic | `n${number}` | `b${number}` | `big:${string}` | `small:${string}`;
 export type Atlas = Readonly<Record<PicName, Pic>>;
@@ -89,6 +89,16 @@ function shotShapes(): Spec<PicName>[] {
       for (const a of [0, Math.PI]) { c.fillStyle = '#a9d3ea'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 13, a, a + 1.3); c.closePath(); c.fill(); }
       c.beginPath(); c.arc(0, 0, 13, 0, 7); c.lineWidth = 1.6; c.strokeStyle = '#8fc4e6'; c.stroke();
       disc(c, 0, 0, 6.5, '#061426'); disc(c, 0, 0, 4.4, '#5ab8ff'); disc(c, 0, 0, 2.2, '#ffffff');
+    } },
+    // A rock 96 across in two iron bands. Its facets are lit from the upper left before it turns, so it reads as stone.
+    { name: 'boulder', w: 104, h: 104, draw: (c) => {
+      const rock: Pts = [[-20, -43], [9, -47], [33, -34], [47, -9], [42, 20], [24, 41], [-6, 47], [-32, 36], [-47, 11], [-41, -20]];
+      c.lineJoin = 'round'; trace(c, rock); c.lineWidth = 7; c.strokeStyle = '#160e14'; c.stroke(); c.fillStyle = '#8a7468'; c.fill();
+      poly(c, [[-20, -43], [9, -47], [16, -22], [-12, -14], [-41, -20]], 1, '#c9ae93'); poly(c, [[9, -47], [33, -34], [47, -9], [16, -22]], 1, '#a78d79');
+      poly(c, [[-41, -20], [-12, -14], [-22, 17], [-47, 11]], 1, '#a78d79'); poly(c, [[24, 41], [-6, 47], [-32, 36], [-22, 17], [14, 20]], 1, '#5b4a4c'); poly(c, [[47, -9], [42, 20], [24, 41], [14, 20]], 1, '#6b5753');
+      for (const [w, tint] of [[15, '#160e14'], [9, '#4d5564'], [3, '#93a0ae']] as const) { stroke(c, [[-34, -31], [-4, 2], [30, 37]], w, tint); stroke(c, [[37, -28], [2, 4], [-34, 32]], w, tint); }
+      for (const [x, y] of [[-23, -19], [21, 28], [26, -18], [-22, 21]] as const) { disc(c, x, y, 5, '#160e14'); disc(c, x, y, 3, '#ffcf65'); }
+      disc(c, 0, 3, 13, '#160e14'); disc(c, 0, 3, 9.5, '#e69a38'); disc(c, -2, 1, 4, '#fff0b8');
     } },
     // A bite out of the roofs: ragged, black, with bent girders sticking out.
     { name: 'scar', w: 84, h: 56, draw: (c) => {

@@ -25,7 +25,7 @@ import { FAMILY as FAMILY_TINT, Power } from './power';
 import { QuadLayer } from './quads';
 import { Robot, STAND } from './robot';
 import { Scars } from './scars';
-import { BLADE, bladeWidth, BOLT, CHARGE, DRONE, Shots, SLUG } from './shots';
+import { BLADE, bladeWidth, BOLT, BOULDER, CHARGE, DRONE, flameFar, Shots, SLUG } from './shots';
 import { Cores, SKILL_TINT, Skills } from './skills';
 import { Lettering } from './text';
 import { Turrets } from './turrets';
@@ -479,6 +479,7 @@ export class BattleScene extends Phaser.Scene {
     // The boss is drawn from the last place its picture had, then its escort in front of it.
     this.bosses.draw(state, this.enemies, field, dt, calm);
     this.shots.blade = bladeWidth(state);
+    this.beams.far = flameFar(state);
     this.enemies.draw(state.enemies, frame.alpha, field, quick, calm ? 0.08 : 0.32, boss);
     // A restored run opens paused with shots already in flight.
     const launch = frame.paused ? undefined : this.partner?.muzzle;
@@ -569,7 +570,7 @@ export class BattleScene extends Phaser.Scene {
   private readonly launched = (x: number, y: number, kind: number, partner = false): void => {
     if (kind === BOLT) { this.enemies.fired(x, y); this.effects.pop(this.atlas.glow, x, y, 1.6, 0.4, 0.25, 0xff5a2a, 1, 0.2); return; }
     // Only what leaves the robot. Small missiles are born in the sky. A slug's flash comes with its shot.
-    if ((!partner && y < TUNING.gun.y - 40) || kind === SLUG || kind === BLADE) return;
+    if ((!partner && y < TUNING.gun.y - 40) || kind === SLUG || kind === BLADE || kind === BOULDER) return;
     const turret = partner ? null : this.turrets.muzzleAt(x, y);
     if (turret) { x = turret.x; y = turret.y; }
     if (kind === CHARGE) this.effects.pop(this.atlas.glow, x, y, 0.3, 0.7, 0.2, BLUE, 1, 0.2);

@@ -157,8 +157,9 @@ describe('robots and runs', () => {
     const s: Save = { ...bag({ 'rook-gun:7': 1, 'rook-pack:6': 1 }, { gun: 'rook-gun:7', pack: 'rook-pack:6' }),
       form: 5, robot: 0, side: 1, build: 0, heroes: { hive: 2 }, partner: 'hive' };
     const run = runConfig(s, options);
-    expect(run.loadout).toEqual(['seeker-missiles', 'siege-rocket', 'arc-coil', 'buzz-blade', 'gravity-charge']);
-    expect(run.ready).toEqual([{ weapon: 'siege-rocket', rank: 1 }, { weapon: 'arc-coil', rank: 2 }, { weapon: 'buzz-blade', rank: 1 }, { weapon: 'gravity-charge', rank: 1 }]);
+    expect(run.loadout).toEqual(['siege-rocket', 'seeker-missiles', 'arc-coil', 'buzz-blade', 'gravity-charge']);
+    expect(runConfig({ ...s, build: null }, options).loadout.slice(0, 2)).toEqual(['seeker-missiles', 'siege-rocket']);
+    expect(run.ready).toEqual([{ weapon: 'seeker-missiles', rank: 1 }, { weapon: 'arc-coil', rank: 2 }, { weapon: 'buzz-blade', rank: 1 }, { weapon: 'gravity-charge', rank: 1 }]);
     expect(run.effects).toContainEqual({ kind: 'weapon', weapon: 'gravity-charge', mul: { power: HERO.power[1] } });
     expect(run.effects).toContainEqual({ kind: 'weapon', weapon: 'buzz-blade', mul: { power: SIDE_POWER } });
     expect(run.effects).toContainEqual(SET_DEFS[0]!.builds[0].effect);
@@ -226,7 +227,7 @@ describe('evolution', () => {
       expect(clean(next)).toEqual(next);
       s = next;
     }
-    expect(names).toEqual(['Missile Rusty', 'Little Hive', 'Blade Hive', 'Steel Blade Hive', 'Mantis Queen', 'Blazing Mantis Queen', 'Prism Mantis Queen']);
+    expect(names).toEqual(['Missile Rusty', 'Little Hive', 'Blade Hive', 'Steel Blade Hive', 'Stormcaller', 'Blazing Stormcaller', 'Prism Stormcaller']);
     expect(s).toMatchObject({ robot: 1, side: 1, build: 1, goal: 'rook', worn: { gun: 'hive-gun:7', pack: 'hive-pack:7', core: at(7).worn.core } });
     expect(infoFor(s).form).toMatchObject({ needs: null, asks: null, ready: false });
     const bare = { ...s, worn: newSave().worn };
