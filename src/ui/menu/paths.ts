@@ -6,7 +6,7 @@ import { bare, living, portrait } from './art';
 import { buyNext, LETTERS, openPath, switchFork } from './growth';
 import { branchOf, mustChoose, pathDef, robotAt, robotDef, ROBOT_GAIN, roadLevels, unexplained, type RoadLevel } from './logic';
 import { buyButton, introLine, keyed, type Ctx, type Screen, type Sheet } from './parts';
-import { stepView } from './road';
+import { nextView, stepView } from './road';
 
 /** One tree from a pile of scrap to three times two final machines. Everything on it is bought with coins, and nothing is hidden. */
 export function createPaths(ctx: Ctx): Screen {
@@ -82,15 +82,15 @@ export function createPaths(ctx: Ctx): Screen {
       const trunk = h('div', 'pm-trunk', ...roadLevels(null, save.rusty).map((r) => node(null, r)));
       const branches = h('div', 'pm-branches', ...PATHS.map((p) => {
         const level = levelOf(p.id), used = save.path === p.id, el = h('section', `pm-branch ${level ? 'open' : ''} ${used ? 'used' : ''}`,
-          h('h2', '', p.name), h('span', 'pm-branch-count', used ? 'In use' : level ? `${level - RUSTY_MAX} of ${PATH_MAX - RUSTY_MAX}` : ''), ...roadLevels(p.id, level).map((r) => node(p.id, r)));
+          h('h2', '', p.name), h('span', 'pm-branch-count', used ? 'In use' : level ? `${level - RUSTY_MAX} of ${PATH_MAX - RUSTY_MAX}` : info.features.path ? 'For sale' : 'After Rusty'), ...roadLevels(p.id, level).map((r) => node(p.id, r)));
         el.dataset['colour'] = p.colour;
         return el;
       }));
       if (arrived) { arrived = false; setTimeout(() => branches.parentElement?.querySelector('.pm-node.next')?.scrollIntoView({ block: 'center' }), 0); }
-      const words = h('span', 'pm-level-words', h('span', '', 'Next'), h('strong', '', robot.next?.title ?? ''));
+      const words = h('span', 'pm-level-words', h('span', '', 'Next'), h('strong', '', nextView(meta)?.title ?? ''));
       const foot = mustChoose(meta) ? keyed(button('pw-plate pw-main', () => { ctx.sound('tap'); ctx.choosePath(); }, 'Choose a path'), 'choose')
         : final || robot.cost === null ? h('p', 'pm-state', pic(ICONS.check), 'The final machine. Another path is waiting')
-          : buyButton(ctx, words, `Buy ${robot.next?.title}`, robot.cost, () => buyNext(ctx, `node-${save.path ?? 'rusty'}-${robot.level + 1}`), 'raise');
+          : buyButton(ctx, words, `Buy ${nextView(meta)?.title}`, robot.cost, () => buyNext(ctx, `node-${save.path ?? 'rusty'}-${robot.level + 1}`), 'raise');
       return { body: [introLine(intro), h('div', 'pm-tree', trunk, branches)], foot: h('div', 'pm-foot pm-foot-row', foot) };
     },
   };

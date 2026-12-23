@@ -114,9 +114,10 @@
 
 /* The city wall: four places, and what stands on them */
 .pm-wall-strip { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: .4em; padding: .15em 0 0; } .pm-wall-strip > strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.pm-ui .pm-wall-pad { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .3em; min-height: 3em; padding: .2em .4em; background: linear-gradient(#23424c, #142c34); box-shadow: inset 0 0 0 1px var(--edge-dim), inset 0 3px 0 #4a6a72; font-size: .92em; line-height: 1.1; text-align: left; color: var(--bone); }
-.pm-wall-pad > .pw-pic { font-size: 1.4em; opacity: .75; } .pm-wall-pad > .pm-turret { font-size: 2.5em; opacity: 1; } .pm-wall-pad.closed { color: var(--dim); background: #0f242b; } .pm-wall-pad.ready { box-shadow: inset 0 0 0 2px var(--lamp); }
+.pm-ui .pm-wall-pad { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .3em; min-height: 3em; padding: .2em .4em; background: linear-gradient(#23424c, #142c34); box-shadow: inset 0 0 0 1px var(--edge-dim), inset 0 3px 0 #4a6a72; font-size: .92em; line-height: 1.1; text-align: left; color: var(--bone); word-spacing: -.05em; }
+.pm-ui .pm-level-up .pm-level-words > span:not(.pm-track) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pm-wall-pad > span:last-child { overflow: hidden; } .pm-wall-pad > .pw-pic { font-size: 1.4em; opacity: .75; } .pm-wall-pad > .pm-turret { font-size: 2.5em; opacity: 1; } .pm-wall-pad.closed { color: var(--dim); background: #0f242b; } .pm-wall-pad.ready { box-shadow: inset 0 0 0 2px var(--lamp); }
 .pm-turret svg { width: 1em; height: 1em; } .pm-row .pm-turret { font-size: 3.2em; }
 .pm-turret-grows { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .3em; text-align: center; } .pm-turret-grows > span { display: grid; justify-items: center; gap: .2em; padding: .3em 0; background: #0f242b; opacity: .6; } .pm-turret-grows > .has { opacity: 1; background: #24444e; } .pm-turret-grows .pm-turret { font-size: 3.5em; } .pm-turret-grows em { font-style: normal; font-size: .85em; color: var(--dim); }
-.pm-turret-steps { list-style: none; padding: 0; } .pm-turret-steps li.done { color: var(--lamp); }
+.pm-turret-steps { display: grid; gap: .25em; margin: 0; padding: 0; list-style: none; } .pm-turret-steps li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); padding: .3em .6em; background: #0f242b; line-height: 1.25; } .pm-turret-steps li.done { color: var(--lamp); }
 .pm-choice-art { display: grid; place-items: center; min-width: 3em; } .pm-choice-art > .pw-pic { font-size: 2.5em; } .pm-choice-art > .pm-portrait { height: 6em; }

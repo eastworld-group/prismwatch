@@ -4,7 +4,7 @@ import { h, pic } from '../game/dom';
 import { ICONS, skillIcon } from '../game/icons';
 import { portrait } from './art';
 import { SIDE_SLOT } from './gearIcons';
-import { branchOf, pathDef, roadLevels, robotAt, robotDef, stepWeapon, weaponDef } from './logic';
+import { branchOf, pathDef, roadLevels, robotAt, robotDef, stepWeapon, weaponDef, type Known } from './logic';
 import { weaponPic } from './parts';
 
 export interface StepView { readonly title: string; readonly text: string; art(): HTMLElement }
@@ -27,6 +27,9 @@ export function stepView(path: PathId | null, s: RoadStep, branch: 0 | 1): StepV
     default: return view(() => pic(ICONS.energy));
   }
 }
+
+/** What the coins buy next, or null at the end of the road. */
+export const nextView = ({ save, info }: Known): StepView | null => info.robot.next && stepView(save.path, info.robot.next, save.path ? branchOf(save, save.path) : 0);
 
 /** Everything on a road, from the first purchase to the last, so the player always sees what is coming. */
 export function roadList(save: Save, path: PathId | null, level: number): HTMLElement {

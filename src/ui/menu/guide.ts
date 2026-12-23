@@ -74,7 +74,7 @@ export function createGuide(ctx: Ctx): Guide {
       ...info.turrets.map((t) => {
         const def = turretDef(t.id);
         return h('section', 'pm-arm', h('div', 'pm-arm-head', turretPic(t.id, TURRET_MAX), h('div', '', h('strong', 'pm-name', def.name), h('span', 'pm-dim', def.text), h('span', 'pm-arm-end', `${t.level ? `Yours is ${mark(t.level)}: ${t.now}. ` : ''}${mark(TURRET_MAX)}: ${t.top} strength`))),
-          h('ol', 'pm-ranks pm-turret-steps', ...def.steps.map((s) => h('li', (t.level ?? 0) >= s.level ? 'done' : '', h('strong', '', mark(s.level)), ` ${s.text}`))));
+          h('ol', 'pm-turret-steps', ...def.steps.map((s) => h('li', (t.level ?? 0) >= s.level ? 'done' : '', h('strong', '', mark(s.level)), h('span', '', s.text)))));
       }),
     ];
   }

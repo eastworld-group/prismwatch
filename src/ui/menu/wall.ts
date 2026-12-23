@@ -16,7 +16,7 @@ export function wallStrip(ctx: Ctx): HTMLElement | null {
   const pads = info.pads.map(({ turret, opensAt }, i) => {
     const level = info.turrets.find((t) => t.id === turret)?.level ?? 1, ready = opensAt === null && (turret ? info.affordable.turrets.includes(turret) : info.affordable.turrets.length > 0 || info.turrets.some((t) => t.level && t.pad === null));
     const el = keyed(button(`pm-wall-pad ${ready ? 'ready' : ''} ${opensAt === null ? '' : 'closed'}`, () => { ctx.sound('tap'); ctx.sheet(wallSheet(ctx, i)); },
-      turret && opensAt === null ? art(turret, level) : pic(opensAt === null ? ICONS.skip : ICONS.padlock), h('span', '', opensAt !== null ? `Win stage ${opensAt}` : turret ? mark(level) : 'Add a gun')), `pad-${i}`);
+      turret && opensAt === null ? art(turret, level) : pic(opensAt === null ? ICONS.skip : ICONS.padlock), h('span', '', opensAt !== null ? `Win stage ${opensAt}` : turret ? mark(level).replace(' ', '\u00a0') : 'Add a gun')), `pad-${i}`);
     el.setAttribute('aria-label', opensAt !== null ? `Wall place ${i + 1}. Win ${stageName(opensAt)} to open it` : turret ? `${turretDef(turret).name}, ${mark(level)}` : `Wall place ${i + 1}, empty`);
     return el;
   });
@@ -53,13 +53,14 @@ export function wallSheet(ctx: Ctx, pad: number): Sheet {
       h('div', 'pm-turret-grows', ...TURRET_LOOKS.map((l) => h('span', l <= Math.max(1, level) ? 'has' : '', art(id, l), h('em', '', mark(l))))),
       h('div', 'pm-up', keyed(h('div', 'pm-change', h('span', 'pm-dim', 'Strength'), ...(level ? [h('strong', '', t.now)] : []), ...(t.cost === null || !level ? [] : [pic(ICONS.right), h('strong', 'after', t.after)]), ...(level ? [] : [h('strong', '', `up to ${t.top}`)])), 'turret'), upgrade),
       levelTrack(level, TURRET_MAX, def.steps.map((s) => s.level)),
-      h('ol', 'pm-ranks pm-turret-steps', ...def.steps.map((s) => h('li', level >= s.level ? 'done' : '', h('strong', '', mark(s.level)), ` ${s.text}`))),
+      h('ol', 'pm-turret-steps', ...def.steps.map((s) => h('li', level >= s.level ? 'done' : '', h('strong', '', mark(s.level)), h('span', '', s.text)))),
       put,
     ];
   }
 
   return {
-    id: `pad-${pad}`, title: 'Wall guns',
+    id: `pad-${pad}`,
+    get title() { return open ? turretDef(open).name : 'Wall guns'; },
     head() {
       const { opensAt } = meta.info.pads[pad]!;
       return { art: h('span', 'pm-node-pic', open ? art(open, meta.info.turrets.find((t) => t.id === open)!.level ?? 1) : pic(ICONS.base)), line: h('p', '', opensAt === null ? open ? turretDef(open).text : 'They fire on their own while you aim' : `Win ${stageName(opensAt)} to open this place`) };

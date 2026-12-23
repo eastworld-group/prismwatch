@@ -9,6 +9,7 @@ import { buyNext } from './growth';
 import { familyOf, mark, mustChoose, robotDef, stageLook, tierOf, unexplained } from './logic';
 import { FLOAT_MS, amount, buyButton, counter, introLine, keyed, levelTrack, pips, price, replay, type Ctx, type Screen } from './parts';
 import { partSheet } from './partSheet';
+import { nextView } from './road';
 import { sky, type Stages } from './stage';
 import { wallStrip } from './wall';
 
@@ -47,7 +48,7 @@ export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | nu
   }
 
   function levelButton(): HTMLElement {
-    const { info } = meta, { level, max, cost, next, path } = info.robot, name = robotDef(info.robot.id).name, before = path ? RUSTY_MAX : 0;
+    const { info } = meta, { level, max, cost, path } = info.robot, next = nextView(meta), name = robotDef(info.robot.id).name, before = path ? RUSTY_MAX : 0;
     if (mustChoose(meta)) return keyed(button('pw-plate pw-main pm-choose', () => { ctx.sound('tap'); ctx.choosePath(); }, h('strong', '', 'Choose a path'), h('span', '', `${name} is ready to become something`)), 'level');
     const words = h('span', 'pm-level-words', h('strong', '', next ? next.title : `${name}, complete`),
       h('span', '', next ? next.text : 'The final machine. Another path is waiting'), levelTrack(level - before, max - before, info.robot.road.filter((s) => s.kind === 'look' || s.kind === 'fork').map((s) => s.level - before)));

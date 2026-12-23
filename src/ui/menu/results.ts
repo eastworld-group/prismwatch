@@ -7,6 +7,7 @@ import { COIN, CRATE_ART, PART_ICONS } from './gearIcons';
 import { buyNext } from './growth';
 import { bestBuy, mustChoose, pieceView, robotDef, runTitle, stageLook, stageName, WAVES } from './logic';
 import { amount, buyButton, calm, counter, cratePic, gearArt, goalBar, keyed, replay, weaponPic, type Ctx } from './parts';
+import { nextView } from './road';
 import { turretPic } from './wall';
 import { sky, waveLine } from './stage';
 
@@ -43,7 +44,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       return;
     }
     if (!buy) { advice.replaceChildren(h('p', 'pm-dim', save.coins < 10 ? 'All spent. Your next run is stronger for it.' : 'Saving up for the next upgrade')); return; }
-    const { action } = buy;
+    const { action } = buy, title = action.kind === 'level-robot' ? nextView(meta)!.title : buy.title;
     const icon = action.kind === 'level-part' ? pic(PART_ICONS[action.slot]) : action.kind === 'level-weapon' ? weaponPic(action.weapon) : action.kind === 'level-turret' || action.kind === 'buy-turret' ? turretPic(action.turret) : pic(ICONS.robots);
     const press = () => {
       if (robot) replay(robot, 'hop');
@@ -53,7 +54,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       ctx.guard();
     };
     advice.replaceChildren(h('h2', 'pm-group-title', 'You can afford this now'),
-      h('div', 'pm-best', icon, h('div', '', h('strong', '', buy.title), h('span', 'pm-dim', buy.gain), h('span', 'pm-by', `+${amount(buy.power)} Power`)), buyButton(ctx, 'Buy', buy.title, buy.cost, press, 'best')));
+      h('div', 'pm-best', icon, h('div', '', h('strong', '', title), h('span', 'pm-dim', buy.gain), h('span', 'pm-by', `+${amount(buy.power)} Power`)), buyButton(ctx, 'Buy', title, buy.cost, press, 'best')));
   }
 
   /** Something still ahead. What can be bought or opened right now has its own button here. */
