@@ -80,7 +80,7 @@ export const ORDERS: readonly OrderDef[] = [
   { id: 'rocket-damage', text: 'Deal 5,000 damage with Siege Rocket', count: 'damage:siege-rocket', need: 5000, coins: 30, weapon: 'siege-rocket' },
   { id: 'kills-run', text: 'Destroy 200 machines in one run', count: 'kills', need: 200, coins: 35, oneRun: true },
   { id: 'cryo-damage', text: 'Deal 3,000 damage with Cryo Beam', count: 'damage:cryo-beam', need: 3000, coins: 30, weapon: 'cryo-beam' },
-  { id: 'healthy', text: 'Win with the base above 80 health', count: 'healthy', need: 1, coins: 40 },
+  { id: 'healthy', text: 'Win with the city above 80 health', count: 'healthy', need: 1, coins: 40 },
   { id: 'rail-damage', text: 'Deal 6,000 damage with Rail Driver', count: 'damage:rail-driver', need: 6000, coins: 35, weapon: 'rail-driver' },
   { id: 'boss-2', text: 'Destroy 2 bosses', count: 'bosses', need: 2, coins: 40, stage: 1 },
   { id: 'fusion-run', text: 'Make 2 fusions in one run', count: 'fusions', need: 2, coins: 40, oneRun: true, stage: 1 },

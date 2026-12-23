@@ -33,9 +33,9 @@ export const ROBOTS: readonly RobotDef[] = [
   },
   {
     id: 'bram', name: 'Bram', path: 'storm', personality: 'Huge, gentle construction robot',
-    passive: { text: '+50 base health, and repairs 2 after every wave', effect: { kind: 'all', effects: [{ kind: 'flat', flat: 'base-hp', amount: 50 }, { kind: 'flat', flat: 'repair', amount: 2 }] } },
+    passive: { text: '+50 city health, and repairs 2 after every wave', effect: { kind: 'all', effects: [{ kind: 'flat', flat: 'base-hp', amount: 50 }, { kind: 'flat', flat: 'repair', amount: 2 }] } },
     skill: {
-      id: 'bulwark', name: 'Bulwark', text: 'A barrier takes the hits for the base', cooldownTicks: 2100, params: { hp: 70, ticks: 720, burst: 0, wave: 0 },
+      id: 'bulwark', name: 'Bulwark', text: 'A barrier takes the hits for the city', cooldownTicks: 2100, params: { hp: 70, ticks: 720, burst: 0, wave: 0 },
       upgrades: [
         { level: 4, text: 'A tougher barrier', params: { hp: 110 } },
         { level: 7, text: 'It blasts nearby enemies when it ends', params: { burst: 70 } },

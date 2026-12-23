@@ -176,12 +176,11 @@ const names = new Map([
   ['Sharp lock', 'Sharp aim'], ['Lock echo', 'Stay Locked'],
 ]);
 const cardName = (def: CardDef) => names.get(def.name) ?? def.name;
-const cardText = (text: string) => text.replace(/\bbase\b/g, 'city').replace(/\bBase\b/g, 'City').replace('The Lock cone', 'Your aim cone');
 
 export function cardView(id: string, build: Build): CardView {
   const def = cardById.get(id);
   if (!def) return { id, name: capital(id.replaceAll('-', ' ')), text: '', note: '', rarity: 'common', colours: [], def: null, hint: null };
-  const base = { id, name: cardName(def), text: cardText(def.text), rarity: def.rarity, colours: cardColours(def), def, hint: fusionHint(def, build) };
+  const base = { id, name: cardName(def), text: def.text, rarity: def.rarity, colours: cardColours(def), def, hint: fusionHint(def, build) };
   const e = def.effect;
   if (e.kind === 'deal' && e.max && e.max < 0) {
     return { ...base, note: '', price: `Lose ${Math.round(-100 * e.max)}% of full health`, text: base.text.replace(/^Lose .*?\.\s+/, '') };

@@ -12,7 +12,7 @@ export const ENEMIES: readonly EnemyDef[] = [
   { id: 'splitter', name: 'Splitter', points: 4, speed: 44, radius: 17, armour: 0, shieldShare: 0, contactDamage: 10, question: 'Can your splash catch the two small ones?' },
   { id: 'mender', name: 'Mender', points: 4, speed: 40, radius: 15, armour: 0, shieldShare: 0, contactDamage: 6, question: 'Can you pick out the healer?' },
   { id: 'weaver', name: 'Weaver', points: 3, speed: 62, radius: 12, armour: 0, shieldShare: 0, contactDamage: 7, question: 'Will your shots follow it around a turn?' },
-  { id: 'bomber', name: 'Bomber', points: 5, speed: 58, radius: 19, armour: 0, shieldShare: 0, contactDamage: 0, question: 'Can you reach a gunship high above the base?' },
+  { id: 'bomber', name: 'Bomber', points: 5, speed: 58, radius: 19, armour: 0, shieldShare: 0, contactDamage: 0, question: 'Can you reach a gunship high above the city?' },
   ...BOSSES.map(({ id, name, radius, armour, text }) => ({
     id, name, radius, armour, question: text, points: 0, speed: 0, shieldShare: 0, contactDamage: 0,
   })),
