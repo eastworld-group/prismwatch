@@ -8,7 +8,7 @@ import { hitScale, isJammed } from './boss';
 
 function fight(stage: number, damage = 0) {
   const run = createBattle({ ...config, stage, loadout: ['lance-laser'] }, stub);
-  run.cursor = run.plan.length;
+  run.empty = true;
   run.state.wave = TUNING.waves;
   run.state.weapons[0]!.rank = 4;
   run.build.stats.damage = damage;

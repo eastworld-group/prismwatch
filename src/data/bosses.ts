@@ -1,4 +1,5 @@
-import type { BossAttackDef, BossDef } from '../contracts';
+import type { BossAttackDef, BossDef, BossState } from '../contracts';
+import { LATE_BOSSES } from './lateBosses';
 
 export const BOSS = {
   arrival: 90, swayTicks: 480, stun: 120, exposed: 1.5,
@@ -11,6 +12,9 @@ export const BOSS = {
   /** This long into overtime the boss stops mending, and every escort interval costs the base more. No fight lasts forever. */
   rage: 1200, rageDamage: 6,
 } as const;
+
+/** What the picture of a boss reads. Nothing is going on. */
+export const restingTrait = () => ({ shut: 0, sunk: 0, count: 0, stopped: 0, learned: null, blinked: -1 }) as BossState['trait'];
 
 function mark(x: number, y: number, need = 30, radius = 36) {
   return { x, y, need, radius };
@@ -34,7 +38,7 @@ const lamps = [1, 2, 3, 4, 5].map(n => ({
   ...mark(-40 * n, 24, 12, 19), to: { x: 40 * (6 - n), y: 24 },
 }));
 
-export const BOSSES: readonly BossDef[] = [
+const CITY_BOSSES: readonly BossDef[] = [
   {
     id: 'rivetmaw', name: 'Rivetmaw', text: 'Stop the pistons. Sweep both arms when the jaws open.',
     hp: 3010, armour: 0, radius: 92, y: 210, sway: 28,
@@ -164,3 +168,6 @@ export const BOSSES: readonly BossDef[] = [
     ] },
   },
 ];
+
+/** One for every stage, in order. */
+export const BOSSES: readonly BossDef[] = [...CITY_BOSSES, ...LATE_BOSSES];

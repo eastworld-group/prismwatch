@@ -8,7 +8,7 @@ import { draft } from './index';
 
 function rusty(endless = false) {
   const run = createBattle({ ...config, robot: 'rusty', loadout: ['popgun'], endless }, draft);
-  run.cursor = run.plan.length;
+  run.empty = true;
   return run;
 }
 

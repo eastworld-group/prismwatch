@@ -19,7 +19,7 @@ export function createFakeSim(config: RunConfig): Sim {
   const blade = WEAPONS.find(w => w.id === 'buzz-blade')!.ranks[0]!.stats;
   const skill = skillOf(config), usesMax = config.robotLevel >= PATH_AT.skillTwice ? 2 : 1;
   const state: SimState = {
-    config, tick: 0, phase: 'combat', wave: 1, waveTick: 0, hp: 100, maxHp: 100, light: 0, lightNeeded: 8, level: 1, picksOwed: 0, rerollsLeft: 1, bansLeft: 1, kills: 0,
+    config, tick: 0, phase: 'combat', wave: 1, waveTick: 0, hp: 100, maxHp: 100, light: 0, lightNeeded: 8, level: 1, picksOwed: 0, road: null, rerollsLeft: 1, bansLeft: 1, kills: 0,
     fusions: [], cards: [], draft: null, aim: { x: gun.x, y: gun.y - 700, auto: false, handUntil: 0 },
     weapons: config.loadout.map((weapon) => ({ weapon, rank: 1, cooldown: 0, targets: [], ramp: 0, end: null })),
     enemies, projectiles: shots, ground, turrets: [], power: { kind: 'ball', charge: 1, shots: 0, windup: 0, to: null, waited: 0, rush: 0, flights: [] }, threats: [],
@@ -141,7 +141,7 @@ export function createFakeSim(config: RunConfig): Sim {
       }
       if (state.waveTick < 600) return;
       state.waveTick = 0; state.wave++; state.level++; state.light = 0; state.phase = 'draft';
-      state.draft = { level: state.level, visitor: null, offers: ['rank-seeker-missiles', 'fusion-magenta', 'tenth-shot'] };
+      state.draft = { level: state.level, visitor: null, worth: 1, offers: ['rank-seeker-missiles', 'fusion-magenta', 'tenth-shot'] };
       emit({ tick: t, kind: 'wave-start', wave: state.wave }); emit({ tick: t, kind: 'draft-open', level: state.level, visitor: null });
     },
     drainEvents(into) { into.push(...events); events = []; },

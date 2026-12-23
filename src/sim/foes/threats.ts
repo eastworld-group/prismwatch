@@ -9,10 +9,13 @@ export const threatRadius = (t: ThreatState) => THREATS.radius[t.kind];
 
 /** Once at the start of each wave. */
 export function planThreats(run: Battle) {
-  const { wave, config } = run.state, rng = run.threatRng, index = (wave - 1) % TUNING.waves, n = THREATS.bombs[index]! * run.rules.bombs;
+  const { wave, config } = run.state, rng = run.threatRng, index = (wave - 1) % TUNING.waves;
+  // A minefield has bombs in every wave.
+  const n = Math.max(THREATS.bombs[index]!, run.state.road?.id === 'minefield' ? 1 : 0) * run.rules.bombs;
   const plan: ThreatPlan = [];
   for (let j = 0; j < n; j++) plan.push({ tick: 100 + Math.floor((j + rng.float() * 0.8) * 640 / n), kind: 'bomb' });
   if ((THREATS.couriers as readonly number[]).includes(index + 1)) plan.push({ tick: 200 + rng.int(500), kind: 'courier' });
+  for (let j = 0; j < run.rules.couriers; j++) plan.push({ tick: 120 + rng.int(640), kind: 'courier' });
   const beacons: readonly number[] = config.stage === 1 && !config.endless ? THREATS.beacons.first : THREATS.beacons.later;
   if (beacons.includes(index + 1)) plan.push({ tick: 60, kind: 'beacon' });
   run.threatPlan = plan;

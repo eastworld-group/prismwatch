@@ -2,7 +2,11 @@ import type Phaser from 'phaser';
 import { box, disc, eye, gear, poly, radial, stroke, trace, white, whole, type Ctx, type Pts, type Spec } from './canvas';
 import { bossSpecs, type BossPic } from './drawBosses';
 import { enemySpecs, type EnemyPic } from './drawEnemies';
+import type { BossId } from '../../contracts/ids';
+import { FOUNDRY } from './foundry';
+import { packPieces, SLOT } from './foundry/kit';
 import type { Pic } from './paint';
+import { isLate, latePics } from './rigs';
 
 const PAD = 3;
 const FONT = '"SF Pro Rounded", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif';
@@ -235,6 +239,9 @@ function specs(measure: (font: string, text: string) => number, ratio: number): 
   return list;
 }
 
+/** Paints the bosses of a run into their two places. Quick when they are there already. */
+export let loadBosses: (wanted: readonly BossId[]) => void = () => {};
+
 /** Paints every picture of the battle once, onto one texture, so the whole field draws in a few batches. */
 export function makeAtlas(scene: Phaser.Scene, key: string, ratio: number): Atlas {
   const canvas = document.createElement('canvas');
@@ -251,7 +258,8 @@ export function makeAtlas(scene: Phaser.Scene, key: string, ratio: number): Atla
     places.set(s, { x, y });
     x += w; shelf = Math.max(shelf, h);
   }
-  canvas.width = width; canvas.height = y + shelf;
+  const slots = y + shelf, sharp = Math.min(ratio, SLOT.scale), slotHeight = Math.ceil(SLOT.height * sharp / SLOT.scale);
+  canvas.width = width; canvas.height = slots + slotHeight * 2;
   c = canvas.getContext('2d')!;
   const atlas = {} as Record<string, Pic>;
   for (const s of all) {
@@ -267,6 +275,31 @@ export function makeAtlas(scene: Phaser.Scene, key: string, ratio: number): Atla
     // Phaser 4 keeps textures upside down, so v counts from the bottom.
     atlas[s.name] = { uv: { u0: (cx - pw / 2) / canvas.width, v0: 1 - (cy - ph / 2) / canvas.height, u1: (cx + pw / 2) / canvas.width, v1: 1 - (cy + ph / 2) / canvas.height }, w: s.w, h: s.h };
   }
-  scene.textures.addCanvas(key, canvas);
+  const texture = scene.textures.addCanvas(key, canvas)!;
+  const held: (BossId | null)[] = [null, null];
+  latePics.clear();
+  loadBosses = (wanted) => {
+    const missing = [...new Set(wanted)].filter((id) => isLate(id) && !latePics.has(id));
+    for (const id of missing) {
+      const free = held.findIndex((h) => !h || !wanted.includes(h));
+      if (free < 0 || !isLate(id)) break;
+      if (held[free]) latePics.delete(held[free]);
+      held[free] = id;
+      const top = slots + free * slotHeight, art = FOUNDRY[id], places = packPieces(art, sharp, width, slotHeight), pics: Record<string, Pic> = {};
+      if (!places) throw new Error(`${id} does not fit its place on the texture`);
+      c.clearRect(0, top, width, slotHeight);
+      for (const [name, { x: px, y: py, w, h }] of places) {
+        const piece = art.pieces[name]!, cx = px + w / 2, cy = top + py + h / 2, pw = piece.w * sharp, ph = piece.h * sharp;
+        c.save();
+        c.beginPath(); c.rect(px, top + py, w, h); c.clip();
+        c.setTransform(sharp, 0, 0, sharp, cx, cy);
+        piece.draw(c);
+        c.restore();
+        pics[name] = { uv: { u0: (cx - pw / 2) / canvas.width, v0: 1 - (cy - ph / 2) / canvas.height, u1: (cx + pw / 2) / canvas.width, v1: 1 - (cy + ph / 2) / canvas.height }, w: piece.w, h: piece.h };
+      }
+      latePics.set(id, pics);
+    }
+    if (missing.length) texture.refresh();
+  };
   return atlas as Atlas;
 }

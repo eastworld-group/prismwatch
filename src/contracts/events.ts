@@ -1,6 +1,6 @@
-import type { FamilyId, Visitor } from './content';
+import type { BossTraitKind, FamilyId, Visitor } from './content';
 import type { PowerKind, ThreatKind } from './sim';
-import type { BossId, Colour, EnemyId, EntityId, FusionColour, SkillId, Tick, WeaponId } from './ids';
+import type { BossId, Colour, EnemyId, EntityId, FusionColour, RoadId, SkillId, Tick, WeaponId } from './ids';
 
 /** What happened during a tick. Rendering and sound read these. They never change the run. */
 export type SimEvent = { readonly tick: Tick } & (
@@ -36,6 +36,11 @@ export type SimEvent = { readonly tick: Tick } & (
   | { readonly kind: 'boss-warning'; readonly attack: string; readonly ticks: number }
   | { readonly kind: 'boss-attack'; readonly attack: string; readonly stopped: boolean; readonly x: number; readonly y: number }
   | { readonly kind: 'boss-second' }
+  /** A trait just did something: new plates, a brood, a blink, a landing, a shell that opens (`on` false) or shuts, helpers, a weapon learned, a countdown that begins, hits (`on`) or is broken (`on` false). */
+  | { readonly kind: 'boss-trait'; readonly trait: BossTraitKind; readonly on: boolean; readonly x: number; readonly y: number }
+  | { readonly kind: 'road'; readonly road: RoadId }
+  /** Its last wave is over. */
+  | { readonly kind: 'road-paid'; readonly road: RoadId }
   | { readonly kind: 'boss-death'; readonly boss: BossId; readonly x: number; readonly y: number }
   | { readonly kind: 'draft-open'; readonly level: number; readonly visitor: Visitor | null }
   | { readonly kind: 'draft-close' }

@@ -19,7 +19,7 @@ function warn(id: string, seed = 0, ascension = 0, second = false) {
   const { stage, index } = attacks.find(a => a.id === id)!;
   const run = createBattle({ ...config, stage, seed, ascension, loadout: ['popgun'] }, stub);
   const s = run.state;
-  run.cursor = run.plan.length;
+  run.empty = true;
   s.weapons[0]!.cooldown = 1e6;
   s.wave = TUNING.waves;
   startBoss(run);

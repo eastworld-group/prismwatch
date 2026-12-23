@@ -15,7 +15,8 @@ import type { Battle } from './battle';
 import { startBoss, tickBoss } from '../foes/boss';
 import { flyBolts, parkBolts, restoreBolts } from '../foes/bolts';
 import { moveFoes, support } from '../foes/enemies';
-import { scheduleEndless, spawnDue } from './spawning';
+import { leaveRoad, skips } from './roads';
+import { scheduleEndless, scheduleWave, spawnDue } from './spawning';
 
 export function send(run: Battle, command: Command) {
   if (command.tick < run.state.tick) throw new Error('Command stamped for a past tick');
@@ -68,9 +69,11 @@ function hitBase(run: Battle, amount: number, x: number, by: HurtBy) {
 function nextWave(run: Battle) {
   const s = run.state;
   if (s.phase !== 'combat') return;
-  s.wave++;
+  do {
+    s.wave++;
+    if (s.config.endless) run.growth *= WAVE.endlessGrowth;
+  } while (skips(run, s.wave));
   s.waveTick = 0;
-  if (s.config.endless) run.growth *= WAVE.endlessGrowth;
 }
 
 const visitors: Partial<Record<number, Visitor>> = TUNING.visitors;
@@ -88,12 +91,10 @@ function finishTick(run: Battle, bossWave: boolean, cleared: boolean) {
   const repair = run.build.hooks.get('repair');
   const amount = run.build.flats.repair + (repair ? repair.params.perWave! * repair.copies : 0);
   s.hp = Math.min(s.maxHp, s.hp + amount * run.rules.repair);
-  // A wave survived is always worth a card. Without this, whoever falls behind stops growing, and loses without a choice.
-  const visitor = visitors[(s.wave - 1) % TUNING.waves + 1], owed = Math.max(visitor ? 0 : 1, s.picksOwed + run.heldPicks);
-  // The boss is the last fight, so everything still held comes before it.
-  const last = !s.config.endless && s.wave + 1 === TUNING.waves;
-  s.picksOwed = last ? owed : Math.min(owed, TUNING.picksPerWave);
-  run.heldPicks = owed - s.picksOwed;
+  leaveRoad(run);
+  // Every wave ends in one choice. A wave survived is always worth one, or whoever falls behind stops growing and loses without a choice.
+  const visitor = visitors[(s.wave - 1) % TUNING.waves + 1];
+  if (!visitor) s.picksOwed = Math.max(1, s.picksOwed);
   run.draft.open(run, visitor);
   nextWave(run);
 }
@@ -112,9 +113,10 @@ export function step(run: Battle) {
   const bossWave = s.wave % TUNING.waves === 0;
   if (!s.waveTick) {
     run.emit({ tick: s.tick, kind: 'wave-start', wave: s.wave });
-    if (s.config.endless && !bossWave) scheduleEndless(run);
+    if (!s.config.endless) scheduleWave(run);
+    else if (!bossWave) scheduleEndless(run);
   }
-  if (!s.boss && (bossWave || (!s.waveTick && !s.config.endless))) startBoss(run);
+  if (!s.boss && (bossWave || !s.waveTick)) startBoss(run);
   spawnDue(run);
   run.grid.rebuild();
   updateAim(run);

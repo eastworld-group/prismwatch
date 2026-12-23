@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { RobotId } from '../../contracts';
-import { POWER, THREATS, TUNING } from '../../data';
+import { POWER, THREATS, TUNING, restingTrait } from '../../data';
 import { createBattle, type Battle } from '../core/battle';
 import { addEnemy, config, hook } from '../core/fixtures';
 import { step } from '../core/step';
@@ -11,7 +11,7 @@ import { damage } from './damage';
 /** A battle without weapons or waves, so only the Power Shot acts. */
 function field(robot: RobotId = 'rusty', auto = true) {
   const run = createBattle({ ...config, robot, loadout: ['popgun'] }, draft);
-  run.cursor = run.plan.length;
+  run.empty = true;
   run.state.weapons[0]!.cooldown = 1e9;
   run.state.aim.auto = auto;
   if (run.state.skill) run.state.skill.uses = 0;
@@ -129,7 +129,7 @@ it('pays for a courier, and a beacon weakens what weapons do until it is gone', 
 it('fills a boss mark at once', () => {
   const run = field('juno'), s = run.state;
   const i = addEnemy(run, 270, 200, 1e6, 'rivetmaw');
-  s.boss = { id: s.enemies.id[i]!, boss: 'rivetmaw', attack: { id: 'x', tick: 0, warnTicks: 999, rule: 'all', real: 0, marks: [{ x: 120, y: 200, radius: 30, need: 3000, lit: 0, open: true }] }, stunned: 0, second: false, mini: true };
+  s.boss = { id: s.enemies.id[i]!, boss: 'rivetmaw', attack: { id: 'x', tick: 0, warnTicks: 999, rule: 'all', real: 0, marks: [{ x: 120, y: 200, radius: 30, need: 3000, lit: 0, open: true }] }, stunned: 0, second: false, mini: true, trait: restingTrait() };
   run.bossClock.start = -200;
   steps(run, POWER.windup + 4);
   expect(run.blocked).toBe(1);

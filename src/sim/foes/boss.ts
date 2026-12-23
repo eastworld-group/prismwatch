@@ -1,6 +1,7 @@
 import { FIELD_W, type BossAttackDef, type BossDef, type EnemyId, type HurtBy } from '../../contracts';
-import { BOSS, BOSSES, ENEMIES, FOES, STAGES, TUNING, WAVE } from '../../data';
+import { BOSS, BOSSES, ENEMIES, FOES, restingTrait, STAGES, TUNING, WAVE } from '../../data';
 import type { Battle } from '../core/battle';
+import { hasNest } from '../core/roads';
 import { kinds, spawnEnemy } from '../core/spawning';
 import { triangle } from './enemies';
 
@@ -27,9 +28,12 @@ export function startBoss(run: Battle) {
   const { state: s } = run;
   if (s.enemies.count === s.enemies.capacity) return;
   const wave = s.config.endless ? undefined : STAGES.find(stage => stage.id === s.config.stage)!.waves[s.wave - 1];
-  const mini = !!wave?.mini;
-  const bossId = wave?.mini ?? wave?.boss;
-  const def = s.config.endless ? BOSSES[(s.wave / TUNING.waves - 1) % BOSSES.length] : bossId && definitions.get(bossId);
+  const final = s.wave % TUNING.waves === 0, nest = !final && !wave?.mini && hasNest(run, s.wave);
+  // A nest holds a boss this chapter has shown already.
+  const known = s.config.endless ? BOSSES : BOSSES.slice(0, Math.max(1, s.config.stage - 1));
+  const mini = !!wave?.mini || nest;
+  const bossId = nest ? known[run.combatRng.int(known.length)]!.id : wave?.mini ?? wave?.boss;
+  const def = s.config.endless && final ? BOSSES[(s.wave / TUNING.waves - 1) % BOSSES.length] : bossId && definitions.get(bossId);
   if (!def) return;
   let hp = def.hp * run.rules.hp * TUNING.bossHp;
   if (s.config.endless) {
@@ -39,7 +43,7 @@ export function startBoss(run: Battle) {
   if (mini) hp *= BOSS.miniHp;
   const i = spawnEnemy(run, kinds.get(def.id)!, hp, FIELD_W / 2, 0, mini, -def.radius * (mini ? BOSS.miniSize : 1));
   const id = s.enemies.id[i]!;
-  s.boss = { id, boss: def.id, attack: null, stunned: 0, second: false, mini };
+  s.boss = { id, boss: def.id, attack: null, stunned: 0, second: false, mini, trait: restingTrait() };
   const clock = run.bossClock;
   clock.start = s.tick;
   clock.rest = clock.sway = clock.next = 0;

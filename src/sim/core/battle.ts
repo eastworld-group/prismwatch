@@ -1,14 +1,15 @@
-import type { BossId, Command, HurtBy, RunConfig, SimEvent, SimState, TurretId, WeaponId } from '../../contracts';
+import type { BossId, Command, HurtBy, RoadId, RunConfig, SimEvent, SimState, TurretId, TwistId, WeaponId } from '../../contracts';
 import { PATH_AT, STAGES, stageRules, TUNING } from '../../data';
 import { createTurret, turretStats } from '../combat/turrets';
 import { Grid } from '../combat/grid';
 import { createCombat } from '../combat/state';
+import { crossroads, takeRoad } from './roads';
 import { Rng } from '../rng';
 import { skillOf } from '../build';
 import type { Draft, Run } from '../run';
 import { moveShots, groundPool, enemyPool, projectilePool, remover, type Enemies, type Fires, type Shots } from './pools';
 import { removeFoe } from '../foes/enemies';
-import { schedule } from './spawning';
+import type { Spawn } from './spawning';
 import { shotKind } from '../combat/power';
 import type { ThreatPlan } from '../foes/threats';
 
@@ -18,12 +19,17 @@ export interface Battle extends Run {
   draft: Draft;
   events: SimEvent[];
   commands: Command[];
-  plan: ReturnType<typeof schedule>;
+  /** Only the wave that runs now. */
+  plan: Spawn[];
   cursor: number;
-  rules: ReturnType<typeof stageRules>;
+  /** The stage, Ascension and the road together. */
+  rules: ReturnType<typeof stageRules> & { couriers: number };
+  twists: readonly TwistId[];
+  /** For tests: no machines come. */
+  empty?: boolean;
+  /** Roads taken so far. */
+  roads: RoadId[];
   growth: number;
-  /** Cards earned that wait for the next wave. */
-  heldPicks: number;
   /** Health the city lost, by what took it. */
   hurtBy: { [K in HurtBy]?: number };
   bossClock: { start: number; next: number; rest: number; sway: number; jamSlot: number; jamUntil: number };
@@ -80,7 +86,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     hp, maxHp: hp, level: 1, light: 0,
     lightNeeded: TUNING.energyFirstLevel + TUNING.energyPerLevel,
     picksOwed: flats['start-picks'], rerollsLeft: TUNING.rerolls + flats.rerolls, bansLeft: TUNING.bans + flats.bans, kills: 0,
-    fusions: [], cards: [], draft: null, enemies, projectiles, ground: fires,
+    fusions: [], cards: [], road: null, draft: null, enemies, projectiles, ground: fires,
     skill: skill && { id: skill.id, cooldown: 0, cooldownMax: Math.ceil(skill.cooldown / build.stats['skill-rate']), active: 0, uses: usesMax, usesMax },
     turrets, power: { kind: shotKind(config.robot), charge: 1, shots: 0, windup: 0, to: null, waited: 0, rush: 0, flights: [] }, threats: [], barrier: null, boss: null, cores: 0,
     aim: { x: TUNING.gun.x, y: 0, auto: false, handUntil: 0 }, coins: 0,
@@ -93,13 +99,14 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
   }
   const turretDamage: Battle['turretDamage'] = {};
   Object.assign(combat.progress, { turretDamage });
-  const rules = stageRules(config.ascension, config.endless ? [] : stage.twists);
+  const twists = config.endless ? [] : stage.twists, rules = { ...stageRules(config.ascension, twists), couriers: 0 };
   const drop = remover(enemies);
   return {
+    crossroads() { return crossroads(this); }, takeRoad(road) { takeRoad(this, road); },
     state, draft, build, combatRng, draftRng: new Rng(config.seed ^ 0x9e3779b9),
     events, emit(event) { events.push(event); }, commands: [],
-    plan: config.endless ? [] : schedule(stage, combatRng, rules.hp, rules), cursor: 0, nextId: 1,
-    rules, growth: 1, heldPicks: 0, hurtBy: {}, bossClock: { start: 0, next: 0, rest: 0, sway: 0, jamSlot: -1, jamUntil: 0 },
+    plan: [], cursor: 0, nextId: 1,
+    rules, twists, roads: [], growth: 1, hurtBy: {}, bossClock: { start: 0, next: 0, rest: 0, sway: 0, jamSlot: -1, jamUntil: 0 },
     bolts: 0, moveShots: moveShots(projectiles),
     shotCount: 0, repulseReady: 0, damage: {}, turretDamage, turretStats: turrets.map(turretStats),
     skill, elites: 0, bosses: [], blocked: 0, bombs: { popped: 0, landed: 0 }, perfects: 0, threatRng: new Rng(config.seed ^ 0x51ed270b), threatPlan: [],

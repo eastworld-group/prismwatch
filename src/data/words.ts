@@ -1,4 +1,5 @@
 import type { FamilyId, WeaponId } from '../contracts';
+import { ROADS } from './roads';
 
 /** The one word a card leads with, and its family. */
 export const WEAPON_FAMILY: Readonly<Record<WeaponId, FamilyId>> = {
@@ -37,7 +38,7 @@ const table: Record<FamilyId, Record<string, string>> = {
   },
 };
 const plain: Record<string, string> = {
-  'patch-up': 'Repair', 'open-hood': '2 cards', 'good-parts': 'Rare card', 'shady-core': '2 rare cards', 'loose-change': '60 coins', 'hot-goods': '3 cards',
+  'patch-up': 'Repair', 'open-hood': 'Card ×2', 'good-parts': 'Rare card', 'shady-core': 'Rare card ×2', 'loose-change': '60 coins', 'hot-goods': 'Card ×3',
 };
 
 const known = new Map<string, { word: string; family?: FamilyId }>(Object.entries(plain).map(([id, word]) => [id, { word }]));
@@ -50,5 +51,9 @@ export function wordOf(id: string): { word: string; family?: FamilyId } {
   if (id.startsWith('rank-')) return { word: 'Level up', family: WEAPON_FAMILY[id.slice(5) as WeaponId] };
   if (id.startsWith('pair-')) return { word: 'Combo' };
   if (id.startsWith('fusion-')) return { word: 'Fusion' };
+  if (id === 'spare-plain') return { word: 'Power' };
+  if (id.startsWith('spare-')) return { word: 'Power', family: id.slice(6) as FamilyId };
+  const road = ROADS.find(r => `road-${r.id}` === id);
+  if (road) return { word: road.name };
   throw Error(`No word for card ${id}`);
 }

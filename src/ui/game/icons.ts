@@ -151,6 +151,7 @@ export const ICONS = {
   coins: svg('<circle class="o" cx="16" cy="16" r="14"/><circle class="e" cx="16" cy="15" r="12"/>' +
     p('o', 'M16 5 26 15 16 25 6 15Z') + p('w', 'M16 9 22 15 16 21 10 15Z')),
   mechanic: svg(p('b', WRENCH)),
+  crossroads: svg(p('b', 'M14 30V18L5 9 8 6 16 14 24 6 27 9 18 18V30Z')),
   dealer: svg(p('e', 'M16 1 29 16 16 31 3 16Z') + p('d', 'M16 10 21 16 16 22 11 16Z')),
   pause: svg(p('b', 'M8 6H13.500V26H8ZM18.500 6H24V26H18.500Z')),
   energy: svg(p('e', 'M19 1 6 18H14L11 31 26 13H17.500Z')),
@@ -185,6 +186,7 @@ export const BRANCH_ICONS = { armour: FLAT_ICONS['base-hp'], repair: svg(p('b', 
 
 
 export const PORTRAITS: Record<Visitor, string> = {
+  crossroads: svg(p('b', 'M14 30V18L5 9 8 6 16 14 24 6 27 9 18 18V30Z')),
   mechanic: svg(
     p('s', 'M4 48V41L16 35H32L44 41V48ZM5 18H43V31H5Z') +
     p('b', 'M9 15H39V32L32 39H16L9 32Z') +

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { restingTrait } from '../data';
 import { createSim } from '../sim';
 import type { CreateSim, BossState, GameUi, GameView, RunConfig, RunResult, SimState, Speed } from '../contracts';
 import { createFakeSim } from '../dev/fakeSim';
@@ -53,7 +54,7 @@ describe('Session', () => {
 
   it('drops to x1 only while a boss warns', () => {
     const { session, frames } = play(4), state = session.state as SimState;
-    const boss: BossState = { boss: 'rivetmaw', mini: false, id: 1, second: false, stunned: 0, attack: { id: 'cannon', rule: 'all', real: 0, tick: 0, warnTicks: 120, marks: [] } };
+    const boss: BossState = { boss: 'rivetmaw', mini: false, trait: restingTrait(), id: 1, second: false, stunned: 0, attack: { id: 'cannon', rule: 'all', real: 0, tick: 0, warnTicks: 120, marks: [] } };
     state.boss = boss;
     frames(10);
     expect(state.tick).toBe(10);
@@ -64,7 +65,7 @@ describe('Session', () => {
 
   it('ends the frame on the tick a boss begins to warn', () => {
     const { session, view, frames } = play(4), state = session.state as SimState;
-    const boss: BossState = { boss: 'rivetmaw', mini: false, id: 1, second: false, stunned: 0, attack: null };
+    const boss: BossState = { boss: 'rivetmaw', mini: false, id: 1, second: false, stunned: 0, attack: null, trait: restingTrait() };
     // The fake sim has no boss of its own, so the warning starts when the second tick is counted.
     let tick = state.tick;
     Object.defineProperty(state, 'tick', { get: () => tick, set: (n: number) => { tick = n; if (n === 2) boss.attack = { id: 'cannon', rule: 'all', real: 0, tick: 0, warnTicks: 120, marks: [] }; } });

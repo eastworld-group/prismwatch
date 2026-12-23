@@ -11,7 +11,7 @@ import type { Effects } from './effects';
 import type { Enemies } from './enemies';
 import { AMBER, clamp, extent, type Layers, lerp, RED, WHITE } from './paint';
 import { type Pose, Rig } from './rig';
-import { BOSS_TINT, ease, RIGS } from './rigs';
+import { BOSS_TINT, ease, paintBoss } from './rigs';
 import type { Lettering } from './text';
 import { Shout, Warnings } from './warnings';
 
@@ -201,7 +201,7 @@ export class Bosses {
       rig.shade = pose.stun > 0.5 ? 0xb9c0da : cold ? 0xc4e6ff : WHITE;
       const tint = BOSS_TINT[now.boss];
       this.layers.under.sprite(this.atlas.glow, rig.x, rig.y, this.radius / 21, this.radius / 26, 0, pose.stun > 0.5 ? AMBER : tint, 0.4 + pose.second * 0.2 + pose.stun * 0.3);
-      rig.begin(); RIGS[now.boss](rig, pose);
+      rig.begin(); paintBoss(now.boss, rig, pose);
       if (shield > 0) { const k = (this.radius + 24) / 80; this.layers.foes.sprite(this.atlas.ring, rig.x, rig.y, k * 1.3, k, 0, 0x8fd0ff, 0.75 + 0.2 * Math.sin(time * 5)); }
       this.wounds(share, time, dt);
       if (pose.stun > 0.05) this.stars(time, pose.stun);
@@ -307,7 +307,7 @@ export class Bosses {
       rig.x += Math.sin(t * 97) * 5 * f; rig.y += Math.sin(t * 83) * 4 * f + f * 16;
       pose.t += t * 2;
       layers.under.sprite(atlas.glow, x, y, 4 + f * 5, 4 + f * 5, 0, tint, 0.5 + f * 0.5);
-      rig.begin(); RIGS[boss](rig, pose);
+      rig.begin(); paintBoss(boss, rig, pose);
       for (let i = 0; i < 9; i++) { const a = i * 0.698 + t * 0.5 + (i % 2) * 0.3, long = (90 + 520 * f) * clamp(f * 9 - i * 0.8, 0, 1); if (long > 90) layers.foeLight.line(atlas.soft, x, y, x + Math.cos(a) * long, y + Math.sin(a) * long, 12, 60 * f + 10, i % 3 ? 0xffd9a0 : tint, 0.95, 0); }
       layers.foeLight.sprite(atlas.glow, x, y, 1 + f * 4, 1 + f * 4, 0, 0xffe6c0, f);
       rig.x = x; rig.y = y;
@@ -335,7 +335,7 @@ export class Bosses {
       this.shout.say('DESTROYED', 430, 0xffe07a, 1.8);
     }
     const after = t - BURN;
-    rig.apart = after + 0.02; rig.begin(); RIGS[boss](rig, pose);
+    rig.apart = after + 0.02; rig.begin(); paintBoss(boss, rig, pose);
     // Embers rain on the city.
     if (this.next <= 0 && after < 1.6 && !this.small) { this.next = 0.045; effects.jet(rig.x + (Math.random() - 0.5) * 420, rig.y + Math.random() * 240, 2, 420, 1.2, 5, Math.random() < 0.5 ? AMBER : tint, Math.PI / 2, 0.8); }
     if (!this.small) layers.under.sprite(atlas.glow, 270, FIELD_H - 100, 9, 4, 0, 0xffa04a, 0.7 * clamp(1.4 - after, 0, 1));

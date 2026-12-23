@@ -25,7 +25,9 @@ function cue(e: SimEvent): Effect | undefined {
     case 'threat': return e.threat === 'courier' ? 'courier' : 'threat';
     case 'threat-pop': return e.threat === 'bomb' ? 'bomb' : e.threat === 'courier' ? 'coins' : 'beacon';
     case 'strike': return e.family === 'ice' ? 'beacon' : e.family === 'shock' ? 'power-shot' : 'bomb';
-    case 'family': return 'fusion';
+    case 'family': case 'road-paid': return 'fusion';
+    case 'road': return 'power-ready';
+    case 'boss-trait': return e.on ? 'boss-warning' : 'beacon';
     // A bomb that lands is heard as the hit on the city.
     case 'threat-gone': return;
     case 'spawn': case 'draft-close': return;

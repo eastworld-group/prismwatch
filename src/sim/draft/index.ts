@@ -4,14 +4,14 @@ import { joinFamily } from '../combat/families';
 import { applyEffect, createBuild, weaponStats } from '../build';
 import type { Draft, Run } from '../run';
 
-const history = new WeakMap<SimState, { first: boolean; core: boolean; bonus: number; shown: CardId[]; banned: Set<CardId> }>();
+const history = new WeakMap<SimState, { first: boolean; core: boolean; now: number; shown: CardId[]; banned: Set<CardId> }>();
 const weapons = new Map(WEAPONS.map(w => [w.id, w]));
 const cards = new Map(CARDS.map(c => [c.id, c]));
 
 function record(s: SimState) {
   let entry = history.get(s);
   if (!entry) {
-    entry = { first: true, core: false, bonus: 0, shown: [], banned: new Set() };
+    entry = { first: true, core: false, now: 0, shown: [], banned: new Set() };
     history.set(s, entry);
   }
   return entry;
@@ -55,8 +55,8 @@ function eligible({ state: s, build }: Run) {
   for (const id of s.cards) copies.set(id, (copies.get(id) ?? 0) + 1);
   const final = !s.config.endless && s.wave >= TUNING.waves - 1;
 
-  const pool = CARDS.filter(({ id, effect, needs, maxCopies, rarity, visitor }) => {
-    if (visitor || (s.config.robot === 'rusty' && (rarity === 'epic' || rarity === 'legendary'))) return false;
+  const pool = CARDS.filter(({ id, effect, needs, maxCopies, rarity, visitor, spare }) => {
+    if (visitor || spare || (s.config.robot === 'rusty' && (rarity === 'epic' || rarity === 'legendary'))) return false;
     if (core && rarity === 'common') return false;
     if (banned.has(id) || (copies.get(id) ?? 0) >= maxCopies) return false;
     if (s.level < (needs?.minLevel ?? 0) || needs?.cards?.some(c => !copies.has(c))) return false;
@@ -162,9 +162,21 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
   return offers.map(c => c.id);
 }
 
+/** The picked card, as often as it counts. Where it does not fit again, the rest is plain damage of the same colour. */
+function pickAll(run: Run, id: CardId, worth: number) {
+  const card = cards.get(id)!, family = card.family, spare = CARDS.find(c => c.spare && c.family === family)!;
+  for (let n = 0; n < worth; n++) pick(run, n && !fitsAgain(run.state, card) ? spare.id : id);
+}
+function fitsAgain(s: SimState, { id, effect, maxCopies }: CardDef) {
+  if (effect.kind === 'build') return false;
+  if (effect.kind === 'rank') { const w = s.weapons.find(x => x.weapon === effect.weapon)!; return w.rank < weapons.get(effect.weapon)!.ranks.length; }
+  return s.cards.filter(c => c === id).length < maxCopies;
+}
+
 function pick(run: Run, id: CardId) {
   const { state: s, build } = run;
   const card = cards.get(id)!, { effect } = card;
+  if (effect.kind === 'road') { run.takeRoad(effect.road); return; }
   s.cards.push(id);
   joinFamily(run, card);
   switch (effect.kind) {
@@ -186,7 +198,8 @@ function pick(run: Run, id: CardId) {
       s.coins += effect.coins ?? 0;
       s.picksOwed += effect.picks ?? 0;
       s.cores += effect.rare ?? 0;
-      record(s).bonus += Math.max(0, (effect.picks ?? 0) - (effect.rare ?? 0));
+      // These are dealt at once, before the next wave.
+      record(s).now = (effect.picks ?? 0);
       break;
     }
     case 'behaviour': {
@@ -204,34 +217,37 @@ function pick(run: Run, id: CardId) {
 /** Visitors and skipped cards obey the stage too. */
 const mending = ({ config }: SimState) => stageRules(config.ascension, config.endless ? [] : STAGES.find(d => d.id === config.stage)!.twists).mend;
 
-function skip(s: SimState) {
-  s.hp = Math.min(s.maxHp, s.hp + TUNING.skipRepair * mending(s));
+function skip(s: SimState, worth: number) {
+  s.hp = Math.min(s.maxHp, s.hp + TUNING.skipRepair * worth * mending(s));
 }
 
-function show(run: Run, level: number, offers: CardId[], visitor: Visitor | null) {
+function show(run: Run, level: number, offers: CardId[], visitor: Visitor | null, worth = 1) {
   const s = run.state;
   s.phase = 'draft';
-  s.draft = { level, offers, visitor };
+  s.draft = { level, offers, visitor, worth };
   run.emit({ kind: 'draft-open', tick: s.tick, level, visitor });
 }
 
 function open(run: Run, visitor?: Visitor) {
   const s = run.state;
+  if (visitor === 'crossroads') return show(run, s.level, run.crossroads(), visitor);
   if (visitor) return show(run, s.level, CARDS.filter(c => c.visitor === visitor).map(c => c.id), visitor);
-  while (s.picksOwed > 0) {
-    // Cores and visitor picks come first and do not advance the Energy level.
-    const entry = record(s);
-    const free = s.cores + entry.bonus;
-    const level = s.level - s.picksOwed + Math.max(1, free);
+  if (s.picksOwed > 0) {
+    const entry = record(s), worth = Math.min(entry.now || s.picksOwed, TUNING.cardsPerPick);
+    // A core makes the whole choice rare, and one choice uses as many as it is worth.
     entry.core = s.cores > 0;
-    if (entry.core) s.cores--;
-    else if (entry.bonus) entry.bonus--;
+    s.cores = Math.max(0, s.cores - worth);
+    entry.now = 0;
     const offers = deal(run);
-    if (offers.length) return show(run, level, offers, null);
-    skip(s);
-    record(s).first = false;
-    s.picksOwed--;
+    if (offers.length) return show(run, s.level, offers, null, worth);
+    skip(s, worth);
+    entry.first = false;
+    s.picksOwed -= worth;
   }
+  close(run);
+}
+function close(run: Run) {
+  const s = run.state;
   s.draft = null;
   s.phase = 'combat';
   run.emit({ kind: 'draft-close', tick: s.tick });
@@ -264,8 +280,10 @@ export const draft: Draft = {
     const s = run.state;
     const current = s.draft;
     if (s.phase !== 'draft' || !current) return;
-    const { offers, visitor } = current;
+    const { offers, visitor, worth } = current;
     if (visitor && (command.kind === 'ban' || command.kind === 'reroll')) return;
+    // A road has to be chosen.
+    if (visitor === 'crossroads' && command.kind === 'skip') return;
     switch (command.kind) {
       case 'reroll':
         if (s.rerollsLeft <= 0) return;
@@ -281,23 +299,24 @@ export const draft: Draft = {
         if (replacement) kept.splice(offers.indexOf(command.card), 0, replacement);
         current.offers = kept;
         if (kept.length) return;
-        skip(s);
+        skip(s, worth);
         break;
       }
       case 'pick':
         if (!offers.includes(command.card)) return;
-        pick(run, command.card);
+        pickAll(run, command.card, worth);
         break;
       case 'skip':
-        skip(s);
+        skip(s, worth);
         break;
       default: return;
     }
     if (!visitor) {
       record(s).first = false;
-      s.picksOwed--;
+      s.picksOwed -= worth;
     }
-    open(run);
+    // One stop, one choice. Only what a visitor deals comes right after.
+    if (visitor && record(s).now) open(run); else close(run);
   },
 
   hash({ state }, h) {
@@ -305,7 +324,7 @@ export const draft: Draft = {
     if (!entry) return h;
     if (!entry.first) h = Math.imul(h ^ -1, 16777619);
     if (entry.core) h = Math.imul(h ^ -2, 16777619);
-    h = Math.imul(h ^ entry.bonus, 16777619);
+    h = Math.imul(h ^ entry.now, 16777619);
     for (const id of entry.shown) h = Math.imul(h ^ ~CARDS.indexOf(cards.get(id)!), 16777619);
     for (const id of entry.banned) {
       h = Math.imul(h ^ (CARDS.indexOf(cards.get(id)!) + 1), 16777619);

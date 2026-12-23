@@ -38,7 +38,7 @@ export function goalOf(effect: CardEffect): GoalId | null {
     case 'weapon': return goalOfNumbers(Object.keys({ ...effect.add, ...effect.mul }));
     case 'flat': return effect.flat === 'base-hp' || effect.flat === 'repair' ? 'city' : 'energy';
     case 'all': return 'more';
-    case 'deal': return null;
+    case 'deal': case 'road': return null;
   }
 }
 

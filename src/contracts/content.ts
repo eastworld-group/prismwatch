@@ -1,4 +1,4 @@
-import type { BossId, CardId, Colour, EnemyId, FusionColour, PartSlot, PathId, RobotId, SkillId, StageId, TurretId, WeaponId } from './ids';
+import type { BossId, CardId, Colour, EnemyId, FusionColour, PartSlot, PathId, RoadId, RobotId, SkillId, StageId, TurretId, WeaponId } from './ids';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type Shape = 'triangle' | 'square' | 'circle';
@@ -62,6 +62,8 @@ export type CardEffect =
   | { readonly kind: 'weapon'; readonly weapon: WeaponId; readonly add?: Readonly<Record<string, number>>; readonly mul?: Readonly<Record<string, number>> }
   /** Things that happen once, at the moment a visitor's offer is taken. `heal` is a share of full health, `picks` are extra card choices, `rare` makes the next choice rare or better, `max` changes full health. */
   | { readonly kind: 'deal'; readonly heal?: number; readonly max?: number; readonly coins?: number; readonly picks?: number; readonly rare?: number }
+  /** Which way the next waves go. Only at a crossroads. */
+  | { readonly kind: 'road'; readonly road: RoadId }
   /** Several at once. Used by gear, traits, pair cards and visitors. */
   | { readonly kind: 'all'; readonly effects: readonly CardEffect[] };
 
@@ -138,8 +140,8 @@ export interface PathDef {
   readonly road: readonly RoadStep[];
 }
 
-/** After waves 5 and 10 somebody comes by. */
-export const VISITORS = ['mechanic', 'dealer'] as const;
+/** Who or what waits after some waves, in place of cards. A crossroads offers two roads. TUNING.visitors says when. */
+export const VISITORS = ['mechanic', 'dealer', 'crossroads'] as const;
 export type Visitor = (typeof VISITORS)[number];
 
 export const FAMILY_IDS = ['fire', 'ice', 'shock', 'blast', 'swarm', 'force', 'city'] as const;
@@ -164,6 +166,8 @@ export interface CardDef {
   readonly effect: CardEffect;
   /** Three cards of one family unlock its power, six make it stronger. Ranks, pairs and mixes have none. */
   readonly family?: FamilyId;
+  /** Never offered. It stands in for the second and third count of a card that fits only once. */
+  readonly spare?: boolean;
   /** What it does in one word: "BOUNCE". The biggest word on the card. */
   readonly word: string;
   /** Offered only by this visitor, never in a normal choice. */
@@ -187,6 +191,21 @@ export interface RobotDef {
     /** Free at levels 9, 12 and 15. Later params replace earlier ones. */
     readonly upgrades: readonly { readonly level: 9 | 12 | 15; readonly text: string; readonly params: Readonly<Record<string, number>>; readonly cooldownTicks?: number }[];
   };
+}
+
+/** A choice between two roads. It changes the waves up to the next crossroads. */
+export interface RoadDef {
+  readonly id: RoadId;
+  readonly name: string;
+  /** What waits there. */
+  readonly text: string;
+  /** What it pays to whoever is still standing at its end. */
+  readonly prize: string;
+  /** One road of each kind is offered. */
+  readonly hard: boolean;
+  readonly rules: { /** Shares of the usual number, health and speed. */ readonly crowd?: number; readonly hp?: number; readonly speed?: number; readonly bombs?: number; readonly elites?: boolean; /** A small boss joins the first wave without one. */ readonly mini?: boolean; readonly couriers?: number; /** One wave less. */ readonly skip?: boolean };
+  /** `picks` and `rare` add to the next card. `heal` is a share of full health, `coins` grow with the stage. The effect lasts for the run. */
+  readonly pay: { readonly picks?: number; readonly rare?: number; readonly heal?: number; readonly coins?: number; readonly effect?: CardEffect };
 }
 
 /** What makes a stage of a later chapter play differently. */
@@ -237,10 +256,36 @@ export interface BossAttackDef {
   readonly hit: { readonly damage?: number; readonly spawn?: { readonly enemy: EnemyId; readonly count: number }; readonly heal?: number; readonly shield?: number; readonly jamTicks?: number; /** The gun turns at half speed for this long. */ readonly tangleTicks?: number };
 }
 
+/** What a boss does all the time, besides its attacks. Small bosses leave it out. Ticks are game ticks, shares are of full health. */
+export type BossTrait =
+  /** Wears `share` as a shield. A new one grows `every` ticks after the last one broke. */
+  | { readonly kind: 'plates'; readonly share: number; readonly every: number }
+  /** Drops machines each time it lost another `step` of its health. */
+  | { readonly kind: 'brood'; readonly step: number; readonly enemy: EnemyId; readonly count: number }
+  /** Vanishes and comes back up to `reach` units to the other side. */
+  | { readonly kind: 'blink'; readonly every: number; readonly reach: number }
+  /** Sinks for `ticks`, `depth` units deep, hits the city for `damage` and climbs back up for `rise` ticks. Stopping an attack throws it back up. */
+  | { readonly kind: 'descend'; readonly ticks: number; readonly depth: number; readonly damage: number; readonly rise: number }
+  /** Open for `open` ticks, then shut for `shut`. Shut, it takes `block` less. */
+  | { readonly kind: 'shell'; readonly open: number; readonly shut: number; readonly block: number }
+  /** The less health, the faster: its rests shrink to this share at the end. */
+  | { readonly kind: 'engine'; readonly rest: number }
+  /** Calls `count` machines every `every` ticks. While any machine is alive it mends `heal` a second. */
+  | { readonly kind: 'helpers'; readonly every: number; readonly enemy: EnemyId; readonly count: number; readonly heal: number }
+  /** Flies a wide loop, `depth` units high, once every `ticks`. */
+  | { readonly kind: 'orbit'; readonly ticks: number; readonly depth: number }
+  /** Every `every` ticks it learns the weapon that hurt it most, which then does `block` less. */
+  | { readonly kind: 'adapt'; readonly every: number; readonly block: number }
+  /** Charges for `ticks`. Take `share` of its health in that time and it fizzles, or the city is hit for `damage`. */
+  | { readonly kind: 'countdown'; readonly ticks: number; readonly share: number; readonly damage: number };
+export type BossTraitKind = BossTrait['kind'];
+
 export interface BossDef {
   readonly id: BossId;
   readonly name: string;
   readonly text: string;
+  /** None in the first chapter, one in the second, two in the third. */
+  readonly traits?: readonly BossTrait[];
   /** Before stage and ascension scaling. */
   readonly hp: number;
   readonly armour: number;

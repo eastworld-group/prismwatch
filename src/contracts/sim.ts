@@ -1,7 +1,7 @@
 import type { Command } from './commands';
 import type { SimEvent } from './events';
 import type { CardEffect, Visitor } from './content';
-import type { BossId, CardId, EnemyId, EntityId, FusionColour, RobotId, SkillId, Speed, StageId, Tick, TurretId, WeaponId } from './ids';
+import type { BossId, CardId, EnemyId, EntityId, FusionColour, RoadId, RobotId, SkillId, Speed, StageId, Tick, TurretId, WeaponId } from './ids';
 
 export interface RunConfig {
   readonly seed: number;
@@ -126,6 +126,19 @@ export interface BossState {
     /** Which mark is the real one, for `true-one`. The renderer shows it twice at the start. */
     readonly real: number;
   } | null;
+  /** What its traits are doing now, for the picture. All zero without the trait. */
+  readonly trait: {
+    /** 1 while its shell is shut. */
+    shut: number;
+    /** How far it has sunk, 0 to 1. */
+    sunk: number;
+    /** The countdown, 0 to 1, and how much of the damage that stops it is done. */
+    count: number; stopped: number;
+    /** What it has learned to take. */
+    learned: WeaponId | null;
+    /** Tick of the last blink, or -1. */
+    blinked: Tick;
+  };
   /** Smaller, with one attack. The wave does not wait for it. */
   readonly mini: boolean;
 }
@@ -213,9 +226,11 @@ export interface AimState {
 
 export interface DraftState {
   readonly level: number;
-  /** Someone who comes by after waves 5 and 10, or null for an ordinary level-up. */
+  /** Who waits, or null for an ordinary choice of cards. */
   readonly visitor: Visitor | null;
   offers: readonly CardId[];
+  /** How many cards the one that is picked counts as. */
+  readonly worth: number;
 }
 
 export type Phase = 'combat' | 'draft' | 'won' | 'lost';
@@ -230,7 +245,7 @@ export interface SimState {
   light: number;
   lightNeeded: number;
   level: number;
-  /** Levels gained this wave. They become drafts when the wave ends. */
+  /** Cards earned and not taken yet. One choice takes several at once, and the card then counts that many times. */
   picksOwed: number;
   rerollsLeft: number;
   bansLeft: number;
@@ -242,6 +257,8 @@ export interface SimState {
   aim: AimState;
   weapons: WeaponState[];
   cards: CardId[];
+  /** The road taken, up to and including wave `until`. */
+  road: { readonly id: RoadId; readonly from: number; readonly until: number } | null;
   /** Set only while phase is 'draft'. */
   draft: DraftState | null;
   /** Null for the starter robot, which has none. */

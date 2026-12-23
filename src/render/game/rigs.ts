@@ -1,7 +1,9 @@
-import type { BossId } from '../../contracts/ids';
+import type { BossId, FoundryBossId, WastesBossId } from '../../contracts/ids';
+import { FOUNDRY } from './foundry';
+import type { Pic } from './paint';
 import { hollowCrown, ladlejack, shuttlewight, twinpane } from './lateRigs';
 import { AMBER, clamp, lerp, noise, WHITE } from './paint';
-import { type Draw, either, is, wear } from './rig';
+import { type Draw, either, is, type Pose, type Rig, wear } from './rig';
 
 const rivetmaw: Draw = (r, p) => {
   const { atlas: a } = r, slam = p.strike * p.strike, ram = is(p, 'pile-driver', 'clamp'), heat = is(p, 'cannon', 'clamp'), jaw = is(p, 'jaw', 'clamp') || p.wind * 0.3;
@@ -117,7 +119,19 @@ const parliament: Draw = (r, p) => {
   if (last > 0.2) r.light(a.flare, 0, 46, last * 3.4, last * 3.4, 0xffd0dc, last * last, p.t * 2);
 };
 
-export const RIGS: Readonly<Record<BossId, Draw>> = { rivetmaw, 'spindle-nest': spindle, kilnback, splitjaw, 'hail-cabinet': hail, 'siege-parliament': parliament, shuttlewight, ladlejack, twinpane, 'hollow-crown': hollowCrown };
+type LateId = WastesBossId | FoundryBossId;
+const RIGS: Readonly<Record<Exclude<BossId, LateId>, Draw>> = { rivetmaw, 'spindle-nest': spindle, kilnback, splitjaw, 'hail-cabinet': hail, 'siege-parliament': parliament, shuttlewight, ladlejack, twinpane, 'hollow-crown': hollowCrown };
 /** Each boss's own light, for its entrance, its bar and its end. */
-export const BOSS_TINT: Readonly<Record<BossId, number>> = { rivetmaw: 0xff6a3a, 'spindle-nest': 0xc99aff, kilnback: 0xff9a3a, splitjaw: 0xff5a9a, 'hail-cabinet': 0x7fd8ff, 'siege-parliament': AMBER, shuttlewight: 0xb8f25a, ladlejack: 0xff8a6a, twinpane: 0x8ffff0, 'hollow-crown': 0xffd45a };
+export const BOSS_TINT: Readonly<Record<BossId, number>> = {
+  ...Object.fromEntries(Object.entries(FOUNDRY).map(([id, art]) => [id, art.tint])) as Record<LateId, number>,
+  rivetmaw: 0xff6a3a, 'spindle-nest': 0xc99aff, kilnback: 0xff9a3a, splitjaw: 0xff5a9a, 'hail-cabinet': 0x7fd8ff, 'siege-parliament': AMBER, shuttlewight: 0xb8f25a, ladlejack: 0xff8a6a, twinpane: 0x8ffff0, 'hollow-crown': 0xffd45a };
+export const isLate = (id: BossId): id is LateId => id in FOUNDRY;
+/** Where the pieces of the later bosses are on the texture. Only those of this run are painted. See atlas.ts. */
+export const latePics = new Map<BossId, Record<string, Pic>>();
+const nowhere = { u0: 0, v0: 0, u1: 0, v1: 0 };
+export function paintBoss(id: BossId, r: Rig, p: Pose): void {
+  if (!isLate(id)) { RIGS[id](r, p); return; }
+  const art = FOUNDRY[id];
+  art.draw(r, p, latePics.get(id) ?? Object.fromEntries(Object.entries(art.pieces).map(([name, { w, h }]) => [name, { uv: nowhere, w, h }])));
+}
 export const ease = (from: number, to: number, dt: number, speed: number) => lerp(from, to, 1 - Math.exp(-dt * speed));

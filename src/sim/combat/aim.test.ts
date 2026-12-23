@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { PATH_AT, TUNING } from '../../data';
+import { PATH_AT, TUNING, restingTrait } from '../../data';
 import { createBattle } from '../core/battle';
 import { addEnemy, arena, config, stub } from '../core/fixtures';
 import { send, step } from '../core/step';
@@ -176,7 +176,7 @@ it('assists an unfinished boss mark and rescales remaining hand time through a w
   step(run);
   expect(aim.handUntil).toBe(1 + (2 * lock.handTicks - 1) * 2);
   const mark = { x: gun.x + 20, y: gun.y - 500, radius: 10, need: 12, lit: 0, open: true };
-  run.state.boss = { boss: 'rivetmaw', mini: false, id: 1, second: false, stunned: 0,
+  run.state.boss = { boss: 'rivetmaw', mini: false, trait: restingTrait(), id: 1, second: false, stunned: 0,
     attack: { id: 'cannon', rule: 'all', real: 0, tick: 0, warnTicks: 120, marks: [mark] } };
   updateAim(run);
   expect(aim.handUntil).toBe(2 + lock.handTicks - 0.75);

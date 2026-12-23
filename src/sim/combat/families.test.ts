@@ -13,7 +13,7 @@ import { damage } from './damage';
 
 function field() {
   const run = createBattle({ ...config, robot: 'juno', loadout: ['popgun'] }, draft);
-  run.cursor = run.plan.length;
+  run.empty = true;
   run.state.weapons[0]!.cooldown = 1e9;
   run.state.hp = run.state.maxHp = 1000;
   return run;

@@ -44,21 +44,18 @@ it('cuts every repair where repairs are cut, not only the one after a wave', () 
   expect([hurt(1), hurt(place('dry'))]).toEqual([30, 14]);
 });
 
-it('gives a card after every wave, and never more than three at once until the boss', () => {
+it('gives a card after every wave, and always one choice, which takes up to three', () => {
   const b = battle(1), end = () => { b.state.waveTick = TUNING.waveTicks - 1; step(b); };
   end();
   expect(b.state).toMatchObject({ phase: 'draft', picksOwed: 1 });
-  const all = () => { let n = 0; while (b.state.phase === 'draft' && n < 9) { draft.command(b, { kind: 'skip' }); n++; } return n; };
-  expect(all()).toBe(1);
+  const take = () => { const worth = b.state.draft!.worth; draft.command(b, { kind: 'skip' }); expect(b.state.phase).toBe('combat'); return [worth, b.state.picksOwed]; };
+  expect(take()).toEqual([1, 0]);
   b.state.wave = 2; b.state.picksOwed = 5;
   end();
-  expect([all(), b.heldPicks]).toEqual([3, 2]);
-  b.state.wave = 3;
+  expect(take()).toEqual([3, 2]);
+  b.state.wave = 6;
   end();
-  expect([all(), b.heldPicks]).toEqual([2, 0]);
-  b.state.wave = TUNING.waves - 1; b.state.picksOwed = 5;
-  end();
-  expect([all(), b.heldPicks], 'nothing is lost before the boss').toEqual([5, 0]);
+  expect(take()).toEqual([2, 0]);
 });
 
 it('adds a card on top of everything bought, so +25% is a quarter more', () => {

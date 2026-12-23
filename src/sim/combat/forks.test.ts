@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { PathId } from '../../contracts';
-import { PATHS, TUNING } from '../../data';
+import { PATHS, TUNING, restingTrait } from '../../data';
 import { createBattle } from '../core/battle';
 import { addEnemy, config, hook, stub } from '../core/fixtures';
 import { draft } from '../draft';
@@ -96,7 +96,7 @@ it('Pair adds another blade and Guillotine cuts a wider path with a heavier, slo
 it('Crowd breaker reaches farther and Giant breaker boosts boss hits and missile impacts', () => {
   function blast(option?: 0 | 1) {
     const run = fight('missile', 2, option);
-    run.state.boss = { id: run.state.enemies.id[1]!, boss: 'rivetmaw', mini: false, second: false, stunned: 0, attack: null };
+    run.state.boss = { id: run.state.enemies.id[1]!, boss: 'rivetmaw', mini: false, second: false, stunned: 0, attack: null, trait: restingTrait() };
     aftermath(run, 0, gun.x, 500, 0, 10, { splash: 40 });
     damage(run, 0, 1, 10, false);
     return [...run.state.enemies.hp.slice(1, 3)];

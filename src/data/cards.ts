@@ -1,6 +1,7 @@
-import type { CardDef as Full, HookId, Rarity, Visitor } from '../contracts/content';
+import { FAMILY_IDS, type CardDef as Full, type HookId, type Rarity, type Visitor } from '../contracts/content';
 import type { WeaponId } from '../contracts/ids';
 import { PAIRS as RAW_PAIRS } from './pairs';
+import { ROADS } from './roads';
 import { wordOf } from './words';
 import { WEAPONS } from './weapons';
 
@@ -165,13 +166,16 @@ const all: readonly CardDef[] = [
   mod('shield-pylon', 'rebound', 'Rebound', 'Shield bursts fire 8 more small missiles', { minis: 8, miniDamage: 6 }),
 
   // After wave 5. A friend, so nothing here has a price.
+  // A card that counts twice or three times, but fits only once, turns the rest into these.
+  ...([...FAMILY_IDS, 'plain'] as const).map((family): CardDef => ({ id: `spare-${family}`, name: 'More power', text: '+20% damage', spare: true, rarity: 'common', weight: 0, maxCopies: 99, effect: stat('damage', 0.2) })),
+  ...ROADS.map(({ id, name, text, hard }): CardDef => ({ id: `road-${id}`, name, text, visitor: 'crossroads', rarity: hard ? 'epic' : 'common', weight: 0, maxCopies: 1, effect: { kind: 'road', road: id } })),
   visit('mechanic', 'patch-up', 'Patch the walls', 'Repairs 40% of the city', { heal: 0.4 }),
-  visit('mechanic', 'open-hood', 'Open the hood', '2 extra card picks right now', { picks: 2 }),
-  visit('mechanic', 'good-parts', 'The good parts', 'Your next pick is Rare or better', { picks: 1, rare: 1 }),
+  visit('mechanic', 'open-hood', 'Open the hood', 'A card right now, and it counts double', { picks: 2 }),
+  visit('mechanic', 'good-parts', 'The good parts', 'A card right now, Rare or better', { picks: 1, rare: 1 }),
   // After wave 10. Not a friend.
-  visit('dealer', 'shady-core', 'Shady core', 'Lose 20% of full health. 2 picks, Rare or better', { max: -0.2, picks: 2, rare: 2 }),
+  visit('dealer', 'shady-core', 'Shady core', 'Lose 20% of full health. A Rare card that counts double', { max: -0.2, picks: 2, rare: 2 }),
   visit('dealer', 'loose-change', 'Loose change', '60 coins to take home', { coins: 60 }),
-  visit('dealer', 'hot-goods', 'Hot goods', 'Lose 10% of full health. 3 extra picks', { max: -0.1, picks: 3 }),
+  visit('dealer', 'hot-goods', 'Hot goods', 'Lose 10% of full health. A card that counts three times', { max: -0.1, picks: 3 }),
 ];
 
 export const CARDS: readonly Full[] = all.map(c => ({ ...c, ...wordOf(c.id) }));

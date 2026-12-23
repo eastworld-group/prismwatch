@@ -27,6 +27,7 @@ export interface Picker {
 const guests = {
   mechanic: { name: 'The mechanic', talk: 'Pick one. This one’s on me.' },
   dealer: { name: 'The dealer', talk: 'How much can your city spare?' },
+  crossroads: { name: 'Pick a road', talk: '' },
 };
 
 function numbers(text: string) {

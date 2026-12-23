@@ -24,7 +24,7 @@ export const stub: Draft = {
 
 export function arena(weapon: WeaponId = 'lance-laser', rank = 1) {
   const run = createBattle({ ...config, loadout: [weapon] }, stub);
-  run.cursor = run.plan.length;
+  run.empty = true;
   run.state.weapons[0]!.rank = rank;
   return run;
 }

@@ -7,8 +7,8 @@ export const TUNING = {
   hpPerPoint: 10,
   /** Gentle at first, so every run gets to build something. Then steeper than the cards grow, so a win is close and a loss comes late. */
   hpGrowth: { early: 1.18, late: 1.42, lateFrom: 6 },
-  /** Cards after one wave. More than this wait for the next one, so the battle is never a queue of menus. */
-  picksPerWave: 3,
+  /** One choice after a wave, never more. It takes up to this many earned cards at once, and the card counts that often. The rest waits. */
+  cardsPerPick: 3,
   /** On top of the numbers in bosses.ts. */
   bossHp: 2.6,
   /** Enemy and boss health on each stage, measured with simulated careers. Not a smooth line: some stages have harder machines, so they get less health. */
@@ -51,8 +51,8 @@ export const TUNING = {
   },
   /** How far behind the first enemy a slug can still hit another one. */
   slugCarry: 160,
-  /** Waves after which somebody comes by. */
-  visitors: { 5: 'mechanic', 10: 'dealer' },
+  /** Waves after which something else than cards waits. */
+  visitors: { 3: 'crossroads', 5: 'mechanic', 7: 'crossroads', 10: 'dealer', 11: 'crossroads' },
   maxEnemies: 512,
   maxProjectiles: 768,
   fusion: {

@@ -160,7 +160,7 @@ describe('readouts', () => {
 
 describe('tips', () => {
   const fight = (cards: string[] = [], threats: { kind: string }[] = []) => ({ phase: 'combat' as const, draft: null, cards, threats });
-  const choice = (cards: string[] = []) => ({ ...fight(cards), phase: 'draft' as const, draft: { visitor: null, level: 1, offers: ['power'] } });
+  const choice = (cards: string[] = []) => ({ ...fight(cards), phase: 'draft' as const, draft: { visitor: null, level: 1, worth: 1, offers: ['power'] } });
 
   it('says once that the robot fights by itself', () => {
     const tips = createTips();

@@ -13,7 +13,7 @@ import { absorb, tickSkill, useSkill } from './skills';
 
 function pilot(robot: RobotId, level = 15) {
   const run = createBattle({ ...config, robot, robotLevel: level }, draft);
-  run.cursor = run.plan.length;
+  run.empty = true;
   return run;
 }
 

@@ -1,4 +1,4 @@
-import type { CardId, CommandBody, FlatId, HookId, SimEvent, SimState, StatId, Visitor, WeaponId } from '../contracts';
+import type { CardId, CommandBody, FlatId, HookId, RoadId, SimEvent, SimState, StatId, Visitor, WeaponId } from '../contracts';
 import type { Rng } from './rng';
 
 /** Totals of every card and permanent upgrade. src/sim/build.ts writes it, combat reads it. */
@@ -24,6 +24,9 @@ export interface Run {
   readonly combatRng: Rng;
   readonly draftRng: Rng;
   emit(event: SimEvent): void;
+  /** The two roads offered now. */
+  crossroads(): CardId[];
+  takeRoad(road: RoadId): void;
 }
 
 /** Implemented in src/sim/draft, called by src/sim/core. */
@@ -34,11 +37,11 @@ export interface Draft {
   begin(run: Run, cards: readonly CardId[]): void;
   /** Pays energy for a kill. May raise level and picksOwed. Never opens a draft. */
   gainEnergy(run: Run, points: number): void;
-  /** At wave end a visitor goes before any owed picks. */
+  /** At wave end: a visitor, a crossroads, or one choice of cards that takes up to TUNING.cardsPerPick of those owed. */
   open(run: Run, visitor?: Visitor): void;
   /**
-   * Applies pick, ban, reroll or skip. Anything invalid is ignored. After a pick or skip it opens the next
-   * owed draft, or clears `draft`, sets phase 'combat' and emits 'draft-close'.
+   * Applies pick, ban, reroll or skip. Anything invalid is ignored. After a pick or skip it opens what a
+   * visitor dealt, or clears `draft`, sets phase 'combat' and emits 'draft-close'.
    */
   command(run: Run, command: CommandBody): void;
   /** Anything the draft remembers outside SimState (banned cards, pity), folded into the state hash. */

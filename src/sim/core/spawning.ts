@@ -1,10 +1,10 @@
 import { FIELD_W, type EnemyId, type StageDef } from '../../contracts';
-import { ELITE, ENEMIES, FOES, TUNING, WAVE, waveBudget } from '../../data';
+import { ELITE, ENEMIES, FOES, STAGES, TUNING, WAVE, waveBudget } from '../../data';
 import { fallVelocity } from '../foes/fall';
 import type { Rng } from '../rng';
 import type { Battle } from './battle';
 
-interface Spawn {
+export interface Spawn {
   tick: number;
   kind: number;
   points: number;
@@ -49,14 +49,20 @@ function appendWave(plan: Spawn[], rng: Rng, wave: Wave, start: number, growth: 
   });
 }
 
-export function schedule(stage: StageDef, rng: Rng, growth = 1, crowd?: Crowd): Spawn[] {
-  const plan: Spawn[] = [];
-  growth *= TUNING.stageHp[stage.id - 1]!;
-  stage.waves.forEach((wave, index) => {
-    appendWave(plan, rng, wave, index * TUNING.waveTicks, growth, crowd);
-    growth *= waveGrowth(index + 1);
-  });
-  return plan;
+/** Health of machines on this wave, before the road and Ascension. */
+export function stageGrowth(stage: number, wave: number) {
+  let growth: number = TUNING.stageHp[stage - 1]!;
+  for (let w = 1; w < wave; w++) growth *= waveGrowth(w);
+  return growth;
+}
+
+/** Plans the wave that starts now. The road can have changed it a moment ago. */
+export function scheduleWave(run: Battle) {
+  const { state: s, combatRng: rng, plan } = run;
+  plan.splice(0, run.cursor);
+  run.cursor = 0;
+  if (run.empty) return;
+  appendWave(plan, rng, STAGES.find(d => d.id === s.config.stage)!.waves[s.wave - 1]!, s.tick, stageGrowth(s.config.stage, s.wave) * run.rules.hp, run.rules);
 }
 
 // Plan just one endless wave at its actual start tick. Overtime has no fixed length.
@@ -75,7 +81,7 @@ export function scheduleEndless(run: Battle) {
     enemies[def.id] = (enemies[def.id] ?? 0) + count;
     budget -= count * def.points;
   }
-  appendWave(plan, rng, { enemies, elite }, s.tick, run.growth * run.rules.hp);
+  appendWave(plan, rng, { enemies, elite }, s.tick, run.growth * run.rules.hp, run.rules);
 }
 
 export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, points = 0, elite = false,
