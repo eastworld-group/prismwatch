@@ -2,7 +2,7 @@ import { ELITE, ENEMIES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { fused } from './fusions';
 import { blast, ignite } from './ground';
-import { worth } from './power';
+import { atLeast, worth } from './power';
 import { launch, launchFromRack, salvo } from './launch';
 import { absorb, onBaseHit } from './skills';
 import { freeze } from './statuses';
@@ -26,13 +26,13 @@ function onKill(run: Battle, i: number, source: number) {
   if (shards && e.frozenUntil[i]! > tick) {
     const next = target(run, seekers);
     if (next >= 0) for (let j = 0; j < shards.params.count! * shards.copies; j++) {
-      launch(run, source, 'mini-missile', next, shards.params.damage!, 1, x, y, true);
+      launch(run, source, 'mini-missile', next, atLeast(run, shards.params.damage!), 1, x, y, true);
     }
   }
   const free = hooks.get('free-missile');
   if (free) {
     const next = target(run, seekers);
-    if (next >= 0) launchFromRack(run, source, next, free.params.damage!, 0, true);
+    if (next >= 0) launchFromRack(run, source, next, atLeast(run, free.params.damage!), 0, true);
   }
 }
 
@@ -67,8 +67,9 @@ export function resolveDeaths(run: Battle) {
     // Only a direct kill launches it, so drones cannot feed themselves. One that is owed waits for the next.
     if (hunter && run.combat.progress.drones && !deaths.secondary[j]) {
       run.combat.progress.drones--;
-      salvo(run, hunter.copies, hunter.params.damage!, true, 1, false, source);
+      salvo(run, hunter.copies, atLeast(run, hunter.params.damage!), true, 1, false, source);
     }
+    run.combat.progress.struck.delete(e.id[i]!);
     if (e.elite[i]) run.elites++;
     run.draft.gainEnergy(run, points);
     run.emit({

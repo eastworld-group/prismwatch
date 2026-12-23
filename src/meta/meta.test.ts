@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CardEffect, MetaAction, RunResult, Save } from '../contracts';
-import { ECONOMY, levelCost, partCost, starPay, STAR_GOALS, MILESTONES, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, turretCost, TURRET_MAX, TURRETS, TRAITS, WEAPON_MAX, robotLevelEffect, weaponLevelEffect } from '../data';
+import type { CardEffect, CardId, MetaAction, RunResult, Save } from '../contracts';
+import { ECONOMY, levelCost, partCost, starPay, STAR_FAMILY, STAR_GOALS, MILESTONES, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, turretCost, TURRET_MAX, TURRETS, TRAITS, WEAPON_MAX, robotLevelEffect, weaponLevelEffect } from '../data';
 import { apply, createMeta, finishRun, runConfig } from './index';
 import { infoFor } from './info';
 import { clean, loadSave, newSave, pack, toText, type Box } from './save';
@@ -35,7 +35,7 @@ function memory(): Box & { data: Map<string, string>; broken: boolean; full: boo
 }
 
 describe('stage stars', () => {
-  const hit = { popped: 2, landed: 1 };
+  const plan = Array<CardId>(STAR_FAMILY).fill('burn-rounds');
   const starCoins = (out: ReturnType<typeof finishRun>) => {
     const { parts, coins } = out.rewards;
     expect(parts.reduce((total, p) => total + p.amount, 0)).toBe(coins);
@@ -44,9 +44,9 @@ describe('stage stars', () => {
 
   it('keeps different goals across wins and pays for the last missing goal only once', () => {
     const start = newSave();
-    const first = finishRun(start, result(start, 15, { won: true, bombs: hit, hp: 50, maxHp: 100 }));
+    const first = finishRun(start, result(start, 15, { won: true, hp: 100, maxHp: 100 }));
     expect(first.save.stars).toEqual({ 1: [0, 2] });
-    expect(first.rewards.stars.map(s => s.text)).toEqual(['Win', 'Let no bomb through', 'Win with half the city standing']);
+    expect(first.rewards.stars.map(s => s.text)).toEqual(['Win', 'Win with 8 cards of one colour', 'Win with the city at full health']);
     expect(first.rewards.stars.map(s => s.fresh)).toEqual([true, false, true]);
     expect(starCoins(first)).toBe(2 * ECONOMY.star);
     expect(first.save.crates.prime).toBe(1); // Wave 15 alone.
@@ -56,7 +56,7 @@ describe('stage stars', () => {
     const loss = finishRun(first.save, result(first.save, 4, { hp: 85 }));
     expect(loss.rewards.stars.map(s => s.have)).toEqual([true, false, true]);
     expect(starCoins(loss)).toBe(0);
-    const last = finishRun(loss.save, result(loss.save, 15, { won: true, hp: 42 }));
+    const last = finishRun(loss.save, result(loss.save, 15, { won: true, cards: plan, hp: 42 }));
     expect(last.rewards.stars.map(s => s.fresh)).toEqual([false, true, false]);
     expect(last.save.stars).toEqual({ 1: [0, 1, 2] });
     expect(starCoins(last)).toBe(ECONOMY.star);
@@ -70,7 +70,7 @@ describe('stage stars', () => {
 
   it('can earn all three together, pays more on later stages and skips Endless', () => {
     const s = clean({ ...newSave(), stagesWon: [1] })!;
-    const win = result(s, 15, { config: runConfig(s, { ...options, stage: 2 }), won: true, hp: 43 });
+    const win = result(s, 15, { config: runConfig(s, { ...options, stage: 2 }), won: true, cards: plan, hp: 85 });
     const out = finishRun(s, win);
     expect(out.save.stars).toEqual({ 1: [0], 2: [0, 1, 2] });
     expect(starCoins(out)).toBe(STAR_GOALS.length * starPay(2));
@@ -88,7 +88,7 @@ describe('stage stars', () => {
     const old = { ...newSave(), stagesWon: [1, 2], stars: undefined };
     const s = clean(JSON.parse(JSON.stringify(old)))!;
     expect(s.stars).toEqual({ 1: [0], 2: [0] });
-    const replay = finishRun(s, result(s, 15, { won: true, bombs: hit, hp: 42 }));
+    const replay = finishRun(s, result(s, 15, { won: true, hp: 42 }));
     expect(starCoins(replay)).toBe(0);
     expect(replay.rewards.stars[0]).toMatchObject({ have: true, fresh: false });
     expect(clean({ ...old, stars: { 1: [2, -1, 3, '1', 1.5, 2], 2: null, 3: [1], 999: [0] } })!.stars)
@@ -269,7 +269,7 @@ describe('storage', () => {
     box.data.set('prismwatch.save.a', original);
     box.data.set('prismwatch.save.b', pack(asSave({ ...legacy, revision: 8, settings: {} })));
     const m = createMeta(box);
-    expect(m.save).toMatchObject({ path: null, coins: 0, runs: 0, settings: { autoAim: true, speed: 2, shake: false } });
+    expect(m.save).toMatchObject({ path: null, coins: 0, runs: 0, settings: { speed: 2, shake: false } });
     expect(m.importText(toText(legacy))).toBe(false);
     m.act(speed);
     expect(box.data.get('prismwatch.save.a')).toBe(original);
@@ -300,9 +300,9 @@ describe('storage', () => {
       ...rich(), paths: { blade: 99, laser: 6, missile: -9, fake: 2 }, path: 'laser', gear: { 'bank-door:1': 3, 'ghost:2': 5 },
       parts: { barrel: { level: 99, gear: 'bank-door:1' } }, weapons: { 'rail-driver': { level: 5, traits: [7, 1] } },
       sides: { blade: ['lance-laser', 'lance-laser', 'cryo-beam', 'popgun', 'arc-coil'] },
-      settings: { aimSpeed: 999, effects: -1 }, stagesWon: [1, 1, 77],
+      settings: { sound: 999, effects: -1 }, stagesWon: [1, 1, 77],
     })!;
-    expect(s).toMatchObject({ path: 'laser', settings: { aimSpeed: 2, effects: 0.3 }, stagesWon: [1] });
+    expect(s).toMatchObject({ path: 'laser', settings: { sound: 1, effects: 0.3 }, stagesWon: [1] });
     expect(s.parts.barrel).toEqual({ level: PART_MAX, gear: null });
     expect(s.gear).toEqual({ 'bank-door:1': 3 });
     expect(s.weapons['rail-driver']?.traits).toEqual([0]);

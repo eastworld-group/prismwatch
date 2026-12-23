@@ -116,8 +116,6 @@
 .pw-tools { width: min(68px, var(--corner)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; justify-items: center; }
 .pw-tool { width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .12em; --cut: .45em; }
 .pw-tool strong { font-size: 1.2em; line-height: 1; }
-.pw-auto span { font-size: min(3.1cqw, 13px); line-height: 1.1; white-space: nowrap; }
-.pw-auto[aria-pressed=true] { --edge: var(--lamp); color: var(--lamp); --face: #3a3020; }
 /* The one round thing on the screen, so a thumb finds it without looking. */
 .pw-skill { position: relative; min-width: 0; min-height: 0; width: min(100%, 64px); aspect-ratio: 1; font-size: min(4cqw, 16px); display: grid; place-items: center; border: 0; border-radius: 50%; background: radial-gradient(circle at 50% 36%, #24424c, #0e2027 72%); box-shadow: 0 0 0 2px #0a181d; color: var(--bone); }
 .pw-skill .pw-dial { position: absolute; inset: 0; } .pw-ui .pw-dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
@@ -148,6 +146,7 @@
 .pw-plan { display: flex; flex-wrap: wrap; gap: .4em; padding: 0 .3em; }
 .pw-plan li { display: flex; align-items: center; gap: .4em; padding: .25em .55em; background: rgb(255 255 255 / .06); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--f) 55%, transparent); } .pw-plan .pw-pic { font-size: 1.25em; }
 .pw-plan .full { background: color-mix(in srgb, var(--f) 26%, transparent); box-shadow: inset 0 -2px 0 var(--f); }
+.pw-hear { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .pw-dots { display: inline-flex; gap: .16em; } .pw-dots i { width: .5em; height: .5em; border-radius: 50%; background: rgb(255 255 255 / .2); } .pw-dots i:nth-child(4) { margin-left: .3em; } .pw-dots .on { background: var(--f); } .pw-dots .next { background: none; box-shadow: inset 0 0 0 2px #fff; }
 [data-family=fire] { --f: #ff7a3c; } [data-family=ice] { --f: #8fe4ff; } [data-family=shock] { --f: #ffe14d; } [data-family=blast] { --f: #ff5f72; } [data-family=swarm] { --f: #7bea6a; } [data-family=force] { --f: #c79bff; } [data-family=city] { --f: #5fd6b4; }
 .pw-ui :is(.pw-art, .pw-fam, .pw-plan, .pw-unlock, .pw-list, .pw-chips) svg :is(.f) { fill: var(--f, var(--lamp)); }
@@ -170,7 +169,7 @@
 .pw-price { color: #ff8e80; font-size: 1em; font-weight: 700; }
 .pw-fam { display: flex; align-items: center; gap: .4em; margin-top: .25em; font-size: .92em; line-height: 1.2; color: var(--f); } .pw-fam .pw-pic { font-size: 1.15em; } .pw-fam-left { color: var(--dim); }
 .pw-fam.unlocks { align-items: flex-start; padding: .3em .5em; background: var(--f); color: #10181a; } .pw-fam.unlocks b { font-weight: 800; } .pw-card .pw-fam.unlocks svg .f { fill: #10181a; } .pw-card .pw-fam.unlocks svg .fl { stroke: #10181a; }
-.pw-unlock { --f: var(--lamp); position: absolute; z-index: 1; left: 50%; top: 16%; width: min(90%, 24em); transform: translateX(-50%); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .1em .8em; padding: .7em 1em; background: rgb(7 20 25 / .93); box-shadow: inset 0 0 0 2px var(--f), 0 0 2.2em color-mix(in srgb, var(--f) 45%, transparent); animation: pw-unlock .45s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+.pw-unlock { position: absolute; z-index: 1; left: 50%; top: 16%; width: min(90%, 24em); transform: translateX(-50%); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .1em .8em; padding: .7em 1em; background: rgb(7 20 25 / .93); box-shadow: inset 0 0 0 2px var(--f), 0 0 2.2em color-mix(in srgb, var(--f) 45%, transparent); animation: pw-unlock .45s cubic-bezier(.2, 1.5, .4, 1) backwards; }
 .pw-unlock .pw-pic { grid-row: span 2; font-size: 3.2em; } .pw-unlock strong { font-size: 1.7em; line-height: 1.05; color: var(--f); } .pw-unlock span:last-child { line-height: 1.25; }
 @keyframes pw-unlock { from { opacity: 0; transform: translateX(-50%) scale(.6); } }
 @media (prefers-reduced-motion: reduce) { .pw-unlock { animation: none; } }

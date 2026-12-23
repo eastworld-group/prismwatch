@@ -1,19 +1,18 @@
 import type { CharacterArt, Motion } from '../../contracts/art';
 import { Robot, robotPose, STAND } from './robot';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { BossState, EnemyPool, ProjectilePool, SimState } from '../../contracts/sim';
 import { BOSS, BOSSES } from '../../data/bosses';
 import { ENEMIES } from '../../data/enemies';
 import { TUNING } from '../../data/tuning';
 import { TURRET } from '../../data/turrets';
-import { Aim, AIM_LIMIT, angleTo } from './aim';
+import { Aim, angleTo } from './aim';
 import { Arcs } from './arcs';
 import type { Atlas } from './atlas';
 import { Bosses } from './bosses';
 import { CHUNKS, Effects, POPS, SPARKS } from './effects';
 import { Enemies } from './enemies';
 import { PUFFS } from './fallers';
-import { AimInput, pointAt, toField } from './input';
 import { DamageNumbers, numberCap } from './numbers';
 import type { Layers, Painter } from './paint';
 import { SCARS, Scars } from './scars';
@@ -243,101 +242,11 @@ describe('falling missiles', () => {
 
 describe('the aim line', () => {
   it('runs from the gun through the aim point', () => {
-    const { layers, seen } = board(), { gun } = TUNING, at = pointAt(0.5);
+    const { layers, seen } = board(), { gun } = TUNING, at = { x: gun.x + Math.sin(0.5) * 500, y: gun.y - Math.cos(0.5) * 500 };
     new Aim(atlas, layers).draw({ ...at, auto: false, handUntil: 0 }, gun, false, true, false, 0, 0.016);
     const start = seen['under']!.filter((q) => q.pic === 'soft').at(-1)!;
     expect(angleTo(at.x, at.y)).toBeCloseTo(0.5, 2);
     expect((start.x - gun.x) / (gun.y - start.y)).toBeCloseTo(Math.tan(0.5), 2);
-  });
-});
-
-describe('aiming', () => {
-  const box = { left: 0, top: 0, width: 270, height: 480 }, degrees = (n: number) => (n * Math.PI) / 180;
-  // Just enough of a page to run the listeners.
-  class Stub extends EventTarget { style = {}; getBoundingClientRect() { return box; } setPointerCapture() {} }
-  class Field {}
-  const fire = (type: string, x = 0, y = 0, more = {}) => canvas.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: y, pointerId: 1, button: 0, buttons: 1, pointerType: 'touch', ...more }));
-  const key = (type: string, name: string) => page.dispatchEvent(Object.assign(new Event(type), { key: name }));
-  let canvas: Stub, page: Stub, sent: number[], input: AimInput, gun: number, speed: number, clock: number;
-  /** The same as a frame of the view: what is sent is where the gun points next. */
-  const frame = (seconds = 1 / 60) => { input.flush(seconds); gun = sent.at(-1) ?? gun; };
-  beforeEach(() => {
-    canvas = new Stub(); page = new Stub(); sent = []; gun = 0; speed = 1; clock = 1000;
-    vi.stubGlobal('window', page); vi.stubGlobal('HTMLInputElement', Field);
-    vi.spyOn(performance, 'now').mockImplementation(() => clock);
-    input = new AimInput(canvas as unknown as HTMLElement, { angle: () => gun, speed: () => speed, send: (x, y) => sent.push(angleTo(x, y)) });
-  });
-  afterEach(() => { input.destroy(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-
-  it('knows the field is at the bottom of a taller screen', () => {
-    const tall = { left: 0, top: 0, width: 270, height: 600 };
-    expect(toField(135, 120, tall)).toEqual({ x: 270, y: 0 });
-    expect(toField(135, 20, tall)).toEqual({ x: 270, y: -200 });
-  });
-
-  it('turns from where the gun is, by the slide and not by the place, and sends once a frame', () => {
-    gun = degrees(-20);
-    fire('pointerdown', 200, 300);
-    for (let x = 200; x >= 146; x -= 6) fire('pointermove', x, 300);
-    expect(sent).toHaveLength(0);
-    frame(); frame();
-    expect(sent).toHaveLength(1);
-    expect(gun).toBeCloseTo(degrees(-20 - (54 / 270) * 150), 2);
-  });
-
-  it('ignores up and down, and follows the speed setting', () => {
-    fire('pointerdown', 100, 100); fire('pointermove', 100, 300); frame();
-    expect(sent).toHaveLength(0);
-    speed = 2; fire('pointermove', 127, 300); frame();
-    expect(gun).toBeCloseTo(degrees(30), 2);
-  });
-
-  it('stops at the limit, and comes back at once', () => {
-    fire('pointerdown', 10, 100); fire('pointermove', 260, 100); frame();
-    expect(gun).toBeCloseTo(AIM_LIMIT, 2);
-    fire('pointermove', 233, 100); frame();
-    expect(gun).toBeCloseTo(AIM_LIMIT - degrees(15), 2);
-  });
-
-  it('keeps the aim when the thumb lifts, and points at the spot of a tap', () => {
-    fire('pointerdown', 100, 100); fire('pointermove', 154, 100); clock += 100; fire('pointerup', 154, 100); frame();
-    expect(gun).toBeCloseTo(degrees(30), 2);
-    fire('pointerdown', 40, 200); clock += 100; fire('pointerup', 42, 203); frame();
-    expect(gun).toBeCloseTo(angleTo(84, 406), 2);
-    fire('pointerdown', 200, 200); clock += 400; fire('pointerup', 200, 200); frame();
-    expect(sent).toHaveLength(2);
-  });
-
-  it('counts the last stretch of a quick flick, which never was a move', () => {
-    fire('pointerdown', 40, 200); clock += 60; fire('pointerup', 94, 200); frame();
-    expect(gun).toBeCloseTo(degrees(30), 2);
-  });
-
-  it('starts the next slide from the gun after the battle was interrupted', () => {
-    fire('pointerdown', 100, 100); fire('pointermove', 154, 100); frame();
-    fire('pointermove', 260, 100); input.release();
-    fire('pointermove', 268, 100); fire('pointerup', 268, 100); frame();
-    expect(sent).toHaveLength(1);
-    clock += 100;
-    fire('pointerdown', 100, 100); fire('pointermove', 109, 100); frame();
-    expect(gun).toBeCloseTo(degrees(35), 2);
-  });
-
-  it('ignores a second finger, and a cancelled touch is no tap', () => {
-    fire('pointerdown', 100, 100); fire('pointerdown', 200, 200, { pointerId: 2 }); fire('pointermove', 260, 200, { pointerId: 2 }); fire('pointerup', 260, 200, { pointerId: 2 });
-    fire('pointercancel', 100, 100); fire('pointerup', 100, 100); frame();
-    expect(sent).toHaveLength(0);
-  });
-
-  it('points at the mouse without a button, and turns with the arrow keys', () => {
-    fire('pointermove', 60, 100, { pointerType: 'mouse', buttons: 0 }); frame();
-    expect(gun).toBeCloseTo(angleTo(120, 200), 2);
-    clock += 500; gun = 0;
-    key('keydown', 'ArrowRight'); for (let i = 0; i < 10; i++) { clock += 16; frame(); }
-    expect(gun).toBeGreaterThan(degrees(10));
-    const at = sent.length;
-    key('keyup', 'ArrowRight'); frame();
-    expect(sent).toHaveLength(at);
   });
 });
 

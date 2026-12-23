@@ -76,8 +76,6 @@ export class Session {
   attach(view: GameView, ui: GameUi): void {
     this.view = view;
     this.ui = ui;
-    // The view reports a new aim only when the player has turned the gun. It stays there by itself.
-    view.onAim = (x, y) => { if (!this.restoring && this.sim.state.phase === 'combat' && !this.paused) this.send({ kind: 'aim', x: Math.round(x), y: Math.round(y) }); };
     view.onFrame = (seconds) => this.frame(seconds);
   }
 

@@ -65,7 +65,7 @@ describe('gear', () => {
       { kind: 'stat', stat: 'lock-width', amount: 0.3 },
       { kind: 'stat', stat: 'power-size', amount: 0.2 },
       { kind: 'behaviour', hook: 'power-echo', params: { share: 0.35 } },
-      { kind: 'behaviour', hook: 'power-chain', params: { refund: 0.6 } },
+      { kind: 'behaviour', hook: 'power-chain', params: { refund: 0.85 } },
     ]));
   });
 

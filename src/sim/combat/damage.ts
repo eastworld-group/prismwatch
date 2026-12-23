@@ -42,8 +42,6 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   if (!run.piercing && !boss && state.threats.some(t => t.kind === 'beacon')) raw *= THREATS.beaconShield;
   const kindling = hooks.get('kindling');
   if (kindling && alight(run, i)) raw *= 1 + kindling.params.bonus!;
-  const ambush = hooks.get('ambush');
-  if (ambush && !secondary && !boss && e.hp[i] === e.maxHp[i]) raw *= ambush.params.multiplier!;
   const shatter = hooks.get('shatter');
   if (shatter && e.slow[i]! < 1) raw *= 1 + shatter.params.bonus! * shatter.copies;
   const stand = hooks.get('last-stand')?.params;
@@ -55,7 +53,11 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   const absorbed = Math.min(e.shield[i]!, hit);
   e.shield[i]! -= absorbed;
   const before = e.hp[i]!;
-  const after = before - (hit - absorbed);
+  // The first hit takes a share of the machine, whatever fired it.
+  const ambush = hooks.get('ambush'), { struck } = run.combat.progress;
+  const bite = ambush && !boss && !struck.has(e.id[i]!) ? ambush.params.share! * e.maxHp[i]! : 0;
+  if (bite) struck.add(e.id[i]!);
+  const after = before - (hit - absorbed) - bite;
   const execute = Math.max(hooks.get('execute')?.params.share ?? 0, local.execute ?? 0);
   e.hp[i] = !boss && after < execute * e.maxHp[i]! ? 0 : Math.max(0, after);
   const amount = before - e.hp[i]! + absorbed;

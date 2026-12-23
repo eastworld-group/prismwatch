@@ -22,7 +22,7 @@ const state = (page: Page) => page.evaluate(() => {
   return { phase: s.phase, tick: s.tick, wave: s.wave, hp: s.hp, kills: s.kills, x: s.aim.x, cards: s.cards.length, weapons: s.weapons.length, enemies: s.enemies.count };
 });
 const toDraft = async (page: Page) => {
-  await page.evaluate(() => { window.session.actions.send({ kind: 'auto-aim', enabled: true }); window.session.actions.setSpeed(4); });
+  await page.evaluate(() => { window.session.actions.setSpeed(4); });
   await expect.poll(async () => (await state(page)).phase, { timeout: 25_000 }).toBe('draft');
 };
 
@@ -35,23 +35,19 @@ test('the battle starts at once and the page cannot scroll', async ({ page }, in
   expect(errors).toEqual([]);
 });
 
-test('a slide turns the gun, letting go keeps it, and a tap points at the spot', async ({ page, browserName }, info) => {
+test('the robot fights by itself, and a finger on the screen changes nothing', async ({ page, browserName }, info) => {
   test.skip(browserName !== 'chromium', 'Only Chromium can send real touches from a test.');
   const errors = await open(page);
   const box = (await page.locator('#stage').boundingBox())!, cdp = await page.context().newCDPSession(page);
   const at = (fx: number, fy: number) => [{ x: box.x + box.width * fx, y: box.y + box.height * fy }];
-  const start = (await state(page)).x;
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0.4, 0.6) });
-  for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(0.4 + i * 0.05, 0.6) });
-  await expect.poll(async () => (await state(page)).x).toBeGreaterThan(start + 80);
-  await page.screenshot(shot(info, 'aim'));
+  for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(0.4 + i * 0.08, 0.6) });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  const kept = (await state(page)).x;
-  await page.waitForTimeout(700);
-  expect((await state(page)).x).toBe(kept);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0.1, 0.4) });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect.poll(async () => (await state(page)).x).toBeLessThan(200);
+  await page.evaluate(() => window.session.actions.setSpeed(2));
+  // Its first Power Shot comes without any help.
+  await expect.poll(() => page.evaluate(() => window.session.state.power.shots), { timeout: 15_000 }).toBeGreaterThan(0);
+  await page.screenshot(shot(info, 'power-shot'));
+  expect(await page.evaluate(() => window.session.replay().commands.some((c) => c.kind === 'aim'))).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -78,7 +74,7 @@ test('a finger held through the end of a wave cannot pick a card', async ({ page
   await open(page);
   const box = (await page.locator('#stage').boundingBox())!;
   const cdp = await page.context().newCDPSession(page);
-  await page.evaluate(() => { window.session.actions.send({ kind: 'auto-aim', enabled: true }); window.session.actions.setSpeed(4); });
+  await page.evaluate(() => { window.session.actions.setSpeed(4); });
   await expect.poll(async () => (await state(page)).tick, { timeout: 25_000 }).toBeGreaterThan(1000);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height * 0.45 }] });
   await expect.poll(async () => (await state(page)).phase, { timeout: 25_000 }).toBe('draft');
@@ -177,7 +173,6 @@ for (const [stage, boss] of [[1, 'rivetmaw'], [6, 'siege-parliament'], [7, 'shut
       if (s.phase === 'draft') run.actions.send({ kind: 'pick', card: s.draft!.offers[0]! });
       else if (s.phase === 'combat') { s.hp = s.maxHp; if (s.tick % 60 === 0) run.actions.send({ kind: 'skill' }); }
     };
-    run.actions.send({ kind: 'auto-aim', enabled: true });
     for (let n = 0; n < 60_000 && (!run.state.boss || run.state.boss.mini); n++) { help(); if (run.state.phase === 'combat') run.stepOnce(); }
     window.setInterval(help, 60);
   });
@@ -227,7 +222,7 @@ test('a robot that fails to load leaves the player in the menu, and settings mad
     window.session.actions.setPaused(true);
     window.menu.showHome();
     window.meta.act({ kind: 'pick-path', path: 'laser' });
-    window.meta.act({ kind: 'settings', settings: { speed: 4, autoAim: true } });
+    window.meta.act({ kind: 'settings', settings: { speed: 4 } });
     const real = Image.prototype.decode;
     Image.prototype.decode = () => Promise.reject(new Error('broken'));
     window.addEventListener('mend', () => { Image.prototype.decode = real; });

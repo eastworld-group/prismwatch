@@ -7,6 +7,7 @@ import { statsOf } from './state';
 import { damage } from './damage';
 import { launchFromRack } from './launch';
 import { radiusOf } from './targeting';
+import { atLeast } from './power';
 
 const { gun, lock } = TUNING;
 const lowestAim = gun.y - 60;
@@ -182,19 +183,20 @@ export function periodicEffects(run: Battle) {
   const { hooks } = run.build, { progress } = run.combat;
   const rack = hooks.get('reserve-rack');
   if (rack && ++progress.rackTicks >= rack.params.cooldown!) {
-    progress.rackTicks = 0;
     let count = 0;
     const locked = run.combat.victims;
     for (let i = 0; i < e.count; i++) if (e.lit[i] && e.hp[i]! > 0) locked[count++] = i;
-    if (count) for (let j = 0; j < rack.params.missiles! * rack.copies; j++) {
-      launchFromRack(run, 0, locked[j % count]!, rack.params.damage!, j, true);
+    // It waits for something to fire at.
+    if (count) progress.rackTicks = 0;
+    for (let j = 0; count && j < rack.params.missiles! * rack.copies; j++) {
+      launchFromRack(run, 0, locked[j % count]!, atLeast(run, rack.params.damage!), j, true);
     }
   }
   const valve = hooks.get('pressure-valve');
   if (valve && ++progress.valveTicks >= valve.params.every!) {
     progress.valveTicks = 0;
     for (let i = 0; i < e.count; i++) {
-      if (e.y[i]! >= 0) damage(run, 0, i, valve.params.damage! * valve.copies, true);
+      if (e.y[i]! >= 0) damage(run, 0, i, atLeast(run, valve.params.damage!) * valve.copies, true);
     }
   }
 }

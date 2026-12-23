@@ -4,7 +4,8 @@ Almost everything is data. Change a file in `src/data/`, then run `npm run check
 
 | To add | Edit | Also needed |
 |---|---|---|
-| A card | `src/data/cards.ts` | Nothing. See the example below |
+| A card | `src/data/cards.ts` | Its word and family in `src/data/words.ts`. A new word needs a picture in `src/ui/game/pictures.ts` |
+| A family power | `src/data/families.ts` | A hook, if it does something new |
 | A weapon pair | `src/data/pairs.ts` | Nothing |
 | A weapon trait | `src/data/traits.ts` | Nothing |
 | A piece of gear | `src/data/gear.ts` | An icon in `src/ui/menu/gearIcons.ts` |

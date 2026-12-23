@@ -20,6 +20,9 @@ export const shotKind = (robot: RobotId): PowerKind => {
   return path ? shots[path] : 'ball';
 };
 
+/** A fixed amount from a card or part, which keeps up with the robot: it never falls below its share of what the weapons do. */
+export const atLeast = (run: Battle, amount: number) => Math.max(amount, worth(run, amount * COMBAT.flatSeconds));
+
 /** What all weapons together do in this many seconds, in the terms `damage` takes for the main gun. It grows with every rank, card and upgrade. */
 export function worth(run: Battle, seconds: number) {
   const { worth: known } = run.combat;
@@ -36,22 +39,22 @@ export function worth(run: Battle, seconds: number) {
   return known.value * seconds;
 }
 
-function strike(run: Battle, i: number, amount: number) {
+function strike(run: Battle, i: number, amount: number, chill = false) {
   const { state: s, build } = run, { hp } = s.enemies;
   if (hp[i]! <= 0) return 0;
   run.piercing = true;
   damage(run, 0, i, amount * (s.boss?.stunned && isBoss(run, i) ? POWER.stunned : 1), false);
   run.piercing = false;
-  const cold = build.hooks.get('power-freeze');
+  const cold = chill && build.hooks.get('power-freeze');
   if (cold && hp[i]! > 0) freeze(run, 0, i, cold.params.ticks!);
   return Number(hp[i] === 0);
 }
 
 /** Hits everything in a circle: machines, open boss marks, and other threats. */
-export function blastAll(run: Battle, x: number, y: number, radius: number, amount: number) {
+export function blastAll(run: Battle, x: number, y: number, radius: number, amount: number, chill = false) {
   const count = run.grid.circle(x, y, radius), hit = Array.from(run.grid.matches.subarray(0, count));
   let kills = 0;
-  for (const i of hit) kills += strike(run, i, amount);
+  for (const i of hit) kills += strike(run, i, amount, chill);
   breakMarks(run, x, y, radius * 0.5);
   // One bomb can set off the next, so look again after each.
   for (let j = 0; j < run.state.threats.length; j++) {
@@ -77,6 +80,13 @@ function refund(run: Battle, share: number) {
   run.state.power.charge = Math.min(1, run.state.power.charge + share);
 }
 
+/** All kills of one shot together give back no more than `refundMax`. */
+function reward(run: Battle, kills: number) {
+  const { progress } = run.combat, share = Math.min(POWER.refundMax - progress.refunded, kills * POWER.refund);
+  progress.refunded += share;
+  refund(run, share);
+}
+
 /** What cards add to the place a shot lands. */
 function aftershock(run: Battle, x: number, y: number, radius: number, amount: number) {
   const { hooks } = run.build;
@@ -87,8 +97,8 @@ function aftershock(run: Battle, x: number, y: number, radius: number, amount: n
 }
 
 function burst(run: Battle, x: number, y: number, radius: number, amount: number, perfect: boolean) {
-  const { state: s } = run, kills = blastAll(run, x, y, radius, amount);
-  refund(run, Math.min(POWER.refundMax, kills * POWER.refund));
+  const { state: s } = run, kills = blastAll(run, x, y, radius, amount, true);
+  reward(run, kills);
   run.emit({ tick: s.tick, kind: 'power-hit', shot: s.power.kind, x, y, radius, kills, perfect });
   aftershock(run, x, y, radius, amount);
 }
@@ -100,7 +110,7 @@ function beam(run: Battle, dx: number, dy: number, radius: number, amount: numbe
     const ex = e.x[i]! - gun.x, ey = e.y[i]! - gun.y, along = ex * dx + ey * dy;
     if (along <= 0 || e.y[i]! < 0 || e.hp[i]! <= 0 || Math.abs(ex * dy - ey * dx) > radius + radiusOf(e, i)) continue;
     if (along < near) { near = along; first = i; }
-    kills += strike(run, i, amount);
+    kills += strike(run, i, amount, true);
   }
   const marks = s.boss?.attack?.marks;
   if (marks) for (let i = 0; i < marks.length; i++) {
@@ -113,7 +123,7 @@ function beam(run: Battle, dx: number, dy: number, radius: number, amount: numbe
     const t = s.threats[j]!, tx = t.x - gun.x, ty = t.y - gun.y;
     if (tx * dx + ty * dy > 0 && Math.abs(tx * dy - ty * dx) <= radius + threatRadius(t)) { popThreat(run, j); j = -1; }
   }
-  refund(run, Math.min(POWER.refundMax, kills * POWER.refund));
+  reward(run, kills);
   const x = first < 0 ? gun.x + dx * REACH : e.x[first]!, y = first < 0 ? gun.y + dy * REACH : e.y[first]!;
   run.emit({ tick: s.tick, kind: 'power-hit', shot: 'beam', x, y, radius, kills, perfect });
   if (first >= 0) aftershock(run, x, y, 85, amount);
@@ -170,16 +180,18 @@ export function drivePower(run: Battle) {
     power.to = { x: goal.x, y: goal.y };
     return;
   }
-  if (++power.windup < POWER.windup) return;
-  const goal = choose(run) ?? { ...power.to!, vx: 0, vy: 0 };
-  firePower(run, goal);
+  // What it points at may move or fall while the shot winds up.
+  const last = ++power.windup >= POWER.windup, goal = last || power.windup % 4 === 0 ? choose(run) : null;
+  if (goal) power.to = { x: goal.x, y: goal.y };
+  if (!last) return;
+  firePower(run, goal ?? { ...power.to!, vx: 0, vy: 0 });
 }
 
 export function firePower(run: Battle, goal: Goal) {
   const { state: s, build: { stats, hooks } } = run, { power } = s, { kind } = power;
   const perfect = ++power.shots % POWER.golden === 0, size = stats['power-size'] * (perfect ? POWER.perfect.radius : 1);
   const amount = worth(run, POWER[kind].seconds) * stats['power-damage'] * (perfect ? POWER.perfect.damage : 1);
-  power.charge = power.windup = power.waited = 0;
+  power.charge = power.windup = power.waited = run.combat.progress.refunded = 0;
   power.to = null;
   if (perfect) {
     run.perfects++;
@@ -229,7 +241,7 @@ function cut(run: Battle, f: PowerFlight) {
     const r = f.radius + radiusOf(e, i), dx = e.x[i]! - f.x, dy = e.y[i]! - f.y;
     if (dx * dx + dy * dy > r * r) continue;
     f.cut.push(e.id[i]!);
-    kills += strike(run, i, f.damage);
+    kills += strike(run, i, f.damage, true);
   }
   breakMarks(run, f.x, f.y, f.radius);
   for (let j = 0; j < threats.length; j++) {
@@ -237,7 +249,7 @@ function cut(run: Battle, f: PowerFlight) {
     if ((t.x - f.x) * (t.x - f.x) + (t.y - f.y) * (t.y - f.y) <= r * r) { popThreat(run, j); j = -1; }
   }
   if (f.cut.length === before) return;
-  refund(run, kills * POWER.refund);
+  reward(run, kills);
   run.emit({ tick, kind: 'power-hit', shot: power.kind, x: f.x, y: f.y, radius: f.radius, kills, perfect: f.perfect });
   if (!before) aftershock(run, f.x, f.y, 85, f.damage);
 }

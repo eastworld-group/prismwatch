@@ -143,8 +143,8 @@ describe('readouts', () => {
     expect([0.4, 999, 999.6, 1250, 9990, 34567, 999999, 1200000].map(shortNumber)).toEqual(['0', '999', '1k', '1.2k', '9.9k', '34k', '999k', '1.2m']);
   });
   it('sorts damage and survives a run without any', () => {
-    expect(damageRows({ damageByWeapon: {}, damageByTurret: {} })).toEqual([]);
-    expect(damageRows({ damageByWeapon: { 'cryo-beam': 25, 'lance-laser': 50, 'siege-rocket': 0 }, damageByTurret: { 'missile-rack': 25 } }).map((r) => [r.id, r.wall, r.percent, r.bar])).toEqual([['lance-laser', false, 50, 1], ['cryo-beam', false, 25, 0.5], ['missile-rack', true, 25, 0.5]]);
+    expect(damageRows({ damageByWeapon: {}, damageByTurret: {}, powerDamage: 0 })).toEqual([]);
+    expect(damageRows({ damageByWeapon: { 'cryo-beam': 25, 'lance-laser': 50, 'siege-rocket': 0 }, damageByTurret: { 'missile-rack': 25 }, powerDamage: 0 }).map((r) => [r.id, r.wall, r.percent, r.bar])).toEqual([['lance-laser', false, 50, 1], ['cryo-beam', false, 25, 0.5], ['missile-rack', true, 25, 0.5]]);
   });
   it('says plainly how the run ended', () => {
     const run = { ticks: 1, level: 1, kills: 1, damageByWeapon: {}, hp: 1, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, config: { seed: 1, stage: 1, endless: false, robot: 'rook', robotLevel: 1, loadout: ALL, effects: [], ascension: 0 } } as const;
@@ -154,7 +154,7 @@ describe('readouts', () => {
     expect(resultText({ ...run, won: false, wavesCleared: 31, config: { ...run.config, endless: true } })).toMatchObject({ wave: 32 });
   });
   it('counts taken cards and leaves weapons and fusions to their own lists', () => {
-    expect(takenCards(['power', 'build-cryo-beam', 'power', 'fusion-cyan', 'repair']).map((c) => [c.name, c.count])).toEqual([['Heavy rounds', 2], ['Repair crew', 1]]);
+    expect(takenCards(['power', 'build-cryo-beam', 'power', 'fusion-cyan', 'repair']).map((c) => [c.name, c.count])).toEqual([['Heavy rounds', 2], ['Patch team', 1]]);
   });
 });
 

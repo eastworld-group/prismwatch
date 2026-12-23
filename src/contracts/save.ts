@@ -8,9 +8,6 @@ export type Track = (typeof TRACKS)[number];
 
 export interface Settings {
   readonly speed: Speed;
-  readonly autoAim: boolean;
-  /** How far the gun turns for the same slide of the thumb, 0.5 to 2. */
-  readonly aimSpeed: number;
   readonly sound: number;
   readonly music: number;
   readonly track: Track;
@@ -81,5 +78,5 @@ export interface SaveV3 {
 export type Save = SaveV3;
 
 export const DEFAULT_SETTINGS: Settings = {
-  speed: 1, autoAim: false, aimSpeed: 1, sound: 0.8, music: 0.6, track: 'march', vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false,
+  speed: 1, sound: 0.8, music: 0.6, track: 'march', vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false,
 };

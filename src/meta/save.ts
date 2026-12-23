@@ -45,7 +45,7 @@ function legacySettings(box: Box): Settings | null {
     const v = decode(box.getItem(key));
     if (!record(v) || v.version !== 1 || typeof v.revision !== 'number' || v.revision <= revision || !record(v.settings)) continue;
     revision = v.revision;
-    settings = cleanSettings({ ...v.settings, autoAim: v.settings.autoFocus });
+    settings = cleanSettings(v.settings);
   }
   return settings;
 }

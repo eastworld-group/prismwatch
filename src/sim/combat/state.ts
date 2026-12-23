@@ -35,6 +35,10 @@ export function createCombat() {
       weldedWave: 0, saves: 0, drones: 0, wave: 0, salvos: [] as number[], temporaryHp: 0,
       /** Ticks since each family attack last went off. */
       clocks: {} as Record<string, number>,
+      /** Machines whose first hit is over. Only kept while Ambush needs it. */
+      struck: new Set<number>(),
+      /** What kills have given back to the Power Shot since it last fired. */
+      refunded: 0,
     },
     /** What `worth` came to this tick. */
     worth: { tick: -1, value: 0 },

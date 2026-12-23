@@ -47,7 +47,7 @@ export function wordOf(id: string): { word: string; family?: FamilyId } {
   const own = known.get(id);
   if (own) return own;
   if (id.startsWith('build-')) return { word: 'New weapon', family: WEAPON_FAMILY[id.slice(6) as WeaponId] };
-  if (id.startsWith('rank-')) return { word: 'Level up' };
+  if (id.startsWith('rank-')) return { word: 'Level up', family: WEAPON_FAMILY[id.slice(5) as WeaponId] };
   if (id.startsWith('pair-')) return { word: 'Combo' };
   if (id.startsWith('fusion-')) return { word: 'Fusion' };
   throw Error(`No word for card ${id}`);

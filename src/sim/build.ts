@@ -9,14 +9,19 @@ const weaponDefs = new Map(WEAPONS.map((w) => [w.id, w]));
  * so the stored numbers are the average. Whole numbers stay whole, because some of them count kills or ticks.
  * A few cannot be multiplied: two finishing thresholds are not one bigger threshold. Those keep the best of each number.
  */
-const BEST: ReadonlySet<HookId> = new Set<HookId>(['execute', 'last-stand', 'repulse',
-  'power-fan', 'power-freeze', 'power-burn', 'power-pull', 'power-echo', 'power-rush', 'power-chain', 'bomb-wide', 'bomb-heal',
-  'burn-rounds', 'ice-rounds', 'shock-rounds', 'blast-rounds', 'kindling', 'fire-line', 'escort', 'wildfire', 'frost', 'thunder', 'airstrike', 'wingmen', 'ambush', 'guard']);
+const BEST: ReadonlySet<HookId> = new Set<HookId>(['execute', 'tenth-shot', 'last-stand', 'repulse',
+  'power-fan', 'power-burn', 'power-pull', 'power-echo', 'power-rush', 'power-chain', 'bomb-wide',
+  'fire-line', 'wildfire', 'frost', 'thunder', 'airstrike', 'wingmen', 'ambush', 'guard']);
+/** A second copy of these adds to this number. The others stay as they are. */
+const SUMS: Partial<Record<HookId, string>> = {
+  'burn-rounds': 'share', 'ice-rounds': 'slow', 'shock-rounds': 'share', 'blast-rounds': 'share', kindling: 'bonus', escort: 'count', 'power-freeze': 'ticks', 'bomb-heal': 'heal',
+};
 function merge(hook: HookId, old: { copies: number; params: Readonly<Record<string, number>> } | undefined, params: Readonly<Record<string, number>>) {
   if (!old) return { copies: 1, params };
   const next: Record<string, number> = {};
   for (const [k, v] of Object.entries(params)) {
     const before = old.params[k] ?? v;
+    if (SUMS[hook]) { next[k] = k === SUMS[hook] ? before + v : Math.max(before, v); continue; }
     if (BEST.has(hook)) { next[k] = k === 'cooldown' || k === 'every' ? Math.min(before, v) : Math.max(before, v); continue; }
     const mean = (before * old.copies + v) / (old.copies + 1);
     next[k] = Number.isInteger(before) && Number.isInteger(v) ? Math.round(mean) : mean;

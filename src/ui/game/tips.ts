@@ -37,7 +37,7 @@ export function createTips(memory?: TipMemory) {
       if (state.phase !== 'combat') return '';
       if (now < until && line) return line;
       if (!known('tip-watch')) return say('tip-watch', 'Your robot fights by itself. You choose its upgrades', now);
-      if (!known('tip-bomb') && state.threats.some((t) => t.kind === 'bomb')) return say('tip-bomb', 'A bomb. Only the Power Shot stops it', now);
+      if (!known('tip-bomb') && state.threats.some((t) => t.kind === 'bomb')) return say('tip-bomb', 'A bomb! Your robot saves its Power Shot for it', now);
       return '';
     },
   };

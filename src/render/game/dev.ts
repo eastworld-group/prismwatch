@@ -17,7 +17,6 @@ import { createFakeSim } from '../../dev/fakeSim';
 import { FixedClock } from '../clock';
 import { bossDefs } from './bosses';
 import { createGameView, setViewSettings } from './index';
-import { pointAt } from './input';
 
 const query = new URLSearchParams(location.search), scene = query.get('scene') ?? 'play', num = (key: string, or: number) => Number(query.get(key) ?? or);
 /** These run on the fake sim. The others are staged by hand below. */
@@ -36,7 +35,8 @@ clock.speed = num('speed', 1) as Speed;
 const { gun } = TUNING;
 state.turrets = turrets.map((t) => { const { x, y } = TURRET.pads[t.pad]!; return { ...t, x, y, cooldown: 30 + t.pad * 20, cooldownMax: 1, aimX: x, aimY: 0, targets: [] }; });
 const E = state.enemies, P = state.projectiles, G = state.ground;
-Object.assign(state.aim, pointAt((num('aim', 0) * Math.PI) / 180));
+const lean = (num('aim', 0) * Math.PI) / 180;
+Object.assign(state.aim, { x: TUNING.gun.x + Math.sin(lean) * 700, y: TUNING.gun.y - Math.cos(lean) * 700 });
 let nextId = 500_000, paused = false;
 const rnd = Math.random;
 
@@ -274,7 +274,6 @@ const extra = (kind: string) => {
   else if (kind === 'wave') events.push({ tick, kind: 'wave-start', wave: 5 });
   else if (kind === 'splash') events.push({ tick, kind: 'splash', x: 270, y: 300, radius: 72, colour: 'red' });
 };
-view.onAim = (x, y) => sim.send({ kind: 'aim', x, y, tick: state.tick, seq: 0 });
 const still = scene === 'kinds' || scene === 'foes' || scene === 'won' || scene === 'lost', freeze = num('freeze', Infinity);
 let queued = false, spent = 0, open = false;
 view.onFrame = (seconds) => {

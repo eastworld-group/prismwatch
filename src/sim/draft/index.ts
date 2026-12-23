@@ -47,7 +47,7 @@ function eligible({ state: s, build }: Run) {
     const stats = weaponStats(build, weapon, rank);
     freeze ||= !!stats.freezeEvery;
     slowing ||= !!stats.slow;
-    burning ||= !!stats.burnDps;
+    burning ||= !!stats.burnDps && (!stats.splash || !!stats.dps || weapon === 'buzz-blade');
     blasts ||= !!stats.splash;
     direct ||= weapon !== 'shield-pylon' && weapon !== 'gravity-charge';
   }
@@ -82,9 +82,13 @@ function eligible({ state: s, build }: Run) {
         if ((h === 'ice-shards' || h === 'thermal-debt') && !freeze) return false;
         if (h === 'tenth-shot' && !s.weapons.some(w => w.weapon !== 'shield-pylon')) return false;
         if (!direct && (h === 'lock-blast' || h === 'hunter')) return false;
-        // Permanent copies can make one-shot rules redundant or average away a threshold.
-        if (build.hooks.has(h) && ['armour-break', 'spare-heart', 'repulse', 'last-stand', 'execute',
-          'blackout', 'hunter', 'salvage', 'reserve-rack', 'tenth-shot'].includes(h)) return false;
+        // Parts and gear can already do what a card offers.
+        const own = build.hooks.get(h);
+        if (own && (h === 'armour-break' || h === 'blackout')) return false;
+        // These keep the best of each number, so a card has to beat one.
+        if (own && ['repulse', 'last-stand', 'execute', 'tenth-shot'].includes(h)) {
+          return Object.entries(effect.params).some(([k, v]) => k === 'cooldown' || k === 'every' ? v < (own.params[k] ?? Infinity) : v > (own.params[k] ?? 0));
+        }
         return true;
       }
       default: return true;
@@ -101,7 +105,7 @@ function eligible({ state: s, build }: Run) {
   const held = familyCounts(s.cards);
   function weight({ effect, weight, family }: CardDef) {
     // What is started comes back more often, so a plan can be followed.
-    if (family && effect.kind !== 'build') weight *= Math.min(DRAFT.familyMost, 1 + held[family] * DRAFT.familyPull);
+    if (family && effect.kind !== 'build' && effect.kind !== 'rank') weight *= Math.min(DRAFT.familyMost, 1 + held[family] * DRAFT.familyPull);
     return effect.kind === 'rank' && ranks.get(effect.weapon) === TUNING.fusion.rank - 1
       && ready.has(weapons.get(effect.weapon)!.colour) ? weight * DRAFT.fusionWeight : weight;
   }

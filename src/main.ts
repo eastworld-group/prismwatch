@@ -77,7 +77,6 @@ async function start(): Promise<void> {
     audio.setVolumes(s.sound, s.music);
     audio.setTrack(s.track);
     setViewSettings({ shake: s.shake, flashes: s.flashes, effects: s.effects });
-    view.aimSpeed = s.aimSpeed;
   };
   const status = () => notice(!meta.saved ? UNSAVED : kept ? '' : UNKEPT);
   let starting = false;

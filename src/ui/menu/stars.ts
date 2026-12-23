@@ -16,8 +16,6 @@ export function stageStars(owned: readonly boolean[]): HTMLElement {
 
 export function starGoals(goals: Rewards['stars']): HTMLElement {
   return h('ul', 'pm-star-goals', ...goals.map(({ text, have, fresh }) => {
-    const item = h('li', '', star(have, fresh), h('span', '', text));
-    item.setAttribute('aria-label', `${text}, ${fresh ? 'new star' : have ? 'star earned' : 'star not yet earned'}`);
-    return item;
+    return h('li', '', star(have, fresh), h('span', '', text, h('span', 'pw-hear', `, ${fresh ? 'new star' : have ? 'star earned' : 'star not yet earned'}`)));
   }));
 }

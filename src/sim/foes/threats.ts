@@ -47,7 +47,7 @@ export function popThreat(run: Battle, index: number) {
   if (t.kind === 'bomb') {
     run.bombs.popped++;
     const heal = hooks.get('bomb-heal');
-    if (heal) s.hp = Math.min(s.maxHp, s.hp + heal.params.heal! * heal.copies);
+    if (heal) s.hp = Math.min(s.maxHp, s.hp + heal.params.heal!);
     blastAll(run, t.x, t.y, radius, worth(run, THREATS.bombSeconds));
   } else if (t.kind === 'courier') {
     s.coins += Math.round(THREATS.courierCoins * (1 + ECONOMY.perStage * (s.config.stage - 1)));

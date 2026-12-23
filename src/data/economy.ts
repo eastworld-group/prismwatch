@@ -2,12 +2,16 @@ import type { CardEffect } from '../contracts/content';
 import type { StageId, WeaponId } from '../contracts/ids';
 import type { Feature } from '../contracts/meta';
 import type { RunResult } from '../contracts/sim';
+import { familyCounts } from './families';
+
+/** Cards of one colour that the second star asks for. More than a power needs, so it takes a plan. */
+export const STAR_FAMILY = 8;
 
 /** Their positions are the goal numbers stored in a save. */
 export const STAR_GOALS = [
   { text: 'Win', met: (r: RunResult) => r.won },
-  { text: 'Let no bomb through', met: (r: RunResult) => r.won && r.bombs.landed === 0 },
-  { text: 'Win with half the city standing', met: (r: RunResult) => r.won && r.hp >= r.maxHp / 2 },
+  { text: `Win with ${STAR_FAMILY} cards of one colour`, met: (r: RunResult) => r.won && Object.values(familyCounts(r.cards)).some((n) => n >= STAR_FAMILY) },
+  { text: 'Win with the city at full health', met: (r: RunResult) => r.won && r.hp >= r.maxHp },
 ] as const;
 
 /** Prices, pay and unlocks. Nothing costs money, nothing is lost by losing. */

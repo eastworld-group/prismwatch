@@ -82,13 +82,14 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       const damage = damageRows(result);
       robot = living(meta.info.outfit, result.won ? 'cheer' : 'slump');
       const line = result.won ? `All ${WAVES} waves held` : endless ? `${result.wavesCleared} waves held` : `The city held ${result.wavesCleared} of ${WAVES} waves`;
-      // On short screens keep the breakdown available without pushing rewards below the fold.
+      // On short screens keep the breakdown available without pushing rewards below the fold, and say that there is news in it.
+      const news = rows.length + gear.length, closed = news ? `Run details, ${news} new` : 'Run details';
       const more = button('pw-plate pw-side pm-report-toggle', () => {
         finish?.();
         const expanded = scroll.classList.toggle('expanded');
         more.setAttribute('aria-expanded', String(expanded));
-        more.textContent = expanded ? 'Hide details' : 'Run details';
-      }, 'Run details');
+        more.textContent = expanded ? 'Hide details' : closed;
+      }, closed);
       more.setAttribute('aria-expanded', 'false');
       const scroll = h('div', 'pm-scroll',
         rewards.stars.length ? starGoals(rewards.stars) : null,
@@ -98,7 +99,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
         goalBar(nextGoal(rewards.next, stage, endless)),
         rows.length ? h('ul', 'pm-unlocks', ...rows) : null,
         damage.length ? group('What did the damage', h('ul', 'pm-damage', ...damage.slice(0, 6).map((d) => {
-          const li = h('li', '', d.wall ? turretPic(d.id as TurretId, config.turrets.find((t) => t.turret === d.id)?.level) : weaponPic(d.id as WeaponId), h('span', '', d.name), h('i'), h('strong', '', `${d.percent}%`));
+          const li = h('li', '', d.wall ? turretPic(d.id as TurretId, config.turrets.find((t) => t.turret === d.id)?.level) : d.id === 'power-shot' ? pic(ICONS.energy) : weaponPic(d.id as WeaponId), h('span', '', d.name), h('i'), h('strong', '', `${d.percent}%`));
           li.style.setProperty('--bar', String(d.bar));
           return li;
         }))) : null);

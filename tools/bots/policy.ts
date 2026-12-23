@@ -1,5 +1,5 @@
 import type { CardId, CommandBody, SimState } from '../../src/contracts';
-import { CARDS, familyCounts, TUNING, WEAPONS } from '../../src/data';
+import { CARDS, FAMILIES, familyCounts, TUNING, WEAPONS } from '../../src/data';
 import type { Rng } from '../../src/sim/rng';
 
 const cards = new Map(CARDS.map(c => [c.id, c]));
@@ -13,8 +13,8 @@ export function sensible(s: Readonly<SimState>, offers: readonly CardId[]): Card
   const weak = s.hp < s.maxHp * 0.6, held = familyCounts(s.cards);
   // A family close to its power is worth more than any single card.
   function value(id: CardId) {
-    const { family } = cards.get(id)!, n = family ? held[family] : 0;
-    return alone(id) + (!family ? 0 : n === 2 || n === 5 ? 45 : n < 5 ? n * 7 : 0);
+    const { family } = cards.get(id)!, n = family ? held[family] : 0, steps = family ? FAMILIES.find(f => f.id === family)!.steps.map(x => x.at) : [0];
+    return alone(id) + (steps.some(at => n === at - 1) ? 45 : n < steps.at(-1)! ? n * 7 : 0);
   }
   function alone(id: CardId) {
     const card = cards.get(id)!, { effect } = card, base = rarity[card.rarity];

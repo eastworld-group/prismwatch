@@ -4,7 +4,7 @@ import { ICONS } from '../game/icons';
 import { group, keyed, type Ctx, type Screen } from './parts';
 
 type Flag = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
-type Level = 'sound' | 'music' | 'effects' | 'aimSpeed';
+type Level = 'sound' | 'music' | 'effects';
 const WORD = 'RESET';
 const TRACK_NAMES: readonly (readonly [Track, string])[] = [['march', 'War march'], ['neon', 'Night drive'], ['drone', 'Quiet']];
 

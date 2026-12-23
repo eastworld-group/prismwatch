@@ -32,11 +32,11 @@ it('gives every card one short word, and enough of each family to every robot', 
     expect(c.word.length, c.id).toBeLessThanOrEqual(13);
   }
   for (const { id } of FAMILIES) {
-    // Rusty never sees Epic cards, and has only the Popgun.
+    // Rusty never sees Epic cards, and has only the Popgun. Both powers must still be within reach.
     const open = byFamily(id).filter(c => c.effect.kind !== 'build' && (c.rarity === 'common' || c.rarity === 'rare') && (c.needs?.weapons ?? ['popgun']).includes('popgun'));
-    expect(open.reduce((n, c) => n + c.maxCopies, 0), id).toBeGreaterThanOrEqual(3);
+    expect(open.reduce((n, c) => n + c.maxCopies, 0), id).toBeGreaterThanOrEqual(6);
   }
-  expect(familyCounts(['burn-rounds', 'kindling', 'repair', 'rank-popgun'])).toMatchObject({ fire: 2, city: 1, force: 0 });
+  expect(familyCounts(['burn-rounds', 'kindling', 'repair', 'rank-popgun'])).toMatchObject({ fire: 2, city: 1, force: 1 });
 });
 
 it('unlocks a power at exactly three and six cards', () => {
@@ -68,7 +68,11 @@ it('makes first hits hard, burning machines spread fire, and raises a shield', (
   damage(run, 0, 0, 10, false);
   take(run, 'force', 3);
   damage(run, 0, 1, 10, false);
-  expect(1000 - run.state.enemies.hp[1]!).toBeCloseTo(3 * (1000 - run.state.enemies.hp[0]!));
+  const plain = 1000 - run.state.enemies.hp[0]!;
+  expect(1000 - run.state.enemies.hp[1]!).toBeCloseTo(plain + 250);
+  // Once each, also for a machine whose shield took it.
+  damage(run, 0, 1, 10, false);
+  expect(1000 - run.state.enemies.hp[1]!).toBeCloseTo(2 * plain + 250);
 
   const hot = field();
   take(hot, 'fire', 3); effect(hot, 'burn-rounds');

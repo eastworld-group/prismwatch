@@ -4,10 +4,10 @@ import type { Battle } from '../core/battle';
 import type { Run } from '../run';
 import { applyEffect } from '../build';
 import { crowd } from './crowd';
-import { damage } from './damage';
+import { damage, splash } from './damage';
 import { ignite } from './ground';
 import { salvo } from './launch';
-import { blastAll, worth } from './power';
+import { worth } from './power';
 import { isBoss } from './state';
 import { useSkill } from './skills';
 import { freeze } from './statuses';
@@ -74,17 +74,23 @@ export function familyClocks(run: Battle) {
     clocks.airstrike = 0;
     const x = e.x[i]!, y = e.y[i]!, radius = air.radius! * stats['splash-radius'];
     strike('blast', x, y, radius);
-    blastAll(run, x, y, radius, worth(run, air.seconds!));
+    splash(run, 0, x, y, radius, worth(run, air.seconds!), 'red', -1, true);
   }
 }
 
-/** The robot uses its skill on a boss or when machines are getting close, on the thickest crowd. */
+/** Ticks between two skills, so two charges are never spent on the same moment. */
+const SKILL_GAP = 240;
+
+/** The robot uses its skill on a boss it can see, or when machines are getting close, on the thickest crowd. */
 export function driveSkill(run: Battle) {
-  const { skill, boss, enemies: e, tick } = run.state;
-  if (tick % 10 || !skill?.uses || skill.active > 0) return;
-  let near = 0;
-  for (let i = 0; i < e.count; i++) if (e.y[i]! >= TUNING.baseLine / 2) near++;
-  if (!boss && near < 6) return;
-  const { i } = crowd(run, POWER.drop.radius);
-  useSkill(run, i < 0 ? {} : { x: e.x[i]!, y: e.y[i]! });
+  const { state: { skill, boss, enemies: e, tick }, combat: { progress: { clocks } } } = run;
+  if (tick % 10 || !skill?.uses || skill.active > 0 || tick - (clocks['skill'] ?? -SKILL_GAP) < SKILL_GAP) return;
+  let near = 0, foe = -1;
+  for (let i = 0; i < e.count; i++) {
+    if (e.y[i]! >= TUNING.baseLine / 2) near++;
+    if (e.id[i] === boss?.id && e.y[i]! > 0) foe = i;
+  }
+  if (foe < 0 && near < 6) return;
+  const { i } = crowd(run, POWER.drop.radius), at = i < 0 ? foe : i;
+  if (at >= 0) useSkill(run, { x: e.x[at]!, y: e.y[at]! });
 }

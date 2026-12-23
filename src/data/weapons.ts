@@ -119,6 +119,8 @@ export const WEAPONS: readonly WeaponDef[] = [
 
 /** Defaults shared by rank, trait, card and skill effects. */
 export const COMBAT = {
+  /** Fixed damage from a card or part is worth at least this many seconds of all weapons for each point. */
+  flatSeconds: 0.025,
   beamPeriod: 6, pullTicks: 90, echoTicks: 45, salvoDelay: 24,
   mineTicks: 60, mineRadius: 85, pullRadius: 110, jumpRange: 130, jumpShare: 0.5,
   freezeTicks: 45, slowTicks: 60, burnTicks: 90,

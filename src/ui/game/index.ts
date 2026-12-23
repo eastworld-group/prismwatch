@@ -84,7 +84,8 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
       else if (!wantMenu && !menu.el.hidden) menu.hide();
 
       const announcing = unlock.update(state, now, picker.open || wantMenu || ended);
-      const message = tips.update(state, now);
+      // A tip that nobody can see is not used up.
+      const message = wantMenu || announcing || ended ? '' : tips.update(state, now);
       picker.setTip(picker.open ? message : '');
       showTip(!picker.open && !wantMenu && !announcing && !!message);
       if (!picker.open) setTip(message);

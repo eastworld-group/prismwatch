@@ -3,6 +3,7 @@ import { COMBAT, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { damage } from './damage';
 import { isBoss, type Stats } from './state';
+import { atLeast } from './power';
 
 export const BEAM_PERIOD = COMBAT.beamPeriod;
 const cyanSlow = 1 - TUNING.fusion.cyan.slow;
@@ -57,7 +58,7 @@ export function expireSlows(run: Battle) {
     if (e.cryoUntil[i] === tick || e.frozenUntil[i] === tick || e.cyanUntil[i] === tick) refreshSlow(run, i);
     if (tick && e.frozenUntil[i] === tick) {
       const debt = run.build.hooks.get('thermal-debt');
-      if (debt) damage(run, b.thawSource[i]!, i, debt.params.damage! * debt.copies, true);
+      if (debt) damage(run, b.thawSource[i]!, i, atLeast(run, debt.params.damage!) * debt.copies, true);
     }
   }
 }

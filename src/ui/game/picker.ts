@@ -34,7 +34,10 @@ function numbers(text: string) {
 
 /** Six dots, with a gap after the third. `next` is the one this card would fill. */
 export function familyDots(count: number, next = -1): HTMLElement {
-  return h('span', 'pw-dots', ...Array.from({ length: 6 }, (_, i) => h('i', i < count ? 'on' : i === next ? 'next' : '')));
+  const el = h('span', 'pw-dots', ...Array.from({ length: 6 }, (_, i) => h('i', i < count ? 'on' : i === next ? 'next' : '')));
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', `${Math.min(count, 6)} of 6`);
+  return el;
 }
 
 function familyLine(def: CardDef, state: Readonly<SimState>): HTMLElement | null {
@@ -43,7 +46,7 @@ function familyLine(def: CardDef, state: Readonly<SimState>): HTMLElement | null
   const count = familyCounts(state.cards)[family.id], step = family.steps.find((s) => s.at > count);
   if (!step) return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', `${family.name} is complete`));
   const left = step.at - count - 1;
-  if (!left) return h('span', 'pw-fam unlocks', pic(familySign(family.id)), h('span', '', h('b', '', `Unlocks ${step.name}`), ` ${step.text}`));
+  if (!left) return h('span', 'pw-fam unlocks', pic(familySign(family.id)), h('span', '', h('b', '', `Unlocks ${step.name}`), h('span', 'pw-hear', `, ${family.name} family.`), ` ${step.text}`));
   return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', family.name), familyDots(count, count), h('span', 'pw-fam-left', `${left} more: ${step.name}`));
 }
 
@@ -105,7 +108,7 @@ export function createPicker(actions: UiActions): Picker {
       const item = h('li', counts[f.id] >= 3 ? 'full' : '', pic(familySign(f.id)), familyDots(counts[f.id]));
       item.dataset['family'] = f.id;
       item.setAttribute('role', 'img');
-      item.setAttribute('aria-label', `${f.name}, ${counts[f.id]} of 6`);
+      item.setAttribute('aria-label', `${f.name}, ${Math.min(6, counts[f.id])} of 6`);
       return item;
     }));
   };

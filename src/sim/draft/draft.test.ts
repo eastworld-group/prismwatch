@@ -242,7 +242,7 @@ it('stacks hooks and adds the new health and lock damage immediately', () => {
 it('covers all hooks and gives every weapon four personal choices beyond builds and ranks', () => {
   expect(CARDS.length).toBeGreaterThanOrEqual(85);
   expect(CARDS.filter(c => c.text.length >= 60)).toEqual([]);
-  const hooks = [...CARDS.map(c => c.effect), ...FAMILIES.flatMap(f => f.steps.map(s => s.effect))].flatMap(e => e.kind === 'behaviour' ? [e.hook] : []);
+  const hooks = [...CARDS.map(c => c.effect), ...FAMILIES.flatMap(f => f.steps.map(s => s.effect))].flatMap(e => e.kind === 'all' ? e.effects : [e]).flatMap(e => e.kind === 'behaviour' ? [e.hook] : []);
   expect(new Set(hooks)).toEqual(new Set(HOOKS));
   expect(CARDS.filter(c => ['weapon', 'behaviour', 'all'].includes(c.effect.kind)).length).toBeGreaterThanOrEqual(50);
   for (const { id: w } of WEAPONS) {
@@ -313,9 +313,10 @@ it('checks actual freeze sources, permanent effects and the last useful wave for
   applyEffect(r.build, { kind: 'behaviour', hook: 'spare-heart', params: { hp: 20 } });
   r.state.wave = TUNING.waves - 1;
   draft.open(r);
-  expect(offers(r)).toEqual(['ice-coffin']);
+  // A second spare heart still helps.
+  expect(offers(r).slice().sort()).toEqual(['ice-coffin', 'spare-heart']);
   draft.command(r, { kind: 'pick', card: 'ice-coffin' });
-  expect(offers(r).slice().sort()).toEqual(['ice-shards', 'thermal-debt']);
+  expect(offers(r).slice().sort()).toEqual(['ice-shards', 'spare-heart', 'thermal-debt']);
 });
 
 it('offers armour removal only while there is armour left to strip', () => {

@@ -59,7 +59,7 @@ export function createStages(ctx: Ctx): Stages {
   const pick = (id: StageId, noEnd: boolean) => { stage = id; endless = noEnd; ctx.sound('tap'); ctx.sheet(null); };
 
   function map(): Sheet {
-    let note = '';
+    let note = '', open: StageId | null = null;
     const ascension = (by: number) => {
       const { save } = meta;
       note = ctx.act({ kind: 'ascension', level: save.ascension + by }, 'tap', true) ? '' : `Win the last stage at Ascension ${save.ascension} first`;
@@ -71,7 +71,7 @@ export function createStages(ctx: Ctx): Stages {
         const { save, info } = meta;
         const row = (key: string, look: StageDef['look'] | null, on: boolean, title: string, text: string, tag: HTMLElement | null, press: () => void) => {
           const el = keyed(button(`pm-place ${on ? 'on' : ''}`, press, look ? sky(look, 0.45) : null, h('span', 'pm-place-words', h('strong', '', title), h('span', 'pm-dim', text)), tag), key);
-          el.setAttribute('aria-pressed', String(on));
+          if (on) el.setAttribute('aria-current', 'true');
           return el;
         };
         let collapse: (() => void) | undefined;
@@ -90,19 +90,22 @@ export function createStages(ctx: Ctx): Stages {
               : h('p', 'pm-dim', `Win stage ${s.id - 1} to open`);
             const detail = h('div', 'pm-place-detail', goals,
               h('p', 'pm-dim', s.stars.every(Boolean) ? 'All stars earned' : `${starPay(s.id)} coins per new star · All three earn a Prime crate`), choose);
-            detail.hidden = true;
             const place = row(`stage-${s.id}`, stageLook(s.id), !isEndless() && s.id === current(),
               `${s.id}. ${stageName(s.id)}`, `${boss ?? 'No boss'}. Best: ${s.best} of ${WAVES} waves`, tag, () => {
                 ctx.sound('tap');
                 const expand = detail.hidden;
                 collapse?.();
                 if (!expand) return;
-                detail.hidden = false;
-                place.setAttribute('aria-expanded', 'true');
-                collapse = () => { detail.hidden = true; place.setAttribute('aria-expanded', 'false'); };
+                show(true);
                 entry.scrollIntoView({ block: 'nearest' });
               });
-            place.setAttribute('aria-expanded', 'false');
+            const show = (on: boolean) => {
+              detail.hidden = !on;
+              place.setAttribute('aria-expanded', String(on));
+              open = on ? s.id : null;
+              collapse = on ? () => show(false) : undefined;
+            };
+            if (s.id === open) show(true); else { detail.hidden = true; place.setAttribute('aria-expanded', 'false'); }
             if (!s.open) {
               place.classList.add('locked');
               place.setAttribute('aria-label', `Stage ${s.id}, ${stageName(s.id)}, locked, 0 of ${s.stars.length} stars`);
