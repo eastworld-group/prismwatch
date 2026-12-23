@@ -25,7 +25,11 @@ function bestButton(ctx: Ctx): HTMLElement {
   if (pick.kind === 'wait') return h('div', 'pm-saving', h('strong', '', pick.title), h('span', '', pick.text));
   if (pick.kind === 'level-slot') {
     const label = h('span', 'pm-level-words', h('strong', '', pick.title), h('span', '', pick.gain));
-    const el = buyButton(ctx, label, `${pick.title}, ${pick.gain}`, pick.cost!, () => raise(ctx, pick.slot), `raise-${pick.slot}`);
+    const el = buyButton(ctx, label, `${pick.title}, ${pick.gain}`, pick.cost!, () => {
+      raise(ctx, pick.slot);
+      // The button already offers the next place, which nobody has read yet.
+      ctx.guard();
+    }, `raise-${pick.slot}`);
     el.classList.add('pm-best-action');
     return el;
   }

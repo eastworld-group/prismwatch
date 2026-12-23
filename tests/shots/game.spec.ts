@@ -1,26 +1,8 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import type { Menu, Meta, RunResult, Save } from '../../src/contracts';
+import { expect, test, type Page } from '@playwright/test';
+import type { RunResult } from '../../src/contracts';
 import type { Session } from '../../src/game/session';
-import { toText } from '../../src/meta/save';
+import { at, kit, listen, lost, open, outside, over, own, ready, saved, settled, shot, state, tap, twice } from './help';
 
-declare global { interface Window { session: Session; meta: Meta; menu: Menu } }
-
-const HARMLESS = 'Ignored attempt to cancel a touchcancel event';
-
-async function open(page: Page, query = 'test&seed=11'): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith(HARMLESS)) errors.push(m.text()); });
-  page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  await page.goto(`./?${query}`);
-  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
-  return errors;
-}
-const shot = (info: TestInfo, name: string) => ({ path: `shots/${info.project.name}-${name}.png` });
-const state = (page: Page) => page.evaluate(() => {
-  const s = window.session.state;
-  return { phase: s.phase, tick: s.tick, wave: s.wave, hp: s.hp, kills: s.kills, x: s.aim.x, cards: s.cards.length, weapons: s.weapons.length, enemies: s.enemies.count };
-});
 const toDraft = async (page: Page) => {
   await page.evaluate(() => { window.session.actions.setSpeed(4); });
   await expect.poll(async () => (await state(page)).phase, { timeout: 25_000 }).toBe('draft');
@@ -87,19 +69,21 @@ test('a finger held through the end of a wave cannot pick a card', async ({ page
 });
 
 const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).first().tap();
-/** Pays out made-up wins, so the later screens have something to show. */
+/** Pays out made-up runs, so the later screens have something to show. Two losses open the path, then one win for each stage. */
 const winStages = (page: Page, count: number) => page.evaluate((n) => {
-  for (let i = 0; i < 60 && window.meta.save.rusty < 5; i++) {
-    const config = window.meta.runConfig({ stage: 1, endless: false, seed: i });
-    window.meta.finish({ won: false, wavesCleared: 14, ticks: 9000, level: 5, kills: 90, hp: 0, maxHp: 85, bombs: { popped: 0, landed: 0 }, perfects: 0, powerDamage: 0, damageByWeapon: {}, damageByTurret: {}, fusions: [], cards: [], elites: 1, bosses: [], blocked: 0, coins: 20, config });
-    window.meta.act({ kind: 'level-robot' });
+  const { meta } = window, common = { bombs: { popped: 0, landed: 0 }, perfects: 0, powerDamage: 0, damageByTurret: {} };
+  for (let i = 0; i < 2; i++) {
+    const config = meta.runConfig({ stage: 1, endless: false, seed: i });
+    meta.finish({ ...common, won: false, wavesCleared: 14, ticks: 9000, level: 5, kills: 90, hp: 0, maxHp: 85, damageByWeapon: {}, fusions: [], cards: [], elites: 1, bosses: [], blocked: 0, coins: 20, config });
   }
-  window.meta.act({ kind: 'open-path', path: 'missile' });
+  if (!meta.act({ kind: 'choose-way', way: 'missile' })) throw new Error('no path after two runs');
   for (let stage = 1; stage <= n; stage++) {
-    const config = window.meta.runConfig({ stage, endless: false, seed: stage });
-    const result: RunResult = { won: true, wavesCleared: 15, ticks: 20000, level: 12, kills: 300, hp: 60, maxHp: 85, bombs: { popped: 0, landed: 0 }, perfects: 0, powerDamage: 0, damageByWeapon: { 'seeker-missiles': 9000 }, damageByTurret: {}, fusions: ['yellow'], cards: ['power'], elites: 2, bosses: ['rivetmaw'], blocked: 3, coins: 45, config };
-    window.meta.finish(result);
-    window.meta.act({ kind: 'level-robot' });
+    const config = meta.runConfig({ stage, endless: false, seed: stage });
+    const result: RunResult = { ...common, won: true, wavesCleared: 15, ticks: 20000, level: 12, kills: 300, hp: 60, maxHp: 85, damageByWeapon: { 'seeker-missiles': 9000 }, fusions: ['yellow'], cards: ['power'], elites: 2, bosses: ['rivetmaw'], blocked: 3, coins: 45, config };
+    meta.finish(result);
+    meta.act({ kind: 'merge-all' });
+    meta.act({ kind: 'wear-best' });
+    meta.act({ kind: 'level-slot', slot: 'gun' });
   }
 }, count);
 
@@ -116,42 +100,87 @@ test('losing pays out, upgrades can be bought, and all of it is still there afte
   await expect(page.locator('.pm-results')).toBeVisible({ timeout: 8000 });
   await page.waitForTimeout(3500);
   await page.screenshot(shot(info, 'results'));
-  const before = await page.evaluate(() => ({ coins: window.meta.save.coins, power: window.meta.info.power, cost: window.meta.info.parts.barrel.cost! }));
+  const before = await page.evaluate(() => ({ coins: window.meta.save.coins, power: window.meta.info.power, cost: window.meta.info.slots.gun.cost! }));
   expect(before.coins).toBeGreaterThanOrEqual(before.cost);
   await press(page, 'Home');
-  await page.waitForTimeout(700);
+  await settled(page);
+  await tap(page, 'tab-rusty');
   await page.screenshot(shot(info, 'upgrade'));
-  expect(await page.evaluate(() => window.meta.act({ kind: 'level-part', slot: 'barrel' }))).toBe(true);
+  // Bought with a finger, on the sheet of the weapon.
+  await tap(page, 'slot-gun');
+  await tap(page, 'level-gun');
   await page.goto('./?seed=11');
-  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await ready(page);
+  await expect(at(page, 'play')).toHaveText('Play');
   await page.waitForTimeout(500);
   await page.screenshot(shot(info, 'home'));
-  await open(page);
-  expect(await page.evaluate(() => [window.meta.save.runs, window.meta.save.parts.barrel.level, window.meta.save.coins])).toEqual([1, 2, before.coins - before.cost]);
+  await page.goto('./?test&seed=11');
+  await ready(page);
+  const after = await saved(page);
+  expect([after.runs, after.levels.gun, after.coins]).toEqual([1, 2, before.coins - before.cost]);
   expect(await page.evaluate(() => window.meta.info.power)).toBeGreaterThan(before.power);
   expect(errors).toEqual([]);
 });
 
 test('a first visit starts at home with a weak robot and nothing owned', async ({ page }, info) => {
+  const errors = listen(page);
   await page.goto('./');
-  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-  await expect(page.locator('body')).toContainText('Rusty');
+  await ready(page);
+  await expect(at(page, 'play')).toHaveText('Play');
+  await expect(page.locator('.pm-head h1')).toHaveText('Scrap Rusty');
   await page.waitForTimeout(700);
   await page.screenshot(shot(info, 'first-home'));
+  await tap(page, 'tab-rusty');
+  await expect(page.locator('.pm-rack .pm-vacant')).toHaveCount(6);
+  await expect(page.locator('.pm-bag .pm-tile')).toHaveCount(0);
+  // Chests, robots, the wall and missions stay out of the way until they open.
+  await expect(at(page, 'tab-rewards')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
-test('every menu opens once the campaign has gone far enough, and a new robot can fight', async ({ page }, info) => {
+test('every menu opens once the campaign has gone far enough, nothing sticks out of the screen, and a new robot can fight', async ({ page }, info) => {
+  test.setTimeout(90_000);
   const errors = await open(page);
   await winStages(page, 6);
-  await page.evaluate(() => { window.session.actions.setPaused(true); window.menu.showHome(); });
-  for (const tab of ['Rewards', 'Goals', 'Crates', 'Upgrades', 'Path', 'Parts', 'Weapons', 'Wall', 'Home']) {
-    await press(page, new RegExp(`^${tab}`));
-    await page.waitForTimeout(450);
-    await page.screenshot(shot(info, `menu-${tab.toLowerCase()}`));
+  // Robots open after 15 runs.
+  await own(page, { runs: 20 });
+  const look = async (name: string) => { expect.soft(await outside(page), name).toEqual([]); await page.screenshot(shot(info, `menu-${name}`)); };
+  const size = page.viewportSize()!;
+  for (const [suffix, view, textSize] of [['', size, 'normal'], ['-small', { width: 320, height: 568 }, 'large']] as const) {
+    await page.setViewportSize(view);
+    await page.evaluate((text) => { window.meta.act({ kind: 'settings', settings: { textSize: text } }); window.menu.showHome(); }, textSize);
+    await settled(page);
+    for (const [tab, pages] of [['tab-rewards', ['crates', 'goals']], ['tab-rusty', ['items', 'robots', 'wall']]] as const) {
+      await tap(page, tab);
+      for (const name of pages) {
+        await tap(page, `page-${name}`);
+        await expect(page.locator('.pm-frame')).toHaveAttribute('data-place', name);
+        await look(name + suffix);
+      }
+    }
+    await tap(page, 'page-items');
+    for (const [key, name] of [['form-bar', 'road'], ['slot-gun', 'item']] as const) {
+      await tap(page, key);
+      await expect(at(page, 'sheet')).toBeVisible();
+      await look(name + suffix);
+      await page.locator('.pm-sheet .pm-close').tap();
+      await settled(page);
+    }
+    await tap(page, 'tab-home');
+    await look(`home${suffix}`);
+    await tap(page, 'map');
+    await look(`map${suffix}`);
+    await page.locator('.pm-sheet .pm-close').tap();
+    await settled(page);
+    await tap(page, 'settings');
+    await look(`settings${suffix}`);
+    await tap(page, 'guide');
+    await look(`guide${suffix}`);
+    await tap(page, 'done');
+    await expect(page.locator('.pm-frame')).toHaveAttribute('data-place', 'home');
   }
-  await press(page, 'Play');
+  await page.setViewportSize(size);
+  await tap(page, 'play');
   await expect.poll(() => page.evaluate(() => window.session.replay().config.robot), { timeout: 12_000 }).toBe('rook');
   await expect.poll(async () => (await state(page)).enemies, { timeout: 12_000 }).toBeGreaterThan(0);
   await page.screenshot(shot(info, 'rook'));
@@ -203,10 +232,10 @@ test('once opened it plays without a connection', async ({ page, context, browse
   await open(page);
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await ready(page);
   await context.setOffline(true);
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await ready(page);
   await expect.poll(async () => (await state(page)).enemies, { timeout: 8000 }).toBeGreaterThan(0);
 });
 
@@ -223,7 +252,7 @@ test('a robot that fails to load leaves the player in the menu, and settings mad
   await page.evaluate(() => {
     window.session.actions.setPaused(true);
     window.menu.showHome();
-    window.meta.act({ kind: 'pick-path', path: 'laser' });
+    if (!window.meta.act({ kind: 'change', ask: 'way', to: 1 })) throw new Error('no other path');
     window.meta.act({ kind: 'settings', settings: { speed: 4 } });
     const real = Image.prototype.decode;
     Image.prototype.decode = () => Promise.reject(new Error('broken'));
@@ -239,73 +268,108 @@ test('a robot that fails to load leaves the player in the menu, and settings mad
   expect(await page.evaluate(() => window.session.replay().commands.slice(0, 2).map((c) => c.kind))).toEqual(['speed', 'auto-aim']);
 });
 
-/** Moves the player to another point in the campaign, then shows home. */
-const own = async (page: Page, change: Partial<Save>) => {
-  const save = await page.evaluate(() => window.meta.save);
-  expect(await page.evaluate((text) => {
-    window.session.actions.setPaused(true);
-    const done = window.meta.importText(text);
-    window.menu.showHome();
-    return done;
-  }, toText({ ...save, ...change }))).toBe(true);
-};
-const twice = async (page: Page, name: RegExp) => {
-  const box = (await page.getByRole('button', { name }).first().boundingBox())!, at = [box.x + box.width / 2, box.y + box.height / 2] as const;
-  await page.touchscreen.tap(...at);
-  await page.touchscreen.tap(...at);
-};
-const lost = (page: Page) => page.evaluate(() => {
-  const config = window.meta.runConfig({ stage: 1, endless: false, seed: 5 });
-  const result: RunResult = { won: false, wavesCleared: 3, ticks: 5000, level: 3, kills: 60, hp: 0, maxHp: 85, bombs: { popped: 0, landed: 0 }, perfects: 0, powerDamage: 0, damageByWeapon: {}, damageByTurret: {}, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, coins: 0, config };
-  window.session.actions.setPaused(true);
-  window.menu.showResult(result, window.meta.finish(result));
-});
-
-test('a path chosen in a hurry leaves a menu that still works', async ({ page }, info) => {
+test('a path chosen in a hurry leaves a menu that still works, and so does an evolution', async ({ page }, info) => {
   const errors = await open(page);
-  await own(page, { rusty: 4, runs: 3, coins: 5000 });
-  await page.waitForTimeout(500);
+  // A path away from three equal weapons, and with those one press away from Tin.
+  const tin = kit('rook', 2);
+  await own(page, { runs: 3, coins: 5000, worn: { ...tin.worn, gun: null }, bag: { ...tin.bag, 'rook-gun:2': 0, 'rook-gun:1': 2 } });
+  await settled(page);
   await page.evaluate(() => {
-    // As fast as nobody can tap: level 5, the chooser and the answer before the hop is over.
-    const hit = (name: string) => { const el = [...document.querySelectorAll<HTMLElement & { onPress?: () => void }>('.pm-ui .pw-btn')].find((b) => b.textContent!.includes(name) && b.offsetParent); if (!el?.onPress) throw new Error(name); el.onPress(); };
-    hit('Upgrades'); hit('Path'); hit('NextA coat of paint'); hit('Choose a path'); hit('Missile'); hit('Rebuild Rusty');
+    // As fast as nobody can tap: each press before the last one has been drawn.
+    const hit = (key: string) => {
+      const el = [...document.querySelectorAll<HTMLElement & { onPress?: () => void }>(`.pm-ui [data-key="${key}"]`)].find((b) => b.offsetParent && !b.closest('[inert]'));
+      if (!el?.onPress || (el as unknown as HTMLButtonElement).disabled) throw new Error(key);
+      el.onPress();
+    };
+    for (const key of ['tab-rusty', 'choose-way', 'way-missile', 'merge-all', 'continue', 'evolve', 'choice-1', 'choose']) hit(key);
   });
-  await page.waitForTimeout(3600);
-  await expect(page.locator('.pm-choice-page')).toBeHidden();
-  await press(page, /^Hello/);
-  await page.waitForTimeout(400);
-  await press(page, /^Upgrades/);
-  await expect(page.locator('.pm-frame')).toHaveAttribute('data-place', 'paths');
+  await expect(page.locator('.pm-choices')).toBeHidden();
+  await tap(page, 'nice');
+  await expect(page.locator('.pm-moment')).toBeHidden();
+  expect(await saved(page)).toMatchObject({ way: 'missile', robot: 1, form: 2, worn: { gun: 'hive-gun:2' } });
+  // Both choices were free.
+  expect((await saved(page)).coins).toBeGreaterThanOrEqual(5000);
+  await tap(page, 'tab-home');
+  await tap(page, 'tab-rusty');
+  await expect(page.locator('.pm-frame')).toHaveAttribute('data-place', 'items');
   await page.screenshot(shot(info, 'after-path'));
   expect(errors).toEqual([]);
 });
 
-test('home shows one upgrade, one place and Play, and never scrolls', async ({ page }) => {
+test('home shows one suggestion, one place and Play, and never scrolls', async ({ page }) => {
+  test.setTimeout(90_000);
   await open(page);
-  await own(page, { runs: 4, rusty: 3, coins: 60 });
-  await page.waitForTimeout(500);
-  const names = () => page.locator('.pm-frame .pw-btn:visible').evaluateAll((all) => all.map((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').split(/[.,]/)[0]!));
-  const seen = await names();
-  expect(seen).toHaveLength(8);
-  expect(seen).toEqual(expect.arrayContaining(['Settings', 'Stage 1', 'Play', 'Upgrades', 'Home', 'Rewards']));
-  for (const [width, height, textSize] of [[375, 548, 'normal'], [390, 664, 'large'], [320, 568, 'large']] as const) {
-    await page.setViewportSize({ width, height });
-    await page.evaluate((size) => { window.meta.act({ kind: 'settings', settings: { textSize: size } }); window.menu.showHome(); }, textSize);
-    // The page slides in when it opens, and counts as taller until it has landed.
-    await page.evaluate(() => Promise.all([...document.querySelectorAll('.pm-frame > .pm-scroll > *')].flatMap((el) => el.getAnimations()).map((a) => a.finished)));
-    expect(await page.locator('.pm-frame > .pm-scroll').evaluate((el) => el.scrollHeight - el.clientHeight), `${width}x${height} ${textSize}`).toBeLessThanOrEqual(1);
+  const always = ['settings', 'robot', 'map', 'play', 'tab-rusty', 'tab-home', 'tab-rewards'];
+  const cases = [
+    ['a path to choose', { runs: 4, coins: 60 }, 'Choose your path'],
+    ['a chest', { crates: { salvage: 1, prime: 0 } }, 'Open a'],
+    ['an evolution', { crates: { salvage: 0, prime: 0 }, way: 'missile', robot: 1, side: 1, form: 5, build: 1, ...kit('hive', 6) }, 'Evolve into Blazing Mantis Queen'],
+    ['nothing to press', { crates: { salvage: 0, prime: 0 }, form: 6, partner: 'rook', heroes: { rook: 1 }, runs: 30 }, null],
+  ] as const;
+  for (const [name, change, offer] of cases) {
+    await own(page, change);
+    const keys = await page.locator('.pm-frame .pw-btn:visible').evaluateAll((all) => all.map((b) => (b as HTMLElement).dataset['key']));
+    expect(keys.sort(), name).toEqual([...always, ...(offer ? ['offer'] : [])].sort());
+    await expect(page.locator('.pm-frame :is(.pm-offer, .pm-goal):visible'), name).toHaveCount(1);
+    if (offer) await expect(at(page, 'offer')).toContainText(offer);
+    await expect(at(page, 'map')).toContainText('Stage 1');
+    await expect(at(page, 'play')).toHaveText('Play');
+    for (const [width, height, textSize] of [[375, 548, 'normal'], [390, 664, 'large'], [320, 568, 'large']] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate((size) => { window.meta.act({ kind: 'settings', settings: { textSize: size } }); window.menu.showHome(); }, textSize);
+      // The page slides in when it opens, and counts as taller until it has landed.
+      await page.evaluate(() => Promise.all([...document.querySelectorAll('.pm-frame > .pm-scroll > *')].flatMap((el) => el.getAnimations()).map((a) => a.finished)));
+      const where = `${name}, ${width}x${height} ${textSize}`;
+      expect.soft(await page.locator('.pm-frame > .pm-scroll').evaluate((el) => el.scrollHeight - el.clientHeight), where).toBeLessThanOrEqual(1);
+      expect.soft(await outside(page), where).toEqual([]);
+    }
   }
 });
 
-test('a double tap buys or merges once', async ({ page }) => {
+test('a double tap on the results wears one item', async ({ page }) => {
   await open(page);
-  await own(page, { runs: 3, coins: 500, gear: { 'thumper:1': 3, 'thumper:2': 2 } });
-  await lost(page);
+  // Two better drops: after the first is worn, the button for the second lies under the same finger.
+  const { worn, bag } = kit('rook', 1);
+  await own(page, { runs: 3, way: 'missile', worn, bag: { ...bag, 'rook-helmet:3': 1, 'rook-armour:3': 1 } });
+  await lost(page, ['rook-helmet:3', 'rook-armour:3']);
   await page.waitForTimeout(3500);
-  const levels = () => page.evaluate(() => { const s = window.meta.save; return s.rusty + Object.values(s.parts).reduce((n, p) => n + p.level, 0) + Object.values(s.weapons).reduce((n, w) => n + w.level, 0); });
-  const before = await levels();
-  await twice(page, / coins$/);
-  expect(await levels()).toBe(before + 1);
+  const better = async () => Object.values((await saved(page)).worn).filter((key) => key?.endsWith(':3')).length;
+  expect(await better()).toBe(0);
+  await twice(page, at(page, 'wear-it'));
+  expect(await better()).toBe(1);
+  await expect(at(page, 'wear-it')).toBeVisible();
+});
+
+test('a double tap merges once', async ({ page }) => {
+  await open(page);
+  const { worn, bag } = kit('rook', 1);
+  await own(page, { runs: 3, way: 'missile', worn, bag: { ...bag, 'rook-core:1': 7 } });
+  await settled(page);
+  await tap(page, 'tab-rusty');
+  await tap(page, 'slot-core');
+  await twice(page, at(page, 'merge'));
+  expect((await saved(page)).bag).toMatchObject({ 'rook-core:1': 4, 'hive-core:2': 1 });
+  await expect(at(page, 'continue')).toBeVisible();
+});
+
+test('a double tap buys one level', async ({ page }) => {
+  await open(page);
+  await own(page, { runs: 3, coins: 500, way: 'missile', ...kit('rook', 1) });
+  await settled(page);
+  await tap(page, 'tab-rusty');
+  await twice(page, page.locator('.pm-frame [data-key^="raise-"]'));
+  // Every place was at level 1. The second tap may not buy what the first one brought under the finger.
+  expect(Object.entries((await saved(page)).levels).filter(([, level]) => level > 1)).toHaveLength(1);
+  expect(Object.values((await saved(page)).levels).reduce((sum, n) => sum + n, 0)).toBe(7);
+});
+
+test('a double tap buys one chest', async ({ page }) => {
+  await open(page);
+  await own(page, { runs: 3, coins: 5000, way: 'missile', ...kit('rook', 1) });
+  await settled(page);
+  await tap(page, 'tab-rewards');
+  await twice(page, at(page, 'buy-salvage'));
+  expect((await saved(page)).crates.salvage).toBe(1);
 });
 
 test('results open only the crates of this run, and one at a time is fine', async ({ page }, info) => {
@@ -315,57 +379,61 @@ test('results open only the crates of this run, and one at a time is fine', asyn
   await page.waitForTimeout(3500);
   const crates = () => page.evaluate(() => ({ ...window.meta.save.crates })), had = await crates();
   expect(had.salvage).toBeGreaterThan(2);
-  const opening = page.locator('.pm-opening'), tap = (name: string) => opening.getByRole('button', { name, exact: true }).tap();
+  const opening = page.locator('.pm-opening'), inside = (name: string) => opening.getByRole('button', { name, exact: true }).tap();
   await page.locator('.pm-found-list').getByRole('button', { name: 'Open' }).tap();
   await page.waitForTimeout(500);
   await page.screenshot(shot(info, 'crate'));
-  await tap('Open');
+  await inside('Open');
   expect(await opening.locator('.pm-foot-row').evaluate((el: HTMLElement) => el.inert)).toBe(true);
   await page.waitForTimeout(2600);
   await page.screenshot(shot(info, 'loot'));
-  await tap('Done');
+  await inside('Done');
   await expect(page.locator('.pm-found-list .crates')).toHaveCount(0);
   expect(await crates()).toEqual({ ...had, salvage: 2 });
   await page.waitForTimeout(500);
   await press(page, 'Home');
   await page.waitForTimeout(500);
-  await press(page, /^Rewards/);
-  await page.waitForTimeout(500);
-  await page.locator('.pm-crate').first().getByRole('button', { name: 'Open' }).tap();
-  await page.waitForTimeout(500);
-  await tap('Open');
+  await tap(page, 'tab-rewards');
+  await tap(page, 'open-salvage');
+  await inside('Open');
   await page.waitForTimeout(2600);
-  await tap('Done');
+  await inside('Done');
   expect((await crates()).salvage).toBe(1);
   expect(errors).toEqual([]);
 });
 
 test('the three paths fit, also with large text on a short phone', async ({ page }, info) => {
   await open(page);
-  await own(page, { rusty: 5, runs: 3, coins: 200 });
-  await page.waitForTimeout(500);
-  await press(page, /Choose a path/);
-  await page.waitForTimeout(400);
+  await own(page, { runs: 3, coins: 200 });
+  await settled(page);
+  const cards = page.locator('.pm-choices .pm-way-card');
+  const fits = async () => {
+    await expect(cards).toHaveCount(3);
+    expect(await cards.evaluateAll((all) => all.map((c) => c.scrollHeight - c.clientHeight <= 1))).toEqual([true, true, true]);
+    expect(await outside(page)).toEqual([]);
+    expect(await over(page, '.pm-choices .pm-way-card')).toEqual([0, 0, 0]);
+  };
+  await tap(page, 'offer');
   await page.screenshot(shot(info, 'choice'));
+  await fits();
   await page.evaluate(() => { window.meta.act({ kind: 'settings', settings: { textSize: 'large' } }); window.menu.showHome(); });
   await page.setViewportSize({ width: 375, height: 640 });
-  await page.waitForTimeout(500);
-  await press(page, /Choose a path/);
-  await page.waitForTimeout(400);
+  await settled(page);
+  await tap(page, 'offer');
   await page.screenshot(shot(info, 'choice-large'));
-  expect(await page.locator('.pm-path-card').evaluateAll((cards) => cards.map((c) => c.scrollHeight - c.clientHeight <= 1))).toEqual([true, true, true]);
+  await fits();
 });
 
 test('a run left in the middle goes on after the page was closed', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('./?test&keep&seed=11');
-  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await ready(page);
   await expect.poll(async () => (await state(page)).tick, { timeout: 20_000 }).toBeGreaterThan(200);
   await page.evaluate(() => window.session.actions.setPaused(true));
   const left = await state(page);
   await page.goto('./?keep');
-  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await ready(page);
   await page.waitForTimeout(500);
   await page.screenshot(shot(info, 'continue'));
   await press(page, /^Continue/);
