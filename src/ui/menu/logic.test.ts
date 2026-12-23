@@ -157,7 +157,8 @@ describe('one next step', () => {
   });
   it('shows every unlocked set bonus', () => {
     expect(setBonuses(known({ sets: [{ set: 'rook', pieces: 2 }, { set: 'juno', pieces: 2 }] }).info)).toHaveLength(2);
-    expect(setBonuses(known({ sets: [{ set: 'rook', pieces: 4 }] }).info)[0]).toMatch(/4 of 4.*blast.*boss/);
+    expect(setBonuses(known({ sets: [{ set: 'rook', pieces: 4 }] }).info)[0]!.bonuses.map(b => b.on)).toEqual([true, true]);
+    expect(setBonuses(known({ sets: [{ set: 'rook', pieces: 1 }] }).info)).toEqual([]);
   });
 });
 

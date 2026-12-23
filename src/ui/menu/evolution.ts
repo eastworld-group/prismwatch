@@ -67,8 +67,7 @@ function formSheet(ctx: Ctx): Sheet {
         const reached = step <= form.form, need = def.needs ? `All items at ${tierName(def.needs)}` : `After run ${FEATURE_UNLOCK.gun.runs}`;
         if (!row) {
           const mark = h('div', `pm-road-mark ${reached ? 'taken' : 'ahead'}`,
-            step === form.form + 1 ? formPortrait(roadOutfit(save, step), true) : null,
-            h('div', '', h('strong', '', def.name.split(' ')[0]! + (reached ? '' : ` · ${need}`)), h('p', 'pm-dim', def.text)));
+            h('div', 'pm-road-label', h('strong', '', def.name.split(' ')[0]!), reached ? null : h('span', 'pm-dim', need)), h('p', 'pm-dim', def.text));
           tree.append(mark);
           continue;
         }
@@ -83,9 +82,8 @@ function formSheet(ctx: Ctx): Sheet {
           return keyed(tile, `road-${row.ask}-${action.to}`);
         });
         const ahead = row.nodes.every(n => n.state === 'ahead');
-        const head = h('div', 'pm-road-label', h('strong', '', TITLES[row.ask]), h('span', 'pm-dim', ahead ? need : 'Tap another to change'));
-        const fork = h('section', 'pm-road-fork', head, h('div', 'pm-road-row', ...nodes),
-          def.asks ? h('p', 'pm-dim', def.text) : null);
+        const head = h('div', 'pm-road-label', h('strong', '', TITLES[row.ask]), h('span', 'pm-dim', ahead ? need : 'Tap to change'));
+        const fork = h('section', 'pm-road-fork', head, h('div', 'pm-road-row', ...nodes));
         fork.dataset['ask'] = row.ask;
         tree.append(fork);
       }

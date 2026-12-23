@@ -99,10 +99,10 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: 'gravity-charge', name: 'Gravity Charge', colour: 'green', role: 'control', range: 900,
     job: 'Pulls a crowd together, then bursts',
     ranks: [
-      { text: 'Pulls a crowd together for 1.5 seconds', stats: { power: 1, cooldown: 165, count: 1, damage: 6, speed: 6, turn: 0.1, splash: 110, pull: 80 } },
-      { text: 'The pull also slows enemies', behaviour: 'drag', stats: { power: 1, cooldown: 155, count: 1, damage: 8, speed: 6, turn: 0.1, splash: 120, pull: 92, slow: 0.35, slowTicks: 60 } },
-      { text: 'A wider, stronger pull', stats: { power: 1, cooldown: 145, count: 1, damage: 11, speed: 7, turn: 0.12, splash: 140, pull: 108, slow: 0.4, slowTicks: 75 } },
-      { text: 'The blast repeats at half strength', behaviour: 'echo', stats: { power: 1, cooldown: 135, count: 1, damage: 14, speed: 7, turn: 0.12, splash: 150, pull: 120, slow: 0.45, slowTicks: 90, echo: 0.5 } },
+      { text: 'Pulls a crowd together for 1.5 seconds', stats: { power: 1, cooldown: 198, count: 1, damage: 6, speed: 6, turn: 0.1, splash: 79, pull: 80 } },
+      { text: 'The pull also slows enemies', behaviour: 'drag', stats: { power: 1, cooldown: 186, count: 1, damage: 8, speed: 6, turn: 0.1, splash: 86, pull: 92, slow: 0.35, slowTicks: 60 } },
+      { text: 'A wider, stronger pull', stats: { power: 1, cooldown: 174, count: 1, damage: 11, speed: 7, turn: 0.12, splash: 101, pull: 108, slow: 0.4, slowTicks: 75 } },
+      { text: 'The blast repeats at half strength', behaviour: 'echo', stats: { power: 1, cooldown: 162, count: 1, damage: 14, speed: 7, turn: 0.12, splash: 108, pull: 120, slow: 0.45, slowTicks: 90, echo: 0.5 } },
     ],
   },
   {

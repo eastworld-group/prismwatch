@@ -25,11 +25,12 @@ export function pieceView(key: ItemKey) {
 export const bagRows = (info: MetaInfo) => info.bag.filter(b => b.spare > 0).sort((a, b) =>
   tierOf(b.item) - tierOf(a.item) || SLOTS.indexOf(itemDef(a.item).slot) - SLOTS.indexOf(itemDef(b.item).slot));
 
-export function setBonuses(info: MetaInfo): string[] {
+/** Sets with at least one bonus, the fullest first. */
+export function setBonuses(info: MetaInfo) {
   return info.sets.flatMap(({ set, pieces }) => {
-    const def = setDef(set), active = def.bonuses.filter(b => b.pieces <= pieces);
-    return active.length ? [`${def.name} ${pieces} of ${SLOTS.length - OWN_SLOTS.length} · ${active.map(b => b.text).join(' · ')}`] : [];
-  });
+    const { name, bonuses } = setDef(set);
+    return bonuses.some(b => b.pieces <= pieces) ? [{ set, name, pieces, label: `${name} ×${pieces}`, bonuses: bonuses.map(b => ({ ...b, on: b.pieces <= pieces })) }] : [];
+  }).sort((a, b) => b.pieces - a.pieces);
 }
 
 export function levelView(info: MetaInfo, slot: ItemSlot) {

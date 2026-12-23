@@ -76,10 +76,19 @@ export function createItems(ctx: Ctx): Screen {
       bag.scrollTop = top;
       const name = h('h2', 'pm-form-name', info.road.name);
       const display = h('div', 'pm-rack', h('div', 'pm-stand', name, living(info.outfit)), ...SLOTS.map(place));
-      const power = h('div', 'pm-power', pic(ICONS.energy), h('strong', '', `Power ${amount(info.power)}`),
-        h('span', '', setBonuses(info).join(' · ')));
+      const sets = setBonuses(info);
+      const power = h('div', 'pm-power', h('span', '', pic(ICONS.energy), h('strong', '', `Power ${amount(info.power)}`)),
+        sets.length ? keyed(button('pm-set-chip', () => { ctx.sound('tap'); ctx.sheet(setSheet(ctx)); }, 'Set bonus', ...sets.map(s => h('strong', '', s.label)), pic(ICONS.right)), 'sets') : null);
       return { body: [display, formBar(ctx), power, bestButton(ctx), h('h2', 'pm-bag-title', 'Bag'), bag] };
     },
+  };
+}
+
+function setSheet(ctx: Ctx): Sheet {
+  return {
+    id: 'sets', title: 'Set bonus',
+    draw: () => [h('p', 'pm-dim', 'Wear gear of one robot together.'), ...setBonuses(ctx.meta.info).map(s => h('section', 'pm-set-info',
+      h('h3', '', s.name), h('ul', 'pm-perks', ...s.bonuses.map(b => h('li', b.on ? '' : 'locked', h('strong', '', String(b.pieces)), h('span', '', b.text))))))],
   };
 }
 

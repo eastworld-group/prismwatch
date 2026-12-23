@@ -53,51 +53,42 @@
   display: grid; align-items: center; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: .7em; padding: .5em; background: radial-gradient(circle at 20% 50%, #30606b, #0b2027 68%);
 }
-.pm-form-preview .pm-living { height: min(11em, 24cqh); }
+.pm-form-preview .pm-living { height: min(9em, 18cqh); }
 .pm-form-preview > div { display: grid; gap: .5em; line-height: 1.2; }
 .pm-form-preview h3 { color: #fff1cf; font-size: 1.25em; overflow-wrap: anywhere; }
 .pm-form-preview .pm-lights { justify-content: start; font-size: .8em; }
 .pm-form-preview p { color: #ffe1a6; }
-.pm-road { --path: var(--edge); display: grid; grid-template-columns: minmax(0, 1fr); position: relative; isolation: isolate; }
-.pm-road::before { content: ""; position: absolute; inset: 0 auto 0 calc(50% - 1px); width: 2px; background: var(--edge); z-index: -1; }
-.pm-road-fork { display: grid; gap: .42em; padding: .45em 0 .65em; position: relative; }
-.pm-road-label {
-  display: flex; justify-content: space-between; align-items: baseline; gap: .3em; padding: .22em .45em;
-  background: #091b22; color: var(--path);
-}
-.pm-road-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .42em; }
+.pm-road { --path: var(--edge); --side: 5.6em; --mid: calc(50% + var(--side) / 2 + .2em); display: grid; grid-template-columns: minmax(0, 1fr); position: relative; isolation: isolate; }
+.pm-road::before { content: ""; position: absolute; inset: 0 auto 0 calc(var(--mid) - 1px); width: 2px; background: var(--edge); z-index: -1; }
+.pm-road-fork, .pm-road-mark { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); gap: .4em; align-items: center; position: relative; padding: .3em 0; }
+.pm-road-label { display: grid; line-height: 1.15; color: var(--path); }
+.pm-road-label span { font-size: 12px; }
+.pm-road-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .4em; }
 .pm-road-choice {
-  position: relative; display: grid; align-content: start; justify-items: center;
-  grid-template-columns: minmax(0, 1fr); gap: .25em; padding: .25em .1em .4em; text-align: center;
-  line-height: 1.14; color: var(--dim); background: #0c222a;
+  position: relative; display: grid; align-content: start; justify-items: center; min-height: 44px;
+  grid-template-columns: minmax(0, 1fr); gap: .1em; padding: .2em .1em .3em; text-align: center;
+  line-height: 1.1; color: var(--dim); background: #0c222a;
 }
-.pm-road-choice img { width: 100%; height: min(19cqw, 5em); object-fit: contain; }
+.pm-road-choice img { width: 100%; height: min(3.9em, 8.5cqh); object-fit: contain; }
 .pm-road-choice.dim img { opacity: .6; filter: saturate(.4); }
 .pm-ui .pm-road-choice.dim { box-shadow: inset 0 0 0 1px var(--edge); }
 .pm-road-choice.taken {
   color: #fff1cf; background: radial-gradient(ellipse at center, #365a65, #122d37);
   box-shadow: inset 0 0 0 2px var(--path);
 }
-.pm-road-choice.taken::before {
-  position: absolute; content: "✓"; right: .4em; top: .25em; font-size: 1.15em; color: var(--path);
-}
+.pm-road-choice.taken::before { position: absolute; content: "✓"; right: .3em; top: .2em; color: var(--path); }
 .pm-road-choice.taken::after {
-  content: ""; position: absolute; left: 50%; top: 100%; width: calc(50% + .24em);
-  height: .7em; border-left: 2px solid var(--path); border-bottom: 2px solid var(--path); z-index: -1;
+  content: ""; position: absolute; left: 50%; top: 100%; width: calc(50% + .2em);
+  height: .35em; border-left: 2px solid var(--path); border-bottom: 2px solid var(--path); z-index: -1;
 }
 .pm-road-choice.taken:last-child::after { left: auto; right: 50%; transform: scaleX(-1); }
-[data-ask=way] .taken::after { width: calc(100% + .42em); }
+[data-ask=way] .taken::after { width: calc(100% + .4em); }
 [data-ask=way] .taken:nth-child(2)::after { width: 0; }
 .pm-road-fork:has(.taken)::before, .pm-road-mark.taken::before {
-  content: ""; position: absolute; inset: .4em auto -.55em calc(50% - 1px); width: 2px; background: var(--path); z-index: -1;
+  content: ""; position: absolute; inset: .3em auto -.3em calc(var(--mid) - 1px); width: 2px; background: var(--path); z-index: -1;
 }
-.pm-road-fork > p { margin-top: .38em; padding: .25em .55em; background: #10252c; text-align: center; text-wrap: balance; }
-.pm-road-mark { position: relative; display: flex; justify-content: center; align-items: center; gap: .4em; padding: .55em 0; text-align: center; }
-.pm-road-mark > div { background: #10252c; padding: .2em .45em; text-wrap: balance; }
-.pm-road-mark strong { color: var(--dim); }
-.pm-road-mark.taken strong { color: var(--path); }
-.pm-road-mark strong::before { content: "◆ "; font-size: 12px; }
-.pm-road-mark img { width: 4em; height: 4.3em; object-fit: contain; }
+.pm-road-mark p { padding: .2em .45em; background: #10252c; text-align: center; text-wrap: balance; line-height: 1.2; font-size: max(12px, .9em); }
+.pm-road-mark:not(.taken) .pm-road-label { color: var(--dim); }
 .pm-road-mark:last-child::before { bottom: 0; }
 .pm-roster .pm-yours { justify-content: center; }
 .pm-ui [data-key=goal][aria-pressed=true] { --edge: var(--ochre); color: #ffe1a6; }
@@ -115,10 +106,20 @@
   .pm-ui .pm-vacant { font-size: 12px; }
   .pm-ui .pm-form-bar { padding-inline: 1.4em; }
   .pm-form-bar > .pw-pic { right: .28em; }
-  .pm-road-label { flex-wrap: wrap; }
+  .pm-road { --side: 4.9em; }
   .pm-form-preview h3 { font-size: 1.1em; }
   .pm-ui .pm-evolution h2 { font-size: 8.4cqw; }
   .pm-evolution .pm-moment-text { font-size: 1em; }
   .pm-evolution.compared .pm-evo-stage { margin-bottom: 2em; }
   .pm-ui .pm-damage li { grid-template-columns: 1.8em minmax(0, 7em) minmax(0, 1fr) 3em; }
 }
+
+/* What the worn sets give: names here, the words one tap away. */
+.pm-ui .pm-power { display: flex; align-items: center; justify-content: space-between; gap: .5em; min-height: 44px; }
+.pm-power > span { display: flex; align-items: center; gap: .35em; }
+.pm-ui button.pm-set-chip { display: flex; align-items: center; gap: .5em; min-height: 44px; padding: 0 .2em; color: var(--dim); background: none; box-shadow: none; }
+.pm-set-chip strong { color: #ffe1a6; }
+.pm-set-info { display: grid; gap: .3em; }
+/* Both chest buttons stay on the same line, and on the screen of the smallest phone. */
+.pm-chest-level strong { color: #ffe1a6; }
+@container (max-height: 610px) { .pm-ui .pm-crate-art { font-size: 3.8em; } .pm-odds { font-size: max(12px, .85em); } }
