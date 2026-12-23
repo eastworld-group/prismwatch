@@ -169,6 +169,8 @@ describe('a career', () => {
     const config = runConfig(s, { ...options, stage: 30 });
     expect(config.ascension).toBe(1);
     expect(runConfig(s, { ...options, endless: true }).ascension).toBe(0);
+    // Endless starts where the player is, whatever stage was picked before.
+    expect(runConfig({ ...s, stagesWon: [1, 2, 3] }, { ...options, stage: 1, endless: true }).stage).toBe(3);
     const out = finishRun(s, result(s, 15, { config, won: true }));
     expect(out.save.achievements).toContain('ascension-1');
     expect(act(out.save, { kind: 'ascension', level: 2 }).ascension).toBe(2);

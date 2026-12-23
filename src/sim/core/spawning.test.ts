@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { ENEMIES, STAGES, TUNING } from '../../data';
+import { WAVE } from '../../data/stages';
 import { createBattle } from './battle';
 import { addEnemy, arena, config, stub } from './fixtures';
 import { hash } from './hash';
@@ -96,7 +97,7 @@ it('generates fresh endless budgets around two random bosses without ever winnin
   const s = run.state;
   s.aim.auto = true;
   s.hp = s.maxHp = 1e6;
-  let growth = 1;
+  let growth = TUNING.stageHp[config.stage - 1]! * TUNING.endlessStart;
   run.roads = ['short-cut'];
   for (let wave = 1; wave <= 30; wave++) {
     // Nobody shoots down the bombs here.
@@ -119,7 +120,7 @@ it('generates fresh endless budgets around two random bosses without ever winnin
     run.roads = ['short-cut'];
     setRules(run);
     expect(s.wave).toBe(wave + 1);
-    growth *= 1.13;
+    growth *= WAVE.endlessGrowth;
   }
   expect(run.bosses).toHaveLength(2);
   expect(s.phase).toBe('combat');

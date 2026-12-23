@@ -12,9 +12,11 @@ export const TUNING = {
   /** On top of the numbers in bosses.ts. */
   bossHp: 2.6,
   /** Enemy and boss health on each stage, measured with simulated careers. Not a smooth line: some stages have harder machines, so they get less health. */
-  stageHp: [10, 60, 150, 260, 350, 540, 880, 1200, 1600, 2500, 6000, 14000, 18000, 21000, 27000, 41000, 53000, 62000, 90000, 150000, 200000, 240000, 320000, 480000, 800000, 1500000, 2600000, 3800000, 4500000, 4900000],
+  stageHp: [10, 60, 150, 260, 320, 540, 880, 1200, 1600, 2200, 6000, 16000, 18000, 18500, 25000, 37000, 53000, 62000, 90000, 135000, 200000, 200000, 340000, 520000, 720000, 1150000, 2200000, 3800000, 4600000, 4900000],
   /** The first waves of stage 1 are weaker still, so that a very first run gets to build something. */
   welcome: [0.25, 0.4, 0.55, 0.7, 0.85],
+  /** Endless starts at this share of the furthest stage won, so it is neither empty for a strong robot nor closed to a weak one. */
+  endlessStart: 0.15,
   /** Waves with an elite. */
   eliteWaveHp: 1.35,
   /** A share of an armoured enemy's hit always gets through. */

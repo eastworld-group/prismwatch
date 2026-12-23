@@ -39,6 +39,7 @@ export function startBoss(run: Battle) {
   let hp = def.hp * run.rules.hp * TUNING.bossHp;
   if (s.config.endless) {
     // The first boss already includes 14 waves of growth.
+    hp *= TUNING.stageHp[s.config.stage - 1]! * TUNING.endlessStart;
     for (let n = TUNING.waves; n < s.wave; n++) hp *= WAVE.endlessGrowth;
   } else hp *= TUNING.stageHp[s.config.stage - 1]!;
   if (mini) hp *= BOSS.miniHp;

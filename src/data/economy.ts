@@ -131,6 +131,6 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   ...steps('slotMax', 'slotMax', (n) => `Raise a place to level ${n}`, [['Oiled up', 5, 20], ['Overbuilt', 15, 80], ['Heavy duty', 30, 300], ['No room left', 60, 1500]]),
   ...steps('tierMax', 'tierMax', (n) => `Own an item of tier ${TIER_NAMES[Number(n) - 1]}`, [['Shiny', 3, 30], ['Purple reign', 4, 80], ['Museum piece', 5, 300], ['Crown jewel', 6, 800], ['One of a kind', 7, 2000]]),
   ...steps('merges', 'merges', (n) => (n === '1' ? 'Merge items once' : `Merge items ${n} times`), [['Three into one', 1, 10], ['Scrapyard chef', 30, 100]]),
-  ...steps('endless', 'endless', (n) => `Reach wave ${n} in Endless`, [['Still here', 20, 50], ['Night shift', 35, 100], ['No sunrise', 60, 200]]),
+  ...steps('endless', 'endless', (n) => `Reach wave ${n} in Endless`, [['Still here', 20, 50], ['Night shift', 35, 100], ['No sunrise', 50, 200]]),
   ...steps('ascension', 'ascension', (n) => `Clear Ascension ${n}`, [['Higher', 1, 100], ['Highest', 10, 500]]),
 ];

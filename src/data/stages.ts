@@ -2,7 +2,7 @@ import type { BossId, CardEffect, EnemyId, FlatId, StageDef, StatId, TwistId } f
 import { BOSSES } from './bosses';
 import { ENEMIES, FOES } from './enemies';
 
-export const WAVE = { initial: 16, increment: 4, elitePoints: 12, eliteEvery: 5, endlessGrowth: 1.13 } as const;
+export const WAVE = { initial: 16, increment: 4, elitePoints: 12, eliteEvery: 5, endlessGrowth: 1.22 } as const;
 export const waveBudget = (wave: number) => WAVE.initial + WAVE.increment * wave;
 
 type Foe = Exclude<EnemyId, BossId>;

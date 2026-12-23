@@ -8,6 +8,7 @@ Items with tiers, the road 1, 3, 6, 12, 24, part-by-part drawings, new menus, ro
 - Gravity Charge as third weapon made a robot 4 to 7 times stronger, others almost nothing. It reaches less far and less often
 - Bram's backpack was a shield. A shield does not kill, so he fell 12 times behind. He carries a forge flame now, the shield is third
 - One place without a drop could hold up the first evolution until run 21. One find of every run goes to the place that is furthest behind
+- Endless began equally weak for everyone, so a strong robot could go on for more than half an hour. It starts at the furthest stage won now and grows faster: 12 to 20 minutes at x1
 
 ## Codex read Claude's rules. Fixed
 - A second tap on an evolution could answer the next question when the items were better than needed
@@ -23,6 +24,7 @@ Items with tiers, the road 1, 3, 6, 12, 24, part-by-part drawings, new menus, ro
 - Tiles in a full bag overlapped. A full bag is also drawn faster
 - "Wear 1 better item" could swap five and lose a set bonus. Equal tiers are never swapped now
 - A chest called a spare copy "Worn now". The keyboard focus was lost on leaving a choice
+- A double tap on the gold button of the Items page bought two different upgrades
 - The build button of a robot lay below the screen, set bonuses were a small wall of text, and the road was three screens long
 
 ## Rejected

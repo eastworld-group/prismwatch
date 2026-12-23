@@ -1,4 +1,4 @@
-import { SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type WeaponId } from '../contracts';
+import { SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
 import { CHAPTERS, ECONOMY, EVEN, FORMS, GUN_AT, HERO, lessonOf, OWN_SLOTS, SET_DEFS, SIDE_POWER, SLOT_DEFS, STAGES, STARTERS, TUNING, TURRET } from '../data';
 import { pieces, ranks, setOf, tierOf } from './items';
 import { buildDef, ownSet, sideWay } from './road';
@@ -114,7 +114,8 @@ function build(s: Save, lesson = 0, rating = false) {
 export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | 'endless'>): RunConfig {
   const lesson = options.endless ? 0 : lessonOf(s.losses[options.stage]);
   const start = s.colour ? STARTERS[s.colour].filter((_, i) => s.stagesWon.includes(CHAPTERS[i]!.last)) : [];
-  return { ...options, ...build(s, lesson).config, start, ascension: options.endless ? 0 : s.ascension };
+  const stage = options.endless ? Math.max(1, ...s.stagesWon) as StageId : options.stage;
+  return { ...options, stage, ...build(s, lesson).config, start, ascension: options.endless ? 0 : s.ascension };
 }
 
 export function power(s: Save): number {
