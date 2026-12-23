@@ -105,7 +105,7 @@ export function step(run: Battle) {
     run.emit({ tick: s.tick, kind: 'wave-start', wave: s.wave });
     if (s.config.endless && !bossWave) scheduleEndless(run);
   }
-  if (bossWave && !s.boss) startBoss(run);
+  if (!s.boss && (bossWave || (!s.waveTick && !s.config.endless))) startBoss(run);
   spawnDue(run);
   run.grid.rebuild();
   updateAim(run);
@@ -117,7 +117,7 @@ export function step(run: Battle) {
   fireWeapons(run);
   flyProjectiles(run);
   burn(run);
-  const hadBoss = !!s.boss;
+  const hadBoss = bossWave && !!s.boss;
   resolveDeaths(run);
   if (!hadBoss || s.boss) {
     advanceEnemies(run);

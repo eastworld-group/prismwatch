@@ -1,6 +1,7 @@
 import type { AimState, Command } from '../../contracts';
 import { BOSS, ENEMIES, FOES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
+import { markTargetX, tangled } from '../foes/boss';
 import { fallSpeed } from '../foes/fall';
 import { statsOf } from './state';
 import { damage } from './damage';
@@ -16,9 +17,11 @@ export function aimCommand(run: Battle, c: Command) {
   if (c.kind === 'speed') aim.speed = c.speed;
   if (c.kind === 'auto-aim') aim.auto = c.enabled;
   if (c.kind === 'aim') {
-    aim.x = Math.round(c.x);
-    aim.y = Math.min(lowestAim, Math.round(c.y));
-    tracking.hand = { x: aim.x, y: aim.y };
+    tracking.hand = { x: Math.round(c.x), y: Math.min(lowestAim, Math.round(c.y)) };
+    if (!tangled(run)) {
+      aim.x = tracking.hand.x;
+      aim.y = tracking.hand.y;
+    }
     tracking.target = 0;
     tracking.speed = boss?.attack ? 1 : aim.speed ?? 1;
     aim.handUntil = tick + lock.handTicks * tracking.speed;
@@ -76,10 +79,10 @@ function steer(run: Battle, auto: boolean) {
   for (let i = 0; i < count; i++) {
     let dx: number, dy: number, id: number, wait: number;
     if (marks) {
-      const mark = marks[i]!;
-      if (mark.lit >= mark.need) continue;
-      dx = mark.x - gun.x;
-      dy = mark.y - gun.y;
+      const target = markTargetX(run, i);
+      if (target === null) continue;
+      dx = target - gun.x;
+      dy = marks[i]!.y - gun.y;
       id = -1 - i;
       wait = i;
     } else {
@@ -130,7 +133,9 @@ function steer(run: Battle, auto: boolean) {
       const ax = aim.x - gun.x, ay = aim.y - gun.y;
       if (Math.abs(ax * y - ay * x) < lock.slugFineWidth * (ax * x + ay * y)) limit = lock.slugTurn;
     }
-    tracking.aligned = turn(aim, x, y, limit);
+    tracking.aligned = turn(aim, x, y, tangled(run) ? limit * BOSS.tangledTurn : limit);
+  } else if (hand && tangled(run)) {
+    turn(aim, hx, hy, lock.assistTurn * BOSS.tangledTurn);
   } else if (hand) {
     aim.x = hand.x;
     aim.y = hand.y;
@@ -155,7 +160,8 @@ export function updateAim(run: Battle) {
   for (let i = 0; i < e.count; i++) {
     const dx = e.x[i]! - gun.x, dy = e.y[i]! - gun.y;
     const dot = dx * ax + dy * ay;
-    const inside = dot > 0 && Math.abs(dx * ay - dy * ax) <= width * dot + radiusOf(e, i) * length;
+    const radius = boss?.mini && boss.id === e.id[i] ? ENEMIES[e.kind[i]!]!.radius * BOSS.miniSize : radiusOf(e, i);
+    const inside = dot > 0 && Math.abs(dx * ay - dy * ax) <= width * dot + radius * length;
     const visible = e.y[i]! >= 0 && e.hp[i]! > 0;
     if (visible && inside && echo) e.lockUntil[i] = tick + 1 + echo.params.ticks! * echo.copies;
     e.lit[i] = Number(visible && (inside || tick < e.lockUntil[i]!));
@@ -163,7 +169,9 @@ export function updateAim(run: Battle) {
   const marks = boss?.attack?.marks;
   if (!marks) return;
   for (let i = 0; i < marks.length; i++) {
-    const mark = marks[i]!, dx = mark.x - gun.x, dy = mark.y - gun.y;
+    const target = markTargetX(run, i);
+    if (target === null) continue;
+    const mark = marks[i]!, dx = target - gun.x, dy = mark.y - gun.y;
     if (dx * ax + dy * ay > 0 && Math.abs(dx * ay - dy * ax) <= mark.radius * length) {
       mark.lit = Math.min(mark.need, mark.lit + (auto ? BOSS.autoFill : 1));
     }

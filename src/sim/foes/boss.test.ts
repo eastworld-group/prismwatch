@@ -22,10 +22,12 @@ function play(stage: number, strength = 1.6) {
   const hashes = [];
   for (let n = 0; n < 8000 && s.phase === 'combat'; n++) {
     const warning = s.boss?.attack;
-    const mark = warning && warning.tick >= 24 && warning.marks.find(m => m.lit < m.need);
+    const mark = warning && warning.tick >= 24 && warning.marks.find((m, i) =>
+      m.open && m.lit < m.need && (warning.rule !== 'true-one' || i === warning.real));
     if (mark) {
-      send(run, { kind: 'aim',
-        tick: s.tick, seq: n, x: Math.round(mark.x), y: Math.round(mark.y) });
+      const centre = s.enemies.x[s.enemies.id.indexOf(s.boss!.id)]!;
+      const x = warning.rule === 'mirror' ? 2 * centre - mark.x : mark.x;
+      send(run, { kind: 'aim', tick: s.tick, seq: n, x: Math.round(x), y: Math.round(mark.y) });
     } else if (s.boss) {
       const i = s.enemies.id.indexOf(s.boss.id);
       send(run, { kind: 'aim', x: Math.round(s.enemies.x[i]!), y: Math.round(s.enemies.y[i]!), tick: s.tick, seq: n });

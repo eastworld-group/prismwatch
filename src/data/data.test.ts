@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { HOOKS, STATS } from '../contracts/content';
 import { FIELD_W, TICKS_PER_SECOND } from '../contracts';
-import { ASCENSION, ascensionRules, BOSSES, CARDS, CRATES, ECONOMY, ENEMIES, GEAR, partCost, PARTS, PATHS, ROBOTS, STAGES, rustyCost, TUNING, WEAPONS } from './index';
+import { ASCENSION, ascensionRules, BOSSES, CARDS, CRATES, ECONOMY, ENEMIES, GEAR, levelCost, partCost, PARTS, PATHS, ROBOTS, STAGES, TUNING, WEAPONS } from './index';
 
 const points = Object.fromEntries(ENEMIES.map((e) => [e.id, e.points]));
 
 describe('content', () => {
-  it('introduces six bosses and brings four back with escorts', () => {
+  it('gives every stage its own boss and brings an earlier boss back on wave eight', () => {
     expect(STAGES.map(s => s.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     const finals = STAGES.map(s => s.waves.at(-1)!);
-    expect(new Set(finals.slice(0, 6).map(w => w.boss))).toEqual(new Set(BOSSES.map(b => b.id)));
-    expect(BOSSES).toHaveLength(6);
+    expect(finals.map(w => w.boss)).toEqual(BOSSES.map(b => b.id));
+    expect(new Set(finals.map(w => w.boss)).size).toBe(10);
     finals.forEach((wave, i) => {
-      expect(BOSSES.some(b => b.id === wave.boss)).toBe(true);
+      const waves = STAGES[i]!.waves;
+      expect(waves.filter(w => w.mini)).toHaveLength(1);
+      expect(finals.slice(0, Math.max(1, i)).map(w => w.boss)).toContain(waves[7]!.mini);
       expect(!!Object.keys(wave.enemies).length).toBe(i >= 6);
       expect(wave.elite).toBeUndefined();
     });
@@ -21,14 +23,20 @@ describe('content', () => {
   it.each(BOSSES)('$name leaves time to aim even at maximum ascension', boss => {
     const { warningCut } = ascensionRules(ASCENSION.length);
     const reaction = 0.4 * TICKS_PER_SECOND;
+    expect(boss.attacks).toHaveLength(3);
+    expect([1, 2]).toContain(boss.second.attacks.length);
     for (const attack of [...boss.attacks, ...boss.second.attacks]) {
       const warning = attack.warnTicks - warningCut;
-      const aim = attack.marks.reduce((sum, mark) => sum + mark.need, 0);
-      expect(warning).toBeGreaterThanOrEqual(90);
+      const targets = attack.rule === 'true-one' ? 1 : attack.marks.length;
+      const aim = attack.rule === 'true-one' ? Math.max(...attack.marks.map(m => m.need))
+        : attack.marks.reduce((sum, mark) => sum + mark.need, 0);
+      expect(warning).toBeGreaterThanOrEqual(BOSSES.indexOf(boss) >= 6 ? 2 * TICKS_PER_SECOND : 90);
       expect(aim).toBeGreaterThan(0);
       // Even allowing another reaction interval to move between targets.
-      expect(aim + attack.marks.length * reaction).toBeLessThanOrEqual(warning);
+      expect(aim + targets * reaction).toBeLessThanOrEqual(warning);
       for (const mark of attack.marks) {
+        if (mark.open) expect((mark.open[1] - mark.open[0]) * warning).toBeGreaterThanOrEqual(mark.need + reaction);
+        if (mark.to) expect(Math.abs(mark.to.x) + boss.sway + mark.radius).toBeLessThanOrEqual(FIELD_W / 2);
         expect(Math.abs(mark.x) + boss.sway + mark.radius).toBeLessThanOrEqual(FIELD_W / 2);
         expect(boss.y + mark.y).toBeGreaterThan(mark.radius);
       }
@@ -71,6 +79,6 @@ describe('content', () => {
     for (const c of Object.values(CRATES)) expect(c.odds.reduce((a, b) => a + b)).toBe(100);
   });
   it('pays enough for a first upgrade even when the very first run ends in wave 1', () => {
-    expect(ECONOMY.base).toBeGreaterThanOrEqual(Math.max(partCost(2), rustyCost(2)));
+    expect(ECONOMY.base).toBeGreaterThanOrEqual(Math.max(partCost(2), levelCost(2)));
   });
 });

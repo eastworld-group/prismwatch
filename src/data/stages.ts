@@ -1,4 +1,5 @@
 import type { BossId, EnemyId, StageDef } from '../contracts';
+import { BOSSES } from './bosses';
 import { ENEMIES, FOES } from './enemies';
 
 export const WAVE = { initial: 10, increment: 4, elitePoints: 12, eliteEvery: 5, endlessGrowth: 1.13 } as const;
@@ -12,7 +13,7 @@ type Mix = Partial<Record<Foe, number>>;
 function district(id: number, name: string, look: StageDef['look'], boss: BossId,
   [a, b, c, d, e]: [Foe, Foe, Foe, Foe, Foe], escort: Mix = {}): StageDef {
   const waves: StageDef['waves'][number][] = [];
-  function wave(first: Foe, second?: Foe, third?: Foe, elite?: Foe) {
+  function wave(first: Foe, second?: Foe, third?: Foe, elite?: Foe, mini?: BossId) {
     let left = waveBudget(waves.length + 1) - (elite ? WAVE.elitePoints : 0);
     const enemies: Mix = {};
     // Something is always falling on the city.
@@ -28,7 +29,7 @@ function district(id: number, name: string, look: StageDef['look'], boss: BossId
     if (second) spend(second, third ? 0.55 : 1);
     if (third) spend(third, 1);
     if (left) spend('warhead', 1);
-    waves.push({ enemies, elite: elite && { enemy: elite, points: WAVE.elitePoints } });
+    waves.push({ enemies, elite: elite && { enemy: elite, points: WAVE.elitePoints }, mini });
   }
   wave(a);
   wave(b, a);
@@ -37,7 +38,7 @@ function district(id: number, name: string, look: StageDef['look'], boss: BossId
   wave(b, a, undefined, c);
   wave(c, a, b);
   wave(d, a);
-  wave(b, d, c);
+  wave(b, d, c, undefined, BOSSES[id - 2]!.id);
   wave(c, d);
   wave(a, c, undefined, d);
   wave(e, b);
@@ -60,7 +61,7 @@ export const STAGES: readonly StageDef[] = [
       { enemies: { warhead: 9 }, elite: { enemy: 'hulk', points: 12 } },
       { enemies: { scout: 8, dart: 10, warhead: 4 } },
       { enemies: { dart: 26, hulk: 2 } },
-      { enemies: { warhead: 9, scout: 6, hulk: 2 } },
+      { enemies: { warhead: 9, scout: 6, hulk: 2 }, mini: 'rivetmaw' },
       { enemies: { scout: 8, swarmer: 12, hulk: 3 } },
       { enemies: { warhead: 10, swarmer: 6, hulk: 2 }, elite: { enemy: 'hulk', points: 12 } },
       { enemies: { scout: 12, warhead: 6, hulk: 3 } },
@@ -75,8 +76,8 @@ export const STAGES: readonly StageDef[] = [
   district(4, 'Forklight Bridge', 'storm', 'splitjaw', ['weaver', 'swarmer', 'splitter', 'warden', 'bomber']),
   district(5, 'Glacier Exchange', 'ice', 'hail-cabinet', ['hulk', 'mender', 'warden', 'bomber', 'weaver']),
   district(6, 'Veto Spire', 'void', 'siege-parliament', ['warden', 'weaver', 'bomber', 'hulk', 'mender']),
-  district(7, 'Silkline Junction', 'toxic', 'spindle-nest', ['splitter', 'swarmer', 'weaver', 'mender', 'warden'], { swarmer: 8, splitter: 2 }),
-  district(8, 'Cinder Basin', 'ash', 'kilnback', ['hulk', 'warden', 'mender', 'bomber', 'splitter'], { hulk: 2, bomber: 1 }),
-  district(9, 'Mirror Cut', 'mirror', 'splitjaw', ['weaver', 'bomber', 'splitter', 'swarmer', 'hulk'], { weaver: 4, warden: 1 }),
-  district(10, 'Crownfall', 'crown', 'siege-parliament', ['warden', 'mender', 'hulk', 'weaver', 'bomber'], { warden: 2, mender: 1, weaver: 2 }),
+  district(7, 'Silkline Junction', 'toxic', 'shuttlewight', ['splitter', 'swarmer', 'weaver', 'mender', 'warden'], { swarmer: 8, splitter: 2 }),
+  district(8, 'Cinder Basin', 'ash', 'ladlejack', ['hulk', 'warden', 'mender', 'bomber', 'splitter'], { hulk: 2, bomber: 1 }),
+  district(9, 'Mirror Cut', 'mirror', 'twinpane', ['weaver', 'bomber', 'splitter', 'swarmer', 'hulk'], { weaver: 4, warden: 1 }),
+  district(10, 'Crownfall', 'crown', 'hollow-crown', ['warden', 'mender', 'hulk', 'weaver', 'bomber'], { warden: 2, mender: 1, weaver: 2 }),
 ];

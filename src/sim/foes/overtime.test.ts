@@ -1,12 +1,10 @@
 import { expect, it } from 'vitest';
-import type { BossId, StageId } from '../../contracts';
 import { BOSS, STAGES, TUNING } from '../../data';
 import { createSim } from '..';
 
-const stages = STAGES.filter((s, i) => STAGES.findIndex((o) => o.waves.at(-1)!.boss === s.waves.at(-1)!.boss) === i);
-
-it.each(stages.map((s) => [s.waves.at(-1)!.boss as BossId, s.id as StageId]))('%s cannot stall a run, even when it cannot be beaten', (boss, stage) => {
-  const sim = createSim({ seed: 4, stage, ascension: 0, endless: false, robot: 'rook', robotLevel: 1, loadout: ['cryo-beam'], effects: [] });
+it.each(STAGES)('stage $id cannot stall a run, even when its boss cannot be beaten', ({ id: stage, waves }) => {
+  const boss = waves.at(-1)!.boss;
+  const sim = createSim({ seed: 4, stage, ascension: 0, endless: false, robot: 'rook', robotLevel: 1, loadout: ['cryo-beam'], effects: [], turrets: [] });
   const state = sim.state as { -readonly [K in keyof typeof sim.state]: (typeof sim.state)[K] };
   state.wave = TUNING.waves - 1; state.waveTick = TUNING.waveTicks - 1;
   let seen = false;
