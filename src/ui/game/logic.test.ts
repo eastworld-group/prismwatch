@@ -220,10 +220,10 @@ describe('tips', () => {
   const fight = (cards: string[] = [], threats: { kind: string }[] = []) => ({ phase: 'combat' as const, draft: null, cards, threats });
   const choice = (cards: string[] = []) => ({ ...fight(cards), phase: 'draft' as const, draft: { visitor: null, level: 1, worth: 1, offers: ['power'] } });
 
-  it('says once that the robot fights by itself', () => {
+  it('says once that Rusty fights by himself', () => {
     const tips = createTips();
-    expect(tips.update(fight(), 0)).toMatch(/fights by itself/);
-    expect(tips.update(fight(), 1000)).toMatch(/fights by itself/);
+    expect(tips.update(fight(), 0)).toMatch(/fights by himself/);
+    expect(tips.update(fight(), 1000)).toMatch(/fights by himself/);
     expect(tips.update(fight(), 9000)).toBe('');
   });
   it('explains the first card, then families, and the first bomb', () => {
