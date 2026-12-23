@@ -163,16 +163,20 @@ export interface PowerFlight {
   readonly cut: EntityId[];
 }
 
-/** The one shot only the player can fire. Auto-aim never does. */
+/** The big shot. The robot picks its target and fires it by itself. Every third one is golden. */
 export interface PowerState {
   readonly kind: PowerKind;
   /** 0 to 1. It fills by itself and can be fired at 1. */
   charge: number;
-  /** The thumb is down. */
-  drawing: boolean;
-  /** Ticks the thumb has held a full charge. Letting go in the last `POWER.gold` ticks of each `POWER.beat` is perfect. */
-  held: number;
-  /** Ticks left of faster weapons after a perfect shot, from a card. */
+  /** Fired so far in this run. */
+  shots: number;
+  /** Ticks into the short wind-up before it leaves, 0 while it waits. */
+  windup: number;
+  /** Where it is about to go, during the wind-up. */
+  to: { x: number; y: number } | null;
+  /** Ticks at full charge without a target worth it. */
+  waited: number;
+  /** Ticks left of faster weapons after a golden shot, from a card. */
   rush: number;
   flights: PowerFlight[];
 }
@@ -228,8 +232,6 @@ export interface SimState {
   picksOwed: number;
   rerollsLeft: number;
   bansLeft: number;
-  /** The weapon the player builds around, or null. */
-  focus: WeaponId | null;
   /** Colour mixes in effect. */
   fusions: FusionColour[];
   kills: number;

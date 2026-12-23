@@ -1,12 +1,13 @@
 import { ELITE, ENEMIES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { fused } from './fusions';
-import { blast } from './ground';
+import { blast, ignite } from './ground';
+import { worth } from './power';
 import { launch, launchFromRack, salvo } from './launch';
 import { absorb, onBaseHit } from './skills';
 import { freeze } from './statuses';
 import { seekers, target } from './targeting';
-import { WALL } from './state';
+import { alight, WALL } from './state';
 
 function onKill(run: Battle, i: number, source: number) {
   const { enemies: e, tick } = run.state;
@@ -59,6 +60,8 @@ export function resolveDeaths(run: Battle) {
         if (e.hp[k]! > 0 && e.y[k]! >= 0) freeze(run, source, k, blackout.params.ticks! * blackout.copies);
       }
     }
+    const wild = hooks.get('wildfire')?.params;
+    if (wild && alight(run, i) && run.fires.count < wild.most!) ignite(run, 0, e.x[i]!, e.y[i]!, wild.radius! * run.build.stats['splash-radius'], worth(run, wild.share!), wild.ticks!);
     const hunter = hooks.get('hunter');
     if (hunter && state.kills % hunter.params.every! === 0) run.combat.progress.drones++;
     // Only a direct kill launches it, so drones cannot feed themselves. One that is owed waits for the next.

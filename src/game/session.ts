@@ -6,7 +6,7 @@ export interface SessionOptions {
   readonly createSim: CreateSim;
   readonly newRun: () => RunConfig;
   /** Read at the start of every run, since the player can change them in the menu. */
-  readonly settings: () => { readonly speed: Speed; readonly autoAim: boolean };
+  readonly settings: () => { readonly speed: Speed };
   /** Called once when a run is won or lost. */
   readonly onResult: (result: RunResult) => void;
   readonly onLeave: () => void;
@@ -14,7 +14,7 @@ export interface SessionOptions {
   readonly onSnapshot?: (run: StoredRun | null) => void;
   /** Every frame, for sound. The events are borrowed. */
   readonly onFrame?: (frame: RenderFrame) => void;
-  readonly onSettings?: (settings: { speed: Speed; autoAim: boolean }) => void;
+  readonly onSettings?: (settings: { speed: Speed }) => void;
 }
 
 /**
@@ -25,7 +25,6 @@ export class Session {
   private sim!: Sim;
   private readonly clock = new FixedClock();
   private speed: Speed = 1;
-  private autoAim = false;
   private paused = false;
   private seq = 0;
   private commands: Command[] = [];
@@ -45,7 +44,6 @@ export class Session {
       if (this.restoring || this.left) return;
       if (body.kind === 'speed') return this.actions.setSpeed(body.speed);
       this.send(body);
-      if (body.kind === 'auto-aim') { this.autoAim = body.enabled; this.saved(); }
     },
     setSpeed: (speed) => {
       if (this.restoring || this.left || speed === this.speed) return;
@@ -109,7 +107,7 @@ export class Session {
     this.restoring = sim;
     try {
       const { state } = sim, discarded: SimEvent[] = [];
-      let speed: Speed = 1, autoAim = false, index = 0;
+      let speed: Speed = 1, index = 0;
       let deadline = performance.now() + 10;
       while (state.tick < run.tick || index < run.commands.length) {
         if (performance.now() >= deadline) {
@@ -123,7 +121,6 @@ export class Session {
           sim.send(command);
           index++;
           if (command.kind === 'speed') speed = command.speed;
-          if (command.kind === 'auto-aim') autoAim = command.enabled;
           // Draft actions apply immediately. Combat inputs at the saved tick stay queued.
           if (!draft) continue;
         } else if (state.phase !== 'combat' || state.tick >= run.tick || (command && command.tick < state.tick)) {
@@ -138,7 +135,6 @@ export class Session {
       this.commands = [...run.commands];
       this.seq = (this.commands.at(-1)?.seq ?? -1) + 1;
       this.speed = speed;
-      this.autoAim = autoAim;
       this.paused = true;
       this.left = false;
       this.resultShown = false;
@@ -154,7 +150,7 @@ export class Session {
   private begin(): void {
     this.left = false;
     this.restoring = null;
-    ({ speed: this.speed, autoAim: this.autoAim } = this.options.settings());
+    ({ speed: this.speed } = this.options.settings());
     this.sim = this.options.createSim(this.options.newRun());
     this.commands = [];
     this.seq = 0;
@@ -163,12 +159,13 @@ export class Session {
     this.resultShown = false;
     this.clock.reset();
     this.send({ kind: 'speed', speed: this.speed });
-    if (this.autoAim) this.send({ kind: 'auto-aim', enabled: true });
+    // The robot always fights by itself. A finger on the sky turns the gun for a moment.
+    this.send({ kind: 'auto-aim', enabled: true });
     this.snapshot();
   }
 
   private saved(): void {
-    this.options.onSettings?.({ speed: this.speed, autoAim: this.autoAim });
+    this.options.onSettings?.({ speed: this.speed });
   }
 
   private send(body: CommandBody): void {

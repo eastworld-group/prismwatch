@@ -1,5 +1,6 @@
-import type { CardDef, CardId, Colour, SimState, Visitor, WeaponId } from '../../contracts';
-import { CARDS, DRAFT, ENEMIES, PAIRS, STAGES, TUNING, typeOf, WEAPONS } from '../../data';
+import type { CardDef, CardId, Colour, SimState, Visitor } from '../../contracts';
+import { CARDS, DRAFT, ENEMIES, familyCounts, PAIRS, STAGES, TUNING, kindOf, WEAPONS } from '../../data';
+import { joinFamily } from '../combat/families';
 import { applyEffect, createBuild, weaponStats } from '../build';
 import type { Draft, Run } from '../run';
 
@@ -18,9 +19,6 @@ function record(s: SimState) {
 
 const pairs = new Set(PAIRS.map(c => c.id));
 const fusions = CARDS.filter(c => c.effect.kind === 'fusion');
-/** A card that makes this weapon better, or puts it on the robot. */
-const about = ({ effect: e, needs }: CardDef, weapon: WeaponId) =>
-  'weapon' in e ? e.weapon === weapon : e.kind !== 'all' && !!needs?.weapons?.includes(weapon);
 const growth = (c: CardDef) => c.effect.kind === 'build' || c.effect.kind === 'rank';
 const personal = (c: CardDef) => !growth(c) && !!c.needs?.weapons?.length;
 const fits = (c: CardDef) => c.effect.kind === 'fusion' || personal(c);
@@ -41,12 +39,16 @@ function eligible({ state: s, build }: Run) {
   const { banned, core } = record(s);
   const ranks = new Map(s.weapons.map(w => [w.weapon, w.rank]));
   const colours = new Map<Colour, number>();
-  let freeze = build.hooks.has('blackout') || s.skill?.id === 'deep-freeze';
-  let direct = false;
+  let freeze = build.hooks.has('blackout') || build.hooks.has('frost') || s.skill?.id === 'deep-freeze';
+  let direct = false, slowing = build.hooks.has('ice-rounds') || build.hooks.has('frost'), burning = build.hooks.has('burn-rounds'), blasts = build.hooks.has('blast-rounds') || build.hooks.has('lock-blast') || build.hooks.has('cluster-warheads') || build.hooks.has('airstrike');
   for (const { weapon, rank } of s.weapons) {
     const colour = weapons.get(weapon)!.colour;
     colours.set(colour, Math.max(rank, colours.get(colour) ?? 0));
-    freeze ||= !!weaponStats(build, weapon, rank).freezeEvery;
+    const stats = weaponStats(build, weapon, rank);
+    freeze ||= !!stats.freezeEvery;
+    slowing ||= !!stats.slow;
+    burning ||= !!stats.burnDps;
+    blasts ||= !!stats.splash;
     direct ||= weapon !== 'shield-pylon' && weapon !== 'gravity-charge';
   }
   const copies = new Map<CardId, number>();
@@ -58,6 +60,7 @@ function eligible({ state: s, build }: Run) {
     if (core && rarity === 'common') return false;
     if (banned.has(id) || (copies.get(id) ?? 0) >= maxCopies) return false;
     if (s.level < (needs?.minLevel ?? 0) || needs?.cards?.some(c => !copies.has(c))) return false;
+    if ((needs?.slowing && !slowing && !freeze) || (needs?.burning && !burning) || (needs?.blasts && !blasts)) return false;
     const required = pairs.has(id) ? DRAFT.pairRank : 1;
     if (needs?.weapons?.some(w => !s.config.loadout.includes(w) || (ranks.get(w) ?? 0) < required)) return false;
     const colourRank = effect.kind === 'fusion' ? TUNING.fusion.rank : 1;
@@ -95,7 +98,10 @@ function eligible({ state: s, build }: Run) {
     const missing = c.needs!.colours!.filter(k => (colours.get(k) ?? 0) < TUNING.fusion.rank);
     if (missing.length === 1) ready.add(missing[0]!);
   }
-  function weight({ effect, weight }: CardDef) {
+  const held = familyCounts(s.cards);
+  function weight({ effect, weight, family }: CardDef) {
+    // What is started comes back more often, so a plan can be followed.
+    if (family && effect.kind !== 'build') weight *= Math.min(DRAFT.familyMost, 1 + held[family] * DRAFT.familyPull);
     return effect.kind === 'rank' && ranks.get(effect.weapon) === TUNING.fusion.rank - 1
       && ready.has(weapons.get(effect.weapon)!.colour) ? weight * DRAFT.fusionWeight : weight;
   }
@@ -113,7 +119,7 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
     const choices = available.filter(matches);
     if (!choices.length || offers.length >= limit) return;
     const fresh = choices.filter(c => !avoid.includes(c.id));
-    const seen = fresh.length ? fresh : choices, kinds = new Set(offers.map(typeOf)), other = seen.filter(c => !kinds.has(typeOf(c)));
+    const seen = fresh.length ? fresh : choices, kinds = new Set(offers.map(kindOf)), other = seen.filter(c => !kinds.has(kindOf(c)));
     // Three cards that do three different kinds of thing.
     const candidates = other.length ? other : seen;
     let roll = run.draftRng.float() * candidates.reduce((sum, c) => sum + weight(c), 0);
@@ -132,15 +138,10 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
     entry.shown = entry.shown.filter(id => id !== card.id);
     entry.shown.push(card.id);
   }
-  const { focus } = run.state;
-  const focused = (c: CardDef) => focus !== null && about(c, focus);
-  const needFocus = !offers.some(focused) && available.some(focused);
-  /** Places to keep free for a card of this kind and one for the focus. One card can be both. */
-  const room = (kind: ((c: CardDef) => boolean) | null) => kind ? 1 + Number(needFocus && !available.some(c => kind(c) && focused(c))) : Number(needFocus);
   const pair = recipes.find(c => pairs.has(c.id));
-  if (pair && !offers.some(c => pairs.has(c.id)) && offers.length < limit - room(needGrowth ? growth : null)) offerRecipe(pair);
+  if (pair && !offers.some(c => pairs.has(c.id)) && offers.length < limit - Number(needGrowth)) offerRecipe(pair);
   const needPersonal = !needGrowth && !offers.some(growth) && !offers.some(personal) && available.some(personal);
-  const kind = needGrowth ? growth : needPersonal ? personal : null, reserve = room(kind);
+  const reserve = Number(needGrowth || needPersonal);
   for (const c of recipes) {
     if (offers.length >= limit - reserve) break;
     if (c.effect.kind === 'fusion') offerRecipe(c);
@@ -149,10 +150,6 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
     const build = (c: CardDef) => c.effect.kind === 'build';
     const reservedFit = Number(!offers.some(fits) && available.some(fits));
     for (let n = offers.filter(build).length; n < DRAFT.openingBuilds && offers.length < limit - reservedFit; n++) draw(build);
-  }
-  if (needFocus && !offers.some(focused)) {
-    const both = kind && offers.length === limit - 1 && available.some(c => kind(c) && focused(c));
-    draw(c => focused(c) && (!both || kind(c)));
   }
   if (!offers.some(growth)) draw(growth);
   if (needPersonal) draw(personal);
@@ -163,8 +160,9 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
 
 function pick(run: Run, id: CardId) {
   const { state: s, build } = run;
-  const effect = cards.get(id)!.effect;
+  const card = cards.get(id)!, { effect } = card;
   s.cards.push(id);
+  joinFamily(run, card);
   switch (effect.kind) {
     case 'build':
       s.weapons.push({ weapon: effect.weapon, rank: 1, cooldown: 0, ramp: 0, targets: [], end: null });
@@ -258,10 +256,6 @@ export const draft: Draft = {
     const current = s.draft;
     if (s.phase !== 'draft' || !current) return;
     const { offers, visitor } = current;
-    if (command.kind === 'focus') {
-      if (command.weapon === null || s.config.loadout.includes(command.weapon)) s.focus = command.weapon;
-      return;
-    }
     if (visitor && (command.kind === 'ban' || command.kind === 'reroll')) return;
     switch (command.kind) {
       case 'reroll':

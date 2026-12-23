@@ -12,7 +12,7 @@ it('plays the same run twice with the same end', () => {
   expect(simulate(createSim, 'human', fresh())).toEqual(simulate(createSim, 'human', fresh()));
 });
 it('a new player loses the first runs but always comes home with something to buy', () => {
-  const { runs, error } = career(createSim, 1, 4, 'human');
+  const { runs, error } = career(createSim, 1, 4, 'random');
   expect(error).toBeUndefined();
   expect(runs[0]!.won).toBe(false);
   for (const run of runs) expect(run.bought).toBeGreaterThan(0);
@@ -33,7 +33,8 @@ it.each([1, 2, 4] as const)('delays the human turn by 0.2 real seconds at x%i', 
   }, 'human', fresh(), speed);
   expect(turns.length).toBeGreaterThan(2);
   const interval = 30 * speed;
-  expect(turns.every(tick => tick % interval === 12 * speed)).toBe(true);
+  // Before the first card choice, where no boss has changed the clock.
+  expect(turns.slice(0, 3).every(tick => tick % interval === 12 * speed)).toBe(true);
   expect(turns.some((tick, i) => i && tick - turns[i - 1]! === interval)).toBe(true);
 });
 

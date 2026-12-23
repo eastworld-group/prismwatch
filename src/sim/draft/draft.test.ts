@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { RunConfig, SimEvent, SimState, WeaponId } from '../../contracts';
 import { HOOKS } from '../../contracts';
 import { applyEffect, weaponStats } from '../build';
-import { CARDS, ENEMIES, PAIRS, TUNING, typeOf, WEAPONS } from '../../data';
+import { CARDS, ENEMIES, FAMILIES, kindOf, PAIRS, TUNING, WEAPONS } from '../../data';
 import { Rng } from '../rng';
 import type { Run } from '../run';
 import { draft } from './index';
@@ -25,10 +25,10 @@ function makeRun(seed = 1, weapons = loadout, level = 2, picksOwed = 1) {
   const state: SimState = {
     config, tick: 1200, wave: 1, waveTick: 1200, kills: 0, phase: 'combat', hp: 50, maxHp: 100,
     light: 0, lightNeeded: TUNING.energyFirstLevel + level * TUNING.energyPerLevel, level, picksOwed, cards: [], fusions: [],
-    weapons: [weapon(weapons[0]!)], draft: null, rerollsLeft: TUNING.rerolls, bansLeft: TUNING.bans, focus: null,
+    weapons: [weapon(weapons[0]!)], draft: null, rerollsLeft: TUNING.rerolls, bansLeft: TUNING.bans,
     aim: { x: TUNING.gun.x, y: 0, auto: false, handUntil: 0 }, coins: 0,
     enemies: { count: 0, kind: new Uint16Array(1) } as SimState['enemies'], projectiles: {} as SimState['projectiles'], ground: {} as SimState['ground'],
-    turrets: [], power: { kind: 'rocket', charge: 1, drawing: false, held: 0, rush: 0, flights: [] }, threats: [], skill: { id: 'barrage', uses: 1, usesMax: 1, cooldown: 0, cooldownMax: 1, active: 0 }, barrier: null, boss: null, cores: 0,
+    turrets: [], power: { kind: 'rocket', charge: 1, shots: 0, windup: 0, to: null, waited: 0, rush: 0, flights: [] }, threats: [], skill: { id: 'barrage', uses: 1, usesMax: 1, cooldown: 0, cooldownMax: 1, active: 0 }, barrier: null, boss: null, cores: 0,
   };
   const run: Run = {
     state, build: draft.createBuild(config), draftRng: new Rng(seed), combatRng: new Rng(seed),
@@ -190,7 +190,7 @@ it('rerolls without repeats, bans in place for the run and ignores invalid or sp
 });
 
 it('offers three different kinds of card as long as there are three', () => {
-  const kind = (id: string) => typeOf(byId.get(id)!);
+  const kind = (id: string) => kindOf(byId.get(id)!);
   let same = 0;
   for (let seed = 0; seed < 200; seed++) {
     const r = makeRun(seed, loadout, 5, 4);
@@ -242,7 +242,7 @@ it('stacks hooks and adds the new health and lock damage immediately', () => {
 it('covers all hooks and gives every weapon four personal choices beyond builds and ranks', () => {
   expect(CARDS.length).toBeGreaterThanOrEqual(85);
   expect(CARDS.filter(c => c.text.length >= 60)).toEqual([]);
-  const hooks = CARDS.flatMap(c => c.effect.kind === 'behaviour' ? [c.effect.hook] : []);
+  const hooks = [...CARDS.map(c => c.effect), ...FAMILIES.flatMap(f => f.steps.map(s => s.effect))].flatMap(e => e.kind === 'behaviour' ? [e.hook] : []);
   expect(new Set(hooks)).toEqual(new Set(HOOKS));
   expect(CARDS.filter(c => ['weapon', 'behaviour', 'all'].includes(c.effect.kind)).length).toBeGreaterThanOrEqual(50);
   for (const { id: w } of WEAPONS) {
@@ -361,42 +361,4 @@ it('never offers a card that would weaken the same rule from worn gear', () => {
     return run.state.draft?.offers.includes(only.id) ?? false;
   };
   expect([seen(false), seen(true)]).toEqual([true, false]);
-});
-
-it('holds a card for the weapon in focus in every choice while one is left', () => {
-  const mine = (id: string, w: WeaponId) => { const { effect: e, needs } = byId.get(id)!; return 'weapon' in e ? e.weapon === w : !!needs?.weapons?.includes(w); };
-  let without = 0;
-  for (let seed = 0; seed < 150; seed++) {
-    for (const focus of [null, 'cryo-beam'] as const) {
-      const run = makeRun(seed, loadout, 6, 6);
-      run.state.weapons = loadout.map(w => weapon(w));
-      draft.open(run);
-      draft.command(run, { kind: 'focus', weapon: focus });
-      expect(run.state.draft).not.toBeNull();
-      draft.command(run, { kind: 'pick', card: offers(run)[0]! });
-      const found = offers(run).some(id => mine(id, 'cryo-beam'));
-      if (focus) expect(found).toBe(true); else without += Number(!found);
-      expect(offers(run)).toHaveLength(TUNING.offers);
-    }
-  }
-  expect(without).toBeGreaterThan(20);
-  const run = makeRun();
-  draft.open(run);
-  draft.command(run, { kind: 'focus', weapon: 'popgun' });
-  expect(run.state.focus).toBeNull();
-});
-
-it('keeps a card for the focus while several recipes are waiting', () => {
-  for (let seed = 0; seed < 60; seed++) {
-    const r = makeRun(seed, loadout, 11, 6);
-    r.state.weapons = loadout.map(id => weapon(id, 3));
-    draft.open(r);
-    draft.command(r, { kind: 'focus', weapon: loadout[0]! });
-    for (let i = 0; i < 4; i++) {
-      draft.command(r, { kind: 'skip' });
-      const mine = offers(r).map(id => CARDS.find(c => c.id === id)!).filter(({ effect, needs }) => ('weapon' in effect && effect.weapon === loadout[0]) || needs?.weapons?.includes(loadout[0]!));
-      expect(mine.length, `seed ${seed}: ${offers(r).join()}`).toBeGreaterThan(0);
-      expect(progresses(r)).toBe(true);
-    }
-  }
 });

@@ -80,6 +80,8 @@ export function onWaveStart(run: Battle) {
   progress.wave = s.wave;
   const opening = run.build.hooks.get('opening-salvo');
   if (opening) salvo(run, opening.params.missiles! * opening.copies, opening.params.damage!);
+  const guard = run.build.hooks.get('guard')?.params;
+  if (guard) raiseBarrier(run, s.maxHp * guard.share!, s.maxHp * guard.share!);
   const wave = run.skill?.params.wave;
   if (wave) raiseBarrier(run, wave, wave);
 }

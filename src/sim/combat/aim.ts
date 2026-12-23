@@ -23,7 +23,7 @@ export function aimCommand(run: Battle, c: Command) {
       aim.y = tracking.hand.y;
     }
     tracking.target = 0;
-    tracking.speed = boss?.attack || run.state.power.held ? 1 : aim.speed ?? 1;
+    tracking.speed = boss?.attack ? 1 : aim.speed ?? 1;
     aim.handUntil = tick + lock.handTicks * tracking.speed;
   }
 }
@@ -146,7 +146,7 @@ export function updateAim(run: Battle) {
   const { aim, enemies: e, tick, boss } = run.state;
   // Preserve the remaining real time when speed changes, including forced x1 warnings.
   const { tracking } = run.combat.progress;
-  const speed = boss?.attack || run.state.power.held ? 1 : aim.speed ?? 1;
+  const speed = boss?.attack ? 1 : aim.speed ?? 1;
   if (tracking.speed !== speed) {
     if (aim.handUntil > tick) aim.handUntil = tick + (aim.handUntil - tick) * speed / tracking.speed;
     tracking.speed = speed;

@@ -8,7 +8,8 @@ import { flyProjectiles } from '../combat/projectiles';
 import { advanceEnemies } from '../foes/fall';
 import { expireSlows } from '../combat/statuses';
 import { absorb, fireWeapons, onBaseHit, onWaveStart, tickSkill, useSkill } from '../combat/weapons';
-import { lowerPower, releasePower, tickPower } from '../combat/power';
+import { drivePower, tickPower } from '../combat/power';
+import { driveSkill, familyClocks } from '../combat/families';
 import { flyThreats, planThreats, spawnThreats } from '../foes/threats';
 import type { Battle } from './battle';
 import { startBoss, tickBoss } from '../foes/boss';
@@ -30,20 +31,17 @@ export function send(run: Battle, command: Command) {
   queue[i] = command;
 }
 
-const forDraft = (c: Command) => c.kind === 'pick' || c.kind === 'skip' || c.kind === 'ban' || c.kind === 'reroll' || c.kind === 'focus';
+const forDraft = (c: Command) => c.kind === 'pick' || c.kind === 'skip' || c.kind === 'ban' || c.kind === 'reroll';
 
 function applyCommands(run: Battle) {
   const { state, commands } = run;
-  let skill: { x?: number; y?: number } | null = null, fire = false;
+  let skill: { x?: number; y?: number } | null = null;
   while (commands.length && commands[commands.length - 1]!.tick === state.tick) {
     const command = commands.pop()!;
     if (command.kind === 'skill') skill = command;
-    else if (command.kind === 'fire') fire = true;
-    else if (command.kind === 'draw') state.power.drawing = true;
-    else if (command.kind === 'lower') lowerPower(run);
     else aimCommand(run, command);
   }
-  return { skill, fire };
+  return skill;
 }
 
 // The tick stands still in a draft and combat goes on from the same one, so stop as soon as the draft closes.
@@ -105,7 +103,7 @@ export function step(run: Battle) {
   }
 
   parkBolts(run);
-  const { skill, fire } = applyCommands(run);
+  const skill = applyCommands(run);
   const bossWave = s.wave % TUNING.waves === 0;
   if (!s.waveTick) {
     run.emit({ tick: s.tick, kind: 'wave-start', wave: s.wave });
@@ -115,12 +113,12 @@ export function step(run: Battle) {
   spawnDue(run);
   run.grid.rebuild();
   updateAim(run);
-  // Reads the aim of this very tick, so a tap turns and fires at once.
-  if (fire) releasePower(run);
   if (skill) useSkill(run, skill);
+  if (s.aim.auto) { drivePower(run); driveSkill(run); }
   if (!s.waveTick) { onWaveStart(run); planThreats(run); }
   spawnThreats(run);
   periodicEffects(run);
+  familyClocks(run);
   expireSlows(run);
   support(run);
   fireWeapons(run);

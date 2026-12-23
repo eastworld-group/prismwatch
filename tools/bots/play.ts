@@ -1,10 +1,9 @@
 import type { CommandBody, CreateSim, RunConfig, RunResult, SimEvent, SimState, Speed } from '../../src/contracts';
-import { POWER } from '../../src/data';
 import { Rng } from '../../src/sim/rng';
-import { aim, dropAt, pointTo, powerTarget, sensible, useSkill } from './policy';
+import { aim, sensible } from './policy';
 
-/** `human` decides twice a second and is up to 3 degrees off. It holds its Power Shots for the gold and lets go up to 9 ticks early or late. `aimer` turns the gun but never fires one. `lazy` leaves Auto-aim on. `idle` never touches the gun. */
-export type Bot = 'human' | 'aimer' | 'lazy' | 'idle';
+/** All of them let the robot fight. `lazy` only picks cards, with a plan. `random` only picks cards, any of them. `human` picks with a plan and also turns the gun twice a second, up to 3 degrees off. */
+export type Bot = 'human' | 'lazy' | 'random';
 
 function checkState(s: Readonly<SimState>) {
   const { enemies: e, projectiles: p, aim: a } = s;
@@ -19,38 +18,29 @@ export function simulate(createSim: CreateSim, bot: Bot, config: RunConfig, spee
   const s = sim.state, limit = config.endless ? 400_000 : 60_000;
   // In quarters of a real 60 Hz frame, so a boss warning can slow to x1 mid-reaction.
   let seq = 0, elapsed = 0, nextLook = 0;
-  let letGo = 0;
-  let pending: { at: number; turn?: CommandBody; skill: boolean } | undefined;
+  let pending: { at: number; turn?: CommandBody } | undefined;
   sim.send({ tick: 0, seq: seq++, kind: 'speed', speed });
-  if (bot === 'lazy') sim.send({ tick: 0, seq: seq++, kind: 'auto-aim', enabled: true });
+  sim.send({ tick: 0, seq: seq++, kind: 'auto-aim', enabled: true });
   for (let steps = 0; steps < limit; steps++) {
     const result = sim.result();
     if (result) return result;
     const { tick } = s;
     if (s.draft) {
-      if (process.env.FOCUS && s.focus === null) sim.send({ tick, seq: seq++, kind: 'focus', weapon: s.config.loadout[0]! });
-      sim.send({ tick, seq: seq++, kind: 'pick', card: sensible(s, s.draft.offers) });
+      sim.send({ tick, seq: seq++, kind: 'pick', card: bot === 'random' ? s.draft.offers[rng.int(s.draft.offers.length)]! : sensible(s, s.draft.offers) });
     }
     else {
       if (tick % 60 === 0) checkState(s);
-      if (bot === 'human' || bot === 'aimer') {
+      if (bot === 'human') {
         if (elapsed >= nextLook) {
-          const shot = bot === 'human' && s.power.charge > 0.9 ? powerTarget(s) : null;
-          pending = { at: elapsed + 12 * 4, turn: shot ? pointTo(shot.x, shot.y, rng, 0.055) : aim(s, rng, 0.055), skill: useSkill(s) };
-          if (shot && !s.power.drawing) {
-            sim.send({ tick, seq: seq++, kind: 'draw' });
-            letGo = POWER.beat - POWER.gold / 2 + Math.round((rng.float() * 2 - 1) * 9);
-          }
+          pending = { at: elapsed + 12 * 4, turn: aim(s, rng, 0.055) };
           nextLook += 30 * 4;
         }
         if (pending && elapsed >= pending.at) {
-          if (pending.skill) sim.send({ tick, seq: seq++, kind: 'skill', ...dropAt(s) });
           if (pending.turn) sim.send({ tick, seq: seq++, ...pending.turn });
           pending = undefined;
         }
-        if (s.power.held >= letGo && s.power.drawing) sim.send({ tick, seq: seq++, kind: 'fire' });
-        elapsed += s.boss?.attack || s.power.held ? 4 : 4 / speed;
-      } else if (tick % 10 === 0 && useSkill(s)) sim.send({ tick, seq: seq++, kind: 'skill' });
+        elapsed += s.boss?.attack ? 4 : 4 / speed;
+      }
     }
     sim.step();
     events.length = 0;

@@ -3,7 +3,7 @@ import { ELITE, ENEMIES, THREATS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { hitScale } from '../foes/boss';
 import { definitions } from './targeting';
-import { isBoss, statsOf, type Hit } from './state';
+import { alight, isBoss, statsOf, type Hit } from './state';
 
 const colourStat = { red: 'damage-red', green: 'damage-green', blue: 'damage-blue' } as const;
 
@@ -37,10 +37,13 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   }
   const focused = !!e.lit[i];
   if (focused) {
-    const share = state.aim.auto && state.tick >= state.aim.handUntil ? TUNING.lock.autoShare : 1;
-    raw *= 1 + TUNING.lock.bonus * stats['lock-bonus'] * share;
+    raw *= 1 + TUNING.lock.bonus * stats['lock-bonus'];
   }
   if (!run.piercing && !boss && state.threats.some(t => t.kind === 'beacon')) raw *= THREATS.beaconShield;
+  const kindling = hooks.get('kindling');
+  if (kindling && alight(run, i)) raw *= 1 + kindling.params.bonus!;
+  const ambush = hooks.get('ambush');
+  if (ambush && !secondary && !boss && e.hp[i] === e.maxHp[i]) raw *= ambush.params.multiplier!;
   const shatter = hooks.get('shatter');
   if (shatter && e.slow[i]! < 1) raw *= 1 + shatter.params.bonus! * shatter.copies;
   const stand = hooks.get('last-stand')?.params;

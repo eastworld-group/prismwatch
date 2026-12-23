@@ -1,4 +1,4 @@
-import type { PowerFlight, PowerKind, RobotId } from '../../contracts';
+import { FIELD_W, type PowerFlight, type PowerKind, type RobotId } from '../../contracts';
 import { COMBAT, POWER, ROBOTS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { markTargetX } from '../foes/boss';
@@ -8,6 +8,7 @@ import { drawIn, ignite, plant } from './ground';
 import { isBoss, statsOf } from './state';
 import { freeze } from './statuses';
 import { definitions, radiusOf } from './targeting';
+import { crowd } from './crowd';
 
 const { gun } = TUNING;
 const colourStat = { red: 'damage-red', green: 'damage-green', blue: 'damage-blue' } as const;
@@ -21,6 +22,8 @@ export const shotKind = (robot: RobotId): PowerKind => {
 
 /** What all weapons together do in this many seconds, in the terms `damage` takes for the main gun. It grows with every rank, card and upgrade. */
 export function worth(run: Battle, seconds: number) {
+  const { worth: known } = run.combat;
+  if (known.tick === run.state.tick) return known.value * seconds;
   const { stats } = run.build, { weapons } = run.state;
   let total = 0, main = 1;
   for (let slot = 0; slot < weapons.length; slot++) {
@@ -28,7 +31,9 @@ export function worth(run: Battle, seconds: number) {
     if (!slot) main = scale;
     total += scale * (w.dps ? w.dps * (w.beams ?? 1) * (1 + (w.rampMax ?? 1)) / 2 : (w.damage ?? 0) * (w.count ?? 1) * 60 / (w.cooldown ?? 60));
   }
-  return total / main * stats['fire-rate'] * seconds;
+  known.tick = run.state.tick;
+  known.value = total / main * stats['fire-rate'];
+  return known.value * seconds;
 }
 
 function strike(run: Battle, i: number, amount: number) {
@@ -114,51 +119,74 @@ function beam(run: Battle, dx: number, dy: number, radius: number, amount: numbe
   if (first >= 0) aftershock(run, x, y, 85, amount);
 }
 
-/** The direction it leaves in: along the aim, bent a little to a threat close to that line, and ahead of one that moves. */
-function direction(run: Battle, speed: number) {
-  const { aim, threats } = run.state;
-  let x = aim.x - gun.x, y = aim.y - gun.y, best: number = POWER.snap;
-  const ax = x, ay = y;
-  for (const t of threats) {
-    let tx = t.x - gun.x, ty = t.y - gun.y;
-    if (speed) for (let n = 0; n < 3; n++) {
-      const ticks = Math.sqrt(tx * tx + ty * ty) / speed;
-      tx = t.x + t.vx * ticks - gun.x;
-      ty = t.y + t.vy * ticks - gun.y;
-    }
-    const now = ax * (t.x - gun.x) + ay * (t.y - gun.y);
-    if (now <= 0 || ty >= -20) continue;
-    const off = Math.abs(ax * (t.y - gun.y) - ay * (t.x - gun.x)) / now;
-    if (off < best) { best = off; x = tx; y = ty; }
+interface Goal { x: number; y: number; vx: number; vy: number }
+
+/** What the next shot is for, or null to save it. */
+function choose(run: Battle): Goal | null {
+  const { threats, boss, enemies: e, power } = run.state;
+  let bomb: Goal | null = null, far = false;
+  for (const t of threats) if (t.kind === 'bomb') {
+    far = true;
+    if (t.y > POWER.low && (!bomb || t.y > bomb.y)) bomb = t;
+  }
+  if (bomb) return bomb;
+  const marks = boss?.attack?.marks;
+  if (marks) for (let i = 0; i < marks.length; i++) {
+    const x = markTargetX(run, i);
+    if (x !== null) return { x, y: marks[i]!.y, vx: 0, vy: 0 };
+  }
+  const k = boss ? e.id.indexOf(boss.id) : -1, foe = k >= 0 && k < e.count && e.y[k]! > 0 ? { x: e.x[k]!, y: e.y[k]!, vx: 0, vy: 0 } : null;
+  if (foe && boss!.stunned) return foe;
+  for (const t of threats) if (t.kind !== 'bomb' && t.x > 40 && t.x < FIELD_W - 40) return t;
+  // A bomb will need it in a moment.
+  if (far) return null;
+  const { i, n } = crowd(run, POWER.near);
+  if (i >= 0 && (n >= POWER.crowd || (!foe && power.waited >= POWER.patience))) return { x: e.x[i]!, y: e.y[i]!, vx: 0, vy: e.y[i]! - e.prevY[i]! };
+  return foe;
+}
+
+/** Straight at the target, ahead of it when it moves. */
+function direction(goal: Goal, speed: number) {
+  let x = goal.x - gun.x, y = goal.y - gun.y;
+  if (speed) for (let n = 0; n < 3; n++) {
+    const ticks = Math.sqrt(x * x + y * y) / speed;
+    x = goal.x + goal.vx * ticks - gun.x;
+    y = Math.min(-20, goal.y + goal.vy * ticks - gun.y);
   }
   const length = Math.sqrt(x * x + y * y) || 1;
   return { x: x / length, y: y / length };
 }
 
-export function lowerPower(run: Battle) {
+/** The robot's own decision, once a tick while it plays by itself. */
+export function drivePower(run: Battle) {
   const { power } = run.state;
-  power.drawing = false;
-  power.held = 0;
+  if (power.charge < 1) return;
+  if (!power.windup) {
+    power.waited++;
+    if (power.waited % 6 !== 1) return;
+    const goal = choose(run);
+    if (!goal) return;
+    power.windup = 1;
+    power.to = { x: goal.x, y: goal.y };
+    return;
+  }
+  if (++power.windup < POWER.windup) return;
+  const goal = choose(run) ?? { ...power.to!, vx: 0, vy: 0 };
+  firePower(run, goal);
 }
 
-export const isGold = (held: number) => {
-  const at = held % POWER.beat;
-  return at >= POWER.beat - POWER.gold || (held >= POWER.beat && at < POWER.late);
-};
-
-export function releasePower(run: Battle) {
-  const { state: s, build: { stats, hooks } } = run, { power } = s, { held, kind } = power;
-  lowerPower(run);
-  if (power.charge < 1) return;
-  const perfect = isGold(held), size = stats['power-size'] * (perfect ? POWER.perfect.radius : 1);
+export function firePower(run: Battle, goal: Goal) {
+  const { state: s, build: { stats, hooks } } = run, { power } = s, { kind } = power;
+  const perfect = ++power.shots % POWER.golden === 0, size = stats['power-size'] * (perfect ? POWER.perfect.radius : 1);
   const amount = worth(run, POWER[kind].seconds) * stats['power-damage'] * (perfect ? POWER.perfect.damage : 1);
-  power.charge = 0;
+  power.charge = power.windup = power.waited = 0;
+  power.to = null;
   if (perfect) {
     run.perfects++;
     refund(run, hooks.get('power-chain')?.params.refund ?? POWER.perfect.refund);
     power.rush = hooks.get('power-rush')?.params.ticks ?? 0;
   }
-  const aimed = direction(run, kind === 'beam' ? 0 : POWER[kind].speed);
+  const aimed = direction(goal, kind === 'beam' ? 0 : POWER[kind].speed);
   const fan = hooks.get('power-fan')?.params;
   run.emit({ tick: s.tick, kind: 'power-fire', shot: kind, perfect, to: { x: gun.x + aimed.x * REACH, y: gun.y + aimed.y * REACH } });
   for (const lean of fan ? [0, -fan.spread!, fan.spread!] : [0]) {
@@ -221,7 +249,7 @@ export function tickPower(run: Battle) {
     // A whole number of steps, so rounding never leaves it a hair short of full.
     power.charge = Math.min(1, power.charge + stats['power-rate'] / POWER.charge);
     if (power.charge > 1 - 1e-9) { power.charge = 1; run.emit({ tick, kind: 'power-ready' }); }
-  } else if (power.drawing) power.held++;
+  }
   for (let j = power.flights.length - 1; j >= 0; j--) {
     const f = power.flights[j]!;
     f.prevX = f.x;

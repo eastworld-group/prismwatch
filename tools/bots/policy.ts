@@ -1,5 +1,5 @@
 import type { CardId, CommandBody, SimState } from '../../src/contracts';
-import { CARDS, TUNING, WEAPONS } from '../../src/data';
+import { CARDS, familyCounts, TUNING, WEAPONS } from '../../src/data';
 import type { Rng } from '../../src/sim/rng';
 
 const cards = new Map(CARDS.map(c => [c.id, c]));
@@ -10,8 +10,13 @@ const { gun } = TUNING;
 
 /** What a player who reads the cards would take. */
 export function sensible(s: Readonly<SimState>, offers: readonly CardId[]): CardId {
-  const weak = s.hp < s.maxHp * 0.6;
+  const weak = s.hp < s.maxHp * 0.6, held = familyCounts(s.cards);
+  // A family close to its power is worth more than any single card.
   function value(id: CardId) {
+    const { family } = cards.get(id)!, n = family ? held[family] : 0;
+    return alone(id) + (!family ? 0 : n === 2 || n === 5 ? 45 : n < 5 ? n * 7 : 0);
+  }
+  function alone(id: CardId) {
     const card = cards.get(id)!, { effect } = card, base = rarity[card.rarity];
     switch (effect.kind) {
       case 'deal': return id === 'patch-up' ? (weak ? 90 : 10) : id === 'open-hood' ? 60 : id === 'hot-goods' ? (weak ? 5 : 65) : 40;
@@ -30,41 +35,7 @@ export function sensible(s: Readonly<SimState>, offers: readonly CardId[]): Card
   return offers.reduce((best, id) => value(id) > value(best) ? id : best);
 }
 
-export function useSkill({ skill, enemies, boss }: Readonly<SimState>) {
-  if (!skill || !skill.uses || skill.active > 0) return false;
-  if (boss) return true;
-  let near = 0;
-  for (let i = 0; i < enemies.count; i++) if (enemies.y[i]! >= TUNING.baseLine / 2 && ++near >= 6) return true;
-  return false;
-}
-
-type Spot = { x: number; y: number };
-/** The machine with the most others close to it. */
-function crowd({ enemies: e }: Readonly<SimState>, reach = 100): Spot & { n: number } {
-  let best = { x: 270, y: 380, n: 0 };
-  for (let i = 0; i < e.count; i++) {
-    if (e.y[i]! < 40) continue;
-    let n = 0;
-    for (let j = 0; j < e.count; j++) if (e.y[j]! > 0 && Math.hypot(e.x[i]! - e.x[j]!, e.y[i]! - e.y[j]!) < reach) n++;
-    if (n > best.n) best = { x: e.x[i]!, y: e.y[i]!, n };
-  }
-  return best;
-}
-export const dropAt = (s: Readonly<SimState>): Spot => { const { x, y } = crowd(s, 130); return { x: Math.round(x), y: Math.round(y) }; };
-
-/** What the next Power Shot is for, or null to save it. */
-export function powerTarget(s: Readonly<SimState>): Spot | null {
-  const low = s.threats.filter(t => t.kind === 'bomb' && t.y > 40).sort((a, b) => b.y - a.y)[0];
-  if (low && low.y > 200) return low;
-  const boss = s.boss && s.enemies.id.indexOf(s.boss.id);
-  if (s.boss?.stunned && boss! >= 0) return { x: s.enemies.x[boss!]!, y: s.enemies.y[boss!]! };
-  const other = s.threats.find(t => t.kind !== 'bomb' && t.x > 40 && t.x < 500);
-  if (other) return other;
-  const dense = crowd(s);
-  return dense.n >= 4 || s.boss ? dense : null;
-}
-
-export function pointTo(x: number, y: number, rng: Rng, slip: number): CommandBody {
+function pointTo(x: number, y: number, rng: Rng, slip: number): CommandBody {
   const angle = Math.atan2(x - gun.x, gun.y - y) + (rng.float() * 2 - 1) * slip;
   const turn = Math.max(-1.35, Math.min(1.35, angle));
   return { kind: 'aim', x: Math.round(gun.x + Math.sin(turn) * 700), y: Math.round(gun.y - Math.cos(turn) * 700) };

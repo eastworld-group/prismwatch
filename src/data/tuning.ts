@@ -44,8 +44,8 @@ export const TUNING = {
     assistShare: { 1: 0.65, 2: 0.95, 4: 1 },
     /** Fade out through the outer part of the cone so the gun releases smoothly. */
     assistFade: 0.18,
-    /** Auto-aim's share of Locked damage and the hand's priority in real-time 60 Hz ticks. */
-    autoShare: 0.65, handTicks: 150,
+    /** How long a hand on the screen wins over the robot, in real-time 60 Hz ticks. */
+    handTicks: 150,
   },
   /** How far behind the first enemy a slug can still hit another one. */
   slugCarry: 160,

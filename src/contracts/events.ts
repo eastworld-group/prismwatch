@@ -1,4 +1,4 @@
-import type { Visitor } from './content';
+import type { FamilyId, Visitor } from './content';
 import type { PowerKind, ThreatKind } from './sim';
 import type { BossId, Colour, EnemyId, EntityId, FusionColour, SkillId, Tick, WeaponId } from './ids';
 
@@ -20,10 +20,14 @@ export type SimEvent = { readonly tick: Tick } & (
   | { readonly kind: 'power-fire'; readonly shot: PowerKind; readonly perfect: boolean; readonly to: { readonly x: number; readonly y: number } }
   /** It hit something. `kills` counts the machines this blast destroyed. */
   | { readonly kind: 'power-hit'; readonly shot: PowerKind; readonly x: number; readonly y: number; readonly radius: number; readonly kills: number; readonly perfect: boolean }
+  /** A family's own attack: lightning, a falling bomb, frost. */
+  | { readonly kind: 'strike'; readonly family: FamilyId; readonly x: number; readonly y: number; readonly radius: number }
+  /** The third or sixth card of a family. */
+  | { readonly kind: 'family'; readonly family: FamilyId; readonly step: 0 | 1 }
   /** The charge is full again. */
   | { readonly kind: 'power-ready' }
   | { readonly kind: 'threat'; readonly id: number; readonly threat: ThreatKind; readonly x: number; readonly y: number }
-  /** Shot down by the player. */
+  /** Shot down. */
   | { readonly kind: 'threat-pop'; readonly id: number; readonly threat: ThreatKind; readonly x: number; readonly y: number; readonly radius: number }
   /** A bomb reached the city, or the other two got away. */
   | { readonly kind: 'threat-gone'; readonly id: number; readonly threat: ThreatKind; readonly x: number; readonly y: number }

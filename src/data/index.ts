@@ -6,6 +6,8 @@ export * from './enemies';
 export * from './gear';
 export * from './paths';
 export * from './power';
+export * from './families';
+export * from './words';
 export * from './robots';
 export * from './stages';
 export * from './traits';

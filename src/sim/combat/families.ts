@@ -1,0 +1,90 @@
+import { FAMILIES, familyCounts, POWER, TUNING } from '../../data';
+import type { CardDef, FamilyId } from '../../contracts';
+import type { Battle } from '../core/battle';
+import type { Run } from '../run';
+import { applyEffect } from '../build';
+import { crowd } from './crowd';
+import { damage } from './damage';
+import { ignite } from './ground';
+import { salvo } from './launch';
+import { blastAll, worth } from './power';
+import { isBoss } from './state';
+import { useSkill } from './skills';
+import { freeze } from './statuses';
+
+/** Counts the card just picked. The third and the sixth of a family change the whole run. */
+export function joinFamily(run: Run, card: CardDef) {
+  if (!card.family) return;
+  const count = familyCounts(run.state.cards)[card.family], step = FAMILIES.find(f => f.id === card.family)!.steps.findIndex(s => s.at === count);
+  if (step < 0) return;
+  applyEffect(run.build, FAMILIES.find(f => f.id === card.family)!.steps[step]!.effect);
+  run.emit({ tick: run.state.tick, kind: 'family', family: card.family, step: step as 0 | 1 });
+}
+
+/** The machines closest to the city, lowest first. */
+function lowest(run: Battle, count: number, bosses: boolean) {
+  const { enemies: e } = run.state, found: number[] = [];
+  for (let i = 0; i < e.count; i++) {
+    if (e.y[i]! < 0 || e.hp[i]! <= 0 || (!bosses && isBoss(run, i))) continue;
+    let at = found.length;
+    while (at && (e.y[found[at - 1]!]! < e.y[i]! || (e.y[found[at - 1]!] === e.y[i] && e.id[found[at - 1]!]! > e.id[i]!))) at--;
+    if (at >= count) continue;
+    found.splice(at, 0, i);
+    if (found.length > count) found.pop();
+  }
+  return found;
+}
+
+export function familyClocks(run: Battle) {
+  const { hooks, stats } = run.build, { state: s, combat: { progress: { clocks } } } = run, e = s.enemies;
+  const strike = (family: FamilyId, x: number, y: number, radius: number) => run.emit({ tick: s.tick, kind: 'strike', family, x, y, radius });
+  const due = (id: 'fire-line' | 'escort' | 'wingmen' | 'frost' | 'thunder' | 'airstrike') => {
+    const p = hooks.get(id)?.params;
+    if (!p) return null;
+    const passed = (clocks[id] ?? 0) + 1;
+    clocks[id] = passed;
+    return passed >= p.every! ? p : null;
+  };
+  const line = due('fire-line');
+  if (line) {
+    clocks['fire-line'] = 0;
+    for (const x of [90, 270, 450]) ignite(run, 0, x, line.y!, line.radius!, worth(run, line.share!), line.ticks!);
+  }
+  if (!e.count) return;
+  for (const id of ['escort', 'wingmen'] as const) {
+    const p = due(id);
+    if (p) { clocks[id] = 0; salvo(run, p.count!, worth(run, p.seconds!)); }
+  }
+  const frost = due('frost');
+  if (frost) for (const i of lowest(run, frost.count!, false)) {
+    clocks.frost = 0;
+    freeze(run, 0, i, frost.ticks!);
+    strike('ice', e.x[i]!, e.y[i]!, 34);
+  }
+  const thunder = due('thunder');
+  if (thunder) for (const i of lowest(run, thunder.count!, true)) {
+    clocks.thunder = 0;
+    strike('shock', e.x[i]!, e.y[i]!, 30);
+    damage(run, 0, i, worth(run, thunder.seconds!), true);
+  }
+  const air = due('airstrike');
+  if (air) for (let n = 0; n < air.count!; n++) {
+    const { i } = crowd(run, air.radius!);
+    if (i < 0) break;
+    clocks.airstrike = 0;
+    const x = e.x[i]!, y = e.y[i]!, radius = air.radius! * stats['splash-radius'];
+    strike('blast', x, y, radius);
+    blastAll(run, x, y, radius, worth(run, air.seconds!));
+  }
+}
+
+/** The robot uses its skill on a boss or when machines are getting close, on the thickest crowd. */
+export function driveSkill(run: Battle) {
+  const { skill, boss, enemies: e, tick } = run.state;
+  if (tick % 10 || !skill?.uses || skill.active > 0) return;
+  let near = 0;
+  for (let i = 0; i < e.count; i++) if (e.y[i]! >= TUNING.baseLine / 2) near++;
+  if (!boss && near < 6) return;
+  const { i } = crowd(run, POWER.drop.radius);
+  useSkill(run, i < 0 ? {} : { x: e.x[i]!, y: e.y[i]! });
+}

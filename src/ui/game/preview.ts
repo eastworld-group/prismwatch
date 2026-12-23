@@ -18,6 +18,8 @@ const HOOK_GOALS: Readonly<Record<HookId, GoalId>> = {
   'spare-heart': 'city', counterweight: 'city', 'pressure-valve': 'more', salvage: 'energy', blackout: 'slow', undertow: 'slow', 'ice-shards': 'more', 'thermal-debt': 'harder',
   'deep-crater': 'more', 'hot-swap': 'harder', hunter: 'more', 'opening-salvo': 'more',
   'power-fan': 'more', 'power-freeze': 'slow', 'power-burn': 'harder', 'power-pull': 'more', 'power-echo': 'harder', 'power-rush': 'faster', 'power-chain': 'faster', 'bomb-wide': 'more', 'bomb-heal': 'city',
+  'burn-rounds': 'harder', 'ice-rounds': 'slow', 'shock-rounds': 'more', 'blast-rounds': 'more', kindling: 'harder', 'fire-line': 'city', escort: 'more',
+  wildfire: 'more', frost: 'slow', thunder: 'harder', airstrike: 'more', wingmen: 'more', ambush: 'harder', guard: 'city',
 };
 const STAT_GOALS: Readonly<Record<StatId, GoalId>> = {
   damage: 'harder', 'damage-red': 'harder', 'damage-green': 'harder', 'damage-blue': 'harder', 'fire-rate': 'faster', 'lock-bonus': 'harder', 'lock-width': 'aim', energy: 'energy',
@@ -50,7 +52,9 @@ export function weaponOf({ effect, needs }: CardDef): WeaponId | null {
 export function targetOf(card: CardDef): string {
   const { effect: e, needs } = card, weapon = weaponOf(card);
   if (weapon) return weaponDef(weapon)?.name ?? '';
-  if (e.kind === 'all') return (needs?.weapons ?? []).map((w) => weaponDef(w)?.name).join(' + ');
+  if (card.id.startsWith('power-')) return 'Power Shot';
+  if (card.id.startsWith('bomb-')) return 'Bombs';
+  if (e.kind === 'all') return needs?.weapons ? needs.weapons.map((w) => weaponDef(w)?.name).join(' + ') : 'All weapons';
   if (e.kind === 'fusion') return 'All direct hits';
   if (e.kind === 'deal') return '';
   if (e.kind === 'stat' && e.stat.startsWith('damage-')) return `All ${e.stat.slice(7)} weapons`;

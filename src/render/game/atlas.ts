@@ -26,7 +26,7 @@ function rocketShape(c: Ctx, w: number, h: number, nose: string, band: string): 
 export type PicName =
   | 'solid' | 'soft' | 'glow' | 'flare' | 'spark' | 'ring' | 'shock' | 'chunk' | 'smoke' | 'edge' | 'word'
   | 'missile' | 'mini-missile' | 'rocket' | 'charge' | 'drone' | 'bolt' | 'slug' | 'blade' | 'scar' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
-  | 'flame' | 'swirl' | 'disc' | 'cell' | 'shard' | 'crystal' | 'mine' | 'frost' | 'corona' | 'shield' | 'star' | 'tick' | 'core' | 'plus'
+  | 'flame' | 'swirl' | 'disc' | 'cell' | 'shard' | 'crystal' | 'mine' | 'frost' | 'corona' | 'shield' | 'star' | 'tick' | 'core' | 'plus' | 'bomb' | 'courier' | 'beacon'
   | EnemyPic | BossPic | `n${number}` | `b${number}` | `big:${string}` | `small:${string}`;
 export type Atlas = Readonly<Record<PicName, Pic>>;
 /** Distance from an enemy's centre to its lock bracket, for lock0 to lock3. */
@@ -45,6 +45,24 @@ function shotShapes(): Spec<PicName>[] {
       const hull = whole([[0, -11], [-4.5, -4], [-10, -1], [-10, 2.5], [-4.5, 4], [-3, 9], [0, 10]]);
       trace(c, hull); c.lineWidth = 2.6; c.strokeStyle = '#08140e'; c.stroke(); c.fillStyle = '#d9d0b6'; c.fill();
       poly(c, [[0, -10], [4, -4], [9, -1], [9, 2], [4, 3], [0, 9]], 1, '#8f9a86'); eye(c, 0, -2.5, 2.6, 2.6, '#57e07d', '#fff');
+    } },
+    // The three things only a Power Shot stops. Round and marked, so none looks like a machine.
+    { name: 'bomb', w: 62, h: 66, draw: (c) => {
+      for (const x of [-13, 13]) poly(c, whole([[0, -30], [x / 2, -30], [x, -15], [x / 3, -12]]), 1, '#6d7f86');
+      disc(c, 0, 4, 25, '#1a0506'); disc(c, 0, 4, 22, '#3a2a2e'); disc(c, -6, -3, 9, '#5d4a4f');
+      box(c, -22, 0, 44, 9, '#ff4a35'); box(c, -7, -20, 14, 6, '#ffd36a');
+      poly(c, whole([[0, -5], [-9, 14], [0, 14]]), 1, '#ffe14d'); box(c, -1.4, 1, 2.8, 7, '#1a0506'); box(c, -1.4, 10, 2.8, 2.6, '#1a0506');
+    } },
+    { name: 'courier', w: 66, h: 48, draw: (c) => {
+      poly(c, [[-31, -6], [-14, -11], [-14, 1], [-28, 4]], 1, '#8fadb0');
+      c.beginPath(); c.roundRect(-18, -15, 40, 24, 9); c.lineWidth = 4; c.strokeStyle = '#1b1204'; c.stroke(); c.fillStyle = '#ffd34d'; c.fill();
+      box(c, -14, -11, 30, 5, '#fff3bd'); disc(c, 13, -2, 5, '#1b1204'); disc(c, 14, -3, 2.4, '#ffffff');
+      box(c, -9, 9, 20, 11, '#8a5a1e'); box(c, -9, 12, 20, 2.6, '#ffd34d'); disc(c, 1, 14, 3, '#fff3bd');
+    } },
+    { name: 'beacon', w: 60, h: 64, draw: (c) => {
+      const cage = whole([[0, -29], [-14, -13], [-20, 4], [-12, 22], [0, 29]]);
+      trace(c, cage); c.lineWidth = 5; c.strokeStyle = '#14071f'; c.lineJoin = 'round'; c.stroke(); c.fillStyle = '#5b4a78'; c.fill();
+      poly(c, whole([[0, -21], [-8, -7], [-11, 4], [-6, 15], [0, 20]]), 1, '#14071f'); disc(c, 0, 1, 8.5, '#c08bff'); disc(c, 0, 1, 4.5, '#ffffff');
     } },
     // Hostile: spiked, ringed in black, with a hot heart. It points the way it flies.
     { name: 'bolt', w: 26, h: 34, draw: (c) => {

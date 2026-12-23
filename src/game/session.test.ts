@@ -28,7 +28,8 @@ describe('Session', () => {
     expect(session.state.aim).toMatchObject({ x: 200, y: 200 });
     expect(session.replay().commands).toEqual([
       { kind: 'speed', speed: 4, tick: 0, seq: 0 },
-      { kind: 'aim', x: 200, y: 200, tick: 40, seq: 1 },
+      { kind: 'auto-aim', enabled: true, tick: 0, seq: 1 },
+      { kind: 'aim', x: 200, y: 200, tick: 40, seq: 2 },
     ]);
   });
 
@@ -95,17 +96,18 @@ describe('Session', () => {
     frames(50);
     expect(session.state.tick).toBe(10);
     session.actions.setPaused(false);
-    session.actions.send({ kind: 'auto-aim', enabled: true });
+    session.actions.send({ kind: 'skill' });
     expect(session.replay().commands).toEqual([
       { kind: 'speed', speed: 2, tick: 0, seq: 0 },
-      { kind: 'auto-aim', enabled: true, tick: 10, seq: 1 },
+      { kind: 'auto-aim', enabled: true, tick: 0, seq: 1 },
+      { kind: 'skill', tick: 10, seq: 2 },
     ]);
   });
 
-  it('reads speed and Auto-aim again for every run, so a change in the menu counts', () => {
-    let settings: { speed: Speed; autoAim: boolean } = { speed: 1, autoAim: false };
+  it('reads the speed again for every run, and always lets the robot fight by itself', () => {
+    let settings: { speed: Speed } = { speed: 1 };
     const session = new Session({ createSim: createFakeSim, newRun: () => config, settings: () => settings, onResult() {}, onLeave() {} });
-    settings = { speed: 4, autoAim: true };
+    settings = { speed: 4 };
     session.actions.restart();
     expect(session.replay().commands).toEqual([
       { kind: 'speed', speed: 4, tick: 0, seq: 0 },

@@ -1,14 +1,16 @@
-/** The shot only a hand can fire, and the things only it can stop. */
+/** The robot's big shot, and the things only it can stop. */
 export const POWER = {
   /** Ticks from empty to full. */
   charge: 300,
-  /** The ring closes once every `beat` ticks while the thumb holds. Letting go in the last `gold` of them is perfect. `late` forgives a slow thumb. */
-  beat: 54, gold: 12, late: 3,
+  /** Ticks between choosing a target and the shot, so it can be seen coming. */
+  windup: 22,
+  /** Every one of this number is golden. */
+  golden: 3,
+  /** It waits for a bomb this far down, or a crowd of `crowd` machines within `near`. After `patience` ticks any machine will do. */
+  low: 150, crowd: 4, near: 100, patience: 150,
   perfect: { damage: 1.75, radius: 1.25, refund: 0.35 },
   /** Every machine a shot destroys gives back this share of the charge, up to `refundMax`. */
   refund: 0.04, refundMax: 0.4,
-  /** Tangent of the angle in which a shot bends to a threat. */
-  snap: 0.09,
   /** A stunned boss takes this much more. */
   stunned: 2,
   /** `seconds`: how many seconds of all weapons together one hit is worth. */

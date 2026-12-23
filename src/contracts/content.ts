@@ -41,7 +41,11 @@ export const HOOKS = ['extra-missiles', 'cluster-warheads', 'laser-split', 'tent
   // Phase 3
   'lock-echo', 'reserve-rack', 'conductive', 'emergency-weld', 'spare-heart', 'counterweight', 'pressure-valve', 'salvage', 'blackout', 'undertow', 'ice-shards', 'thermal-debt', 'deep-crater', 'hot-swap', 'hunter', 'opening-salvo',
   // Only on Power Shots and bombs
-  'power-fan', 'power-freeze', 'power-burn', 'power-pull', 'power-echo', 'power-rush', 'power-chain', 'bomb-wide', 'bomb-heal'] as const;
+  'power-fan', 'power-freeze', 'power-burn', 'power-pull', 'power-echo', 'power-rush', 'power-chain', 'bomb-wide', 'bomb-heal',
+  // Any weapon can carry these.
+  'burn-rounds', 'ice-rounds', 'shock-rounds', 'blast-rounds', 'kindling', 'fire-line', 'escort',
+  // What a family unlocks.
+  'wildfire', 'frost', 'thunder', 'airstrike', 'wingmen', 'ambush', 'guard'] as const;
 export type HookId = (typeof HOOKS)[number];
 
 export type CardEffect =
@@ -138,6 +142,18 @@ export interface PathDef {
 export const VISITORS = ['mechanic', 'dealer'] as const;
 export type Visitor = (typeof VISITORS)[number];
 
+export const FAMILY_IDS = ['fire', 'ice', 'shock', 'blast', 'swarm', 'force', 'city'] as const;
+export type FamilyId = (typeof FAMILY_IDS)[number];
+export interface FamilyDef {
+  readonly id: FamilyId;
+  readonly name: string;
+  /** What this family is about, in a few words. */
+  readonly text: string;
+  readonly colour: string;
+  readonly steps: readonly [FamilyStep, FamilyStep];
+}
+export interface FamilyStep { readonly at: number; readonly name: string; readonly text: string; readonly effect: CardEffect }
+
 export interface CardDef {
   readonly id: CardId;
   readonly name: string;
@@ -146,10 +162,14 @@ export interface CardDef {
   readonly weight: number;
   readonly maxCopies: number;
   readonly effect: CardEffect;
+  /** Three cards of one family unlock its power, six make it stronger. Ranks, pairs and mixes have none. */
+  readonly family?: FamilyId;
+  /** What it does in one word: "BOUNCE". The biggest word on the card. */
+  readonly word: string;
   /** Offered only by this visitor, never in a normal choice. */
   readonly visitor?: Visitor;
   /** All must hold before the card can be offered, so no offer is dead. */
-  readonly needs?: { readonly weapons?: readonly WeaponId[]; readonly colours?: readonly Colour[]; readonly cards?: readonly CardId[]; readonly minLevel?: number };
+  readonly needs?: { readonly weapons?: readonly WeaponId[]; readonly colours?: readonly Colour[]; readonly cards?: readonly CardId[]; readonly minLevel?: number; /** Something in this build must slow, burn or explode first. */ readonly slowing?: boolean; readonly burning?: boolean; readonly blasts?: boolean };
 }
 
 export interface RobotDef {
