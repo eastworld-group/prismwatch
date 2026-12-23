@@ -1,8 +1,8 @@
-import type { CharacterArt, Mount, MountName, Motion } from '../../contracts/art';
-import type { Outfit } from '../../contracts/view';
+import type { CharacterArt, Mount, MountName } from '../../contracts/art';
+import type { Form, Outfit } from '../../contracts/view';
 import type { Wardrobe } from '../items';
 import { bolts, BONE, disc, flare, flat, flats, INK, line, plate, SOCKETS, STEEL, type Energy, type Ramp } from '../kit';
-import { bolted, mountArt } from '../mounts';
+import { lamps } from '../suit';
 
 const RUST: Ramp = { lo: '#693525', mid: '#ad5832', hi: '#db8250', rim: '#ffcb90' };
 const TIN: Ramp = { lo: '#45535e', mid: '#87999c', hi: '#b5c8c3', rim: '#edf8ec' };
@@ -20,14 +20,8 @@ const mounts = {
 const tube = (d: string, w: number, c: Ramp, ribs = false) =>
   `<g fill="none" stroke-linejoin="round"><path stroke="${INK}" stroke-width="${w + 5}" d="${d}"/><path stroke="${c.mid}" stroke-width="${w}" d="${d}"/><path stroke="${c.rim}" stroke-width="${w * 0.25}" transform="translate(${-w * 0.22} -1)" d="${d}"/>${ribs ? `<path stroke="${INK}" stroke-width="${w}" stroke-dasharray="1.5 4" d="${d}"/>` : ''}</g>`;
 
-const lamp = (x: number) => disc(x, 92, 14.5, INK) + disc(x, 92, 12.5, RUST.hi)
-  + disc(x, 92, 10.8, '#ffd366') + disc(x, 92, 9, '#fffbd7')
-  + disc(x + 1, 92, 6.5, INK) + disc(x - 1, 89, 2.5, '#fff') + disc(x + 4, 94, 1.2, '#fff');
-
-// Always above anything on the bucket, including the brim.
-const face = '<g data-detail="lamps">' + lamp(85) + lamp(115)
-  + plate('70 82 90 75 93 80 72 87', BONE, 2) + plate('106 79 109 75 129 80 128 85', BONE, 2)
-  + `<path d="M92 108Q101 118 109 107" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/></g>`;
+const face = (form: Form) => `<g transform="translate(100 92)">${lamps(form, false)}</g>
+  <path d="M92 108Q101 118 109 107" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`;
 const handle = tube('M69 108Q56 42 100 42Q144 42 131 108', 3, TIN)
   + plate('87 38 113 38 113 46 87 46', RUST, 2) + line('93 40 94 44|99 40 100 44|105 40 106 44', RUST.lo);
 const aerial = tube('M113 69L120 48L112 42L123 26', 3, TIN) + disc(123, 26, 5, '#ff5545', INK, 3) + disc(122, 24, 2, '#ffe69b');
@@ -79,28 +73,27 @@ const popgun = `<g transform="rotate(8.08 173 22)">
   ${plate('159 159 187 159 187 167 159 167', TIN, 2)}${line('161 172 185 172', BONE.hi, 4)}
 </g>`;
 
-export function rusty(id: string, worn: Wardrobe, weapons: Outfit['weapons'], pride: number,
-  wings?: { svg: string; motion: Motion['wings'] }): CharacterArt {
-  const { gun, pack, helmet, glove, armour, core } = worn;
+export function rusty(id: string, worn: Wardrobe, weapons: Outfit['weapons'], form: Form): CharacterArt {
+  const { gun, pack, helmet, glove, armour } = worn;
+  const pride = (form - 1) / 6;
   const brace = weapons[1] ? plate('130 45 142 45 145 85 138 133 124 142 133 82', STEEL, 3)
     + plate('126 45 146 45 146 51 126 51', TIN, 2) : '';
-  const mounted = weapons.map((w, i) => w ? bolted(i ? mounts.right : mounts.left, mountArt(w, `${id}-mount${i}`)) : '').join('');
   const tilt = (5 * (1 - pride)).toFixed(2);
   const head = plate('91 114 109 114 111 134 89 134', STEEL, 2) + tube('M94 118L108 122L93 126L108 130L94 136', 4, TIN)
-    + `<g transform="translate(0 -${(pride * 5).toFixed(2)}) rotate(-${tilt} 100 132)">${helmet?.underHead ?? ''}${handle}${helmet ? '' : aerial}${bucket}${helmet?.head ?? ''}${face}</g>`;
+    + `<g transform="translate(0 -${(pride * 5).toFixed(2)}) rotate(-${tilt} 100 132)">${helmet?.underHead ?? ''}${handle}${helmet ? '' : aerial}${bucket}${helmet?.head ?? ''}${face(form)}</g>`;
   const back = plate('70 137 130 137 130 148 70 148', STEEL, 3)
-    + brace + (pack?.back ?? '') + mounted + (core?.back ?? '');
-  const body = barrel + (armour?.body ?? '') + (core?.body ?? rim) + furnace(core?.fire ?? EMBER, pride);
+    + brace + (pack?.back ?? '');
+  const body = barrel + (armour?.body ?? '');
   const radius = gun ? 19 : 12;
   return {
     id, name: 'Rusty', author: 'codex', sockets: SOCKETS, mounts,
     idea: 'Two bright lamps under a bucket handle, a fire in a paint tin and a gun twice his size.',
-    motion: { base: 'walk', wings: wings?.motion ?? 'beat', weight: 0.6 + pride * 0.5 },
+    motion: { base: 'walk', wings: 'beat', weight: 0.6 + pride * 0.5 },
     parts: [
-      { name: 'wings', pivot: { x: 122, y: 180 }, z: -1, ...(wings ? { bleed: 30 } : {}), svg: (wings?.svg ?? '') + cable },
+      { name: 'wings', pivot: { x: 122, y: 180 }, z: -1, svg: cable },
       { name: 'back', pivot: { x: 76, y: 146 }, z: 0, svg: back },
       { name: 'armBack', pivot: { x: 72, y: 142 }, z: 1, svg: hose + (glove?.armBack ?? patch) },
-      { name: 'legs', pivot: { x: 100, y: 188 }, z: 1.5, svg: legs + (armour?.legs ?? '') },
+      { name: 'legs', pivot: { x: 100, y: 188 }, z: 1.5, svg: legs },
       { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: body },
       { name: 'head', pivot: { x: 100, y: 132 }, z: 3, svg: head },
       { name: 'armFront', pivot: { x: 128, y: 144 }, z: 4, svg: arm },
@@ -108,4 +101,8 @@ export function rusty(id: string, worn: Wardrobe, weapons: Outfit['weapons'], pr
       flare(id, gun?.light ?? EMBER, SOCKETS.muzzle.x, SOCKETS.muzzle.y, radius, radius, hand),
     ],
   };
+}
+
+export function stove(core: Wardrobe['core'], form: Form) {
+  return (core?.body ?? rim) + furnace(core?.fire ?? EMBER, (form - 1) / 6);
 }

@@ -41,19 +41,19 @@ const legs = (tier: number) => {
   ${up(2, both((m) => seam(m('44 150 58 168 62 182|100 156 100 196'), RIFT)))}`;
 };
 
-const body = (tier: number) => {
+const body = (tier: number, stripped: boolean) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
   return `${mass('64 86 88 78 112 78 136 86 130 112 114 130 118 148 82 148 86 130 70 112', EDGE)}
   ${plate('86 134 114 134 116 146 100 158 84 146', VIOLET, 4)}
   ${both((m) => plate(m('66 88 88 80 96 90 82 104 72 106'), VIOLET, 5) + plate(m('74 108 86 104 92 114 88 124 80 120'), VIOLET, 3) + plate(m('82 124 92 122 96 130 94 138 86 134'), NIGHT, 3))}
   ${flat('100 84 122 98 118 122 100 136 82 122 78 98', VOID)}
-  ${flats('100 86 104 100 100 104 96 100|100 134 104 120 100 116 96 120|80 100 92 106 92 111 81 108|120 100 108 106 108 111 119 108', RIFT.main)}
-  ${eclipse(100, 110, tier >= 2 ? 14 : 11, tier >= 2 ? 4 : 3)}
+  ${stripped ? '' : `${flats('100 86 104 100 100 104 96 100|100 134 104 120 100 116 96 120|80 100 92 106 92 111 81 108|120 100 108 106 108 111 119 108', RIFT.main)}
+  ${eclipse(100, 110, tier >= 2 ? 14 : 11, tier >= 2 ? 4 : 3)}`}
   ${up(1, both((m) => plate(m('62 90 58 70 68 50 74 72 90 86 76 92'), NIGHT, 4)))}
   ${up(2, both((m) => seam(m('72 94 86 90|78 112 86 114'), RIFT, 1.8)))}`;
 };
 
-const head = (tier: number) => {
+const head = (tier: number, stripped: boolean) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
   const horn = '86 62 72 58 64 44 64 26 72 8 74 27 79 41 94 50';
   // The right horn was shot off. The third weapon stands behind what is left of it.
@@ -62,14 +62,14 @@ const head = (tier: number) => {
   ${plate('100 44 114 52 120 66 112 84 100 100 88 84 80 66 86 52', NIGHT, 5)}
   ${plate('100 42 108 52 104 66 100 72 96 66 92 52', VIOLET, 3)}
   ${flat('82 66 97 76 98 84 88 79', VOID)}${flat('118 66 103 76 102 84 112 79', VOID)}
-  ${flat('84 69 96 77 96 81 89 77', RED.main)}${flat('88 72.500 96 77 96 79', RED.core)}${flat('116 69 104 77 104 81 111 77', BLUE.main)}${flat('112 72.500 104 77 104 79', BLUE.core)}
+  ${stripped ? '' : `${flat('84 69 96 77 96 81 89 77', RED.main)}${flat('88 72.500 96 77 96 79', RED.core)}${flat('116 69 104 77 104 81 111 77', BLUE.main)}${flat('112 72.500 104 77 104 79', BLUE.core)}`}
   ${flats('96 88 100 91 104 88 100 98', RIFT.main)}
   ${up(1, plate('74 66 84 72 94 94 82 86', BONE, 3) + plate('126 66 116 72 106 94 118 86', VIOLET, 3))}
   ${up(2, flat('100 46 105 56 100 68 95 56', VOID) + flat('100 48 103 56 100 66 97 56', GREEN.main) + flat('100 51 101.500 56 100 62 98.500 56', GREEN.core))}`;
 };
 
 /** One claw is far too big for him. It was made for pulling cities apart. */
-const armBack = (tier: number) => {
+const armBack = (tier: number, stripped: boolean) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
   return `${mass('50 90 70 94 60 114 44 124 42 150 30 158 14 150 18 126 34 108', EDGE)}
   ${plate('20 128 38 114 44 126 40 150 26 156 16 148', NIGHT, 4)}
@@ -77,7 +77,7 @@ const armBack = (tier: number) => {
   ${plate('10 150 34 142 46 154 42 172 26 180 8 172', NIGHT, 5)}${flat('18 156 34 152 36 164 22 168', VOID)}${flat('21 158 33 155 34 162 23 165', RIFT.main)}
   ${plate('32 104 40 86 56 80 72 90 70 108 52 118', BONE, 5)}${flats('38 100 46 84 52 82 44 108', TEAL.mid)}
   ${up(1, plate('12 118 24 92 44 74 66 78 78 92 58 88 38 98 26 112', BONE, 5) + flats('28 98 44 80 50 80 36 96', TEAL.mid) + plate('2 140 14 124 24 118 20 138 12 154', NIGHT, 4))}
-  ${up(2, seam('24 128 34 120|9 192 8 206|24 194 24 212|38 188 41 204', RIFT, 1.8))}${mitt(58, 104, 8)}`;
+  ${up(2, seam('24 128 34 120|9 192 8 206|24 194 24 212|38 188 41 204', RIFT, 1.8))}${stripped ? '' : mitt(58, 104, 8)}`;
 };
 
 const armFront = (tier: number) => `${mass('130 90 148 92 160 110 164 126 174 134 166 152 148 148 142 122', EDGE)}${plate('142 116 158 112 168 134 158 146 146 142', NIGHT, 4)}
@@ -126,7 +126,7 @@ const hover = (id: string) => `${aura(`${id}-rift`, 100, 214, 80, 25, RIFT.main,
 
 const FLOAT: Motion = { base: 'float', wings: 'fan', weight: 0.8 }, WALK: Motion = { ...FLOAT, base: 'walk' };
 
-const nix: DrawRobot = (tier, rebuild = 0) => {
+const nix: DrawRobot = (tier, rebuild = 0, stripped = false) => {
   const id = tierId('nix', tier), last = tier === 4, hand = { x: 171, y: 134 };
   return {
     id, name: 'Nix', author: 'claude',
@@ -143,10 +143,10 @@ const nix: DrawRobot = (tier, rebuild = 0) => {
     parts: [
       { name: 'wings', pivot: { x: 100, y: 112 }, z: -1, svg: wings(tier), ...(last ? { bleed: 45 } : {}) },
       { name: 'back', pivot: { x: 56, y: 96 }, z: 0, svg: back(tier) },
-      { name: 'armBack', pivot: { x: 56, y: 98 }, z: 1, svg: armBack(tier) + (last ? plate('8 152 36 142 48 154 46 162 34 152 8 160', DAWN, 3) : '') },
+      { name: 'armBack', pivot: { x: 56, y: 98 }, z: 1, svg: armBack(tier, stripped) + (last ? plate('8 152 36 142 48 154 46 162 34 152 8 160', DAWN, 3) : '') },
       { name: 'legs', pivot: { x: 100, y: 152 }, z: 1.5, svg: last ? hover(id) : legs(tier) },
-      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: body(tier) + (last ? both((m) => plate(m('62 92 70 78 86 84 98 98 80 96'), DAWN, 3)) : '') },
-      { name: 'head', pivot: { x: 100, y: 88 }, z: 3, svg: head(tier) + (last ? both((m) => plate(m('70 62 84 54 97 62 100 72 84 64'), DAWN, 3)) + prism(100, 52, 8, GREEN) : '') },
+      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: body(tier, stripped) + (last ? both((m) => plate(m('62 92 70 78 86 84 98 98 80 96'), DAWN, 3)) : '') },
+      { name: 'head', pivot: { x: 100, y: 88 }, z: 3, svg: head(tier, stripped) + (last ? both((m) => plate(m('70 62 84 54 97 62 100 72 84 64'), DAWN, 3)) + prism(100, 52, 8, GREEN) : '') },
       { name: 'armFront', pivot: { x: 144, y: 98 }, z: 4, svg: armFront(tier) },
       { name: 'prop', pivot: hand, z: 5, svg: moonsaw(tier, rebuild) },
       flare(id, RIFT, 172, 24, 18 + tier * 2, 19, hand),
