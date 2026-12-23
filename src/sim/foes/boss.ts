@@ -3,7 +3,7 @@ import { BOSS, BOSSES, restingTrait, STAGES, TUNING, WAVE } from '../../data';
 import type { Battle } from '../core/battle';
 import { hasNest } from '../core/roads';
 import { kinds, spawnEnemy } from '../core/spawning';
-import { escorts, tickTraits, traitScale, type HitBase } from './bossTraits';
+import { escorts, scarOf, tickTraits, traitScale, type HitBase } from './bossTraits';
 import { triangle } from './enemies';
 
 const definitions = new Map(BOSSES.map(b => [b.id, b]));
@@ -55,8 +55,6 @@ export function startBoss(run: Battle) {
   clock.rest = clock.sway = clock.next = 0;
   run.emit({ tick: s.tick, kind: 'boss-start', boss: def.id, id });
 }
-
-const scarOf = ({ state: { config } }: Battle) => config.endless ? 0 : config.bossScar ?? 0;
 
 export function isBoss(run: Battle, i: number) {
   const boss = run.state.boss;

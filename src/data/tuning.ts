@@ -59,8 +59,8 @@ export const TUNING = {
   slugCarry: 160,
   /** Waves after which something else than cards waits, in the very first runs and without plans. */
   visitors: { 3: 'crossroads', 5: 'mechanic', 7: 'crossroads', 10: 'dealer', 11: 'crossroads' },
-  /** With plans, two different guests come in every run, each at one of two waves. A short cut never leaves these out. */
-  guests: { pool: ['mechanic', 'dealer', 'copier', 'smith', 'wreck'], waves: [[4, 5], [8, 10]] },
+  /** With plans, two different guests come in every run, each at one of two waves. A short cut never leaves these out. The first one is one of the `early` ones: a copier needs cards to copy. */
+  guests: { pool: ['mechanic', 'dealer', 'wreck', 'copier', 'smith'], early: 3, waves: [[4, 5], [8, 10]] },
   maxEnemies: 512,
   maxProjectiles: 768,
   fusion: {

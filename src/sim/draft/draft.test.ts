@@ -339,9 +339,14 @@ it('offers armour removal only while there is armour left to strip', () => {
   r.state.wave = TUNING.waves - 1;
   draft.open(r);
   expect(offers(r)).toEqual(['power']);
+  // The crowd is gone before the last boss lands, so a hulk that is left does not count then.
   r.state.enemies.count = 1;
   r.state.enemies.kind[0] = ENEMIES.findIndex(e => e.id === 'hulk');
   draft.command(r, { kind: 'skip' });
+  expect(offers(r)).not.toContain('armour-break');
+  r.state.wave = 1;
+  r.state.picksOwed = 1;
+  draft.open(r);
   expect(offers(r)).toContain('armour-break');
 });
 

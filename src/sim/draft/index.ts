@@ -33,6 +33,8 @@ const lastArmour = new Map(STAGES.map(stage => [stage.id, stage.waves.reduce((la
 }, 0)]));
 function hasArmour(s: SimState) {
   if (s.config.endless || s.wave < lastArmour.get(s.config.stage)!) return true;
+  // Before the last boss the crowd goes, armour and all.
+  if (s.wave >= TUNING.waves - 1) return false;
   for (let i = 0; i < s.enemies.count; i++) if (ENEMIES[s.enemies.kind[i]!]!.armour > 0) return true;
   return false;
 }
@@ -158,7 +160,8 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
     const reservedFit = Number(!offers.some(fits) && available.some(fits));
     for (let n = offers.filter(build).length; n < DRAFT.openingBuilds && offers.length < limit - reservedFit; n++) draw(build);
   }
-  if (wanted && !offers.some(c => c.family === wanted)) draw(c => c.family === wanted);
+  // The plan never takes the one place that makes a weapon stronger.
+  if (wanted && !offers.some(c => c.family === wanted) && offers.length < limit - Number(!offers.some(growth) && available.some(growth))) draw(c => c.family === wanted);
   if (!offers.some(growth)) draw(growth);
   if (needPersonal) draw(personal);
   if (!offers.some(fits)) draw(fits);
@@ -241,27 +244,29 @@ function takePlan(run: Run, id: PlanId) {
 }
 
 /** Two families and a trade. The first family is one the robot is good at from the start, so there is always a plan that fits. */
-function planOffers({ state: s, draftRng: rng }: Run): CardId[] {
+function planOffers({ state: s, build, draftRng: rng }: Run): CardId[] {
   const take = <T>(from: T[]) => from.splice(rng.int(from.length), 1)[0]!;
+  const full = TUNING.offers + build.flats.offers >= DRAFT.maxOffers;
   const held = familyCounts(s.cards), own = [...new Set([...s.weapons.map(w => WEAPON_FAMILY[w.weapon]), ...PLANS.flatMap(p => p.family && held[p.family] ? [p.family] : [])])];
   const first = take(own), second = take(PLANS.flatMap(p => p.family && p.family !== first ? [p.family] : []));
-  return [first, second, take(PLANS.filter(p => !p.family)).id].map(id => `plan-${id}`);
+  return [first, second, take(PLANS.filter(p => !p.family && !(full && p.effects.some(e => e.kind === 'flat' && e.flat === 'offers')))).id].map(id => `plan-${id}`);
 }
 
 /** These gain nothing from a second copy, or would even lose by it. */
 const ONCE = ['every', 'everyMul', 'freezeEvery', 'freezeTicks', 'cone'];
-const repeats = (e: CardEffect): boolean => e.kind === 'stat' || (e.kind === 'weapon' && !e.mul && !Object.keys(e.add ?? {}).some(k => ONCE.includes(k))) || (e.kind === 'all' && e.effects.every(repeats));
+/** More small missiles and more damage for each of them would multiply. A price paid three times would turn a number below zero. */
+const repeats = (e: CardEffect): boolean => (e.kind === 'stat' && e.amount > 0) || (e.kind === 'weapon' && !e.mul && !Object.keys(e.add ?? {}).some(k => ONCE.includes(k) || k.endsWith('Damage'))) || (e.kind === 'all' && e.effects.every(repeats));
 /** Up to three cards of this run that are worth having again, the best ones first. */
 function copies(run: Run): CardId[] {
-  const { state: s, draftRng: rng } = run, held = [...new Set(s.cards)].map(id => cards.get(id)!)
-    .filter(c => !c.spare && !c.visitor && !pairs.has(c.id) && (c.effect.kind === 'rank' ? canRank(s, c.effect.weapon) : repeats(c.effect) || (c.effect.kind === 'behaviour' && c.maxCopies > 1)));
+  const { state: s, draftRng: rng } = run, { banned } = record(s), held = [...new Set(s.cards)].map(id => cards.get(id)!)
+    .filter(c => !banned.has(c.id) && !c.spare && !c.visitor && !pairs.has(c.id) && (c.effect.kind === 'rank' ? canRank(s, c.effect.weapon) : repeats(c.effect) || (c.effect.kind === 'behaviour' && c.maxCopies > 1)));
   const order = held.map(c => ({ c, by: RARITY.indexOf(c.rarity) + rng.float() * 2 })).sort((a, b) => b.by - a.by);
   return order.slice(0, TUNING.offers).map(({ c }) => c.id);
 }
 const RARITY = ['common', 'rare', 'epic', 'legendary'];
 const canRank = (s: SimState, weapon: string) => { const w = s.weapons.find(x => x.weapon === weapon); return !!w && w.rank < weapons.get(w.weapon)!.ranks.length; };
 function ranksFor({ state: s, draftRng: rng }: Run): CardId[] {
-  const open = s.weapons.filter(w => canRank(s, w.weapon)).map(w => `rank-${w.weapon}`);
+  const { banned } = record(s), open = s.weapons.filter(w => canRank(s, w.weapon)).map(w => `rank-${w.weapon}`).filter(id => !banned.has(id));
   while (open.length > TUNING.offers) open.splice(rng.int(open.length), 1);
   return open;
 }
@@ -285,7 +290,7 @@ function open(run: Run, visitor?: Visitor) {
   if (visitor) {
     const offers = visitor === 'crossroads' ? run.crossroads() : visitor === 'planner' ? planOffers(run)
       : visitor === 'copier' ? copies(run) : visitor === 'smith' ? ranksFor(run) : [];
-    if (offers.length > 1 || (visitor === 'planner' || visitor === 'crossroads')) return show(run, s.level, offers, visitor, visitor === 'copier' || visitor === 'smith' ? DRAFT.guestWorth : 1);
+    if (offers.length) return show(run, s.level, offers, visitor, visitor === 'copier' || visitor === 'smith' ? DRAFT.guestWorth : 1);
     // A copier with nothing to copy and a smith with nothing to do send the mechanic.
     const guest = visitor === 'copier' || visitor === 'smith' ? 'mechanic' : visitor;
     return show(run, s.level, CARDS.filter(c => c.visitor === guest).map(c => c.id), guest);

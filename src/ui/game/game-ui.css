@@ -46,6 +46,7 @@
 .pw-pic svg { display: block; width: 1em; height: 1em; }
 .pw-pic .b { fill: var(--worn); } .pw-pic .s { fill: #7b999d; } .pw-pic .d { fill: #0c1c21; } .pw-pic .w { fill: #fff6de; } .pw-pic .e { fill: var(--c); } .pw-pic .o { fill: var(--ochre); }
 .pw-pic .el, .pw-pic .bl, .pw-pic .sl { fill: none; stroke: var(--c); stroke-linejoin: bevel; } .pw-pic .bl { stroke: var(--worn); } .pw-pic .sl { stroke: #7b999d; }
+.pw-pic .dl { fill: none; stroke: #0c1c21; stroke-linejoin: bevel; }
 .pw-ui [data-colour=red] { --c: var(--red); } .pw-ui [data-colour=green] { --c: var(--green); } .pw-ui [data-colour=blue] { --c: var(--blue); }
 .pw-shape, .pw-pic .mix { fill: var(--c); } .pw-pic .mix { mix-blend-mode: screen; }
 
@@ -310,8 +311,9 @@
 .pw-boss-scar {
   --unit: calc(100cqw / 540);
   position: absolute; pointer-events: none; right: calc(84 * var(--unit));
-  width: calc(372 * var(--unit) * var(--scar)); height: calc(15 * var(--unit));
-  top: calc(var(--field-top) + 121 * var(--unit)); transform: translateY(-50%);
+  width: calc(372 * var(--unit) * var(--scar)); height: calc(4 * var(--unit));
+  /* The name lies on the bar here, so only its lower edge is striped. */
+  top: calc(var(--field-top) + 126.5 * var(--unit)); transform: translateY(-50%);
   background: repeating-linear-gradient(120deg, #0b222786 0 3px, #7df2d68c 3px 5px);
 }
 @container (aspect-ratio < 1/2) {

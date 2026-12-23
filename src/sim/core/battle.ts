@@ -73,7 +73,7 @@ export interface Battle extends Run {
 /** Who comes when. Drawn apart from everything else, so a run plays the same whether anybody looks or not. */
 function stopsOf({ plans, seed }: RunConfig): SimState['stops'] {
   if (!plans) return TUNING.visitors;
-  const rng = new Rng(seed ^ 0x3c6ef372), { pool, waves } = TUNING.guests, first = rng.int(pool.length), second = (first + 1 + rng.int(pool.length - 1)) % pool.length;
+  const rng = new Rng(seed ^ 0x3c6ef372), { pool, early, waves } = TUNING.guests, first = rng.int(early), second = (first + 1 + rng.int(pool.length - 1)) % pool.length;
   return { ...Object.fromEntries(STRETCHES.map(s => [s.from - 1, 'crossroads'])), 1: 'planner', [waves[0][rng.int(2)]!]: pool[first]!, [waves[1][rng.int(2)]!]: pool[second]! };
 }
 

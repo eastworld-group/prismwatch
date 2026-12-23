@@ -35,7 +35,7 @@ const entry = (item: ItemKey, count = 1, worn = false, merges = false) => ({ ite
 describe('the boss remembers', () => {
   it('celebrates the first meeting without a previous marker', () => {
     expect(bossProgress({ left: .38, before: null, scar: .19 })).toEqual({
-      line: '38% left. Next time it starts at 81%.', start: 'Starts at 81%', badge: 'Closest yet', best: null,
+      felt: true,       line: '38% left. Next time it starts at 81%.', start: 'Starts at 81%', badge: 'Closest yet', best: null,
     });
   });
   it('compares unrounded finishes and keeps the old mark even when beaten', () => {
@@ -45,6 +45,9 @@ describe('the boss remembers', () => {
     for (const left of [.21, .28]) expect(bossProgress({ left, before: .21, scar: .44 })).toMatchObject({
       badge: '', best: 'Previous best: 21% left', start: 'Starts at 56%',
     });
+  });
+  it('does not call a scratch progress', () => {
+    expect(bossProgress({ left: .997, before: null, scar: .001 })).toMatchObject({ felt: false, badge: '', line: 'Hardly a scratch yet. Get stronger and come back.' });
   });
   it('shows the capped starting health and never rounds a surviving boss down to zero', () => {
     expect(bossProgress({ left: .001, before: .1, scar: SCAR.most }).line).toBe('1% left. Next time it starts at 40%.');

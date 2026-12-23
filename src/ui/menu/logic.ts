@@ -67,12 +67,13 @@ export function stageBoss(id: StageId): string | null {
 // A living boss with a sliver of health should never read as defeated.
 const remaining = (share: number) => Math.max(share > 0 ? 1 : 0, Math.round(100 * share));
 export function bossProgress({ left, before, scar }: NonNullable<Rewards['boss']>) {
-  const next = remaining(1 - scar);
+  const next = remaining(1 - scar), felt = next < 100;
   return {
-    line: `${remaining(left)}% left. Next time it starts at ${next}%.`,
+    felt,
+    line: felt ? `${remaining(left)}% left. Next time it starts at ${next}%.` : 'Hardly a scratch yet. Get stronger and come back.',
     start: `Starts at ${next}%`,
     best: before === null ? null : `Previous best: ${remaining(before)}% left`,
-    badge: before === null || left < before ? 'Closest yet' : '',
+    badge: felt && (before === null || left < before) ? 'Closest yet' : '',
   };
 }
 

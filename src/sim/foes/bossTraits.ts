@@ -75,10 +75,19 @@ function hasMachine(e: Battle['state']['enemies'], boss: number) {
   return false;
 }
 
+/** The share of the last boss that earlier tries broke for good. It never mends. */
+export const scarOf = ({ state: { config } }: Battle) => config.endless ? 0 : config.bossScar ?? 0;
+
+/** Broods that an old scar has already set free do not come again. */
+function broodsGone(run: Battle, def: BossDef) {
+  const brood = def.traits?.find(t => t.kind === 'brood');
+  return brood ? Math.floor(scarOf(run) / brood.step + 1e-9) : 0;
+}
+
 export function tickTraits(run: Battle, i: number, def: BossDef, overtime: boolean, stopped: boolean, hitBase: HitBase) {
   const { enemies: e, tick } = run.state, boss = run.state.boss!, state = boss.trait;
   const clock: TraitClock = run.bossClock.traits ??= {
-    elapsed: 0, broods: 0, lastBlink: 0, offset: 0, descentStart: 0, shellSince: 0,
+    elapsed: 0, broods: broodsGone(run, def), lastBlink: 0, offset: 0, descentStart: 0, shellSince: 0,
   };
   // Preserve thresholds crossed before any repair on this tick.
   const t = clock.elapsed, max = e.maxHp[i]!, lost = max - e.hp[i]!;
@@ -148,7 +157,7 @@ export function tickTraits(run: Battle, i: number, def: BossDef, overtime: boole
           signal(run, i, trait.kind);
         }
         if (!overtime && e.hp[i]! > 0 && hasMachine(e, i)) {
-          e.hp[i] = Math.min(max, e.hp[i]! + max * trait.heal / TICKS_PER_SECOND);
+          e.hp[i] = Math.min(max * (1 - scarOf(run)), e.hp[i]! + max * trait.heal / TICKS_PER_SECOND);
         }
         break;
       case 'orbit':

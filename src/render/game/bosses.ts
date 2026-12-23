@@ -85,7 +85,7 @@ export class Bosses {
   get ending(): boolean { return this.end >= 0; }
 
   private meet(boss: BossId, id: EntityId, y: number, small: boolean): void {
-    this.boss = boss; this.id = id; this.name = words(boss); this.end = -1; this.trail = 1; this.barIn = 0; this.knock = this.roll = this.caption = 0; this.sinceStop = 9; this.smoke = 0; this.attackId = null; this.faces = 0;
+    this.boss = boss; this.id = id; this.name = words(boss); this.end = -1; this.trail = 0; this.barIn = 0; this.knock = this.roll = this.caption = 0; this.sinceStop = 9; this.smoke = 0; this.attackId = null; this.faces = 0;
     const def = bossDefs.find(d => d.id === boss);
     this.traits.reset(small ? undefined : def?.traits);
     this.size = small ? BOSS.miniSize : 1; this.radius = (def?.radius ?? 90) * this.size;

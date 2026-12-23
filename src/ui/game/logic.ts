@@ -1,5 +1,5 @@
 import { TICKS_PER_SECOND, type CardDef, type Colour, type FusionColour, type Rarity, type Visitor, type RunResult, type SimState, type TurretId, type WeaponDef, type WeaponId } from '../../contracts';
-import { CARDS, FAMILIES, PLANS, STAGES, STRETCHES, stageRules, TUNING, TURRETS, WEAPONS } from '../../data';
+import { CARDS, FAMILIES, PLAN_FAMILY, PLANS, STAGES, STRETCHES, stageRules, TUNING, TURRETS, WEAPONS } from '../../data';
 
 /** Everything here is free of the page, so it can be tested on its own. */
 
@@ -149,7 +149,7 @@ export function copiesOf(card: CardDef, build: Pick<Build, 'cards' | 'weapons'> 
 }
 
 const spare = CARDS.find((c) => c.spare)!.effect;
-export const spareDamage = (extra: number) => extra && spare.kind === 'stat' ? `+${Math.round(extra * spare.amount * 100)}% damage` : '';
+export const spareDamage = (extra: number, planned = false) => extra && spare.kind === 'stat' ? `+${Math.round(extra * (spare.amount + (planned ? PLAN_FAMILY.damage : 0)) * 100)}% damage` : '';
 
 /** The fusion a weapon card brings closer, or null. Of two, the one that is nearer to done. */
 export function fusionHint(card: CardDef, build: Build, copies = 1): FusionHint | null {

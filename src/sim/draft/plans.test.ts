@@ -24,7 +24,7 @@ it('sends other guests at other waves, the same ones for the same seed, and neve
     seen.add(JSON.stringify(stops));
   }
   expect(guests.size).toBe(TUNING.guests.pool.length);
-  expect(seen.size).toBeGreaterThan(60);
+  expect(seen.size).toBeGreaterThan(40);
   expect(start({ plans: false }).state.stops).toEqual(TUNING.visitors);
 });
 
@@ -77,10 +77,26 @@ it('copies a card twice, whatever its limit, and never one that gains nothing', 
   const run = start();
   run.state.cards.push('power', 'power-fan', 'flare-tip', 'spare-fire', 'giant-hunter');
   draft.open(run, 'copier');
-  expect([...run.state.draft!.offers].sort()).toEqual(['giant-hunter', 'power']);
+  expect([...run.state.draft!.offers].sort()).toEqual(['giant-hunter']);
   expect(run.state.draft!.worth).toBe(2);
   pick(run, 'giant-hunter');
   expect(run.state.cards.filter(c => c === 'giant-hunter')).toHaveLength(3);
+});
+
+it('keeps bans at the copier and the smith, and never copies what would multiply or go below zero', () => {
+  const run = start();
+  run.state.cards.push('furnace-rain', 'power', 'giant-hunter');
+  run.state.picksOwed = 1;
+  draft.open(run);
+  run.state.draft!.offers = ['giant-hunter', 'rank-lance-laser'];
+  draft.command(run, { kind: 'ban', card: 'giant-hunter' });
+  draft.open(run, 'copier');
+  expect(run.state.draft!.visitor).toBe('mechanic');
+  run.state.bansLeft = 1;
+  run.state.draft = { level: 1, offers: ['rank-lance-laser', 'power'], visitor: null, worth: 1 };
+  draft.command(run, { kind: 'ban', card: 'rank-lance-laser' });
+  draft.open(run, 'smith');
+  expect(run.state.draft!.offers).toEqual(['rank-scorch-jet']);
 });
 
 it('sends the mechanic when there is nothing to copy or to forge', () => {

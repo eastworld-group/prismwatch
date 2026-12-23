@@ -2,7 +2,7 @@ import type { CardDef, SimState, UiActions, Visitor } from '../../contracts';
 import { FAMILIES, familyCounts, ROADS } from '../../data';
 import { button, h, memo, pic, setClass, setText, type PressButton } from './dom';
 import { ICONS, PORTRAITS, weaponIcon } from './icons';
-import { RARITIES, cardView, copiesOf, familyProgress, planMark, planOf, roadLength, skipRepair, spareDamage } from './logic';
+import { RARITIES, cardView, copiesOf, familyProgress, matchesPlan, planMark, planOf, roadLength, skipRepair, spareDamage } from './logic';
 import { cardPicture, familySign } from './pictures';
 import { changesOf, targetOf, weaponOf } from './preview';
 import { fetchRenders, renderOf } from './renders';
@@ -95,7 +95,7 @@ function cardButton(id: string, state: Readonly<SimState>, onPress: () => void):
     el.dataset['card'] = id;
     return el;
   }
-  const copies = def ? copiesOf(def, state, worth) : worth, extra = spareDamage(worth - copies);
+  const copies = def ? copiesOf(def, state, worth) : worth, extra = spareDamage(worth - copies, matchesPlan(state.plan, def));
   const weapon = def && weaponOf(def), owner = weapon && !fresh ? weapon : null;
   const level = rank ? state.weapons.find((w) => w.weapon === weapon)?.rank : 0;
   const marks = h('span', 'pw-marks', ...Array.from({ length: rarity.marks }, () => h('i')));

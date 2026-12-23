@@ -225,3 +225,18 @@ it.each(moving)('$name keeps every mark in the field and in reach at full travel
     }
   }
 });
+
+it.each(['brood', 'helpers'] as const)('keeps the scars of a boss with %s: nothing mends them and no old brood comes again', kind => {
+  const def = BOSSES.find(b => b.traits?.some(t => t.kind === kind))!;
+  const run = createBattle({ ...config, stage: BOSSES.indexOf(def) + 1, loadout: ['popgun'], bossScar: 0.6 }, stub);
+  const s = run.state;
+  s.wave = TUNING.waves;
+  s.hp = s.maxHp = 1e6;
+  s.weapons[0]!.cooldown = 1e6;
+  startBoss(run);
+  run.bossClock.rest = 1e6;
+  advance(run, 1000);
+  expect(run.events.filter(e => e.kind === 'boss-trait' && e.trait === 'brood')).toHaveLength(0);
+  const i = s.enemies.id.indexOf(s.boss!.id);
+  expect(s.enemies.hp[i]! / s.enemies.maxHp[i]!).toBeLessThanOrEqual(0.4 + 1e-9);
+});

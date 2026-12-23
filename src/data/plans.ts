@@ -19,7 +19,8 @@ export const PLANS: readonly PlanDef[] = [
   })),
   { id: 'glass', family: null, name: 'Glass cannon', text: '+80% damage', price: 'The city has half its health', max: -0.5, effects: [stat('damage', 0.8)] },
   { id: 'fortress', family: null, name: 'Fortress', text: 'Double city health, and 8 repair a wave', price: '10% less damage', max: 1, effects: [flat('repair', 8), stat('damage', -0.1)] },
-  { id: 'big-gun', family: null, name: 'Big gun', text: 'Double Power Shots, charged faster', price: 'Weapons do 10% less', effects: [stat('power-damage', 1), stat('power-rate', 0.5), stat('damage', -0.1)] },
+  // The price also weighs on Power Shots, so they get a little more to end up at double.
+  { id: 'big-gun', family: null, name: 'Big gun', text: 'Double Power Shots, charged faster', price: 'Weapons do 10% less', effects: [stat('power-damage', 1.22), stat('power-rate', 0.5), stat('damage', -0.1)] },
   { id: 'collector', family: null, name: 'Collector', text: '1 more card in every choice, and 3 more rerolls', price: null, rerolls: 3, effects: [flat('offers', 1)] },
   { id: 'boss-hunter', family: null, name: 'Boss hunter', text: '+100% damage to bosses', price: 'Weapons fire 10% slower', effects: [stat('boss-damage', 1), stat('fire-rate', -0.1)] },
   { id: 'treasure', family: null, name: 'Scrap rush', text: '+40% energy, so more cards', price: 'The city has 25% less health', max: -0.25, effects: [stat('energy', 0.4)] },
