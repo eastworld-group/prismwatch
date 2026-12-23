@@ -10,7 +10,7 @@ const rich = (extra: Partial<Save> = {}): Save => ({ ...newSave(), rusty: 5, run
 function result(s: Save, wavesCleared: number, extra: Partial<RunResult> = {}): RunResult {
   return {
     config: runConfig(s, options), won: false, wavesCleared, ticks: 1, level: 1, kills: 0, hp: 0,
-    fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, damageByWeapon: {}, damageByTurret: {}, coins: 0, ...extra,
+    fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, maxHp: 85, bombs: { popped: 0, landed: 0 }, perfects: 0, powerDamage: 0, damageByWeapon: {}, damageByTurret: {}, coins: 0, ...extra,
   };
 }
 

@@ -92,6 +92,8 @@ it('generates fresh endless budgets around two random bosses without ever winnin
   s.hp = s.maxHp = 1e6;
   let growth = 1;
   for (let wave = 1; wave <= 30; wave++) {
+    // Nobody shoots down the bombs here.
+    s.hp = s.maxHp;
     step(run);
     if (wave % 15 === 0) {
       expect(s.boss).not.toBeNull();

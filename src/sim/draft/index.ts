@@ -1,5 +1,5 @@
 import type { CardDef, CardId, Colour, SimState, Visitor, WeaponId } from '../../contracts';
-import { CARDS, DRAFT, ENEMIES, PAIRS, STAGES, TUNING, WEAPONS } from '../../data';
+import { CARDS, DRAFT, ENEMIES, PAIRS, STAGES, TUNING, typeOf, WEAPONS } from '../../data';
 import { applyEffect, createBuild, weaponStats } from '../build';
 import type { Draft, Run } from '../run';
 
@@ -113,7 +113,9 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
     const choices = available.filter(matches);
     if (!choices.length || offers.length >= limit) return;
     const fresh = choices.filter(c => !avoid.includes(c.id));
-    const candidates = fresh.length ? fresh : choices;
+    const seen = fresh.length ? fresh : choices, kinds = new Set(offers.map(typeOf)), other = seen.filter(c => !kinds.has(typeOf(c)));
+    // Three cards that do three different kinds of thing.
+    const candidates = other.length ? other : seen;
     let roll = run.draftRng.float() * candidates.reduce((sum, c) => sum + weight(c), 0);
     const card = candidates.find(c => (roll -= weight(c)) < 0)!;
     offers.push(card);

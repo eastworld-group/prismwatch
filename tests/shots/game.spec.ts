@@ -93,13 +93,13 @@ const press = (page: Page, name: string | RegExp) => page.getByRole('button', { 
 const winStages = (page: Page, count: number) => page.evaluate((n) => {
   for (let i = 0; i < 60 && window.meta.save.rusty < 5; i++) {
     const config = window.meta.runConfig({ stage: 1, endless: false, seed: i });
-    window.meta.finish({ won: false, wavesCleared: 14, ticks: 9000, level: 5, kills: 90, hp: 0, damageByWeapon: {}, damageByTurret: {}, fusions: [], cards: [], elites: 1, bosses: [], blocked: 0, coins: 20, config });
+    window.meta.finish({ won: false, wavesCleared: 14, ticks: 9000, level: 5, kills: 90, hp: 0, maxHp: 85, bombs: { popped: 0, landed: 0 }, perfects: 0, powerDamage: 0, damageByWeapon: {}, damageByTurret: {}, fusions: [], cards: [], elites: 1, bosses: [], blocked: 0, coins: 20, config });
     window.meta.act({ kind: 'level-robot' });
   }
   window.meta.act({ kind: 'open-path', path: 'missile' });
   for (let stage = 1; stage <= n; stage++) {
     const config = window.meta.runConfig({ stage, endless: false, seed: stage });
-    const result: RunResult = { won: true, wavesCleared: 15, ticks: 20000, level: 12, kills: 300, hp: 60, damageByWeapon: { 'seeker-missiles': 9000 }, damageByTurret: {}, fusions: ['yellow'], cards: ['power'], elites: 2, bosses: ['rivetmaw'], blocked: 3, coins: 45, config };
+    const result: RunResult = { won: true, wavesCleared: 15, ticks: 20000, level: 12, kills: 300, hp: 60, maxHp: 85, bombs: { popped: 0, landed: 0 }, perfects: 0, powerDamage: 0, damageByWeapon: { 'seeker-missiles': 9000 }, damageByTurret: {}, fusions: ['yellow'], cards: ['power'], elites: 2, bosses: ['rivetmaw'], blocked: 3, coins: 45, config };
     window.meta.finish(result);
     window.meta.act({ kind: 'level-robot' });
   }
@@ -259,7 +259,7 @@ const twice = async (page: Page, name: RegExp) => {
 };
 const lost = (page: Page) => page.evaluate(() => {
   const config = window.meta.runConfig({ stage: 1, endless: false, seed: 5 });
-  const result: RunResult = { won: false, wavesCleared: 3, ticks: 5000, level: 3, kills: 60, hp: 0, damageByWeapon: {}, damageByTurret: {}, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, coins: 0, config };
+  const result: RunResult = { won: false, wavesCleared: 3, ticks: 5000, level: 3, kills: 60, hp: 0, maxHp: 85, bombs: { popped: 0, landed: 0 }, perfects: 0, powerDamage: 0, damageByWeapon: {}, damageByTurret: {}, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0, coins: 0, config };
   window.session.actions.setPaused(true);
   window.menu.showResult(result, window.meta.finish(result));
 });

@@ -29,7 +29,7 @@ export interface EnemyDef {
 }
 
 /** Multipliers start at 1 and add up: two +15% cards make 1.3. */
-export const STATS = ['damage', 'damage-red', 'damage-green', 'damage-blue', 'fire-rate', 'lock-bonus', 'lock-width', 'energy', 'splash-radius', 'slow-time', 'skill-rate', 'boss-damage', 'turret-power'] as const;
+export const STATS = ['damage', 'damage-red', 'damage-green', 'damage-blue', 'fire-rate', 'lock-bonus', 'lock-width', 'energy', 'splash-radius', 'slow-time', 'skill-rate', 'boss-damage', 'turret-power', 'power-damage', 'power-rate', 'power-size'] as const;
 export type StatId = (typeof STATS)[number];
 
 /** Whole amounts that start at 0 and add up. `repair` is health per wave, `offers` is extra cards per choice. */
@@ -39,7 +39,9 @@ export type FlatId = (typeof FLATS)[number];
 /** Behaviour cards. Each name is a rule in src/sim/combat, and its numbers come from the card. */
 export const HOOKS = ['extra-missiles', 'cluster-warheads', 'laser-split', 'tenth-shot', 'repulse', 'shatter', 'lock-blast', 'execute', 'last-stand', 'free-missile', 'armour-break', 'repair',
   // Phase 3
-  'lock-echo', 'reserve-rack', 'conductive', 'emergency-weld', 'spare-heart', 'counterweight', 'pressure-valve', 'salvage', 'blackout', 'undertow', 'ice-shards', 'thermal-debt', 'deep-crater', 'hot-swap', 'hunter', 'opening-salvo'] as const;
+  'lock-echo', 'reserve-rack', 'conductive', 'emergency-weld', 'spare-heart', 'counterweight', 'pressure-valve', 'salvage', 'blackout', 'undertow', 'ice-shards', 'thermal-debt', 'deep-crater', 'hot-swap', 'hunter', 'opening-salvo',
+  // Only on Power Shots and bombs
+  'power-fan', 'power-freeze', 'power-burn', 'power-pull', 'power-echo', 'power-rush', 'power-chain', 'bomb-wide', 'bomb-heal'] as const;
 export type HookId = (typeof HOOKS)[number];
 
 export type CardEffect =
@@ -80,6 +82,8 @@ export interface PartDef {
   /** What gear of each tier adds, common first. */
   readonly perTier: readonly [CardEffect, CardEffect, CardEffect, CardEffect, CardEffect];
   readonly tierText: readonly [string, string, string, string, string];
+  /** New abilities, not numbers, at levels 5, 15 and 25. */
+  readonly marks: readonly { readonly level: 5 | 15 | 25; readonly text: string; readonly effect: CardEffect }[];
 }
 
 /** A kind of gear. The same family exists in all 5 tiers. */

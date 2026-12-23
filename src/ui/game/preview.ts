@@ -17,10 +17,11 @@ const HOOK_GOALS: Readonly<Record<HookId, GoalId>> = {
   'last-stand': 'harder', 'free-missile': 'more', 'armour-break': 'harder', repair: 'city', 'lock-echo': 'aim', 'reserve-rack': 'more', conductive: 'more', 'emergency-weld': 'city',
   'spare-heart': 'city', counterweight: 'city', 'pressure-valve': 'more', salvage: 'energy', blackout: 'slow', undertow: 'slow', 'ice-shards': 'more', 'thermal-debt': 'harder',
   'deep-crater': 'more', 'hot-swap': 'harder', hunter: 'more', 'opening-salvo': 'more',
+  'power-fan': 'more', 'power-freeze': 'slow', 'power-burn': 'harder', 'power-pull': 'more', 'power-echo': 'harder', 'power-rush': 'faster', 'power-chain': 'faster', 'bomb-wide': 'more', 'bomb-heal': 'city',
 };
 const STAT_GOALS: Readonly<Record<StatId, GoalId>> = {
   damage: 'harder', 'damage-red': 'harder', 'damage-green': 'harder', 'damage-blue': 'harder', 'fire-rate': 'faster', 'lock-bonus': 'harder', 'lock-width': 'aim', energy: 'energy',
-  'splash-radius': 'more', 'slow-time': 'slow', 'skill-rate': 'skill', 'boss-damage': 'boss', 'turret-power': 'harder',
+  'splash-radius': 'more', 'slow-time': 'slow', 'skill-rate': 'skill', 'boss-damage': 'boss', 'turret-power': 'harder', 'power-damage': 'harder', 'power-rate': 'faster', 'power-size': 'more',
 };
 const goalOfNumbers = (keys: readonly string[]): GoalId =>
   keys.some((k) => /^(slow|freeze|pull)/.test(k)) ? 'slow' : keys.some((k) => /^(every|burn)/.test(k)) && !keys.includes('splash') ? 'harder' : keys.includes('damage') || keys.includes('dps') ? 'harder' : 'more';

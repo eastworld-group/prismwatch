@@ -8,6 +8,8 @@ import { flyProjectiles } from '../combat/projectiles';
 import { advanceEnemies } from '../foes/fall';
 import { expireSlows } from '../combat/statuses';
 import { absorb, fireWeapons, onBaseHit, onWaveStart, tickSkill, useSkill } from '../combat/weapons';
+import { lowerPower, releasePower, tickPower } from '../combat/power';
+import { flyThreats, planThreats, spawnThreats } from '../foes/threats';
 import type { Battle } from './battle';
 import { startBoss, tickBoss } from '../foes/boss';
 import { flyBolts, parkBolts, restoreBolts } from '../foes/bolts';
@@ -32,13 +34,16 @@ const forDraft = (c: Command) => c.kind === 'pick' || c.kind === 'skip' || c.kin
 
 function applyCommands(run: Battle) {
   const { state, commands } = run;
-  let skill = false;
+  let skill: { x?: number; y?: number } | null = null, fire = false;
   while (commands.length && commands[commands.length - 1]!.tick === state.tick) {
     const command = commands.pop()!;
-    if (command.kind === 'skill') skill = true;
+    if (command.kind === 'skill') skill = command;
+    else if (command.kind === 'fire') fire = true;
+    else if (command.kind === 'draw') state.power.drawing = true;
+    else if (command.kind === 'lower') lowerPower(run);
     else aimCommand(run, command);
   }
-  return skill;
+  return { skill, fire };
 }
 
 // The tick stands still in a draft and combat goes on from the same one, so stop as soon as the draft closes.
@@ -100,7 +105,7 @@ export function step(run: Battle) {
   }
 
   parkBolts(run);
-  const skill = applyCommands(run);
+  const { skill, fire } = applyCommands(run);
   const bossWave = s.wave % TUNING.waves === 0;
   if (!s.waveTick) {
     run.emit({ tick: s.tick, kind: 'wave-start', wave: s.wave });
@@ -110,14 +115,18 @@ export function step(run: Battle) {
   spawnDue(run);
   run.grid.rebuild();
   updateAim(run);
-  if (skill) useSkill(run);
-  if (!s.waveTick) onWaveStart(run);
+  // Reads the aim of this very tick, so a tap turns and fires at once.
+  if (fire) releasePower(run);
+  if (skill) useSkill(run, skill);
+  if (!s.waveTick) { onWaveStart(run); planThreats(run); }
+  spawnThreats(run);
   periodicEffects(run);
   expireSlows(run);
   support(run);
   fireWeapons(run);
   if (s.turrets.length) fireTurrets(run);
   flyProjectiles(run);
+  tickPower(run);
   if (s.turrets.length && run.fires.count) burnCraters(run);
   burn(run);
   const hadBoss = bossWave && !!s.boss;
@@ -129,6 +138,7 @@ export function step(run: Battle) {
     resolveDeaths(run);
     moveFoes(run);
     baseHits(run);
+    if (s.hp) flyThreats(run, hitBase);
     if (s.hp) tickBoss(run, hitBase);
   }
   // Before the bolts return, because a skill can still launch missiles and bolts must stay last in the pool.

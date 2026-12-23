@@ -5,6 +5,7 @@ export * from './economy';
 export * from './enemies';
 export * from './gear';
 export * from './paths';
+export * from './power';
 export * from './robots';
 export * from './stages';
 export * from './traits';

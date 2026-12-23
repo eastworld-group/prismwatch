@@ -11,7 +11,12 @@ export type CommandBody =
   /** Turns the gun towards a point and leaves it there. Nothing is held. Rounded to whole world units. */
   | { readonly kind: 'aim'; readonly x: number; readonly y: number }
   | { readonly kind: 'auto-aim'; readonly enabled: boolean }
-  | { readonly kind: 'skill' }
+  /** The skill lands on this point, in whole world units. Without one it lands in the middle of the field. */
+  | { readonly kind: 'skill'; readonly x?: number; readonly y?: number }
+  /** The thumb is down: a full Power Shot starts to swing. `fire` lets it go along the aim, `lower` puts it away unused. */
+  | { readonly kind: 'draw' }
+  | { readonly kind: 'fire' }
+  | { readonly kind: 'lower' }
   | { readonly kind: 'pick'; readonly card: CardId }
   | { readonly kind: 'ban'; readonly card: CardId }
   | { readonly kind: 'reroll' }

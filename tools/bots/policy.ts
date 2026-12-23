@@ -38,6 +38,38 @@ export function useSkill({ skill, enemies, boss }: Readonly<SimState>) {
   return false;
 }
 
+type Spot = { x: number; y: number };
+/** The machine with the most others close to it. */
+function crowd({ enemies: e }: Readonly<SimState>, reach = 100): Spot & { n: number } {
+  let best = { x: 270, y: 380, n: 0 };
+  for (let i = 0; i < e.count; i++) {
+    if (e.y[i]! < 40) continue;
+    let n = 0;
+    for (let j = 0; j < e.count; j++) if (e.y[j]! > 0 && Math.hypot(e.x[i]! - e.x[j]!, e.y[i]! - e.y[j]!) < reach) n++;
+    if (n > best.n) best = { x: e.x[i]!, y: e.y[i]!, n };
+  }
+  return best;
+}
+export const dropAt = (s: Readonly<SimState>): Spot => { const { x, y } = crowd(s, 130); return { x: Math.round(x), y: Math.round(y) }; };
+
+/** What the next Power Shot is for, or null to save it. */
+export function powerTarget(s: Readonly<SimState>): Spot | null {
+  const low = s.threats.filter(t => t.kind === 'bomb' && t.y > 40).sort((a, b) => b.y - a.y)[0];
+  if (low && low.y > 200) return low;
+  const boss = s.boss && s.enemies.id.indexOf(s.boss.id);
+  if (s.boss?.stunned && boss! >= 0) return { x: s.enemies.x[boss!]!, y: s.enemies.y[boss!]! };
+  const other = s.threats.find(t => t.kind !== 'bomb' && t.x > 40 && t.x < 500);
+  if (other) return other;
+  const dense = crowd(s);
+  return dense.n >= 4 || s.boss ? dense : null;
+}
+
+export function pointTo(x: number, y: number, rng: Rng, slip: number): CommandBody {
+  const angle = Math.atan2(x - gun.x, gun.y - y) + (rng.float() * 2 - 1) * slip;
+  const turn = Math.max(-1.35, Math.min(1.35, angle));
+  return { kind: 'aim', x: Math.round(gun.x + Math.sin(turn) * 700), y: Math.round(gun.y - Math.cos(turn) * 700) };
+}
+
 /** Points at what lands soonest, a little ahead of it, with a thumb that is `slip` radians off. */
 export function aim({ enemies: e, boss, weapons: [main] }: Readonly<SimState>, rng: Rng, slip: number): CommandBody | undefined {
   const attack = boss?.attack, mark = attack?.marks.find((m, i) => m.open && m.lit < m.need && (attack.rule !== 'true-one' || i === attack.real));
@@ -61,7 +93,5 @@ export function aim({ enemies: e, boss, weapons: [main] }: Readonly<SimState>, r
       x += (x - e.prevX[best]!) * flight; y += (y - e.prevY[best]!) * flight;
     }
   }
-  const angle = Math.atan2(x - gun.x, gun.y - y) + (rng.float() * 2 - 1) * slip;
-  const turn = Math.max(-1.35, Math.min(1.35, angle));
-  return { kind: 'aim', x: Math.round(gun.x + Math.sin(turn) * 700), y: Math.round(gun.y - Math.cos(turn) * 700) };
+  return pointTo(x, y, rng, slip);
 }

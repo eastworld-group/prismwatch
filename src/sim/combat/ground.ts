@@ -36,12 +36,17 @@ export function ignite(run: Battle, source: number, x: number, y: number, radius
   patch(run, source, fire, x, y, radius, dps, ticks, run.state.weapons[source]!.rank);
 }
 
+/** A second blast on the same spot, a little later. */
+export function plant(run: Battle, source: number, x: number, y: number, radius: number, amount: number, ticks: number) {
+  patch(run, source, mine, x, y, radius, amount, ticks, run.state.weapons[source]!.rank);
+}
+
 export function gravity(run: Battle, source: number, x: number, y: number, amount: number, rank: number) {
   const stats = statsOf(run, source, rank);
   patch(run, source, pull, x, y, stats.splash! * run.build.stats['splash-radius'], amount, COMBAT.pullTicks, rank);
 }
 
-function drawIn(run: Battle, source: number, x: number, y: number, radius: number, distance: number, stats: Stats) {
+export function drawIn(run: Battle, source: number, x: number, y: number, radius: number, distance: number, stats: Stats) {
   const { grid, state: { enemies: e } } = run;
   const count = grid.circle(x, y, radius);
   let moved = false;

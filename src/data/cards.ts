@@ -27,6 +27,9 @@ function mod(weapon: WeaponId, id: string, name: string, text: string, add: Reco
     effect: { kind: 'weapon', weapon, add, mul }, needs: { weapons: [weapon] } };
 }
 
+const stat = (id: Extract<CardDef['effect'], { kind: 'stat' }>['stat'], amount: number): CardDef['effect'] => ({ kind: 'stat', stat: id, amount });
+const both = (...effects: CardDef['effect'][]): CardDef['effect'] => ({ kind: 'all', effects });
+
 const visit = (visitor: Visitor, id: string, name: string, text: string, deal: Omit<Extract<CardDef['effect'], { kind: 'deal' }>, 'kind'>): CardDef =>
   ({ id, name, text, visitor, rarity: 'rare', weight: 0, maxCopies: 1, effect: { kind: 'deal', ...deal } });
 
@@ -39,15 +42,26 @@ export const CARDS: readonly CardDef[] = [
   { id: 'fusion-cyan', name: 'Cyan fusion', text: 'Direct hits slow and pierce for 60% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'cyan' }, needs: { colours: ['green', 'blue'] } },
   { id: 'fusion-magenta', name: 'Magenta fusion', text: 'Direct hits jump twice for 50% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'magenta' }, needs: { colours: ['red', 'blue'] } },
 
-  { id: 'power', name: 'Reactor boost', text: '+15% damage', rarity: 'common', weight: 8, maxCopies: 4, effect: { kind: 'stat', stat: 'damage', amount: 0.15 } },
-  { id: 'red-core', name: 'Red core', text: '+30% red damage', rarity: 'common', weight: 6, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-red', amount: 0.3 }, needs: { colours: ['red'] } },
-  { id: 'green-core', name: 'Green core', text: '+30% green damage', rarity: 'common', weight: 6, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-green', amount: 0.3 }, needs: { colours: ['green'] } },
-  { id: 'blue-core', name: 'Blue core', text: '+45% blue damage', rarity: 'common', weight: 5, maxCopies: 3, effect: { kind: 'stat', stat: 'damage-blue', amount: 0.45 }, needs: { colours: ['blue'] } },
-  { id: 'fast-loader', name: 'Fast loader', text: '+18% fire rate', rarity: 'common', weight: 7, maxCopies: 3, effect: { kind: 'stat', stat: 'fire-rate', amount: 0.18 } },
-  { id: 'sharp-lock', name: 'Sharp lock', text: '+12% damage to Locked enemies', rarity: 'common', weight: 7, maxCopies: 3, effect: { kind: 'stat', stat: 'lock-bonus', amount: 0.48 } },
-  { id: 'wide-lock', name: 'Wide eye', text: 'Your aim cone is 35% wider', rarity: 'common', weight: 6, maxCopies: 2, effect: { kind: 'stat', stat: 'lock-width', amount: 0.35 } },
-  { id: 'scavenger', name: 'Scavenger', text: '+15% energy from kills', rarity: 'common', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'energy', amount: 0.15 } },
-  { id: 'wide-blast', name: 'Wide blast', text: 'Every explosion is 25% wider', rarity: 'common', weight: 5, maxCopies: 2, effect: { kind: 'stat', stat: 'splash-radius', amount: 0.25 }, needs: { weapons: rocket } },
+  // Every plain number is a trade or a big step, so taking one changes how the next wave goes.
+  { id: 'power', name: 'Heavy rounds', text: '+45% damage, but weapons fire 15% slower', rarity: 'common', weight: 7, maxCopies: 2, effect: both(stat('damage', 0.45), stat('fire-rate', -0.15)) },
+  { id: 'fast-loader', name: 'Overclock', text: '+45% fire rate, but hits are 12% weaker', rarity: 'common', weight: 7, maxCopies: 2, effect: both(stat('fire-rate', 0.45), stat('damage', -0.12)) },
+  { id: 'sharp-lock', name: 'Dead aim', text: 'What you aim at takes 25% more damage', rarity: 'common', weight: 6, maxCopies: 2, effect: stat('lock-bonus', 1) },
+  { id: 'wide-lock', name: 'Wide eye', text: 'Your aim cone is 70% wider', rarity: 'common', weight: 4, maxCopies: 1, effect: stat('lock-width', 0.7) },
+  { id: 'scavenger', name: 'Scavenger', text: 'Kills give 30% more energy, so more cards', rarity: 'common', weight: 5, maxCopies: 1, effect: stat('energy', 0.3) },
+  { id: 'wide-blast', name: 'Wide blast', text: 'Every explosion is 40% wider', rarity: 'common', weight: 5, maxCopies: 2, effect: stat('splash-radius', 0.4), needs: { weapons: rocket } },
+
+  // The Power Shot. Only for a player who fires it.
+  { id: 'power-big', name: 'Big one', text: 'Power Shots are 35% wider and hit 25% harder', rarity: 'common', weight: 6, maxCopies: 2, effect: both(stat('power-size', 0.35), stat('power-damage', 0.25)) },
+  { id: 'power-quick', name: 'Quick hands', text: 'The Power Shot charges 40% faster', rarity: 'common', weight: 6, maxCopies: 2, effect: stat('power-rate', 0.4) },
+  hook('power-fan', 'Three at once', 'A Power Shot fires 2 more to the sides, at 60%', 'rare', { spread: 0.24, share: 0.6 }),
+  hook('power-freeze', 'Cold shot', 'What a Power Shot hits freezes for 2 s', 'rare', { ticks: 120 }),
+  hook('power-burn', 'Napalm', 'A Power Shot leaves burning ground for 3 s', 'rare', { share: 0.35, ticks: 180 }),
+  hook('power-pull', 'Black hole', 'A Power Shot drags machines into its blast', 'rare', { reach: 1.9, pull: 90 }),
+  hook('power-echo', 'Double tap', 'A Power Shot goes off again for 60%', 'rare', { share: 0.6 }),
+  hook('power-rush', 'Adrenaline', 'A golden shot makes all weapons 70% faster for 3 s', 'rare', { rate: 1.7, ticks: 180 }),
+  hook('power-chain', 'On the beat', 'A golden shot gives 70% of the charge back', 'rare', { refund: 0.7 }),
+  hook('bomb-wide', 'Bigger boom', 'Bombs you shoot explode 60% wider', 'rare', { wide: 1.6 }),
+  hook('bomb-heal', 'Bomb squad', 'Every bomb you shoot down repairs 6', 'rare', { heal: 6 }),
 
   { id: 'extra-missiles', name: 'Extra launchers', text: '2 more Seekers in every volley', rarity: 'rare', weight: 7, maxCopies: 3, effect: { kind: 'behaviour', hook: 'extra-missiles', params: { count: 2 } }, needs: { weapons: seeker } },
   { id: 'cluster', name: 'Cluster warheads', text: 'Seekers splash nearby enemies for 60% damage', rarity: 'epic', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'cluster-warheads', params: { radius: 46, share: 0.6 } }, needs: { weapons: seeker } },
@@ -146,3 +160,20 @@ export const CARDS: readonly CardDef[] = [
   visit('dealer', 'loose-change', 'Loose change', '60 coins to take home', { coins: 60 }),
   visit('dealer', 'hot-goods', 'Hot goods', 'Lose 10% of full health. 3 extra picks', { max: -0.1, picks: 3 }),
 ];
+
+/** What kind of choice a card is. Three offers come from three kinds as long as there are that many. */
+export type CardType = 'new' | 'rank' | 'shot' | 'power' | 'arsenal' | 'city' | 'mix' | 'deal';
+const CITY: ReadonlySet<string> = new Set(['repulse', 'repair', 'emergency-weld', 'spare-heart', 'counterweight', 'last-stand', 'salvage', 'scavenger', 'quick-charge']);
+export function typeOf({ id, effect, needs }: CardDef): CardType {
+  switch (effect.kind) {
+    case 'build': return 'new';
+    case 'rank': return 'rank';
+    case 'fusion': return 'mix';
+    case 'deal': return 'deal';
+    default:
+      if (id.startsWith('pair-')) return 'mix';
+      if (id.startsWith('power-') || id.startsWith('bomb-')) return 'power';
+      if (CITY.has(id)) return 'city';
+      return effect.kind === 'weapon' || needs?.weapons?.length ? 'shot' : 'arsenal';
+  }
+}

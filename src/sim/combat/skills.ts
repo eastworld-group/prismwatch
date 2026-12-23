@@ -1,8 +1,10 @@
-import { COMBAT, TUNING } from '../../data';
+import { FIELD_W } from '../../contracts';
+import { COMBAT, POWER, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { damage } from './damage';
 import { aftermath } from './ground';
 import { salvo } from './launch';
+import { dropSkill } from './power';
 import { isBoss, statsOf } from './state';
 import { freeze } from './statuses';
 import { definitions } from './targeting';
@@ -86,7 +88,7 @@ function cooldown(run: Battle) {
   return Math.ceil(run.skill!.cooldown / run.build.stats['skill-rate']);
 }
 
-export function useSkill(run: Battle) {
+export function useSkill(run: Battle, at: { readonly x?: number; readonly y?: number } = {}) {
   const { state: s, combat: { progress } } = run;
   const { skill, enemies: e } = s;
   if (s.phase !== 'combat' || !skill || !run.skill || !skill.uses) return;
@@ -94,7 +96,9 @@ export function useSkill(run: Battle) {
   if (skill.uses === skill.usesMax) skill.cooldown = skill.cooldownMax = cooldown(run);
   skill.uses--;
   skill.active += p.ticks ?? 0;
-  run.emit({ tick: s.tick, kind: 'skill', skill: skill.id });
+  const x = Math.min(FIELD_W, Math.max(0, Math.round(at.x ?? FIELD_W / 2))), y = Math.min(TUNING.baseLine, Math.max(0, Math.round(at.y ?? TUNING.baseLine / 2)));
+  run.emit({ tick: s.tick, kind: 'skill', skill: skill.id, x, y, radius: POWER.drop.radius });
+  dropSkill(run, x, y);
   switch (skill.id) {
     case 'barrage':
       salvo(run, p.missiles!, p.damage!, false, 1, true);

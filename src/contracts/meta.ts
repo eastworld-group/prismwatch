@@ -60,6 +60,8 @@ export interface Rewards {
   readonly crates: readonly { readonly crate: CrateId; readonly why: string }[];
   readonly unlocks: readonly Unlock[];
   readonly newBest: boolean;
+  /** The three goals of the stage just played, or empty for Endless. `fresh`: earned for the first time in this run. */
+  readonly stars: readonly { readonly text: string; readonly have: boolean; readonly fresh: boolean }[];
   /** Something always close: the next milestone, unlock or useful upgrade. */
   readonly next: Goal;
 }
@@ -75,7 +77,7 @@ export interface WeaponSlot {
 /** Prices and limits the menus show, so no rule is written twice. */
 export interface MetaInfo {
   readonly features: Readonly<Record<Feature, boolean>>;
-  readonly stages: readonly { readonly id: StageId; readonly open: boolean; readonly won: boolean; readonly best: number }[];
+  readonly stages: readonly { readonly id: StageId; readonly open: boolean; readonly won: boolean; readonly best: number; /** Which of the three stars are owned. */ readonly stars: readonly boolean[] }[];
   /** One number for how strong the robot is. Goes up with every upgrade. */
   readonly power: number;
   /** What `power` would be after an action, or null when it is not allowed or cannot be paid. */

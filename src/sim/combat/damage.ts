@@ -1,5 +1,5 @@
 import type { Colour, FusionColour } from '../../contracts';
-import { ELITE, ENEMIES, TUNING } from '../../data';
+import { ELITE, ENEMIES, THREATS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { hitScale } from '../foes/boss';
 import { definitions } from './targeting';
@@ -40,6 +40,7 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
     const share = state.aim.auto && state.tick >= state.aim.handUntil ? TUNING.lock.autoShare : 1;
     raw *= 1 + TUNING.lock.bonus * stats['lock-bonus'] * share;
   }
+  if (!run.piercing && !boss && state.threats.some(t => t.kind === 'beacon')) raw *= THREATS.beaconShield;
   const shatter = hooks.get('shatter');
   if (shatter && e.slow[i]! < 1) raw *= 1 + shatter.params.bonus! * shatter.copies;
   const stand = hooks.get('last-stand')?.params;
@@ -55,7 +56,8 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   const execute = Math.max(hooks.get('execute')?.params.share ?? 0, local.execute ?? 0);
   e.hp[i] = !boss && after < execute * e.maxHp[i]! ? 0 : Math.max(0, after);
   const amount = before - e.hp[i]! + absorbed;
-  run.damage[weapon] = (run.damage[weapon] ?? 0) + amount;
+  if (run.piercing) run.powerDamage += amount;
+  else run.damage[weapon] = (run.damage[weapon] ?? 0) + amount;
   report(run, i, amount, colour ?? primary, focused, hit < raw * 0.5);
   if (!e.hp[i]) {
     const j = deaths.count++;

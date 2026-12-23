@@ -16,7 +16,7 @@ const { values } = parseArgs({ options: {
   bot: { type: 'string', default: 'human' },
 } });
 const players = Number(values.players), length = Number(values.length), bot = values.bot as Bot, speed = Number(values.speed) as Speed;
-if (!SPEEDS.includes(speed) || !Number.isInteger(players) || !Number.isInteger(length) || players < 1 || length < 1 || !['human', 'lazy', 'idle'].includes(bot)) throw Error('Expected --players n --length n --bot human|lazy|idle --speed 1|2|4');
+if (!SPEEDS.includes(speed) || !Number.isInteger(players) || !Number.isInteger(length) || players < 1 || length < 1 || !['human', 'aimer', 'lazy', 'idle'].includes(bot)) throw Error('Expected --players n --length n --bot human|aimer|lazy|idle --speed 1|2|4');
 
 const count = Math.min(players, 8, Math.max(1, availableParallelism() - 2));
 const results = (await Promise.all(Array.from({ length: count }, (_, i) => new Promise<Career[]>((resolve, reject) => {

@@ -106,6 +106,7 @@ it('Eclipse temporarily enables all fusions without granting permanent cards', (
   run.state.skill!.active = 1;
   tickSkill(run);
   run.events.length = 0;
+  run.state.tick++;
   directHit(run, 0, 0, 10);
   expect(run.events).toMatchObject([{ kind: 'hit', amount: 11 }]);
 });

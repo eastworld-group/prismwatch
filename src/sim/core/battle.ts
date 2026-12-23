@@ -9,6 +9,8 @@ import type { Draft, Run } from '../run';
 import { moveShots, groundPool, enemyPool, projectilePool, remover, type Enemies, type Fires, type Shots } from './pools';
 import { removeFoe } from '../foes/enemies';
 import { schedule } from './spawning';
+import { shotKind } from '../combat/power';
+import type { ThreatPlan } from '../foes/threats';
 
 export interface Battle extends Run {
   combat: ReturnType<typeof createCombat>;
@@ -38,12 +40,20 @@ export interface Battle extends Run {
   elites: number;
   bosses: BossId[];
   blocked: number;
+  bombs: { popped: number; landed: number };
+  perfects: number;
+  /** Its own generator, so the bombs never change what else happens. */
+  threatRng: Rng;
+  threatPlan: ThreatPlan;
   removeFire(i: number): void;
   removeEnemy(i: number): void;
   removeShot(i: number): void;
   // Scratch space, valid only between spawning and base hits.
   grid: Grid;
   selected: Uint8Array;
+  /** A Power Shot is dealing damage now, which a beacon cannot halve. */
+  piercing: boolean;
+  powerDamage: number;
   deaths: { count: number; enemy: Uint16Array; source: Uint16Array; secondary: Uint8Array };
 }
 
@@ -68,7 +78,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     picksOwed: 0, rerollsLeft: TUNING.rerolls + flats.rerolls, bansLeft: TUNING.bans + flats.bans, focus: null, kills: 0,
     fusions: [], cards: [], draft: null, enemies, projectiles, ground: fires,
     skill: skill && { id: skill.id, cooldown: 0, cooldownMax: Math.ceil(skill.cooldown / build.stats['skill-rate']), active: 0, uses: usesMax, usesMax },
-    turrets, barrier: null, boss: null, cores: 0,
+    turrets, power: { kind: shotKind(config.robot), charge: 1, drawing: false, held: 0, rush: 0, flights: [] }, threats: [], barrier: null, boss: null, cores: 0,
     aim: { x: TUNING.gun.x, y: 0, auto: false, handUntil: 0 }, coins: 0,
     weapons: [{ weapon: main, rank: 1, cooldown: 0, targets: [], ramp: 0,
       end: main === 'lance-laser' ? { x: TUNING.gun.x, y: 0 } : null }],
@@ -88,10 +98,10 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     rules, growth: 1, bossClock: { start: 0, next: 0, rest: 0, sway: 0, jamSlot: -1, jamUntil: 0 },
     bolts: 0, moveShots: moveShots(projectiles),
     shotCount: 0, repulseReady: 0, damage: {}, turretDamage, turretStats: turrets.map(turretStats),
-    skill, elites: 0, bosses: [], blocked: 0,
+    skill, elites: 0, bosses: [], blocked: 0, bombs: { popped: 0, landed: 0 }, perfects: 0, threatRng: new Rng(config.seed ^ 0x51ed270b), threatPlan: [],
     combat,
     fires, removeFire: remover(fires), removeEnemy(i) { removeFoe(this, i, drop); }, removeShot: remover(projectiles),
-    grid: new Grid(enemies), selected: new Uint8Array(enemies.capacity),
+    grid: new Grid(enemies), piercing: false, powerDamage: 0, selected: new Uint8Array(enemies.capacity),
     deaths: {
       count: 0, enemy: new Uint16Array(enemies.capacity),
       source: new Uint16Array(enemies.capacity), secondary: new Uint8Array(enemies.capacity),
