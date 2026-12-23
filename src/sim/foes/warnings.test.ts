@@ -5,6 +5,7 @@ import { createBattle, type Battle } from '../core/battle';
 import { config, stub } from '../core/fixtures';
 import { hash } from '../core/hash';
 import { send, step } from '../core/step';
+import { hitGrowth } from '../combat/skills';
 import { startBoss, tangled } from './boss';
 
 const attacks = BOSSES.flatMap((boss, i) => [...boss.attacks, ...boss.second.attacks].map((attack, index) =>
@@ -14,12 +15,16 @@ function advance(run: Battle, ticks: number) {
   for (let i = 0; i < ticks; i++) step(run);
 }
 
+// Enough health to survive any single attack.
+const CITY = 1000;
+
 // Isolate one warning, including the first and last ticks when aim counts.
 function warn(id: string, seed = 0, ascension = 0, second = false) {
   const { stage, index } = attacks.find(a => a.id === id)!;
   const run = createBattle({ ...config, stage, seed, ascension, loadout: ['popgun'] }, stub);
   const s = run.state;
   run.empty = true;
+  s.hp = s.maxHp = CITY;
   s.weapons[0]!.cooldown = 1e6;
   s.wave = TUNING.waves;
   startBoss(run);
@@ -63,7 +68,7 @@ it.each(attacks.filter(a => a.stage >= 7))('applies a missed $id exactly once', 
   advance(run, boss!.attack!.warnTicks - 1);
   expect(boss).toMatchObject({ attack: null, stunned: 0 });
   expect(run.events.filter(e => e.kind === 'boss-attack')).toMatchObject([{ attack: id, stopped: false }]);
-  expect(run.state.hp).toBe(TUNING.baseHp - (attack.hit.damage ?? 0) * run.rules.bossDamage);
+  expect(run.state.hp).toBeCloseTo(CITY - (attack.hit.damage ?? 0) * run.rules.bossDamage * hitGrowth(run));
   if (attack.hit.spawn) {
     expect(run.events.filter(e => e.kind === 'spawn' && e.enemy === attack.hit.spawn!.enemy)).toHaveLength(attack.hit.spawn.count);
   }
@@ -120,13 +125,13 @@ it('halves the damage for a half-filled Pour and extends only the second-phase s
   point(run, 0, TUNING.gun.y - 60);
   advance(run, warning.warnTicks - warning.tick);
   expect(mark.lit).toBe(mark.need / 2);
-  expect(run.state.hp).toBe(TUNING.baseHp - 12);
+  expect(run.state.hp).toBeCloseTo(CITY - 12 * hitGrowth(run));
   expect(run.blocked).toBe(0);
   for (const second of [false, true]) {
     const stop = warn('pour', 0, 0, second);
     const boss = stop.state.boss!, crank = boss.attack!.marks[0]!;
     for (let i = 0; i < crank.need; i++) point(stop, crank.x, crank.y);
-    expect(stop.state.hp).toBe(TUNING.baseHp);
+    expect(stop.state.hp).toBe(CITY);
     expect(boss.stunned).toBe(second ? BOSS.pourStun : BOSS.stun);
     advance(stop, boss.stunned - 1);
     expect(boss.attack).toBeNull();
@@ -186,7 +191,7 @@ it('requires all three simultaneous Crownfall marks to avoid the hardest hit in 
     for (let i = 0; i < mark.need; i++) point(run, mark.x, mark.y);
   }
   advance(run, warnTicks - run.state.boss!.attack!.tick);
-  expect(run.state.hp).toBe(TUNING.baseHp - damage);
+  expect(run.state.hp).toBeCloseTo(CITY - damage * hitGrowth(run));
 });
 
 it('retains progress on Descent while the player looks away', () => {

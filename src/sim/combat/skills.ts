@@ -1,3 +1,4 @@
+import { gripOn } from '../foes/fall';
 import { FIELD_W } from '../../contracts';
 import { COMBAT, POWER, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
@@ -33,10 +34,14 @@ function burst(run: Battle, broken: boolean) {
   aftermath(run, Math.max(slot, 0), TUNING.gun.x, TUNING.gun.y, -1, amount, stats, radius);
 }
 
+/** How much harder every hit on the city is on this stage. The barrier feels none of it. */
+export const hitGrowth = (run: Battle) => 1 + TUNING.hitGrowth.step * Math.max(0, run.state.config.stage - TUNING.hitGrowth.from);
+
+/** What is left of a hit after the barrier. */
 export function absorb(run: Battle, amount: number, x: number): number {
   const { state: s, combat: { progress } } = run;
   const b = s.barrier;
-  if (!b || amount <= 0) return amount;
+  if (!b || amount <= 0) return amount * hitGrowth(run);
   const blocked = Math.min(b.hp, amount);
   b.hp -= blocked;
   const temporary = Math.min(progress.temporaryHp, blocked);
@@ -47,7 +52,7 @@ export function absorb(run: Battle, amount: number, x: number): number {
     s.barrier = null;
     burst(run, true);
   }
-  return amount - blocked;
+  return (amount - blocked) * hitGrowth(run);
 }
 
 /** Repairs the city. Some stages allow almost none. */
@@ -71,7 +76,10 @@ export function onBaseHit(run: Battle) {
   const repulse = hooks.get('repulse')?.params;
   if (repulse && s.tick >= run.repulseReady) {
     run.repulseReady = s.tick + repulse.cooldown!;
-    for (let i = 0; i < s.enemies.count; i++) if (!isBoss(run, i)) s.enemies.y[i]! -= repulse.distance!;
+    for (let i = 0; i < s.enemies.count; i++) if (!isBoss(run, i)) {
+      s.enemies.y[i]! -= repulse.distance! * gripOn(run, i);
+      s.enemies.held[i]! += repulse.distance!;
+    }
   }
   const counter = hooks.get('counterweight');
   if (counter && s.tick >= progress.counterReady) {

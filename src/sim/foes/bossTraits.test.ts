@@ -5,6 +5,7 @@ import { damage } from '../combat/damage';
 import { createBattle, type Battle } from '../core/battle';
 import { config, stub } from '../core/fixtures';
 import { step } from '../core/step';
+import { hitGrowth } from '../combat/skills';
 import { hitScale, startBoss } from './boss';
 
 function advance(run: Battle, ticks: number) {
@@ -18,6 +19,7 @@ function encounter<K extends BossTraitKind>(kind: K, warnings = false) {
   const run = createBattle({ ...config, stage: BOSSES.indexOf(def) + 1, loadout: ['popgun'] }, stub);
   const s = run.state;
   s.wave = TUNING.waves;
+  s.hp = s.maxHp = 1000;
   s.weapons[0]!.cooldown = 1e6;
   s.aim.x = 0;
   s.aim.y = TUNING.gun.y - 60;
@@ -95,7 +97,7 @@ it('descends with the marks, resets on a stop, then lands once and rises', () =>
   advance(run, boss.stunned + trait.ticks);
   expect(boss.trait.sunk).toBe(1);
   expect(e.y[0]! + def.radius).toBeLessThan(TUNING.baseLine);
-  expect(run.hurtBy.boss).toBe(trait.damage);
+  expect(run.hurtBy.boss).toBeCloseTo(trait.damage * hitGrowth(run));
   advance(run, trait.rise);
   expect(boss.trait.sunk).toBe(0);
   expect(events()).toHaveLength(1);
@@ -200,7 +202,7 @@ it('breaks a countdown with damage, waits a third, then hits through the barrier
   advance(run, trait.ticks - 1);
   run.state.barrier = { hp: 5, maxHp: 5 };
   step(run);
-  expect(run.hurtBy.boss).toBeCloseTo(trait.damage * run.rules.bossDamage - 5);
+  expect(run.hurtBy.boss).toBeCloseTo((trait.damage * run.rules.bossDamage - 5) * hitGrowth(run));
   expect(events().map(e => e.on)).toEqual([true, false, true, true]);
 });
 

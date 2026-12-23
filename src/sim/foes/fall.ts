@@ -4,10 +4,17 @@ import type { Battle } from '../core/battle';
 
 const speedPerTick = ENEMIES.map(enemy => enemy.speed / TICKS_PER_SECOND);
 
-export function fallSpeed(run: Battle, i: number) {
+/** How well cold and pushes still hold this machine: 1 when new, 0 once it is used to them. */
+export function gripOn(run: Battle, i: number) {
+  const [from, gone] = FOES.held;
+  return Math.max(0, Math.min(1, (gone - run.state.enemies.held[i]!) / (gone - from)));
+}
+
+/** Speed as it falls now, or with `free` as if nothing held it. */
+export function fallSpeed(run: Battle, i: number, free = false) {
   const e = run.state.enemies;
   const kind = e.kind[i]!, id = ENEMIES[kind]!.id;
-  let dy = speedPerTick[kind]! * run.rules.speed * e.slow[i]! * (e.elite[i] ? ELITE.speed * run.rules.eliteSpeed : 1);
+  let dy = speedPerTick[kind]! * run.rules.speed * (free ? 1 : 1 - (1 - e.slow[i]!) * gripOn(run, i)) * (e.elite[i] ? ELITE.speed * run.rules.eliteSpeed : 1);
   if (id === 'warhead' || id === 'dart') {
     const y = e.y[i]!;
     dy *= FOES.fallFrom + (FOES.fallTo - FOES.fallFrom) * Math.max(0, y / TUNING.baseLine);
@@ -32,6 +39,7 @@ export function advanceEnemies(run: Battle) {
   for (let i = 0; i < e.count; i++) {
     e.prevX[i] = e.x[i]!;
     e.prevY[i] = e.y[i]!;
+    if (e.slow[i]! < 1) e.held[i]! += fallSpeed(run, i, true) - fallSpeed(run, i);
     e.y[i]! += fallVelocity(run, i);
     e.x[i]! += e.vx[i]!;
   }

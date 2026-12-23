@@ -19,6 +19,8 @@ export function enemyPool() {
     points: new Uint16Array(n), timer: new Float64Array(n), durability: new Float64Array(n),
     cryoUntil: new Uint32Array(n), cryoSlow: new Float64Array(n),
     frozenUntil: new Uint32Array(n), cyanUntil: new Uint32Array(n),
+    /** How far cold and pushes have held it back so far. */
+    held: new Float64Array(n),
   };
 }
 

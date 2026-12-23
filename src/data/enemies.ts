@@ -27,6 +27,9 @@ export const FOES = {
   bomberYUnderBoss: 372,
   /** Warheads and darts. Speed grows from the first share to the second on the way down. `slant` is the most they drift sideways over the whole fall. */
   fallFrom: 0.7, fallTo: 1.9, slant: 230,
+  /** Cold and pushes hold a machine back by up to the first distance at full strength. Then it gets used to them, and at the second one nothing holds it any more.
+   * Without this a strong freeze keeps a hundred machines in the air for good, and damage stops to matter. */
+  held: [350, 850],
   boltTicks: 180, boltSpeed: 5, boltDamage: 5,
 } as const;
 
