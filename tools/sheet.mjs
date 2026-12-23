@@ -16,7 +16,7 @@ const load = async (p) => {
   return m.default?.default ? m.default : m;
 };
 const one = arg.endsWith('.ts');
-const arts = one ? (arg.includes('rusty') ? [0, 1, 2] : [0, 1, 2, 3, 4]).map((await load(arg)).default) : (await load('src/art/registry.ts')).robotArt;
+const arts = one ? (arg.includes('rusty') ? [0, 1, 2] : [0, 1, 2, 3, 4]).map(((draw) => (t) => draw(t))((await load(arg)).default)) : (await load('src/art/registry.ts')).robotArt;
 const { toSvg, sortedParts } = await load('src/art/svg.ts');
 const { validateArt } = await load('src/art/validate.ts');
 for (const art of arts) {
