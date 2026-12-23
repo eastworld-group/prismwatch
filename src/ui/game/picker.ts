@@ -2,7 +2,7 @@ import type { CardDef, SimState, UiActions, Visitor } from '../../contracts';
 import { FAMILIES, familyCounts, ROADS } from '../../data';
 import { button, h, memo, pic, setClass, setText, type PressButton } from './dom';
 import { ICONS, PORTRAITS, weaponIcon } from './icons';
-import { RARITIES, cardView, copiesOf, familyProgress, roadLength, skipRepair, spareDamage } from './logic';
+import { RARITIES, cardView, copiesOf, familyProgress, planMark, planOf, roadLength, skipRepair, spareDamage } from './logic';
 import { cardPicture, familySign } from './pictures';
 import { changesOf, targetOf, weaponOf } from './preview';
 import { fetchRenders, renderOf } from './renders';
@@ -27,10 +27,10 @@ export interface Picker {
 const guests = {
   mechanic: { name: 'The mechanic', talk: 'Pick one. This one’s on me.' },
   dealer: { name: 'The dealer', talk: 'How much can your city spare?' },
-  copier: { name: 'The copier', talk: 'One of your cards again, twice.' },
-  smith: { name: 'The smith', talk: 'Which weapon goes on the anvil?' },
-  wreck: { name: 'A wreck', talk: 'It fell in the street. Still warm.' },
-  planner: { name: 'Pick a plan', talk: 'What is this run about?' },
+  copier: { name: 'The copier', talk: 'Which card shall I copy?' },
+  smith: { name: 'The smith', talk: 'Pick a weapon to forge.' },
+  wreck: { name: 'The wreck', talk: 'Smoke curls from a live switch.' },
+  planner: { name: 'Pick a plan', talk: 'One plan for the whole run.' },
   crossroads: { name: 'Pick a road', talk: '' },
 };
 
@@ -74,6 +74,16 @@ function cardButton(id: string, state: Readonly<SimState>, onPress: () => void):
   const worth = state.draft?.worth ?? 1;
   const view = cardView(id, state, worth), { def } = view, rarity = RARITIES[view.rarity], fresh = def?.effect.kind === 'build', rank = def?.effect.kind === 'rank';
   const effect = def?.effect;
+  if (def && effect?.kind === 'plan') {
+    const plan = planOf(effect.plan)!;
+    const el = button('pw-card pw-plate pw-plan-choice', onPress, art(def),
+      h('span', 'pw-card-body', h('strong', 'pw-word', view.name),
+        h('span', 'pw-text', ...numbers(view.text)),
+        view.price ? h('span', 'pw-price', ...numbers(view.price)) : null));
+    el.dataset['card'] = el.dataset['key'] = id;
+    if (plan.family) el.dataset['family'] = plan.family;
+    return el;
+  }
   if (def && effect?.kind === 'road') {
     const road = ROADS.find((r) => r.id === effect.road)!;
     const el = button(`pw-card pw-plate pw-road ${road.hard ? 'hard' : 'calm'}`, onPress,
@@ -91,8 +101,9 @@ function cardButton(id: string, state: Readonly<SimState>, onPress: () => void):
   const marks = h('span', 'pw-marks', ...Array.from({ length: rarity.marks }, () => h('i')));
   marks.title = rarity.label;
   const changes = def && (worth > 1 || rank || def.effect.kind === 'weapon') ? changesOf(def, state).slice(0, 1).filter((c) => !extra || c.from !== '0') : [];
+  const mark = planMark(state.plan, def);
   const el = button('pw-card pw-plate', onPress,
-    art(def),
+    art(def), mark ? h('span', 'pw-plan-mark', mark) : null,
     h('span', 'pw-card-body',
       h('span', 'pw-card-top', h('span', 'pw-target', owner ? pic(weaponIcon(owner)) : null, fresh ? 'New weapon' : def?.visitor ? view.name : def ? targetOf(def) : '', level ? h('span', 'pw-level', `, level ${level + copies}`) : null), marks),
       h('strong', 'pw-word', fresh || !def ? view.name : def.id === 'scavenger' ? 'More energy' : def.word),
@@ -204,13 +215,16 @@ export function createPicker(actions: UiActions): Picker {
       setLeft(state.rerollsLeft);
       setBans(state.bansLeft);
       const { offers, visitor: guest, worth } = state.draft;
-      const next = `${guest}|${state.draft.level}|${state.wave}|${worth}|${state.cards.length}|${offers.join()}`;
+      const next = `${guest}|${state.plan}|${state.draft.level}|${state.wave}|${worth}|${state.cards.length}|${offers.join()}`;
       if (next === key && !el.hidden) return false;
       key = next;
-      const roads = guest === 'crossroads';
+      const roads = guest === 'crossroads', planning = guest === 'planner';
       stretch = roads ? `Next ${roadLength(state.wave)} waves` : '';
       badge.textContent = worth > 1 ? `Counts ×${worth}` : '';
-      actionsRow.hidden = roads;
+      actionsRow.hidden = roads || planning;
+      el.classList.toggle('planning', planning);
+      if (guest) el.dataset['visitor'] = guest;
+      else delete el.dataset['visitor'];
       skip.setLeft(`Repair ${skipRepair(state)}`);
       el.classList.toggle('roads', roads);
       visitor = guest;

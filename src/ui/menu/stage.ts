@@ -1,4 +1,4 @@
-import type { FamilyId, StageDef, StageId } from '../../contracts';
+import type { FamilyId, Rewards, StageDef, StageId } from '../../contracts';
 import { CARDS, CHAPTERS, FAMILIES, huntOf, lessonOf, STAR_GOALS, starPay, STARTERS } from '../../data';
 import { paintCity } from '../../render/game/city';
 import { button, h, pic } from '../game/dom';
@@ -7,7 +7,7 @@ import { portrait } from './art';
 import { setDef } from './inventory';
 import { CRATE_ART } from './icons';
 import { familySign } from '../game/pictures';
-import { chapterOf, frontier, stageBoss, stageBossTraits, stageLook, stageName, stageTrophy, stageTwists, WAVES } from './logic';
+import { bossProgress, chapterOf, frontier, stageBoss, stageBossTraits, stageLook, stageName, stageTrophy, stageTwists, WAVES } from './logic';
 import { keyed, stepper, type Ctx, type Sheet } from './parts';
 import { stageStars, starGoals } from './stars';
 
@@ -42,6 +42,27 @@ export function waveLine(ctx: Ctx, stage: StageId, reached: number, from = reach
   line.setAttribute('role', 'img');
   line.setAttribute('aria-label', `${reached} of ${WAVES} waves held. ${next ? `The next chest is at wave ${next.wave}` : 'All chests found'}`);
   return line;
+}
+
+// Both bars use full health as the scale. The map shows the next starting
+// health and the best finish, the report shows the run that just ended.
+export function bossBar(stage: StageId, progress: NonNullable<Rewards['boss']>, compact = false) {
+  const { left, before, scar } = progress, words = bossProgress(progress);
+  const marker = h('i', 'pm-boss-best');
+  if (before !== null) {
+    marker.style.left = `${before * 100}%`;
+    marker.title = words.best!;
+    marker.setAttribute('role', 'img');
+    marker.setAttribute('aria-label', words.best!);
+  }
+  const track = h('span', 'pm-boss-track', h('i', 'pm-boss-left'), h('i', 'pm-boss-scar'), before === null ? null : marker);
+  track.style.setProperty('--left', `${(compact ? 1 - scar : left) * 100}%`);
+  track.style.setProperty('--scar', `${scar * 100}%`);
+  const name = stageBoss(stage) ?? 'Boss';
+  return h('span', compact ? 'pm-boss-bar compact' : 'pm-boss-bar',
+    h('strong', '', name),
+    compact ? h('span', '', words.start) : words.badge ? h('b', 'pm-closest', words.badge) : null,
+    track, compact ? null : h('span', 'pm-boss-line', words.line));
 }
 
 /** A family as a sign in its colour, with its name for whoever cannot see it. */
@@ -93,8 +114,8 @@ export function createStages(ctx: Ctx): Stages {
       id: 'map', title: 'Where to?',
       draw() {
         const { save, info } = meta;
-        const row = (key: string, look: StageDef['look'] | null, on: boolean, title: string, text: string, tag: HTMLElement | null, press: () => void, drop?: HTMLElement) => {
-          const el = keyed(button(`pm-place ${on ? 'on' : ''}`, press, look ? sky(look, 0.45) : null, h('span', 'pm-place-words', h('strong', '', title), h('span', 'pm-dim', text), drop ?? null), tag), key);
+        const row = (key: string, look: StageDef['look'] | null, on: boolean, title: string, text: string, tag: HTMLElement | null, press: () => void, ...extra: HTMLElement[]) => {
+          const el = keyed(button(`pm-place ${on ? 'on' : ''}`, press, look ? sky(look, 0.45) : null, h('span', 'pm-place-words', h('strong', '', title), text ? h('span', 'pm-dim', text) : null, ...extra), tag), key);
           if (on) el.setAttribute('aria-current', 'true');
           return el;
         };
@@ -129,6 +150,8 @@ export function createStages(ctx: Ctx): Stages {
             const twists = stageTwists(s.id).map((t) => t.name).join(' and ');
             const lesson = Math.round(100 * lessonOf(save.losses[s.id]));
             const traits = stageBossTraits(s.id);
+            const scar = save.scars[s.id];
+            const progress = scar === undefined ? [] : [bossBar(s.id, { scar, left: 1 - scar, before: save.bossLeft[s.id] ?? null }, true)];
             const detail = h('div', 'pm-place-detail',
               traits.length ? h('div', 'pm-boss-traits', h('strong', '', boss),
                 ...traits.map((t) => h('p', 'pm-dim', h('b', '', t.name), ' · ', t.text))) : null,
@@ -137,14 +160,14 @@ export function createStages(ctx: Ctx): Stages {
               h('p', 'pm-prize', pic(ICONS.goals), h('span', '', h('strong', '', s.won ? 'Trophy won ' : 'Trophy '), stageTrophy(s.id))), goals,
               h('p', 'pm-dim', s.stars.every(Boolean) ? 'All stars earned' : `${starPay(s.id)} coins per new star · All three earn a Prime chest`), choose);
             const place = row(`stage-${s.id}`, stageLook(s.id), !isEndless() && s.id === current(),
-              `${s.id}. ${stageName(s.id)}`, s.best && !s.won ? `${twists || boss}. Best: ${s.best} of ${WAVES} waves` : `${twists ? `${twists}. ` : ''}${boss ?? 'No boss'}`, tag, () => {
+              `${s.id}. ${stageName(s.id)}`, scar !== undefined ? twists : s.best && !s.won ? `${twists || boss}. Best: ${s.best} of ${WAVES} waves` : `${twists ? `${twists}. ` : ''}${boss ?? 'No boss'}`, tag, () => {
                 ctx.sound('tap');
                 const expand = detail.hidden;
                 collapse?.();
                 if (!expand) return;
                 show(true);
                 entry.scrollIntoView({ block: 'nearest' });
-              }, h('span', 'pm-drop-set', portrait(set, 1), `Drops ${setDef(set).name} pieces`));
+              }, h('span', 'pm-drop-set', portrait(set, 1), `Drops ${setDef(set).name} pieces`), ...progress);
             const show = (on: boolean) => {
               detail.hidden = !on;
               place.setAttribute('aria-expanded', String(on));

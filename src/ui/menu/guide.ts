@@ -1,4 +1,4 @@
-import { CARDS, CHAPTERS as JOURNEY, FAMILIES, HERO, MERGE, STAGES, STRETCHES, TUNING, TURRET_MAX, itemKey } from '../../data';
+import { CARDS, CHAPTERS as JOURNEY, FAMILIES, HERO, MERGE, PLANS_FROM, PLAN_FAMILY, SCAR, STAGES, STRETCHES, TUNING, TURRET_MAX, itemKey } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS, shapeSvg } from '../game/icons';
 import { familySign } from '../game/pictures';
@@ -27,7 +27,9 @@ export function createGuide(ctx: Ctx): Guide {
       group('How a run works',
         fact(pic(ICONS.battle), `Boss on wave ${WAVES}`, 'Every run starts at wave 1 and takes a few minutes. The boss waits at the end. You can leave in the middle and go on later.'),
         fact(pic(ICONS.robots), 'The robot fights by itself', 'It aims, fires and uses its skill. You decide what it becomes.'),
-        fact(pic(ICONS.reroll), 'Cards last for one run', 'Each wave ends with one stop. Choose a card, meet a visitor or pick a road.'),
+        fact(pic(ICONS.reroll), 'Cards last for one run', 'Check the wave bar to see when guests arrive. The stops can change each run.'),
+        fact(pic(ICONS.planner), 'Pick a plan', `After ${PLANS_FROM} runs and a path choice, pick a plan after wave 1. Choose a family to see more of its cards and gain +${Math.round(100 * PLAN_FAMILY.damage)}% damage per card. Or take a trade for the whole run.`),
+        fact(pic(ICONS.boss), 'The boss remembers', `Until you win a stage, ${Math.round(SCAR.keeps * 100)}% of the damage you deal to its boss stays broken. The stripes show what’s gone, up to ${Math.round(SCAR.most * 100)}% of full health. The mark shows your previous best.`),
         fact(pic(ICONS.crossroads), 'Pick a road', `After waves ${STRETCHES.map((s) => s.from - 1).join(', ')}, take the calm road or face a harder fight for a bigger prize.`)),
       group('Families: three of one colour',
         h('p', 'pm-dim', 'Nearly every card has a colour. The third card unlocks its power, the sixth makes it huge.'),

@@ -1,6 +1,7 @@
 import './game-ui.css';
 import type { GameUi, Meta, UiActions } from '../../contracts';
 import { h, memo, setInert, setShown, setText, watchSafeArea } from './dom';
+import { createGamble } from './gamble';
 import { createHud } from './hud';
 import { createTips } from './tips';
 import { createUnlock } from './unlock';
@@ -15,9 +16,9 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
   const hud = createHud(actions), picker = createPicker(actions), menu = createPauseMenu(actions, () => presses.rearm());
   const tip = h('p', 'pw-tip');
   tip.setAttribute('role', 'status');
-  const unlock = createUnlock();
+  const unlock = createUnlock(), gamble = createGamble();
   const field = h('div', 'pw-field', tip, unlock.el, hud.bottom, picker.el);
-  const root = h('div', 'pw-ui', hud.alarm, h('div', 'pw-fit', hud.top, field, menu.el));
+  const root = h('div', 'pw-ui', hud.alarm, hud.scar, gamble.el, h('div', 'pw-fit', hud.top, field, menu.el));
   root.style.visibility = 'hidden';
   parent.append(root);
   const stopSafeArea = watchSafeArea(root);
@@ -83,6 +84,7 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
       if (wantMenu && menu.el.hidden) menu.show(state);
       else if (!wantMenu && !menu.el.hidden) menu.hide();
 
+      gamble.update(state, info);
       const announcing = unlock.update(state, now, picker.open || wantMenu || ended);
       // A tip that nobody can see is not used up.
       const message = wantMenu || announcing || ended ? '' : tips.update(state, now);
@@ -97,9 +99,11 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
       hud.reset();
       tips.reset();
       unlock.reset();
+      gamble.reset();
       arrange(false, false);
     },
     destroy() {
+      gamble.reset();
       stopSafeArea();
       presses.destroy();
       window.removeEventListener('keydown', space);

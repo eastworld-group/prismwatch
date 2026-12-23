@@ -1,8 +1,8 @@
 import { TICKS_PER_SECOND, type CardDef, type CardEffect, type HookId, type SimState, type StatId, type WeaponId } from '../../contracts';
-import { CARDS, TUNING } from '../../data';
+import { CARDS, PLAN_FAMILY, TUNING } from '../../data';
 import { applyEffect, createBuild, weaponStats } from '../../sim/build';
 import type { Build } from '../../sim/run';
-import { copiesOf, weaponDef } from './logic';
+import { copiesOf, matchesPlan, planOf, weaponDef } from './logic';
 
 /** What a card is for, in the words of somebody playing. Every card has exactly one. */
 export const GOALS = {
@@ -78,9 +78,17 @@ const NUMBERS: readonly [key: string, label: string, show: (v: number) => string
   ['slow', 'Slow', percent], ['slowTicks', 'Slow time', seconds], ['freezeTicks', 'Freeze time', seconds], ['burnDps', 'Burn per second', whole], ['turn', '', whole],
 ];
 
-function buildOf(state: Pick<SimState, 'config' | 'cards'>): Build {
+type PreviewState = Pick<SimState, 'config' | 'cards' | 'weapons'> & Partial<Pick<SimState, 'draft' | 'plan'>>;
+
+function addCard(build: Build, card: CardDef, plan: PreviewState['plan']) {
+  applyEffect(build, card.effect);
+  if (matchesPlan(plan, card)) applyEffect(build, { kind: 'stat', stat: 'damage', amount: PLAN_FAMILY.damage });
+}
+
+function buildOf(state: PreviewState): Build {
   const build = createBuild(state.config);
-  for (const id of state.cards) { const card = CARDS.find((c) => c.id === id); if (card) applyEffect(build, card.effect); }
+  for (const effect of planOf(state.plan)?.effects ?? []) applyEffect(build, effect);
+  for (const id of state.cards) { const card = CARDS.find((c) => c.id === id); if (card) addCard(build, card, state.plan); }
   return build;
 }
 
@@ -99,20 +107,20 @@ function numbersOf(build: Build, weapon: WeaponId, rank: number): Map<string, nu
 }
 
 /** The numbers that move when this card is taken, before and after, at most two. */
-export function changesOf(card: CardDef, state: Pick<SimState, 'config' | 'cards' | 'weapons'> & Partial<Pick<SimState, 'draft'>>, worth = state.draft?.worth ?? 1): Change[] {
+export function changesOf(card: CardDef, state: PreviewState, worth = state.draft?.worth ?? 1): Change[] {
   const e = card.effect, copies = copiesOf(card, state, worth);
   if (!copies) return [];
   if (e.kind === 'stat') {
     const build = buildOf(state), total = build.stats[e.stat] - 1, unit = e.stat === 'lock-bonus' ? TUNING.lock.bonus : 1;
-    const show = (v: number) => `+${Math.round(v * unit * 100)}%`;
-    for (let i = 0; i < copies; i++) applyEffect(build, e);
+    const show = (v: number) => `${v < 0 ? '' : '+'}${Math.round(v * unit * 100)}%`;
+    for (let i = 0; i < copies; i++) addCard(build, card, state.plan);
     const after = build.stats[e.stat] - 1;
     return (total > 0.001 || copies > 1) && show(total) !== show(after) ? [{ label: 'Total', from: show(total), to: show(after) }] : [];
   }
   const weapon = e.kind === 'weapon' || e.kind === 'rank' || e.kind === 'behaviour' ? weaponOf(card) : null, rank = weapon && state.weapons.find((w) => w.weapon === weapon)?.rank;
   if (!rank || (e.kind === 'rank' && !weaponDef(weapon)?.ranks[rank])) return [];
   const build = buildOf(state), before = numbersOf(build, weapon, rank);
-  if (e.kind !== 'rank') for (let i = 0; i < copies; i++) applyEffect(build, e);
+  for (let i = 0; i < copies; i++) addCard(build, card, state.plan);
   const after = numbersOf(build, weapon, e.kind === 'rank' ? rank + copies : rank);
   return NUMBERS.flatMap(([key, label, show]): Change[] => {
     const to = after.get(key), from = before.get(key) ?? 0;

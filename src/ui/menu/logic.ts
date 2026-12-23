@@ -1,4 +1,4 @@
-import type { CrateId, Feature, HurtBy, Meta, RunResult, Save, StageDef, StageId, TurretId, WeaponId } from '../../contracts';
+import type { CrateId, Feature, HurtBy, Meta, Rewards, RunResult, Save, StageDef, StageId, TurretId, WeaponId } from '../../contracts';
 import * as data from '../../data';
 
 export type Tab = 'items' | 'robots' | 'wall' | 'home' | 'crates' | 'goals';
@@ -62,6 +62,18 @@ function finalBoss(id: StageId) {
 
 export function stageBoss(id: StageId): string | null {
   return finalBoss(id)?.name ?? null;
+}
+
+// A living boss with a sliver of health should never read as defeated.
+const remaining = (share: number) => Math.max(share > 0 ? 1 : 0, Math.round(100 * share));
+export function bossProgress({ left, before, scar }: NonNullable<Rewards['boss']>) {
+  const next = remaining(1 - scar);
+  return {
+    line: `${remaining(left)}% left. Next time it starts at ${next}%.`,
+    start: `Starts at ${next}%`,
+    best: before === null ? null : `Previous best: ${remaining(before)}% left`,
+    badge: before === null || left < before ? 'Closest yet' : '',
+  };
 }
 
 export function stageBossTraits(id: StageId) {

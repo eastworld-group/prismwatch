@@ -1,4 +1,4 @@
-import { COLOUR_SHAPE, type CardDef, type CardEffect, type Colour, type FlatId, type FusionColour, type HookId, type Visitor, type SkillId, type StatId, type WeaponId } from '../../contracts';
+import { COLOUR_SHAPE, type CardDef, type CardEffect, type Colour, type FlatId, type FusionColour, type HookId, type PlanId, type Visitor, type SkillId, type StatId, type WeaponId } from '../../contracts';
 
 /**
  * Icons on a 32 grid, in the robot's materials: b is worn bone, o is ochre, s is steel, d is a dark gap,
@@ -130,9 +130,35 @@ export const CITY_ICON = FLAT_ICONS['base-hp'];
 export const skillIcon = (id: SkillId): string => SKILL_ICONS[id];
 
 
+// Small enough to read next to weapon ranks. The same silhouettes appear on the plates.
+const PLAN_ICONS: Record<PlanId, string> = {
+  fire: svg(p('e', 'M16 1C19 8 27 11 26 21A10 10 0 0 1 6 21Q6 16 11 9L12 15Q17 11 16 1Z') + p('w', 'M16 15Q26 27 16 28Q9 26 16 15Z')),
+  ice: SKILL_ICONS['deep-freeze'],
+  shock: svg(p('e', BOLT)),
+  blast: svg(at(16, 16, 1.3, BLAST) + at(16, 16, .55, p('w', 'M0-10 8 0 0 10-8 0Z'))),
+  swarm: svg(at(6, 19, .78, MISSILE) + at(26, 19, .78, MISSILE) + at(16, 13, 1, MISSILE)),
+  force: svg(BRACKETS + LOCK_MARK),
+  city: svg(p('e', SHIELD) + p('d', 'M14 9H18V14H23V18H18V23H14V18H9V14H14Z')),
+  glass: svg(p('e', 'M2 11 9 3H23L30 11 16 30Z') + p('w', 'M4 11 10 5H15L11 11ZM17 13H26L18 22Z') + p('d', 'M19 3 12 15H17L13 26 22 12H17Z')),
+  fortress: svg(p('b', 'M2 5H7V9H11V5H15V12H18V5H22V9H26V5H30V29H2Z') + p('d', 'M11 29V21L16 17 21 21V29Z') + p('e', 'M5 14H9V21H5ZM23 14H27V21H23Z')),
+  'big-gun': svg(at(14, 19, 1, p('s', 'M-6-13H6V1H-6Z') + p('b', 'M-9-15H9V-9H-9ZM-9-2H9V8H-9Z') + p('e', 'M-5-7H5V-4H-5ZM-6 1H6V5H-6Z'), 40)),
+  collector: svg(p('s', 'M1 9 10 5 16 24 7 28ZM31 9 22 5 16 24 25 28Z') + p('b', 'M9 5H23V29H9Z') + LOCK_MARK),
+  'boss-hunter': svg(BRACKETS + p('b', 'M7 9 13 12H19L25 9 24 20 20 24H12L8 20Z') + p('d', 'M10 14 15 16V19H11ZM22 14 17 16V19H21Z')),
+  treasure: svg(p('o', 'M2 12 5 5H27L30 12V28H2Z') + p('d', 'M2 13H30V17H2Z') + p('e', 'M18 7 10 18H15L13 25 22 13H17Z')),
+};
+export const planIcon = (id: PlanId) => PLAN_ICONS[id];
+
+const BUTTON = svg(p('s', 'M1 18H31V28H1Z') + p('d', 'M5 21H27V25H5Z') + p('e', 'M6 18V11L11 5H21L26 11V18Z') + p('w', 'M10 11 13 8H21V11Z'));
+const WRECK_ICONS: Record<string, string> = {
+  'wreck-grab': svg(p('b', CARD) + p('s', 'M7 9H14V13H7Z') + '<circle class="d" cx="21" cy="20" r="10"/><circle class="e" cx="21" cy="20" r="8"/>' + p('w', 'M21 15 25 20 21 25 17 20Z')),
+  'wreck-carry': svg(p('b', 'M3 7H9V17H3ZM13 3H19V17H13ZM23 7H29V17H23Z') + p('s', 'M1 16H31L27 29H5Z') + p('e', 'M11 16H21V24H11Z')),
+};
+
 export function effectIcon(e: CardEffect | null | undefined): string {
   switch (e?.kind) {
     case 'build': case 'rank': case 'weapon': return weaponIcon(e.weapon);
+    case 'plan': return planIcon(e.plan);
+    case 'gamble': return BUTTON;
     case 'road': return ICONS.crossroads;
     case 'fusion': return FUSION_ICONS[e.colour];
     case 'stat': return STAT_ICONS[e.stat];
@@ -146,16 +172,16 @@ export function effectIcon(e: CardEffect | null | undefined): string {
     default: return UNKNOWN;
   }
 }
-export const cardIcon = (card: CardDef | null): string => effectIcon(card?.effect);
+export const cardIcon = (card: CardDef | null): string => (card && WRECK_ICONS[card.id]) ?? effectIcon(card?.effect);
 
 export const ICONS = {
   coins: svg('<circle class="o" cx="16" cy="16" r="14"/><circle class="e" cx="16" cy="15" r="12"/>' +
     p('o', 'M16 5 26 15 16 25 6 15Z') + p('w', 'M16 9 22 15 16 21 10 15Z')),
   mechanic: svg(p('b', WRENCH)),
-  copier: svg(p('s', 'M5 8H20V24H5Z') + p('b', 'M12 12H27V28H12Z')),
-  smith: svg(p('s', 'M4 10H28L22 17H20V22H25V26H7V22H12V17H10Z')),
-  wreck: svg(p('s', 'M3 26 9 12 15 17 21 6 29 26Z') + p('e', 'M14 20H19V24H14Z')),
-  planner: svg(p('b', 'M5 5H27V27H5Z') + p('d', 'M9 10H23V13H9ZM9 16H19V19H9Z')),
+  copier: svg(p('b', 'M8 2H24V11H8ZM2 10H30V24H2Z') + p('d', 'M6 17H26V24H6Z') + p('w', 'M9 20H23V30H9Z') + p('o', 'M21 12H27V16H21Z')),
+  smith: svg(p('b', 'M1 15H31L25 22H20V25H25V30H7V25H12V22H9Z') + at(16, 7, 1, p('o', 'M-2 0H2V9H-2Z') + p('e', 'M-9-4H9V4H-9Z'), -22)),
+  wreck: svg(p('s', 'M14 16Q4 12 11 7Q8 1 17 1Q26 2 19 7Q24 12 14 16Z') + p('b', 'M1 26 7 13 13 18 23 13 31 26 25 29H4Z') + p('d', 'M7 22 23 17 26 23 9 27Z') + p('e', 'M18 21 22 20 23 23 19 24Z')),
+  planner: svg(p('o', 'M5 5H27V30H5Z') + p('b', 'M8 8H24V27H8Z') + p('s', 'M11 2H21V10H11Z') + line('d', 'M10 17 15 22 22 13', 3.5)),
   crossroads: svg(p('b', 'M14 30V18L5 9 8 6 16 14 24 6 27 9 18 18V30Z')),
   dealer: svg(p('e', 'M16 1 29 16 16 31 3 16Z') + p('d', 'M16 10 21 16 16 22 11 16Z')),
   pause: svg(p('b', 'M8 6H13.500V26H8ZM18.500 6H24V26H18.500Z')),
@@ -191,10 +217,44 @@ export const BRANCH_ICONS = { armour: FLAT_ICONS['base-hp'], repair: svg(p('b', 
 
 
 export const PORTRAITS: Record<Visitor, string> = {
-  copier: svg(p('s', 'M5 8H20V24H5Z') + p('b', 'M12 12H27V28H12Z')),
-  smith: svg(p('s', 'M4 10H28L22 17H20V22H25V26H7V22H12V17H10Z')),
-  wreck: svg(p('s', 'M3 26 9 12 15 17 21 6 29 26Z') + p('e', 'M14 20H19V24H14Z')),
-  planner: svg(p('b', 'M5 5H27V27H5Z') + p('d', 'M9 10H23V13H9ZM9 16H19V19H9Z')),
+  copier: svg(
+    // Raised platen lid, green scan light, a fresh page rolling out of the jaw.
+    p('s', 'M2 48V36L9 31H39L46 36V48ZM6 15V9L37 2 42 6 10 14Z') +
+    p('b', 'M5 9 36 1 39 3 6 12ZM4 15H42L45 20V32L38 39H9L4 34Z') +
+    p('d', 'M8 18H39V26H8ZM10 29H36V35H10ZM5 40H12V48H5ZM36 40H43V48H36Z') +
+    '<path fill="#78f2ca" d="M8 13H40V16H8ZM12 20H18V24H12ZM25 20H31V24H25Z"/>' +
+    p('o', 'M34 20H37V24H34ZM1 36H9V41H1ZM39 36H47V41H39Z') +
+    p('w', 'M13 32H33Q33 42 38 45H16Q12 40 13 32Z') +
+    p('s', 'M16 35H29V37H16ZM17 39H26V41H17Z'), 48),
+  smith: svg(
+    p('s', 'M1 48V31L10 25H26L37 32V48ZM5 9 10 4H26L31 9V21L25 27H11L5 21Z') +
+    p('b', 'M7 10V8L12 3H25L29 9V11ZM4 30 9 27 13 39H3ZM30 26 35 28 41 37 31 38Z') +
+    p('d', 'M6 12H30V20H6ZM11 21H25L22 27H14Z') +
+    p('e', 'M9 14H15V18H9ZM20 14H26V18H20Z') +
+    '<path fill="#9f5233" d="M8 26 13 25 15 31H22L24 25 29 27 31 48H6Z"/>' +
+    p('o', 'M11 31H14V34H11ZM23 31H26V34H23ZM10 37H21V44L16 46 10 44Z') +
+    at(39, 10, 1, p('o', 'M-2-3H2V23H-2Z') + p('b', 'M-8-6H7V5H-8Z') + p('s', 'M-4-6H3V5H-4Z'), 18) +
+    p('d', 'M30 23H38V30H30ZM19 35H47L42 41H38V44H43V48H24V44H29V41Z') +
+    '<path fill="#ff6531" d="M18 34H47L43 39H24Z"/>' + p('e', 'M17 32H47V36H20ZM19 30 15 26 20 27ZM40 31 44 25 45 29Z') +
+    p('w', 'M23 32H40V34H23Z'), 48),
+  wreck: svg(
+    '<path fill="#435760" d="M23 28Q9 22 14 15C2 9 12-1 20 4 26-4 41 3 35 11 42 16 33 22 28 19Q23 21 23 28Z"/>' +
+    p('s', 'M13 12Q7 4 20 5Q27-2 34 7Q27 4 24 10Q17 7 13 12Z') +
+    p('o', 'M2 44 6 33 17 39 38 26 46 44ZM5 26 2 18 9 23ZM39 20 44 15 42 22Z') +
+    at(24, 33, 1, p('s', 'M-21-4H21V7H-21Z') + p('b', 'M-17-11-6-8-2-12 3-6 17-11 15 6 10 12H-11L-17 5Z') +
+      p('d', 'M-14-5 11-3 14 4H-11ZM-3-10 3-5-2 1 4 8-6 2 0-5Z') + p('o', 'M5-1H10V2H5Z'), 18) +
+    p('d', 'M0 48V43L7 38 16 43 27 41 34 44 40 38 48 42V48Z') +
+    p('e', 'M7 40 11 42H6ZM35 39 39 32 38 39ZM26 36 29 40 25 39Z'), 48),
+  planner: svg(
+    p('s', 'M3 48V36L14 29H29L39 37V48ZM4 16H38V26H4Z') +
+    p('b', 'M7 15H35V27L28 33H14L7 27Z') +
+    p('d', 'M8 18H34V25L29 27H12ZM16 29H25V31H16ZM11 32 20 37 29 32 22 46H18Z') +
+    '<path fill="#88e5f8" d="M13 20H17V25H13ZM24 20H28V25H24Z"/>' +
+    p('o', 'M6 14Q7 3 20 3Q34 3 36 14ZM7 34 12 32 16 48H10Z') +
+    p('e', 'M3 13H39V17H3ZM17 1H25V14H17Z') + p('w', 'M18 2H20V11H18ZM5 13H16V15H5Z') +
+    at(36, 35, 1, p('o', 'M-10-11H10V12H-10Z') + p('w', 'M-8-9H8V10H-8Z') +
+      p('s', 'M-5-13H5V-7H-5Z') + line('d', 'M-5-2-2 1 4-5M-5 5H5', 2), 12) +
+    p('s', 'M23 39H30V46H23ZM42 35H48V42H42Z'), 48),
   crossroads: svg(p('b', 'M14 30V18L5 9 8 6 16 14 24 6 27 9 18 18V30Z')),
   mechanic: svg(
     p('s', 'M4 48V41L16 35H32L44 41V48ZM5 18H43V31H5Z') +
