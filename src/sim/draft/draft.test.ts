@@ -5,7 +5,7 @@ import { applyEffect, weaponStats } from '../build';
 import { CARDS, ENEMIES, FAMILIES, kindOf, PAIRS, TUNING, WEAPONS } from '../../data';
 import { Rng } from '../rng';
 import type { Run } from '../run';
-import { draft } from './index';
+import { draft as real } from './index';
 
 // Exercise the general prerequisite rule independently of the current catalogue.
 vi.mock('../../data', async original => {
@@ -37,6 +37,20 @@ function makeRun(seed = 1, weapons = loadout, level = 2, picksOwed = 1) {
   return { ...run, events };
 }
 
+/** One card at a time, as if a wave ended after each: these tests are about what is offered. */
+const draft = {
+  ...real,
+  open(run: Run) {
+    const owed = run.state.picksOwed;
+    run.state.picksOwed = Math.min(1, owed);
+    real.open(run);
+    if (run.state.draft) run.state.picksOwed = owed;
+  },
+  command(run: Run, command: Parameters<typeof real.command>[1]) {
+    real.command(run, command);
+    if (!run.state.draft && run.state.picksOwed > 0) this.open(run);
+  },
+};
 const offers = (run: Run) => run.state.draft!.offers;
 const builds = (run: Run) => offers(run).filter(id => id.startsWith('build-'));
 const progresses = (run: Run) => offers(run).some(id => /^(build|rank)-/.test(id));
@@ -56,12 +70,12 @@ it('applies passive and permanent stats additively and pays several levels witho
   expect(run.state).toMatchObject({ light: 34.5 - 3 * TUNING.energyFirstLevel - 6 * TUNING.energyPerLevel, lightNeeded: TUNING.energyFirstLevel + 4 * TUNING.energyPerLevel, level: 4, picksOwed: 3, phase: 'combat', draft: null });
   draft.open(run);
   draft.command(run, { kind: 'pick', card: builds(run)[0]! });
-  expect(run.state.draft?.level).toBe(3);
+  expect(run.state.draft?.level).toBe(4);
   expect(run.state.weapons[1]).toEqual(weapon(run.state.cards[0]!.slice(6) as WeaponId));
   draft.command(run, { kind: 'skip' });
   draft.command(run, { kind: 'skip' });
   expect(run.state).toMatchObject({ hp: 50 + 2 * TUNING.skipRepair, picksOwed: 0, draft: null, phase: 'combat' });
-  expect(run.events.map(e => e.kind === 'draft-open' ? e.level : e.kind)).toEqual([2, 3, 4, 'draft-close']);
+  expect(run.events.map(e => e.kind)).toEqual(['draft-open', 'draft-close', 'draft-open', 'draft-close', 'draft-open', 'draft-close']);
 });
 
 it('offers distinct live cards, repeats deterministically and reserves builds across seeds', () => {
@@ -362,4 +376,43 @@ it('never offers a card that would weaken the same rule from worn gear', () => {
     return run.state.draft?.offers.includes(only.id) ?? false;
   };
   expect([seen(false), seen(true)]).toEqual([true, false]);
+});
+
+it('makes one choice count for up to three cards owed, and keeps the rest for the next wave', () => {
+  const r = makeRun(1, loadout, 6, 5);
+  exhaust(r, 'power');
+  real.open(r);
+  expect(r.state.draft).toMatchObject({ worth: TUNING.cardsPerPick, offers: ['power'] });
+  const before = r.build.stats.damage;
+  real.command(r, { kind: 'pick', card: 'power' });
+  expect(r.state).toMatchObject({ phase: 'combat', draft: null, picksOwed: 2 });
+  expect(r.state.cards.slice(-3)).toEqual(['power', 'power', 'spare-force']);
+  // Two copies at most, so the third is plain damage.
+  expect(r.build.stats.damage - before).toBeCloseTo(0.6 + 0.6 + 0.2);
+  const s = makeRun(1, loadout, 6, 3);
+  real.open(s);
+  real.command(s, { kind: 'skip' });
+  expect(s.state).toMatchObject({ hp: 50 + 3 * TUNING.skipRepair, picksOwed: 0 });
+});
+
+it('turns what fits only once into plain damage of the same family', () => {
+  const r = makeRun(1, loadout, 6, 3);
+  real.open(r);
+  const card = builds(r)[0]!, before = r.build.stats.damage;
+  real.command(r, { kind: 'pick', card });
+  const family = byId.get(card)!.family, rest = r.state.cards.slice(1);
+  expect(r.state.weapons).toHaveLength(2);
+  expect(rest).toHaveLength(2);
+  for (const id of rest) expect(byId.get(id)).toMatchObject({ spare: true, family });
+  expect(r.build.stats.damage).toBeGreaterThanOrEqual(before + 0.39);
+});
+
+it('stops a rank at the last one, however much a card counts', () => {
+  const r = makeRun(1, loadout, 6, 3);
+  r.state.weapons[0]!.rank = 3;
+  exhaust(r, `rank-${loadout[0]}`);
+  real.open(r);
+  real.command(r, { kind: 'pick', card: `rank-${loadout[0]}` });
+  expect(r.state.weapons[0]!.rank).toBe(4);
+  expect(r.state.cards.slice(-2).every(id => byId.get(id)!.spare)).toBe(true);
 });

@@ -34,27 +34,23 @@ it('offers the mechanic before normal picks and keeps rerolls, bans and cores in
   step(run);
   expect(s.picksOwed).toBe(3);
   expect(s.cores).toBe(0);
-  expect(s.draft?.visitor).toBeNull();
-  for (let i = 0; i < 3; i++) {
-    expect(s.draft?.level).toBe(s.level);
-    expect(s.draft?.offers).toContain('rank-popgun');
-    send(run, { tick: s.tick, seq: 3 + i, kind: 'skip' });
-    step(run);
-  }
-  expect(s).toMatchObject({ wave: 6, phase: 'combat', picksOwed: 0 });
+  expect(s.draft).toMatchObject({ visitor: null, worth: 2 });
+  expect(s.draft?.offers).toContain('rank-popgun');
+  send(run, { tick: s.tick, seq: 3, kind: 'skip' });
+  step(run);
+  // What the battle had earned waits for the next wave.
+  expect(s).toMatchObject({ wave: 6, phase: 'combat', picksOwed: 1 });
 });
 
-it('applies the dealer cost without killing the city and guarantees two rare picks', () => {
+it('applies the dealer cost without killing the city and one rare choice that counts twice', () => {
   const run = rusty(), s = run.state;
   s.hp = 2;
   finish(run, 10);
   expect(s.draft).toMatchObject({ visitor: 'dealer', offers: ['shady-core', 'loose-change', 'hot-goods'] });
   draft.command(run, { kind: 'pick', card: 'shady-core' });
-  expect(s).toMatchObject({ hp: 1, maxHp: TUNING.baseHp * 0.8, picksOwed: 2, cores: 1 });
-  for (let i = 0; i < 2; i++) {
-    for (const id of s.draft!.offers) expect(CARDS.find(c => c.id === id)!.rarity).toBe('rare');
-    draft.command(run, { kind: 'skip' });
-  }
+  expect(s).toMatchObject({ hp: 1, maxHp: TUNING.baseHp * 0.8, picksOwed: 2, cores: 0, draft: { visitor: null, worth: 2 } });
+  for (const id of s.draft!.offers) expect(CARDS.find(c => c.id === id)!.rarity).toBe('rare');
+  draft.command(run, { kind: 'skip' });
   expect(s).toMatchObject({ hp: 1 + 2 * TUNING.skipRepair, phase: 'combat' });
 });
 
@@ -96,5 +92,6 @@ it('keeps Rusty choices useful after the last rank and through bans and rerolls'
     }
     if (!n) draft.command(run, { kind: 'ban', card: offers[0]! });
     else draft.command(run, n === 1 ? { kind: 'reroll' } : { kind: 'skip' });
+    if (!s.draft) { s.picksOwed = 1; draft.open(run); }
   }
 });

@@ -7,11 +7,11 @@ import { draft } from '../draft';
 import { applyEffect, createBuild } from '../build';
 import { mend } from '../combat/skills';
 import { step } from './step';
-import { kinds, spawnEnemy } from './spawning';
+import { kinds, scheduleWave, spawnEnemy } from './spawning';
 import { moveFoes } from '../foes/enemies';
 
 const battle = (stage: number) => createBattle({ ...config, stage }, draft);
-const wave = (stage: number, index: number) => battle(stage).plan.filter(s => Math.floor(s.tick / TUNING.waveTicks) === index);
+const wave = (stage: number, index: number) => { const run = battle(stage); run.state.wave = index + 1; scheduleWave(run); return run.plan; };
 const listed = (stage: number, index: number) => Object.values(STAGES[stage - 1]!.waves[index]!.enemies).reduce((sum, n) => sum + n, 0);
 const place = (twist: string) => STAGES.find(s => s.twists.length === 1 && s.twists[0] === twist)!.id;
 

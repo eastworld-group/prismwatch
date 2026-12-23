@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { restingTrait } from '../data';
+import { restingTrait, STRETCHES } from '../data';
 import { createSim } from '../sim';
 import type { CreateSim, BossState, GameUi, GameView, RunConfig, RunResult, SimState, Speed } from '../contracts';
 import { createFakeSim } from '../dev/fakeSim';
@@ -204,7 +204,8 @@ describe('continue', () => {
     const warning = pause(game);
     while (!game.results.length) advance(game);
     for (let wave = 1; wave <= game.results[0]!.wavesCleared; wave++) {
-      expect(snapshots.some(run => run?.wave === wave)).toBe(true);
+      // The calm road here is a short cut, which leaves out a wave.
+      expect(snapshots.some(run => run?.wave === wave) || STRETCHES.some(s => s.skip === wave), `wave ${wave}`).toBe(true);
     }
     expect(snapshots.at(-1)).toBeNull();
     expect(game.results[0]?.won).toBe(true);

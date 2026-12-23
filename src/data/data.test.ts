@@ -8,10 +8,10 @@ const points = Object.fromEntries(ENEMIES.map((e) => [e.id, e.points]));
 describe('content', () => {
   it('gives every stage its own boss and brings an earlier boss back on wave eight', () => {
     expect(STAGES.map(s => s.id)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
-    const finals = STAGES.slice(0, 10).map(s => s.waves.at(-1)!);
+    const finals = STAGES.map(s => s.waves.at(-1)!);
     expect(finals.map(w => w.boss)).toEqual(BOSSES.map(b => b.id));
-    expect(new Set(finals.map(w => w.boss)).size).toBe(10);
-    finals.forEach((wave, i) => {
+    expect(new Set(finals.map(w => w.boss)).size).toBe(30);
+    finals.slice(0, 10).forEach((wave, i) => {
       const waves = STAGES[i]!.waves;
       expect(waves.filter(w => w.mini)).toHaveLength(1);
       expect(finals.slice(0, Math.max(1, i)).map(w => w.boss)).toContain(waves[7]!.mini);

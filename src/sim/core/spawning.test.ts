@@ -3,15 +3,19 @@ import { ENEMIES, STAGES, TUNING } from '../../data';
 import { createBattle } from './battle';
 import { addEnemy, arena, config, stub } from './fixtures';
 import { hash } from './hash';
-import { spawnDue } from './spawning';
+import { setRules } from './roads';
+import { scheduleWave, spawnDue } from './spawning';
 import { step } from './step';
 import { ignite } from '../combat/ground';
 
 it('spends each wave budget, packs swarmers, and applies elite wave HP to all kinds', () => {
-  const { plan } = createBattle(config, stub);
+  const run = createBattle(config, stub);
   let growth = 1;
   for (const [index, wave] of STAGES[0]!.waves.entries()) {
-    const spawns = plan.filter(s => Math.floor(s.tick / TUNING.waveTicks) === index);
+    run.state.wave = index + 1; run.state.tick = index * TUNING.waveTicks;
+    run.plan.length = 0;
+    scheduleWave(run);
+    const spawns = run.plan;
     for (const [kind, def] of ENEMIES.entries()) {
       expect(spawns.filter(s => s.kind === kind && !s.elite)).toHaveLength(wave.enemies[def.id] ?? 0);
     }
@@ -33,6 +37,7 @@ it('holds spawns at the cap, including across waves, then admits the oldest firs
   run.state.tick = run.state.waveTick = TUNING.waveTicks - 1;
   step(run);
   expect(run.state.wave).toBe(2);
+  step(run);
   expect(run.cursor).toBe(0);
   run.removeEnemy(0);
   spawnDue(run);
@@ -59,6 +64,7 @@ it('ignores the wave timer and pending picks until the boss dies, even with stra
 
 it('hashes pending commands, builds, live slots, ground, schedules and both generators, ignoring stale slots', () => {
   const run = createBattle(config, stub);
+  scheduleWave(run);
   const start = hash(run);
   run.state.enemies.hp[123] = 1;
   expect(hash(run)).toBe(start);
@@ -91,6 +97,7 @@ it('generates fresh endless budgets around two random bosses without ever winnin
   s.aim.auto = true;
   s.hp = s.maxHp = 1e6;
   let growth = 1;
+  run.roads = ['short-cut'];
   for (let wave = 1; wave <= 30; wave++) {
     // Nobody shoots down the bombs here.
     s.hp = s.maxHp;
@@ -103,10 +110,14 @@ it('generates fresh endless budgets around two random bosses without ever winnin
       expect(first.hp / first.points).toBeCloseTo(TUNING.hpPerPoint * growth * (wave % 5 ? 1 : TUNING.eliteWaveHp));
     }
     for (let n = 0; n < 1300 && s.wave === wave; n++) {
-      if (s.phase === 'draft') run.commands.push({ tick: s.tick, kind: 'skip', seq: n });
+      if (s.phase === 'draft') { run.commands.push({ tick: s.tick, kind: 'skip', seq: n }); }
       step(run);
       run.events.length = 0;
     }
+    // Roads change a wave, and roads.test.ts checks that. Here every wave is plain.
+    s.road = null;
+    run.roads = ['short-cut'];
+    setRules(run);
     expect(s.wave).toBe(wave + 1);
     growth *= 1.13;
   }
@@ -117,12 +128,14 @@ it('generates fresh endless budgets around two random bosses without ever winnin
 it('stacks ascension rules with additive health, including elites and bosses', () => {
   const run = createBattle({ ...config, ascension: 10 }, stub);
   const plain = createBattle(config, stub);
+  for (const trial of [run, plain]) { trial.state.wave = 5; scheduleWave(trial); trial.state.wave = 1; }
   const elite = plain.plan.findIndex(p => p.elite);
+  expect(elite).toBeGreaterThanOrEqual(0);
   expect(run.plan[elite]!.hp).toBeCloseTo(plain.plan[elite]!.hp * 1.8);
   expect(run.rules.eliteSpeed).toBeGreaterThan(1);
   expect(run.rules.warningCut).toBeGreaterThan(0);
   for (const trial of [run, plain]) {
-    trial.cursor = trial.plan.length;
+    trial.empty = true;
     trial.state.wave = TUNING.waves;
     step(trial);
   }

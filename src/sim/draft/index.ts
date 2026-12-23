@@ -282,8 +282,6 @@ export const draft: Draft = {
     if (s.phase !== 'draft' || !current) return;
     const { offers, visitor, worth } = current;
     if (visitor && (command.kind === 'ban' || command.kind === 'reroll')) return;
-    // A road has to be chosen.
-    if (visitor === 'crossroads' && command.kind === 'skip') return;
     switch (command.kind) {
       case 'reroll':
         if (s.rerollsLeft <= 0) return;
@@ -307,7 +305,9 @@ export const draft: Draft = {
         pickAll(run, command.card, worth);
         break;
       case 'skip':
-        skip(s, worth);
+        // There is no way around a crossroads: whoever does not choose takes the calm road.
+        if (visitor === 'crossroads') pick(run, offers[0]!);
+        else skip(s, worth);
         break;
       default: return;
     }
