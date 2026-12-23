@@ -36,13 +36,12 @@ export function startBoss(run: Battle) {
   const bossId = nest ? known[run.combatRng.int(known.length)]!.id : wave?.mini ?? wave?.boss;
   const def = s.config.endless && final ? BOSSES[(s.wave / TUNING.waves - 1) % BOSSES.length] : bossId && definitions.get(bossId);
   if (!def) return;
-  let hp = def.hp * run.rules.hp * TUNING.bossHp[s.config.stage - 1]!;
+  let hp = def.hp * run.rules.hp * (mini ? BOSS.miniHp : TUNING.bossHp[s.config.stage - 1]!);
   if (s.config.endless) {
     // The first boss already includes 14 waves of growth.
     hp *= TUNING.stageHp[s.config.stage - 1]! * TUNING.endlessStart;
     for (let n = TUNING.waves; n < s.wave; n++) hp *= WAVE.endlessGrowth;
   } else hp *= TUNING.stageHp[s.config.stage - 1]!;
-  if (mini) hp *= BOSS.miniHp;
   const i = spawnEnemy(run, kinds.get(def.id)!, hp, FIELD_W / 2, 0, mini, -def.radius * (mini ? BOSS.miniSize : 1));
   const id = s.enemies.id[i]!;
   // What earlier tries broke stays broken. Full health does not change, so the bar shows it.

@@ -15,9 +15,9 @@ function fight(stage: number, damage = 0) {
   return run;
 }
 
-function play(stage: number, strength = 1.6) {
+function play(stage: number, strength = 0.95) {
   // A robot upgraded as far as this stage asks for, so the fight tests the boss and not the balance.
-  const run = fight(stage, strength * TUNING.stageHp[stage - 1]!);
+  const run = fight(stage, strength * TUNING.stageHp[stage - 1]! * TUNING.bossHp[stage - 1]!);
   const s = run.state;
   // Bring a second damage source against bosses that learn the main gun.
   if (BOSSES[stage - 1]!.traits?.some(t => t.kind === 'adapt')) {
@@ -57,10 +57,10 @@ it.each(BOSSES)('defeats $name with simple manual aim and real laser damage', de
 
 it('replays the same hashes through phase two, overtime reinforcements and death', () => {
   // Too weak to finish before overtime.
-  const first = play(6, 1.2);
+  const first = play(6, 0.6);
   expect(first.run.state.waveTick).toBeGreaterThan(BOSS.overtime);
   expect(first.run.events.some(e => e.kind === 'spawn' && e.enemy === BOSS.escort)).toBe(true);
-  expect(play(6, 1.2).hashes).toEqual(first.hashes);
+  expect(play(6, 0.6).hashes).toEqual(first.hashes);
 });
 
 it('replays the same hashes through lessons and countdowns on The First Machine', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SETS, SLOTS, type CardEffect, type CardId, type MetaAction, type RunResult, type Save } from '../contracts';
-import { LESSON, lessonOf, ECONOMY, LOOT, slotCost, STAGES, starPay, STAR_FAMILY, STAR_GOALS, MILESTONES, SLOT_MAX, SLOT_DEFS, turretCost, TURRET_MAX, TURRETS } from '../data';
+import { LESSON, lessonOf, ECONOMY, PLANS_FROM, SCAR, LOOT, slotCost, STAGES, starPay, STAR_FAMILY, STAR_GOALS, MILESTONES, SLOT_MAX, SLOT_DEFS, turretCost, TURRET_MAX, TURRETS } from '../data';
 import { Rng } from '../sim/rng';
 import { power } from './config';
 import { openCrate } from './rewards';
@@ -477,4 +477,54 @@ it('retains a damaged old save through storage and refunds weapon levels only on
   expect(meta.save).toMatchObject({ version: 4, coins: 67, worn: { gun: 'nix-gun:3' }, bag: { 'nix-core:1': 2 } });
   meta.act({ kind: 'seen', id: 'saved' });
   expect(loadSave(box)).toEqual(meta.save);
+});
+
+describe('a boss that remembers', () => {
+  const at = { ...options, stage: 2 }, start = rich({ stagesWon: [1] });
+  const meet = (s: Save, bossLeft: number | null, extra: Partial<RunResult> = {}) =>
+    finishRun(s, { ...result(s, 14, { bossLeft, ...extra }), config: runConfig(s, at) });
+
+  it('keeps a part of the damage for the next try, up to a limit', () => {
+    const one = meet(start, 0.6);
+    expect(one.rewards.boss).toEqual({ left: 0.6, before: null, scar: 0.4 * SCAR.keeps });
+    expect(one.rewards.newBest).toBe(true);
+    expect(runConfig(one.save, at).bossScar).toBeCloseTo(0.4 * SCAR.keeps);
+    expect(runConfig(one.save, options).bossScar).toBe(0);
+    // Only new damage counts: what was already broken did not break again.
+    const two = meet(one.save, 0.5);
+    expect(two.rewards.boss!.before).toBe(0.6);
+    expect(two.rewards.boss!.scar).toBeCloseTo(0.4 * SCAR.keeps + (0.5 - 0.4 * SCAR.keeps) * SCAR.keeps);
+    let s = start;
+    for (let i = 0; i < 30; i++) s = meet(s, 0.1).save;
+    expect(s.scars[2]).toBe(SCAR.most);
+  });
+
+  it('is a new best only when less was left than ever', () => {
+    const { save } = meet(meet(start, 0.6).save, 0.4);
+    expect(meet(save, 0.5).rewards.newBest).toBe(false);
+    expect(meet(save, 0.5).save.bossLeft).toEqual({ 2: 0.4 });
+    expect(meet(save, 0.3).rewards.newBest).toBe(true);
+    expect(meet(save, null).rewards.boss).toBeNull();
+    expect(meet(save, null).save.scars).toEqual(save.scars);
+  });
+
+  it('forgets everything on a win, and leaves won stages and endless alone', () => {
+    const { save } = meet(start, 0.3), won = meet(save, 0, { won: true, wavesCleared: 15, hp: 50 }).save;
+    expect([won.scars, won.bossLeft]).toEqual([{}, {}]);
+    expect(meet(won, 0.9).save.scars).toEqual({});
+    expect(runConfig(save, { ...at, endless: true }).bossScar).toBe(0);
+  });
+
+  it('cleans a broken save', () => {
+    const { save } = meet(start, 0.3), copy = (extra: object) => clean(JSON.parse(JSON.stringify({ ...save, ...extra })))!;
+    expect(copy({}).scars).toEqual(save.scars);
+    expect(copy({ scars: { 2: 9, 1: 0.5, 99: 0.5, 3: 'x' } }).scars).toEqual({ 2: SCAR.most });
+    expect(copy({ scars: null, bossLeft: 4 })).toMatchObject({ scars: {}, bossLeft: {} });
+  });
+
+  it('offers plans once a path is chosen and the first runs are over', () => {
+    expect(runConfig(rich({ way: 'missile', runs: PLANS_FROM }), options).plans).toBe(true);
+    expect(runConfig(rich({ way: 'missile', runs: PLANS_FROM - 1 }), options).plans).toBe(false);
+    expect(runConfig(rich({ runs: 20 }), options).plans).toBe(false);
+  });
 });

@@ -25,7 +25,7 @@ it.each(STAGES)('stage $id keeps spawning and advancing waves until the mini lea
   expect(s.boss).toMatchObject({ boss: def.id, mini: true });
   const id = s.boss!.id, i = e.id.indexOf(id);
   expect(e.count).toBeGreaterThan(1);
-  expect(e.maxHp[i]).toBeCloseTo(def.hp * run.rules.hp * TUNING.bossHp[stage.id - 1]! * TUNING.stageHp[stage.id - 1]! * BOSS.miniHp, -1);
+  expect(e.maxHp[i]).toBeCloseTo(def.hp * run.rules.hp * TUNING.stageHp[stage.id - 1]! * BOSS.miniHp, -1);
   e.hp[i]! *= 0.25;
   for (let n = 1; n < BOSS.arrival; n++) step(run);
   const mark = s.boss!.attack!.marks[0]!, first = def.attacks[0]!;
