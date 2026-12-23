@@ -1,7 +1,7 @@
 import { ART_H, ART_W, PART_NAMES, REQUIRED_PARTS, type CharacterArt } from '../contracts/art';
 
-/** A robot at its last tier has about twice the plates of a new one. Only one is ever loaded. */
-export const MAX_BYTES = 32_000;
+/** A final machine has more than twice the plates of a new robot. Only one is ever loaded. */
+export const MAX_BYTES = 40_000;
 /** What six pieces of Legendary gear may add. */
 export const MAX_GEAR_BYTES = 16_000;
 

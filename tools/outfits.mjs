@@ -1,5 +1,5 @@
 // Draws robots in their gear, to see a change to src/art/gear.ts.
-//   node tools/outfits.mjs shots/outfits.png 300 3 rusty:1:000000 rusty:5:333333 rook:10:555555:right
+//   node tools/outfits.mjs shots/outfits.png 300 3 rusty:1:000000 rusty:5:333333 rook:20:555555:right
 // Each robot is id:level:gear, gear being the six tiers (0 is bare) in the order below. Add :sil, :left or :right for a silhouette or a pose.
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,7 +10,7 @@ const { getOutfitArt } = await load('src/art/registry.ts');
 const { toSvg, sortedParts } = await load('src/art/svg.ts');
 const SLOTS = ['barrel', 'loader', 'plating', 'generator', 'optics', 'toolkit'];
 const [out, h, cols, ...specs] = process.argv.slice(2);
-const pose = (art, t) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="200" height="240">${sortedParts(art).map((p) => {
+const pose = (art, t) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 240 260" width="240" height="260">${sortedParts(art).map((p) => {
   const arm = art.parts.find((q) => q.name === 'armFront').pivot;
   const carried = p.name === 'prop' || p.name === 'glow' ? `rotate(${t.armFront} ${arm.x} ${arm.y}) ` : '';
   return `<g transform="${carried}rotate(${t[p.name] ?? 0} ${p.pivot.x} ${p.pivot.y})"${p.blend ? ' style="mix-blend-mode:screen"' : ''}>${p.svg}</g>`;

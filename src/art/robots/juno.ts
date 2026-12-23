@@ -1,4 +1,4 @@
-import { bolts, BONE, both, disc, flare, flat, flats, INK, line, mass, mirror, plate, seam, SOCKETS, tierId, type DrawRobot, type Energy, type Ramp } from '../kit';
+import { aura, bolts, BONE, both, DAWN, disc, flare, flat, flats, INK, line, mass, mirror, plate, prism, seam, SOCKETS, tierId, tongue, type DrawRobot, type Energy, type Ramp } from '../kit';
 
 const RED: Ramp = { lo: '#7d1f33', mid: '#c9303c', hi: '#ec5148', rim: '#ffb09a' };
 const DARK: Ramp = { lo: '#232c40', mid: '#3d4a63', hi: '#5a6a85', rim: '#a3b9cf' };
@@ -18,7 +18,7 @@ const jet = (points: string, fire: string, core: string) => flat(fire, HOT.main)
 function wheel(x: number, y: number, r: number, tier: number) {
   const spokes = [0, 72, 144, 216, 288].map((a) => `<path transform="rotate(${a} ${x} ${y})" d="M${x - 3} ${y}L${x - 5} ${y - r * 0.58}H${x + 5}L${x + 3} ${y}Z"/>`).join('');
   const treads = Array.from({ length: 12 }, (_, i) => `<path transform="rotate(${i * 30} ${x} ${y})" d="M${x - 2.5} ${y - r + 1}h5v4h-5Z"/>`).join('');
-  return `${disc(x, y, r - 1, INK, EDGE)}<g fill="#51617c">${treads}</g>${disc(x, y, r * 0.68, tier >= 2 ? HOT.deep : DARK.lo, tier >= 2 ? HOT.main : DARK.rim, 2.5)}<g fill="${tier >= 2 ? HOT.core : BONE.mid}">${spokes}</g>${disc(x, y, r * 0.24, RED.mid, INK)}`;
+  return `${disc(x, y, r - 1, INK, EDGE)}<g fill="#51617c">${treads}</g>${disc(x, y, r * 0.68, tier >= 2 ? HOT.deep : DARK.lo, tier >= 2 ? HOT.main : tier ? RED.hi : DARK.rim, tier ? 4 : 2.5)}<g fill="${tier >= 2 ? HOT.core : BONE.mid}">${spokes}</g>${disc(x, y, r * 0.24, RED.mid, INK)}`;
 }
 
 const legs = (tier: number) => {
@@ -51,9 +51,9 @@ const torso = (tier: number) => {
 };
 
 const head = (tier: number) => {
-  const fin = tier >= 3
+  const fin = tier === 4 ? wingsOnHelm : tier === 3
     ? plate('92 54 60 34 66 7 84 25 92 5 104 24 118 4 122 30 126 54', RED, 5) + flats('90 46 72 32 74 18 86 32 94 14 102 32 112 14 114 46', HOT.main) + flats('92 48 80 36 88 40 95 26 102 40 109 26 110 48', HOT.core)
-    : tier >= 1 ? plate('120 54 92 60 60 38 64 12 92 34', RED, 5) + flats('88 48 70 33 71 26 94 43', BONE.mid) : plate('112 54 92 58 66 38 68 20 92 38', RED, 4);
+    : tier >= 1 ? plate('122 54 90 62 56 38 58 3 78 22 98 30', RED, 5) + flats('92 52 64 34 63 16 74 27 102 42', BONE.mid) : plate('112 54 92 58 66 38 68 20 92 38', RED, 4);
   return `${flat('88 78 114 78 112 96 92 96', INK)}${fin}
   ${plate('78 70 82 54 98 46 118 48 130 60 128 74 116 86 100 92 86 84', DARK, 4)}
   ${plate('78 66 82 52 98 44 118 46 131 59 128 66 104 72', RED, 5)}${flats('96 45 106 45 110 70 104 72', BONE.mid)}${flat('96 45 100 45 106 71 104 72', BONE.rim)}
@@ -84,24 +84,41 @@ const gun = (tier: number) => {
 
 const back = (tier: number) => {
   const up = (from: number, svg: string) => (tier >= from ? svg : '');
-  return `${up(2, jet('6 74 24 86 20 100 2 88', '6 78 2 90 4 66 0 54 14 62 14 46 24 66 24 86', '8 78 8 66 14 72 18 64 20 82') + jet('8 98 28 104 28 118 6 114', '10 100 6 116 2 100 0 84 12 92 26 100', '8 102 6 94 14 98') + pipe(65, 30, 14, '64 100L64 60', 7, '#ffb14a'))}
+  return `${tier === 4 ? '' : up(2, jet('6 74 24 86 20 100 2 88', '6 78 2 90 4 66 0 54 14 62 14 46 24 66 24 86', '8 78 8 66 14 72 18 64 20 82') + jet('8 98 28 104 28 118 6 114', '10 100 6 116 2 100 0 84 12 92 26 100', '8 102 6 94 14 98') + pipe(65, 30, 14, '64 100L64 60', 7, '#ffb14a'))}
   ${pipe(14, 26, -8, '48 108L18 78', 6.5)}${pipe(49, 19, 6, '58 108L50 70', 6.5)}${pipe(30, 12, -3, '52 108L32 70', 7.5)}
   ${plate('34 88 66 84 74 110 48 118', DARK, 4)}${bolts('42 94 60 91', DARK.rim)}`;
 };
 
+// The final machine: a comet. Both wheels burn like suns and her crest streams out behind her.
+const sun = (x: number, y: number) => {
+  const ring = (r: number, reach: number, count: number, w: number, fill: string) => Array.from({ length: count }, (_, i) => `<g transform="rotate(${(i * 360) / count} ${x} ${y})">${tongue(x - 8, y - r, x + reach * 0.55, y - reach * 0.83, 4, w, fill, w + 3)}</g>`).join('');
+  return `${ring(25, 45.5, 8, 5, HOT.deep)}${ring(25, 43, 8, 3.5, HOT.main)}${ring(25, 36, 8, 1.5, HOT.core)}
+  ${disc(x, y, 32, INK, HOT.main, 2)}${disc(x, y, 28, 'none', DAWN.mid, 3)}${disc(x, y, 21, HOT.main, INK, 3)}${disc(x, y, 14, HOT.core)}
+  <g fill="${RED.mid}" stroke="${INK}" stroke-width="2">${[0, 60, 120, 180, 240, 300].map((a) => `<path transform="rotate(${a} ${x} ${y})" d="M${x - 3} ${y}L${x - 5} ${y - 20}H${x + 5}L${x + 3} ${y}Z"/>`).join('')}</g>${disc(x, y, 9, DAWN.mid, INK, 2.5)}${disc(x, y, 4.5, HOT.main)}`;
+};
+const pounce = (id: string) => `${aura(`${id}-road`, 100, 186, 98, 53, HOT.main, 0.4)}
+  ${both((m) => { const [x = 0, y = 0, x2 = 0, y2 = 0] = m('92 164 88 229').split(' ').map(Number); return tongue(x, y, x2, y2, 0, 9, HOT.main) + tongue(x, y, x2, y2 - 12, 0, 5, HOT.core); })}
+  ${both((m) => mass(m('80 134 100 142 84 166 62 172 54 190 40 186 44 156'), EDGE))}${sun(46, 184)}${sun(154, 184)}
+  ${both((m) => plate(m('82 138 98 146 86 166 62 172 54 158'), RED, 5) + plate(m('46 150 62 154 58 178 50 188 41 184'), DARK, 4) + plate(m('30 160 40 136 58 130 76 146 68 164 48 160'), DAWN, 5) + plate(m('80 146 98 152 96 174 86 178 80 166'), DARK_RIM, 4))}`;
+const stream = (dy: number, fill: string, w: number) => [[70, 26, 86, 60, -5], [84, 9, 92, 56, -7], [108, 1.5, 101, 52, -8], [130, 5, 110, 54, -9], [144, 24, 120, 60, -8]].map(([x = 0, y = 0, x0 = 0, y0 = 0, bend]) => tongue(x0, y0, x + (x0 - x) * dy, y + (y0 - y) * dy, bend!, w, fill, w + 2)).join('');
+const crest = `${stream(0, HOT.deep, 9)}${stream(0.07, HOT.main, 7)}${stream(0.4, HOT.core, 3)}`;
+const wingsOnHelm = plate('90 60 72 52 56 30 60 8 74 30 94 44', RED, 5) + plate('118 56 130 48 141 32 142 12 130 28 114 42', RED, 5) + line('62 18 72 40 86 50|139 22 130 38 122 46', DAWN.mid, 3) + plate('94 50 102 22 113 50 105 66', DAWN, 4);
+const plume = [[30, 104, 2, 40], [34, 130, 3, 92], [30, 150, 6, 138]].map(([x = 0, y = 0, x2 = 0, y2 = 0]) => tongue(x, y, x2, y2, -6, 9, HOT.main) + tongue(x, y, x2 + 5, y2 + 12, -5, 5, HOT.core)).join('')
+  + [[160, 150, 197, 96], [160, 120, 197, 50]].map(([x = 0, y = 0, x2 = 0, y2 = 0]) => tongue(x, y, x2, y2, 8, 10, HOT.main) + tongue(x, y, x2 - 3, y2 + 12, 7, 5, HOT.core)).join('');
+
 const juno: DrawRobot = (tier) => {
-  const id = tierId('juno', tier), hand = { x: 166, y: 136 };
+  const id = tierId('juno', tier), last = tier === 4, hand = { x: 166, y: 136 };
   return {
     id, name: 'Juno', author: 'claude',
     idea: 'A lean racer lunges on two big wheels, fin swept back, exhaust pipes for launchers and a long gatling in her hand.',
     sockets: SOCKETS,
     parts: [
-      { name: 'back', pivot: { x: 54, y: 100 }, z: 0, svg: back(tier) },
-      { name: 'armBack', pivot: { x: 50, y: 98 }, z: 1, svg: armBack(tier) },
-      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: legs(tier) + torso(tier) },
-      { name: 'head', pivot: { x: 102, y: 88 }, z: 3, svg: head(tier) },
-      { name: 'armFront', pivot: { x: 144, y: 98 }, z: 4, svg: armFront(tier) },
-      { name: 'prop', pivot: hand, z: 5, svg: gun(tier) },
+      { name: 'back', pivot: { x: 54, y: 100 }, z: 0, svg: (last ? aura(`${id}-sky`, 100, 70, 99, 69, HOT.main, 0.35) + plume : '') + back(tier) },
+      { name: 'armBack', pivot: { x: 50, y: 98 }, z: 1, svg: armBack(tier) + (last ? plate('70 80 48 66 20 76 4 107 26 94 48 84 68 90', RED, 5) + plate('6 106 26 96 48 86 68 92 68 98 46 94 26 102', DAWN, 2) : '') },
+      { name: 'body', pivot: { x: 100, y: 228 }, z: 2, svg: last ? pounce(id) + torso(tier) + both((m) => plate(m('60 92 70 70 88 80 98 96 82 94'), DAWN, 4), 101) + prism(101, 114, 13, HOT) : legs(tier) + torso(tier) },
+      { name: 'head', pivot: { x: 102, y: 88 }, z: 3, svg: (last ? crest : '') + head(tier) },
+      { name: 'armFront', pivot: { x: 144, y: 98 }, z: 4, svg: armFront(tier) + (last ? plate('122 90 130 72 150 66 168 80 172 98 150 86 134 96', RED, 5) + plate('130 98 150 88 174 100 174 107 150 95 132 104', DAWN, 2) : '') },
+      { name: 'prop', pivot: hand, z: 5, svg: gun(tier) + (last ? `<g transform="rotate(4 166 136)">${plate('142 60 191 60 191 72 168 80 142 72', DAWN, 4)}${plate('142 126 168 136 194 126 192 148 180 162 156 162 144 148', DAWN, 5)}${prism(168, 142, 10, HOT)}</g>` : '') },
       flare(id, HOT, 174, 24, 17 + tier * 2, 19 + tier, hand),
     ],
   };
