@@ -31,13 +31,15 @@ export class Beams {
 
   clear(): void { this.flame = this.heat = 0; }
 
-  draw(weapons: readonly WeaponState[], enemies: Enemies, gun: Muzzle, time: number, dt: number): void {
+  draw(weapons: readonly WeaponState[], enemies: Enemies, gun: Muzzle, time: number, dt: number, partnerSlot = -1, partner = false): void {
     this.heat = 0;
     this.sparkIn -= dt;
     let burning = false;
     const spark = this.sparkIn <= 0;
     if (spark) this.sparkIn = 0.05;
-    for (const w of weapons) {
+    for (let i = 0; i < weapons.length; i++) {
+      if ((i === partnerSlot) !== partner) continue;
+      const w = weapons[i]!;
       if (w.weapon === 'scorch-jet') { if (w.targets.length) burning = this.point(w, enemies, gun, dt) || burning; continue; }
       if (w.weapon !== 'lance-laser' && w.weapon !== 'cryo-beam') continue;
       const { end } = w;
