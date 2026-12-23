@@ -106,7 +106,7 @@
 .pm-merged .pm-item { width: min(22%, 11cqh); }
 .pm-merged .pm-item:last-child { width: min(54%, 24cqh); flex-shrink: .4; }
 .pm-merged .pm-item:only-child { width: min(62%, 29cqh); }
-.pm-merged .pm-letter { font-size: clamp(11px, 3cqw, 1em); }
+.pm-merged .pm-letter { font-size: clamp(12px, 3cqw, 1em); }
 .pm-merged .pm-item:last-child .pm-letter { font-size: 1.25em; }
 .pm-duo { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: end; }
 .pm-duo .pm-portrait, .pm-duo .pm-living { width: 100%; height: 100%; max-height: 100%; object-fit: contain; }
@@ -167,4 +167,4 @@
 .pm-merged.many .pm-item:last-child { grid-column: 1 / -1; grid-row: span 2; }
 .pm-merged .pm-count { top: auto; bottom: 0; }
 .pm-loot li { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
-.pm-loot .pm-item .pm-letter { font-size: .66em; }
+.pm-loot .pm-item .pm-letter { font-size: max(12px, .66em); }

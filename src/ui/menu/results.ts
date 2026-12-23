@@ -1,4 +1,4 @@
-import type { CrateId, Goal, ItemKey, Rewards, RunResult, StageId, TurretId, Unlock, WeaponId } from '../../contracts';
+import type { CrateId, Goal, ItemKey, Rewards, RunResult, Save, StageId, TurretId, Unlock, WeaponId } from '../../contracts';
 import { CRATES, LESSON, lessonOf } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
@@ -7,7 +7,7 @@ import { itemArt, living } from './art';
 import { COIN, CRATE_ART } from './icons';
 import { beatenBy, mustChoose, runTitle, stageLook, stageName, wantsColour, WAVES } from './logic';
 import { amount, calm, counter, cratePic, goalBar, group, keyed, weaponPic, type Ctx } from './parts';
-import { betterFind, itemDef, pieceView } from './inventory';
+import { betterFind, formProgress, itemDef, pieceView } from './inventory';
 import { turretPic } from './wall';
 import { starGoals } from './stars';
 import { sign, sky, waveLine } from './stage';
@@ -17,7 +17,7 @@ const ROW_ICONS: Record<Unlock['kind'], string> = { trophy: ICONS.goals, stage: 
 
 export interface Results {
   readonly el: HTMLElement;
-  show(result: RunResult, rewards: Rewards): void;
+  show(result: RunResult, rewards: Rewards, before: Save['worn']): void;
   /** Coins or items have changed since. */
   refresh(): void;
   /** Tap anywhere: everything still counting is counted. */
@@ -31,6 +31,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
   el.hidden = true;
   const heading = h('h1');
   let finds: readonly ItemKey[] = [];
+  let started = meta.save.worn, worn = started;
   heading.tabIndex = -1;
   let timers: number[] = [], finish: (() => void) | null = null, robot: HTMLElement | null = null, crateRow: HTMLElement | null = null, drawCrates: (() => void) | null = null;
   const later = (ms: number, run: () => void) => { timers.push(window.setTimeout(run, ms)); };
@@ -39,21 +40,16 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
 
   function advise(): void {
     const better = betterFind(meta, finds);
-    const wear = better ? keyed(button('pw-plate pw-main pm-wear-find', () => {
+    const wear = better ? keyed(button('pw-plate pw-side pm-wear-find', () => {
       finish?.();
-      if (ctx.act({ kind: 'wear', slot: itemDef(better).slot, item: better }, 'unlock', true)) {
-        const fresh = living(meta.info.outfit, 'cheer');
-        robot?.replaceWith(fresh);
-        robot = fresh;
-        ctx.guard();
-        advise();
-      }
+      if (ctx.act({ kind: 'wear', slot: itemDef(better).slot, item: better }, 'unlock')) ctx.guard();
     }, h('span', '', itemDef(better).name), h('strong', '', 'Wear it')), 'wear-it') : null;
-    const choose = mustChoose(meta) ? keyed(button('pw-plate pw-main pm-choose', leave(() => {
-      onHome(); ctx.chooseGun();
-    }), 'Choose a weapon'), 'choose-gun') : null;
-    advice.replaceChildren(...[wear, choose].filter(b => b !== null));
-    advice.hidden = !wear && !choose;
+    const choose = mustChoose(meta) ? keyed(button('pw-plate pw-side pm-choose', leave(() => {
+      onHome(); ctx.chooseRoad();
+    }), 'Choose your path'), 'choose-way') : null;
+    const progress = formProgress(meta, finds, started);
+    advice.replaceChildren(...[progress ? h('strong', 'pm-form-progress', progress) : null, wear, choose].filter(b => b !== null));
+    advice.hidden = !wear && !choose && !progress;
   }
 
   /** Something still ahead. What can be bought or opened right now has its own button here. */
@@ -65,15 +61,17 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
 
   return {
     el,
-    show(result, rewards) {
+    show(result, rewards, before) {
       stop();
+      started = before;
+      worn = meta.save.worn;
       const { config } = result, { stage, endless } = config, opened = rewards.unlocks.find((u) => u.kind === 'stage');
       heading.textContent = runTitle(result);
       const total = h('strong', 'pm-total-number'), count = counter(total, 0, 0.16);
       const parts = rewards.parts.map((p) => h('li', 'wait', h('span', '', p.label), h('strong', '', `+${amount(p.amount)}`)));
       // The crates of this run only. Older ones stay on their own tab.
       const left = [...rewards.crates];
-      const openAll = button('pw-plate pw-main pm-mini', () => { finish?.(); ctx.sound('tap'); ctx.openCrates(left.map((c) => c.crate), (n) => { left.splice(0, n); }); }, 'Open');
+      const openAll = button('pw-plate pw-side pm-mini', () => { finish?.(); ctx.sound('tap'); ctx.openCrates(left.map((c) => c.crate), (n) => { left.splice(0, n); }); }, 'Open');
       crateRow = left.length ? h('li', 'crates wait') : null;
       if (crateRow) crateRow.inert = true;
       drawCrates = () => {
@@ -148,6 +146,12 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
     },
     refresh() {
       drawCrates?.();
+      if (worn !== meta.save.worn) {
+        worn = meta.save.worn;
+        const fresh = living(meta.info.outfit, 'cheer');
+        robot?.replaceWith(fresh);
+        robot = fresh;
+      }
       const key = document.activeElement instanceof HTMLElement ? document.activeElement.dataset['key'] : undefined;
       advise();
       if (key) advice.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });

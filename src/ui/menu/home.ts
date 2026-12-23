@@ -32,7 +32,8 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
     const { info, save } = meta;
     const chests = info.features.crates && Object.values(save.crates).some(Boolean);
     const robotReady = info.features.heroes && info.heroes.some(h => h.ready);
-    const open = chests ? () => ctx.go('crates') : mustChoose(meta) ? () => ctx.chooseGun() : robotReady ? () => ctx.go('robots') : null;
+    const open = chests ? () => ctx.go('crates') : mustChoose(meta) ? () => ctx.chooseRoad()
+      : info.form.ready ? () => ctx.go('items') : robotReady ? () => ctx.go('robots') : null;
     if (!open) return goalBar(info.next);
     return keyed(button('pw-plate pw-side pm-offer', () => { ctx.sound('tap'); open(); },
       h('strong', '', info.next.text), pic(ICONS.right)), 'offer');
@@ -46,7 +47,7 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
   }
 
   return {
-    title: 'Rusty',
+    get title() { return meta.info.road.name; },
     cheer(gain) {
       replay(robot, 'hop');
       const text = h('i', '', `+${amount(gain)} Power`);
@@ -54,7 +55,7 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
       floats.replaceChildren(text);
     },
     draw() {
-      const { info } = meta, partner = info.outfit.partner, key = `${outfitKey(info.outfit)}-${partner?.set}-${partner?.rank}`, look = stageLook(stages.stage);
+      const { info } = meta, partner = info.outfit.partner, key = `${info.road.name}-${info.outfit.form}-${outfitKey(info.outfit)}-${partner?.set}-${partner?.rank}`, look = stageLook(stages.stage);
       if (key !== wears) {
         wears = key;
         robot.classList.toggle('paired', !!partner);

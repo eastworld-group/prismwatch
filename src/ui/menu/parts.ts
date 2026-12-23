@@ -5,6 +5,7 @@ import { COIN, CRATE_ART } from './icons';
 import { weaponDef, type Tab } from './logic';
 import type { Chapter } from './guide';
 import type { Moment } from './moment';
+import type { Evolution } from './evolution';
 
 /** What every screen can do. Owned by index.ts. */
 export interface Ctx {
@@ -20,9 +21,9 @@ export interface Ctx {
   /** The run that was left in the middle, or null. */
   waiting(): ReturnType<MenuActions['waiting']>;
   resume(): void;
-  moment(m: Moment): void;
+  moment(m: Moment | Evolution): void;
   /** A small question. `yes` runs only on a clear yes. */
-  ask(question: { readonly title: string; readonly text: string; readonly yes: string; readonly no: string }, yes: () => void): void;
+  ask(question: { readonly title: string; readonly text: string; readonly yes: string; readonly no: string; readonly change?: boolean; readonly disabled?: boolean }, yes: () => void): void;
   /** Slides up over the lower half. Null closes it. */
   sheet(sheet: Sheet | null): void;
   /** One after the other. */
@@ -30,7 +31,7 @@ export interface Ctx {
   openCrates(queue: readonly CrateId[], opened?: (count: number) => void): void;
   /** What lies under the thumb has just changed, so a second tap must not count yet. */
   guard(): void;
-  chooseGun(): void;
+  chooseRoad(): void;
   /** The map, where the colour is chosen. */
   chooseColour(): void;
   /** Marks elements for a short burst after the next draw. */
@@ -107,9 +108,9 @@ export function price(n: number, plus = false): HTMLElement {
 }
 
 /** A button that is also a bar: it fills up as the price comes within reach. */
-export function buyButton(ctx: Ctx, label: string | HTMLElement, spoken: string, cost: number, onBuy: () => void, key: string): PressButton {
+export function buyButton(ctx: Ctx, label: string | HTMLElement, spoken: string, cost: number, onBuy: () => void, key: string, style: 'pw-side' | 'pw-main' = 'pw-main'): PressButton {
   const have = ctx.meta.save.coins, short = have < cost;
-  const el = keyed(button(`pw-plate pm-buy ${short ? 'short' : 'pw-main'}`, () => (short ? ctx.sound('refuse') : onBuy()), typeof label === 'string' ? h('span', '', label) : label, cost ? price(cost) : null), key);
+  const el = keyed(button(`pw-plate pm-buy ${short ? 'short' : style}`, () => (short ? ctx.sound('refuse') : onBuy()), typeof label === 'string' ? h('span', '', label) : label, cost ? price(cost) : null), key);
   el.setAttribute('aria-label', `${spoken}, ${amount(cost)} coins${short ? `. You have ${amount(have)}` : ''}`);
   if (short) {
     el.style.setProperty('--have', `${Math.floor((have / cost) * 100)}%`);

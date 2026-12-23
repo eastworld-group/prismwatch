@@ -1,13 +1,19 @@
 import { SLOTS, type ItemKey, type ItemSlot } from '../../contracts';
-import { MERGE } from '../../data';
+import { MERGE, OWN_SLOTS } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { itemArt, living } from './art';
+import { evolve, formBar } from './evolution';
 import { emptyIcon } from './icons';
 import { itemSeen } from './logic';
 import { bagRows, itemDef, levelView, mergeView, pieceView, setBonuses, setDef, slotDef, suggestion } from './inventory';
 import { merge } from './moment';
 import { amount, buyButton, keyed, type Ctx, type Screen, type Sheet } from './parts';
+
+function label(key: ItemKey) {
+  const v = pieceView(key);
+  return [v.name, v.tierName, OWN_SLOTS.includes(v.slot) ? null : setDef(v.set).name].filter(Boolean).join(', ');
+}
 
 function raise(ctx: Ctx, slot: ItemSlot) {
   ctx.burst(`slot-${slot}`);
@@ -24,13 +30,14 @@ function bestButton(ctx: Ctx): HTMLElement {
     return el;
   }
   return keyed(button('pw-plate pw-main pm-best-action', () => {
-    if (pick.kind === 'choose') { ctx.sound('tap'); ctx.chooseGun(); }
+    if (pick.kind === 'evolve') evolve(ctx);
+    else if (pick.kind === 'choose') { ctx.sound('tap'); ctx.chooseRoad(); }
     else if (pick.kind === 'merge-all') merge(ctx);
     else {
       ctx.burst(...SLOTS.filter(s => ctx.meta.info.slots[s].better).map(s => `slot-${s}`));
       ctx.act({ kind: 'wear-best' }, 'unlock');
     }
-  }, pick.title), pick.kind === 'choose' ? 'choose-gun' : pick.kind);
+  }, pick.title), pick.kind === 'choose' ? 'choose-way' : pick.kind);
 }
 
 export function createItems(ctx: Ctx): Screen {
@@ -47,7 +54,7 @@ export function createItems(ctx: Ctx): Screen {
     const el = keyed(button('pm-slot', () => inspect(slot, item),
       item ? itemArt(item) : h('span', 'pm-vacant', pic(emptyIcon(slot)), h('strong', '', name)),
       h('strong', 'pm-slot-level', `Lv ${level}`), better ? h('span', 'pm-better', pic(ICONS.right)) : null), `slot-${slot}`);
-    const worn = item ? `${pieceView(item).tierName} ${itemDef(item).name}` : 'empty';
+    const worn = item ? label(item) : 'empty';
     el.setAttribute('aria-label', `${name} level ${level}, ${worn}${better ? ', better item in bag' : ''}`);
     return el;
   }
@@ -58,56 +65,49 @@ export function createItems(ctx: Ctx): Screen {
     draw() {
       const { info, save } = meta, rows = bagRows(info);
       const tiles = rows.map(({ item, spare }) => {
-        const v = pieceView(item), fresh = !save.seen.includes(itemSeen(item));
-        const tile = keyed(button('pm-tile', () => inspect(v.slot, item), itemArt(item),
+        const fresh = !save.seen.includes(itemSeen(item));
+        const tile = keyed(button('pm-tile', () => inspect(itemDef(item).slot, item), itemArt(item),
           h('span', 'pm-count', `×${spare}`), fresh ? h('span', 'pm-dot') : null), `item-${item}`);
-        tile.setAttribute('aria-label', `${v.name}, ${v.tierName}, ${spare} in bag${fresh ? ', new' : ''}`);
+        tile.setAttribute('aria-label', `${label(item)}, ${spare} in bag${fresh ? ', new' : ''}`);
         return tile;
       });
       const top = bag.scrollTop;
       bag.replaceChildren(...(tiles.length ? tiles : [h('p', 'pm-dim', 'Find items in battle and in chests.')]));
       bag.scrollTop = top;
-      const display = h('div', 'pm-rack', h('div', 'pm-stand', living(info.outfit)), ...SLOTS.map(place));
+      const name = h('h2', 'pm-form-name', info.road.name);
+      const display = h('div', 'pm-rack', h('div', 'pm-stand', name, living(info.outfit)), ...SLOTS.map(place));
       const power = h('div', 'pm-power', pic(ICONS.energy), h('strong', '', `Power ${amount(info.power)}`),
         h('span', '', setBonuses(info).join(' · ')));
-      return { body: [display, power, bestButton(ctx), h('h2', 'pm-bag-title', 'Bag'), bag] };
+      return { body: [display, formBar(ctx), power, bestButton(ctx), h('h2', 'pm-bag-title', 'Bag'), bag] };
     },
   };
 }
 
 function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null): Sheet {
   const { meta } = ctx, def = slotDef(slot), v = key && pieceView(key);
-  let selected = key;
-  function recipe(): HTMLElement | null {
-    if (!selected || !v) return null;
-    const plan = mergeView(meta.info, selected);
-    if (!plan) return null;
-    const { keep } = plan;
-    if (!keep) return h('p', 'pm-dim', `Merge · ${plan.inputs.length} of ${MERGE} at tier ${v.tierName}`);
-    const choices = plan.choices.map(item => {
-      const set = setDef(itemDef(item).set);
-      const el = keyed(button(`pm-mode ${item === keep ? 'on' : ''}`, () => { selected = item; ctx.sound('tap'); ctx.refresh(); }, set.name), `keep-${set.id}`);
-      el.setAttribute('aria-pressed', String(item === keep));
-      return el;
-    });
+  function recipe(plan: ReturnType<typeof mergeView>): HTMLElement | null {
+    if (!key || !v || !plan) return null;
+    if (!plan.canMerge) return h('p', 'pm-dim', `Merge · ${plan.inputs.length} of ${MERGE} at tier ${v.tierName}`);
     const preview = h('div', 'pm-recipe', ...plan.inputs.map(itemArt), pic(ICONS.right), itemArt(plan.output));
     preview.setAttribute('role', 'img');
     preview.setAttribute('aria-label', `${plan.inputs.map(k => itemDef(k).name).join(', ')} make ${pieceView(plan.output).tierName} ${itemDef(plan.output).name}`);
-    const go = keyed(button('pw-plate pw-main', () => merge(ctx, keep), 'Merge'), 'merge');
-    return h('div', 'pm-combine', choices.length > 1 ? h('strong', '', 'Set to keep') : null,
-      choices.length > 1 ? h('div', 'pm-switch', ...choices) : null, preview, go);
+    const go = keyed(button('pw-plate pw-main', () => merge(ctx, key), 'Merge'), 'merge');
+    const made = itemDef(plan.output);
+    return h('div', 'pm-combine', h('strong', '', `Makes ${made.name}${OWN_SLOTS.includes(slot) ? '' : ' · ' + setDef(made.set).name}`), preview, go);
   }
   return {
     id: `item-${slot}`,
     title: v ? v.name : def.name,
     head: () => ({
       art: key ? itemArt(key) : pic(ICONS.skip),
-      line: h('p', '', v ? `${setDef(v.set).name} · ${v.tierName} · ${v.bonus}` : def.text),
+      line: h('p', '', v ? `${OWN_SLOTS.includes(slot) ? def.name : setDef(v.set).name} · ${v.tierName} · ${v.bonus}` : def.text),
     }),
     draw() {
       const { info } = meta, { level, item, better } = info.slots[slot], { cost, gain, next } = levelView(info, slot);
-      const raiseButton = cost === null ? null : buyButton(ctx, 'Raise', `Raise ${def.name}`, cost, () => raise(ctx, slot), `level-${slot}`);
-      const target = slot === 'gun' && !meta.save.armed ? null : key ?? better;
+      const plan = key && mergeView(meta, key);
+      const raiseButton = cost === null ? null : buyButton(ctx, 'Raise', `Raise ${def.name}`, cost, () => raise(ctx, slot),
+        `level-${slot}`, plan?.canMerge ? 'pw-side' : 'pw-main');
+      const target = slot === 'gun' && !meta.save.way ? null : key ?? better;
       const wear = target && target !== item ? keyed(button('pw-plate pw-side pm-wear', () => {
         if (ctx.act({ kind: 'wear', slot, item: target }, 'unlock', true)) ctx.sheet(null);
       }, key ? 'Wear' : `Wear ${itemDef(target).name}`), 'wear') : null;
@@ -116,7 +116,7 @@ function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null): Sheet {
           h('strong', '', p.letter), h('span', '', p.text)))) : null,
         h('section', 'pm-slot-info', h('div', '', h('strong', '', `${def.name} · Level ${level}`), h('span', '', gain)), raiseButton,
           next ? h('p', 'pm-dim', `Level ${next.level} · ${next.text}`) : null),
-        wear, recipe(),
+        wear, recipe(plan),
       ];
     },
   };

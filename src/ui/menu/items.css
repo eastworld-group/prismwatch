@@ -2,8 +2,8 @@
 .pm-foot-slot:empty { display: none; }
 [data-place=items] > .pm-scroll {
   display: grid; grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(152px, 3fr) auto auto auto minmax(66px, 2fr);
-  gap: .38em; overflow: hidden;
+  grid-template-rows: minmax(152px, 3fr) auto auto auto auto minmax(66px, 2fr);
+  gap: .38em;
 }
 .pm-rack {
   position: relative; isolation: isolate; min-height: 0;
@@ -40,7 +40,7 @@
 .pm-ui .pm-slot.pressed, .pm-ui .pm-tile.pressed { filter: brightness(1.35); }
 .pm-power { display: flex; align-items: center; justify-content: center; gap: .35em; line-height: 1.16; }
 .pm-power strong { white-space: nowrap; font-size: 1.15em; }
-.pm-power span:not(.pw-pic) { color: var(--dim); font-size: .91em; }
+.pm-power span:not(.pw-pic) { color: var(--dim); font-size: max(12px, .91em); }
 .pm-power span:empty { display: none; }
 .pm-ui .pm-best-action, .pm-saving { min-height: 3em; padding: .3em .8em; font-size: 1.2em; }
 .pm-ui .pm-best-action.pm-buy { justify-content: space-between; text-align: left; font-size: 1.05em; }
@@ -56,12 +56,16 @@
 .pm-bag p { grid-column: 1 / -1; padding: 1em; text-align: center; background: var(--panel); }
 .pm-tile, .pm-tile .pm-item { width: 100%; }
 .pm-tile { position: relative; }
-.pm-tile .pm-count { inset: auto 2px 2px auto; font-size: .83em; }
+.pm-tile .pm-count { inset: auto 2px 2px auto; font-size: max(12px, .83em); }
 .pm-tile .pm-dot { top: .28em; right: .28em; left: auto; box-shadow: 0 0 0 2px #0a1b22; }
 @container (max-height: 700px) {
   .pm-frame:is([data-place=items], [data-place=robots]) { gap: .32em; }
   .pm-vacant .pw-pic { font-size: 3.4cqh; }
-  [data-place=items] > .pm-scroll { grid-template-rows: minmax(148px, 1.55fr) auto auto auto minmax(60px, 1fr); }
+  [data-place=items] > .pm-scroll { grid-template-rows: minmax(150px, 1.7fr) auto auto auto auto minmax(60px, 1fr); gap: .28em; }
+  [data-place=items] .pm-power { font-size: .92em; }
+  [data-place=items] .pm-power span:not(.pw-pic) { font-size: max(12px, .85em); }
+  [data-place=items] .pm-rack { row-gap: 3px; }
+  [data-place=items] .pm-vacant { padding-bottom: 1em; }
 }
 
 /* Item inspection and a single merge. */
@@ -78,8 +82,6 @@
 .pm-wear, .pm-combine > button { font-size: 1.12em; }
 .pm-recipe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto minmax(0, 1.25fr); gap: .4em; align-items: center; justify-items: center; }
 .pm-recipe .pm-item { width: 100%; }
-.pm-combine .pm-switch { display: flex; flex-wrap: wrap; }
-.pm-combine .pm-mode { flex: 1; padding: 0 .4em; }
 
 /* Robot collection. */
 [data-place=robots] > .pm-scroll { gap: .55em; }
@@ -93,13 +95,3 @@
 .pm-rank { text-align: center; text-wrap: balance; line-height: 1.25; }
 .pm-hunt { display: flex; justify-content: center; align-items: center; gap: .5em; }
 .pm-build { font-size: 1.25em; }
-.pm-first-gun { text-align: center; }
-.pm-ui .pm-first-gun h2 { font-size: 1.9em; }
-.pm-gun-cards { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: .6em; }
-.pm-gun-card {
-  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; grid-template-rows: minmax(0, 1fr);
-  gap: .6em; align-items: center; padding: .4em .7em; text-align: left; --edge: var(--ochre);
-  --face: radial-gradient(ellipse at left center, #375965, #12262d 80%);
-}
-.pm-gun-card .pm-living { height: 100%; }
-.pm-gun-card strong { display: block; margin-bottom: .2em; font-size: 1.4em; color: var(--lamp); }

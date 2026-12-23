@@ -60,6 +60,7 @@
 
 /* ---------- Things to buy ---------- */
 .pm-buy { display: inline-flex; align-items: center; justify-content: center; gap: .6em; padding: 0 .9em; font-size: 1.08em; }
+.pm-ui [inert] .pw-main { --edge: var(--edge-dim); --face: var(--panel); color: var(--dim); }
 .pw-main.pm-buy .pw-pic .o { fill: #7a4f1a; } .pw-main .coin-rim { stroke: #e4b672; } .pw-main.pm-buy .pw-pic .w { fill: #ffe9bd; }
 /* Not yet: the button fills up as the price comes closer. */
 .pm-buy.short { --edge: #5d6f63; --face: linear-gradient(90deg, #4f4024 var(--have), #14282f var(--have)); color: #c9d3cf; }

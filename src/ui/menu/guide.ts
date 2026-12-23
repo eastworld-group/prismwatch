@@ -2,21 +2,22 @@ import { CARDS, CHAPTERS as JOURNEY, FAMILIES, HERO, MERGE, STAGES, STRETCHES, T
 import { button, h, pic } from '../game/dom';
 import { ICONS, shapeSvg } from '../game/icons';
 import { familySign } from '../game/pictures';
-import { itemArt, portrait } from './art';
+import { formPortrait, itemArt, portrait } from './art';
 import { MERGE as MERGE_ICON, COIN } from './icons';
+import { FINALS } from './road';
 import { tierName } from './inventory';
 import { chapterOf, frontier, mark, stageBoss, stageName, turretDef, WAVES } from './logic';
 import { group, keyed, type Ctx, type Screen } from './parts';
 import { turretPic } from './wall';
 
 export type Chapter = 'run' | 'items' | 'guns' | 'cards';
-const CHAPTERS: readonly (readonly [Chapter, string])[] = [['run', 'A run'], ['items', 'Items'], ['guns', 'Wall'], ['cards', 'Cards']];
+const CHAPTERS: readonly (readonly [Chapter, string])[] = [['items', 'Items'], ['run', 'A run'], ['guns', 'Wall'], ['cards', 'Cards']];
 
 export interface Guide extends Screen { open(chapter: Chapter): void }
 
 export function createGuide(ctx: Ctx): Guide {
   const { meta } = ctx;
-  let chapter: Chapter = 'run';
+  let chapter: Chapter = 'items';
 
   const fact = (art: HTMLElement, title: string, text: string) => h('div', 'pm-fact', art, h('div', '', h('strong', '', title), h('span', '', text)));
 
@@ -46,12 +47,21 @@ export function createGuide(ctx: Ctx): Guide {
   }
 
   function items(): HTMLElement[] {
-    return [group('Rusty’s items',
-      fact(itemArt(itemKey('rook', 'gun', 1)), 'Wear', 'Tap an item in the bag to put it on Rusty.'),
-      fact(pic(MERGE_ICON), 'Merge', `${MERGE} for the same place and tier make one tier higher.`),
-      fact(itemArt(itemKey('rook', 'armour', 3)), 'Sets', 'Wear 3 or 6 from one set for a bonus.'),
-      fact(pic(COIN), 'Levels', 'Coins raise a place. Its level stays when you swap items.'),
-      fact(portrait('rook', 1), 'Robots', `Own all six at ${tierName(HERO.tiers[0])} or higher to build a friend. You keep the items.`))];
+    return [group('Rusty’s road',
+      fact(formPortrait(meta.info.outfit, false), 'Path', 'After two runs, pick Missile, Laser or Blade.'),
+      fact(portrait('rook', 1), 'Robot', 'At C, pick one of two robots.'),
+      fact(pic(ICONS.weapons), 'Side path', 'At B, add a weapon from another path.'),
+      fact(pic(ICONS.crossroads), 'Final build', 'At S, choose how Rusty fights.'),
+      fact(pic(ICONS.ascension), `${FINALS} final forms`, 'Change any choice for coins. Keep your items and levels.')),
+    group('Items',
+      fact(itemArt(itemKey('rook', 'gun', 1)), 'Evolution', 'Get all six items to the next tier. Rusty evolves.'),
+      fact(itemArt(itemKey('rook', 'pack', 2)), 'Wear', 'Tap a bag item to wear it. Your weapon and backpack follow your robot.'),
+      fact(itemArt(itemKey('rook', 'armour', 3)), 'Gear', 'Armour, core, helmet and glove have sets. Match 2 or 4 for a bonus.'),
+      fact(pic(COIN), 'Levels', 'Coins raise a place. Its level stays when you swap items.')),
+    group('Merging',
+      fact(pic(MERGE_ICON), 'Merge', `${MERGE} for the same place and tier make one tier higher. Choose the gear set in Robots.`)),
+    group('Second robot',
+      fact(portrait('hive', 1), 'Fight together', `Collect another robot’s four pieces of gear, plus any weapon and backpack. All six need ${tierName(HERO.tiers[0])} or better. You keep them.`))];
   }
 
   function guns(): HTMLElement[] {

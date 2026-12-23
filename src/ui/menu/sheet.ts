@@ -28,6 +28,7 @@ export function createSheet(onClose: () => void): SheetView {
       if (!fresh || !sheet) return;
       keyed(el, 'sheet');
       el.classList.toggle('pm-item-sheet', sheet.id.startsWith('item-'));
+      el.classList.toggle('pm-form-sheet', sheet.id === 'forms');
       body.replaceChildren();
       body.scrollTop = 0;
     },

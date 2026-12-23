@@ -5,11 +5,14 @@ import './screens.css';
 import './moments.css';
 import './living.css';
 import './items.css';
+import './evolution.css';
+import './road.css';
 import type { Menu, MenuActions, Meta } from '../../contracts';
 import { button, dialog, h, pic, watchSafeArea } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { wirePresses } from '../game/presses';
-import { createFirstGun } from './firstGun';
+import { createChoices } from './choices';
+import { formLights, snapParts } from './evolution';
 import { createCrates } from './crates';
 import { COIN, CRATE_ART } from './icons';
 import { createGoals } from './goals';
@@ -80,7 +83,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       if (!ok) { sound('refuse'); bursts = []; }
       else if (name) { sound(name); if (name === 'level-up' || name === 'buy' || name === 'merge') buzz(12); }
       if (!quiet) draw();
-      if (ok && gain > 0 && !root.hidden && results.el.hidden) { if (place === 'home') home.cheer(gain); else float(gain); }
+      if (ok && gain > 0 && action.kind !== 'evolve' && !root.hidden && results.el.hidden) { if (place === 'home') home.cheer(gain); else float(gain); }
       return ok;
     },
     refresh: () => draw(),
@@ -96,15 +99,22 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       if (root.hidden) return;
       const active = document.activeElement;
       if (moment.el.hidden) pressed = active instanceof HTMLElement ? active.dataset['key'] ?? '' : '';
+      if (m.size === 'evolve') { choice.hide(); pressed = 'form-bar'; }
+      if (m.size === 'merge' || m.size === 'evolve') sheet.show(null);
       buzz(30);
       moment.show(m);
-      settle(MOMENT_PAUSE);
+      settle(m.size === 'evolve' ? 0 : MOMENT_PAUSE);
     },
     ask(question, run) {
       ask.heading.textContent = question.title;
       askText.textContent = question.text;
       no.textContent = question.no;
       yes.textContent = question.yes;
+      yes.disabled = !!question.disabled;
+      yes.className = question.change ? 'pw-btn pw-plate pw-main' : 'pw-btn pw-plate pw-side pw-danger';
+      no.className = question.change ? 'pw-btn pw-plate pw-side' : 'pw-btn pw-plate pw-main';
+      keyed(yes, question.change ? 'change' : 'confirm');
+      keyed(no, 'cancel');
       answer = run;
       ask.el.hidden = false;
       settle(200);
@@ -113,15 +123,15 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     openCrates(queue, opened) { opening.show(queue, opened); settle(CRATE_PAUSE); },
     guard: () => presses.rearm(),
     chooseColour() { ctx.sheet(stages.map()); },
-    chooseGun() {
-      if (root.hidden || !choice.el.hidden || !mustChoose(meta)) return;
+    chooseRoad() {
+      if (root.hidden || !choice.el.hidden || !(mustChoose(meta) || (meta.info.form.ready && meta.info.form.asks))) return;
       sheet.show(null); choice.show(); settle(CRATE_PAUSE);
     },
     burst(...keys) { bursts.push(...keys); },
     toTop() { toTop = true; },
   };
   const opening = createOpening(ctx, () => { settle(200); draw(); });
-  const choice = createFirstGun(ctx, () => { settle(); draw(); });
+  const choice = createChoices(ctx, () => { settle(); draw(); });
   const stages = createStages(ctx), home = createHome(ctx, stages);
   const guide = createGuide(ctx);
   const screens: Record<Place, Screen> = {
@@ -138,7 +148,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   /** A tap on nothing in particular, or Escape: one step on or back. */
   function step(key: boolean): void {
     if (!ask.el.hidden) { if (key) closeAsk(false); }
-    else if (!moment.el.hidden) moment.next();
+    else if (!moment.el.hidden) moment.next(key);
     else if (!opening.el.hidden) opening.next();
     else if (!choice.el.hidden) { if (key) choice.back(); }
     else if (!results.el.hidden) results.skip();
@@ -221,17 +231,23 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     else side.replaceChildren(keyed(actions.waiting() ? button('pw-plate pw-side pm-mini', () => ctx.resume(), 'Go on') : button('pw-plate pw-side pm-mini', () => ctx.play(), 'Play'), 'play'));
   }
 
+  // The last outfit actually shown. A merge can change several pieces behind a moment.
+  let worn = meta.save.worn;
   function draw(): void {
     if (root.hidden) return;
+    const before = worn;
+    worn = meta.save.worn;
     root.dataset['text'] = meta.save.settings.textSize;
     root.dataset['flashes'] = meta.save.settings.flashes ? 'on' : 'off';
-    if (!results.el.hidden) { results.refresh(); burst(results.el); return; }
+    root.dataset['shake'] = meta.save.settings.shake ? 'on' : 'off';
+    if (!results.el.hidden) { results.refresh(); burst(results.el); snapParts(meta, results.el, before); return; }
     const active = document.activeElement, key = active instanceof HTMLElement && frame.contains(active) ? active.dataset['key'] : undefined, top = toTop ? 0 : body.scrollTop;
     toTop = false;
     drawSide(); drawTabs();
     const screen = screens[place], { body: parts, foot: action } = screen.draw();
     frame.dataset['place'] = place;
     title.textContent = pages.hidden || isSide(place) ? screen.title : GROUP_NAMES[groupOf(place)];
+    if (place === 'home') title.append(formLights(meta.info.form));
     coins.to(meta.save.coins);
     purse.setAttribute('aria-label', `${amount(meta.save.coins)} coins`);
     fill(body, parts.filter((p) => p !== null));
@@ -240,6 +256,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     sheet.draw();
     if (key) focusKey(key);
     burst(frame);
+    if (place === 'items' || place === 'crates') snapParts(meta, frame, before);
   }
   function focusKey(key: string): void {
     if (key && results.el.hidden) frame.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });
@@ -289,7 +306,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       clear();
       const next = rewards.unlocks.find((u) => u.kind === 'stage');
       stages.choose(next ? Number(next.id) : result.config.stage, result.config.endless);
-      results.show(result, rewards);
+      results.show(result, rewards, worn);
       draw();
       settle(RESULT_PAUSE);
     },

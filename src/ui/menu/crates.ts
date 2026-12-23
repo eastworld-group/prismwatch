@@ -12,7 +12,7 @@ export function createCrates(ctx: Ctx): Screen {
   const { meta } = ctx;
   let intro: ReturnType<typeof unexplained> = null;
 
-  function crateCard(id: CrateId): HTMLElement {
+  function crateCard(id: CrateId, total: number): HTMLElement {
     const { save, info } = meta, def = CRATES[id], have = save.crates[id], cost = info.crateCost[id];
     const odds = h('ul', 'pm-odds', ...def.odds.map((share, i) => {
       const el = h('li', '', h('strong', '', tierName((i + 1) as ItemTier)), h('span', '', `${share}%`));
@@ -21,8 +21,8 @@ export function createCrates(ctx: Ctx): Screen {
       return el;
     }));
     const act = have
-      ? keyed(button('pw-plate pw-main', () => { ctx.sound('tap'); ctx.openCrates(Array<CrateId>(have).fill(id)); }, 'Open'), `open-${id}`)
-      : buyButton(ctx, 'Buy', `Buy a ${def.name}`, cost, () => { ctx.burst(`crate-${id}`); ctx.act({ kind: 'buy-crate', crate: id }, 'buy'); }, `buy-${id}`);
+      ? keyed(button(total === 1 ? 'pw-plate pw-main' : 'pw-plate pw-side', () => { ctx.sound('tap'); ctx.openCrates(Array<CrateId>(have).fill(id)); }, 'Open'), `open-${id}`)
+      : buyButton(ctx, 'Buy', `Buy a ${def.name}`, cost, () => { ctx.burst(`crate-${id}`); ctx.act({ kind: 'buy-crate', crate: id }, 'buy'); }, `buy-${id}`, 'pw-side');
     return keyed(h('section', `pm-crate ${have ? 'have' : ''}`, h('h2', '', def.name), h('div', 'pm-crate-art', cratePic(id), have ? h('span', 'pm-count', `x${have}`) : null),
       h('p', '', `${def.pieces} items`), odds, h('p', 'pm-pity', def.pity === null ? '' : info.pity <= 1 ? `Tier ${tierName(SURE)} or better next` : `Tier ${tierName(SURE)} or better within ${info.pity}`), act), `crate-${id}`);
   }
@@ -33,7 +33,7 @@ export function createCrates(ctx: Ctx): Screen {
     draw() {
       const queue = crateQueue(meta.save);
       return {
-        body: [introLine(intro), h('div', 'pm-crates', ...(Object.keys(CRATES) as CrateId[]).map(crateCard)),
+        body: [introLine(intro), h('div', 'pm-crates', ...(Object.keys(CRATES) as CrateId[]).map(id => crateCard(id, queue.length))),
           h('p', 'pm-dim', `Every stage gives a chest the first time you hold waves ${WAVES_TEXT}. Missions give some too.`)],
         foot: queue.length > 1 ? h('div', 'pm-foot pm-foot-row', keyed(button('pw-plate pw-main', () => { ctx.sound('tap'); ctx.openCrates(queue); }, `Open all ${queue.length}`), 'open-all')) : null,
       };
