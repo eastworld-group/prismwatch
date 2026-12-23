@@ -76,7 +76,7 @@ describe('robot art', () => {
 
 const GEAR_TIERS: readonly GearTier[] = [1, 2, 3, 4, 5];
 const wearing = (tier: (slot: PartSlot) => GearTier | 0): Outfit['gear'] => ({ barrel: tier('barrel'), loader: tier('loader'), plating: tier('plating'), generator: tier('generator'), optics: tier('optics'), toolkit: tier('toolkit') });
-const HOLDS: Readonly<Record<PartSlot, string>> = { barrel: 'prop', loader: 'prop', plating: 'body', generator: 'back', optics: 'head', toolkit: 'body' };
+const HOLDS: Readonly<Record<PartSlot, string>> = { barrel: 'prop', loader: 'prop', plating: 'body', generator: 'body', optics: 'head', toolkit: 'body' };
 
 describe('robots with gear on', () => {
   // A piece never depends on another, so full sets and single pieces cover every mix.
