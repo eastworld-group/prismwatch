@@ -27,3 +27,8 @@ Fan pages and shops make up part of this, so these are descriptions, not science
 | Colour | Burnt orange, oxblood, gold, cream, deep teal night | Two flat colours and cream |
 | Motion | Speed lines, fins, exhaust as a long spike of light | Bent legs, thumbs, wink |
 | Use here | The robot itself, final forms, home and evolve screen | Guide, tips, guests and results: Rusty as his own mascot |
+
+## The mood board, in words
+- **The city**: a metropolis of the future as 1935 dreamed it. Towers that step back floor by floor, rounded corners, long vertical ribs, domes, fins and spires, bridges between towers, flying cars and airships as tiny lights. By day pale stone, copper and blue haze. By night deep navy with warm yellow windows. At sunset violet, pink and gold.
+- **The hero**: a modern, glossy, slightly stylised 3D look. Warm orange and gold against deep navy, brown leather straps, brass and dark steel. Long legs, big rocket boots, a rocket pack with two bottles and ribbed nozzles, and a gun as big as his body with several barrels. Confident pose, one foot forward, light from behind him.
+- **Together**: he is the machine this city built to defend itself. His shapes repeat its towers: steps, ribs, domes, fins.
