@@ -3,8 +3,9 @@ import { MERGE } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { PART_ICONS } from './gearIcons';
+import { families } from './guide';
 import { alike, mergedKey, partDef, piecesOf, pieceView, tierOf } from './logic';
-import { buyButton, gearArt, gearTile, keyed, powerGain, type Ctx, type Sheet } from './parts';
+import { buyButton, gearArt, gearTile, keyed, levelTrack, powerGain, type Ctx, type Sheet } from './parts';
 
 /** From this tier on a merge is worth the whole screen. */
 const BIG_TIER = 3;
@@ -55,11 +56,13 @@ export function partSheet(ctx: Ctx, slot: PartSlot, start: GearKey | null = null
       return [
         h('div', 'pm-up',
           keyed(h('div', 'pm-change', h('span', 'pm-dim', def.stat), h('strong', '', part.now), ...(part.cost === null ? [] : [pic(ICONS.right), h('strong', 'after', part.after)])), 'change'), upgrade),
+        part.cost === null ? null : h('p', 'pm-top', h('span', '', `Level ${part.max}`), h('strong', '', `${def.stat} ${part.top}`), levelTrack(part.level, part.max, [part.max])),
         pieces.length
           ? h('section', 'pm-group',
             h('div', 'pm-tiles row', ...pieces.map((p) => gearTile(p.key, { count: p.count, worn: p.key === part.gear, on: p.key === chosen, merges: info.canMerge(p.key), press: () => { chosen = p.key; ctx.sound('tap'); ctx.refresh(); } }))),
             chosen ? piece(chosen) : null)
           : h('p', 'pm-empty', pic(PART_ICONS[slot]), 'Nothing to wear here yet. Crates and long runs hold gear, and it shows on your robot.'),
+        families(slot),
       ];
     },
   };

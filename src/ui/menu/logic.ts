@@ -113,6 +113,8 @@ export function bestBuy({ save, info }: Known): Buy | null {
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
 export const ROBOT_GAIN = `+${percent(data.ECONOMY.robot.damage)} damage, +${data.ECONOMY.robot.baseHp} city health`;
+/** The extra damage of a weapon at a level. */
+export const weaponAt = (level: number) => `+${percent(data.ECONOMY.weaponPower * (level - 1))} damage`;
 export const WEAPON_GAIN = `+${percent(data.ECONOMY.weaponPower)} damage`;
 
 // ---------- Stages ----------

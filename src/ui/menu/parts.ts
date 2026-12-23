@@ -3,6 +3,7 @@ import { bar, button, h, pic, type PressButton } from '../game/dom';
 import { shapeSvg, weaponIcon } from '../game/icons';
 import { COIN, CRATE_ART, gearIcon } from './gearIcons';
 import { familyOf, pieceView, tierOf, weaponDef, type Tab } from './logic';
+import type { Chapter } from './guide';
 import type { Moment } from './moment';
 
 /** What every screen can do. Owned by index.ts. */
@@ -13,6 +14,8 @@ export interface Ctx {
   act(action: MetaAction, sound?: UiSound, quiet?: boolean): boolean;
   refresh(): void;
   go(tab: Tab | 'settings'): void;
+  /** Opens the guide at a chapter. */
+  guide(chapter: Chapter): void;
   play(): void;
   moment(m: Moment): void;
   /** A small question. `yes` runs only on a clear yes. */

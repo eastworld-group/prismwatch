@@ -11,6 +11,7 @@ import { createChoice } from './choice';
 import { createCrates } from './crates';
 import { COIN, CRATE_ART } from './gearIcons';
 import { createGoals } from './goals';
+import { createGuide } from './guide';
 import { createHome } from './home';
 import { badge, mustChoose, openTabs, robotDef, seenId, unexplained, type Tab } from './logic';
 import { createMoment } from './moment';
@@ -23,7 +24,8 @@ import { createSheet } from './sheet';
 import { createStages } from './stage';
 import { createWeapons } from './weapons';
 
-type Place = Tab | 'settings';
+type Place = Tab | 'settings' | 'guide';
+const isSide = (place: Place): place is 'settings' | 'guide' => place === 'settings' || place === 'guide';
 const TAB_NAMES: Record<Tab, string> = { paths: 'Paths', weapons: 'Weapons', home: 'Robot', crates: 'Crates', goals: 'Goals' };
 const TAB_ICONS: Record<Tab, string> = { paths: ICONS.ascension, weapons: ICONS.weapons, home: ICONS.robots, crates: CRATE_ART.salvage, goals: ICONS.goals };
 /** A tap meant for the battle must not land on a result, nor one meant for a button on what it opens. */
@@ -72,6 +74,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     },
     refresh: () => draw(),
     go,
+    guide(chapter) { guide.open(chapter); go('guide'); },
     play: () => start(stages.stage, stages.endless),
     moment(m) { if (root.hidden) return; buzz(30); moment.show(m); settle(m.evolves ? EVOLVE_PAUSE : MOMENT_PAUSE); },
     ask(question, run) {
@@ -97,8 +100,9 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   const opening = createOpening(ctx, () => { settle(200); draw(); });
   const choice = createChoice(ctx, () => { settle(); draw(); });
   const stages = createStages(ctx), home = createHome(ctx, stages, () => sheet.id);
+  const guide = createGuide(ctx);
   const screens: Record<Place, Screen> = {
-    home, paths: createPaths(ctx), weapons: createWeapons(ctx), crates: createCrates(ctx), goals: createGoals(ctx),
+    home, guide, paths: createPaths(ctx), weapons: createWeapons(ctx), crates: createCrates(ctx), goals: createGoals(ctx),
     settings: createSettings(ctx, () => { stages.choose(1, false); go('home'); }),
   };
   const results = createResults(ctx, () => go('home'), start);
@@ -116,7 +120,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     else if (!choice.el.hidden) { if (key) choice.back(); }
     else if (!results.el.hidden) results.skip();
     else if (sheet.id) { if (key || !inSheet) { sound('back'); ctx.sheet(null); } }
-    else if (key && place !== 'home') { sound('back'); go(place === 'settings' ? before : 'home'); }
+    else if (key && place !== 'home') { sound('back'); go(isSide(place) ? before : 'home'); }
   }
   const presses = wirePresses(root, { strict: () => true, elsewhere: () => step(false) });
   // The patrol earns while its screen is open, and while the game is in the background.
@@ -169,7 +173,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
 
   function drawTabs(): void {
     const tabs = openTabs(meta), now = Date.now();
-    nav.hidden = tabs.length < 2 || place === 'settings';
+    nav.hidden = tabs.length < 2 || isSide(place);
     nav.style.setProperty('--tabs', String(tabs.length));
     nav.replaceChildren(...tabs.map((t) => {
       const count = badge(meta, t, now), fresh = t !== place && unexplained(meta, t) !== null;
@@ -186,8 +190,10 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     if (place === 'home') {
       const gear = keyed(button('pm-cog', () => { sound('tap'); go('settings'); }, pic(ICONS.settings)), 'settings');
       gear.setAttribute('aria-label', 'Settings');
-      side.replaceChildren(gear);
-    } else if (place === 'settings') side.replaceChildren(keyed(button('pw-plate pw-side pm-mini', () => { sound('back'); go(before); }, 'Done'), 'done'));
+      const help = keyed(button('pm-cog', () => { sound('tap'); ctx.guide('run'); }, pic(ICONS.guide)), 'guide');
+      help.setAttribute('aria-label', 'Guide');
+      side.replaceChildren(help, gear);
+    } else if (isSide(place)) side.replaceChildren(keyed(button('pw-plate pw-side pm-mini', () => { sound('back'); go(before); }, 'Done'), 'done'));
     // One tap from any upgrade to the next run.
     else side.replaceChildren(keyed(button('pw-plate pw-main pm-mini', () => ctx.play(), 'Play'), 'play'));
   }
@@ -218,7 +224,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   }
 
   function go(next: Place): void {
-    if (next === 'settings' && place !== 'settings') before = place;
+    if (isSide(next) && !isSide(place)) before = place;
     results.stop();
     sheet.show(null);
     place = next;
@@ -226,7 +232,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     const usedKeys = root.querySelector(':focus-visible') !== null;
     screens[next].enter?.();
     // Explained once. The line stays until the player leaves the tab.
-    const fresh = next === 'settings' ? null : unexplained(meta, next);
+    const fresh = isSide(next) ? null : unexplained(meta, next);
     if (fresh) meta.act({ kind: 'seen', id: seenId(fresh.feature) });
     settle();
     draw();

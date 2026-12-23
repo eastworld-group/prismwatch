@@ -54,7 +54,7 @@ export function infoFor(s: Save): MetaInfo {
       const def = PARTS.find(p => p.slot === slot)!, part = s.parts[slot];
       return {
         ...part, max: PART_MAX, cost: partPrice(s, slot), better: best(s, slot) !== part.gear,
-        now: bonus(def, part.level, gear[slot]), after: bonus(def, Math.min(part.level + 1, PART_MAX), gear[slot]),
+        now: bonus(def, part.level, gear[slot]), after: bonus(def, Math.min(part.level + 1, PART_MAX), gear[slot]), top: bonus(def, PART_MAX, gear[slot]),
       };
     }),
     outfit: { robot: s.robot, level: robot.level, gear },

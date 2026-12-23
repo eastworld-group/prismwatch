@@ -3,7 +3,7 @@ import { WEAPON_MAX } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS, effectIcon } from '../game/icons';
 import { SIDE_SLOT } from './gearIcons';
-import { nextTrait, pathDef, robotDef, traitRows, unexplained, weaponDef, WEAPON_GAIN } from './logic';
+import { nextTrait, pathDef, robotDef, traitRows, unexplained, weaponAt, weaponDef, WEAPON_GAIN } from './logic';
 import { buyButton, group, introLine, keyed, levelTrack, weaponName, weaponPic, type Ctx, type Drawn, type Screen, type Sheet } from './parts';
 
 const LETTERS = ['A', 'B'] as const;
@@ -86,6 +86,7 @@ export function createWeapons(ctx: Ctx): Screen {
         keyed(button('pm-back', () => show(null), pic(ICONS.left), 'All weapons'), 'back'),
         h('div', 'pm-weapon-head', keyed(weaponPic(id), `weapon-${id}`), h('div', '', h('h2', '', weaponName(id)), h('p', '', def.job), h('p', 'pm-level', 'Level ', h('strong', '', String(level)), ` of ${WEAPON_MAX}`))),
         levelTrack(level, WEAPON_MAX, rows.map((t) => t.level)),
+        h('p', 'pm-top', h('span', '', 'Now'), h('strong', '', weaponAt(level)), h('span', '', `Level ${WEAPON_MAX}`), h('strong', 'after', weaponAt(WEAPON_MAX))),
         ...traits,
         group('Ranks in a run', h('ol', 'pm-ranks', ...def.ranks.map((r) => h('li', '', r.text)))),
         level > 1 ? keyed(button('pm-quiet', () => ctx.ask({ title: `Reset ${def.name}?`, text: 'It goes back to level 1, and every coin you put in comes back.', yes: 'Reset', no: 'Keep' },

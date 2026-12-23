@@ -77,7 +77,7 @@ export interface MetaInfo {
   /** Level, limit and next price of the robot in use. Price is null at the top. */
   readonly robot: { readonly level: number; readonly max: number; readonly cost: number | null; readonly road: readonly RoadStep[]; readonly next: RoadStep | null };
   readonly paths: readonly { readonly id: PathId; readonly level: number; readonly open: boolean; /** Price to open it. */ readonly cost: number; /** Why it cannot be opened, in words, or null. */ readonly blocked: string | null }[];
-  readonly parts: Readonly<Record<PartSlot, { readonly level: number; readonly max: number; readonly cost: number | null; /** Total bonus now and after one level, for "+20% → +30%". */ readonly now: string; readonly after: string; readonly gear: GearKey | null; /** A better piece is lying around. */ readonly better: boolean }>>;
+  readonly parts: Readonly<Record<PartSlot, { readonly level: number; readonly max: number; readonly cost: number | null; /** Total bonus now and after one level, for "+20% → +30%". */ readonly now: string; readonly after: string; /** The same at the top level. */ readonly top: string; readonly gear: GearKey | null; /** A better piece is lying around. */ readonly better: boolean }>>;
   readonly outfit: Outfit;
   /** The five weapon slots of the robot in use. The starter has one. */
   readonly slots: readonly WeaponSlot[];

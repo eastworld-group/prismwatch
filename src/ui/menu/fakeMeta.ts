@@ -126,7 +126,7 @@ function infoOf(s: Save): MetaInfo {
     paths: PATHS.map((d) => ({ id: d.id, level: s.paths[d.id] ?? 0, open: s.paths[d.id] !== undefined, cost: opened ? ECONOMY.openPath : 0, blocked: s.rusty < RUSTY_MAX ? `Raise Rusty to level ${RUSTY_MAX} first` : null })),
     parts: partsAt((slot) => {
       const { level: l, gear } = s.parts[slot], top = best(s, slot);
-      return { level: l, max: PART_MAX, cost: partPrice(slot), now: total(slot, l), after: total(slot, l + 1), gear, better: top !== null && (!gear || tierOf(top) > tierOf(gear)) };
+      return { level: l, max: PART_MAX, cost: partPrice(slot), now: total(slot, l), after: total(slot, l + 1), top: total(slot, PART_MAX), gear, better: top !== null && (!gear || tierOf(top) > tierOf(gear)) };
     }),
     outfit: { robot: s.robot, level, gear: partsAt((slot) => (s.parts[slot].gear ? tierOf(s.parts[slot].gear!) : 0)) },
     slots,

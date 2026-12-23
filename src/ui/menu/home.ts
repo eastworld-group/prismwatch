@@ -29,7 +29,7 @@ export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | nu
   let intro: ReturnType<typeof unexplained> = null, wears = '', seen = '';
 
   // The robot stays on the page between draws, so it never stops breathing.
-  const robot = h('div', 'pm-robot'), left = h('div', 'pm-side-slots'), right = h('div', 'pm-side-slots right'), number = h('strong'), floats = h('span', 'pm-floats');
+  const robot = keyed(button('pm-robot', () => { ctx.sound('tap'); ctx.guide('robots'); }), 'robot'), left = h('div', 'pm-side-slots'), right = h('div', 'pm-side-slots right'), number = h('strong'), floats = h('span', 'pm-floats');
   const power = counter(number, meta.info.power), plaque = h('div', 'pm-power', h('span', '', pic(ICONS.energy), 'Power'), number, floats);
   plaque.setAttribute('role', 'img');
   const wall = pic(WALL, 'pm-wall'), door = h('div', 'pm-door'), hero = h('div', 'pm-hero', door, wall, h('span', 'pm-lamp'), pic(PAD, 'pm-pad'), robot, plaque, left, right);
@@ -69,6 +69,7 @@ export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | nu
       if (key !== wears) { wears = key; robot.replaceChildren(living(info.outfit)); }
       const look = stageLook(stages.stage);
       if (look !== seen) { seen = look; door.replaceChildren(sky(look, 0.9)); }
+      robot.setAttribute('aria-label', `${robotDef(meta.save.robot).name}. See what it can become`);
       power.to(info.power);
       plaque.setAttribute('aria-label', `Power ${amount(info.power)}`);
       PARTS.forEach((p, i) => {
