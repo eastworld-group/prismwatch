@@ -20,13 +20,13 @@ The look moves to the rocket age of the 1930s: Rusty as a person-sized flyer wit
 - Runs can be continued. Offline play. Nothing costs money, no ads, no energy, no daily chores
 
 ## Last full test (2026-12-24)
-- `npm run check`: types, lint, build and 436 unit tests, with the speed test on its own
+- `npm run check`: types, lint, build and 958 unit tests, with the speed test on its own
 - `npm run shots`: 81 browser tests in Chromium and WebKit. 3 skipped where an engine cannot do them
 - Reviews: Codex read the rules, a Claude subagent read Codex's screens. 16 of 17 findings fixed. See `docs/reports/v7-review.md`
-- Simulated careers from an empty save, 6 players: all 30 stages won in run 201 to 299. That is 10 to 15 hours at x2 and 7 to 10 at x4, with an estimate for time in menus. Stages 15 to 17 and 26 to 30 were smoothed a little afterwards, the last two after the final career
-- Longest streak without a new best wave: 8 to 18 runs, the two longest on stage 30. Before: 12 to 28
-- Each plan forced in 36 runs: wins between 3% and 25%. With so few runs, differences below about 15 points mean little
-- Endless ends after 12 to 23 minutes at x1
+- Simulated careers from an empty save, 6 players: all 30 stages won in run 187 to 300. That is 10 to 14 hours at x2 and 6.5 to 9 at x4, with an estimate for time in menus. Big gun and Boss hunter were evened out after that
+- Longest streak without a new best wave: 8 to 11 runs for five players, 16 for one, on stage 30. Before: 12 to 28
+- Each of the six trade plans forced in 36 or 72 runs: wins between 11% and 19%. With so few runs, differences below about 15 points mean little. The seven family plans were not forced one by one
+- Endless ends after 13 to 23 minutes at x1. A run that destroys nothing always loses, by wave 10 at the latest
 
 ## Not tested
 - Frame rate, heat and touch on a real iPhone
