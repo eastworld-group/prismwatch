@@ -4,7 +4,7 @@ import { ICONS } from '../game/icons';
 import { group, keyed, type Ctx, type Screen } from './parts';
 
 type Flag = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
-type Level = 'sound' | 'music' | 'effects';
+type Level = 'sound' | 'music' | 'effects' | 'aimSpeed';
 const WORD = 'RESET';
 
 export function createSettings(ctx: Ctx, onReset: () => void): Screen {
@@ -22,10 +22,10 @@ export function createSettings(ctx: Ctx, onReset: () => void): Screen {
     return el;
   };
 
-  const slider = (name: Level, label: string, min: number, text = '') => {
+  const slider = (name: Level, label: string, min: number, max: number, text = '') => {
     const input = h('input'), out = h('em', '', `${Math.round(meta.save.settings[name] * 100)}%`), id = `pm-set-${name}`;
-    Object.assign(input, { type: 'range', id, min: String(min), max: '100', step: '5', value: String(Math.round(meta.save.settings[name] * 100)) });
-    const show = () => { out.textContent = `${input.value}%`; input.style.setProperty('--at', `${((Number(input.value) - min) / (100 - min)) * 100}%`); };
+    Object.assign(input, { type: 'range', id, min: String(min), max: String(max), step: '5', value: String(Math.round(meta.save.settings[name] * 100)) });
+    const show = () => { out.textContent = `${input.value}%`; input.style.setProperty('--at', `${((Number(input.value) - min) / (max - min)) * 100}%`); };
     show();
     // Saved while it moves, so the player hears the new volume. The page is left alone, or the finger would lose the slider.
     input.addEventListener('input', () => { show(); ctx.act({ kind: 'settings', settings: { [name]: Number(input.value) / 100 } }, undefined, true); });
@@ -99,9 +99,10 @@ export function createSettings(ctx: Ctx, onReset: () => void): Screen {
         body: [
           group('Battle',
             choice('Speed', settings.speed, SPEEDS.map((v) => [v, `x${v}`] as const), (speed) => set({ speed })),
-            toggle('autoFocus', 'Auto-Lock', 'Aims for you, a little weaker than by hand')),
-          group('Sound', slider('sound', 'Sounds', 0), slider('music', 'Music', 0), toggle('vibration', 'Vibration')),
-          group('Picture', slider('effects', 'Weapon effects', 30, 'Lower makes warnings stand out'), toggle('shake', 'Screen shake'), toggle('flashes', 'Flashes')),
+            toggle('autoAim', 'Auto-aim', 'Turns the gun for you, slower and weaker than by hand'),
+            slider('aimSpeed', 'Aim speed', 50, 200, 'How far the gun turns for one slide')),
+          group('Sound', slider('sound', 'Sounds', 0, 100), slider('music', 'Music', 0, 100), toggle('vibration', 'Vibration')),
+          group('Picture', slider('effects', 'Weapon effects', 30, 100, 'Lower makes warnings stand out'), toggle('shake', 'Screen shake'), toggle('flashes', 'Flashes')),
           group('Comfort',
             choice('Text size', settings.textSize, [['normal', 'Normal'], ['large', 'Large']] as const, (textSize) => set({ textSize })),
             choice('Skill button', settings.leftHanded ? 'left' : 'right', [['left', 'Left'], ['right', 'Right']] as const, (side) => set({ leftHanded: side === 'left' }))),

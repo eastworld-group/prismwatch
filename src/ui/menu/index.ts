@@ -1,43 +1,51 @@
 import '../game/game-ui.css';
 import './menu.css';
+import './home.css';
+import './screens.css';
+import './moments.css';
 import type { Menu, MenuActions, Meta } from '../../contracts';
-import { button, dialog, h, pic, setText, watchSafeArea } from '../game/dom';
+import { button, dialog, h, pic, watchSafeArea } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { wirePresses } from '../game/presses';
-import { createBase } from './base';
+import { createChoice } from './choice';
+import { createCrates } from './crates';
+import { COIN, CRATE_ART } from './gearIcons';
 import { createGoals } from './goals';
 import { createHome } from './home';
-import { badge, openTabs, seenId, unexplained, type Tab } from './logic';
-import { createModules } from './modules';
+import { badge, openTabs, robotDef, seenId, unexplained, type Tab } from './logic';
 import { createMoment } from './moment';
-import { amount, keyed, type Ctx, type Screen } from './parts';
+import { createOpening } from './opening';
+import { FLOAT_MS, amount, counter, fill, keyed, replay, type Ctx, type Screen } from './parts';
+import { createPaths } from './paths';
 import { createResults } from './results';
-import { createRobots } from './robots';
 import { createSettings } from './settings';
+import { createSheet } from './sheet';
+import { createStages } from './stage';
 import { createWeapons } from './weapons';
 
 type Place = Tab | 'settings';
-const TAB_NAMES: Record<Tab, string> = { home: 'Battle', robots: 'Robots', weapons: 'Weapons', base: 'Base', modules: 'Modules', goals: 'Goals' };
-const TAB_ICONS: Record<Tab, string> = { home: ICONS.battle, robots: ICONS.robots, weapons: ICONS.weapons, base: ICONS.base, modules: ICONS.modules, goals: ICONS.goals };
-/** A tap meant for the battle must not land on a result. */
-const RESULT_PAUSE = 450, MOMENT_PAUSE = 350;
+const TAB_NAMES: Record<Tab, string> = { paths: 'Paths', weapons: 'Weapons', home: 'Robot', crates: 'Crates', goals: 'Goals' };
+const TAB_ICONS: Record<Tab, string> = { paths: ICONS.ascension, weapons: ICONS.weapons, home: ICONS.robots, crates: CRATE_ART.salvage, goals: ICONS.goals };
+/** A tap meant for the battle must not land on a result, nor one meant for a button on what it opens. */
+const RESULT_PAUSE = 450, MOMENT_PAUSE = 350, EVOLVE_PAUSE = 2300, CRATE_PAUSE = 250;
 
 export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions): Menu {
-  let place: Place = 'home', before: Tab = 'home', burst: string | null = null, toTop = false;
+  let place: Place = 'home', before: Tab = 'home', bursts: string[] = [], toTop = false, inSheet = false;
   const sound = actions.sound.bind(actions);
   const buzz = (ms: number) => { if (meta.save.settings.vibration) navigator.vibrate?.(ms); };
 
   // ---------- Frame ----------
-  const scrapText = h('span'), title = h('h1'), side = h('span', 'pm-side');
+  const coinText = h('span'), title = h('h1'), side = h('span', 'pm-side');
   title.tabIndex = -1;
-  const scrap = h('div', 'pm-scrap', pic(ICONS.scrap), scrapText);
-  scrap.setAttribute('role', 'img');
-  const head = h('header', 'pm-head', scrap, title, side);
+  const coins = counter(coinText, meta.save.coins), purse = h('div', 'pm-coins', pic(COIN), coinText);
+  purse.setAttribute('role', 'img');
+  const head = h('header', 'pm-head', purse, title, side);
   const body = h('div', 'pm-scroll'), foot = h('div', 'pm-foot-slot'), nav = h('nav', 'pm-tabs');
   nav.setAttribute('aria-label', 'Menu');
-  const frame = h('div', 'pm-frame', head, body, foot, nav);
+  const sheet = createSheet(() => { sound('back'); ctx.sheet(null); });
+  const frame = h('div', 'pm-frame', head, body, foot, nav, sheet.el);
 
-  const moment = createMoment(() => sound('tap'), () => settle(200));
+  const moment = createMoment(() => sound('tap'), () => { settle(200); draw(); });
   const ask = dialog('pm-ask', 'pm-ask-title', '');
   let answer: (() => void) | null = null;
   const askText = h('p'), no = button('pw-plate pw-main', () => closeAsk(false)), yes = button('pw-plate pw-side pw-danger', () => closeAsk(true));
@@ -53,17 +61,17 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   const ctx: Ctx = {
     meta, sound,
     act(action, name, quiet = false) {
-      const ok = meta.act(action);
-      if (!ok) sound('refuse');
-      else if (name) { sound(name); if (name === 'level-up' || name === 'buy') buzz(12); }
-      if (!ok) burst = null;
+      const { power } = meta.info, ok = meta.act(action), gain = meta.info.power - power;
+      if (!ok) { sound('refuse'); bursts = []; }
+      else if (name) { sound(name); if (name === 'level-up' || name === 'buy' || name === 'merge') buzz(12); }
       if (!quiet) draw();
+      if (ok && gain > 0 && !root.hidden && results.el.hidden) { if (place === 'home') home.cheer(gain); else float(gain); }
       return ok;
     },
     refresh: () => draw(),
     go,
-    play: () => start(home.stage, home.endless),
-    moment(m) { buzz(30); moment.show(m); settle(MOMENT_PAUSE); },
+    play: () => start(stages.stage, stages.endless),
+    moment(m) { buzz(30); moment.show(m); settle(m.evolves ? EVOLVE_PAUSE : MOMENT_PAUSE); },
     ask(question, run) {
       ask.heading.textContent = question.title;
       askText.textContent = question.text;
@@ -73,81 +81,94 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       ask.el.hidden = false;
       settle(200);
     },
-    burst(key) { burst = key; },
+    sheet(next) { sheet.show(next); settle(); draw(); },
+    openCrates(queue) { opening.show(queue); settle(CRATE_PAUSE); },
+    choosePath(path) { if (root.hidden) return; sheet.show(null); choice.show(path); settle(CRATE_PAUSE); },
+    burst(...keys) { bursts.push(...keys); },
     toTop() { toTop = true; },
   };
-  const home = createHome(ctx);
+  const opening = createOpening(ctx, () => { settle(200); draw(); });
+  const choice = createChoice(ctx, () => { settle(); draw(); });
+  const stages = createStages(ctx), home = createHome(ctx, stages, () => sheet.id);
   const screens: Record<Place, Screen> = {
-    home, robots: createRobots(ctx), weapons: createWeapons(ctx), base: createBase(ctx), modules: createModules(ctx), goals: createGoals(ctx),
-    settings: createSettings(ctx, () => { home.choose(1, false); go('home'); }),
+    home, paths: createPaths(ctx), weapons: createWeapons(ctx), crates: createCrates(ctx), goals: createGoals(ctx),
+    settings: createSettings(ctx, () => { stages.choose(1, false); go('home'); }),
   };
   const results = createResults(ctx, () => go('home'), start);
 
-  const root = h('div', 'pw-ui pm-ui', h('div', 'pm-fit', frame, results.el, moment.el, ask.el));
+  const root = h('div', 'pw-ui pm-ui', h('div', 'pm-fit', frame, results.el, choice.el, opening.el, moment.el, ask.el));
   root.hidden = true;
   parent.append(root);
   watchSafeArea(root);
-  const presses = wirePresses(root, { strict: () => true, elsewhere: () => { if (!moment.el.hidden) moment.next(); else if (!results.el.hidden) results.skip(); } });
-  root.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    e.preventDefault();
-    if (!ask.el.hidden) closeAsk(false);
+  root.addEventListener('pointerdown', (e) => { inSheet = e.target instanceof Node && sheet.el.contains(e.target); }, true);
+  /** A tap on nothing in particular, or Escape: one step on or back. */
+  function step(key: boolean): void {
+    if (!ask.el.hidden) { if (key) closeAsk(false); }
     else if (!moment.el.hidden) moment.next();
+    else if (!opening.el.hidden) opening.next();
+    else if (!choice.el.hidden) { if (key) choice.back(); }
     else if (!results.el.hidden) results.skip();
-    else if (place !== 'home') { sound('back'); go(place === 'settings' ? before : 'home'); }
-  });
+    else if (sheet.id) { if (key || !inSheet) { sound('back'); ctx.sheet(null); } }
+    else if (key && place !== 'home') { sound('back'); go(place === 'settings' ? before : 'home'); }
+  }
+  const presses = wirePresses(root, { strict: () => true, elsewhere: () => step(false) });
+  // Safari gives a tapped button no focus, so the key is heard anywhere.
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !root.hidden) { e.preventDefault(); step(true); } });
 
   /** Only the layer on top can be reached. Its title gets the focus. */
   function settle(pause = 0): void {
-    frame.hidden = !results.el.hidden;
-    const layers = [ask.el, moment.el, results.el.hidden ? frame : results.el], top = layers.find((l) => !l.hidden)!;
+    const base = results.el.hidden ? frame : results.el;
+    frame.hidden = base !== frame;
+    const layers = [ask.el, moment.el, opening.el, choice.el, base], top = layers.find((l) => !l.hidden)!;
     for (const l of layers) l.inert = l !== top;
+    // Beside a sheet the slots of the robot stay in reach, so one tap goes from part to part.
+    const covered = sheet.id !== null;
+    frame.classList.toggle('sheeted', covered);
+    head.inert = foot.inert = nav.inert = covered;
+    body.inert = covered && place !== 'home';
     presses.rearm(pause);
     if (top === ask.el) ask.heading.focus({ preventScroll: true });
     else if (top === moment.el) moment.focus();
+    else if (top === opening.el) opening.focus();
+    else if (top === choice.el) choice.focus();
     else if (top === results.el) results.focus();
+    else if (covered && !sheet.el.contains(document.activeElement)) sheet.focus();
   }
 
   function start(stage: number, endless: boolean): void {
-    home.choose(stage, endless);
+    stages.choose(stage, endless);
     sound('tap');
     // The game hides the menu once the battle is ready, so a robot that fails to load leaves the player here.
     actions.play(stage, endless);
   }
 
   // ---------- Drawing ----------
-  const setTitle = setText(title);
-  let scrapShown = meta.save.scrap, scrapFrame = 0;
-  function drawScrap(): void {
-    cancelAnimationFrame(scrapFrame);
-    const goal = meta.save.scrap, step = () => {
-      const gap = goal - scrapShown;
-      scrapShown = Math.abs(gap) < 2 ? goal : scrapShown + Math.trunc(gap * 0.25) + Math.sign(gap);
-      scrapText.textContent = amount(scrapShown);
-      if (scrapShown !== goal) scrapFrame = requestAnimationFrame(step);
-    };
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) scrapShown = goal;
-    step();
-    scrap.setAttribute('aria-label', `${amount(goal)} Scrap`);
+  /** More Power, on a screen that does not show the number. */
+  function float(gain: number): void {
+    const el = h('span', 'pm-float', `+${amount(gain)} Power`);
+    setTimeout(() => el.remove(), FLOAT_MS);
+    frame.querySelector('.pm-float')?.remove();
+    frame.append(el);
   }
 
   function drawTabs(): void {
-    const tabs = openTabs(meta);
+    const tabs = openTabs(meta), now = Date.now();
     nav.hidden = tabs.length < 2 || place === 'settings';
     nav.style.setProperty('--tabs', String(tabs.length));
     nav.replaceChildren(...tabs.map((t) => {
-      const count = badge(meta, t), fresh = t !== place && unexplained(meta, t) !== null;
-      const el = keyed(button(`pm-tab ${t === place ? 'on' : ''}`, () => { if (t !== place) sound('tap'); go(t); },
-        pic(TAB_ICONS[t]), h('span', '', TAB_NAMES[t]), fresh ? h('span', 'pm-badge new', 'New') : count ? h('span', 'pm-badge', String(count)) : null), `tab-${t}`);
+      const count = badge(meta, t, now), fresh = t !== place && unexplained(meta, t) !== null;
+      // Crates are things to count. Everything else only says that something waits.
+      const mark = fresh ? h('span', 'pm-badge new', 'New') : !count || t === place ? null : t === 'crates' ? h('span', 'pm-badge', String(count)) : h('span', 'pm-dot');
+      const el = keyed(button(`pm-tab ${t === place ? 'on' : ''}`, () => { if (t !== place) sound('tap'); go(t); }, pic(TAB_ICONS[t]), h('span', '', TAB_NAMES[t]), mark), `tab-${t}`);
       if (t === place) el.setAttribute('aria-current', 'page');
-      el.setAttribute('aria-label', `${TAB_NAMES[t]}${fresh ? ', new' : count ? `, ${count} ready` : ''}`);
+      el.setAttribute('aria-label', `${TAB_NAMES[t]}${fresh ? ', new' : count ? `, ${count} waiting` : ''}`);
       return el;
     }));
   }
 
   function drawSide(): void {
     if (place === 'home') {
-      const gear = keyed(button('pm-gear', () => { sound('tap'); go('settings'); }, pic(ICONS.settings)), 'gear');
+      const gear = keyed(button('pm-cog', () => { sound('tap'); go('settings'); }, pic(ICONS.settings)), 'settings');
       gear.setAttribute('aria-label', 'Settings');
       side.replaceChildren(gear);
     } else if (place === 'settings') side.replaceChildren(keyed(button('pw-plate pw-side pm-mini', () => { sound('back'); go(before); }, 'Done'), 'done'));
@@ -156,25 +177,34 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   }
 
   function draw(): void {
-    if (root.hidden || !results.el.hidden) return;
+    if (root.hidden) return;
+    root.dataset['text'] = meta.save.settings.textSize;
+    root.dataset['flashes'] = meta.save.settings.flashes ? 'on' : 'off';
+    if (!results.el.hidden) { results.refresh(); burst(results.el); return; }
     const active = document.activeElement, key = active instanceof HTMLElement && frame.contains(active) ? active.dataset['key'] : undefined, top = toTop ? 0 : body.scrollTop;
     toTop = false;
     const screen = screens[place], { body: parts, foot: action } = screen.draw();
-    root.dataset['text'] = meta.save.settings.textSize;
     frame.dataset['place'] = place;
-    setTitle(screen.title);
-    drawScrap(); drawSide(); drawTabs();
-    body.replaceChildren(...parts.filter((p) => p !== null));
+    title.textContent = place === 'home' ? robotDef(meta.save.robot).name : screen.title;
+    coins.to(meta.save.coins);
+    purse.setAttribute('aria-label', `${amount(meta.save.coins)} coins`);
+    drawSide(); drawTabs();
+    fill(body, parts.filter((p) => p !== null));
     foot.replaceChildren(...(action ? [action] : []));
     body.scrollTop = top;
+    sheet.draw();
     if (key) frame.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });
-    if (burst) frame.querySelector(`[data-key="${burst}"]`)?.classList.add('pm-burst');
-    burst = null;
+    burst(frame);
+  }
+  function burst(inside: HTMLElement): void {
+    for (const key of bursts) for (const el of inside.querySelectorAll(`[data-key="${key}"]`)) replay(el, 'pm-burst');
+    bursts = [];
   }
 
   function go(next: Place): void {
     if (next === 'settings' && place !== 'settings') before = place;
     results.stop();
+    sheet.show(null);
     place = next;
     toTop = true;
     const usedKeys = root.querySelector(':focus-visible') !== null;
@@ -184,9 +214,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     if (fresh) meta.act({ kind: 'seen', id: seenId(fresh.feature) });
     settle();
     draw();
-    frame.classList.remove('enter');
-    void frame.offsetWidth;
-    frame.classList.add('enter');
+    replay(frame, 'enter');
     if (usedKeys) title.focus({ preventScroll: true });
   }
 
@@ -194,29 +222,28 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   /** The battle below must not hear keys or taps while the menu covers it. */
   const cover = (on: boolean) => { for (const el of parent.children) if (el !== root && el instanceof HTMLElement) el.inert = on; };
   function show(): void { root.hidden = false; cover(true); }
-  function hide(): void {
+  function clear(): void {
     results.stop();
     moment.hide();
+    opening.hide();
+    choice.hide();
+    sheet.show(null);
     ask.el.hidden = true;
     answer = null;
-    cancelAnimationFrame(scrapFrame);
-    scrapShown = meta.save.scrap;
-    root.hidden = true;
-    cover(false);
   }
 
   return {
     get visible() { return !root.hidden; },
-    showHome() { show(); moment.hide(); go('home'); },
+    showHome() { show(); clear(); go('home'); },
     showResult(result, rewards) {
       show();
-      root.dataset['text'] = meta.save.settings.textSize;
+      clear();
       const next = rewards.unlocks.find((u) => u.kind === 'stage');
-      home.choose(next ? Number(next.id) : result.config.stage, result.config.endless);
-      scrapShown = Math.max(0, meta.save.scrap - rewards.scrap);
+      stages.choose(next ? Number(next.id) : result.config.stage, result.config.endless);
       results.show(result, rewards);
+      draw();
       settle(RESULT_PAUSE);
     },
-    hide,
+    hide() { clear(); root.hidden = true; cover(false); },
   };
 }

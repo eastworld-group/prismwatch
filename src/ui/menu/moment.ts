@@ -1,8 +1,9 @@
+import type { GearTier } from '../../contracts';
 import { button, dialog, h, pic, type PressButton } from '../game/dom';
 
 export interface MomentChoice { readonly letter: string; readonly name: string; readonly text: string; readonly icon: string; readonly pick: () => void }
 
-/** A big step forward gets the whole screen: a new robot, a new look, a new weapon, a new trait. */
+/** A big step forward gets the whole screen: a new robot, a new look, a new weapon, a rare piece. */
 export interface Moment {
   /** `robot` is the biggest. */
   readonly size: 'robot' | 'thing';
@@ -12,6 +13,10 @@ export interface Moment {
   readonly art: HTMLElement;
   /** Shown small beside the new one. */
   readonly before?: HTMLElement;
+  /** Shakes and goes up in white light, then the new one lands. */
+  readonly evolves?: HTMLElement;
+  /** Paints the light. */
+  readonly tier?: GearTier;
   readonly button: string;
   /** Instead of the button. All must be readable before choosing. */
   readonly choices?: readonly MomentChoice[];
@@ -47,11 +52,13 @@ export function createMoment(sound: () => void, closed: () => void): MomentView 
       now = m;
       heading.textContent = m.title;
       el.dataset['size'] = m.size;
-      const stage = h('div', 'pm-moment-art', h('span', 'pm-rays'), m.before ? h('span', 'pm-before', m.before) : null, h('span', 'pm-after', m.art));
+      el.dataset['tier'] = String(m.tier ?? '');
+      el.classList.toggle('evolve', m.evolves !== undefined);
+      const stage = h('div', 'pm-moment-art', h('span', 'pm-rays'), m.before ? h('span', 'pm-before', m.before) : null, m.evolves ? h('span', 'pm-old', m.evolves) : null, h('span', 'pm-after', m.art));
       const foot = m.choices
         ? h('div', 'pm-choices', ...m.choices.map(choice))
         : h('div', 'pm-moment-foot', button('pw-plate pw-main', () => { sound(); close(); }, m.button));
-      el.replaceChildren(stage, h('div', 'pm-moment-words', h('p', 'pm-eyebrow', m.eyebrow), heading, h('p', 'pm-moment-text', m.text)), foot);
+      el.replaceChildren(stage, h('div', 'pm-moment-words', h('p', 'pm-eyebrow', m.eyebrow), heading, h('p', 'pm-moment-text', m.text)), foot, h('span', 'pm-white'));
       el.hidden = false;
     },
     next() { if (now && !now.choices) { sound(); close(); } },

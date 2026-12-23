@@ -1,103 +1,83 @@
-import type { StageDef, StageId } from '../../contracts';
-import { ROBOTS } from '../../data';
+import type { PartSlot } from '../../contracts';
+import { outfitKey } from '../../art/registry';
+import { PARTS } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { living, tierAt } from './art';
-import { badge, frontier, openTabs, stageBoss, stageLook, stageName, unexplained, upgradeTab } from './logic';
-import { goalBar, introLine, keyed, type Ctx, type Screen } from './parts';
+import { living } from './art';
+import { gearIcon, PART_ICONS } from './gearIcons';
+import { levelRobot } from './growth';
+import { familyOf, mustChoose, robotDef, ROBOT_GAIN, tierOf, unexplained } from './logic';
+import { FLOAT_MS, amount, buyButton, counter, introLine, keyed, levelTrack, pips, price, replay, type Ctx, type Screen } from './parts';
+import { partSheet } from './partSheet';
+import type { Stages } from './stage';
 
-/** Two rows of roofs, drawn once. Heights are fixed, so the city never changes between visits. */
-const ROOFS = [[8, 30, 18, 44, 26, 60, 34, 22, 50, 70, 38, 28, 56, 46, 20, 64, 36, 48, 24, 40], [24, 14, 34, 20, 42, 16, 28, 38, 12, 30, 18, 44, 22, 36, 14, 26, 40, 18, 32, 20]];
-const roofPath = (heights: readonly number[], step: number) => `M0 100${heights.map((y, i) => `V${100 - y}H${(i + 1) * step}`).join('')}V100Z`;
-const CITY = `<svg viewBox="0 0 400 100" preserveAspectRatio="none" focusable="false"><path class="far" d="${roofPath(ROOFS[0]!, 20)}"/><path class="near" d="${roofPath(ROOFS[1]!, 20)}"/></svg>`;
-
-export function sky(look: StageDef['look']): HTMLElement {
-  const el = h('div', 'pm-sky', h('span', 'pm-beam'), pic(CITY, 'pm-city'));
-  el.dataset['look'] = look;
-  el.setAttribute('aria-hidden', 'true');
-  return el;
-}
+const svg = (box: string, inner: string, fit = '') => `<svg viewBox="${box}" ${fit} focusable="false">${inner}</svg>`;
+/** The back wall of the workshop: ribs, a beam with a hook, shelves of leftovers. */
+const WALL = svg('0 0 400 400', `<path fill="#0f2b33" d="M0 0H400V400H0Z"/><path fill="#0c242b" d="${[20, 100, 180, 260, 340].map((x) => `M${x} 0h40v330h-40Z`).join('')}"/>
+<path fill="#1b434d" d="${[18, 98, 178, 258, 338].map((x) => `M${x} 0h3v330h-3Z`).join('')}M0 330H400V334H0Z"/><path fill="#071a20" d="M0 334H400V400H0Z"/>
+<path fill="#0a1f26" d="M0 46H400V64H0Z"/><path fill="#1b434d" d="M0 46H400V49H0Z"/><path fill="none" stroke="#0a1f26" stroke-width="5" d="M62 64V112a11 11 0 1 0 16 10"/>
+<path fill="#0a1f26" d="M296 150H392V156H296ZM304 118h22v32h-22ZM332 130h30v20h-30ZM368 110h14v40h-14ZM8 210H104V216H8ZM16 186h34v24h-34ZM58 176h12v34h-12ZM76 194h22v16h-22ZM300 262H396V268H300ZM312 236h18v26h-18ZM338 244h40v18h-40Z"/>`, 'preserveAspectRatio="xMidYMax slice"');
+const PAD = svg('0 0 300 84', `<ellipse cx="150" cy="50" rx="146" ry="32" fill="#040e11"/><ellipse cx="150" cy="40" rx="142" ry="32" fill="#2a545c"/><ellipse cx="150" cy="36" rx="142" ry="32" fill="#1c3740"/>
+<ellipse cx="150" cy="36" rx="122" ry="26" fill="none" stroke="#d4a861" stroke-width="5" stroke-dasharray="26 15"/><ellipse cx="150" cy="36" rx="100" ry="20" fill="#24505a"/><ellipse cx="150" cy="36" rx="100" ry="20" fill="none" stroke="#0c242b" stroke-width="2"/>`);
 
 export interface Home extends Screen {
-  readonly stage: StageId;
-  readonly endless: boolean;
-  /** Follows a finished run, so Play means what the player just did, or the stage it opened. */
-  choose(stage: StageId, endless: boolean): void;
+  /** The robot flashes and hops, and the new Power floats up. */
+  cheer(gain: number): void;
 }
 
-export function createHome(ctx: Ctx): Home {
+export function createHome(ctx: Ctx, stages: Stages, openPart: () => string | null): Home {
   const { meta } = ctx;
-  let stage: StageId | null = null, endless = false, intro: ReturnType<typeof unexplained> = null, note = '';
-  // A loaded or deleted save can close what was chosen before.
-  const current = () => meta.info.stages.find((s) => s.open && s.id === stage)?.id ?? frontier(meta);
+  let intro: ReturnType<typeof unexplained> = null, wears = '';
 
-  const stepper = (label: string, svg: string, enabled: boolean, onPress: () => void, key: string) => {
-    const el = keyed(button('pm-step', onPress, pic(svg)), key);
-    el.setAttribute('aria-label', label);
-    el.disabled = !enabled;
+  // The robot stays on the page between draws, so it never stops breathing.
+  const robot = h('div', 'pm-robot'), left = h('div', 'pm-side-slots'), right = h('div', 'pm-side-slots right'), number = h('strong'), floats = h('span', 'pm-floats');
+  const power = counter(number, meta.info.power), plaque = h('div', 'pm-power', h('span', '', pic(ICONS.energy), 'Power'), number, floats);
+  plaque.setAttribute('role', 'img');
+  const wall = pic(WALL, 'pm-wall'), hero = h('div', 'pm-hero', wall, h('span', 'pm-lamp'), pic(PAD, 'pm-pad'), robot, plaque, left, right);
+
+  function slot(id: PartSlot, name: string): HTMLElement {
+    const { info } = meta, part = info.parts[id], ready = info.affordable.parts.includes(id), sheet = partSheet(ctx, id);
+    const art = h('span', 'pm-slot-art', pic(part.gear ? gearIcon(familyOf(part.gear).id) : PART_ICONS[id]), part.gear ? pips(tierOf(part.gear)) : null);
+    const el = keyed(button(`pm-slot ${ready ? 'ready' : ''} ${part.gear ? 'worn' : ''} ${openPart() === sheet.id ? 'on' : ''}`, () => { ctx.sound('tap'); ctx.sheet(sheet); },
+      h('span', 'pm-slot-name', name), art, h('span', 'pm-slot-foot', h('strong', '', `Lv ${part.level}`), part.cost === null ? h('span', '', 'Top') : price(part.cost)),
+      part.better ? h('span', 'pm-better', pic(ICONS.ascension)) : null), `slot-${id}`);
+    if (part.gear) el.dataset['tier'] = String(tierOf(part.gear));
+    el.setAttribute('aria-label', `${name}, level ${part.level}${part.cost === null ? '' : `, next level ${part.cost} coins`}${ready ? ', can be bought' : ''}${part.better ? ', better gear waits' : ''}`);
     return el;
-  };
-
-  function stagePicker(): HTMLElement {
-    const { save, info } = meta, id = current(), open = info.stages.filter((s) => s.open), at = open.findIndex((s) => s.id === id), here = open[at];
-    const move = (by: number) => { stage = open[at + by]!.id; note = ''; ctx.sound('tap'); ctx.refresh(); };
-    const boss = stageBoss(id);
-    const pips = h('ol', 'pm-pips', ...info.stages.map((s) => h('li', `${s.won ? 'won' : s.open ? 'open' : ''} ${s.id === id ? 'here' : ''}`)));
-    pips.setAttribute('role', 'img');
-    pips.setAttribute('aria-label', `${save.stagesWon.length} of ${info.stages.length} stages won`);
-    const words = endless
-      ? h('div', 'pm-stage-words', h('span', 'pm-eyebrow', 'Endless'), h('h2', '', stageName(id)), h('span', 'pm-facts', save.bestEndless ? `Best: wave ${save.bestEndless}` : 'How far can you get?'))
-      : h('div', 'pm-stage-words',
-        h('span', 'pm-eyebrow', `Stage ${id}`, here?.won ? h('span', 'pm-won', pic(ICONS.check), 'Won') : null),
-        h('h2', '', stageName(id)),
-        h('span', 'pm-facts', boss ? h('span', 'pm-boss', pic(ICONS.boss), boss) : null, h('span', '', here?.won ? '' : save.bestWave[id] !== undefined ? `Best: wave ${save.bestWave[id] + 1}` : 'Not played yet')));
-    return h('div', 'pm-stage',
-      h('div', 'pm-stage-row', stepper('Earlier stage', ICONS.left, at > 0, () => move(-1), 'stage-prev'), words, stepper('Later stage', ICONS.right, at >= 0 && at < open.length - 1, () => move(1), 'stage-next')),
-      info.stages.length > 1 && !endless ? pips : null);
   }
 
-  /** Only for players who opened them. */
-  function modes(): HTMLElement | null {
-    const { save, info } = meta;
-    if (!info.features.endless && !info.features.ascension) return null;
-    const mode = (name: string, on: boolean, value: boolean) => {
-      const el = keyed(button(`pm-mode ${on ? 'on' : ''}`, () => { endless = value; ctx.sound('tap'); ctx.refresh(); }, name), `mode-${name}`);
-      el.setAttribute('aria-pressed', String(on));
-      return el;
-    };
-    const step = (by: number) => {
-      const ok = ctx.act({ kind: 'ascension', level: save.ascension + by }, 'tap', true);
-      note = ok || by < 0 ? '' : `Win the last stage at Ascension ${save.ascension} first`;
-      ctx.refresh();
-    };
-    return h('div', 'pm-modes',
-      info.features.endless ? h('div', 'pm-switch', mode('Stages', !endless, false), mode('Endless', endless, true)) : null,
-      info.features.ascension && !endless ? h('div', 'pm-ascension', stepper('Lower Ascension', ICONS.left, save.ascension > 0, () => step(-1), 'asc-down'),
-        h('span', '', pic(ICONS.ascension), `Ascension ${save.ascension}`), stepper('Higher Ascension', ICONS.right, true, () => step(1), 'asc-up')) : null);
+  function levelButton(): HTMLElement {
+    const { save, info } = meta, { level, max, cost, next } = info.robot, name = robotDef(save.robot).name;
+    if (mustChoose(meta)) return keyed(button('pw-plate pw-main pm-choose', () => { ctx.sound('tap'); ctx.choosePath(); }, h('strong', '', 'Choose a path'), h('span', '', `${name} is ready to become something`)), 'level');
+    const words = h('span', 'pm-level-words', h('strong', '', cost === null ? `${name}, level ${level}` : `Raise ${name} to level ${level + 1}`),
+      h('span', '', next ? `At level ${next.level}: ${next.title.toLowerCase()}` : cost === null ? 'The end of its road' : ROBOT_GAIN), levelTrack(level, max, info.robot.road.map((s) => s.level)));
+    if (cost !== null) { const el = buyButton(ctx, words, `Raise ${name} to level ${level + 1}`, cost, () => levelRobot(ctx), 'level'); el.classList.add('pm-level-up'); return el; }
+    return keyed(h('div', 'pm-level-up full', words), 'level');
   }
 
   return {
-    title: 'Prismwatch',
-    get stage() { return current(); },
-    get endless() { return endless; },
-    choose(next, noEnd) { stage = next; endless = noEnd; },
-    enter() { intro = unexplained(meta, 'home'); note = ''; },
+    title: '',
+    enter() { intro = unexplained(meta, 'home'); },
+    cheer(gain) {
+      replay(robot, 'hop');
+      replay(plaque, 'bump');
+      const text = h('i', '', `+${amount(gain)}`);
+      setTimeout(() => text.remove(), FLOAT_MS);
+      floats.replaceChildren(text);
+    },
     draw() {
-      if (!meta.info.features.endless) endless = false;
-      const { save, info } = meta, robot = ROBOTS.find((r) => r.id === save.robot)!, level = save.robots[save.robot] ?? 1, tab = upgradeTab(meta), ready = badge(meta, tab);
-      const goal = goalBar(info.next);
-      const goalRow = openTabs(meta).length > 1
-        ? keyed(button('pm-goal-button', () => ctx.go(tab), goal, h('span', 'pm-goal-go', ready ? h('span', 'pm-badge', String(info.affordable || ready)) : null, 'Upgrade', pic(ICONS.right))), 'goal')
-        : goal;
-      const play = keyed(button('pw-plate pw-main pm-play', () => ctx.play(), 'Play'), 'play');
-      return {
-        body: [
-          h('div', 'pm-hero', sky(stageLook(current())), living(save.robot, tierAt(save.robot, level)),
-            h('div', 'pm-hero-name', h('h2', '', robot.name), h('span', '', `Level ${level}`))),
-          introLine(intro), modes(), stagePicker(), note ? h('p', 'pm-note', note) : null, goalRow,
-        ],
-        foot: h('div', 'pm-foot-one', play),
-      };
+      const { info } = meta, key = outfitKey(info.outfit);
+      if (key !== wears) { wears = key; robot.replaceChildren(living(info.outfit)); }
+      power.to(info.power);
+      plaque.setAttribute('aria-label', `Power ${amount(info.power)}`);
+      PARTS.forEach((p, i) => {
+        const side = i % 2 ? right : left, at = Math.floor(i / 2), old = side.children[at], el = slot(p.slot, p.name);
+        if (old) old.replaceWith(el); else side.append(el);
+      });
+      const under = [introLine(intro), levelButton(), stages.card()].filter((n) => n !== null);
+      // The sheet covers these.
+      for (const n of under) n.inert = openPart() !== null;
+      return { body: [hero, ...under], foot: h('div', '', keyed(button('pw-plate pw-main pm-play', () => ctx.play(), 'Play'), 'play')) };
     },
   };
 }
