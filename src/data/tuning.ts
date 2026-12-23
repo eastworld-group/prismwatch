@@ -6,15 +6,15 @@ export const TUNING = {
   waves: 15,
   hpPerPoint: 10,
   /** Gentle at first, so every run gets to build something. Then steeper than the cards grow, so a win is close and a loss comes late. */
-  hpGrowth: { early: 1.18, late: [1.42, 1.42, 1.42], lateFrom: 6 },
+  hpGrowth: { early: 1.18, late: [1.42, 1.34, 1.3], lateFrom: 6 },
   /** One choice after a wave, never more. It takes up to this many earned cards at once, and the card counts that often. The rest waits. */
   cardsPerPick: 3,
   /** Boss health on each stage, on top of the numbers in bosses.ts and `stageHp`. */
   bossHp: [2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6, 2.6],
   /** Enemy and boss health on each stage, measured with simulated careers. Not a smooth line: some stages have harder machines, so they get less health. */
   stageHp: [10, 60, 150, 260, 320, 540, 880, 1200, 1600, 2200, 6000, 16000, 18000, 18500, 25000, 37000, 53000, 62000, 90000, 135000, 200000, 200000, 340000, 520000, 720000, 1150000, 2200000, 3800000, 4600000, 4900000],
-  /** Every hit on the city gets this much stronger with each stage after `from`, about as fast as the city grows. Otherwise late hits are felt by nobody. */
-  hitGrowth: { from: 5, step: 0.09 },
+  /** Every hit on the city gets this much stronger with each stage after `from`, so a run that kills nothing ends around wave 4 to 7 everywhere. */
+  hitGrowth: { from: 5, step: 0.2 },
   /** The first waves of stage 1 are weaker still, so that a very first run gets to build something. */
   welcome: [0.25, 0.4, 0.55, 0.7, 0.85],
   /** Endless starts at this share of the furthest stage won, so it is neither empty for a strong robot nor closed to a weak one. */

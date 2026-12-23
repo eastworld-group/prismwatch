@@ -1,37 +1,38 @@
-# The rocket age: a theme for Rusty
+# The rocket age: Rusty's new theme
 
-Two looks were asked for: the flying hero of 1930s Art Deco posters, and the cheerful mascot of 1950s leaflets. What makes them work, and what we take. **We take the eras, never a character**: no finned gold helmet with a slotted mouth, no red buttoned jacket, no blond boy in a blue and yellow suit, no lettering from a film.
+**Decided:** the theme is the rocket age of the 1930s, the character may be redrawn from scratch, and his name stays **Rusty** in every form. No giant robot. **We take the era, never a known character.**
 
-## What the sources say
-| Finding | Source |
+## Where the look comes from
+| Finding | What we do with it |
 |---|---|
-| The style is called Raygun Gothic: Googie, Streamline Moderne and Art Deco used for science fiction. The name comes from a William Gibson story of 1981 | [Wikipedia](https://en.wikipedia.org/wiki/Raygun_Gothic) |
-| Streamline design of the 1930s and 40s is about sleek, aerodynamic forms and smooth curves | [Creative Market](https://creativemarket.com/blog/streamline-moderne) |
-| The best-known rocket hero poster is a dealer's favourite for its moving background and simple, heroic figure. Its artist says he was told to keep it simple | [Art of the Movies](https://artofthemovies.co.uk/products/the-rocketeer-1991-ds-os-01) |
-| The famous vault mascot came from asking for something like the rich man of a board game, on cards | [Wikipedia](https://en.wikipedia.org/wiki/Vault_Boy) |
-| Tin robots of the 1950s mostly came from Japan, with printed metal and one special action each | [Collectors Weekly](https://collectorsweekly.com/toys/robots) |
+| The best-known rocket hero comes from the film serials of the 1940s about rocket men, set in 1938 by an artist who loved Art Deco and pre-war America ([character history](https://en.wikipedia.org/wiki/The_Rocketeer_(character)), [Mouse Planet](https://mouseplanet.com/secrets-of-the-rocketeer/3332/)) | Go back to the same roots: serials, air races, world fairs. Not to his copy |
+| His first pack was one bulky thruster. The film changed it to **twin boosters**, modelled on a working engine, and its maker liked that better ([making-of](https://scrapsfromtheloft.com/movies/the-rocketeer-1991-making-of-daniel-schweiger-cinefantastique/), [Mouse Planet](https://mouseplanet.com/9876/More_Secrets_of_Rocketeer)) | Two bottles read best. Nozzles, valves and straps look as if they work |
+| Streamlining borrows the tapered curves of fish and birds. Two famous cars failed because they were **too strange** ([PBS](https://www.pbs.org/wgbh/americanexperience/features/streamliners-designers)) | Tapered curves, on a figure one understands at once |
+| Three parallel metal lines, rounded corners and teardrops stood for speed ([Trains](https://www.trains.com/?p=18827) and other design histories) | Our mark: **three speed ribs** on helmet, pack, boots and cards |
+| Towers step back as they rise because of a New York law of 1916. Hugh Ferriss drew them as ghostly giants of light and shadow ([Public Domain Review](https://publicdomainreview.org/essay/modern-babylon-ziggurat-skyscrapers-and-hugh-ferriss-retrofuturism/)) | The city: stepped towers in layers of haze, lit from below |
+| The great Deco posters used stencil and airbrush, grain in the shadow and a very low viewpoint ([Dezeen](https://www.dezeen.com/2025/03/21/cassandre-art-deco-centenary/), [Artyfactory](https://artyfactory.com/graphic_design/graphic_designers/cassandre.htm), seen in search extracts only) | Soft gradient up to a hard edge, seen slightly from below |
+| The American flying jacket of 1931: brown horsehide, zip in front, two flap pockets, shoulder straps, knitted cuffs ([A-2 jacket](https://en.wikipedia.org/wiki/A-2_jacket)) | A real base for our own jacket: a zip instead of rows of buttons |
+| A rocket game wrote a personality for each hero first, then themed shape, colour, sound and effect of the weapon to it, so players know whose rocket is coming ([interview](https://www.impulsegamer.com/designing-rocket-arena-with-lahela-schoessler-and-gregg-metzler/)) | Each path gets a temper, and its shots carry the same colour and shape |
 
-Fan pages and shops make up part of this, so these are descriptions, not science. Nothing here was found about exact proportions. The rules below are our own reading of the pictures.
+## Rights
+The film character belongs to others: Disney holds the rights, and the family of his creator has moved to take them back from June 2028, according to [one report](https://bwspotlight.com/2026/10/28/disney-losing-the-rocketeer/). This game is public, so we never draw his gold helmet with the back fin and the slotted mouth, the dark almond eyes, the red-brown jacket with two rows of brass buttons, or his lettering, and never use his name in the game.
 
-## Why it fits this game
-- A rocket age robot who defends a city from falling missiles is a story in one picture. Heavy metal, neon and thick cartoon lines are common in this genre. This is not.
-- Rusty already has a furnace in his chest, a patched glove and a tin body. He belongs in 1938.
-- It has its own ladder of value: rust and tin, then painted steel, then copper, then chrome and gold with wings of light.
+## Who Rusty is
+A mail pilot's mechanic made of tin who found a rocket pack that was far too big for him. The city has no other flyer left. He is cheeky and brave, and gets better gear, not a new soul.
 
-## The language
-| Part | Deco hero | Cheerful mascot |
-|---|---|---|
-| Shape | Long triangles and arcs from one point, broad chest, narrow waist, pointed boots | Round, rubbery, big hands, one simple pose that says one thing |
-| Light | Airbrush: soft gradients that end at a hard edge, two or three to a shape, no outline | Flat colour, thick black ink line that swells and thins |
-| Metal | Steps: three parallel ribs, sunburst rays, rivets in a row, portholes | A shine mark and one rivet |
-| Colour | Burnt orange, oxblood, gold, cream, deep teal night | Two flat colours and cream |
-| Motion | Speed lines, fins, exhaust as a long spike of light | Bent legs, thumbs, wink |
-| Use here | Rusty himself, final forms, home and evolve screen | Guide, tips, guests and results: Rusty as his own mascot |
+- **Figure:** a slim flyer of human size. Leather jacket, breeches, broad belt, tall boots, harness with two bottles. Long legs, small waist, angular planes.
+- **Always there:** two round amber lamps for eyes, a patched red glove with a star, a porthole with a fire in his chest.
+- **Growth:** tin and patches, then enamel and leather, then brass, chrome and gold. Pack and weapon grow, his body does not.
+- **Three tempers:** missile = the showman, orange, gold and navy, round fat rockets. Laser = the racer, oxblood, chrome and cream, long thin lines and rings. Blade = the night flyer, plum, copper and dark blue, sharp crescents and propellers.
+- **Names:** always Rusty first, then a rank or a title, such as Rocket Rusty or Ace Rusty.
 
-## The mood board, in words
-- **The city**: a metropolis of the future as 1935 dreamed it. Towers that step back floor by floor, rounded corners, long vertical ribs, domes, fins and spires, bridges between towers, flying cars and airships as tiny lights. By day pale stone, copper and blue haze. By night deep navy with warm yellow windows. At sunset violet, pink and gold.
-- **The hero**: a modern, glossy, slightly stylised 3D look. Warm orange and gold against deep navy, brown leather straps, brass and dark steel. Long legs, big rocket boots, a rocket pack with two bottles and ribbed nozzles, and a gun as big as his body with several barrels. Confident pose, one foot forward, light from behind him.
-- **Together**: he is the machine this city built to defend itself. His shapes repeat its towers: steps, ribs, domes, fins.
-- **Scale**: a rocket hero of human size and human proportions. Not a giant robot. His gear is spectacular, his body is not huge.
-- **The figure**: a slim flyer in real clothes over his body: a short leather flying jacket with a high collar, breeches that widen at the thigh, a broad belt, tall boots, gloves, a holster, a leather harness that carries two rocket bottles. Long legs, small waist, sharp angular planes. Three readings of the same man work: an inked adventure comic, a screen-printed poster in four or five colours with rays of light, and an airbrushed Deco poster.
-- **What stays ours**: the known rocket hero of films and comics has a gold helmet with a fin at the back, a slotted mouth and dark almond eyes, and a red-brown jacket with two rows of brass buttons that opens like a bib. We draw none of that. Rusty has a round tin head with two round amber lamps, a jacket of his own cut closed with one slanted zip or buckles, a porthole with a fire in his chest, and one patched red glove with a star.
+## What the theme means for the rest of the game
+| Part | Change |
+|---|---|
+| City and sky | Stepped towers, bridges, airships, searchlights. Day, sunset and night by chapter |
+| Enemies and bosses | Warheads with fins and rivets, flying machines from the same era. Shapes stay readable |
+| Items | Jacket, pack, boots or gloves, helmet, core, weapon: things a flyer wears |
+| Cards and menus | Three speed ribs, a sunburst behind rare cards. Still calm: one ornament a screen |
+| Music | Brass and brushed drums instead of synths |
+
+Open: robot or human under the gear.

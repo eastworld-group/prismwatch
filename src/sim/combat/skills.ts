@@ -34,14 +34,15 @@ function burst(run: Battle, broken: boolean) {
   aftermath(run, Math.max(slot, 0), TUNING.gun.x, TUNING.gun.y, -1, amount, stats, radius);
 }
 
-/** How much harder every hit on the city is on this stage. The barrier feels none of it. */
+/** How much harder every hit on the city is on this stage. */
 export const hitGrowth = (run: Battle) => 1 + TUNING.hitGrowth.step * Math.max(0, run.state.config.stage - TUNING.hitGrowth.from);
 
-/** What is left of a hit after the barrier. */
-export function absorb(run: Battle, amount: number, x: number): number {
+/** What is left of a hit after the barrier. It feels the full strength of late hits too, or it would swallow whole waves. */
+export function absorb(run: Battle, hit: number, x: number): number {
+  const amount = hit * hitGrowth(run);
   const { state: s, combat: { progress } } = run;
   const b = s.barrier;
-  if (!b || amount <= 0) return amount * hitGrowth(run);
+  if (!b || amount <= 0) return amount;
   const blocked = Math.min(b.hp, amount);
   b.hp -= blocked;
   const temporary = Math.min(progress.temporaryHp, blocked);
@@ -52,7 +53,7 @@ export function absorb(run: Battle, amount: number, x: number): number {
     s.barrier = null;
     burst(run, true);
   }
-  return (amount - blocked) * hitGrowth(run);
+  return amount - blocked;
 }
 
 /** Repairs the city. Some stages allow almost none. */
