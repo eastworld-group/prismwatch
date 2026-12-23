@@ -1,18 +1,16 @@
 import Phaser from 'phaser';
-import { getRobotArt, type Tier } from '../../art/registry';
-import { FIELD_H, FIELD_W, type RobotId } from '../../contracts/ids';
-import type { GameView } from '../../contracts/view';
+import { getOutfitArt, outfitKey } from '../../art/registry';
+import { FIELD_H, FIELD_W } from '../../contracts/ids';
+import type { GameView, Outfit } from '../../contracts/view';
+import { angleTo } from './aim';
 import { lookNamed } from './city';
 import { AimInput } from './input';
 import { clamp, settings } from './paint';
-import { BattleScene, type Outfit } from './scene';
+import { BattleScene, type Costume } from './scene';
 
-const tierOf = (level: number): Tier => (level >= 10 ? 3 : level >= 7 ? 2 : level >= 4 ? 1 : 0);
-
-function outfit(robot: RobotId, level: number, look: string): Outfit | null {
-  const tier = tierOf(level);
-  return { art: getRobotArt(robot, tier), key: `${robot}:${tier}`, look: lookNamed(look) };
-}
+const costume = (outfit: Outfit, look: string): Costume => ({ art: getOutfitArt(outfit), key: outfitKey(outfit), look: lookNamed(look) });
+/** Shown until the first `prepare`. */
+const BARE: Outfit = { robot: 'rusty', level: 1, gear: { barrel: 0, loader: 0, plating: 0, generator: 0, optics: 0, toolkit: 0 } };
 
 /** What the player may turn down. It works at once, also in the middle of a battle. `effects` fades weapon light from 0.3 to 1, never enemies or warnings. */
 export function setViewSettings(next: { readonly shake?: boolean; readonly flashes?: boolean; readonly effects?: number }): void {
@@ -21,26 +19,30 @@ export function setViewSettings(next: { readonly shake?: boolean; readonly flash
   if (next.effects !== undefined) settings.effects = clamp(next.effects, 0.3, 1);
 }
 
-/** Draws the battle inside `parent`, a box between 9:16 and 9:20. It asks for a frame through `onFrame` and reports the thumb through `onAim`. */
-export function createGameView(parent: HTMLElement): GameView {
+/** Draws the battle inside `parent`, a box between 9:16 and 9:20. It asks for a frame through `onFrame` and reports the player's aim through `onAim`. */
+export function createGameView(parent: HTMLElement): GameView & { readonly quads: Readonly<Record<string, number>> } {
   // Above 2 the extra pixels cost graphics memory and are hard to see.
   const ratio = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2);
   let game: Phaser.Game | null = null, input: AimInput | null = null, scene: BattleScene | null = null;
+  /** Where the gun pointed in the last frame. */
+  let angle = 0;
   let done!: () => void, failed!: (error: unknown) => void;
   const ready = new Promise<void>((resolve, reject) => { done = resolve; failed = reject; });
 
-  const view: GameView = {
+  const view = {
     ready,
-    onFrame: null,
-    onAim: null,
+    onFrame: null as GameView['onFrame'],
+    onAim: null as GameView['onAim'],
+    aimSpeed: 1,
+    /** Quads drawn in the last frame by layer, for the test page. */
+    get quads() { return scene?.quads ?? {}; },
     get fps() { return game?.loop.actualFps ?? 0; },
-    async prepare(robot, robotLevel, look) {
+    async prepare(outfit: Outfit, look: string) {
       await ready;
-      const next = outfit(robot, robotLevel, look);
-      if (next) await scene?.dress(next);
+      await scene?.dress(costume(outfit, look));
     },
     reset() {
-      input?.end();
+      input?.release();
       scene?.reset();
     },
     destroy() {
@@ -50,16 +52,16 @@ export function createGameView(parent: HTMLElement): GameView {
     },
   };
 
-  const first = outfit('rook', 1, 'night');
-  if (!first) { failed(new Error('No robot drawing found')); return view; }
-  scene = new BattleScene(first, ratio, {
+  scene = new BattleScene(costume(BARE, 'night'), ratio, {
     frame: (seconds) => {
-      input?.flush();
-      return view.onFrame?.(seconds) ?? null;
+      input?.flush(seconds);
+      const frame = view.onFrame?.(seconds) ?? null;
+      if (frame) angle = angleTo(frame.state.aim.x, frame.state.aim.y);
+      return frame;
     },
     ready: () => {
       if (!game) return;
-      input = new AimInput(game.canvas, (kind, x, y) => view.onAim?.(kind, x, y));
+      input = new AimInput(game.canvas, { angle: () => angle, speed: () => view.aimSpeed, send: (x, y) => view.onAim?.(x, y) });
       done();
     },
     // Leaving before the drawings are ready is not a failure.

@@ -1,6 +1,6 @@
 import { FIELD_W, type EntityId } from '../../contracts/ids';
 import type { Atlas, PicName } from './atlas';
-import { clamp, lerp, type Painter, type Pic, WHITE } from './paint';
+import { clamp, lerp, type Painter, type Pic, WHITE, WORLD } from './paint';
 
 const SLOTS = 40;
 const LIFE = 0.62;
@@ -36,7 +36,7 @@ export class DamageNumbers {
         s.amount += amount;
         if (armoured) s.blocked += amount;
         s.focused ||= focused;
-        s.pop = 1; s.x = x + s.side * 9; s.y = y;
+        s.pop = 1; s.x = x + s.side * 6; s.y = y;
         return;
       }
       if (s.age > window && (!weakest || s.amount < weakest.amount)) weakest = s;
@@ -46,7 +46,7 @@ export class DamageNumbers {
     if (!slot) return;
     if (!slot.live) this.count++;
     this.side = -this.side;
-    slot.live = true; slot.id = id; slot.x = x + this.side * 9; slot.y = y; slot.amount = amount; slot.blocked = armoured ? amount : 0; slot.focused = focused; slot.age = 0; slot.pop = 1; slot.side = this.side;
+    slot.live = true; slot.id = id; slot.x = x + this.side * 6; slot.y = y; slot.amount = amount; slot.blocked = armoured ? amount : 0; slot.focused = focused; slot.age = 0; slot.pop = 1; slot.side = this.side;
   }
 
   draw(dt: number): void {
@@ -55,9 +55,9 @@ export class DamageNumbers {
       s.age += dt; s.pop = Math.max(0, s.pop - dt * 9);
       if (s.age >= LIFE) { s.live = false; this.count--; continue; }
       const f = s.age / LIFE, rise = 1 - (1 - f) * (1 - f), grey = s.blocked > s.amount / 2;
-      const size = (s.focused ? 0.94 : 0.66) * (grey ? 0.82 : 1) * (1 + s.pop * 0.42) * Math.min(1.35, 1 + s.amount / 400);
+      const size = WORLD * (s.focused ? 1.02 : 0.86) * (grey ? 0.82 : 1) * (1 + s.pop * 0.42) * Math.min(1.35, 1 + s.amount / 400);
       const alpha = f < 0.6 ? 1 : 1 - (f - 0.6) / 0.4;
-      this.write(s.amount, clamp(s.x + s.side * rise * 9, 24, FIELD_W - 24), s.y - 14 - rise * 30, size, grey ? 0x93a3ab : s.focused ? 0xffdf7a : WHITE, alpha);
+      this.write(s.amount, clamp(s.x + s.side * rise * 7, 24, FIELD_W - 24), s.y - 10 - rise * 22, size, grey ? 0x93a3ab : s.focused ? 0xffdf7a : WHITE, alpha);
     }
   }
 

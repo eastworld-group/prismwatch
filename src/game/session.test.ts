@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GameUi, GameView, RunConfig, RunResult, Speed } from '../contracts';
+import type { BossState, GameUi, GameView, RunConfig, RunResult, SimState, Speed } from '../contracts';
 import { createFakeSim } from '../dev/fakeSim';
 import { Session } from './session';
 
@@ -7,44 +7,47 @@ const config: RunConfig = { seed: 7, stage: 1, robot: 'rook', loadout: ['seeker-
 
 function play(speed: Speed) {
   const results: RunResult[] = [];
-  const session = new Session({ createSim: createFakeSim, newRun: () => config, settings: () => ({ speed, autoLock: false }), onResult: (r) => results.push(r), onLeave() {} });
-  const view = { onFrame: null, onAim: null, fps: 60, ready: Promise.resolve(), reset() {}, destroy() {}, prepare: () => Promise.resolve() } as GameView;
+  const session = new Session({ createSim: createFakeSim, newRun: () => config, settings: () => ({ speed, autoAim: false }), onResult: (r) => results.push(r), onLeave() {} });
+  const view: GameView = { onFrame: null, onAim: null, aimSpeed: 1, fps: 60, ready: Promise.resolve(), reset() {}, destroy() {}, prepare: () => Promise.resolve() };
   const ui: GameUi = { update() {}, reset() {}, destroy() {} };
   session.attach(view, ui);
   return { session, view, results, frames: (n: number) => { for (let i = 0; i < n; i++) view.onFrame!(1 / 60); } };
 }
 
 describe('Session', () => {
-  it('drops to x1 while a finger holds the beam', () => {
+  it('sends an aim as one command, and the speed stays while the player aims', () => {
     const { session, view, frames } = play(4);
     frames(10);
-    expect(session.state.tick).toBe(40);
-    view.onAim!('start', 200, 200);
-    frames(1);
-    const at = session.state.tick;
+    view.onAim!(200.4, 200);
     frames(10);
-    expect(session.state.tick - at).toBe(10);
-    view.onAim!('end', 200, 200);
-    frames(2);
-    const free = session.state.tick;
-    frames(10);
-    expect(session.state.tick - free).toBe(40);
+    expect(session.state.tick).toBe(80);
+    expect(session.state.aim).toMatchObject({ x: 200, y: 200 });
+    expect(session.replay().commands).toEqual([{ kind: 'aim', x: 200, y: 200, tick: 40, seq: 0 }]);
   });
 
-  it('stops at a draft in the middle of an x4 frame, and a held finger must press again after it', () => {
+  it('drops to x1 only while a boss warns', () => {
+    const { session, frames } = play(4), state = session.state as SimState;
+    const boss: BossState = { boss: 'rivetmaw', id: 1, second: false, stunned: 0, attack: { id: 'cannon', tick: 0, warnTicks: 120, marks: [] } };
+    state.boss = boss;
+    frames(10);
+    expect(state.tick).toBe(10);
+    boss.attack = null;
+    frames(10);
+    expect(state.tick).toBe(50);
+  });
+
+  it('stops at a draft in the middle of an x4 frame, takes no aim there, and keeps the old one', () => {
     const { session, view, frames } = play(4);
-    frames(145);
-    view.onAim!('start', 200, 200);
-    frames(40);
+    view.onAim!(200, 200);
+    frames(185);
     expect(session.state.phase).toBe('draft');
     const at = session.state.tick;
+    view.onAim!(400, 200);
     frames(20);
     expect(session.state.tick).toBe(at);
     session.actions.send({ kind: 'pick', card: 'tenth-shot' });
     expect(session.state.phase).toBe('combat');
-    view.onAim!('move', 220, 200);
-    frames(3);
-    expect(session.state.focus.active).toBe(false);
+    expect(session.state.aim.x).toBe(200);
   });
 
   it('does not move while paused, and stamps commands so they can be replayed', () => {
@@ -54,15 +57,15 @@ describe('Session', () => {
     frames(50);
     expect(session.state.tick).toBe(10);
     session.actions.setPaused(false);
-    session.actions.send({ kind: 'auto-focus', enabled: true });
-    expect(session.replay().commands).toEqual([{ kind: 'auto-focus', enabled: true, tick: 10, seq: 0 }]);
+    session.actions.send({ kind: 'auto-aim', enabled: true });
+    expect(session.replay().commands).toEqual([{ kind: 'auto-aim', enabled: true, tick: 10, seq: 0 }]);
   });
 
-  it('reads speed and Auto-Lock again for every run, so a change in the menu counts', () => {
-    let settings: { speed: Speed; autoLock: boolean } = { speed: 1, autoLock: false };
+  it('reads speed and Auto-aim again for every run, so a change in the menu counts', () => {
+    let settings: { speed: Speed; autoAim: boolean } = { speed: 1, autoAim: false };
     const session = new Session({ createSim: createFakeSim, newRun: () => config, settings: () => settings, onResult() {}, onLeave() {} });
-    settings = { speed: 4, autoLock: true };
+    settings = { speed: 4, autoAim: true };
     session.actions.restart();
-    expect(session.replay().commands).toEqual([{ kind: 'auto-focus', enabled: true, tick: 0, seq: 0 }]);
+    expect(session.replay().commands).toEqual([{ kind: 'auto-aim', enabled: true, tick: 0, seq: 0 }]);
   });
 });
