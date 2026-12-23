@@ -25,7 +25,7 @@ function known(overrides: Partial<MetaInfo> = {}, progress: Partial<Save> = {}):
     road: roadInfo({ ...save, ...progress }),
     form: { form: 1, needs: 2, asks: 'robot', met: { gun: false, pack: false, armour: false, core: false, helmet: false, glove: false }, done: 0, ready: false },
     outfit: { form: 1, robot: null, side: null, build: null, items: empty, weapons: [], partner: null }, loadout: [], turrets: [], pads: [], merges: 0,
-    crateCost: { salvage: 0, prime: 0 }, pity: 1, patrol: () => ({ coins: 0, full: false, perHour: 0 }), milestones: () => [],
+    crateCost: { salvage: 0, prime: 0 }, chests: { level: 1, better: 5, odds: { salvage: [100], prime: [100] }, sure: 3 }, pity: 1, patrol: () => ({ coins: 0, full: false, perHour: 0 }), milestones: () => [],
     orders: [], achievements: [], affordable: { slots: [], turrets: [] }, next: { text: 'Win stage 1', have: 0, need: 1 },
     ...overrides,
   } };

@@ -1,5 +1,5 @@
 import type { CrateId, ItemTier } from '../../contracts';
-import { CRATES, MILESTONES, SURE } from '../../data';
+import { CRATES, MILESTONES } from '../../data';
 import { button, h } from '../game/dom';
 import { tierName } from './inventory';
 import { crateQueue, unexplained } from './logic';
@@ -14,7 +14,8 @@ export function createCrates(ctx: Ctx): Screen {
 
   function crateCard(id: CrateId, total: number): HTMLElement {
     const { save, info } = meta, def = CRATES[id], have = save.crates[id], cost = info.crateCost[id];
-    const odds = h('ul', 'pm-odds', ...def.odds.map((share, i) => {
+    const odds = h('ul', 'pm-odds', ...info.chests.odds[id].map((share, i) => {
+      if (!share) return null;
       const el = h('li', '', h('strong', '', tierName((i + 1) as ItemTier)), h('span', '', `${share}%`));
       el.dataset['tier'] = String(i + 1);
       el.setAttribute('aria-label', `${tierName((i + 1) as ItemTier)}, ${share} percent`);
@@ -24,16 +25,16 @@ export function createCrates(ctx: Ctx): Screen {
       ? keyed(button(total === 1 ? 'pw-plate pw-main' : 'pw-plate pw-side', () => { ctx.sound('tap'); ctx.openCrates(Array<CrateId>(have).fill(id)); }, 'Open'), `open-${id}`)
       : buyButton(ctx, 'Buy', `Buy a ${def.name}`, cost, () => { ctx.burst(`crate-${id}`); ctx.act({ kind: 'buy-crate', crate: id }, 'buy'); }, `buy-${id}`, 'pw-side');
     return keyed(h('section', `pm-crate ${have ? 'have' : ''}`, h('h2', '', def.name), h('div', 'pm-crate-art', cratePic(id), have ? h('span', 'pm-count', `x${have}`) : null),
-      h('p', '', `${def.pieces} items`), odds, h('p', 'pm-pity', def.pity === null ? '' : info.pity <= 1 ? `Tier ${tierName(SURE)} or better next` : `Tier ${tierName(SURE)} or better within ${info.pity}`), act), `crate-${id}`);
+      h('p', '', `${def.pieces} items`), odds, h('p', 'pm-pity', def.pity === null ? '' : info.pity <= 1 ? `Tier ${tierName(info.chests.sure)} or better next` : `Tier ${tierName(info.chests.sure)} or better within ${info.pity}`), act), `crate-${id}`);
   }
 
   return {
     title: 'Chests',
     enter() { intro = unexplained(meta, 'crates'); },
     draw() {
-      const queue = crateQueue(meta.save);
+      const queue = crateQueue(meta.save), { chests } = meta.info;
       return {
-        body: [introLine(intro), h('div', 'pm-crates', ...(Object.keys(CRATES) as CrateId[]).map(id => crateCard(id, queue.length))),
+        body: [introLine(intro), h('p', 'pm-chest-level', h('strong', '', `Chest level ${chests.level}`), chests.better ? ` Better after ${chests.better} stages` : ' The best there are'), h('div', 'pm-crates', ...(Object.keys(CRATES) as CrateId[]).map(id => crateCard(id, queue.length))),
           h('p', 'pm-dim', `Every stage gives a chest the first time you hold waves ${WAVES_TEXT}. Missions give some too.`)],
         foot: queue.length > 1 ? h('div', 'pm-foot pm-foot-row', keyed(button('pw-plate pw-main', () => { ctx.sound('tap'); ctx.openCrates(queue); }, `Open all ${queue.length}`), 'open-all')) : null,
       };
