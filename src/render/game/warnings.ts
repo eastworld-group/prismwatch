@@ -5,7 +5,7 @@ import { arc, clamp, type Layers, lerp, WHITE } from './paint';
 import type { Lettering } from './text';
 
 const TOP = -Math.PI / 2, ROUND = Math.PI * 2;
-/** Danger is orange, and the lock's own pale blue fills it. The same for every boss. */
+/** Danger is orange, and the aim's own pale blue fills it. The same for every boss. */
 const DANGER = 0xff7a1e, URGENT = 0xff2f2f, FILL = 0x9fe2ff, INK = 0x05070d;
 
 /** Where to aim, how much is still missing, and how long is left. Drawn over everything else. */
@@ -53,14 +53,14 @@ export class Warnings {
       warn.sprite(tick, x, y, 1.1 + (1 - m.full) * 0.8, 1.1 + (1 - m.full) * 0.8, 0, FILL, a);
       return;
     }
-    // Empty is orange. What has been held is pale blue and runs clockwise from the top.
+    // Empty is orange. What is filled is pale blue and runs clockwise from the top.
     if (share < 1) arc(warn, solid, x, y, r - 6, r + 1, TOP + ROUND * share, TOP + ROUND, Math.max(2, Math.round(30 * (1 - share))), tint, a);
     if (share > 0) { arc(warn, solid, x, y, r - 8.5, r + 3.5, TOP, TOP + ROUND * share, Math.max(2, Math.round(30 * share)), m.glow > 0.5 ? WHITE : FILL, a); const tip = TOP + ROUND * share; warn.sprite(this.atlas.spark, x + Math.cos(tip) * (r - 2.5), y + Math.sin(tip) * (r - 2.5), 2.1, 2.1, 0, WHITE, a); }
-    // Brackets that close in and open again: hold here.
+    // Brackets that close in and open again: point here.
     const grip = ((r + 11 + pulse * 3 - m.glow * 4) / 36), fill = m.glow > 0.3 ? FILL : WHITE;
     warn.sprite(lock2, x, y, grip, grip, 0, fill, a);
     warn.sprite(disc, x, y, 0.075 + m.glow * 0.03, 0.075 + m.glow * 0.03, 0, fill, a);
-    if (next) this.words.write(warn, 'HOLD', x, y + (y > 780 ? -1 : 1) * (r + 27), 1.12 + 0.06 * pulse, m.glow > 0.3 ? FILL : WHITE, a, true, 1.5);
+    if (next) this.words.write(warn, 'AIM', x, y + (y > 780 ? -1 : 1) * (r + 27), 1.12 + 0.06 * pulse, m.glow > 0.3 ? FILL : WHITE, a, true, 1.5);
   }
 
   /** The attack was broken off: every ring flies to pieces. */

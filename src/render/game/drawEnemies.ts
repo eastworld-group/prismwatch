@@ -2,14 +2,18 @@ import { both, disc, eye, poly, trace, whole, type Ctx, type Pts, type Spec } fr
 
 /** Bodies are painted for the elite size, the largest they are shown at. */
 export const PAINTED = 1.6;
-export const SHAPES = ['scout', 'swarmer', 'hulk', 'warden', 'splitter', 'mender', 'weaver', 'bomber'] as const;
+export const SHAPES = ['warhead', 'dart', 'scout', 'swarmer', 'hulk', 'warden', 'splitter', 'mender', 'weaver', 'bomber'] as const;
 export type EnemyShape = (typeof SHAPES)[number];
 /** Half the size a drawing is made at. The real size follows the rules' radius. */
-export const RADIUS: Readonly<Record<EnemyShape, number>> = { scout: 15, swarmer: 10, hulk: 27, warden: 21, splitter: 19, mender: 16, weaver: 15, bomber: 21 };
+export const RADIUS: Readonly<Record<EnemyShape, number>> = { warhead: 11, dart: 8, scout: 13, swarmer: 9, hulk: 24, warden: 19, splitter: 17, mender: 15, weaver: 12, bomber: 19 };
 
 /** Silhouettes in units of the enemy's radius. Enemies face down, towards the city. */
 const OUTLINE: Readonly<Record<EnemyShape, Pts>> = {
-  // A swept dart.
+  // A heavy missile on its way down: blunt nose, four thick fins.
+  warhead: whole([[0, -1.5], [-0.46, -1.5], [-0.52, -1.2], [-1.24, -1.78], [-1.3, -0.92], [-0.68, -0.3], [-0.7, 0.6], [-0.5, 1.2], [-0.2, 1.66], [0, 1.8]]),
+  // Thin and quick.
+  dart: whole([[0, -1.7], [-0.34, -1.7], [-0.38, -1.25], [-1.0, -1.95], [-0.98, -1.15], [-0.48, -0.5], [-0.46, 0.6], [-0.2, 1.6], [0, 2.1]]),
+  // A swept wing.
   scout: [[0, 1.2], [-0.34, 0.45], [-1.15, -0.35], [-1.02, -0.82], [-0.42, -0.5], [-0.26, -0.98], [0.26, -0.98], [0.42, -0.5], [1.02, -0.82], [1.15, -0.35], [0.34, 0.45]],
   // An open claw. Its two forward prongs tell it apart at any size.
   swarmer: [[-0.62, 1.2], [-1.12, 0.2], [-0.72, -0.72], [0, -1.05], [0.72, -0.72], [1.12, 0.2], [0.62, 1.2], [0.42, 0.25], [0, -0.05], [-0.42, 0.25]],
@@ -27,16 +31,31 @@ const OUTLINE: Readonly<Record<EnemyShape, Pts>> = {
   bomber: whole([[0, -0.72], [-0.36, -0.86], [-0.5, -0.5], [-1.6, -0.56], [-1.68, -0.18], [-0.62, 0.2], [-0.5, 0.62], [-0.26, 1.02], [0, 1.1]]),
 };
 /** Half the picture, in radii. */
-const REACH: Readonly<Record<EnemyShape, number>> = { scout: 1.3, swarmer: 1.3, hulk: 1.3, warden: 1.36, splitter: 1.3, mender: 1.3, weaver: 1.84, bomber: 1.82 };
+const REACH: Readonly<Record<EnemyShape, number>> = { warhead: 1.98, dart: 2.3, scout: 1.3, swarmer: 1.3, hulk: 1.3, warden: 1.36, splitter: 1.3, mender: 1.3, weaver: 1.84, bomber: 1.82 };
 
 /** Shadow colour under the plates, and the edge light that keeps each apart from the night. */
 const BASE: Readonly<Record<EnemyShape, readonly [string, string]>> = {
-  scout: ['#40354f', 'rgba(214,196,232,.75)'], swarmer: ['#5b3436', 'rgba(255,214,170,.75)'], hulk: ['#343a4e', 'rgba(190,204,232,.75)'],
-  warden: ['#2b3a55', 'rgba(170,214,255,.8)'], splitter: ['#4d3d24', 'rgba(255,232,160,.8)'], mender: ['#56344a', 'rgba(255,214,236,.85)'],
-  weaver: ['#1f4448', 'rgba(170,244,232,.8)'], bomber: ['#46302c', 'rgba(255,200,176,.8)'],
+  warhead: ['#2b2d40', 'rgba(255,206,184,.98)'], dart: ['#3a2834', 'rgba(255,206,184,.98)'],
+  scout: ['#40354f', 'rgba(226,208,248,.95)'], swarmer: ['#5b3436', 'rgba(255,220,180,.95)'], hulk: ['#343a4e', 'rgba(200,214,244,.9)'],
+  warden: ['#2b3a55', 'rgba(180,220,255,.95)'], splitter: ['#4d3d24', 'rgba(255,236,170,.95)'], mender: ['#56344a', 'rgba(255,220,240,.95)'],
+  weaver: ['#1f4448', 'rgba(180,250,238,.95)'], bomber: ['#46302c', 'rgba(255,208,186,.95)'],
 };
 
 const plates: Readonly<Record<EnemyShape, (c: Ctx, r: number) => void>> = {
+  warhead(c, r) {
+    both(c, [[-0.5, -1.1], [-1.12, -1.6], [-1.18, -0.96], [-0.62, -0.42]], r, '#d8503c', '#8f2c28');
+    both(c, [[0, -1.4], [-0.38, -1.4], [-0.44, -1.1], [-0.6, -0.3], [-0.6, 0.5], [0, 0.5]], r, '#7d839c', '#4b5069');
+    both(c, [[-0.24, -1.1], [-0.4, -0.3], [-0.4, 0.5], [-0.24, 0.5]], r, '#c3c9dc', '#5d627c');
+    both(c, [[0, 0.02], [-0.6, 0.02], [-0.6, 0.3], [0, 0.3]], r, '#ffc24a', '#d08a26');
+    both(c, [[0, 0.56], [-0.62, 0.56], [-0.44, 1.12], [-0.16, 1.54], [0, 1.66]], r, '#ff5a3c', '#c22f22');
+    both(c, [[-0.3, 0.6], [-0.46, 0.6], [-0.3, 1.14], [-0.14, 1.4]], r, '#ffb49a', '#e0523c');
+    eye(c, -0.26 * r, 0.76 * r, 0.13 * r, 0.09 * r, '#ffd23a', '#fff'); eye(c, 0.26 * r, 0.76 * r, 0.13 * r, 0.09 * r, '#ffd23a', '#fff');
+  },
+  dart(c, r) {
+    both(c, [[-0.38, -1.15], [-0.9, -1.74], [-0.88, -1.18], [-0.44, -0.62]], r, '#ffb14a', '#c0702a');
+    both(c, [[0, -1.6], [-0.26, -1.6], [-0.38, -0.5], [-0.38, 0.6], [0, 0.6]], r, '#b8596a', '#7a3448');
+    both(c, [[0, 0.62], [-0.36, 0.62], [-0.16, 1.5], [0, 1.92]], r, '#ffe0b8', '#f0925a');
+  },
   scout(c, r) {
     both(c, [[0, 1.12], [-0.3, 0.42], [-0.24, -0.9], [0, -0.9]], r, '#8d79a0', '#65547a');
     both(c, [[-0.36, 0.36], [-1.08, -0.36], [-0.98, -0.72], [-0.4, -0.38]], r, '#74628a', '#54456a');
@@ -110,11 +129,11 @@ function enemy(c: Ctx, kind: EnemyShape, damage: number): void {
   c.lineJoin = 'round';
   // A dark rim outside and a light edge inside keep the shape readable against the night and its neighbours.
   trace(c, OUTLINE[kind], r);
-  c.lineWidth = 3.4; c.strokeStyle = '#0a0d16'; c.stroke();
+  c.lineWidth = 4.6; c.strokeStyle = '#070a12'; c.stroke();
   c.fillStyle = base; c.fill();
   plates[kind](c, r);
   trace(c, OUTLINE[kind], r);
-  c.lineWidth = 1.5; c.strokeStyle = edge; c.stroke();
+  c.lineWidth = 2; c.strokeStyle = edge; c.stroke();
 
   if (!damage) return;
   // Broken plates and molten cracks. The second stage adds to the first.

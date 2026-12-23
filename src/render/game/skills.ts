@@ -6,7 +6,7 @@ import { AMBER, clamp, extent, GREEN, ICE, type Layers, lerp, noise, RED, WHITE 
 
 /** Seconds the opening picture of a skill lasts. */
 const SHOW = 1;
-const HEART = { x: 270, y: 838 };
+const HEART = { x: 270, y: 856 };
 const SUN = { x: 270, y: 250 };
 export const SKILL_TINT: Readonly<Record<SkillId, number>> = { barrage: AMBER, overdrive: 0xff6a3a, swarm: GREEN, 'deep-freeze': 0xa6e4ff, bulwark: 0xffc65a, eclipse: 0xb18cff };
 
@@ -35,13 +35,14 @@ export class Skills {
     if (skill === 'overdrive') effects.pop(atlas.flare, HEART.x, HEART.y, 2, 9, 0.35, 0xffe2b0, 1, 0.2);
   }
 
-  draw(state: SkillState, time: number, dt: number): void {
-    if (state.active > 0) this.lasting = state.id;
-    this.on = clamp(this.on + (state.active > 0 ? dt * 3 : -dt * 2), 0, 1);
+  draw(state: SkillState | null, time: number, dt: number): void {
+    const left = state?.active ?? 0;
+    if (state && left > 0) this.lasting = state.id;
+    this.on = clamp(this.on + (left > 0 ? dt * 3 : -dt * 2), 0, 1);
     if (this.on <= 0) this.lasting = null;
     if (this.age < SHOW && this.skill) this.show(this.skill, this.age, time);
     this.age += dt;
-    if (this.lasting && this.on > 0) this.last(this.lasting, this.on, state.active, time);
+    if (this.lasting && this.on > 0) this.last(this.lasting, this.on, left, time);
   }
 
   private show(skill: SkillId, t: number, time: number): void {

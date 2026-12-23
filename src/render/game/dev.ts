@@ -1,48 +1,37 @@
 // The private test page behind dev-render.html. Not part of the game.
-// ?scene=NAME &speed=1|2|4 &hide=1 &freeze=SECONDS (holds the picture there) &robot=rook &level=1 &look=night|dusk|ice|furnace|void &effects=0.3
-// NAME: play volley beam elite crowd stress fusion breach won lost kinds foes tethers
+// ?scene=NAME &speed=1|2|4 &hide=1 &freeze=SECONDS (holds the picture there) &robot=rusty &level=1 &look=night|dusk|ice|furnace|void &effects=0.3
+// &aim=DEGREES from straight up &main=popgun|lance-laser|rail-driver|seeker-missiles &gear=0..5
+// NAME: play fall landing burst volley beam elite crowd stress fusion won lost kinds foes tethers
 //       weapon&w=scorch-jet|rail-driver|arc-coil|gravity-charge|shield-pylon|siege-rocket  ground drones bolts wild core arrive
 //       boss&boss=rivetmaw&attack=clamp&half=1|2&hp=0.8&wind=0.6&lit=0.5   strike|stopped (&boss &attack &half)  enter second death stun
 //       skill&skill=eclipse
-import type { BossAttackDef, BossDef, BossId, EnemyDef, EnemyId, EnemyPool, ProjectileKind, ProjectilePool, RobotId, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, WeaponId } from '../../contracts';
+import type { EnemyId, EnemyPool, GearTier, ProjectileKind, ProjectilePool, RobotId, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, WeaponId } from '../../contracts';
 import { GROUND_KINDS, PROJECTILE_KINDS } from '../../contracts/sim';
-import { ELITE, ENEMIES } from '../../data/enemies';
+import { ENEMIES } from '../../data/enemies';
 import { TUNING } from '../../data/tuning';
 import { createFakeSim } from '../../dev/fakeSim';
 import { FixedClock } from '../clock';
 import { bossDefs } from './bosses';
 import { createGameView, setViewSettings } from './index';
+import { pointAt } from './input';
 
 const query = new URLSearchParams(location.search), scene = query.get('scene') ?? 'play', num = (key: string, or: number) => Number(query.get(key) ?? or);
-const PLAY = ['play', 'volley', 'beam', 'elite', 'crowd', 'stress', 'fusion', 'breach'];
-const WEAPON = (query.get('w') ?? 'scorch-jet') as WeaponId;
-const loadout: WeaponId[] = scene === 'beam' ? ['lance-laser', 'cryo-beam'] : scene === 'weapon' ? [WEAPON] : scene === 'stress' || scene === 'crowd' || scene === 'play' ? ['seeker-missiles', 'lance-laser', 'cryo-beam'] : ['seeker-missiles'];
-const config: RunConfig = { seed: num('seed', 7), stage: 1, robot: (query.get('robot') ?? 'rook') as RobotId, loadout, effects: [], endless: false, robotLevel: num('level', 1), ascension: 0 };
+/** These run on the fake sim. The others are staged by hand below. */
+const PLAY = ['play', 'fall', 'landing', 'burst', 'volley', 'beam', 'elite', 'crowd', 'stress', 'fusion'];
+const WEAPON = (query.get('w') ?? 'scorch-jet') as WeaponId, main = (query.get('main') ?? 'popgun') as WeaponId;
+const loadout: WeaponId[] = scene === 'fall' || scene === 'landing' || scene === 'burst' ? [] : scene === 'beam' ? ['lance-laser', 'cryo-beam'] : scene === 'weapon' ? [WEAPON] : scene === 'stress' || scene === 'crowd' ? ['lance-laser', 'seeker-missiles', 'cryo-beam'] : [main];
+const gear = num('gear', 0) as GearTier | 0, outfit = { robot: (query.get('robot') ?? 'rusty') as RobotId, level: num('level', 1), gear: { barrel: gear, loader: gear, plating: gear, generator: gear, optics: gear, toolkit: gear } };
+const config: RunConfig = { seed: num('seed', 7), stage: 1, robot: outfit.robot, loadout, effects: [], endless: false, robotLevel: outfit.level, ascension: 0 };
 
-// Hand-made numbers, only for what the data does not have yet.
-const EXTRA: readonly [EnemyId, number][] = [['warden', 26], ['splitter', 23], ['mender', 19], ['weaver', 18], ['bomber', 25]];
-const addKind = (id: EnemyId, radius: number) => { if (!ENEMIES.some((e) => e.id === id)) (ENEMIES as EnemyDef[]).push({ id, name: id, points: 3, speed: 50, radius, armour: 0, shieldShare: 0, contactDamage: 5, question: '' }); };
-for (const [id, radius] of EXTRA) addKind(id, radius);
-const at3 = [[-146, 24], [0, 48], [146, 24]] as const, at2 = [[-120, 12], [120, 12]] as const;
-type Hit = BossAttackDef['hit'];
-const blow = (id: string, marks: readonly (readonly [number, number])[], hit: Hit = { damage: 15 }): BossAttackDef => ({ id, name: id, warnTicks: 150, restTicks: 90, marks: marks.map(([x, y]) => ({ x, y, radius: 36, need: 30 })), hit });
-const brute = (id: BossId, radius: number, y: number, attacks: BossAttackDef[], late: BossAttackDef[]): BossDef => ({ id, name: id, text: '', hp: 2500, armour: 0, radius, y, sway: 30, attacks, second: { rest: 0.7, attacks: late } });
-if (!bossDefs.length) bossDefs.push(
-  brute('rivetmaw', 92, 210, [blow('pile-driver', [[-150, 50]]), blow('cannon', [[150, 50]]), blow('clamp', [[-150, 50], [150, 50]])], [blow('jaw', [[0, 0]])]),
-  brute('spindle-nest', 88, 195, [blow('brood', [[-102, 24]], { spawn: { enemy: 'splitter', count: 2 } }), blow('swarm', at3, { spawn: { enemy: 'swarmer', count: 8 } }), blow('weld', [[128, -20]], { heal: 0.08 })], [blow('spindle', [[102, 24]])]),
-  brute('kilnback', 98, 220, [blow('flame', [[-112, 35]]), blow('mortar', [[0, -75]]), blow('seal', [[110, -26]], { shield: 0.12 })], [blow('vents', at2)]),
-  brute('splitjaw', 95, 210, [blow('crossfire', [[-128, 12]]), blow('transfer', [[0, 10]], { heal: 0.06, shield: 0.06 }), blow('dive', [[128, 80]])], [blow('pincer', at2)]),
-  brute('hail-cabinet', 86, 190, [blow('spear', [[0, 95]]), blow('blizzard', at2, { damage: 20, jamTicks: 180 }), blow('pump', [[88, -34]], { heal: 0.08 })], [blow('radiator', [[-85, -40]], { damage: 20, jamTicks: 120 })]),
-  brute('siege-parliament', 108, 216, [blow('bombardment', at3), blow('decree', [[-96, -64]], { shield: 0.12 }), blow('verdict', [[0, 48]], { damage: 25 })], [blow('quorum', at3)]),
-);
-for (const b of bossDefs) addKind(b.id, b.radius);
 const kindOf = (id: EnemyId) => ENEMIES.findIndex((e) => e.id === id), shotOf = (id: ProjectileKind) => PROJECTILE_KINDS.indexOf(id);
 
 const sim: Sim = createFakeSim(config), state = sim.state as SimState;
 const clock = new FixedClock();
 clock.speed = num('speed', 1) as Speed;
+const { gun } = TUNING;
 const E = state.enemies, P = state.projectiles, G = state.ground;
-let nextId = 500_000, paused = false, aimed = false;
+Object.assign(state.aim, pointAt((num('aim', 0) * Math.PI) / 180));
+let nextId = 500_000, paused = false;
 const rnd = Math.random;
 
 const put = (pool: EnemyPool | ProjectilePool, kind: number, x: number, y: number) => {
@@ -52,9 +41,12 @@ const put = (pool: EnemyPool | ProjectilePool, kind: number, x: number, y: numbe
 };
 const enemy = (kind: number, x: number, y: number, hp: number, elite = false, share = 1) => {
   const i = put(E, kind, x, y);
-  E.hp[i] = hp * share; E.maxHp[i] = hp; E.slow[i] = 1; E.shield[i] = 0; E.lit[i] = 0; E.elite[i] = elite ? 1 : 0;
+  E.hp[i] = hp * share; E.maxHp[i] = hp; E.slow[i] = 1; E.shield[i] = 0; E.lit[i] = 0; E.vx[i] = 0; E.elite[i] = elite ? 1 : 0;
   return i;
 };
+const W = kindOf('warhead'), D = kindOf('dart'), S = kindOf('scout'), M = kindOf('swarmer'), H = kindOf('hulk');
+/** A falling missile that is heading for `to`. */
+const falling = (kind: number, x: number, y: number, to: number) => { const i = enemy(kind, x, y, 1e6); E.vx[i] = (to - x) / ((850 - y) / (ENEMIES[kind]!.speed * 1.35)) / 60; return i; };
 const drop = (pool: EnemyPool | ProjectilePool, i: number) => {
   const last = --pool.count;
   for (const v of Object.values(pool)) if (ArrayBuffer.isView(v)) (v as Float64Array)[i] = (v as Float64Array)[last]!;
@@ -66,14 +58,14 @@ const patch = (kind: (typeof GROUND_KINDS)[number], x: number, y: number, radius
 
 /** A full field that stays full: 400 enemies and 600 projectiles, with hits, deaths and splashes at a high rate. */
 function flood(events: SimEvent[], enemies: number, shots: number): void {
-  const tick = state.tick, kinds = scene === 'stress' ? 8 : 3;
-  while (E.count < enemies) { const i = enemy(rnd() < 0.12 ? 2 : rnd() < 0.5 ? 1 : Math.floor(rnd() * kinds), 20 + rnd() * 500, rnd() * 780, 30, rnd() < 0.02, 0.2 + rnd() * 0.8); if (E.kind[i] === kindOf('warden')) E.shield[i] = 5; }
+  const tick = state.tick, kinds = scene === 'stress' ? [W, D, S, M, W, kindOf('warden'), kindOf('splitter'), kindOf('mender'), kindOf('weaver'), kindOf('bomber')] : [W, D, S, M];
+  while (E.count < enemies) { const i = enemy(rnd() < 0.12 ? H : kinds[Math.floor(rnd() * kinds.length)]!, 20 + rnd() * 500, rnd() * 780, 30, rnd() < 0.02, 0.2 + rnd() * 0.8); if (E.kind[i] === kindOf('warden')) E.shield[i] = 5; if (E.kind[i] === W || E.kind[i] === D) E.vx[i] = (rnd() - 0.5) * 0.4; }
   while (P.count < shots) {
     const rack = TUNING.racks[P.count % 3]!, dice = rnd(), kind = dice < 0.1 ? 2 : dice < 0.4 ? 1 : dice < 0.45 ? shotOf('drone') : dice < 0.48 ? shotOf('bolt') : 0, i = put(P, kind, rack.x, rack.y - rnd() * 60);
     P.vx[i] = (rnd() - 0.5) * 6; P.vy[i] = -4 - rnd() * 3; P.target[i] = E.id[Math.floor(rnd() * E.count)]!;
   }
   const at = new Map<number, number>();
-  for (let i = 0; i < E.count; i++) { at.set(E.id[i]!, i); E.lit[i] = state.focus.active && Math.abs(E.x[i]! - state.focus.x) < 70 ? 1 : 0; E.slow[i] = i % 7 === 0 ? 0.5 : 1; }
+  for (let i = 0; i < E.count; i++) { at.set(E.id[i]!, i); E.lit[i] = Math.abs(E.x[i]! - gun.x) < (gun.y - E.y[i]!) * TUNING.lock.halfWidth + 10 ? 1 : 0; E.slow[i] = i % 7 === 0 ? 0.5 : 1; }
   for (let i = P.count - 1; i >= 0; i--) {
     const e = at.get(P.target[i]!);
     P.prevX[i] = P.x[i]!; P.prevY[i] = P.y[i]!;
@@ -83,7 +75,7 @@ function flood(events: SimEvent[], enemies: number, shots: number): void {
       P.vx[i]! += ((dx / d) * 6 - P.vx[i]!) * 0.05; P.vy[i]! += ((dy / d) * 6 - P.vy[i]!) * 0.05;
       if (d < 22) {
         const amount = 4 + Math.floor(rnd() * 30), x = E.x[e]!, y = E.y[e]!;
-        events.push({ tick, kind: 'hit', target: E.id[e]!, x, y, amount, colour: P.kind[i] === 2 ? 'red' : 'green', focused: E.lit[e] === 1, armoured: E.kind[e] === 2 });
+        events.push({ tick, kind: 'hit', target: E.id[e]!, x, y, amount, colour: P.kind[i] === 2 ? 'red' : 'green', focused: E.lit[e] === 1, armoured: E.kind[e] === H });
         if (P.kind[i] === 2) events.push({ tick, kind: 'splash', x, y, radius: 72, colour: 'red' });
         if (scene === 'stress' && rnd() < 0.2) { const o = Math.floor(rnd() * E.count); events.push({ tick, kind: 'arc', from: { x, y }, to: { x: x + clampTo(E.x[o]! - x, 120), y: y + clampTo(E.y[o]! - y, 120) }, colour: 'magenta', rail: false }); }
         E.hp[e]! -= amount * 0.6;
@@ -109,8 +101,8 @@ function grid(kinds: readonly number[]): void {
 }
 
 // ---------- Weapons ----------
-const { gun } = TUNING, events: SimEvent[] = [], emit = (e: SimEvent) => events.push(e);
-const seeds = (n: number, top: number, bottom: number) => { for (let i = 0; i < n; i++) enemy([0, 1, 1, 0, 2, 1, 0][i % 7]!, 40 + ((i * 97) % 460), top + ((i * 61) % (bottom - top)), 60); };
+const events: SimEvent[] = [], emit = (e: SimEvent) => events.push(e);
+const seeds = (n: number, top: number, bottom: number) => { for (let i = 0; i < n; i++) enemy([S, M, M, S, H, M, S][i % 7]!, 40 + ((i * 97) % 460), top + ((i * 61) % (bottom - top)), 60); };
 function march(speed: number, top: number, bottom: number): void {
   for (let i = 0; i < E.count; i++) { E.prevX[i] = E.x[i]!; E.prevY[i] = E.y[i]!; E.y[i]! += speed; if (E.y[i]! > bottom) E.y[i] = E.prevY[i] = top; }
 }
@@ -127,7 +119,7 @@ function weapon(t: number): void {
     for (let i = 0; i < E.count; i++) { const dx = E.x[i]! - gun.x, dy = E.y[i]! - gun.y; if (Math.hypot(dx, dy) < 330 && Math.abs(dx) < -dy * 0.6) { w.targets.push(E.id[i]!); if (t % 9 === i % 9) hurtAt(i, 6, 'red'); } }
   } else if (WEAPON === 'rail-driver') {
     march(0.4, 60, 700);
-    if (t % 70 === 10) { const x = 270 + Math.sin(t) * 190; emit({ tick, kind: 'fire', slot: 0, weapon: WEAPON, target: 1 }); emit({ tick, kind: 'arc', from: gun, to: { x, y: 0 }, colour: 'green', rail: true }); for (let i = 0; i < E.count; i++) { const lx = gun.x + (x - gun.x) * ((gun.y - E.y[i]!) / gun.y); if (Math.abs(lx - E.x[i]!) < 32) hurtAt(i, 64, 'green'); } }
+    if (t % 70 === 10) { const x = gun.x + ((state.aim.x - gun.x) * gun.y) / (gun.y - state.aim.y); emit({ tick, kind: 'fire', slot: 0, weapon: WEAPON, target: 1 }); emit({ tick, kind: 'arc', from: gun, to: { x, y: 0 }, colour: 'green', rail: true }); for (let i = 0; i < E.count; i++) { const lx = gun.x + (x - gun.x) * ((gun.y - E.y[i]!) / gun.y); if (Math.abs(lx - E.x[i]!) < 32) hurtAt(i, 64, 'green'); } }
   } else if (WEAPON === 'arc-coil') {
     march(0.4, 60, 700);
     if (t % 36 === 6) { emit({ tick, kind: 'fire', slot: 0, weapon: WEAPON, target: 1 }); let x: number = gun.x, y: number = gun.y, i = Math.floor(rnd() * E.count); for (let k = 0; k < 6; k++) { emit({ tick, kind: 'arc', from: { x, y }, to: { x: E.x[i]!, y: E.y[i]! }, colour: 'green', rail: false }); hurtAt(i, 18, 'green'); x = E.x[i]!; y = E.y[i]!; let best = i, near = 1e9; for (let j = 0; j < E.count; j++) { const d = Math.hypot(E.x[j]! - x, E.y[j]! - y) + ((j * 7 + k) % 5) * 30; if (j !== i && d < near) { near = d; best = j; } } i = best; } }
@@ -178,7 +170,7 @@ function bossTick(t: number): void {
   if (scene === 'strike' || scene === 'stopped') {
     const good = scene === 'stopped';
     if (t < 40) warn(0.6 + t / 100, good ? t / 40 : 0.2);
-    if (t === 40) { b!.attack = null; if (good) b!.stunned = 120; emit({ tick, kind: 'boss-attack', attack: attack.id, stopped: good, x: E.x[0]!, y: E.y[0]! }); if (!good && attack.hit.damage) emit({ tick, kind: 'base-hit', x: 270, amount: 15, hp: 85 }); }
+    if (t === 40) { b!.attack = null; if (good) b!.stunned = 120; emit({ tick, kind: 'boss-attack', attack: attack.id, stopped: good, x: E.x[0]!, y: E.y[0]! }); if (!good && attack.hit.damage) emit({ tick, kind: 'base-hit', enemy: null, x: 270, amount: 15, hp: 85 }); }
     if (b!.stunned > 0) b!.stunned--;
   }
   if (scene === 'stun') b!.stunned = 60;
@@ -188,13 +180,15 @@ function bossTick(t: number): void {
 }
 
 const start = () => {
-  if (scene === 'volley') for (let i = 0; i < 9; i++) enemy(i % 4 === 3 ? 2 : i % 3 === 1 ? 1 : 0, 60 + i * 52, 120 + (i % 3) * 70, 40);
-  if (scene === 'beam') { enemy(2, 170, 230, 1e6, true, 0.7); enemy(2, 400, 330, 1e6); for (let i = 0; i < 12; i++) enemy(i % 2, 40 + i * 42, 90 + (i % 4) * 45, 1e6); }
-  if (scene === 'elite' || scene === 'core') { enemy(2, 270, 380, 100, true, 0.3); for (let i = 0; i < 8; i++) enemy(i % 2, 60 + i * 60, 200 + (i % 3) * 60, 1e6); }
-  if (scene === 'breach') for (let i = 0; i < 5; i++) enemy([0, 2, 1, 0, 1][i]!, 60 + i * 100, 838 - i * 3, 1e6);
-  if (scene === 'kinds') grid([0, 1, 2]);
-  if (scene === 'foes') grid(EXTRA.map(([id]) => kindOf(id)));
-  if (scene === 'tethers') { enemy(kindOf('mender'), 150, 300, 40); enemy(2, 260, 360, 60, false, 0.5); enemy(kindOf('mender'), 420, 240, 40); enemy(0, 340, 190, 40, false, 0.4); enemy(kindOf('bomber'), 120, 180, 40); enemy(kindOf('bomber'), 400, 460, 40); enemy(kindOf('weaver'), 260, 520, 30); E.shield[enemy(kindOf('warden'), 130, 520, 60)] = 1; enemy(kindOf('splitter'), 470, 340, 60); }
+  if (scene === 'volley') for (let i = 0; i < 9; i++) enemy(i % 4 === 3 ? H : i % 3 === 1 ? M : S, 60 + i * 52, 120 + (i % 3) * 70, 40);
+  if (scene === 'beam') { enemy(H, 300, 230, 1e6, true, 0.7); enemy(H, 400, 330, 1e6); for (let i = 0; i < 12; i++) enemy(i % 2 ? M : S, 40 + i * 42, 90 + (i % 4) * 45, 1e6); }
+  if (scene === 'elite' || scene === 'core') { enemy(H, 270, 380, 100, true, 0.3); for (let i = 0; i < 8; i++) enemy(i % 2 ? M : S, 60 + i * 60, 200 + (i % 3) * 60, 1e6); }
+  if (scene === 'fall') { falling(W, 40, 20, 210); falling(W, 500, 60, 330); falling(D, 420, 200, 480); falling(D, 450, 160, 505); falling(W, 200, 330, 100); falling(D, 90, 420, 60); falling(W, 350, 470, 420); }
+  if (scene === 'landing') { falling(W, 170, 610, 120); falling(W, 330, 700, 390); falling(D, 420, 690, 470); falling(D, 60, 660, 40); falling(W, 200, 60, 260); }
+  if (scene === 'burst') { falling(W, 120, 130, 220); falling(W, 420, 400, 330); falling(W, 160, 660, 190); falling(D, 330, 200, 300); }
+  if (scene === 'kinds') grid([W, D, S, M, H]);
+  if (scene === 'foes') grid((['warden', 'splitter', 'mender', 'weaver', 'bomber'] as const).map(kindOf));
+  if (scene === 'tethers') { enemy(kindOf('mender'), 150, 300, 40); enemy(H, 260, 360, 60, false, 0.5); enemy(kindOf('mender'), 420, 240, 40); enemy(S, 340, 190, 40, false, 0.4); enemy(kindOf('bomber'), 120, 180, 40); enemy(kindOf('bomber'), 400, 460, 40); enemy(kindOf('weaver'), 260, 520, 30); E.shield[enemy(kindOf('warden'), 130, 520, 60)] = 1; enemy(kindOf('splitter'), 470, 340, 60); }
   if (scene === 'won' || scene === 'lost') { state.phase = scene; if (scene === 'lost') state.hp = 0; }
   if (scene === 'weapon') seeds(18, 60, 640);
   if (scene === 'ground') { patch('fire', 130, 200, 78); patch('frost', 390, 210, 90); patch('pull', 150, 470, 110); patch('mine', 380, 430, 60); patch('mine', 460, 560, 60); patch('fire', 330, 640, 60); seeds(10, 120, 600); }
@@ -210,12 +204,12 @@ function direct(): void {
   if (scene === 'weapon') weapon(t);
   else if (scene === 'ground') { fly(); march(0.2, 120, 600); }
   else if (scene === 'drones') { if (t % 5 === 0 && P.count < 40) { const i = put(P, shotOf('drone'), 238, 784); P.vx[i] = rnd() * 6 - 3; P.vy[i] = -3 - rnd() * 3; } fly(); for (let i = 0; i < P.count; i++) { P.vx[i]! += Math.sin(t * 0.08 + i) * 0.4; } march(0.3, 60, 640); }
-  else if (scene === 'bolts') { if (t % 24 === 1) { const i = put(P, shotOf('bolt'), 60 + rnd() * 420, 240); P.vx[i] = rnd() - 0.5; P.vy[i] = 3; } fly(); march(0.2, 60, 640); if (t % 90 === 1) patch('fire', 270, 500, 92, 80); if (t % 90 === 89) G.count = 0; state.weapons[0] = { weapon: 'lance-laser', rank: 4, cooldown: 0, targets: [E.id[3]!, E.id[5]!], ramp: 1 }; }
-  else if (scene === 'wild') { march(1, 40, 640); for (let k = 0; k < 2; k++) if (t % 3 === 0) { const i = Math.floor(rnd() * E.count), x = E.x[i]!, y = E.y[i]!; emit({ tick, kind: 'death', id: E.id[i]!, enemy: 'scout', x, y, light: 1, elite: false }); drop(E, i); enemy(Math.floor(rnd() * 3), 30 + rnd() * 480, 40 + rnd() * 100, 60); if (rnd() < 0.3) emit({ tick, kind: 'splash', x, y, radius: 62, colour: 'yellow' }); } }
-  else if (scene === 'skill') { march(0.4, 60, 640); if (t === 20) { emit({ tick, kind: 'skill', skill }); (state as { skill: SimState['skill'] }).skill = { id: skill, cooldown: 2000, cooldownMax: 2100, active: skill === 'barrage' || skill === 'swarm' ? 0 : 300 }; if (skill === 'bulwark') state.barrier = { hp: 70, maxHp: 70 }; } if (skill === 'deep-freeze' && t > 20) for (let i = 0; i < E.count; i++) { E.slow[i] = 0; E.y[i]! -= 0.4; } if (state.skill.active > 0) state.skill.active--;
+  else if (scene === 'bolts') { if (t % 24 === 1) { const i = put(P, shotOf('bolt'), 60 + rnd() * 420, 240); P.vx[i] = rnd() - 0.5; P.vy[i] = 3; } fly(); march(0.2, 60, 640); if (t % 90 === 1) patch('fire', 270, 500, 92, 80); if (t % 90 === 89) G.count = 0; state.weapons[0] = { weapon: 'lance-laser', rank: 4, cooldown: 0, targets: [E.id[3]!, E.id[5]!], ramp: 1, end: null }; }
+  else if (scene === 'wild') { march(1, 40, 640); for (let k = 0; k < 2; k++) if (t % 3 === 0) { const i = Math.floor(rnd() * E.count), x = E.x[i]!, y = E.y[i]!; emit({ tick, kind: 'death', id: E.id[i]!, enemy: 'scout', x, y, light: 1, elite: false }); drop(E, i); enemy([S, M, H][Math.floor(rnd() * 3)]!, 30 + rnd() * 480, 40 + rnd() * 100, 60); if (rnd() < 0.3) emit({ tick, kind: 'splash', x, y, radius: 62, colour: 'yellow' }); } }
+  else if (scene === 'skill') { march(0.4, 60, 640); if (t === 20) { emit({ tick, kind: 'skill', skill }); state.skill = { id: skill, cooldown: 2000, cooldownMax: 2100, active: skill === 'barrage' || skill === 'swarm' ? 0 : 300 }; if (skill === 'bulwark') state.barrier = { hp: 70, maxHp: 70 }; } if (skill === 'deep-freeze' && t > 20) for (let i = 0; i < E.count; i++) { E.slow[i] = 0; E.y[i]! -= 0.4; } if (state.skill && state.skill.active > 0) state.skill.active--;
     if (t > 22 && t < 50 && (skill === 'barrage' || skill === 'swarm')) { const i = put(P, skill === 'swarm' ? shotOf('drone') : 0, skill === 'swarm' ? 238 : 20 + rnd() * 500, 800); P.vx[i] = skill === 'swarm' ? rnd() * 8 - 4 : 0; P.vy[i] = -6 - rnd() * 3; } fly(); }
   else if (scene === 'core') { if (t === 20) emit({ tick, kind: 'core', x: 380, y: 300 }); }
-  else if (scene === 'arrive') { for (let i = 0; i < E.count; i++) { E.prevY[i] = E.y[i]!; E.y[i]! += 1; } if (t % 12 === 1) enemy([0, 1, 2, 3, 4, 5, 6, 7][(t / 12 | 0) % 8]!, 40 + rnd() * 460, -20, 50); }
+  else if (scene === 'arrive') { for (let i = 0; i < E.count; i++) { E.prevY[i] = E.y[i]!; E.y[i]! += 1; } if (t % 12 === 1) enemy((t / 12 | 0) % 10, 40 + rnd() * 460, -20, 50); }
   else if (scene === 'tethers') { for (let i = 0; i < E.count; i++) { E.prevX[i] = E.x[i]!; E.prevY[i] = E.y[i]!; } const w = 6; E.x[w] = 260 + (Math.abs(((t * 1.6) % 240) - 120) - 60) * 1.4; }
   else bossTick(t);
 }
@@ -233,27 +227,23 @@ const extra = (kind: string) => {
   else if (kind === 'wave') events.push({ tick, kind: 'wave-start', wave: 5 });
   else if (kind === 'splash') events.push({ tick, kind: 'splash', x: 270, y: 300, radius: 72, colour: 'red' });
 };
-const aims: [string, number, number][] = [];
-view.onAim = (kind, x, y) => {
-  aims.push([kind, x, y]); aimed = kind !== 'end';
-  sim.send(kind === 'end' ? { kind: 'focus-end', tick: state.tick, seq: 0 } : { kind: kind === 'start' ? 'focus-start' : 'focus-aim', x, y, tick: state.tick, seq: 0 });
-};
+view.onAim = (x, y) => sim.send({ kind: 'aim', x, y, tick: state.tick, seq: 0 });
 const still = scene === 'kinds' || scene === 'foes' || scene === 'won' || scene === 'lost', freeze = num('freeze', Infinity);
 let queued = false, spent = 0, open = false;
 view.onFrame = (seconds) => {
   events.length = events.length && queued ? events.length : 0;
   queued = false;
   if (!open) return { state, alpha: 1, events: [], speed: clock.speed, paused: true };
-  if (query.has('lock')) { state.focus.active = true; state.focus.x = 200; state.focus.y = 200; state.focus.light = 200; }
   if (!paused && !still) clock.advance(seconds, () => {
-    if (scene === 'stress') { state.tick++; for (let i = 0; i < E.count; i++) { E.prevX[i] = E.x[i]!; E.prevY[i] = E.y[i]!; E.y[i]! += 0.25; if (E.y[i]! > 820) E.y[i] = E.prevY[i] = -20; } flood(events, 400, 600); for (const w of state.weapons) { w.targets = [E.id[3]!, E.id[9]!]; w.ramp = (state.tick % 180) / 180; } }
+    if (scene === 'stress') { state.tick++; for (let i = 0; i < E.count; i++) { E.prevX[i] = E.x[i]!; E.prevY[i] = E.y[i]!; E.y[i]! += 0.25; if (E.y[i]! > 820) E.y[i] = E.prevY[i] = -20; } flood(events, 400, 600); for (const w of state.weapons) { w.targets = [E.id[3]!, E.id[9]!]; w.ramp = (state.tick % 180) / 180; if (w === state.weapons[0]) w.end = { x: gun.x, y: 200 }; } }
     else if (!PLAY.includes(scene)) direct();
     else {
       sim.step(); sim.drainEvents(events);
       // Nobody picks cards here.
       if (state.phase === 'draft') sim.send({ kind: 'skip', tick: state.tick, seq: 0 });
       if (scene === 'crowd') flood(events, 170, 70);
-      if (scene === 'beam') { for (const w of state.weapons) w.targets = w.weapon === 'lance-laser' ? [500_000] : [500_001]; E.slow[1] = 0.55; }
+      if (scene === 'beam') E.slow[1] = 0.55;
+      if (scene === 'burst') for (const [k, at] of [30, 60, 90, 105].entries()) if (state.tick === at) { const e = E.id.indexOf(500_000 + k); emit({ tick: at, kind: 'death', id: E.id[e]!, enemy: 'warhead', x: E.x[e]!, y: E.y[e]!, light: 1, elite: false }); drop(E, e); }
     }
     return true;
   });
@@ -267,5 +257,5 @@ view.onFrame = (seconds) => {
 setViewSettings({ effects: num('effects', 1), flashes: !query.has('calm'), shake: !query.has('calm') });
 const read = document.querySelector<HTMLElement>('#read')!;
 if (!query.has('hide')) setInterval(() => { read.textContent = `${view.fps.toFixed(0)} fps, ${E.count} enemies, ${P.count} projectiles`; }, 500);
-view.prepare(config.robot, config.robotLevel, query.get('look') ?? 'night').then(() => { view.reset(); open = true; clock.reset(); document.documentElement.dataset['ready'] = 'true'; }, (e: unknown) => { read.textContent = String(e); });
-Object.assign(window, { dev: { view, state, sim, clock, aims, ELITE, get aimed() { return aimed; }, fire: (k: string) => { extra(k); queued = true; }, pause: (on: boolean) => { paused = on; }, phase: (p: SimState['phase']) => { state.phase = p; } } });
+view.prepare(outfit, query.get('look') ?? 'night').then(() => { view.reset(); open = true; clock.reset(); document.documentElement.dataset['ready'] = 'true'; }, (e: unknown) => { read.textContent = String(e); });
+Object.assign(window, { dev: { view, state, sim, clock, fire: (k: string) => { extra(k); queued = true; }, pause: (on: boolean) => { paused = on; }, phase: (p: SimState['phase']) => { state.phase = p; } } });

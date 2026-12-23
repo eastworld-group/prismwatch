@@ -111,7 +111,7 @@ export class Bosses {
     this.pose.strike = 1;
     if (hit.damage) {
       const to = clamp(lerp(at.x, 270, 0.35), 60, FIELD_W - 60);
-      this.arcs.add(STRIKE, at.x, at.y, to, 884, this.boss ? BOSS_TINT[this.boss] : RED);
+      this.arcs.add(STRIKE, at.x, at.y, to, 884, this.boss ? BOSS_TINT[this.boss] : RED, 1);
       effects.pop(atlas.shock, to, 880, 0.6, 4.6, 0.6, 0xff6a3a, 1, 0.2); effects.pop(atlas.glow, to, 880, 2, 6, 0.5, 0xff8a4a, 1, 0.2);
       effects.jet(to, 876, 44, 900, 0.8, 7, 0xffa04a, -Math.PI / 2, 2.4); effects.scrap(to, 870, 16, 480, 1.6);
       for (let i = 0; i < 5; i++) effects.pop(atlas.smoke, to + (i - 2) * 46, 880 - (i % 2) * 20, 1, 3.6, 1.3, 0x241c22, 0.85, 0.15, this.layers.bodies, i, 0, i * 0.04);

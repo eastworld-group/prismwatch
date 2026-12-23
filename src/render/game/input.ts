@@ -1,101 +1,141 @@
 import { FIELD_H, FIELD_W } from '../../contracts/ids';
 import { TUNING } from '../../data/tuning';
+import { AIM_LIMIT, angleTo } from './aim';
+import { clamp } from './paint';
 
-type Send = (kind: 'start' | 'move' | 'end', x: number, y: number) => void;
 interface Box { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
 
-/** Lowest point that can be aimed at. Closer to the gun a small slip of the thumb would swing the beam wildly. */
-export const AIM_FLOOR = TUNING.gun.y - 60;
+/** A slide across the whole width turns the gun this far, at speed 1. */
+const SWEEP = (150 * Math.PI) / 180;
+/** How far from the gun the point lies that is sent. Far enough that whole units still give a fine angle. */
+const REACH = 700;
+/** A touch is a tap if it is over this soon and moves less than this many pixels. */
+const TAP_MS = 250, TAP_PX = 8;
+/** Arrow keys, in radians a second. */
+const KEY_TURN = 1.9;
+/** After this long without a move, the gun may have been turned by something else, so a slide starts from where it is now. */
+const REST_MS = 300;
 
-/** From a place on the page to whole field units. The field is the lowest 9:16 of the canvas; above it is only sky. */
+/** From a place on the page to field units. The field is the lowest 9:16 of the canvas; above it is only sky. */
 export function toField(clientX: number, clientY: number, box: Box): { x: number; y: number } {
-  const unit = (box.width || 1) / FIELD_W, { gun } = TUNING;
-  let x = (clientX - box.left) / unit, y = FIELD_H - (box.top + box.height - clientY) / unit;
-  // A finger in the sky points along the same line, so the beam still passes under it.
-  if (y < 0) { x = gun.x + ((x - gun.x) * gun.y) / (gun.y - y); y = 0; }
-  x = Math.round(x); y = Math.round(y);
-  return { x: Math.min(FIELD_W, Math.max(0, x)), y: Math.min(AIM_FLOOR, Math.max(0, y)) };
+  const unit = (box.width || 1) / FIELD_W;
+  return { x: (clientX - box.left) / unit, y: FIELD_H - (box.top + box.height - clientY) / unit };
 }
 
-const outside = (x: number, y: number, b: Box) => x < b.left || y < b.top || x > b.left + b.width || y > b.top + b.height;
+/** The point that is sent for an angle from straight up. */
+export const pointAt = (angle: number): { x: number; y: number } => ({ x: Math.round(TUNING.gun.x + Math.sin(angle) * REACH), y: Math.round(TUNING.gun.y - Math.cos(angle) * REACH) });
+
+export interface AimHooks {
+  /** Where the gun points now, in radians from straight up. */
+  angle(): number;
+  /** The player's setting, 0.5 to 2. */
+  speed(): number;
+  send(x: number, y: number): void;
+}
 
 /**
- * Follows one finger or the mouse on the canvas. Every start gets exactly one end, whatever ends it.
- * Moves are held until `flush`, once a frame, because some screens report several per frame.
+ * Turns the gun. Nothing is held: a slide turns it from where it is, like a dial, and it stays when the thumb lifts.
+ * A tap points straight at a spot. The mouse points with its button up. Arrow keys turn too.
  */
 export class AimInput {
   private pointer: number | null = null;
+  private from = { x: 0, y: 0, at: 0 };
   private x = 0;
-  private y = 0;
-  private moved = false;
+  private sliding = false;
+  /** The angle asked for, and whether it still has to be sent. */
+  private want = 0;
+  private changed = false;
+  private movedAt = -Infinity;
+  private readonly keys = new Set<string>();
 
-  constructor(private readonly canvas: HTMLElement, private readonly send: Send) {
+  constructor(private readonly canvas: HTMLElement, private readonly hooks: AimHooks) {
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', this.down);
     canvas.addEventListener('pointermove', this.move);
     canvas.addEventListener('pointerup', this.up);
-    canvas.addEventListener('pointercancel', this.up);
-    canvas.addEventListener('lostpointercapture', this.up);
+    canvas.addEventListener('pointercancel', this.drop);
+    canvas.addEventListener('lostpointercapture', this.drop);
     canvas.addEventListener('contextmenu', this.menu);
-    document.addEventListener('visibilitychange', this.hidden);
-    window.addEventListener('blur', this.end);
+    window.addEventListener('keydown', this.keyDown);
+    window.addEventListener('keyup', this.keyUp);
+    window.addEventListener('blur', this.release);
   }
 
-  flush(): void {
-    if (!this.moved || this.pointer === null) return;
-    this.moved = false;
-    this.send('move', this.x, this.y);
+  /** Once a frame: some screens report several moves in one. */
+  flush(seconds: number): void {
+    const turn = (this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('ArrowLeft') ? 1 : 0);
+    if (turn) this.turnBy(turn * KEY_TURN * Math.min(seconds, 0.05));
+    if (!this.changed) return;
+    this.changed = false;
+    const p = pointAt(this.want);
+    this.hooks.send(p.x, p.y);
   }
 
-  /** Ends the hold, if there is one. */
-  readonly end = (): void => {
-    if (this.pointer === null) return;
-    this.flush();
-    this.pointer = null;
-    this.send('end', this.x, this.y);
-  };
+  /** Forgets the thumb and the keys. The gun stays where it is. */
+  readonly release = (): void => { this.pointer = null; this.changed = false; this.keys.clear(); };
 
   destroy(): void {
     const { canvas } = this;
-    this.pointer = null;
+    this.release();
     canvas.removeEventListener('pointerdown', this.down);
     canvas.removeEventListener('pointermove', this.move);
     canvas.removeEventListener('pointerup', this.up);
-    canvas.removeEventListener('pointercancel', this.up);
-    canvas.removeEventListener('lostpointercapture', this.up);
+    canvas.removeEventListener('pointercancel', this.drop);
+    canvas.removeEventListener('lostpointercapture', this.drop);
     canvas.removeEventListener('contextmenu', this.menu);
-    document.removeEventListener('visibilitychange', this.hidden);
-    window.removeEventListener('blur', this.end);
+    window.removeEventListener('keydown', this.keyDown);
+    window.removeEventListener('keyup', this.keyUp);
+    window.removeEventListener('blur', this.release);
+  }
+
+  private turnBy(angle: number): void {
+    const now = performance.now();
+    if (now - this.movedAt > REST_MS) this.want = this.hooks.angle();
+    this.movedAt = now;
+    this.want = clamp(this.want + angle * this.hooks.speed(), -AIM_LIMIT, AIM_LIMIT);
+    this.changed = true;
+  }
+
+  private pointTo(e: PointerEvent): void {
+    const p = toField(e.clientX, e.clientY, this.canvas.getBoundingClientRect());
+    this.want = angleTo(p.x, p.y);
+    this.movedAt = performance.now();
+    this.changed = true;
   }
 
   private readonly down = (e: PointerEvent): void => {
     if (this.pointer !== null || e.button !== 0) return;
     this.pointer = e.pointerId;
-    // Keeps the hold alive while the finger slides over a button of the menus above the canvas.
+    // Keeps the slide alive while the thumb passes over a button of the menus above the canvas.
     try { this.canvas.setPointerCapture(e.pointerId); } catch { /* The finger is already gone. */ }
-    const p = toField(e.clientX, e.clientY, this.canvas.getBoundingClientRect());
-    this.x = p.x; this.y = p.y;
-    this.moved = false;
-    this.send('start', this.x, this.y);
+    this.from = { x: e.clientX, y: e.clientY, at: performance.now() };
+    this.x = e.clientX;
+    this.sliding = false;
   };
 
   private readonly move = (e: PointerEvent): void => {
+    if (this.pointer === null && e.pointerType === 'mouse' && e.buttons === 0) { this.pointTo(e); return; }
     if (e.pointerId !== this.pointer) return;
-    const { x, y } = this;
-    if (this.place(e)) this.end();
-    else if (x !== this.x || y !== this.y) this.moved = true;
+    if (!this.sliding) {
+      if (Math.hypot(e.clientX - this.from.x, e.clientY - this.from.y) < TAP_PX) return;
+      this.sliding = true;
+    }
+    const dx = e.clientX - this.x;
+    this.x = e.clientX;
+    if (dx) this.turnBy((dx / (this.canvas.getBoundingClientRect().width || 1)) * SWEEP);
   };
 
-  private readonly up = (e: PointerEvent): void => { if (e.pointerId === this.pointer) this.end(); };
-  private readonly hidden = (): void => { if (document.hidden) this.end(); };
-  private readonly menu = (e: Event): void => e.preventDefault();
+  private readonly up = (e: PointerEvent): void => {
+    if (e.pointerId !== this.pointer) return;
+    this.pointer = null;
+    if (!this.sliding && performance.now() - this.from.at < TAP_MS) this.pointTo(e);
+  };
 
-  /** Returns true if the finger has left the canvas. The aim then stays where it last was. */
-  private place(e: PointerEvent): boolean {
-    const box = this.canvas.getBoundingClientRect();
-    if (outside(e.clientX, e.clientY, box)) return true;
-    const p = toField(e.clientX, e.clientY, box);
-    this.x = p.x; this.y = p.y;
-    return false;
-  }
+  private readonly drop = (e: PointerEvent): void => { if (e.pointerId === this.pointer) this.pointer = null; };
+  private readonly menu = (e: Event): void => e.preventDefault();
+  private readonly keyDown = (e: KeyboardEvent): void => {
+    // The arrows also move the sliders in the settings.
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !(e.target instanceof HTMLInputElement)) this.keys.add(e.key);
+  };
+  private readonly keyUp = (e: KeyboardEvent): void => { this.keys.delete(e.key); };
 }
