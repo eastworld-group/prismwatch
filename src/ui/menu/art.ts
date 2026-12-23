@@ -1,4 +1,5 @@
-import type { HeroRank, ItemKey, Outfit, SetId } from '../../contracts';
+import type { GunId, HeroRank, ItemKey, ItemTier, Outfit, SetId } from '../../contracts';
+import { gunParts, itemKey } from '../../data';
 import { getHeroArt, getItemArt, getOutfitArt } from '../../art/registry';
 import { sortedParts, svgDataUri, toSvg, wrapSvg } from '../../art/svg';
 import { h, pic } from '../game/dom';
@@ -7,12 +8,21 @@ import { tierName, tierOf } from './inventory';
 let serial = 0;
 
 /** Item gradients are local to a drawing, even when two copies meet in a merge. */
+function itemPicture(key: ItemKey, build: Outfit['build']) {
+  return pic(`<svg viewBox="0 0 100 100" focusable="false">${getItemArt(key, `item-${++serial}`, build)}</svg>`);
+}
+
 export function itemArt(key: ItemKey, build: Outfit['build'] = null): HTMLElement {
   const tier = tierOf(key);
-  const picture = pic(`<svg viewBox="0 0 100 100" focusable="false">${getItemArt(key, `item-${++serial}`, build)}</svg>`);
-  const el = h('span', 'pm-item', picture, h('strong', 'pm-letter', tierName(tier)));
+  const el = h('span', 'pm-item', itemPicture(key, build), h('strong', 'pm-letter', tierName(tier)));
   el.dataset['tier'] = String(tier);
   return el;
+}
+
+/** The rack and boss prizes have a weapon identity but no tier of their own. */
+export function gunArt(gun: GunId, tier: ItemTier): HTMLElement {
+  const [set, build] = gunParts(gun);
+  return h('span', 'pm-item pm-gun-art', itemPicture(itemKey(set, 'gun', tier), build));
 }
 
 const uris = new Map<string, string>();

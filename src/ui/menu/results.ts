@@ -1,13 +1,14 @@
-import type { CrateId, Goal, ItemKey, Rewards, RunResult, Save, StageId, TurretId, Unlock, WeaponId } from '../../contracts';
+import type { CrateId, Goal, GunInfo, ItemKey, Rewards, RunResult, Save, StageId, TurretId, Unlock, WeaponId } from '../../contracts';
 import { CRATES, LESSON, lessonOf } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { damageRows } from '../game/logic';
-import { itemArt, living } from './art';
+import { shaped } from '../../meta/items';
+import { gunArt, itemArt, living } from './art';
 import { COIN, CRATE_ART } from './icons';
 import { beatenBy, mustChoose, runTitle, stageLook, stageName, wantsColour, WAVES } from './logic';
 import { amount, calm, counter, cratePic, goalBar, group, keyed, weaponPic, type Ctx } from './parts';
-import { betterFind, formProgress, itemDef, pieceView } from './inventory';
+import { betterFind, formProgress, itemDef, pieceView, tierOf } from './inventory';
 import { turretPic } from './wall';
 import { starGoals } from './stars';
 import { bossBar, sign, sky, waveLine } from './stage';
@@ -43,13 +44,40 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
     const wear = better ? keyed(button('pw-plate pw-side pm-wear-find', () => {
       finish?.();
       if (ctx.act({ kind: 'wear', slot: itemDef(better).slot, item: better }, 'unlock')) ctx.guard();
-    }, h('span', '', itemDef(better).name), h('strong', '', 'Wear it')), 'wear-it') : null;
+    }, h('span', '', pieceView(better, meta.info).name), h('strong', '', 'Wear it')), 'wear-it') : null;
     const choose = mustChoose(meta) ? keyed(button('pw-plate pw-side pm-choose', leave(() => {
       onHome(); ctx.chooseRoad();
     }), 'Choose your path'), 'choose-way') : null;
     const progress = formProgress(meta, finds, started);
     advice.replaceChildren(...[progress ? h('strong', 'pm-form-progress', progress) : null, wear, choose].filter(b => b !== null));
     advice.hidden = !wear && !choose && !progress;
+  }
+
+  function drawFind(row: HTMLElement, key: ItemKey) {
+    const v = pieceView(key, meta.info);
+    row.replaceChildren(itemArt(key, meta.save.build), h('strong', 'pm-tier-name', v.name));
+    row.dataset['tier'] = String(v.tier);
+  }
+
+  function prize(gun: GunInfo) {
+    const { worn, way } = meta.save;
+    const use = keyed(button('pw-plate pw-main', () => {
+      finish?.();
+      if (!ctx.act({ kind: 'arm', gun: gun.gun }, 'unlock', true)) return;
+      use.disabled = true;
+      use.textContent = 'In use';
+      // Swapping reshapes every gun and backpack in the bag, including today's drops.
+      finds = finds.map(item => shaped(item, meta.info.road.set));
+      el.querySelectorAll<HTMLElement>('.pm-find').forEach((row, i) => drawFind(row, finds[i]!));
+      ctx.refresh();
+      ctx.guard();
+    }, gun.held ? 'In use' : 'Use it'), 'use-it');
+    use.disabled = gun.held || !way;
+    const card = h('section', 'pm-new-weapon', gunArt(gun.gun, worn.gun ? tierOf(worn.gun) : 1),
+      h('div', '', h('strong', 'pm-eyebrow', 'New weapon'), h('h2', '', gun.name), h('p', '', gun.text)),
+      way ? null : h('p', 'pm-dim', 'Choose your path after two runs to use it.'), use);
+    card.dataset['way'] = gun.way;
+    return card;
   }
 
   /** Something still ahead. What can be bought or opened right now has its own button here. */
@@ -81,11 +109,12 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
         crateRow?.replaceChildren(...[...crates].map(([id, n]) => h('span', 'pm-found', cratePic(id), n > 1 ? h('span', 'pm-count', `x${n}`) : null)), h('span', 'pm-found-why', [...new Set(left.map((c) => c.why))].join(', ')), openAll);
       };
       drawCrates();
+      const gun = meta.info.guns.find(g => g.gun === rewards.gun);
       finds = rewards.items;
       const items = finds.map((key, i) => {
-        const v = pieceView(key), boss = result.won && !endless && i === finds.length - 1;
-        const li = h('li', `pm-find wait${boss ? ' boss' : ''}`, itemArt(key), h('strong', 'pm-tier-name', v.name));
-        li.dataset['tier'] = String(v.tier);
+        const boss = !gun && result.won && !endless && i === finds.length - 1;
+        const li = h('li', `pm-find wait${boss ? ' boss' : ''}`);
+        drawFind(li, key);
         return li;
       });
       const rows = rewards.unlocks.filter((u) => u.kind !== 'crate' && u.kind !== 'trophy').map((u) => h('li', 'pm-unlock wait', pic(ROW_ICONS[u.kind]), h('span', '', h('strong', '', u.title), h('span', 'pm-dim', u.text))));
@@ -104,6 +133,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       }, closed);
       more.setAttribute('aria-expanded', 'false');
       const scroll = h('div', 'pm-scroll',
+        gun ? prize(gun) : null,
         progress ? bossBar(stage, progress) : null,
         h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),
         crateRow || items.length ? h('ul', 'pm-found-list', ...items, crateRow) : null,

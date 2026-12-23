@@ -21,7 +21,7 @@ test('after two runs a new player chooses a path, wears the first weapon and fig
   await expect(page.locator('.pm-choices .pm-way-card')).toHaveCount(3);
   await tap(page, 'way-laser');
   await expect(page.locator('.pm-choices')).toBeHidden();
-  expect(await stored(page)).toMatchObject({ runs: 2, way: 'laser', robot: null, form: 1, worn: { gun: 'juno-gun:1' }, bag: { 'juno-gun:1': 1 } });
+  expect(await stored(page)).toMatchObject({ runs: 2, way: 'laser', robot: 0, build: 0, guns: ['juno-0'], form: 1, worn: { gun: 'juno-gun:1' }, bag: { 'juno-gun:1': 1 } });
   await expect(page.locator('.pm-head h1')).toHaveText('Laser Rusty');
   await page.screenshot(shot(info, 'first-weapon'));
   await tap(page, 'play');
@@ -129,7 +129,7 @@ test('a change that cannot be paid is not offered', async ({ page }) => {
   await settled(page);
   await tap(page, 'tab-rusty');
   await tap(page, 'form-bar');
-  await tap(page, 'road-robot-1');
+  await tap(page, 'road-side-1');
   await expect(at(page, 'change')).toBeDisabled();
   await expect(at(page, 'change')).toHaveText('Need 1 more coin');
 });

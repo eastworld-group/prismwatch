@@ -2,7 +2,8 @@ import { outfitKey } from '../../art/registry';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { living, portrait } from './art';
-import { mustChoose, stageLook } from './logic';
+import { itemDef, pieceView } from './inventory';
+import { mustChoose, stageLook, unseenGuns } from './logic';
 import { FLOAT_MS, amount, goalBar, keyed, replay, type Ctx, type Screen } from './parts';
 import { sky, type Stages } from './stage';
 
@@ -30,11 +31,22 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
 
   function suggestion(): HTMLElement | null {
     const { info, save } = meta;
+    const unseen = unseenGuns(meta), fresh = unseen.find(g => !g.held) ?? unseen[0];
+    if (fresh) return keyed(button('pw-plate pw-side pm-offer', () => {
+      ctx.sound('tap'); ctx.weapons(fresh.gun);
+    }, h('strong', '', `New weapon: ${fresh.name}`), pic(ICONS.right)), 'offer');
     const chests = info.features.crates && Object.values(save.crates).some(Boolean);
     const robotReady = info.features.heroes && info.heroes.some(h => h.ready);
     const open = chests ? () => ctx.go('crates') : mustChoose(meta) ? () => ctx.chooseRoad()
       : info.form.ready ? () => ctx.go('items') : robotReady ? () => ctx.go('robots') : null;
-    if (!open) return goalBar(info.next);
+    if (!open) {
+      // The prewritten goal names the first gun of the suit, even with its other weapon in hand.
+      const { better } = info.slots.gun;
+      if (better && info.next.text === `Wear ${itemDef(better).name}`) {
+        return goalBar({ ...info.next, text: `Wear ${pieceView(better, info).name}` });
+      }
+      return goalBar(info.next);
+    }
     return keyed(button('pw-plate pw-side pm-offer', () => { ctx.sound('tap'); open(); },
       h('strong', '', info.next.text), pic(ICONS.right)), 'offer');
   }

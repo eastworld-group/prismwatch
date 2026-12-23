@@ -1,5 +1,5 @@
-import { SLOTS, WAYS, type Ask, type Form, type RoadInfo, type Save } from '../../contracts';
-import { FORMS, itemKey, SET_DEFS, WAY_DEFS } from '../../data';
+import { SLOTS, WAYS, type Ask, type Form, type GunId, type RoadInfo, type Save } from '../../contracts';
+import { FORMS, gunId, gunParts, itemKey, SET_DEFS, WAY_DEFS } from '../../data';
 import { outfit } from '../../meta/config';
 import { forkGun, holding, named, ownSet } from '../../meta/road';
 import { pieces, shaped } from '../../meta/items';
@@ -7,7 +7,7 @@ import { pieces, shaped } from '../../meta/items';
 export const TITLES = { way: 'Path', robot: 'Suit', side: 'Side path', build: 'Final build' };
 export const FINALS = SET_DEFS.reduce((count, set) => count + set.builds.reduce((n, build) => n + build.finals.length, 0), 0);
 /** An answer on the tree. Only the side path is changed there, everything else comes with a weapon. */
-export interface Change { readonly kind: 'change'; readonly ask: Ask | 'way'; readonly to: 0 | 1 | 2 }
+type Branch = { readonly ask: 'way'; readonly to: 0 | 1 | 2 } | { readonly ask: Ask; readonly to: 0 | 1 };
 type State = 'ahead' | 'taken' | 'dim';
 
 /** An old save can know its robot before the form that asks for it. Until then the question is still ahead. */
@@ -24,38 +24,55 @@ export function roadRows(road: RoadInfo, reached: Form = 7) {
     ask: 'way' as const, form: 1 as const,
     nodes: WAY_DEFS.map(({ id, name, text }) => ({
       name, text, state: state(road.way ? WAYS.indexOf(road.way) : null, WAYS.indexOf(id)),
-      action: { kind: 'change', ask: 'way', to: WAYS.indexOf(id) as 0 | 1 | 2 } as const,
+      action: { ask: 'way', to: WAYS.indexOf(id) as 0 | 1 | 2 } as const,
     })),
   };
   return [path, ...road.forks.map(({ ask, form, options, taken }) => ({
     ask, form,
     nodes: options.map((option, i) => {
       const to = i as 0 | 1;
-      return { name: option.name, text: option.text, state: state(reached >= form ? taken : null, i), action: { kind: 'change', ask, to } as const };
+      return { name: option.name, text: option.text, state: state(reached >= form ? taken : null, i), action: { ask, to } as const };
     }),
   }))];
 }
 
 export type RoadNode = ReturnType<typeof roadRows>[number]['nodes'][number];
 
-function changed(save: Save, { ask, to }: Change): Save {
-  if (ask === 'way') return { ...save, way: WAYS[to]! };
-  const gun = forkGun(save, ask, to as 0 | 1);
+/** A tree tile always leads to the first weapon on that branch. A reward
+ * card can give a different weapon when the first one is already owned. */
+export function branchGun(road: RoadInfo, { ask, to }: Branch): GunId | null {
+  if (ask === 'side') return null;
+  if (ask === 'way') return gunId(WAY_DEFS[to]!.sets[0], 0);
+  if (ask === 'robot') return gunId(road.forks[0].options[to]!.set, 0);
+  return gunId(road.forks[2].options[to]!.set, to);
+}
+
+export function gunOutfit(save: Save, gun: GunId) {
+  const [set] = gunParts(gun), { worn } = save;
+  return outfit({ ...save, ...holding(gun), worn: {
+    ...worn, gun: worn.gun ? shaped(worn.gun, set) : itemKey(set, 'gun', 1),
+    pack: worn.pack && shaped(worn.pack, set),
+  } });
+}
+
+function changed(save: Save, { ask, to }: Branch): Save {
+  if (ask === 'way') return { ...save, way: WAYS[to]!, robot: 0, build: 0 };
+  const gun = forkGun(save, ask, to);
   return gun ? { ...save, ...holding(gun) } : { ...save, [ask]: to };
 }
 
 /** Preserve later choices, just as a paid change does. Never spend coins to preview it. */
-export function changeView(save: Save, road: RoadInfo, node: RoadNode) {
+export function changeView(save: Save, road: RoadInfo, to: 0 | 1) {
   const short = Math.max(0, road.price - save.coins);
   return {
-    short, name: named(changed(save, node.action)),
+    short, name: named({ ...save, side: to }),
     button: short ? `Need ${short} more coin${short === 1 ? '' : 's'}` : `Change for ${road.price}`,
   };
 }
 
 /** Use the same weapon mounts as battle. On the tree, fill future empty places at the required tier.
  * The actual choice cards keep exactly what is worn, including pieces above the requirement. */
-export function roadOutfit(save: Save, form: Form, action?: Change) {
+export function roadOutfit(save: Save, form: Form, action?: Branch) {
   const step = (ask: Ask) => FORMS.findIndex(f => f.asks === ask) + 1;
   const base: Save = {
     ...save, form, way: save.way ?? WAYS[0],

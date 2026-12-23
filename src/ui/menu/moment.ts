@@ -1,4 +1,4 @@
-import type { ItemKey, ItemTier } from '../../contracts';
+import type { ItemKey, ItemTier, Save } from '../../contracts';
 import { MERGE } from '../../data';
 import { button, dialog, h } from '../game/dom';
 import { itemArt } from './art';
@@ -27,7 +27,7 @@ export function merge(ctx: Ctx, item?: ItemKey) {
   const gains = bagGains(before, after), spent = bagGains(after, before);
   const best = gains.at(-1);
   if (!best) { ctx.sheet(null); return; }
-  const v = pieceView(best.item);
+  const v = pieceView(best.item, ctx.meta.info);
   const inputs: ItemKey[] = [];
   // For a chain, the first step in this place has three real inputs in the old bag.
   const first = spent.find(b => itemDef(b.item).slot === v.slot);
@@ -36,7 +36,7 @@ export function merge(ctx: Ctx, item?: ItemKey) {
     for (let i = 0; i < b.count && inputs.length < MERGE; i++) inputs.push(b.item);
   }
   const row = h('span', 'pm-merged', ...gains.map(({ item, count }, i) => {
-    const tile = itemArt(item);
+    const tile = itemArt(item, ctx.meta.save.build);
     if (count > 1) tile.append(h('span', 'pm-count', `×${count}`));
     tile.style.setProperty('--delay', `${i * 400 / gains.length}ms`);
     return tile;
@@ -62,7 +62,7 @@ export function createMoment(sound: () => void, closed: () => void, shown: () =>
   };
   return {
     el, hide, next,
-    show(m: Moment | Evolution) {
+    show(m: Moment | Evolution, build: Save['build']) {
       hide();
       el.dataset['size'] = m.size;
       if (m.size === 'evolve') {
@@ -77,7 +77,7 @@ export function createMoment(sound: () => void, closed: () => void, shown: () =>
       heading.textContent = m.title;
       el.dataset['tier'] = String(m.tier ?? '');
       const incoming = m.inputs?.map((item, i) => {
-        const tile = itemArt(item);
+        const tile = itemArt(item, build);
         tile.style.setProperty('--i', String(i));
         return tile;
       });

@@ -95,3 +95,49 @@
 .pm-rank { text-align: center; text-wrap: balance; line-height: 1.25; }
 .pm-hunt { display: flex; justify-content: center; align-items: center; gap: .5em; }
 .pm-build { font-size: 1.25em; }
+
+/* A weapon has one shared tier. Use the path colours for the rack itself. */
+.pm-slot .pm-dot { left: auto; right: .34em; top: .34em; box-shadow: 0 0 0 2px #07161a; }
+.pm-slot:has(.pm-better) .pm-dot { top: 45%; }
+.pm-weapon-sheet { --sheet: min(96cqh, 54em); }
+.pm-weapon-sheet .pm-sheet-head { min-height: 44px; }
+.pm-ui .pm-weapon-sheet .pm-sheet-head h2 { font-size: 1.45em; }
+.pm-weapon-sheet .pm-scroll { gap: min(.65em, 1.2cqh); }
+.pm-gun-preview {
+  display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr); gap: .5em;
+  align-items: center; padding: .4em .65em .4em 0; line-height: 1.22;
+  background: radial-gradient(ellipse 65% 120% at 20% 55%, #345b64, #0a1d24);
+}
+.pm-gun-preview .pm-living { height: min(23cqh, 12.5em); }
+.pm-gun-preview strong, .pm-new-weapon .pm-eyebrow { color: var(--path); }
+.pm-ui .pm-gun-preview h3 { color: #fff1cf; font-size: min(1.65em, 6.4cqw); line-height: 1.04; margin: .12em 0 .3em; }
+.pm-gun-row {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25em .42em;
+}
+.pm-gun-row > strong { grid-column: 1 / -1; display: flex; align-items: center; color: var(--path); gap: .6em; line-height: 1.1; }
+.pm-gun-row > strong::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .4; }
+.pm-ui .pm-gun-tile {
+  position: relative; height: clamp(58px, 10cqh, 22cqw); min-width: 44px; background: #0c2129;
+  box-shadow: inset 0 0 0 1px #41606a;
+}
+.pm-gun-art { width: 100%; border: none; background: none; }
+.pm-gun-tile .pm-gun-art { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
+.pm-gun-tile > .pw-pic { position: absolute; top: .15em; right: .15em; --c: var(--green); background: var(--deep); }
+.pm-ui .pm-gun-tile.missing { background: #0b1b21; box-shadow: inset 0 0 0 1px #28434c; }
+.pm-gun-tile .pm-gun-art .pw-pic { inset: 2% 2% 28%; transform: scale(1.16); }
+.missing .pm-gun-art .pw-pic { inset: 4% 5% 30%; filter: brightness(0) drop-shadow(0 0 1px #c1e6e9); opacity: .9; }
+.pm-gun-tile strong { position: absolute; inset: auto 0 .25em; color: #bbced1; font-size: clamp(12px, .87em, 4cqw); }
+.pm-gun-tile:not(.missing) strong { color: var(--bone); }
+.pm-gun-tile[aria-pressed=true] strong { color: var(--path); }
+.pm-ui .pm-gun-tile[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--path); background: radial-gradient(#34535c, #10232a); }
+.pm-arm-gun { min-height: max(48px, 2.8em); font-size: 1.2em; margin-block: .2em; }
+.pm-ui .pm-arm-gun:disabled { color: #c3d6d7; --edge: #41606a; }
+.pm-weapon-sheet .pm-combine { padding-top: .4em; }
+.pm-weapon-sheet .pm-perks { padding-bottom: 1em; }
+@container (max-height: 650px) {
+  .pm-weapon-sheet { --sheet: 98cqh; padding-top: .3em; gap: .3em; }
+  .pm-weapon-sheet .pm-gun-preview { font-size: .92em; min-height: 9.8em; }
+  .pm-gun-preview .pm-living { height: 23cqh; }
+  .pm-gun-row { gap: .17em .35em; }
+  .pm-weapon-sheet .pm-scroll { gap: .4em; }
+}

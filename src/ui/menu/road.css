@@ -12,12 +12,12 @@
   grid-template-rows: repeat(3, minmax(0, 1fr)); gap: .55em;
 }
 .pm-way-card {
-  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(min-content, 1fr);
   gap: .55em; align-items: center; padding: .4em .7em .4em .3em; text-align: left;
   --edge: var(--path); --face: radial-gradient(ellipse at 18% 50%, #31555d, #10242c 77%);
 }
-.pm-way-card .pm-living { height: 100%; }
-.pm-way-card > span:last-child { display: grid; gap: .24em; line-height: 1.2; }
+.pm-way-card .pm-living { height: 100%; contain: size; }
+.pm-way-card > span:last-child { display: grid; grid-template-columns: minmax(0, 1fr); gap: .24em; line-height: 1.2; }
 .pm-way-card strong { font-size: 1.45em; color: var(--path); }
 .pm-way-ends { display: flex; gap: .45em; }
 .pm-way-ends img { width: min(14cqw, 3.5em); height: min(6.4cqh, 3.6em); object-fit: contain; }
@@ -127,3 +127,11 @@
 /* Both chest buttons stay on the same line, and on the screen of the smallest phone. */
 .pm-chest-level strong { color: #ffe1a6; }
 @container (max-height: 610px) { .pm-ui .pm-crate-art { font-size: 3.8em; } .pm-odds { font-size: max(12px, .85em); } }
+
+.pm-way-card .pm-way-gun { font-size: 1.15em; color: #fff1cf; }
+.pm-fork-card .pm-fork-gun { display: block; color: var(--lamp); font-size: 1.05em; margin-bottom: .4em; }
+.pm-fork-card:has(.pm-fork-gun) { grid-template-rows: minmax(0, 1fr) auto minmax(9em, max-content); }
+@container (max-height: 700px) {
+  .pm-way-ends { display: none; }
+  .pm-fork-card > span:last-child { line-height: 1.2; }
+}

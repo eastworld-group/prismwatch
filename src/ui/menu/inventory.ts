@@ -1,5 +1,5 @@
-import { ITEM_TIERS, SETS, SLOTS, type Form, type ItemKey, type ItemSlot, type ItemTier, type MetaInfo, type Save, type SetId } from '../../contracts';
-import { FORMS, huntOf, ITEMS, itemKey, MERGE, OWN_SLOTS, SET_DEFS, SLOT_DEFS, TIER_NAMES } from '../../data';
+import { ITEM_TIERS, SETS, SLOTS, type Form, type GunInfo, type ItemKey, type ItemSlot, type ItemTier, type MetaInfo, type Save, type SetId } from '../../contracts';
+import { FORMS, gunParts, huntOf, ITEMS, itemKey, MERGE, OWN_SLOTS, perksOf, SET_DEFS, SLOT_DEFS, TIER_NAMES } from '../../data';
 import { named } from '../../meta/road';
 import { TITLES } from './road';
 import { mustChoose, type Known } from './logic';
@@ -13,8 +13,12 @@ export const itemDef = (key: ItemKey) => {
   return ITEMS.find(i => i.set === set && i.slot === slot)!;
 };
 
-export function pieceView(key: ItemKey) {
-  const { set, slot, name, perks } = itemDef(key), tier = tierOf(key);
+/** Ordinary items use the held weapon. The rack can preview any of the twelve. */
+export function pieceView(key: ItemKey, source?: MetaInfo | GunInfo) {
+  const gun = source && 'guns' in source ? source.guns.find(g => g.held) : source;
+  const def = itemDef(key), { set, slot } = def, tier = tierOf(key);
+  const name = slot === 'gun' && gun ? gun.name : def.name;
+  const perks = perksOf(def, gun ? gunParts(gun.gun)[1] : null);
   return {
     set, slot, name, tier, tierName: tierName(tier), bonus: slotDef(slot).tierText[tier - 1]!,
     perks: perks.map(p => ({ text: p.text, letter: tierName(p.tier), open: p.tier <= tier })),

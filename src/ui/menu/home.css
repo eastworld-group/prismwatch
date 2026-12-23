@@ -75,3 +75,5 @@
 .pm-drop-set { display: flex; gap: .35em; align-items: center; color: #ffe1a6; font-size: .9em; }
 .pm-drop-set .pm-portrait { width: 2.1em; height: 2.3em; }
 .pm-offer { display: flex; justify-content: space-between; align-items: center; gap: .6em; padding: .5em .9em; text-align: left; color: #ffe1a6; --edge: var(--ochre); --face: linear-gradient(#473a22, #2a2720); }
+.pm-drop-set .pm-gun-art { flex: none; width: 2.4em; background: #0b1b21; }
+.pm-map-sheet { --sheet: min(85cqh, 44em); }
