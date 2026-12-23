@@ -1,204 +1,137 @@
-import type { ArtPart, CharacterArt, Motion, Point } from '../contracts/art';
+import type { ArtPart, CharacterArt, Mount, PartName, Point } from '../contracts/art';
 import type { HeroRank, Outfit } from '../contracts/view';
-import { SLOTS, type ItemKey, type ItemSlot, type SetId } from '../contracts/ids';
-import { BONE, both, DAWN, disc, flat, prism, INK, line, plate, STEEL, type Choice, type DrawRobot, type Tier } from './kit';
-import bram from './robots/bram';
-import hive from './robots/hive';
-import isla from './robots/isla';
-import juno from './robots/juno';
-import nix from './robots/nix';
-import rook from './robots/rook';
-import { rusty, furnace, stove } from './robots/core';
-import { finish, sets, type Wardrobe } from './items';
-
+import { SETS, SLOTS, WAYS, type ItemKey, type ItemSlot, type ItemTier, type SetId } from '../contracts/ids';
+import { SET_DEFS, WAY_DEFS } from '../data/items';
+import { WEAPONS } from '../data/weapons';
+import { SOCKETS } from './kit';
 import { bolted, mountArt } from './mounts';
-import { finishParts } from './finishing';
-import { light, breast, keepsake, part, place, reactor, visor } from './suit';
-import { abdomen, buildCrest, weaponTrim, greatShape } from './builds';
-import { enamel, sideGun, sidePlates } from './side';
-import { SET_DEFS } from '../data/items';
+import { skeleton, faults, on } from './hero/rig';
+import { at, e, finish, n, pos } from './hero/materials';
+import { piece } from './hero/sets';
+import { cap, collar, core, coreScale, jacket, legs, sleeve } from './hero/body';
+import { helmet } from './hero/helmet';
+import { glove, gun } from './hero/weapons';
+import { tanks } from './hero/pack';
+import { wingBleed, wings } from './hero/wings';
 
-const heroes: Readonly<Record<SetId, DrawRobot>> = { rook, juno, bram, hive, isla, nix };
+export { getMountArt, MOUNT_SPOTS } from './hero/mounts';
 
-/** A robot that was built from a full set, as it stands beside Rusty. It gets grander with every rank. */
-export const getHeroArt = (set: SetId, rank: HeroRank): CharacterArt => heroes[set]((rank - 1) as Tier);
-
-/** Equal keys look equal. The partner is a drawing of its own. */
-export const outfitKey = ({ items, weapons, form, robot, side, build }: Outfit): string =>
-  `rusty-${form}-${robot ?? 'tin'}-${side ?? 'none'}-${build ?? 'base'}-${SLOTS.map(slot => {
+// Short namespaces matter here: every paint reference repeats the key.
+export function outfitKey({ items, weapons, form, robot, side, build }: Outfit): string {
+  // Mixed radix: 43 choices per unbound slot (empty or six sets x seven tiers).
+  const gear = SLOTS.reduce((key, slot) => {
     const item = items[slot];
-    return item ? (robot ? item.tier : item.set + item.tier) : 0;
-  }).join('')}${weapons.map(w => `-${w ?? 0}`).join('')}`;
-
-// Cache only donor drawings, never the combinations of gear and road choices.
-const stock = new Map<string, CharacterArt>();
-function source(set: SetId, look: Tier, shape?: Choice) {
-  const classic = set === 'rook' || set === 'juno' || set === 'nix' ? 1 : 2;
-  const rebuild = shape ?? (look ? classic : 0);
-  const key = set + look + rebuild;
-  let art = stock.get(key);
-  if (!art) {
-    art = finishParts(heroes[set](look, rebuild, true), set, look, rebuild === classic);
-    stock.set(key, art);
-  }
-  return art;
+    const code = item ? (robot ? 0 : SETS.indexOf(item.set) * 7) + item.tier : 0;
+    return key * (robot ? 8 : 43) + code;
+  }, 0);
+  const road = ((form * 7 + (robot ? SETS.indexOf(robot) + 1 : 0)) * 4 +
+    (side ? WAYS.indexOf(side) + 1 : 0)) * 3 + (build ?? 2);
+  const guns = weapons.map(w => (WEAPONS.findIndex(d => d.id === w) + 1).toString(36)).join('');
+  return 'r' + road.toString(36).padStart(2, '0') + gear.toString(36) + '-' + guns;
 }
-const lookOf = (tier: number) => (tier - 3) as Tier;
-const namespace = (svg: string, art: CharacterArt, id: string) => svg.replaceAll(art.id + '-', id + '-');
-const secondary = (set: SetId) => SET_DEFS.find(s => s.id === set)!.weapons[1];
-
-// The weapon fits a socket on the partner's back plate. At higher ranks the
-// socket grows into a pair of armoured rails visible above the shoulder.
-function rack(art: CharacterArt, set: SetId, look: Tier) {
-  const { x, y } = art.mounts!.left;
-  const e = light[set], trim = look === 4 ? DAWN : look ? BONE : STEEL;
-  const rails = both(m => plate(m(look >= 3 ? '-29 -35 -18 -23 -15 8 -26 2' : '-25 -19 -17 -10 -13 10 -23 4'), trim, 3)
-    + (look >= 2 ? flat(m(look >= 3 ? '-25 -27 -21 -19 -20 -3 -24 -7' : '-21 -12 -18 -6 -17 2 -20 0'), e.main) : ''), 0);
-  return `<g transform="translate(${x} ${y})">
-    ${look ? rails : ''}
-    ${plate('-21 -7 21 -7 18 13 0 24 -18 13', trim, 4)}
-    ${flat('-16 0 16 0 13 10 0 17 -13 10', e.deep)}
-    ${look === 4 ? prism(0, 10, 8, e) : look >= 2 ? disc(0, 9, 8, e.main, INK, 2) + disc(0, 9, 4, e.core)
-      : line('-10 7 0 12 10 7', e.main, 3)}</g>`;
+const standing = skeleton(false), flying = skeleton(true);
+for (const rig of [standing, flying]) {
+  const errors = faults(rig);
+  if (errors.length) throw Error(errors.join(', '));
 }
+const third = ({ x, y }: Point) => ({ x: n(x / 3), y: n(y / 3) });
+const definition = (set: SetId) => SET_DEFS.find(s => s.id === set)!;
 
-const rounded = (svg: string) => `<g stroke-linejoin="round">${svg}</g>`;
-
-function strut(a: Point, b: Point) {
-  const path = `${a.x} ${a.y} ${b.x} ${b.y}`;
-  return line(path, INK, 15) + line(path, STEEL.mid, 10) + line(path, STEEL.rim, 3);
-}
-
-export function getOutfitArt(outfit: Outfit): CharacterArt {
-  const id = outfitKey(outfit), { items, weapons, form, robot } = outfit;
+function draw(outfit: Outfit, id: string, mate: boolean): CharacterArt {
+  const { form, robot, items, weapons, build } = outfit;
+  const airborne = form >= 4, rig = airborne ? flying : standing;
+  const { chest, neck, head, pelvis, pose, near, far } = rig;
   const side = form >= 3 ? outfit.side : null;
-  const build = form >= 5 ? outfit.build : null;
-  const shape = robot && build !== null ? SET_DEFS.find(s => s.id === robot)!.builds[build].shape : 0;
-  const worn: Wardrobe = {};
-  const full = (slot: ItemSlot) => {
+  const shape = form >= 5 && robot && build !== null ? definition(robot).builds[build].shape : 0;
+  const worn = (slot: ItemSlot) => {
     const item = items[slot];
-    return item && item.tier >= 3 ? source(robot ?? item.set, lookOf(item.tier), slot === 'gun' ? shape : 0) : null;
+    return piece(robot ?? item?.set ?? 'rook', item?.tier ?? 0, side, shape, mate);
   };
-  for (const slot of SLOTS) {
-    const item = items[slot];
-    if (item && (item.tier === 1 || item.tier === 2)) Object.assign(worn, { [slot]: sets[robot ?? item.set][slot](finish(item.tier)) });
-  }
-  const tin = rusty(id, worn, weapons, form);
-  const armour = full('armour'), gun = full('gun'), pack = full('pack');
-  const helmet = full('helmet'), glove = full('glove');
-  const paint = robot && side ? sidePlates(robot, side, armour ? lookOf(items.armour!.tier) : 0) : null;
-  const colour = side ? enamel[side] : DAWN;
-  const frame = armour ?? tin;
-  const joint = (name: ArtPart['name']) => part(frame, name).pivot;
+  const suit = worn('armour'), pack = tanks(worn('pack'), airborne);
+  const mount = (offset: number): Mount => ({
+    ...third(on(near.shoulder, pose.lean, pack.x + offset, items.pack ? pack.y + 9 : pack.y - 8)),
+    part: 'back', turn: pose.lean, scale: .36,
+  });
+  const mounts = {
+    left: mount(items.pack ? 0 : -12), right: mount(items.pack ? 68 * pack.size : 44),
+    hipLeft: { ...third(near.hip), part: 'body', turn: -44, scale: .45 },
+    hipRight: { ...third(far.hip), part: 'body', turn: 44, scale: .45 },
+  } as const;
+  const carried = [mounts.left, mounts.right].map((m, i) => {
+    const w = weapons[i];
+    return w ? bolted(m, mountArt(w, id + '-mount' + i)) : '';
+  }).join('');
+  const extra = side && (weapons[2] ?? WAY_DEFS.find(w => w.id === side)!.side.weapon);
   const parts: ArtPart[] = [];
-  let motion: Motion['wings'] = 'still';
-  if (form >= 4 && robot) {
-    const wings = source(robot, build !== null ? 4 : lookOf(form), 0);
-    const p = part(wings, 'wings');
-    let svg = namespace(p.svg, wings, id);
-    motion = wings.motion!.wings;
-    if (p.bleed) svg = robot === 'rook' ? `<g transform="translate(12 13) scale(.88 .94)">${svg}</g>` : place(svg, p.pivot, p.pivot, .88);
-    if (build !== null) {
-      const great = greatShape(robot, build, colour, svg, form);
-      motion = great.motion;
-      // Spread early wings past the shoulders first, then grow upwards.
-      // A turning ring has to stay round and centred on its axle.
-      const wide = form === 5 ? .90 : .95, tall = motion === 'spin' ? wide : form === 5 ? .80 : .91;
-      const origin = robot === 'bram' ? p.pivot.y : 120;
-      svg = form === 7 ? great.svg :
-        `<g transform="translate(100 ${origin}) scale(${wide} ${tall}) translate(-100 ${-origin})">${great.svg}</g>`;
-    }
-    parts.push({ ...p, bleed: form === 7 ? 30 : build === null ? 0 : form === 6 ? 25 : 19, svg: rounded(svg) });
-  } else if (!armour) parts.push(part(tin, 'wings'));
-
-  const mounts = { ...frame.mounts!, left: (pack ?? tin).mounts!.left, right: pack ?
-    { ...pack.mounts!.right, x: robot === 'juno' ? 139 : 132, y: 48, scale: .73, turn: robot === 'juno' ? 6 : -2 } : tin.mounts!.right };
-  const back = pack ? part(pack, 'back').svg + rack(pack, robot ?? items.pack!.set, lookOf(items.pack!.tier)) : part(tin, 'back').svg;
-  const bridge = pack && !armour ? plate('26 79 54 84 78 131 133 73 146 73 138 108 99 148 66 146 35 117', STEEL, 6)
-    + plate('26 88 41 87 57 122 35 111', STEEL, 4) : '';
-  const carried = [weapons[0] ?? (items.pack && secondary(robot ?? items.pack.set)), weapons[1]];
-  const mounted = carried.map((w, i) => w ? bolted(i ? mounts.right : mounts.left, mountArt(w, `${id}-mount${i}`)) : '').join('');
-  parts.push({ ...part(frame, 'back'), svg: bridge + (carried[0] && !bridge ? strut(mounts.left, joint('back')) : '')
-    + (carried[1] ? strut(mounts.right, joint('armFront')) : '') + back + mounted });
-
-  const rear = part(glove ?? tin, 'armBack'), shoulder = joint('armBack');
-  const scale = glove ? armour ? 1 : .85 : armour ? 1.15 : 1;
-  const socket = glove && !armour ? { x: rear.pivot.x + 7, y: robot === 'nix' ? 127 : 135 }
-    : !glove && armour ? { x: Math.max(shoulder.x, 62), y: shoulder.y } : shoulder;
-  const armed = robot && side && weapons[2] ? sideGun(robot, side, weapons[2], id, form, !glove) : '';
-  const rearSvg = rear.svg + (paint && glove ? paint.arm : '') + armed;
-  parts.push({ ...rear, z: armed ? 1.8 : rear.z, pivot: shoulder,
-    svg: strut(socket, { x: 90, y: shoulder.y + 6 }) + place(rearSvg, rear.pivot, socket, scale) });
-  const legs = part(frame, 'legs');
-  parts.push({ ...legs, svg: namespace(legs.svg, frame, id) + (paint && armour ? paint.legs : '') });
-  const core = items.core && items.core.tier >= 3 ? reactor(robot ?? items.core.set, lookOf(items.core.tier), form) : stove(worn.core, form);
-  const body = part(frame, 'body');
-  const skirt = robot === 'hive' && build === 1 && armour ? abdomen(colour) : '';
-  parts.push({ ...body, svg: body.svg + skirt + (armour ? breast(robot ?? items.armour!.set, core) + keepsake(robot ?? items.armour!.set, form) : core) });
-
-  const head = part(helmet ?? tin, 'head'), neck = joint('head');
-  const crest = robot && build !== null ? buildCrest(robot, build, colour) : paint?.head ?? '';
-  const face = helmet ? head.svg + crest + visor(robot ?? items.helmet!.set, form) : head.svg;
-  // Without a hat the aerial reaches 117 units above the bucket's pivot.
-  const headScale = helmet ? armour ? 1 : 1.1 : armour ? worn.helmet ? .8 : .7 : 1;
-  const seat = helmet && !armour ? { x: 100, y: 119 } : robot === 'bram' && shape === 2 ? { x: neck.x - 5, y: neck.y } : neck;
-  parts.push({ ...head, pivot: neck, svg: (helmet && !armour ? strut(neck, seat) : '') + place(rounded(face), head.pivot, seat, headScale) });
-
-  const front = part(gun ?? tin, 'armFront'), pivot = joint('armFront');
-  const prop = part(gun ?? tin, 'prop'), glow = part(gun ?? tin, 'glow');
-  // Set Rook’s tall left edge back from the visor when the arm rises.
-  const attach = gun && !armour ? { x: 147, y: 130 } : gun && robot === 'rook' ? { x: 147, y: pivot.y } : pivot;
-  const armScale = gun ? armour ? 1 : .85 : armour ? 1.17 : 1;
-  const grip = { x: attach.x + (prop.pivot.x - front.pivot.x) * armScale, y: attach.y + (prop.pivot.y - front.pivot.y) * armScale };
-  const forearm = place(front.svg, front.pivot, attach, armScale);
-  const brace = gun && armour ? '' : strut(pivot, attach) + strut(grip, prop.pivot);
-  const trim = gun && robot && build !== null ? weaponTrim(robot, build, colour, form) : '';
-  parts.push({ ...front, pivot, svg: (armour ? strut({ x: 126, y: pivot.y + 4 }, pivot) : '') + brace + forearm },
-    { ...prop, svg: rounded(prop.svg + trim) }, { ...glow, svg: namespace(glow.svg, gun ?? tin, id) });
-  return { id, name: 'Rusty', author: 'codex', idea: tin.idea, sockets: frame.sockets!, mounts, parts,
-    motion: { ...frame.motion!, wings: motion } };
-}
-
-function box(content: string, x: number, y: number, span: number, turn = 0) {
-  return `<g stroke-linejoin="round" transform="translate(50 50) scale(${(94 / span).toFixed(4)}) rotate(${turn}) translate(${-x} ${-y})">${content}</g>`;
-}
-
-function bigIcon(set: SetId, slot: ItemSlot, look: Tier, id: string) {
-  const art = source(set, look);
-  const svg = (name: ArtPart['name']) => namespace(part(art, name).svg, art, id);
-  const [hx, hy, hs, gx, gy, gs] = {
-    rook: [105, look >= 3 ? 61 : look ? 66 : 73, look >= 3 ? 82 : look ? 68 : 57, 39, 120, 112],
-    juno: [97, look ? 52 : 61, look ? 102 : 84, 40, 122, 96],
-    nix: [100, 54, 94, 43, 143, 144],
-    hive: [100, 52, 90, 43, 99, 83],
-    isla: [100, 66, look ? 120 : 102, 38, 128, 119],
-    bram: [101, look === 1 ? 62 : 69, 73, 32, 142, 137],
-  }[set] as [number, number, number, number, number, number];
-  switch (slot) {
-    case 'gun': return set === 'isla' ? box(svg('prop'), 168, 117, 170, 36) : box(svg('prop'), set === 'bram' ? 162 : 168, 84, set === 'juno' ? 115 : 134, 37);
-    case 'helmet': return box(svg('head') + visor(set, 4), hx, hy, hs);
-    case 'armour': return box(svg('legs') + svg('body'), 100, 149, 174);
-    case 'core': return box(reactor(set, look, 7), 100, 161, 52);
-    case 'glove': return box(svg('armBack'), gx, gy, gs, set === 'nix' ? -18 : 15);
-    case 'pack': return box(rack(art, set, look) + bolted(art.mounts!.left, mountArt(secondary(set), id)), art.mounts!.left.x, art.mounts!.left.y - 17, 89, -20);
+  function add(name: PartName, joint: Point, svg: string, bleed = 0) {
+    const z = parts.length;
+    const paths = mate ? svg.replaceAll('url(#coat', 'url(#' + suit.set) : svg;
+    const texture = finish(id + '-' + z, '<g transform="scale(.333333)">' + paths + '</g>');
+    parts.push({
+      name, z, pivot: third(joint), svg: texture + (name === 'back' ? carried : ''),
+      ...(bleed ? { bleed } : {}), ...(name === 'glow' ? { blend: 'add' } : {})
+    });
   }
+  if (airborne) add('wings', chest, pos(chest, wings(robot ?? 'rook', form, form < 5 ? 0 : build ?? 0)), wingBleed(form));
+  add('back', chest, pos(near.shoulder, pack.mount + pack.bottles, pose.lean));
+  add('armFront', far.shoulder, sleeve(far, false, suit) + pos(far.palm, e('hide', 0, 0, 21)));
+  add('legs', pelvis, legs(rig, suit));
+  add('body', chest, jacket(rig, suit, worn('core')) +
+    (extra ? at(near.hip.x - 24, near.hip.y + 40, mountArt(extra, id + '-side'), -49, 1.5) : ''));
+  add('armBack', near.shoulder, sleeve(near, true, suit) + pos(near.palm, glove(worn('glove'))));
+  add('head', neck, pos(chest, collar(suit), pose.lean) + pos(head, helmet(worn('helmet')), pose.lean / 2 + pose.look));
+  add('prop', far.palm, pos(far.palm, gun(worn('gun'), true)));
+  add('glow', far.palm, e('halo', SOCKETS.muzzle.x * 3, SOCKETS.muzzle.y * 3, 34, 24));
+  return {
+    id, name: mate && robot ? definition(robot).name : 'Rusty', author: 'codex',
+    idea: 'A pilot in patched leather builds a pair of folding wings around his first dented rocket.',
+    parts, sockets: SOCKETS, mounts, motion: { base: airborne ? 'float' : 'stand', wings: airborne ? 'fan' : 'still', weight: 1 }
+  };
 }
 
-/** Inner SVG for a 100 × 100 box. The big rack includes its weapon. */
+export const getOutfitArt = (outfit: Outfit): CharacterArt => draw(outfit, outfitKey(outfit), false);
+
+export function getHeroArt(set: SetId, rank: HeroRank): CharacterArt {
+  const tier = (rank + 2) as ItemTier;
+  const items = Object.fromEntries(SLOTS.map(slot => [slot, { set, tier }])) as Outfit['items'];
+  const [, second, third] = definition(set).weapons;
+  return draw({
+    items, robot: set, form: tier, build: null, side: null, partner: null,
+    weapons: [second, tier >= 5 ? third : null]
+  }, 'wing-' + set + '-' + rank, true);
+}
+
 export function getItemArt(item: ItemKey, id: string): string {
-  const [set, slot, tier] = item.split(/[-:]/) as [SetId, ItemSlot, string];
-  if (Number(tier) >= 3) return bigIcon(set, slot, lookOf(+tier), id);
-  const small = finish(tier === '1' ? 1 : 2);
-  if (slot === 'core') {
-    const piece = sets[set].core(small);
-    return box(piece.body + furnace(piece.fire, 1), ...piece.icon);
+  const [set, slot, value] = item.split(/[-:]/) as [SetId, ItemSlot, string];
+  const g = piece(set, Number(value));
+  const crop = (art: string, x: number, y: number, span: number) =>
+    finish(id, `<g transform="translate(50 50) scale(${(92 / span).toFixed(5)}) translate(${-x} ${-y})">${art}</g>`);
+  switch (slot) {
+    case 'helmet': {
+      const top = 49 + 7 * n(g.size);
+      return crop(helmet(g), (18 - 19 * g.size) / 2, (45 - top) / 2, top + 45);
+    }
+    case 'core': return crop(core(g), 0, set === 'juno' && g.tier < 5 ? 2 : 0, 90 * coreScale(g.tier));
+    case 'gun': {
+      const top = {
+        rook: 129, hive: 119, juno: 124, isla: g.tier >= 3 ? 116 : 109,
+        nix: 85 + 65 * n(.79 * g.size), bram: 85 + 65 * n(.79 * g.size)
+      }[set];
+      const center = set === 'nix' ? -8.5 * .79 * g.size : set === 'juno' && g.tier < 3 ? 2 : 0;
+      return crop(gun(g, false), center, (27 - top) / 2, top + 27);
+    }
+    case 'glove': {
+      const overhang = Math.max(0, 20 * g.size - 23);
+      return crop(glove(g), -23 - overhang / 2, -5 - overhang / 2, 105 + overhang);
+    }
+    case 'armour': return crop(jacket(standing, g) + pos(standing.chest, collar(g), standing.pose.lean) + pos(standing.near.shoulder, cap(g)) +
+      pos(standing.far.shoulder, cap(g)), set === 'juno' ? 292 : 296, 254, 223);
+    case 'pack': {
+      const pack = tanks(g, false);
+      const size = n(pack.size);
+      const center = { rook: 33, juno: 21, nix: 30, hive: 33, isla: 32, bram: 33 }[set];
+      return crop(pack.bottles, pack.x + center * size,
+        pack.y + (set === 'juno' ? 154 : 156) * size, (set === 'juno' ? 349 : 345) * size);
+    }
   }
-  const piece = sets[set][slot](small);
-  let svg: string;
-  if ('prop' in piece) svg = piece.prop;
-  else if ('head' in piece) svg = (piece.underHead ?? '') + piece.head;
-  else if ('armBack' in piece) svg = piece.armBack;
-  else if ('body' in piece) svg = piece.body;
-  else svg = piece.back;
-  return box(svg, ...piece.icon);
 }

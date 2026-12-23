@@ -3,19 +3,14 @@ import type { CharacterArt } from '../contracts/art';
 import { ITEM_TIERS, SETS, SLOTS, type ItemTier, type SetId } from '../contracts/ids';
 import type { Outfit } from '../contracts/view';
 import { GUN_AT, ITEMS, itemKey, SET_DEFS, WAY_DEFS } from '../data/items';
-import { enamel } from './side';
-import bram from './robots/bram';
-import hive from './robots/hive';
-import isla from './robots/isla';
-import juno from './robots/juno';
-import nix from './robots/nix';
-import rook from './robots/rook';
-import { lamps, part as joint } from './suit';
-import { SOCKETS, TIER_LOOK } from './kit';
+import { WEAPONS } from '../data/weapons';
+import { enamel } from './hero/sets';
+import { faults, skeleton } from './hero/rig';
+import { SOCKETS } from './kit';
 import { bolted, mountArt } from './mounts';
-import { getHeroArt, getItemArt, getOutfitArt, outfitKey } from './registry';
+import { getHeroArt, getItemArt, getMountArt, getOutfitArt, MOUNT_SPOTS, outfitKey } from './registry';
 import { toSvg } from './svg';
-import { MAX_BYTES, MAX_CARRIED_BYTES, MAX_GEAR_BYTES, validateArt } from './validate';
+import { MAX_BYTES, MAX_ITEM_BYTES, validateArt } from './validate';
 
 const good: CharacterArt = {
   id: 't', name: 'T', author: 'claude', idea: 'test',
@@ -45,9 +40,16 @@ describe('art validation', () => {
 });
 
 const ranks = [1, 2, 3, 4, 5] as const;
-const joints = (art: CharacterArt) => art.parts.map(({ name, z, pivot }) => [name, z, pivot]);
+const joints = (art: CharacterArt) => Object.fromEntries(art.parts.filter(p => p.name !== 'wings').map(p => [p.name, p.pivot]));
 const part = (art: CharacterArt, name: CharacterArt['parts'][number]['name']) => art.parts.find((p) => p.name === name)!.svg;
-const limit = MAX_BYTES + MAX_GEAR_BYTES + MAX_CARRIED_BYTES;
+// Geometry comparisons discard gradients, namespaces and the paint itself.
+const outline = (svg: string) => svg.replace(/<defs>.*?<\/defs>/gs, '')
+  .replace(/ (?:fill|stroke|id|opacity)="[^"]*"/g, '');
+const drawing = (a: CharacterArt) => a.parts.map(p => p.svg.replaceAll(a.id, 'same')).join('');
+function checkPiece(svg: string, id: string) {
+  const single = { ...good, id, parts: [{ ...good.parts[0]!, svg }] };
+  expect(validateArt(single, MAX_ITEM_BYTES).filter(p => !p.startsWith('missing part'))).toEqual([]);
+}
 const empty: Outfit['items'] = { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null };
 function outfit(items: Outfit['items']): Outfit {
   const weapons = (set: SetId) => SET_DEFS.find((s) => s.id === set)!.weapons;
@@ -62,24 +64,22 @@ function suit(set: SetId, tier: ItemTier): Outfit {
 }
 
 const bare = getOutfitArt(outfit(empty));
-const frames = new Map(SETS.map(set => [set, getHeroArt(set, 1)]));
+const fixed = joints(bare);
 function check(o: Outfit) {
   const art = getOutfitArt(o);
   expect(art.id).toBe(outfitKey(o));
-  expect(validateArt(art, limit), art.id).toEqual([]);
+  expect(art.name).toBe('Rusty');
+  expect(art.author).toBe('codex');
+  expect(validateArt(art), art.id).toEqual([]);
   expect(art.sockets).toEqual(SOCKETS);
-  const { armour, helmet, gun } = o.items;
-  const frame = armour && armour.tier >= 3 ? frames.get(o.robot ?? armour.set)! : bare;
-  const weapon = gun && gun.tier >= 3 ? frames.get(o.robot ?? gun.set)! : bare;
-  for (const name of ['head', 'armFront', 'armBack', 'back', 'body', 'legs'] as const) {
-    expect(joint(art, name).pivot).toEqual(joint(frame, name).pivot);
+  expect(joints(art)).toEqual(fixed);
+  expect(art.motion?.base).toBe(o.form >= 4 ? 'float' : 'stand');
+  const wing = art.parts.find(p => p.name === 'wings');
+  expect(!!wing).toBe(o.form >= 4);
+  if (wing) {
+    expect(wing.z).toBe(Math.min(...art.parts.map(p => p.z)));
+    expect(wing.bleed ?? 0).toBe([0, 24, 36, 45][o.form - 4]);
   }
-  expect(joint(art, 'prop').pivot).toEqual(joint(weapon, 'prop').pivot);
-  expect(joint(art, 'glow').pivot).toEqual(joint(art, 'prop').pivot);
-  expect(part(art, 'head').includes(lamps(o.form, !!helmet && helmet.tier >= 3))).toBe(true);
-  expect(part(art, 'body').includes('data-detail="patch"')).toBe(frame !== bare);
-  const ids = art.parts.flatMap((p) => Array.from(p.svg.matchAll(/ id="([^"]+)"/g), (m) => m[1]));
-  expect(new Set(ids).size).toBe(ids.length);
   return art;
 }
 
@@ -92,7 +92,11 @@ describe('partners', () => {
         const art = getHeroArt(set, rank);
         expect(validateArt(art), art.id).toEqual([]);
         expect(art.sockets).toEqual(SOCKETS);
-        expect(joints(art)).toEqual(joints(getHeroArt(set, 1)));
+        expect(joints(art)).toEqual(fixed);
+        const rusty = getOutfitArt(suit(set, (rank + 2) as ItemTier));
+        for (const name of ['body', 'head', 'armBack'] as const) {
+          expect(part(art, name).replaceAll(art.id, rusty.id)).not.toEqual(part(rusty, name));
+        }
         for (const mount of Object.values(art.mounts!)) expect(part(art, mount.part)).toBeTruthy();
         ids.add(art.id);
         drawings.add(toSvg(art, { silhouette: true }).replaceAll(art.id, 'same'));
@@ -104,11 +108,31 @@ describe('partners', () => {
 });
 
 describe('Rusty', () => {
-  it('starts with both lamps and a barred furnace, carries weapons on the back', () => {
-    expect(part(bare, 'head').match(/<circle/g)!.length).toBeGreaterThanOrEqual(12);
-    expect(part(bare, 'body')).toContain('94 151 94 171');
+  it('keeps the real arm, neck and hip joints through takeoff', () => {
+    for (const flying of [false, true]) {
+      const rig = skeleton(flying);
+      expect(faults(rig)).toEqual([]);
+      const { near, far, neck, pelvis } = rig;
+      const pivots = { armFront: far.shoulder, armBack: near.shoulder, prop: far.palm, glow: far.palm, legs: pelvis, head: neck };
+      for (const [name, { x, y }] of Object.entries(pivots)) {
+        expect(fixed[name]?.x).toBeCloseTo(x / 3);
+        expect(fixed[name]?.y).toBeCloseTo(y / 3);
+      }
+      expect(fixed['prop']!.x).toBe(SOCKETS.muzzle.x);
+      expect(fixed['prop']!.y - SOCKETS.muzzle.y).toBeCloseTo(85 / 3);
+      if (!flying) expect([near.toe.y, far.toe.y]).toEqual([684, 684]);
+    }
     check(outfit(empty));
     for (const side of ['left', 'right'] as const) expect(bare.mounts![side].part).toBe('back');
+  });
+
+  it('catches duplicate ids, oversized textures and bleed on the wrong layer', () => {
+    expect(MAX_BYTES).toBe(90_000);
+    expect(MAX_ITEM_BYTES).toBe(24_000);
+    const invalid = { ...good, parts: good.parts.map(p => ({ ...p, svg: '<g id="test"/>', bleed: 1 })) };
+    expect(validateArt(invalid)).toContain('body: duplicate id "test"');
+    expect(validateArt(invalid)).toContain('body: bleed outside 0..0');
+    expect(validateArt(good, 1).join()).toContain('too big');
   });
 
   it('keeps the third weapon on the right with or without a pack', () => {
@@ -124,17 +148,11 @@ describe('Rusty', () => {
     const icons = new Set<string>(), worn = new Set<string>();
     for (const tier of ITEM_TIERS) {
       const icon = getItemArt(itemKey(set, slot, tier), 't');
-      expect(validateArt({ ...good, parts: good.parts.map((p) => p.name === 'body' ? { ...p, svg: icon } : p) }, MAX_GEAR_BYTES)).toEqual([]);
-      if (tier < 3) expect(icon).toContain(TIER_LOOK[tier].main);
+      checkPiece(icon, 't');
       const art = check(outfit({ ...empty, [slot]: { set, tier } }));
-      // Neither a new key nor an icon crop should count as a new drawing.
-      icons.add(icon.replace(/^<g [^>]+>/, ''));
-      worn.add(art.parts.map(p => p.svg.replaceAll(art.id, 'same')).join(''));
-      if (tier >= 3 && slot === 'helmet') {
-        expect(part(art, 'head').match(/<circle/g)!.length).toBeGreaterThanOrEqual(12);
-        expect(part(frames.get(set)!, 'head')).not.toContain('data-detail="lamps"');
-      }
-      if (tier >= 3 && slot === 'pack') {
+      icons.add(icon.replace(/<g transform="translate\(50 50\)[^>]+>/, ''));
+      worn.add(drawing(art));
+      if (slot === 'pack') {
         const weapon = SET_DEFS.find(s => s.id === set)!.weapons[1];
         expect(part(art, 'back')).toContain(bolted(art.mounts!.left, mountArt(weapon, art.id)));
       }
@@ -143,21 +161,29 @@ describe('Rusty', () => {
     expect(worn.size).toBe(7);
   });
 
-  it.each(SETS)('%s earns wings at Steel and a gold rim at Golden', robot => {
-    const keys = new Set<string>();
-    for (const form of ITEM_TIERS) {
-      const art = check({ ...suit(robot, 7), form });
-      keys.add(art.id);
-      const wings = art.parts.find(p => p.name === 'wings');
-      expect(!!wings).toBe(form >= 4);
-      if (wings) {
-        const hero = getHeroArt(robot, (form - 2) as 2 | 3 | 4 | 5);
-        expect(wings.svg.replaceAll(art.id, hero.id)).toContain(part(hero, 'wings'));
-        expect(art.motion!.wings).toBe(hero.motion!.wings);
-      }
-      expect(part(art, 'body').includes('stroke="#ffdc86"')).toBe(form >= 5);
+  it('unfolds twelve different machines over four steps', () => {
+    const finals = new Set<string>();
+    for (const robot of SETS) for (const build of [0, 1] as const) {
+      const steps = [4, 5, 6, 7].map(t => {
+        const form = t as ItemTier;
+        const art = check({ ...suit(robot, 7), form, build: form === 4 ? null : build });
+        return outline(part(art, 'wings'));
+      });
+      expect(new Set(steps).size).toBe(4);
+      finals.add(steps[3]!);
     }
-    expect(keys.size).toBe(7);
+    expect(finals.size).toBe(12);
+  });
+
+  it('uses the donor of each piece until the road is chosen', () => {
+    const items = Object.fromEntries(SLOTS.map((slot, i) => [slot, { set: SETS[i], tier: 6 }])) as Outfit['items'];
+    const mixed = { ...outfit(items), items, robot: null };
+    const art = check(mixed);
+    for (const [slot, name] of [['helmet', 'head'], ['pack', 'back'], ['gun', 'prop'], ['armour', 'legs']] as const) {
+      const changed = check({ ...mixed, items: { ...items, [slot]: { set: 'bram', tier: 6 } } });
+      expect(changed.id).not.toEqual(art.id);
+      expect(outline(part(changed, name))).not.toEqual(outline(part(art, name)));
+    }
   });
 
   it('uses the road for every part, including D and C, once a robot is chosen', () => {
@@ -176,7 +202,7 @@ describe('Rusty', () => {
     const a = { ...suit('rook', 1), robot: null };
     const b = { ...a, items: suit('isla', 1).items };
     expect(outfitKey(a)).not.toBe(outfitKey(b));
-    expect(part(check(a), 'head')).not.toBe(part(check(b), 'head'));
+    expect(outline(part(check(a), 'head'))).not.toBe(outline(part(check(b), 'head')));
   });
 
   it.each(SETS)('%s fits large, small and empty places on the same joints', robot => {
@@ -197,10 +223,17 @@ describe('Rusty', () => {
     }
   });
 
+  it('keeps a side device on the holster with or without an explicit weapon', () => {
+    const base = { ...suit('rook', 6), form: 6 as const, side: 'laser' as const };
+    const fallback = WAY_DEFS.find(d => d.id === 'laser')!.side.weapon;
+    expect(part(check(base), 'body')).toContain(mountArt(fallback, 't'));
+    const changed = { ...base, weapons: [...base.weapons, 'shield-pylon' as const] };
+    expect(part(check(changed), 'body')).toContain(mountArt('shield-pylon', 't'));
+    expect(outfitKey(changed)).not.toBe(outfitKey(base));
+  });
+
   it('gives all 24 finals distinct art and changes the outline with each build', () => {
     const keys = new Set<string>(), drawings = new Set<string>();
-    const outline = (svg: string) => svg.replace(/<defs>.*?<\/defs>/gs, '')
-      .replace(/ (?:fill|stroke|id|opacity)="[^"]*"/g, '');
     for (const robot of SETS) {
       for (const { id: side, side: { weapon } } of WAY_DEFS.filter(w => !w.sets.includes(robot))) {
         const pair: CharacterArt[] = [];
@@ -209,19 +242,12 @@ describe('Rusty', () => {
             const base = suit(robot, form);
             const o = { ...base, side, form, build: form >= 5 ? build : null, weapons: [...base.weapons, weapon] };
             const art = check(o);
-            expect(part(art, 'armBack')).toContain('data-detail="side"');
-            expect(part(art, 'back')).not.toContain('data-detail="side"');
-            for (const name of ['head', 'legs', 'armBack'] as const) expect(part(art, name)).toContain(enamel[side].mid);
-            for (const p of art.parts) expect(p.bleed ?? 0).toBeLessThanOrEqual(p.name === 'wings' ? 30 : 0);
-            const shape = form < 5 ? 0 : SET_DEFS.find(s => s.id === robot)!.builds[build].shape;
-            const draw = { rook, juno, nix, hive, isla, bram }[robot];
-            const donor = draw(({ 3: 0, 4: 1, 5: 2, 6: 3, 7: 4 } as const)[form], shape, true);
-            expect(part(art, 'prop')).toContain(part(donor, 'prop'));
-            expect(part(art, 'armBack')).toContain(mountArt(weapon, art.id));
+            for (const name of ['head', 'legs', 'armBack'] as const) expect(part(art, name)).toContain(enamel[side]);
+            expect(part(art, 'body')).toContain(mountArt(weapon, art.id));
             if (o.weapons[1]) expect(part(art, 'back')).toContain(bolted(art.mounts!.right, mountArt(o.weapons[1], art.id)));
             if (form !== 7) continue;
             keys.add(art.id);
-            drawings.add(art.parts.map(p => p.svg.replaceAll(art.id, 'same')).join(''));
+            drawings.add(drawing(art));
             pair.push(art);
           }
         }
@@ -244,9 +270,36 @@ describe('Rusty', () => {
     expect(new Set([o, { ...o, robot: 'hive' as const }, { ...o, side: 'laser' as const },
       { ...o, build: 0 as const }, { ...o, build: 1 as const }].map(outfitKey)).size).toBe(5);
     const reversed = Object.fromEntries(Object.entries(o.items).reverse()) as Outfit['items'];
-    expect(outfitKey({ ...o, items: reversed, partner: { set: 'isla', rank: 2 } })).toBe(outfitKey(o));
+    const other: Outfit = { ...o, items: reversed, partner: { set: 'isla', rank: 2 } };
+    expect(outfitKey(other)).toBe(outfitKey(o));
+    expect(getOutfitArt(other)).toEqual(getOutfitArt(o));
     const swapped = { ...o, weapons: [...o.weapons].reverse() };
     expect(outfitKey(swapped)).not.toBe(outfitKey(o));
     expect(part(check(swapped), 'back')).not.toBe(part(check(o), 'back'));
+  });
+});
+
+describe('in-run upgrades', () => {
+  it('has six attachment points from the bottles to the belt', () => {
+    expect(MOUNT_SPOTS).toHaveLength(6);
+    expect(new Set(MOUNT_SPOTS.map(m => m.x + ',' + m.y)).size).toBe(6);
+    for (const { x, y, turn } of MOUNT_SPOTS) {
+      expect(x < 81 || x > 119 || y > 95).toBe(true);
+      expect(x).toBeLessThan(145);
+      expect(Math.abs(turn)).toBeLessThan(30);
+    }
+  });
+
+  it('draws five upgrades of each weapon including the starter', () => {
+    const devices = new Set<string>();
+    expect(WEAPONS.map(w => w.id)).toContain('popgun');
+    for (const { id } of WEAPONS) for (const rank of ranks) {
+      const { svg, box } = getMountArt(id, rank);
+      expect(box).toBe(60);
+      expect(svg).toContain('translate(30 54)');
+      checkPiece(svg, 'mount-' + id + '-' + rank);
+      devices.add(outline(svg));
+    }
+    expect(devices.size).toBe(WEAPONS.length * ranks.length);
   });
 });
