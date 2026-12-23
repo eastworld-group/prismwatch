@@ -80,3 +80,19 @@ The path gives the suit. From tier 5 the build turns it into one of twelve types
 | bram 1 | **FORTRESS** | Tower shield and furnace gauntlet, small gun turret on the shoulder | Boiler with castle top, folding armour shutters | warm window light |
 
 Colours: orange, amber, teal, pale blue, violet and green stay the enamel of the six suits. The glow tells the type.
+
+# Wardrobe: Rusty dresses for the job
+
+A bare robot is a machine, a robot in a hat and a coat is somebody. Cloth and leather against brass is what makes steampunk rich. Every role has a **hat**, a **coat** and a **gun with a glass tank** that glows in the colour of its type. Dark leather and cloth take about a third of him, so that brass and glow stand out.
+
+| Role | Hat (slot helmet) | Coat (slot armour, `tails`) | Detail that people remember |
+|---|---|---|---|
+| rook | Stoker's cap at tier 2, from tier 5 a tall hat that is a real chimney and smokes | Heavy double-layer stoker coat, short and wide | Two bent exhaust pipes on the pack, loading claw |
+| hive | Signal officer's helmet with an antenna ring | Field jacket with crossed rocket bandoliers | Tesla jars or honeycomb behind glass |
+| juno | Leather flying cap, long telescope over one eye | Long duster, split tails blowing back | Rifle with a glowing glass chamber, watch gauge on the cuff |
+| isla | Lighthouse keeper's peaked cap with a lamp | Long buttoned sea coat to the shins | Lantern hanging at the belt, frost on the hem |
+| nix | Low hat whose wide brim is a blade ring | Short ragged cape on one shoulder | Card-like throwing discs on the belt |
+| bram | Welding mask pushed up over a bald boiler head | Leather apron with tools, rolled sleeves | One forge gauntlet larger than his chest |
+
+Growth: tier 1 patched rags · 2 first hat and short coat · 3 coat in the colour of the suit · 4 brass shoulder and tails · 5 full coat, tall hat, glass tank lit · 6 hem glows, steam from the seams · 7 white and gold lining, everything lit.
+The coat moves back from the hip like the scarf, so he looks as if he flies even while he stands. Own drawings only: no bird masks, no owl, no skull, no cards or marks from any known character.

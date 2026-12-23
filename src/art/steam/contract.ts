@@ -38,6 +38,8 @@ export interface Suit {
   pack(tier: Tier, build: Build, flying: boolean): string;
   /** Tier 4 and up, frame of the pack. Drawn behind everything. May leave the canvas by 135 at tier 7. */
   wings(tier: Tier, build: Build): string;
+  /** Slot armour. Coat tails, cape or apron. Origin at the middle of the hips, +y down. `back` hangs behind the legs, else in front. */
+  tails(tier: Tier, back: boolean): string;
   /** Slot armour. Plates over the boiler chest, frame of the chest joint. */
   chest(tier: Tier): string;
   /** Origin at the shoulder joint. */
