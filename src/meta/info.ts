@@ -1,11 +1,10 @@
 import { FEATURES, type Feature, type Goal, type MetaInfo, type Save, type StageId } from '../contracts';
-import { ACHIEVEMENTS, CRATES, MILESTONES, PART_MAX, PARTS, PATHS, ROBOTS, STAGES, WEAPONS } from '../data';
+import { ACHIEVEMENTS, CRATES, MILESTONES, PART_MAX, PARTS, PATHS, ROBOTS, STAGES, WEAPONS, PROGRESSION } from '../data';
 import { apply } from './actions';
 import { bonus, power } from './config';
 import { achievementCount, orderById } from './counts';
 import { best, canMerge, mergeCount, tierOf } from './gear';
 import { byPart, hasFeature, partPrice, pathInfo, patrol, robotInfo, robots, sideChoices, slots, weaponPrice } from './progression';
-import { PROGRESSION } from './rules';
 
 const milestones = (s: Save, stage: StageId) =>
   MILESTONES.map(m => ({ ...m, done: s.milestones.includes(`${stage}:${m.wave}`) }));

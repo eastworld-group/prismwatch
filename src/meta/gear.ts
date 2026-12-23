@@ -1,8 +1,7 @@
 import type { CrateId, GearDef, GearKey, GearTier, PartSlot, Save } from '../contracts';
-import { CRATES, EPIC, GEAR, MERGE, PARTS, TIER_NAMES } from '../data';
+import { CRATES, EPIC, GEAR, MERGE, PARTS, TIER_NAMES, PROGRESSION } from '../data';
 import { Rng } from '../sim/rng';
 import { byPart, type Draft } from './progression';
-import { PROGRESSION } from './rules';
 
 const keyOf = (family: GearDef, tier: GearTier): GearKey => `${family.id}:${tier}`;
 const tiers = TIER_NAMES.map((_, i) => (i + 1) as GearTier);

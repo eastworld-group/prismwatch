@@ -90,7 +90,7 @@ export interface MetaInfo {
   /** Prime crates until an Epic is certain. */
   readonly pity: number;
   patrol(now: number): { readonly coins: number; readonly full: boolean; readonly perHour: number };
-  /** Milestone crates of a stage: waves 5, 10 and 15. */
+  /** The crates a stage pays the first time each of these waves is cleared. */
   milestones(stage: StageId): readonly { readonly wave: number; readonly crate: CrateId; readonly done: boolean }[];
   readonly orders: readonly { readonly id: string; readonly text: string; readonly progress: number; readonly need: number; readonly coins: number }[];
   readonly achievements: readonly { readonly id: string; readonly name: string; readonly text: string; readonly have: number; readonly need: number; readonly coins: number; readonly done: boolean }[];

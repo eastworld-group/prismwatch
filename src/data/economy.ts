@@ -27,6 +27,15 @@ export const ECONOMY = {
   patrol: { hours: 8, perHour: 8, perStage: 4 },
 } as const;
 
+/** Missions, loose gear and what the home screen suggests. `goodChance`: how often a loose piece is Good and not Common. */
+export const PROGRESSION = {
+  activeMissions: 3,
+  missionsPerCrate: 3,
+  healthyAbove: 80,
+  goodChance: 0.1,
+  milestoneRange: 4,
+} as const;
+
 /** Cost to reach a level, by the level reached. The first few come fast, the last ones are a goal. */
 export const partCost = (to: number): number => Math.round(8 + 4 * (to - 1) + 0.5 * (to - 1) * (to - 1));
 export const rustyCost = (to: number): number => [20, 30, 45, 60][to - 2]!;

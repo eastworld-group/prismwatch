@@ -1,8 +1,7 @@
 import type { OrderState, RunResult, Save } from '../contracts';
-import { ACHIEVEMENTS, ORDERS, WEAPONS } from '../data';
+import { ACHIEVEMENTS, ORDERS, WEAPONS, PROGRESSION } from '../data';
 import { tierOf } from './gear';
 import { hasFeature, robots, unlocked, type Draft } from './progression';
-import { PROGRESSION } from './rules';
 
 export const waveReached = (r: RunResult): number => r.wavesCleared + (r.won ? 0 : 1);
 

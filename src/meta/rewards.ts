@@ -1,10 +1,9 @@
 import { FEATURES, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CRATES, ECONOMY, FEATURE_UNLOCK, MILESTONES, STAGES, TUNING } from '../data';
+import { CRATES, ECONOMY, FEATURE_UNLOCK, MILESTONES, STAGES, TUNING, PROGRESSION } from '../data';
 import { countRun, fillOrders, orderById, payAchievements, waveReached } from './counts';
 import { looseGear, receive } from './gear';
 import { nextGoal } from './info';
 import { hasFeature, type Draft } from './progression';
-import { PROGRESSION } from './rules';
 
 export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewards } {
   const s: Draft = { ...save, runs: save.runs + 1 };

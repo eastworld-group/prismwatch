@@ -73,11 +73,14 @@ function sameShape(input: unknown, sample: unknown): boolean {
   return typeof input === typeof sample;
 }
 
-/** Reject incomplete saves before repairing individual values and rebuilding derived unlocks. */
+/**
+ * Rejects anything that is not a save, then repairs single values and rebuilds what follows from them.
+ * A missing field starts at its default, so a later version can add one without losing anybody's progress.
+ */
 export function clean(v: unknown): Save | null {
   if (!record(v) || v.version !== SAVE_VERSION) return null;
   const s: Draft = newSave();
-  if (!Object.entries(s).every(([key, value]) => sameShape(v[key], value))) return null;
+  if (!Object.entries(s).every(([key, value]) => v[key] === undefined || sameShape(v[key], value))) return null;
   if (!Object.keys(s.parts).some(slot => record(fields(v.parts)[slot]))) return null;
   s.revision = whole(v.revision, 1e12);
   s.coins = whole(v.coins);
