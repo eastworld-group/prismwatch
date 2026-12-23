@@ -8,7 +8,7 @@ export const threatRadius = (t: ThreatState) => THREATS.radius[t.kind];
 
 /** Once at the start of each wave. */
 export function planThreats(run: Battle) {
-  const { wave, config } = run.state, rng = run.threatRng, index = (wave - 1) % TUNING.waves, n = THREATS.bombs[index]!;
+  const { wave, config } = run.state, rng = run.threatRng, index = (wave - 1) % TUNING.waves, n = THREATS.bombs[index]! * run.rules.bombs;
   const plan: ThreatPlan = [];
   for (let j = 0; j < n; j++) plan.push({ tick: 100 + Math.floor((j + rng.float() * 0.8) * 640 / n), kind: 'bomb' });
   if ((THREATS.couriers as readonly number[]).includes(index + 1)) plan.push({ tick: 200 + rng.int(500), kind: 'courier' });

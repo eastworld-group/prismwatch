@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, SAVE_VERSION, SPEEDS, TRACKS, type Save, type Settings } from '../contracts';
+import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SPEEDS, TRACKS, type Save, type Settings } from '../contracts';
 import { ACHIEVEMENTS, ASCENSION, CRATES, MILESTONES, PART_MAX, PATH_AT, PATH_MAX, PATHS, RUSTY_MAX, STAGES, STAR_GOALS, WEAPON_MAX } from '../data';
 import { fillOrders, orderById } from './counts';
 import { pieces } from './gear';
@@ -11,7 +11,7 @@ export function newSave(): Save {
     path: null, rusty: 1, paths: {}, weapons: {}, sides: {}, forks: {}, turrets: {}, pads: [null, null, null, null],
     parts: byPart(() => ({ level: 1, gear: null })), gear: {}, crates: { salvage: 0, prime: 0 },
     opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
-    counts: {}, ascension: 0, ascensionBest: 0, seen: [], settings: { ...DEFAULT_SETTINGS },
+    counts: {}, colour: null, ascension: 0, ascensionBest: 0, seen: [], settings: { ...DEFAULT_SETTINGS },
   };
 }
 
@@ -110,7 +110,7 @@ export function clean(v: unknown): Save | null {
   if (record(v) && v.version === 2) v = fromV2(v);
   if (!record(v) || v.version !== SAVE_VERSION) return null;
   const s: Draft = newSave();
-  if (!Object.entries(s).every(([key, value]) => key === 'stars' || v[key] === undefined || sameShape(v[key], value))) return null;
+  if (!Object.entries(s).every(([key, value]) => key === 'stars' || key === 'colour' || v[key] === undefined || sameShape(v[key], value))) return null;
   if (!Object.keys(s.parts).some(slot => record(fields(v.parts)[slot]))) return null;
   s.revision = whole(v.revision, 1e12);
   s.coins = whole(v.coins);
@@ -142,8 +142,10 @@ export function clean(v: unknown): Save | null {
   fillOrders(s);
   s.achievements = [...new Set(array(v.achievements))].filter((id): id is string => ACHIEVEMENTS.some(a => a.id === id));
   s.counts = Object.fromEntries(Object.entries(fields(v.counts)).filter(([, n]) => finite(n)).map(([k, n]) => [k, whole(n)]));
+  s.colour = hasFeature(s, 'colour') ? FAMILY_IDS.find(f => f === v.colour) ?? null : null;
+  // Set first: whoever cleared a level when the campaign was shorter keeps Ascension.
+  s.ascensionBest = s.stagesWon.includes(10) ? whole(v.ascensionBest, ASCENSION.length) : 0;
   if (hasFeature(s, 'ascension')) {
-    s.ascensionBest = whole(v.ascensionBest, ASCENSION.length);
     s.ascension = whole(v.ascension, Math.min(ASCENSION.length, s.ascensionBest + 1));
   }
   s.seen = [...new Set(array(v.seen))].filter((x): x is string => typeof x === 'string').slice(0, 500);

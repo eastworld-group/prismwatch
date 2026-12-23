@@ -1,5 +1,5 @@
 import { FEATURES, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CRATES, ECONOMY, FEATURE_UNLOCK, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
+import { CHAPTERS, CRATES, ECONOMY, FEATURE_UNLOCK, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION } from '../data';
 import { countRun, fillOrders, orderById, payAchievements, waveReached } from './counts';
 import { looseGear, receive } from './gear';
 import { nextGoal } from './info';
@@ -59,8 +59,11 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
     }
     if (firstWin) {
       s.stagesWon = [...s.stagesWon, stage].sort((a, b) => a - b);
+      const { trophy } = STAGES.find(d => d.id === stage)!;
+      unlocks.push({ kind: 'trophy', id: String(stage), title: 'Boss trophy', text: `${trophy.text}, for good` });
       const next = STAGES.find(d => d.id === stage + 1);
       if (next) unlocks.push({ kind: 'stage', id: String(next.id), title: next.name, text: `Stage ${next.id} is open` });
+      if (CHAPTERS.some(c => c.last === stage)) award('prime', 'Chapter finished');
     }
     if (r.won && stage === STAGES.at(-1)!.id) s.ascensionBest = Math.max(s.ascensionBest, ascension);
   }

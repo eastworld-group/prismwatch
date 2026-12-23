@@ -149,7 +149,7 @@
 .pw-hear { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .pw-dots { display: inline-flex; gap: .16em; } .pw-dots i { width: .5em; height: .5em; border-radius: 50%; background: rgb(255 255 255 / .2); } .pw-dots i:nth-child(4) { margin-left: .3em; } .pw-dots .on { background: var(--f); } .pw-dots .next { background: none; box-shadow: inset 0 0 0 2px #fff; }
 [data-family=fire] { --f: #ff7a3c; } [data-family=ice] { --f: #8fe4ff; } [data-family=shock] { --f: #ffe14d; } [data-family=blast] { --f: #ff5f72; } [data-family=swarm] { --f: #7bea6a; } [data-family=force] { --f: #c79bff; } [data-family=city] { --f: #5fd6b4; }
-.pw-ui :is(.pw-art, .pw-fam, .pw-plan, .pw-unlock, .pw-list, .pw-chips) svg :is(.f) { fill: var(--f, var(--lamp)); }
+.pw-ui :is(.pm-sign, .pm-colour, .pw-art, .pw-fam, .pw-plan, .pw-unlock, .pw-list, .pw-chips) svg :is(.f) { fill: var(--f, var(--lamp)); }
 .pw-ui svg .m { fill: #8b9da1; } .pw-ui svg .k { fill: #0d1c22; } .pw-ui svg .fl, .pw-ui svg .wl, .pw-ui svg .ml { fill: none; stroke-linecap: round; stroke-linejoin: round; } .pw-ui svg .fl { stroke: var(--f, var(--lamp)); } .pw-ui svg .wl { stroke: #fff6e2; } .pw-ui svg .ml { stroke: #8b9da1; }
 .pw-cards { flex: 0 1 38em; min-height: 0; display: grid; grid-auto-rows: minmax(min-content, 12em); gap: .5em; align-content: safe end; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
 .pw-cards.many { flex-basis: 46em; grid-auto-rows: minmax(min-content, 8em); gap: .4em; }

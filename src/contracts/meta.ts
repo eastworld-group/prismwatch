@@ -1,10 +1,12 @@
 import type { CrateId, GearKey, PartSlot, PathId, RobotId, StageId, TurretId, WeaponId } from './ids';
-import type { RoadStep } from './content';
+import type { FamilyId, RoadStep } from './content';
 import type { Save, Settings } from './save';
 import type { RunConfig, RunResult } from './sim';
 import type { Outfit } from './view';
 
 export type MetaAction =
+  /** The family every run starts with. Opens with the first chapter. */
+  | { readonly kind: 'colour'; readonly family: FamilyId }
   /** Only one that is owned. */
   | { readonly kind: 'pick-path'; readonly path: PathId }
   /** Takes this path and uses it. Costs coins, and can be bought once Rusty is level 5. It starts at level 6. */
@@ -41,11 +43,11 @@ export type MetaAction =
   | { readonly kind: 'reset' };
 
 /** What the menus may show. Systems open one at a time. Parts and the robot's own level are there from the start. */
-export const FEATURES = ['crates', 'orders', 'turrets', 'path', 'weapons', 'patrol', 'endless', 'ascension'] as const;
+export const FEATURES = ['crates', 'orders', 'turrets', 'path', 'weapons', 'patrol', 'endless', 'colour', 'ascension'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export interface Unlock {
-  readonly kind: 'stage' | 'feature' | 'achievement' | 'order' | 'crate';
+  readonly kind: 'trophy' | 'stage' | 'feature' | 'achievement' | 'order' | 'crate';
   readonly id: string;
   readonly title: string;
   readonly text: string;

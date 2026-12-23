@@ -1,4 +1,4 @@
-import type { MetaAction, Save } from '../contracts';
+import { FAMILY_IDS, type MetaAction, type Save } from '../contracts';
 import { ASCENSION, CRATES, PATH_AT, partCost, turretCost, weaponCost } from '../data';
 import { fillOrders } from './counts';
 import { merge, pieces, wearBest } from './gear';
@@ -128,6 +128,10 @@ export function apply(save: Save, action: MetaAction): Save | null {
       s.patrolSince = action.now;
       break;
     }
+    case 'colour':
+      if (!hasFeature(s, 'colour') || !FAMILY_IDS.includes(action.family) || s.colour === action.family) return null;
+      s.colour = action.family;
+      break;
     case 'ascension':
       if (!hasFeature(s, 'ascension') || !Number.isInteger(action.level)
         || action.level < 0 || action.level > Math.min(ASCENSION.length, s.ascensionBest + 1)) return null;

@@ -13,6 +13,7 @@ export const byPart = <T>(get: (slot: PartSlot) => T) =>
 
 export function hasFeature(s: Save, feature: Feature): boolean {
   const rule = FEATURE_UNLOCK[feature];
+  if (feature === 'ascension' && s.ascensionBest) return true;
   return s.runs >= (rule.runs ?? 0) && s.rusty >= (rule.rusty ?? 0)
     && (!rule.stage || s.stagesWon.includes(rule.stage)) && (!rule.path || pathCount(s) > 0);
 }

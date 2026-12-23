@@ -21,17 +21,21 @@ const regular = ENEMIES.filter(def => def.points > 0);
 /** How much tougher enemies get from this wave to the next. */
 export const waveGrowth = (wave: number) => wave < TUNING.hpGrowth.lateFrom ? TUNING.hpGrowth.early : TUNING.hpGrowth.late;
 
-function appendWave(plan: Spawn[], rng: Rng, wave: Wave, start: number, growth: number) {
+type Crowd = Pick<Battle['rules'], 'horde' | 'hordeHp' | 'elites'>;
+function appendWave(plan: Spawn[], rng: Rng, wave: Wave, start: number, growth: number, crowd?: Crowd) {
   const groups = [];
   for (const [kind, enemy] of ENEMIES.entries()) {
-    let remaining = wave.enemies[enemy.id] ?? 0;
+    let remaining = Math.ceil((wave.enemies[enemy.id] ?? 0) * (crowd?.horde ?? 1));
     while (remaining > 0) {
       const size = enemy.id === 'swarmer' ? Math.min(FOES.pack, remaining) : 1;
       groups.push({ kind, size, points: enemy.points, elite: false });
       remaining -= size;
     }
   }
+  // Where elites lead every wave, it is the toughest machine of that wave.
+  const leader = !wave.elite && !wave.boss && crowd?.elites ? groups.reduce((a, b) => b.points > a.points ? b : a).kind : -1;
   if (wave.elite) groups.push({ kind: kinds.get(wave.elite.enemy)!, size: 1, points: wave.elite.points, elite: true });
+  else if (leader >= 0) groups.push({ kind: leader, size: 1, points: WAVE.elitePoints, elite: true });
   for (let i = groups.length - 1; i > 0; i--) {
     const other = rng.int(i + 1);
     [groups[i], groups[other]] = [groups[other]!, groups[i]!];
@@ -40,16 +44,16 @@ function appendWave(plan: Spawn[], rng: Rng, wave: Wave, start: number, growth: 
     const tick = start + Math.floor(j * TUNING.spawnTicks / groups.length);
     const spacing = 2 * ENEMIES[kind]!.radius;
     const x = FOES.margin + rng.int(FIELD_W - 2 * FOES.margin - (size - 1) * spacing + 1);
-    const hp = points * TUNING.hpPerPoint * growth * (wave.elite ? TUNING.eliteWaveHp : 1);
+    const hp = points * TUNING.hpPerPoint * growth * (wave.elite ? TUNING.eliteWaveHp : 1) * (crowd?.hordeHp ?? 1);
     for (let k = 0; k < size; k++) plan.push({ tick, kind, points, elite, x: x + k * spacing, hp });
   });
 }
 
-export function schedule(stage: StageDef, rng: Rng, growth = 1): Spawn[] {
+export function schedule(stage: StageDef, rng: Rng, growth = 1, crowd?: Crowd): Spawn[] {
   const plan: Spawn[] = [];
   growth *= TUNING.stageHp[stage.id - 1]!;
   stage.waves.forEach((wave, index) => {
-    appendWave(plan, rng, wave, index * TUNING.waveTicks, growth);
+    appendWave(plan, rng, wave, index * TUNING.waveTicks, growth, crowd);
     growth *= waveGrowth(index + 1);
   });
   return plan;
@@ -86,6 +90,7 @@ export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, poi
   e.points[i] = points;
   e.shield[i] = hp * def.shieldShare;
   e.hp[i] = e.maxHp[i] = hp - e.shield[i]!;
+  if (points) e.shield[i]! += hp * run.rules.shield;
   e.durability[i] = hp;
   e.x[i] = e.prevX[i] = x;
   e.y[i] = e.prevY[i] = y;

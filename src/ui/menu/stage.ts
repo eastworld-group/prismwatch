@@ -1,10 +1,11 @@
-import type { StageDef, StageId } from '../../contracts';
-import { STAR_GOALS, starPay } from '../../data';
+import type { FamilyId, StageDef, StageId } from '../../contracts';
+import { CARDS, CHAPTERS, FAMILIES, STAR_GOALS, starPay, STARTERS } from '../../data';
 import { paintCity } from '../../render/game/city';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { CRATE_ART } from './gearIcons';
-import { frontier, stageBoss, stageLook, stageName, WAVES } from './logic';
+import { familySign } from '../game/pictures';
+import { chapterOf, frontier, stageBoss, stageLook, stageName, stageTrophy, stageTwists, WAVES } from './logic';
 import { keyed, stepper, type Ctx, type Sheet } from './parts';
 import { stageStars, starGoals } from './stars';
 
@@ -41,6 +42,20 @@ export function waveLine(ctx: Ctx, stage: StageId, reached: number, from = reach
   return line;
 }
 
+/** A family as a sign in its colour, with its name for whoever cannot see it. */
+const sign = (id: FamilyId) => {
+  const el = h('span', 'pm-sign', pic(familySign(id)));
+  el.dataset['family'] = id;
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', FAMILIES.find((f) => f.id === id)!.name);
+  return el;
+};
+/** The rules of a stage, each with the colours that do well against it. */
+const twistList = (id: StageId): HTMLElement | null => {
+  const twists = stageTwists(id);
+  return twists.length ? h('ul', 'pm-twists', ...twists.map((t) => h('li', '', h('span', '', h('strong', '', t.name), t.text), h('span', 'pm-helps', h('span', 'pm-dim', 'Try'), ...t.helps.map(sign))))) : null;
+};
+
 export interface Stages {
   readonly stage: StageId;
   readonly endless: boolean;
@@ -59,7 +74,8 @@ export function createStages(ctx: Ctx): Stages {
   const pick = (id: StageId, noEnd: boolean) => { stage = id; endless = noEnd; ctx.sound('tap'); ctx.sheet(null); };
 
   function map(): Sheet {
-    let note = '', open: StageId | null = null;
+    let note = '', open: StageId | null = null, chapter = chapterOf(current());
+    const turn = (by: number) => { chapter += by; open = null; ctx.sound('tap'); ctx.refresh(); };
     const ascension = (by: number) => {
       const { save } = meta;
       note = ctx.act({ kind: 'ascension', level: save.ascension + by }, 'tap', true) ? '' : `Win the last stage at Ascension ${save.ascension} first`;
@@ -75,23 +91,38 @@ export function createStages(ctx: Ctx): Stages {
           return el;
         };
         let collapse: (() => void) | undefined;
+        const part = CHAPTERS[chapter]!, here = info.stages.filter((s) => s.id >= part.first && s.id <= part.last), done = here.filter((s) => s.won).length;
+        const starts = save.colour ? STARTERS[save.colour].filter((_, i) => info.stages.find((s) => s.id === CHAPTERS[i]!.last)!.won).map((id) => CARDS.find((c) => c.id === id)!.name).join(' and ') : '';
+        const colours = !info.features.colour ? null : h('section', 'pm-colours', h('strong', '', 'Your colour'),
+          h('span', 'pm-dim', save.colour ? `Every run starts with ${starts}` : 'Choose one. Every run then starts with a card of it'),
+          h('div', '', ...FAMILIES.map((f) => {
+            const el = keyed(button(`pm-colour ${save.colour === f.id ? 'on' : ''}`, () => { ctx.act({ kind: 'colour', family: f.id }, 'tap', true); ctx.refresh(); }, pic(familySign(f.id)), h('span', '', f.name)), `colour-${f.id}`);
+            el.dataset['family'] = f.id;
+            el.setAttribute('aria-pressed', String(save.colour === f.id));
+            return el;
+          })));
         return [
           info.features.ascension ? h('div', 'pm-ascension', stepper('Lower Ascension', ICONS.left, save.ascension > 0, () => ascension(-1), 'asc-down'),
             h('span', '', pic(ICONS.ascension), `Ascension ${save.ascension}`), stepper('Higher Ascension', ICONS.right, true, () => ascension(1), 'asc-up')) : null,
           note ? h('p', 'pm-note', note) : null,
           isEndless() ? null : waveLine(ctx, current(), info.stages.find((s) => s.id === current())!.best),
-          info.features.endless ? row('endless', null, isEndless(), 'Endless', save.bestEndless ? `Best: wave ${save.bestEndless}` : 'No final wave. How far can you get?', null, () => pick(current(), true)) : null,
-          ...info.stages.map((s) => {
+          colours,
+          h('div', 'pm-chapter', stepper('Chapter before', ICONS.left, chapter > 0, () => turn(-1), 'chapter-down'),
+            h('span', '', h('strong', '', `Chapter ${chapter + 1}: ${part.name}`), h('span', 'pm-dim', done ? `${done} of ${here.length} won` : part.text)),
+            stepper('Next chapter', ICONS.right, chapter < CHAPTERS.length - 1, () => turn(1), 'chapter-up')),
+          ...here.map((s) => {
             const left = info.milestones(s.id).filter((m) => !m.done).length, boss = stageBoss(s.id);
             const tag = h('span', 'pm-place-tag', stageStars(s.stars),
               !s.open ? pic(ICONS.padlock) : left ? h('span', 'pm-left', pic(CRATE_ART.salvage), `x${left}`) : null);
             const goals = starGoals(STAR_GOALS.map(({ text }, i) => ({ text, have: s.stars[i]!, fresh: false })));
             const choose = s.open ? keyed(button('pw-plate pw-main', () => pick(s.id, false), `Choose stage ${s.id}`), `choose-${s.id}`)
               : h('p', 'pm-dim', `Win stage ${s.id - 1} to open`);
-            const detail = h('div', 'pm-place-detail', goals,
+            const twists = stageTwists(s.id).map((t) => t.name).join(' and ');
+            const detail = h('div', 'pm-place-detail', twistList(s.id),
+              h('p', 'pm-prize', pic(ICONS.goals), h('span', '', h('strong', '', s.won ? 'Trophy won ' : 'Trophy '), stageTrophy(s.id))), goals,
               h('p', 'pm-dim', s.stars.every(Boolean) ? 'All stars earned' : `${starPay(s.id)} coins per new star · All three earn a Prime crate`), choose);
             const place = row(`stage-${s.id}`, stageLook(s.id), !isEndless() && s.id === current(),
-              `${s.id}. ${stageName(s.id)}`, `${boss ?? 'No boss'}. Best: ${s.best} of ${WAVES} waves`, tag, () => {
+              `${s.id}. ${stageName(s.id)}`, s.best && !s.won ? `${twists || boss}. Best: ${s.best} of ${WAVES} waves` : `${twists ? `${twists}. ` : ''}${boss ?? 'No boss'}`, tag, () => {
                 ctx.sound('tap');
                 const expand = detail.hidden;
                 collapse?.();
@@ -113,6 +144,7 @@ export function createStages(ctx: Ctx): Stages {
             const entry = h('div', 'pm-stage-entry', place, detail);
             return entry;
           }),
+          info.features.endless ? row('endless', null, isEndless(), 'Endless', save.bestEndless ? `Best: wave ${save.bestEndless}` : 'No final wave. How far can you get?', null, () => pick(current(), true)) : null,
         ];
       },
     };
@@ -125,7 +157,7 @@ export function createStages(ctx: Ctx): Stages {
     line() {
       const { save, info } = meta, id = current(), noEnd = isEndless(), where = noEnd ? 'Endless' : `Stage ${id}`;
       const el = keyed(button('pm-where', () => { ctx.sound('tap'); ctx.sheet(map()); },
-        h('strong', '', where), h('span', '', stageName(id), info.features.ascension && save.ascension && !noEnd ? `, Ascension ${save.ascension}` : null), pic(ICONS.right)), 'map');
+        h('strong', '', where), h('span', '', stageName(id), !noEnd && stageTwists(id).length ? `: ${stageTwists(id).map((t) => t.name).join(' and ')}` : null, info.features.ascension && save.ascension && !noEnd ? `, Ascension ${save.ascension}` : null), pic(ICONS.right)), 'map');
       el.setAttribute('aria-label', `${where}, ${stageName(id)}. Choose another`);
       return el;
     },

@@ -1,12 +1,12 @@
 import type { RobotId, WeaponId } from '../../contracts';
-import { CARDS, CRATES, FAMILIES, GEAR, PART_MAX, PARTS, PATH_AT, PATHS, PERK_TIERS, RUSTY_MAX, STAGES, TIER_NAMES, TRAITS, TUNING, TURRET_MAX, WEAPON_MAX, WEAPONS } from '../../data';
+import { CARDS, CHAPTERS as JOURNEY, CRATES, FAMILIES, GEAR, PART_MAX, PARTS, PATH_AT, PATHS, PERK_TIERS, RUSTY_MAX, STAGES, TIER_NAMES, TRAITS, TUNING, TURRET_MAX, WEAPON_MAX, WEAPONS } from '../../data';
 import { lookTier } from '../../art/registry';
 import { button, h, pic } from '../game/dom';
 import { ICONS, shapeSvg, skillIcon } from '../game/icons';
 import { familySign } from '../game/pictures';
 import { portrait } from './art';
 import { gearIcon, PART_ICONS } from './gearIcons';
-import { mark, pathDef, robotDef, roadLevels, stageBoss, stageName, turretDef, WAVES, weaponAt } from './logic';
+import { chapterOf, frontier, mark, pathDef, robotDef, roadLevels, stageBoss, stageName, turretDef, WAVES, weaponAt } from './logic';
 import { group, keyed, weaponName, weaponPic, type Ctx, type Screen } from './parts';
 import { turretPic } from './wall';
 
@@ -44,7 +44,10 @@ export function createGuide(ctx: Ctx): Guide {
       group('What you keep, win or lose',
         fact(pic(ICONS.coins), 'Coins and crates', 'A lost run pays too. The further you get, the more it pays.'),
         fact(pic(ICONS.robots), 'Every upgrade', 'Your robot, parts, weapons and gear never go back.')),
-      group(`The road ahead: ${won} of ${STAGES.length} stages won`, h('ol', 'pm-journey', ...stages.map((s) => h('li', s.won ? 'done' : s.open ? 'next' : 'later',
+      group('Chapters',
+        ...JOURNEY.map((c, i) => fact(pic(stages.find((s) => s.id === c.last)!.won ? ICONS.check : ICONS.right), `${i + 1}. ${c.name}`, `${c.text}. Stages ${c.first} to ${c.last}.`)),
+        fact(pic(ICONS.goals), 'Trophies', 'The boss of every stage leaves one. It makes your robot stronger for good.')),
+      group(`The road ahead: ${won} of ${STAGES.length} stages won`, h('ol', 'pm-journey', ...stages.filter((s) => chapterOf(s.id) === chapterOf(frontier(meta))).map((s) => h('li', s.won ? 'done' : s.open ? 'next' : 'later',
         h('span', 'pm-road-node', s.won ? pic(ICONS.check) : String(s.id)), h('span', 'pm-journey-words', h('strong', '', stageName(s.id)), h('span', 'pm-dim', `Boss: ${stageBoss(s.id)}`)))))),
       h('p', 'pm-dim', 'After the last stage come Endless, with no final wave, and Ascension, ten harder versions of the whole campaign.'),
     ];

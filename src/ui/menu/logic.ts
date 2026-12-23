@@ -13,7 +13,7 @@ export const TABS: readonly Tab[] = Object.values(GROUPS).flat();
 
 /** Which features live on which tab. A tab shows once one of them is open. */
 const TAB_FEATURES: Readonly<Record<Tab, readonly Feature[]>> = {
-  paths: ['path'], parts: [], weapons: ['weapons'], wall: ['turrets'], home: ['endless', 'ascension'], crates: ['crates'], goals: ['orders', 'patrol'],
+  paths: ['path'], parts: [], weapons: ['weapons'], wall: ['turrets'], home: ['endless', 'colour', 'ascension'], crates: ['crates'], goals: ['orders', 'patrol'],
 };
 /** The upgrade tree and the parts are there from the first day, so everybody sees how far it goes. */
 export const openTabs = ({ info }: Known): Tab[] => TABS.filter((t) => t === 'home' || t === 'paths' || t === 'parts' || TAB_FEATURES[t].some((f) => info.features[f]));
@@ -162,6 +162,9 @@ export function stageBoss(id: StageId): string | null {
   const boss = [...(stageDef(id)?.waves ?? [])].reverse().find((w) => w.boss)?.boss;
   return boss ? data.BOSSES.find((b) => b.id === boss)?.name ?? null : null;
 }
+export const stageTwists = (id: StageId) => (stageDef(id)?.twists ?? []).map((t) => data.TWISTS.find((d) => d.id === t)!);
+export const stageTrophy = (id: StageId): string => stageDef(id)!.trophy.text;
+export const chapterOf = (id: StageId): number => data.CHAPTERS.findIndex((c) => id <= c.last);
 /** The stage to play next: the newest one not won yet, or the last. */
 export const frontier = ({ info }: Known): StageId => (info.stages.find((s) => s.open && !s.won) ?? info.stages.filter((s) => s.open).at(-1))?.id ?? 1;
 

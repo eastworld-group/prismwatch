@@ -8,6 +8,7 @@ export function createSimWith(draft: Draft, slugs?: Battle['slugs']): CreateSim 
   return config => {
     const run = createBattle(config, draft);
     run.slugs = slugs;
+    if (config.start) draft.begin(run, config.start);
     const { state, events } = run;
     return {
       state,

@@ -90,3 +90,5 @@
   .campaign .pm-pay .pm-parts { grid-column: 1 / -1; }
   .campaign .pm-scroll:not(.expanded) :is(.pm-parts, .pm-waves, .pm-found-list > li:not(.crates), .pm-unlocks, .pm-group, .pm-goal) { display: none; }
 }
+/* The number alone, so it never runs into the title. */
+[data-text="large"] .pm-purse .pm-dim { display: none; }

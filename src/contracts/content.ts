@@ -86,8 +86,8 @@ export interface PartDef {
   /** What gear of each tier adds, common first. */
   readonly perTier: readonly [CardEffect, CardEffect, CardEffect, CardEffect, CardEffect];
   readonly tierText: readonly [string, string, string, string, string];
-  /** New abilities, not numbers, at levels 5, 15 and 25. */
-  readonly marks: readonly { readonly level: 5 | 15 | 25; readonly text: string; readonly effect: CardEffect }[];
+  /** New abilities, not numbers. */
+  readonly marks: readonly { readonly level: 5 | 15 | 25 | 40 | 55; readonly text: string; readonly effect: CardEffect }[];
 }
 
 /** A kind of gear. The same family exists in all 5 tiers. */
@@ -189,11 +189,26 @@ export interface RobotDef {
   };
 }
 
+/** What makes a stage of a later chapter play differently. */
+export const TWIST_IDS = ['rush', 'horde', 'plated', 'elites', 'dry', 'bombs', 'menders', 'fury', 'packs', 'brood'] as const;
+export type TwistId = (typeof TWIST_IDS)[number];
+export interface TwistDef {
+  readonly id: TwistId;
+  readonly name: string;
+  readonly text: string;
+  /** Families that do well against it. Measured with simulated players. */
+  readonly helps: readonly [FamilyId, FamilyId];
+}
+
 export interface StageDef {
   readonly id: StageId;
   readonly name: string;
   /** Which sky and city the renderer paints. */
   readonly look: 'night' | 'dusk' | 'furnace' | 'storm' | 'ice' | 'void' | 'toxic' | 'ash' | 'mirror' | 'crown';
+  /** None in the first chapter, one in the second, two in the third. */
+  readonly twists: readonly TwistId[];
+  /** Won with the first win, and kept for good. */
+  readonly trophy: { readonly text: string; readonly effect: CardEffect };
   /** A boss wave has a boss, and only the escort listed. Its health comes from the boss, not the wave budget. */
   readonly waves: readonly { readonly enemies: Readonly<Partial<Record<EnemyId, number>>>; readonly elite?: { readonly enemy: EnemyId; readonly points: number }; readonly boss?: BossId; /** A smaller, weaker boss with one attack, in the middle of a stage. The wave goes on around it. */ readonly mini?: BossId }[];
 }

@@ -8,11 +8,15 @@ export interface Career { readonly player: number; readonly slugs: { fired: numb
 
 const slots: readonly PartSlot[] = ['barrel', 'loader', 'plating', 'generator', 'optics', 'toolkit'];
 
+/** A colour that suits the path, for every run after the first chapter. */
+const COLOURS = { missile: 'blast', laser: 'fire', blade: 'force' } as const;
+
 type Forks = readonly [0 | 1, 0 | 1, 0 | 1];
 
 export function spend(meta: Meta, path: PathId, forks: Forks): number {
   let bought = 0;
   for (const crate of ['salvage', 'prime'] as const) while (meta.openCrate(crate));
+  if (meta.info.features.colour && !meta.save.colour) meta.act({ kind: 'colour', family: COLOURS[path] });
   meta.act({ kind: 'merge-all' });
   meta.act({ kind: 'wear-best' });
   for (;;) {

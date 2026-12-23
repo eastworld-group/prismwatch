@@ -1,5 +1,5 @@
 import type { CardEffect, PartDef, RunConfig, Save } from '../contracts';
-import { ECONOMY, FINAL_DAMAGE, PARTS, PATH_AT, PATHS, PERK_TIERS, TRAITS, TUNING, TURRET, robotLevelEffect, weaponLevelEffect } from '../data';
+import { CHAPTERS, ECONOMY, FINAL_DAMAGE, PARTS, PATH_AT, PATHS, PERK_TIERS, STAGES, STARTERS, TRAITS, TUNING, TURRET, robotLevelEffect, weaponLevelEffect } from '../data';
 import { pieces } from './gear';
 import { currentPath, robotInfo, slots } from './progression';
 import { armed } from './turrets';
@@ -49,13 +49,16 @@ function build(s: Save) {
     effects.push(part.perTier[tier - 1]!);
     if (tier >= PERK_TIERS[0]) effects.push(family.perks[tier >= PERK_TIERS[1] ? 1 : 0].effect);
   }
+  for (const { id, trophy } of STAGES) if (s.stagesWon.includes(id)) effects.push(trophy.effect);
   // A share of everything bought, so it is what it says at any level.
   if (path && robotLevel >= PATH_AT.final) effects.push({ kind: 'stat', stat: 'damage', amount: FINAL_DAMAGE * (1 + effects.reduce((sum, e) => sum + damageIn(e), 0)) });
   return { robot, robotLevel, loadout, effects, turrets: armed(s) };
 }
 
 export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | 'endless'>): RunConfig {
-  return { ...options, ...build(s), ascension: options.endless ? 0 : s.ascension };
+  // One card of the chosen colour for each finished chapter, two at most.
+  const start = s.colour ? STARTERS[s.colour].filter((_, i) => s.stagesWon.includes(CHAPTERS[i]!.last)) : [];
+  return { ...options, ...build(s), start, ascension: options.endless ? 0 : s.ascension };
 }
 
 function loadoutPower(s: Save): number {

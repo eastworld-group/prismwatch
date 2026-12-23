@@ -15,6 +15,8 @@ export interface RunConfig {
   readonly loadout: readonly WeaponId[];
   /** Everything permanent: levels, traits, parts, gear. The sim does not know where they came from. */
   readonly effects: readonly CardEffect[];
+  /** Cards the run starts with. */
+  readonly start?: readonly CardId[];
   /** 0 to 10. */
   readonly ascension: number;
   /** Guns on the wall. Pads 0 and 1 stand left of the robot, 2 and 3 right of it. */

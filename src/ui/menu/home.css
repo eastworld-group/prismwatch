@@ -52,3 +52,23 @@
 .pm-place-detail .pm-star-goals { display: grid; gap: .3em; }
 .pm-place-detail li { display: flex; align-items: center; gap: .5em; }
 .pm-place-detail .pw-btn { font-size: 1.1em; }
+
+/* Chapters. The map holds one at a time. */
+.pm-chapter { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5em; margin-top: .3em; text-align: center; line-height: 1.25; }
+.pm-chapter > span { display: grid; }
+.pm-chapter strong { font-size: 1.1em; }
+.pm-twists { display: grid; gap: .5em; margin: 0; padding: 0; list-style: none; }
+.pm-place-detail .pm-twists li { justify-content: space-between; line-height: 1.25; }
+.pm-twists li > span:first-child { display: grid; }
+.pm-twists strong { color: var(--lamp); }
+.pm-helps { display: inline-flex; align-items: center; gap: .35em; flex: none; }
+.pm-sign { display: inline-flex; font-size: 1.5em; color: var(--f, var(--bone)); }
+.pm-prize { display: flex; align-items: center; gap: .6em; margin: 0; line-height: 1.25; }
+.pm-prize .pw-pic { font-size: 1.5em; color: var(--lamp); }
+.pm-prize.new { padding: .6em .8em; background: #3a3020; box-shadow: inset 3px 0 0 var(--lamp); }
+.pm-prize.new > span { display: grid; }
+.pm-colours { display: grid; gap: .25em; line-height: 1.25; }
+.pm-colours > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25em; margin-top: .2em; }
+.pm-ui .pm-colour { display: grid; justify-items: center; align-content: center; gap: .15em; min-height: 3.6em; padding: .3em 0; background: var(--deep); color: var(--f, var(--bone)); }
+.pm-colour .pw-pic { font-size: 1.5em; } .pm-colour span { font-size: .72em; }
+.pm-ui .pm-colour.on { background: #3a3020; box-shadow: inset 0 -3px 0 var(--f, var(--lamp)); }

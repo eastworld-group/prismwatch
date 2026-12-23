@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { HOOKS, STATS } from '../contracts/content';
+import { HOOKS, STATS, TWIST_IDS } from '../contracts/content';
 import { FIELD_W, TICKS_PER_SECOND } from '../contracts';
-import { ASCENSION, ascensionRules, BOSSES, CARDS, CRATES, ECONOMY, ENEMIES, GEAR, levelCost, partCost, PARTS, PATHS, ROBOTS, STAGES, TUNING, WEAPONS } from './index';
+import { ASCENSION, ascensionRules, BOSSES, CARDS, CHAPTERS, CRATES, ECONOMY, ENEMIES, FAMILIES, GEAR, levelCost, partCost, PARTS, PATHS, ROBOTS, STAGES, stageRules, STARTERS, TUNING, TWISTS, WEAPONS } from './index';
 
 const points = Object.fromEntries(ENEMIES.map((e) => [e.id, e.points]));
 
 describe('content', () => {
   it('gives every stage its own boss and brings an earlier boss back on wave eight', () => {
-    expect(STAGES.map(s => s.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    const finals = STAGES.map(s => s.waves.at(-1)!);
+    expect(STAGES.map(s => s.id)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+    const finals = STAGES.slice(0, 10).map(s => s.waves.at(-1)!);
     expect(finals.map(w => w.boss)).toEqual(BOSSES.map(b => b.id));
     expect(new Set(finals.map(w => w.boss)).size).toBe(10);
     finals.forEach((wave, i) => {
@@ -18,6 +18,29 @@ describe('content', () => {
       expect(!!Object.keys(wave.enemies).length).toBe(i >= 6);
       expect(wave.elite).toBeUndefined();
     });
+  });
+
+  it('gives later chapters twists that change something, and every stage a trophy', () => {
+    expect(TUNING.stageHp).toHaveLength(STAGES.length);
+    expect(CHAPTERS.flatMap(c => [c.first, c.last])).toEqual([1, 10, 11, 20, 21, 30]);
+    STAGES.forEach(({ id, twists, trophy, waves }, i) => {
+      expect(twists, `${id}`).toHaveLength(Math.floor(i / 10));
+      expect(trophy.text.length).toBeLessThan(60);
+      const foes = new Set(waves.flatMap(w => Object.keys(w.enemies)));
+      if (twists.includes('menders')) expect(foes).toContain('mender');
+      if (twists.includes('brood')) expect(foes).toContain('splitter');
+      expect(waves.filter(w => w.mini)).toHaveLength(twists.includes('packs') ? 3 : 1);
+      // The small boss is never the one that waits at the end.
+      expect(waves.every(w => w.mini !== waves.at(-1)!.boss || id === 1)).toBe(true);
+    });
+    expect(new Set(STAGES.flatMap(s => s.twists))).toEqual(new Set(TWIST_IDS));
+    expect(TWISTS.map(t => t.id)).toEqual([...TWIST_IDS]);
+    const plain = JSON.stringify(stageRules(0, []));
+    for (const id of TWIST_IDS) if (id !== 'packs') expect(JSON.stringify(stageRules(0, [id])), id).not.toBe(plain);
+    for (const [family, cards] of Object.entries(STARTERS)) for (const id of cards) {
+      const card = CARDS.find(c => c.id === id)!;
+      expect([card.family, card.needs?.weapons]).toEqual([family, undefined]);
+    }
   });
 
   it.each(BOSSES)('$name leaves time to aim even at maximum ascension', boss => {
@@ -70,20 +93,20 @@ describe('content', () => {
     for (const h of hooks) expect(HOOKS).toContain(h);
     expect(stats.length).toBeLessThanOrEqual(CARDS.length / 2);
   });
-  it('gives each part three distinct abilities with the parameters used by combat', () => {
+  it('gives each part five distinct abilities with the parameters used by combat', () => {
     expect(PARTS.map(p => p.name)).toEqual(['Firepower', 'Trigger', 'City wall', 'Energy core', 'Power Shot', 'Repair crew']);
     for (const { marks } of PARTS) {
-      expect(marks.map(m => m.level)).toEqual([5, 15, 25]);
+      expect(marks.map(m => m.level)).toEqual([5, 15, 25, 40, 55]);
       for (const { effect } of marks) {
         if (effect.kind !== 'behaviour') continue;
-        const card = CARDS.map(c => c.effect).find(e => e.kind === 'behaviour' && e.hook === effect.hook);
+        const card = [...CARDS.map(c => c.effect), ...FAMILIES.flatMap(f => f.steps.map(s => s.effect))].find(e => e.kind === 'behaviour' && e.hook === effect.hook);
         expect(card?.kind === 'behaviour' && Object.keys(card.params).sort()).toEqual(Object.keys(effect.params).sort());
       }
     }
-    expect(PARTS.flatMap(p => p.marks.map(({ effect: e }) => e.kind === 'behaviour' ? e.hook : e.kind === 'flat' ? e.flat : e.kind === 'stat' ? e.stat : null))).toEqual([
-      'execute', 'armour-break', 'tenth-shot', 'opening-salvo', 'reserve-rack', 'power-rush',
-      'emergency-weld', 'repulse', 'spare-heart', 'salvage', 'pressure-valve', 'offers',
-      'power-size', 'power-echo', 'power-chain', 'bomb-heal', 'rerolls', 'counterweight',
+    expect(PARTS.flatMap(p => p.marks.map(({ effect: e }) => e.kind === 'behaviour' ? e.hook : e.kind === 'flat' ? e.flat : e.kind === 'stat' ? e.stat : 'both'))).toEqual([
+      'execute', 'armour-break', 'tenth-shot', 'execute', 'tenth-shot', 'opening-salvo', 'reserve-rack', 'power-rush', 'opening-salvo', 'escort',
+      'emergency-weld', 'repulse', 'spare-heart', 'guard', 'last-stand', 'salvage', 'pressure-valve', 'offers', 'blackout', 'start-energy',
+      'power-size', 'power-echo', 'power-chain', 'power-freeze', 'power-fan', 'bomb-heal', 'rerolls', 'counterweight', 'emergency-weld', 'both',
     ]);
   });
 

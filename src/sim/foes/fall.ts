@@ -7,7 +7,7 @@ const speedPerTick = ENEMIES.map(enemy => enemy.speed / TICKS_PER_SECOND);
 export function fallSpeed(run: Battle, i: number) {
   const e = run.state.enemies;
   const kind = e.kind[i]!, id = ENEMIES[kind]!.id;
-  let dy = speedPerTick[kind]! * e.slow[i]! * (e.elite[i] ? ELITE.speed * run.rules.eliteSpeed : 1);
+  let dy = speedPerTick[kind]! * run.rules.speed * e.slow[i]! * (e.elite[i] ? ELITE.speed * run.rules.eliteSpeed : 1);
   if (id === 'warhead' || id === 'dart') {
     const y = e.y[i]!;
     dy *= FOES.fallFrom + (FOES.fallTo - FOES.fallFrom) * Math.max(0, y / TUNING.baseLine);

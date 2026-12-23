@@ -29,7 +29,7 @@ export const ECONOMY = {
   /** Found on the field. */
   perElite: 10, perBoss: 25,
   /** Each stage after the first pays this much more. */
-  perStage: 0.55,
+  perStage: 0.4,
   perAscension: 0.15,
   /** Endless pays per wave only up to here, so waiting is never the best plan. */
   endlessWaves: 60,
@@ -62,7 +62,7 @@ export const partCost = (to: number): number => Math.round(8 + 4 * (to - 1) + 0.
 /** What each purchase on the road costs. Up to 5 it is Rusty. 6 is the path itself, see `firstPath` and `openPath`. */
 export const levelCost = (to: number): number => (to < 6 ? [20, 30, 45, 60][to - 2]! : 60 + 20 * (to - 7) + (to - 7) * (to - 7));
 export const weaponCost = (to: number): number => 20 + 10 * (to - 2);
-export const RUSTY_MAX = 5, PATH_MAX = 20, WEAPON_MAX = 20, TURRET_MAX = 20;
+export const RUSTY_MAX = 5, PATH_MAX = 20, WEAPON_MAX = 40, TURRET_MAX = 20;
 
 /** One new system at a time. `rusty` is Rusty's level, `path` any path owned. */
 export const FEATURE_UNLOCK: Readonly<Record<Feature, { readonly runs?: number; readonly stage?: StageId; readonly rusty?: number; readonly path?: true; readonly title: string; readonly text: string }>> = {
@@ -73,7 +73,8 @@ export const FEATURE_UNLOCK: Readonly<Record<Feature, { readonly runs?: number; 
   weapons: { path: true, title: 'Weapons', text: 'Raise the weapons of your path, and choose how they grow' },
   patrol: { stage: 1, title: 'Patrol', text: 'Your robot gathers coins while you are away' },
   endless: { stage: 3, title: 'Endless', text: 'No final wave. How far can you get?' },
-  ascension: { stage: 10, title: 'Ascension', text: 'Ten harder versions of the whole campaign, with better pay' },
+  colour: { stage: 10, title: 'Your colour', text: 'Choose a colour. Every run now starts with a card of it' },
+  ascension: { stage: 30, title: 'Ascension', text: 'Ten harder versions of the whole campaign, with better pay' },
 };
 
 export interface OrderDef {
@@ -122,16 +123,16 @@ const steps = (id: string, count: string, text: (n: string) => string, list: rea
   list.map(([name, need, coins]) => ({ id: `${id}-${need}`, name, text: text(need.toLocaleString('en-US')), count, need, coins }));
 /** One-time goals. Counts come from the save's lifetime counts or its present state. */
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
-  ...steps('kills', 'kills', (n) => `Destroy ${n} machines`, [['First shift', 100, 20], ['Clean skies', 1000, 40], ['Wrecking yard', 5000, 80], ['Nothing gets through', 20000, 150]]),
-  ...steps('bosses', 'bosses', (n) => (n === '1' ? 'Destroy a boss' : `Destroy ${n} bosses`), [['Bigger they are', 1, 40], ['Giant hunter', 10, 80], ['Boss of bosses', 40, 150]]),
-  ...steps('stages', 'stages', (n) => (n === '1' ? 'Win a stage' : `Win ${n} stages`), [['City holds', 1, 30], ['On the map', 3, 50], ['Halfway home', 5, 80], ['Last one standing', 10, 200]]),
+  ...steps('kills', 'kills', (n) => `Destroy ${n} machines`, [['First shift', 100, 20], ['Clean skies', 1000, 40], ['Wrecking yard', 5000, 80], ['Nothing gets through', 20000, 150], ['A sky without end', 100000, 800]]),
+  ...steps('bosses', 'bosses', (n) => (n === '1' ? 'Destroy a boss' : `Destroy ${n} bosses`), [['Bigger they are', 1, 40], ['Giant hunter', 10, 80], ['Boss of bosses', 40, 150], ['Trophy hall', 150, 600]]),
+  ...steps('stages', 'stages', (n) => (n === '1' ? 'Win a stage' : `Win ${n} stages`), [['City holds', 1, 30], ['On the map', 3, 50], ['Halfway home', 5, 80], ['Last one standing', 10, 200], ['Beyond the wall', 20, 600], ['The machine stops', 30, 1500]]),
   ...steps('blocked', 'blocked', (n) => `Stop ${n} boss attacks`, [['Not today', 5, 30], ['Steady hands', 40, 80], ['Untouchable', 150, 150]]),
   ...steps('fusions', 'fusions', (n) => (n === '1' ? 'Make a fusion' : `Make ${n} fusions`), [['Mixed signals', 1, 20], ['Full spectrum', 25, 60], ['Pure light', 100, 120]]),
   ...steps('elites', 'elites', (n) => `Destroy ${n} elites`, [['Core collector', 10, 30], ['Core hoarder', 80, 100]]),
   ...steps('robots', 'robots', (n) => `Own ${n} robots`, [['Company', 2, 40], ['Garage band', 4, 100], ['Full hangar', 7, 300]]),
   ...steps('pathMax', 'pathMax', (n) => `Raise a path to level ${n}`, [['All grown up', 9, 40], ['Heavy frame', 12, 80], ['The final machine', 20, 400]]),
-  ...steps('weaponMax', 'weaponMax', (n) => `Raise a weapon to level ${n}`, [['First trait', 5, 20], ['Well oiled', 10, 40], ['Masterwork', 20, 120]]),
-  ...steps('partMax', 'partMax', (n) => `Raise a part to level ${n}`, [['Oiled up', 5, 20], ['Overbuilt', 15, 80], ['No room left', 30, 300]]),
+  ...steps('weaponMax', 'weaponMax', (n) => `Raise a weapon to level ${n}`, [['First trait', 5, 20], ['Well oiled', 10, 40], ['Masterwork', 20, 120], ['One of a kind', 40, 800]]),
+  ...steps('partMax', 'partMax', (n) => `Raise a part to level ${n}`, [['Oiled up', 5, 20], ['Overbuilt', 15, 80], ['Heavy duty', 30, 300], ['No room left', 60, 1500]]),
   ...steps('tierMax', 'tierMax', (n) => `Own a piece of ${['', 'Common', 'Good', 'Rare', 'Epic', 'Legendary'][Number(n)]} gear`, [['Shiny', 3, 30], ['Purple reign', 4, 80], ['Museum piece', 5, 300]]),
   ...steps('merges', 'merges', (n) => (n === '1' ? 'Merge gear once' : `Merge gear ${n} times`), [['Three into one', 1, 10], ['Scrapyard chef', 30, 100]]),
   ...steps('endless', 'endless', (n) => `Reach wave ${n} in Endless`, [['Still here', 20, 50], ['Night shift', 35, 100], ['No sunrise', 60, 200]]),

@@ -1,4 +1,4 @@
-import type { BossId, EnemyId, StageDef } from '../contracts';
+import type { BossId, CardEffect, EnemyId, FlatId, StageDef, StatId, TwistId } from '../contracts';
 import { BOSSES } from './bosses';
 import { ENEMIES, FOES } from './enemies';
 
@@ -11,7 +11,8 @@ type Mix = Partial<Record<Foe, number>>;
 // Two opening threats, two reinforcements and a late counter. Buy odd costs in pairs
 // so the last few points can always be spent on warheads.
 function district(id: number, name: string, look: StageDef['look'], boss: BossId,
-  [a, b, c, d, e]: [Foe, Foe, Foe, Foe, Foe], escort: Mix = {}): StageDef {
+  [a, b, c, d, e]: [Foe, Foe, Foe, Foe, Foe], escort: Mix = {}, twists: readonly TwistId[] = [], mini = BOSSES[id - 2]!.id): Omit<StageDef, 'trophy'> {
+  const packs = twists.includes('packs');
   const waves: StageDef['waves'][number][] = [];
   function wave(first: Foe, second?: Foe, third?: Foe, elite?: Foe, mini?: BossId) {
     let left = waveBudget(waves.length + 1) - (elite ? WAVE.elitePoints : 0);
@@ -34,25 +35,25 @@ function district(id: number, name: string, look: StageDef['look'], boss: BossId
   wave(a);
   wave(b, a);
   wave(a, b);
-  wave(c, b);
+  wave(c, b, undefined, undefined, packs ? mini : undefined);
   wave(b, a, undefined, c);
   wave(c, a, b);
   wave(d, a);
-  wave(b, d, c, undefined, BOSSES[id - 2]!.id);
+  wave(b, d, c, undefined, mini);
   wave(c, d);
   wave(a, c, undefined, d);
   wave(e, b);
-  wave(e, c, a);
+  wave(e, c, a, undefined, packs ? mini : undefined);
   wave(d, e, b);
   wave(c, e, d);
   waves.push({ boss, enemies: escort });
-  return { id, name, look, waves };
+  return { id, name, look, twists, waves };
 }
 
 /** Each non-boss wave spends 10 + 4 x wave points. src/data/data.test.ts checks the sums. */
-export const STAGES: readonly StageDef[] = [
+const PLACES: readonly Omit<StageDef, 'trophy'>[] = [
   {
-    id: 1, name: 'Last City', look: 'night',
+    id: 1, name: 'Last City', look: 'night', twists: [],
     waves: [
       { enemies: { warhead: 7 } },
       { enemies: { warhead: 9 } },
@@ -80,4 +81,52 @@ export const STAGES: readonly StageDef[] = [
   district(8, 'Cinder Basin', 'ash', 'ladlejack', ['hulk', 'warden', 'mender', 'bomber', 'splitter'], { hulk: 2, bomber: 1 }),
   district(9, 'Mirror Cut', 'mirror', 'twinpane', ['weaver', 'bomber', 'splitter', 'swarmer', 'hulk'], { weaver: 4, warden: 1 }),
   district(10, 'Crownfall', 'crown', 'hollow-crown', ['warden', 'mender', 'hulk', 'weaver', 'bomber'], { warden: 2, mender: 1, weaver: 2 }),
+  // Second chapter: the same machines, each place with one rule of its own.
+  district(11, 'Salt Road', 'dusk', 'spindle-nest', ['scout', 'swarmer', 'hulk', 'weaver', 'splitter'], { swarmer: 8 }, ['rush'], 'rivetmaw'),
+  district(12, 'Dead Orchard', 'toxic', 'shuttlewight', ['swarmer', 'splitter', 'scout', 'weaver', 'hulk'], { swarmer: 10 }, ['horde'], 'spindle-nest'),
+  district(13, 'Rust Harbour', 'storm', 'splitjaw', ['hulk', 'scout', 'bomber', 'warden', 'weaver'], { hulk: 2 }, ['bombs'], 'kilnback'),
+  district(14, 'Glass Dunes', 'mirror', 'twinpane', ['weaver', 'warden', 'swarmer', 'hulk', 'bomber'], { weaver: 4 }, ['plated'], 'splitjaw'),
+  district(15, 'Signal Graveyard', 'night', 'rivetmaw', ['scout', 'bomber', 'mender', 'splitter', 'warden'], { scout: 6 }, ['packs'], 'hail-cabinet'),
+  district(16, 'Ember Field', 'ash', 'kilnback', ['splitter', 'hulk', 'swarmer', 'mender', 'weaver'], { splitter: 3 }, ['brood'], 'shuttlewight'),
+  district(17, 'Frozen Relay', 'ice', 'hail-cabinet', ['hulk', 'weaver', 'warden', 'scout', 'bomber'], { warden: 2 }, ['elites'], 'siege-parliament'),
+  district(18, 'Thunder Shelf', 'furnace', 'ladlejack', ['weaver', 'swarmer', 'bomber', 'hulk', 'splitter'], { bomber: 2 }, ['dry'], 'twinpane'),
+  district(19, 'Black Crater', 'void', 'siege-parliament', ['mender', 'hulk', 'warden', 'splitter', 'swarmer'], { mender: 2, hulk: 2 }, ['menders'], 'ladlejack'),
+  district(20, 'Iron Gate', 'crown', 'hollow-crown', ['warden', 'weaver', 'splitter', 'bomber', 'mender'], { warden: 2, weaver: 3 }, ['fury'], 'siege-parliament'),
+  // Third chapter: two rules at once.
+  district(21, 'Slag Canal', 'furnace', 'ladlejack', ['swarmer', 'hulk', 'scout', 'bomber', 'weaver'], { hulk: 3 }, ['rush', 'horde'], 'kilnback'),
+  district(22, 'Press Hall', 'ash', 'kilnback', ['hulk', 'warden', 'splitter', 'mender', 'bomber'], { warden: 3 }, ['plated', 'menders'], 'rivetmaw'),
+  district(23, 'Coil Yard', 'toxic', 'shuttlewight', ['splitter', 'weaver', 'swarmer', 'bomber', 'hulk'], { splitter: 4 }, ['brood', 'bombs'], 'splitjaw'),
+  district(24, 'Mirror Works', 'mirror', 'twinpane', ['warden', 'scout', 'weaver', 'splitter', 'mender'], { weaver: 6 }, ['elites', 'packs'], 'hail-cabinet'),
+  district(25, 'Cold Store', 'ice', 'hail-cabinet', ['mender', 'swarmer', 'hulk', 'weaver', 'warden'], { mender: 2, hulk: 3 }, ['dry', 'plated'], 'spindle-nest'),
+  district(26, 'Assembly Nine', 'dusk', 'splitjaw', ['swarmer', 'splitter', 'mender', 'hulk', 'bomber'], { swarmer: 14 }, ['horde', 'menders'], 'shuttlewight'),
+  district(27, 'Red Smelter', 'furnace', 'siege-parliament', ['bomber', 'weaver', 'warden', 'swarmer', 'splitter'], { bomber: 3 }, ['rush', 'bombs'], 'ladlejack'),
+  district(28, 'Long Belt', 'storm', 'spindle-nest', ['weaver', 'hulk', 'splitter', 'scout', 'mender'], { splitter: 5 }, ['brood', 'packs'], 'twinpane'),
+  district(29, 'Core Shaft', 'void', 'rivetmaw', ['hulk', 'warden', 'mender', 'bomber', 'swarmer'], { hulk: 4, warden: 2 }, ['elites', 'fury'], 'siege-parliament'),
+  district(30, 'First Machine', 'crown', 'hollow-crown', ['warden', 'mender', 'bomber', 'weaver', 'splitter'], { warden: 3, mender: 2, weaver: 4 }, ['fury', 'plated'], 'siege-parliament'),
 ];
+
+const stat = (id: StatId, amount: number): CardEffect => ({ kind: 'stat', stat: id, amount });
+const flat = (id: FlatId, amount: number): CardEffect => ({ kind: 'flat', flat: id, amount });
+const both = (...effects: CardEffect[]): CardEffect => ({ kind: 'all', effects });
+/** One for every stage, kept for good. The last one of a chapter is the big one. */
+const TROPHIES: readonly (readonly [string, CardEffect])[] = [
+  ['+10% damage', stat('damage', 0.1)], ['+15 city health', flat('base-hp', 15)], ['+15% Power Shot damage', stat('power-damage', 0.15)],
+  ['+15% damage', stat('damage', 0.15)], ['+4% fire rate', stat('fire-rate', 0.04)], ['+15% damage to bosses', stat('boss-damage', 0.15)],
+  ['+2 repair a wave', flat('repair', 2)], ['+20% damage', stat('damage', 0.2)], ['+5% energy', stat('energy', 0.05)],
+  ['+50% damage, and 1 more reroll each run', both(stat('damage', 0.5), flat('rerolls', 1))],
+  ['+5% fire rate', stat('fire-rate', 0.05)], ['+25% damage', stat('damage', 0.25)], ['+30 city health', flat('base-hp', 30)],
+  ['+30% Power Shot damage', stat('power-damage', 0.3)], ['+20% damage to bosses', stat('boss-damage', 0.2)], ['+30% damage', stat('damage', 0.3)],
+  ['+6% fire rate', stat('fire-rate', 0.06)], ['+4 repair a wave', flat('repair', 4)], ['+35% damage', stat('damage', 0.35)],
+  ['+100% damage, and 1 more ban each run', both(stat('damage', 1), flat('bans', 1))],
+  ['+8% fire rate', stat('fire-rate', 0.08)], ['+50 city health', flat('base-hp', 50)], ['+50% damage', stat('damage', 0.5)],
+  ['+50% Power Shot damage', stat('power-damage', 0.5)], ['+30% damage to bosses', stat('boss-damage', 0.3)], ['+60% damage', stat('damage', 0.6)],
+  ['+10% fire rate', stat('fire-rate', 0.1)], ['+10% energy', stat('energy', 0.1)], ['+80% damage', stat('damage', 0.8)],
+  ['+200% damage, and 1 more card to choose from', both(stat('damage', 2), flat('offers', 1))],
+];
+export const STAGES: readonly StageDef[] = PLACES.map((place, i) => ({ ...place, trophy: { text: TROPHIES[i]![0], effect: TROPHIES[i]![1] } }));
+
+export const CHAPTERS = [
+  { name: 'The City', text: 'Hold the line at home', first: 1, last: 10 },
+  { name: 'The Wastes', text: 'Every place has a rule of its own', first: 11, last: 20 },
+  { name: 'The Foundry', text: 'Two rules at once. This is where they are made', first: 21, last: 30 },
+] as const;

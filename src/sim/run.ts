@@ -1,4 +1,4 @@
-import type { CommandBody, FlatId, HookId, SimEvent, SimState, StatId, Visitor, WeaponId } from '../contracts';
+import type { CardId, CommandBody, FlatId, HookId, SimEvent, SimState, StatId, Visitor, WeaponId } from '../contracts';
 import type { Rng } from './rng';
 
 /** Totals of every card and permanent upgrade. src/sim/build.ts writes it, combat reads it. */
@@ -28,6 +28,8 @@ export interface Run {
 export interface Draft {
   /** The build a run starts with: robot passive and permanent upgrades. */
   createBuild(config: SimState['config']): Build;
+  /** Cards the run starts with. They count like picked ones. */
+  begin(run: Run, cards: readonly CardId[]): void;
   /** Pays energy for a kill. May raise level and picksOwed. Never opens a draft. */
   gainEnergy(run: Run, points: number): void;
   /** At wave end a visitor goes before any owed picks. */

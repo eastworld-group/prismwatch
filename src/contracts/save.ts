@@ -1,4 +1,5 @@
 import type { CrateId, GearKey, PartSlot, PathId, Speed, StageId, TurretId, WeaponId } from './ids';
+import type { FamilyId } from './content';
 
 export const SAVE_VERSION = 3;
 
@@ -68,6 +69,8 @@ export interface SaveV3 {
   readonly achievements: readonly string[];
   /** Lifetime counts that achievements read. */
   readonly counts: Readonly<Record<string, number>>;
+  /** The family every run starts with, once the first chapter is won. Missing in older saves. */
+  readonly colour: FamilyId | null;
   readonly ascension: number;
   readonly ascensionBest: number;
   /** Hints and unlock notices already shown. */

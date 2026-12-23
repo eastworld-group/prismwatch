@@ -10,7 +10,7 @@ type Five<T> = readonly [T, T, T, T, T];
 const five = <T>(list: Five<number>, make: (n: number) => T): Five<T> => [make(list[0]), make(list[1]), make(list[2]), make(list[3]), make(list[4])];
 
 export const TIER_NAMES: Five<string> = ['Common', 'Good', 'Rare', 'Epic', 'Legendary'];
-export const PART_MAX = 30;
+export const PART_MAX = 60;
 
 /** Six parts on the robot. Every level is a number the player can feel, never +1%. */
 export const PARTS: readonly PartDef[] = [
@@ -20,6 +20,8 @@ export const PARTS: readonly PartDef[] = [
       { level: 5, text: 'Finishes machines below 6% health', effect: hook('execute', { share: 0.06 }) },
       { level: 15, text: 'The gun strips its target’s armour', effect: hook('armour-break', {}) },
       { level: 25, text: 'Every 12th shot hits 6 times as hard', effect: hook('tenth-shot', { every: 12, multiplier: 6 }) },
+      { level: 40, text: 'Finishes machines below 12% health', effect: hook('execute', { share: 0.12 }) },
+      { level: 55, text: 'Every 8th shot hits 9 times as hard', effect: hook('tenth-shot', { every: 8, multiplier: 9 }) },
     ] },
   { slot: 'loader', name: 'Trigger', stat: 'Fire rate', text: 'All weapons fire faster', step: '+3%', perLevel: stat('fire-rate', 0.03),
     perTier: five([0.04, 0.08, 0.14, 0.22, 0.35], (n) => stat('fire-rate', n)), tierText: five([4, 8, 14, 22, 35], (n) => `+${n}% fire rate`),
@@ -27,6 +29,8 @@ export const PARTS: readonly PartDef[] = [
       { level: 5, text: 'Every wave opens with 6 missiles', effect: hook('opening-salvo', { missiles: 6, damage: 10 }) },
       { level: 15, text: '4 missiles at the gun’s target every 6 s', effect: hook('reserve-rack', { missiles: 4, damage: 10, cooldown: 360 }) },
       { level: 25, text: 'Golden shots speed up weapons 40% for 2 s', effect: hook('power-rush', { rate: 1.4, ticks: 120 }) },
+      { level: 40, text: 'Every wave opens with 10 more missiles', effect: hook('opening-salvo', { missiles: 10, damage: 14 }) },
+      { level: 55, text: 'A drone flies along and fires missiles', effect: hook('escort', { every: 60, count: 1, seconds: 0.35 }) },
     ] },
   { slot: 'plating', name: 'City wall', stat: 'City health', text: 'The city can take more hits', step: '+8', perLevel: flat('base-hp', 8),
     perTier: five([10, 25, 45, 75, 120], (n) => flat('base-hp', n)), tierText: five([10, 25, 45, 75, 120], (n) => `+${n} city health`),
@@ -34,6 +38,8 @@ export const PARTS: readonly PartDef[] = [
       { level: 5, text: 'The first hit of a wave repairs 6', effect: hook('emergency-weld', { heal: 6 }) },
       { level: 15, text: 'City hits push machines back every 6 s', effect: hook('repulse', { distance: 120, cooldown: 360 }) },
       { level: 25, text: 'Survive one deadly hit per run', effect: hook('spare-heart', { hp: 20 }) },
+      { level: 40, text: 'Every wave starts with a shield of 10%', effect: hook('guard', { share: 0.1 }) },
+      { level: 55, text: 'Below 40% city health, damage is 60% higher', effect: hook('last-stand', { below: 0.4, multiplier: 1.6 }) },
     ] },
   { slot: 'generator', name: 'Energy core', stat: 'Energy', text: 'More card picks, and a faster robot skill', step: '+3%', perLevel: both(stat('energy', 0.03), stat('skill-rate', 0.03)),
     perTier: five([0.04, 0.08, 0.14, 0.22, 0.35], (n) => both(stat('energy', n), stat('skill-rate', n))), tierText: five([4, 8, 14, 22, 35], (n) => `+${n}% energy and skill speed`),
@@ -41,6 +47,8 @@ export const PARTS: readonly PartDef[] = [
       { level: 5, text: 'Every 30 kills give 6 energy', effect: hook('salvage', { every: 30, energy: 6 }) },
       { level: 15, text: 'A pulse hits everything every 8 s', effect: hook('pressure-valve', { damage: 25, every: 480 }) },
       { level: 25, text: '1 more card to choose from', effect: flat('offers', 1) },
+      { level: 40, text: 'Every 40 kills stun everything for 1 s', effect: hook('blackout', { every: 40, ticks: 60 }) },
+      { level: 55, text: 'Every run starts with an extra card pick', effect: flat('start-energy', 7) },
     ] },
   { slot: 'optics', name: 'Power Shot', stat: 'Power Shot damage', text: 'Power Shots hit harder', step: '+8%', perLevel: stat('power-damage', 0.08),
     perTier: five([0.08, 0.18, 0.35, 0.6, 1], (n) => stat('power-damage', n)), tierText: five([8, 18, 35, 60, 100], (n) => `+${n}% Power Shot damage`),
@@ -48,6 +56,8 @@ export const PARTS: readonly PartDef[] = [
       { level: 5, text: 'Power Shots are 20% wider', effect: stat('power-size', 0.2) },
       { level: 15, text: 'Power Shots fire again for 35% damage', effect: hook('power-echo', { share: 0.35 }) },
       { level: 25, text: 'Golden shots restore 85% charge', effect: hook('power-chain', { refund: 0.85 }) },
+      { level: 40, text: 'Power Shots freeze what they hit for 1 s', effect: hook('power-freeze', { ticks: 60 }) },
+      { level: 55, text: 'Power Shots fire 2 more to the sides, at 40%', effect: hook('power-fan', { spread: 0.24, share: 0.4 }) },
     ] },
   { slot: 'toolkit', name: 'Repair crew', stat: 'Repair', text: 'Repairs the city after every wave', step: '+1', perLevel: flat('repair', 1),
     perTier: five([1, 2, 4, 6, 10], (n) => flat('repair', n)), tierText: five([1, 2, 4, 6, 10], (n) => `+${n} repair a wave`),
@@ -55,6 +65,8 @@ export const PARTS: readonly PartDef[] = [
       { level: 5, text: 'Every bomb shot down repairs 4', effect: hook('bomb-heal', { heal: 4 }) },
       { level: 15, text: '1 more reroll each run', effect: flat('rerolls', 1) },
       { level: 25, text: 'City hits fire 10 missiles every 6 s', effect: hook('counterweight', { missiles: 10, damage: 12, cooldown: 360 }) },
+      { level: 40, text: 'The first hit of a wave repairs 15', effect: hook('emergency-weld', { heal: 15 }) },
+      { level: 55, text: '2 more bans and 1 more reroll each run', effect: both(flat('bans', 2), flat('rerolls', 1)) },
     ] },
 ];
 

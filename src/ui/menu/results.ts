@@ -13,7 +13,7 @@ import { starGoals } from './stars';
 import { sky, waveLine } from './stage';
 
 const PART_MS = 230, ROW_MS = 180;
-const ROW_ICONS: Record<Unlock['kind'], string> = { stage: ICONS.right, feature: ICONS.ascension, achievement: ICONS.goals, order: ICONS.check, crate: CRATE_ART.salvage };
+const ROW_ICONS: Record<Unlock['kind'], string> = { trophy: ICONS.goals, stage: ICONS.right, feature: ICONS.ascension, achievement: ICONS.goals, order: ICONS.check, crate: CRATE_ART.salvage };
 
 export interface Results {
   readonly el: HTMLElement;
@@ -77,7 +77,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       };
       drawCrates();
       const gear = rewards.gear.map((key) => { const v = pieceView(key), li = h('li', 'wait', gearArt(key), h('span', 'pm-tier-name', v.name)); li.dataset['tier'] = String(v.tier); return li; });
-      const rows = rewards.unlocks.filter((u) => u.kind !== 'crate').map((u) => h('li', 'pm-unlock wait', pic(ROW_ICONS[u.kind]), h('span', '', h('strong', '', u.title), h('span', 'pm-dim', u.text))));
+      const rows = rewards.unlocks.filter((u) => u.kind !== 'crate' && u.kind !== 'trophy').map((u) => h('li', 'pm-unlock wait', pic(ROW_ICONS[u.kind]), h('span', '', h('strong', '', u.title), h('span', 'pm-dim', u.text))));
 
       const damage = damageRows(result);
       robot = living(meta.info.outfit, result.won ? 'cheer' : 'slump');
@@ -93,6 +93,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       more.setAttribute('aria-expanded', 'false');
       const scroll = h('div', 'pm-scroll',
         rewards.stars.length ? starGoals(rewards.stars) : null,
+        ...rewards.unlocks.filter((u) => u.kind === 'trophy').map((u) => h('p', 'pm-prize new', pic(ICONS.goals), h('span', '', h('strong', '', u.title), u.text))),
         endless ? null : waveLine(ctx, stage, result.wavesCleared, 0),
         h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),
         crateRow || gear.length ? h('ul', 'pm-found-list', crateRow, ...gear) : null,

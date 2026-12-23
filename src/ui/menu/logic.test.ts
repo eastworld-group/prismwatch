@@ -96,7 +96,7 @@ describe('part milestones', () => {
     expect(partProgress(p, 4)).toMatchObject({ progress: 0.8, ready: true, next: p.marks[0], owned: [] });
     expect(partProgress(p, 10)).toMatchObject({ progress: 0.5, ready: false, next: p.marks[1], owned: [p.marks[0]] });
     expect(partProgress(p, 24)).toMatchObject({ progress: 0.9, ready: true, next: p.marks[2] });
-    expect(partProgress(p, 25)).toEqual({ progress: 1, ready: false, next: undefined, owned: p.marks });
+    expect(partProgress(p, 55)).toEqual({ progress: 1, ready: false, next: undefined, owned: p.marks });
   });
 
   it('suggests the ability and names it before buying', () => {

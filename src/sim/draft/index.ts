@@ -253,6 +253,8 @@ export const draft: Draft = {
     }
   },
 
+  begin(run, ids) { for (const id of ids) pick(run, id); },
+
   open,
 
   command(run, command) {

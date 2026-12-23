@@ -1,5 +1,5 @@
 import type { BossId, Command, RunConfig, SimEvent, SimState, TurretId, WeaponId } from '../../contracts';
-import { ascensionRules, PATH_AT, STAGES, TUNING } from '../../data';
+import { PATH_AT, STAGES, stageRules, TUNING } from '../../data';
 import { createTurret, turretStats } from '../combat/turrets';
 import { Grid } from '../combat/grid';
 import { createCombat } from '../combat/state';
@@ -20,7 +20,7 @@ export interface Battle extends Run {
   commands: Command[];
   plan: ReturnType<typeof schedule>;
   cursor: number;
-  rules: ReturnType<typeof ascensionRules>;
+  rules: ReturnType<typeof stageRules>;
   growth: number;
   bossClock: { start: number; next: number; rest: number; sway: number; jamSlot: number; jamUntil: number };
   bolts: number;
@@ -89,12 +89,12 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
   }
   const turretDamage: Battle['turretDamage'] = {};
   Object.assign(combat.progress, { turretDamage });
-  const rules = ascensionRules(config.ascension);
+  const rules = stageRules(config.ascension, config.endless ? [] : stage.twists);
   const drop = remover(enemies);
   return {
     state, draft, build, combatRng, draftRng: new Rng(config.seed ^ 0x9e3779b9),
     events, emit(event) { events.push(event); }, commands: [],
-    plan: config.endless ? [] : schedule(stage, combatRng, rules.hp), cursor: 0, nextId: 1,
+    plan: config.endless ? [] : schedule(stage, combatRng, rules.hp, rules), cursor: 0, nextId: 1,
     rules, growth: 1, bossClock: { start: 0, next: 0, rest: 0, sway: 0, jamSlot: -1, jamUntil: 0 },
     bolts: 0, moveShots: moveShots(projectiles),
     shotCount: 0, repulseReady: 0, damage: {}, turretDamage, turretStats: turrets.map(turretStats),

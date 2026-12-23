@@ -57,7 +57,7 @@ describe('gear', () => {
       ...base, gear: { 'opera-glasses:3': 1 },
       parts: { ...base.parts, optics: { level: 25, gear: 'opera-glasses:3' } },
     };
-    expect(infoFor(save).parts.optics).toMatchObject({ now: '+227%', after: '+235%', top: '+267%' });
+    expect(infoFor(save).parts.optics).toMatchObject({ now: '+227%', after: '+235%', top: '+507%' });
     const { effects } = runConfig(save, { stage: 1, endless: false, seed: 1 });
     expect(effects).toEqual(expect.arrayContaining([
       { kind: 'stat', stat: 'power-damage', amount: 1.92 },

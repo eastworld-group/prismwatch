@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CardEffect, CardId, MetaAction, RunResult, Save } from '../contracts';
-import { ECONOMY, levelCost, partCost, starPay, STAR_FAMILY, STAR_GOALS, MILESTONES, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, turretCost, TURRET_MAX, TURRETS, TRAITS, WEAPON_MAX, robotLevelEffect, weaponLevelEffect } from '../data';
+import { ECONOMY, levelCost, partCost, STAGES, starPay, STAR_FAMILY, STAR_GOALS, MILESTONES, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, turretCost, TURRET_MAX, TURRETS, TRAITS, WEAPON_MAX, robotLevelEffect, weaponLevelEffect } from '../data';
 import { apply, createMeta, finishRun, runConfig } from './index';
 import { infoFor } from './info';
 import { clean, loadSave, newSave, pack, toText, type Box } from './save';
@@ -196,14 +196,32 @@ describe('a career', () => {
 
   it('unlocks Ascension one level at a time and keeps it out of Endless', () => {
     expect(apply(rich(), { kind: 'ascension', level: 1 })).toBeNull();
-    const s = act(rich({ stagesWon: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }), { kind: 'ascension', level: 1 });
+    const ten = STAGES.slice(0, 10).map(d => d.id), all = STAGES.map(d => d.id);
+    expect(apply(rich({ stagesWon: ten }), { kind: 'ascension', level: 1 })).toBeNull();
+    // Cleared while the campaign still had ten stages.
+    expect(infoFor(clean({ ...newSave(), stagesWon: ten, ascensionBest: 2, ascension: 3 })!).features.ascension).toBe(true);
+    const s = act(rich({ stagesWon: all }), { kind: 'ascension', level: 1 });
     expect(apply(s, { kind: 'ascension', level: 2 })).toBeNull();
-    const config = runConfig(s, { ...options, stage: 10 });
+    const config = runConfig(s, { ...options, stage: 30 });
     expect(config.ascension).toBe(1);
     expect(runConfig(s, { ...options, endless: true }).ascension).toBe(0);
     const out = finishRun(s, result(s, 15, { config, won: true }));
     expect(out.save.achievements).toContain('ascension-1');
     expect(act(out.save, { kind: 'ascension', level: 2 }).ascension).toBe(2);
+  });
+
+  it('pays a trophy with a first win, and starts runs in the chosen colour after a chapter', () => {
+    const start = newSave(), first = finishRun(start, result(start, 15, { won: true }));
+    expect(first.rewards.unlocks).toContainEqual({ kind: 'trophy', id: '1', title: 'Boss trophy', text: `${STAGES[0]!.trophy.text}, for good` });
+    expect(runConfig(first.save, options).effects).toContainEqual(STAGES[0]!.trophy.effect);
+    expect(runConfig(start, options).effects).not.toContainEqual(STAGES[0]!.trophy.effect);
+    expect(apply(first.save, { kind: 'colour', family: 'ice' })).toBeNull();
+    const ten = act(rich({ stagesWon: STAGES.slice(0, 10).map(d => d.id) }), { kind: 'colour', family: 'ice' });
+    expect(runConfig(ten, options).start).toEqual(['ice-rounds']);
+    expect(runConfig({ ...ten, stagesWon: STAGES.slice(0, 20).map(d => d.id) }, options).start).toEqual(['ice-rounds', 'power-freeze']);
+    expect(clean(JSON.parse(JSON.stringify(ten)))!.colour).toBe('ice');
+    expect(clean({ ...ten, colour: 'pink' })!.colour).toBeNull();
+    expect(clean({ ...ten, stagesWon: [1] })!.colour).toBeNull();
   });
 
   it('refunds part and weapon levels without changing the road or equipped sides', () => {
