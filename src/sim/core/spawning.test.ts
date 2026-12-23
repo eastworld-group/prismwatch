@@ -98,7 +98,7 @@ it('generates fresh endless budgets around two random bosses without ever winnin
     if (wave % 15 === 0) {
       expect(s.boss).not.toBeNull();
     } else {
-      expect(run.plan.reduce((sum, entry) => sum + entry.points, 0)).toBe(10 + wave * 4);
+      expect(run.plan.reduce((sum, entry) => sum + entry.points, 0)).toBe(16 + wave * 4);
       const first = run.plan[0]!;
       expect(first.hp / first.points).toBeCloseTo(TUNING.hpPerPoint * growth * (wave % 5 ? 1 : TUNING.eliteWaveHp));
     }

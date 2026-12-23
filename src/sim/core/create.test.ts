@@ -61,14 +61,13 @@ it('keeps aim and freezes at a wave break until a same-tick draft command', () =
   const end = TUNING.waveTicks;
   sim.send({ tick: end - 4, seq: 0, kind: 'aim', x: 240, y: 75 });
   for (let i = 0; i < end; i++) sim.step();
-  expect(sim.state).toMatchObject({ tick: end, phase: 'draft', wave: 1, picksOwed: 1 });
+  expect(sim.state).toMatchObject({ tick: end, phase: 'draft', wave: 1, picksOwed: 2 });
   expect(sim.state.aim).toMatchObject({ x: 240, y: 75 });
   const frozen = sim.hash();
   sim.send({ tick: end, seq: 1, kind: 'aim', x: 250, y: 90 });
   for (let i = 0; i < 4; i++) sim.step();
   expect(sim.hash()).toBe(frozen);
-  sim.send({ tick: end, seq: 2, kind: 'skip' });
-  sim.step();
+  for (const seq of [2, 3]) { sim.send({ tick: end, seq, kind: 'skip' }); sim.step(); }
   expect(sim.state).toMatchObject({ tick: end, phase: 'combat', wave: 2, waveTick: 0 });
   sim.step();
   expect(sim.state.tick).toBe(end + 1);

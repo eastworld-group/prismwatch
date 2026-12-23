@@ -44,7 +44,7 @@ it('cuts every repair where repairs are cut, not only the one after a wave', () 
   expect([hurt(1), hurt(place('dry'))]).toEqual([30, 14]);
 });
 
-it('gives a card after every wave, and never more than three at once', () => {
+it('gives a card after every wave, and never more than three at once until the boss', () => {
   const b = battle(1), end = () => { b.state.waveTick = TUNING.waveTicks - 1; step(b); };
   end();
   expect(b.state).toMatchObject({ phase: 'draft', picksOwed: 1 });
@@ -56,6 +56,9 @@ it('gives a card after every wave, and never more than three at once', () => {
   b.state.wave = 3;
   end();
   expect([all(), b.heldPicks]).toEqual([2, 0]);
+  b.state.wave = TUNING.waves - 1; b.state.picksOwed = 5;
+  end();
+  expect([all(), b.heldPicks], 'nothing is lost before the boss').toEqual([5, 0]);
 });
 
 it('adds a card on top of everything bought, so +25% is a quarter more', () => {

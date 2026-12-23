@@ -25,7 +25,7 @@ describe('what a card says about itself', () => {
     expect(weaponOf(card('pair-hail'))).toBeNull();
   });
   it('shows real numbers, before and after, with everything taken so far', () => {
-    expect(changesOf(card('rank-seeker-missiles'), state())).toEqual([{ label: 'Shots', from: '4', to: '6' }]);
+    expect(changesOf(card('rank-seeker-missiles'), state())).toEqual([{ label: 'Damage', from: '2.8', to: '3.5' }, { label: 'Shots', from: '4', to: '5' }]);
     expect(changesOf(card('sharp-lock'), state(['sharp-lock']))).toEqual([{ label: 'Total', from: '+25%', to: '+50%' }]);
     const plain = changesOf(card('rank-seeker-missiles'), state([], [['seeker-missiles', 2]]))[0]!;
     const strong = changesOf(card('rank-seeker-missiles'), state(['power', 'power'], [['seeker-missiles', 2]]))[0]!;
@@ -34,7 +34,7 @@ describe('what a card says about itself', () => {
   });
   it('counts what behaviours add to their weapon', () => {
     expect(changesOf(card('extra-missiles'), state())).toEqual([{ label: 'Shots', from: '4', to: '6' }]);
-    expect(changesOf(card('rank-seeker-missiles'), state(['extra-missiles']))).toEqual([{ label: 'Shots', from: '6', to: '8' }]);
+    expect(changesOf(card('rank-seeker-missiles'), state(['extra-missiles']))).toEqual([{ label: 'Damage', from: '2.8', to: '3.5' }, { label: 'Shots', from: '6', to: '7' }]);
     expect(changesOf(card('laser-split'), state([], [['lance-laser', 2]]))[0]).toEqual({ label: 'Beams', from: '1', to: '2' });
   });
   it('counts fire rate in damage per second, and damage in burns', () => {

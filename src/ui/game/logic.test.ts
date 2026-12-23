@@ -75,7 +75,7 @@ describe('press guard for panels', () => {
 
 describe('card text', () => {
   it('shows the weapon, both ranks and the text of the rank it reaches', () => {
-    expect(cardView('rank-seeker-missiles', build({ 'seeker-missiles': 2 }))).toMatchObject({ name: 'Rank 2 to 3', text: 'Missiles hit harder', colours: ['green'] });
+    expect(cardView('rank-seeker-missiles', build({ 'seeker-missiles': 2 }))).toMatchObject({ name: 'Rank 2 to 3', text: '1 more missile, and all hit harder', colours: ['green'] });
     expect(cardView('build-cryo-beam', build({}))).toMatchObject({ name: 'Cryo Beam', colours: ['blue'] });
   });
   it('counts copies and gives cards the colour they help', () => {

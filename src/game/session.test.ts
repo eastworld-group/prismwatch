@@ -144,7 +144,7 @@ function reachDraft(game: Game, choices: number) {
 
 describe('continue', () => {
   it('clears a loss once and never snapshots the results screen', () => {
-    const game = play(4, createSim, { ...config, robot: 'rusty', loadout: ['popgun'] });
+    const game = play(4, createSim, { ...config, robot: 'rusty', loadout: ['popgun'], stage: 10 });
     while (!game.results.length) advance(game);
     expect(game.results[0]?.won).toBe(false);
     game.session.actions.setPaused(true);

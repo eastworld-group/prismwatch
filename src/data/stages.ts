@@ -2,7 +2,7 @@ import type { BossId, CardEffect, EnemyId, FlatId, StageDef, StatId, TwistId } f
 import { BOSSES } from './bosses';
 import { ENEMIES, FOES } from './enemies';
 
-export const WAVE = { initial: 10, increment: 4, elitePoints: 12, eliteEvery: 5, endlessGrowth: 1.13 } as const;
+export const WAVE = { initial: 16, increment: 4, elitePoints: 12, eliteEvery: 5, endlessGrowth: 1.13 } as const;
 export const waveBudget = (wave: number) => WAVE.initial + WAVE.increment * wave;
 
 type Foe = Exclude<EnemyId, BossId>;
@@ -50,25 +50,25 @@ function district(id: number, name: string, look: StageDef['look'], boss: BossId
   return { id, name, look, twists, waves };
 }
 
-/** Each non-boss wave spends 10 + 4 x wave points. src/data/data.test.ts checks the sums. */
+/** Each non-boss wave spends 16 + 4 x wave points. src/data/data.test.ts checks the sums. */
 const PLACES: readonly Omit<StageDef, 'trophy'>[] = [
   {
     id: 1, name: 'Last City', look: 'night', twists: [],
     waves: [
-      { enemies: { warhead: 7 } },
-      { enemies: { warhead: 9 } },
-      { enemies: { warhead: 7, dart: 8 } },
-      { enemies: { warhead: 7, scout: 6 } },
-      { enemies: { warhead: 9 }, elite: { enemy: 'hulk', points: 12 } },
-      { enemies: { scout: 8, dart: 10, warhead: 4 } },
-      { enemies: { dart: 26, hulk: 2 } },
-      { enemies: { warhead: 9, scout: 6, hulk: 2 }, mini: 'rivetmaw' },
-      { enemies: { scout: 8, swarmer: 12, hulk: 3 } },
-      { enemies: { warhead: 10, swarmer: 6, hulk: 2 }, elite: { enemy: 'hulk', points: 12 } },
-      { enemies: { scout: 12, warhead: 6, hulk: 3 } },
-      { enemies: { dart: 20, swarmer: 14, hulk: 4 } },
-      { enemies: { warhead: 13, hulk: 6 } },
-      { enemies: { scout: 12, swarmer: 18, hulk: 4 } },
+      { enemies: { warhead: 10 } },
+      { enemies: { warhead: 12 } },
+      { enemies: { warhead: 10, dart: 8 } },
+      { enemies: { warhead: 10, scout: 6 } },
+      { enemies: { warhead: 12 }, elite: { enemy: 'hulk', points: 12 } },
+      { enemies: { scout: 8, dart: 10, warhead: 7 } },
+      { enemies: { warhead: 3, dart: 26, hulk: 2 } },
+      { enemies: { warhead: 12, scout: 6, hulk: 2 }, mini: 'rivetmaw' },
+      { enemies: { warhead: 3, scout: 8, swarmer: 12, hulk: 3 } },
+      { enemies: { warhead: 13, swarmer: 6, hulk: 2 }, elite: { enemy: 'hulk', points: 12 } },
+      { enemies: { scout: 12, warhead: 9, hulk: 3 } },
+      { enemies: { warhead: 3, dart: 20, swarmer: 14, hulk: 4 } },
+      { enemies: { warhead: 16, hulk: 6 } },
+      { enemies: { warhead: 3, scout: 12, swarmer: 18, hulk: 4 } },
       { enemies: {}, boss: 'rivetmaw' },
     ],
   },

@@ -10,7 +10,7 @@ export const WEAPONS: readonly WeaponDef[] = [
     job: 'One barrel. It mostly works',
     ranks: [
       { text: 'Fires single slugs at the nearest machine', stats: { power: 1, cooldown: 34, count: 1, damage: 5, speed: 13 } },
-      { text: 'A second barrel, taped on', behaviour: 'double', stats: { power: 1, cooldown: 34, count: 2, damage: 5, speed: 13 } },
+      { text: 'A second barrel, and heavier slugs', behaviour: 'double', stats: { power: 1, cooldown: 34, count: 2, damage: 6, speed: 13 } },
       { text: 'Heavier slugs, fired faster', stats: { power: 1, cooldown: 29, count: 2, damage: 7, speed: 14 } },
       { text: 'Slugs go through 2 enemies', behaviour: 'pierce', stats: { power: 1, cooldown: 27, count: 2, damage: 8, speed: 15, pierce: 2 } },
     ],
@@ -20,9 +20,9 @@ export const WEAPONS: readonly WeaponDef[] = [
     job: 'Homing volleys that hunt',
     ranks: [
       { text: 'Fires 3 homing missiles', stats: { power: 1, cooldown: 66, count: 3, damage: 2.8, splash: 0, turn: 0.12, speed: 7.5 } },
-      { text: '5 missiles. A missile whose target dies finds a new one', behaviour: 'retarget', stats: { power: 1, cooldown: 66, count: 5, damage: 2.8, splash: 0, turn: 0.14, speed: 8 } },
-      { text: 'Missiles hit harder', stats: { power: 1, cooldown: 60, count: 5, damage: 4, splash: 0, turn: 0.15, speed: 8.5 } },
-      { text: 'Every missile bursts into 2 small ones', behaviour: 'burst', stats: { power: 1, cooldown: 60, count: 6, damage: 4, splash: 0, turn: 0.16, speed: 9, minis: 2, miniDamage: 1.7 } },
+      { text: '1 more missile, all heavier. If the target dies, they find a new one', behaviour: 'retarget', stats: { power: 1, cooldown: 66, count: 4, damage: 3.5, splash: 0, turn: 0.14, speed: 8 } },
+      { text: '1 more missile, and all hit harder', stats: { power: 1, cooldown: 60, count: 5, damage: 4, splash: 0, turn: 0.15, speed: 8.5 } },
+      { text: 'Every missile bursts into 2 small ones', behaviour: 'burst', stats: { power: 1, cooldown: 60, count: 5, damage: 4.8, splash: 0, turn: 0.16, speed: 9, minis: 2, miniDamage: 1.7 } },
     ],
   },
   {

@@ -90,7 +90,9 @@ function finishTick(run: Battle, bossWave: boolean, cleared: boolean) {
   s.hp = Math.min(s.maxHp, s.hp + amount * run.rules.repair);
   // A wave survived is always worth a card. Without this, whoever falls behind stops growing, and loses without a choice.
   const visitor = visitors[(s.wave - 1) % TUNING.waves + 1], owed = Math.max(visitor ? 0 : 1, s.picksOwed + run.heldPicks);
-  s.picksOwed = Math.min(owed, TUNING.picksPerWave);
+  // The boss is the last fight, so everything still held comes before it.
+  const last = !s.config.endless && s.wave + 1 === TUNING.waves;
+  s.picksOwed = last ? owed : Math.min(owed, TUNING.picksPerWave);
   run.heldPicks = owed - s.picksOwed;
   run.draft.open(run, visitor);
   nextWave(run);

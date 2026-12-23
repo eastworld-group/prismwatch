@@ -1,4 +1,5 @@
-import type { CardDef, FamilyId } from '../../contracts';
+import type { CardDef, FamilyId, WeaponId } from '../../contracts';
+import { WEAPON_FAMILY } from '../../data/words';
 import { cardIcon, weaponIcon } from './icons';
 
 /**
@@ -27,7 +28,7 @@ const shield = (x: number, y: number, k = 1, cls = 'f') => at(x, y, k, p(cls, 'M
 const city = p('m', 'M6 60V46H14V40H24V48H40V40H50V46H58V60Z') + p('k', 'M12 51h4v4h-4ZM28 52h8v8h-8ZM48 51h4v4h-4Z');
 const card = (x: number, y: number, turn = 0) => at(x, y, 1, p('w', 'M-8-12H8V12H-8Z') + p('f', 'M0-6 5 0 0 6-5 0Z'), turn);
 const plus = (x: number, y: number, k = 1, cls = 'f') => at(x, y, k, p(cls, 'M-3-9H3V-3H9V3H3V9H-3V3H-9V-3H-3Z'));
-const drone = (x: number, y: number, k = 1) => at(x, y, k, p('f', 'M-7-4H7L10 2 5 8H-5L-10 2Z') + l('w', 'M-10-9H-2M2-9H10', 3) + dot('w', 0, 2, 2.500));
+const drone = (x: number, y: number, k = 1) => at(x, y, k, l('m', 'M-11-7-5 0M11-7 5 0', 2.5) + l('f', 'M-16-8H-6M6-8H16', 2.6) + p('m', 'M-7-4H7L10 2 5 8H-5L-10 2Z') + dot('k', 0, 2, 4.600) + dot('f', 0, 2, 3));
 
 const scenes = {
   burn: foe(32, 40, 1.5) + flame(20, 22, 1) + flame(44, 22, 1) + flame(32, 16, 1.3),
@@ -62,7 +63,7 @@ const scenes = {
   heavy: at(32, 28, 1, shot(0, 0, 2.8, 'f')) + l('w', 'M14 56H50M20 62H44', 3),
   focus: foe(32, 32, 1.1) + l('f', 'M8 20V8H20M44 8H56V20M56 44V56H44M20 56H8V44', 4.5),
   wideeye: p('f', 'M2 32C14 12 50 12 62 32 50 52 14 52 2 32Z') + dot('k', 32, 32, 13) + dot('w', 32, 32, 6),
-  critical: boom(32, 34, 2) + p('k', 'M28 18H36L34.500 38H29.500ZM29 42H35V48H29Z'),
+  critical: at(32, 32, 2.1, p('f', STAR)) + p('k', 'M25 13H39L36.500 38.500H27.500ZM26.500 41H37.500V51H26.500Z') + p('w', 'M28 16H36L34.300 36H29.700ZM29.300 43.500H34.700V48.500H29.300Z'),
   crack: shield(32, 30, 1.8, 'm') + l('f', 'M34 4 27 20 37 28 28 40 34 58', 5),
   finish: foe(32, 34, 1.7) + l('f', 'M10 10 54 56M54 10 10 56', 6),
   boss: at(32, 34, 1, p('m', 'M-22-20-12-12H12L22-20 26 4 14 22H-14L-26 4Z') + p('k', 'M-16-4-4 2V8H-13ZM16-4 4 2V8H13Z')) + l('f', 'M8 60 56 6', 6),
@@ -75,7 +76,7 @@ const scenes = {
   energy: bolt(32, 32, 1.9),
   skill: ring('f', 32, 32, 25, 4) + boom(32, 32, 1.3),
   pull: foe(10, 14, .9) + foe(54, 14, .9) + arrow(20, 26, 135, .8) + arrow(44, 26, 225, .8) + dot('f', 32, 46, 11) + dot('k', 32, 46, 5),
-  coins: dot('f', 24, 38, 16) + dot('k', 24, 38, 10) + dot('f', 43, 25, 14) + dot('k', 43, 25, 8),
+  coins: dot('f', 23, 39, 17) + ring('w', 23, 39, 11.500, 2) + p('w', 'M21 33H25V45H21Z') + dot('f', 45, 23, 14) + ring('w', 45, 23, 9, 2) + p('w', 'M43.500 18.500H46.500V27.500H43.500Z'),
   weaken: foe(24, 36, 1.6) + flame(14, 14, .9) + flame(32, 12, 1) + l('k', 'M24 22 20 34 28 40 24 50', 3) + arrow(52, 34, 180, 1.5),
   napalm: p('f', 'M2 50C10 42 20 46 32 42 44 46 54 42 62 50 58 60 6 60 2 50Z') + flame(14, 38, 1.1) + flame(32, 32, 1.5) + flame(50, 38, 1.1) + shot(32, 9, .9, 'w', 180),
   rush: shot(32, 32, 1.9) + l('f', 'M14 12V40M22 24V52M42 24V52M50 12V40', 4) + p('f', 'M27 50H37L32 63Z'),
@@ -97,16 +98,29 @@ const byWord: Record<string, Scene> = {
   Repair: 'repair', 'Push back': 'push', 'Last stand': 'last', Patch: 'repair', 'Second life': 'life', Salvage: 'repair', 'More cards': 'cards', Energy: 'energy', 'Skill up': 'skill',
   '2 cards': 'cards', '3 cards': 'cards', 'Rare card': 'cards', '2 rare cards': 'cards', '60 coins': 'coins',
 };
+/** A weapon's own icon inside a scene, in the colour of its family. */
+const place = (id: WeaponId, x: number, y: number, size: number) => {
+  const icon = weaponIcon(id), box = Number(/viewBox="0 0 (\d+)/.exec(icon)?.[1] ?? 32);
+  return `<g data-fam="${WEAPON_FAMILY[id]}" transform="translate(${x} ${y}) scale(${size / box})">${icon.replace(/<\/?svg[^>]*>/g, '')}</g>`;
+};
 const wrap = (inner: string) => `<svg viewBox="0 0 64 64" focusable="false">${inner}</svg>`;
 
 export const hasPicture = (card: CardDef) => 'weapon' in card.effect && card.effect.kind !== 'weapon' || card.word === 'Combo' || card.word === 'Fusion' || card.word in byWord;
 /** A new weapon or a rank shows the weapon itself. Everything else shows what it does. */
 export function cardPicture(card: CardDef | null): string {
-  if (card && (card.effect.kind === 'build' || card.effect.kind === 'rank')) return weaponIcon(card.effect.weapon);
+  if (card?.effect.kind === 'build') return weaponIcon(card.effect.weapon);
+  if (card?.effect.kind === 'rank') return wrap(place(card.effect.weapon, 0, 8, 46) + p('o', 'M52 6 63 17V25L52 14 41 25V17Z') + p('o', 'M52 22 63 33V41L52 30 41 41V33Z'));
   // Two weapons that now work together.
-  if (card?.word === 'Combo' && card.needs?.weapons?.length === 2) return wrap(card.needs.weapons.map((w, i) => weaponIcon(w).replace('<svg', `<svg x="${i * 28}" y="${i * 28}" width="36" height="36"`)).join('') + plus(50, 14, 1, 'w'));
+  if (card?.word === 'Combo' && card.needs?.weapons?.length === 2) return wrap(card.needs.weapons.map((w, i) => place(w, i * 26, i * 26, 38)).join('') + plus(52, 12, 1, 'w'));
   const scene = card && byWord[card.word];
   return scene ? wrap(scenes[scene]) : cardIcon(card);
+}
+
+/** The file of the rendered picture, one for each picture and family. */
+export function renderName(card: CardDef): string {
+  const { effect, family, word, needs } = card, what = effect.kind === 'build' || effect.kind === 'rank' ? `${effect.weapon}${effect.kind === 'rank' ? '-up' : ''}`
+    : word === 'Combo' && needs?.weapons?.length === 2 ? needs.weapons.join('-and-') : byWord[word] ?? (effect.kind === 'fusion' ? `fusion-${effect.colour}` : card.id);
+  return `${what}-${family ?? 'none'}`;
 }
 
 const signs: Record<FamilyId, string> = {

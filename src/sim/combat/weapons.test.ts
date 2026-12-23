@@ -17,9 +17,9 @@ it('aims unlocked seekers at the nearest line target, stacks extra launchers, an
   addEnemy(run, 210, -10, 1);
   fireWeapons(run);
   const p = run.state.projectiles;
-  expect(p.count).toBe(11);
+  expect(p.count).toBe(10);
   expect([...p.target.slice(0, 5)]).toEqual([2, 2, 2, 2, 2]);
-  expect([...p.damage.slice(8, 11)]).toEqual([2.8, 22.4, 2.8]);
+  expect([...p.damage.slice(7, 10)]).toEqual([3.5, 3.5, 28]);
 });
 
 it('carries fractional cooldown between volleys', () => {

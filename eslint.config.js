@@ -12,6 +12,10 @@ export default tseslint.config(
     languageOptions: { globals: { process: 'readonly', console: 'readonly', URL: 'readonly', Image: 'readonly', document: 'readonly' } },
   },
   {
+    files: ['tools/cards/*'],
+    languageOptions: { globals: { window: 'readonly', DOMParser: 'readonly', XMLSerializer: 'readonly', Buffer: 'readonly' } },
+  },
+  {
     files: ['tools/sw.template.js'],
     languageOptions: { globals: { self: 'readonly', caches: 'readonly', crypto: 'readonly', Uint8Array: 'readonly', __PAGE__: 'readonly', fetch: 'readonly', Request: 'readonly', __BASE__: 'readonly', __FILES__: 'readonly', __VERSION__: 'readonly' } },
   },

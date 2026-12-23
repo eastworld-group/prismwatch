@@ -78,7 +78,7 @@ describe('content', () => {
         if (w.elite) seen.add(w.elite.enemy);
         expect(seen.size - before).toBeLessThanOrEqual(2);
         const spent = Object.entries(w.enemies).reduce((sum, [id, n]) => sum + points[id]! * n, 0) + (w.elite?.points ?? 0);
-        expect(spent, `wave ${i + 1}`).toBe(10 + 4 * (i + 1));
+        expect(spent, `wave ${i + 1}`).toBe(16 + 4 * (i + 1));
       });
     });
   }

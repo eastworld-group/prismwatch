@@ -29,7 +29,7 @@ export const ECONOMY = {
   /** Found on the field. */
   perElite: 10, perBoss: 25,
   /** Each stage after the first pays this much more. */
-  perStage: 0.4,
+  perStage: 0.3,
   /** Elites and bosses of one run that leave a piece of gear. */
   piecesFromElites: 6,
   perAscension: 0.15,

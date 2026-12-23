@@ -5,6 +5,7 @@ import { ICONS, PORTRAITS, weaponIcon } from './icons';
 import { RARITIES, cardView } from './logic';
 import { cardPicture, familySign } from './pictures';
 import { changesOf, targetOf, weaponOf } from './preview';
+import { fetchRenders, renderOf } from './renders';
 
 /** If the run ignores a choice, the cards come back to life after this long. */
 const GIVE_UP_MS = 700;
@@ -15,7 +16,7 @@ export interface Picker {
   /** Returns true when a new set of cards appeared, which restarts the press guard. */
   update(state: Readonly<SimState>, now: number): boolean;
   setHeld(held: boolean): void;
-  /** A first-time line in place of the level. */
+  /** A first-time line in place of the number of picks. */
   setTip(text: string): void;
   /** Escape leaves ban mode. */
   cancelBan(): boolean;
@@ -50,16 +51,30 @@ function familyLine(def: CardDef, state: Readonly<SimState>): HTMLElement | null
   return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', family.name), familyDots(count, count), h('span', 'pw-fam-left', `${left} more: ${step.name}`));
 }
 
+/** The rendered picture. The flat one stands in until it is there. */
+function art(def: CardDef | null): HTMLElement {
+  const src = renderOf(def), flat = () => pic(cardPicture(def));
+  const el = h('span', 'pw-art', flat());
+  if (!src) return el;
+  const img = h('img');
+  img.alt = '';
+  img.draggable = false;
+  img.onload = () => { el.replaceChildren(img); };
+  img.src = src;
+  return el;
+}
+
 function cardButton(id: string, state: Readonly<SimState>, onPress: () => void): PressButton {
   const view = cardView(id, state), { def } = view, rarity = RARITIES[view.rarity], fresh = def?.effect.kind === 'build', rank = def?.effect.kind === 'rank';
   const weapon = def && weaponOf(def), owner = weapon && !fresh ? weapon : null;
+  const level = rank ? state.weapons.find((w) => w.weapon === weapon)?.rank : 0;
   const marks = h('span', 'pw-marks', ...Array.from({ length: rarity.marks }, () => h('i')));
   marks.title = rarity.label;
   const changes = def && (rank || def.effect.kind === 'weapon') ? changesOf(def, state).slice(0, 1) : [];
   const el = button('pw-card pw-plate', onPress,
-    h('span', 'pw-art', pic(cardPicture(def))),
+    art(def),
     h('span', 'pw-card-body',
-      h('span', 'pw-card-top', h('span', 'pw-target', owner ? pic(weaponIcon(owner)) : null, fresh ? 'New weapon' : def?.visitor ? view.name : def ? targetOf(def) : ''), marks),
+      h('span', 'pw-card-top', h('span', 'pw-target', owner ? pic(weaponIcon(owner)) : null, fresh ? 'New weapon' : def?.visitor ? view.name : def ? targetOf(def) : '', level ? h('span', 'pw-level', `, level ${level + 1}`) : null), marks),
       h('strong', 'pw-word', fresh || !def ? view.name : def.word),
       h('span', 'pw-text', ...numbers(view.text)),
       changes.length ? h('span', 'pw-changes', ...changes.map((c) => h('span', '', `${c.label} `, h('s', '', c.from), ' ', h('b', '', c.to)))) : null,
@@ -73,6 +88,8 @@ function cardButton(id: string, state: Readonly<SimState>, onPress: () => void):
 }
 
 export function createPicker(actions: UiActions): Picker {
+  // After the first moments of the battle, which need the connection and the processor more.
+  window.setTimeout(fetchRenders, 1500);
   const title = h('h2', '', 'Pick a card'), sub = h('span', 'pw-sub');
   title.id = 'pw-pick-title';
   title.tabIndex = -1;
@@ -127,12 +144,12 @@ export function createPicker(actions: UiActions): Picker {
   }));
 
   let visitor: Visitor | null = null;
-  let held = false, level = 0, tip = '';
+  let held = false, owed = 0, tip = '';
   const setSub = setText(sub), setTitle = setText(title), markHeld = setClass(el, 'held');
   const words = () => {
     const guest = visitor && guests[visitor];
     setTitle(guest ? guest.name : banning ? 'Ban a card' : 'Pick a card');
-    setSub(held ? 'Lift your thumb first' : banning ? 'Gone for this run' : guest?.talk || tip || `Level ${level}`);
+    setSub(held ? 'Lift your thumb first' : banning ? 'Gone for this run' : guest?.talk || tip || (owed > 1 ? `${owed} picks` : ''));
     markHeld(held || (tip !== '' && !banning));
   };
   const setBanning = (on: boolean) => {
@@ -165,7 +182,7 @@ export function createPicker(actions: UiActions): Picker {
       const next = `${guest}|${state.draft.level}|${state.picksOwed}|${state.cards.length}|${offers.join()}`;
       if (next === key && !el.hidden) return false;
       key = next;
-      level = state.draft.level;
+      owed = state.picksOwed;
       visitor = guest;
       el.classList.toggle('visiting', !!visitor);
       reroll.el.hidden = ban.el.hidden = !!visitor;
