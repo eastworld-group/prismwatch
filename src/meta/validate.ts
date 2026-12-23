@@ -70,6 +70,8 @@ function garage(v: Fields, s: Draft) {
   rebuild(s);
 }
 
+const PAID_V2 = new Map<unknown, string>([['pathMax-4', 'pathMax-9'], ['pathMax-7', 'pathMax-12'], ['pathMax-10', 'pathMax-20']]);
+
 /** Old path levels started at 1. Preserve access to weapons whose unlock moved later. */
 function fromV2(v: Fields): Fields {
   const old = fields(v.paths), sides = fields(v.sides), paths: Fields = {}, moved: Fields = {}, forks: Fields = {};
@@ -87,7 +89,9 @@ function fromV2(v: Fields): Fields {
     // Bram was the original Storm pilot, even before Nix was available.
     if (selected === robots[1] || (!selected && from === 'storm')) forks[id] = [1, 0, 0];
   }
-  return { ...v, version: SAVE_VERSION, paths, sides: moved, forks, path };
+  // The three rewards for raising a path moved with the levels. A paid one stays paid.
+  const achievements = array(v.achievements).map(id => PAID_V2.get(id) ?? id);
+  return { ...v, version: SAVE_VERSION, paths, sides: moved, forks, path, achievements };
 }
 
 function sameShape(input: unknown, sample: unknown): boolean {

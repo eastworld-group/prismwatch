@@ -32,6 +32,7 @@ function notice(text: string): void {
 }
 /** Shown while progress cannot be stored, so nobody finds out by losing it. */
 const UNSAVED = 'This browser is not saving your progress. Copy your save in Settings.';
+const UNKEPT = 'This browser has no room to keep your run. Finish it before you close the game.';
 
 async function start(): Promise<void> {
   if (await startOffline()) return;
@@ -43,15 +44,18 @@ async function start(): Promise<void> {
   // Test pages keep no run, so each starts clean. `keep` turns it on.
   const keeps = !params.has('test') || params.has('keep');
   /** The run that can be continued. Only a run on the screen may replace it. */
-  let waiting = keeps ? loadRun(storage) : null, live = false;
+  let waiting = keeps ? loadRun(storage) : null, live = false, kept = true, outfit = meta.info.outfit;
+  const forget = () => { waiting = null; if (keeps) clearRun(storage); };
 
   const session = new Session({
     createSim, newRun, settings: () => ({ speed: meta.save.settings.speed, autoAim: meta.save.settings.autoAim }),
     onSettings: ({ speed, autoAim }) => { meta.act({ kind: 'settings', settings: { speed, autoAim } }); },
     onSnapshot: (run) => {
       if (!live || !keeps) return;
-      waiting = run;
-      if (run) storeRun(storage, run); else clearRun(storage);
+      if (!run) return forget();
+      waiting = { ...run, outfit };
+      kept = storeRun(storage, waiting);
+      status();
     },
     onFrame: (frame) => {
       audio.frame(frame);
@@ -75,14 +79,15 @@ async function start(): Promise<void> {
     setViewSettings({ shake: s.shake, flashes: s.flashes, effects: s.effects });
     view.aimSpeed = s.aimSpeed;
   };
-  const status = () => notice(meta.saved ? '' : UNSAVED);
+  const status = () => notice(!meta.saved ? UNSAVED : kept ? '' : UNKEPT);
   let starting = false;
   const play = async (next: StageId, endless: boolean) => {
     if (starting || !meta.info.stages.some((s) => s.id === next && s.open) || (endless && !meta.info.features.endless)) return;
     starting = true;
     try {
       where = { stage: next, endless };
-      await view.prepare(meta.info.outfit, STAGES.find((s) => s.id === next)?.look ?? 'night');
+      outfit = meta.info.outfit;
+      await view.prepare(outfit, STAGES.find((s) => s.id === next)?.look ?? 'night');
       menu.hide();
       live = true;
       session.actions.restart();
@@ -97,14 +102,16 @@ async function start(): Promise<void> {
   /** The same fight again, up to the moment it was left. It waits paused. */
   const resume = async () => {
     if (starting || !waiting) return;
+    // Another tab may have finished it.
+    if (keeps && !loadRun(storage)) { forget(); menu.showHome(); notice('That run has already ended.'); return; }
     starting = true;
     const run = waiting, { config } = run;
     try {
       where = { stage: config.stage, endless: config.endless };
-      await view.prepare({ ...meta.info.outfit, robot: config.robot, level: config.robotLevel }, STAGES.find((s) => s.id === config.stage)?.look ?? 'night');
+      outfit = run.outfit ?? { ...meta.info.outfit, robot: config.robot, level: config.robotLevel };
+      await view.prepare(outfit, STAGES.find((s) => s.id === config.stage)?.look ?? 'night');
       if (await session.resume(run)) { menu.hide(); live = true; status(); return; }
-      waiting = null;
-      clearRun(storage);
+      forget();
       menu.showHome();
       notice('That run is from an older version, so it cannot go on.');
     } catch {
@@ -117,6 +124,8 @@ async function start(): Promise<void> {
     sound: (name: UiSound) => audio.ui(name),
   });
   meta.onChange = () => { settings(); status(); };
+  // The run that waits belongs to the progress that was there before.
+  meta.onReplaced = forget;
   settings();
   status();
 

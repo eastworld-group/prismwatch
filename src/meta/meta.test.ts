@@ -442,3 +442,30 @@ it('offers the blade mission only after unlock and pays it from credited damage 
   expect(done.rewards.unlocks).toContainEqual(expect.objectContaining({ kind: 'order', id: order.id }));
   expect(done.save.counts['damage:blue']).toBe(6000);
 });
+
+it('lets a side slot carry a weapon until the path brings its own', () => {
+  const s = clean({ ...rich(), paths: { missile: 10, blade: 8 }, path: 'missile', sides: { missile: ['arc-coil'] } })!;
+  const at11 = act(act(s, { kind: 'level-robot' }), { kind: 'fork', path: 'missile', index: 0, option: 1 });
+  const third = PATHS.find(p => p.id === 'missile')!.weapons[2][1];
+  if (third === 'arc-coil') expect(at11.sides.missile).toContain('arc-coil');
+  expect(infoFor(at11).power).toBeGreaterThan(infoFor(s).power);
+  const at12 = act(at11, { kind: 'level-robot' }), { loadout } = runConfig(at12, options);
+  expect(new Set(loadout).size).toBe(loadout.length);
+});
+
+it('says when all progress was replaced, and only then', () => {
+  const m = createMeta(memory());
+  let replaced = 0;
+  m.onReplaced = () => { replaced++; };
+  m.act({ kind: 'seen', id: 'x' });
+  expect(m.importText('nonsense')).toBe(false);
+  expect(replaced).toBe(0);
+  expect(m.importText(m.exportText())).toBe(true);
+  m.act({ kind: 'reset' });
+  expect(replaced).toBe(2);
+});
+
+it('does not pay the path rewards of version 2 again', () => {
+  const s = clean({ ...newSave(), version: 2, rusty: 5, coins: 100, paths: { missile: 7 }, robot: 'rook', achievements: ['pathMax-4', 'pathMax-7'] })!;
+  expect(s.achievements).toEqual(expect.arrayContaining(['pathMax-9', 'pathMax-12']));
+});

@@ -148,7 +148,7 @@
 .pw-cards { flex: 0 1 34em; min-height: 0; display: grid; grid-auto-rows: minmax(min-content, 11em); gap: .5em; align-content: safe end; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
 .pw-cards.many { flex-basis: 46em; grid-auto-rows: minmax(min-content, 8em); gap: .4em; }
 .pw-card { display: grid; grid-template-columns: 4.9em minmax(0, 1fr); text-align: left; --cut: .95em; animation: pw-card-in .4s backwards; }
-.pw-card:nth-child(2) { animation-delay: .04s; } .pw-card:nth-child(3) { animation-delay: .08s; }
+.pw-cards.still .pw-card { animation: none; } .pw-card:nth-child(2) { animation-delay: .04s; } .pw-card:nth-child(3) { animation-delay: .08s; }
 @keyframes pw-card-in { from { opacity: 0; transform: translateY(1.2em); } 60% { opacity: .55; transform: none; } }
 .pw-bay { display: grid; place-items: center; margin: var(--bw) 0 var(--bw) var(--bw); background: linear-gradient(135deg, #0a181d, #10262d); border-right: 2px solid var(--edge-dim); clip-path: polygon(0 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
 .pw-bay .pw-pic { font-size: 3.7em; }

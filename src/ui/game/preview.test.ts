@@ -32,6 +32,16 @@ describe('what a card says about itself', () => {
     expect(plain.label).toBe('Damage');
     expect(Number(strong.to)).toBeCloseTo(Number(plain.to) * 1.3, 0);
   });
+  it('counts what behaviours add to their weapon', () => {
+    expect(changesOf(card('extra-missiles'), state())).toEqual([{ label: 'Shots', from: '4', to: '6' }]);
+    expect(changesOf(card('rank-seeker-missiles'), state(['extra-missiles']))).toEqual([{ label: 'Shots', from: '6', to: '8' }]);
+    expect(changesOf(card('laser-split'), state([], [['lance-laser', 2]]))[0]).toEqual({ label: 'Beams', from: '1', to: '2' });
+  });
+  it('counts fire rate in damage per second, and damage in burns', () => {
+    const at = (cards: string[], id: string, w: [WeaponId, number]) => changesOf(card(id), state(cards, [w])).find((c) => /per second/.test(c.label))!;
+    const plain = at([], 'rank-cryo-beam', ['cryo-beam', 1]), fast = at(['fast-loader'], 'rank-cryo-beam', ['cryo-beam', 1]);
+    expect(Number(fast.from)).toBeGreaterThan(Number(plain.from));
+  });
   it('never shows two equal numbers, and never more than two rows', () => {
     const all = state([], config.loadout.map((w) => [w, 2]));
     for (const c of CARDS) {

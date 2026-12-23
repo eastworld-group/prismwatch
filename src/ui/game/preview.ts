@@ -80,12 +80,16 @@ function buildOf(state: Pick<SimState, 'config' | 'cards'>): Build {
 }
 
 function numbersOf(build: Build, weapon: WeaponId, rank: number): Map<string, number> {
-  const stats = weaponStats(build, weapon, rank), colour = weaponDef(weapon)!.colour;
-  const power = stats['power']! * build.stats.damage * build.stats[`damage-${colour}`];
+  const stats: Record<string, number> = { ...weaponStats(build, weapon, rank) }, colour = weaponDef(weapon)!.colour;
+  const power = stats['power']! * build.stats.damage * build.stats[`damage-${colour}`], rate = build.stats['fire-rate'];
+  // Two behaviours add to a number of their own weapon.
+  const missiles = weapon === 'seeker-missiles' && build.hooks.get('extra-missiles'), split = weapon === 'lance-laser' && build.hooks.get('laser-split');
+  if (missiles) stats['count'] = stats['count']! + missiles.params['count']! * missiles.copies * (build.weapons.get(weapon)?.mul['count'] ?? 1);
+  if (split) stats['beams'] = (stats['beams'] ?? 1) + split.params['beams']! * split.copies;
   return new Map(NUMBERS.flatMap(([key]) => {
     const v = stats[key];
     if (v === undefined) return [];
-    return [[key, key === 'damage' || key === 'dps' ? v * power : key === 'cooldown' ? v / build.stats['fire-rate'] : key === 'splash' ? v * build.stats['splash-radius'] : v] as const];
+    return [[key, key === 'damage' || key === 'burnDps' ? v * power : key === 'dps' ? v * power * rate : key === 'cooldown' ? v / rate : key === 'splash' ? v * build.stats['splash-radius'] : v] as const];
   }));
 }
 
@@ -97,12 +101,11 @@ export function changesOf(card: CardDef, state: Pick<SimState, 'config' | 'cards
     const show = (v: number) => `+${Math.round(v * unit * 100)}%`;
     return total > 0.001 ? [{ label: 'Total', from: show(total), to: show(total + e.amount) }] : [];
   }
-  if (e.kind !== 'weapon' && e.kind !== 'rank') return [];
-  const rank = state.weapons.find((w) => w.weapon === e.weapon)?.rank;
-  if (!rank || (e.kind === 'rank' && !weaponDef(e.weapon)?.ranks[rank])) return [];
-  const build = buildOf(state), before = numbersOf(build, e.weapon, rank);
-  if (e.kind === 'weapon') applyEffect(build, e);
-  const after = numbersOf(build, e.weapon, e.kind === 'rank' ? rank + 1 : rank);
+  const weapon = e.kind === 'weapon' || e.kind === 'rank' || e.kind === 'behaviour' ? weaponOf(card) : null, rank = weapon && state.weapons.find((w) => w.weapon === weapon)?.rank;
+  if (!rank || (e.kind === 'rank' && !weaponDef(weapon)?.ranks[rank])) return [];
+  const build = buildOf(state), before = numbersOf(build, weapon, rank);
+  if (e.kind !== 'rank') applyEffect(build, e);
+  const after = numbersOf(build, weapon, e.kind === 'rank' ? rank + 1 : rank);
   return NUMBERS.flatMap(([key, label, show]): Change[] => {
     const to = after.get(key), from = before.get(key) ?? 0;
     return !label || to === undefined || show(to) === show(from) ? [] : [{ label, from: show(from), to: show(to) }];

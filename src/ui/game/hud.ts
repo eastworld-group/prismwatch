@@ -69,7 +69,8 @@ function skillButton(onPress: () => void) {
       icon.replaceChildren(pic(skillIcon(id)));
       label();
     }),
-    setMode: memo((mode: string) => { el.dataset['mode'] = mode; el.setAttribute('aria-disabled', String(mode !== 'ready')); label(); }),
+    setMode: memo((mode: string) => { el.dataset['mode'] = mode; label(); }),
+    setReady: memo((on: boolean) => { el.setAttribute('aria-disabled', String(!on)); }),
     setShare: memo((share: number) => { fill.style.strokeDashoffset = (RING * (1 - share)).toFixed(1); }),
     setText: setText(text),
     /** Dots under the picture, once there is room for more than one use. */
@@ -167,11 +168,13 @@ export function createHud(actions: UiActions): Hud {
       ready = false;
       if (state.skill) {
         const s = skillView(state.skill);
-        ready = s.mode === 'ready' && state.phase === 'combat';
+        // A stored use can follow while the first one still works.
+        ready = state.skill.uses > 0 && state.phase === 'combat';
         skill.setSkill(state.skill.id);
         skill.setMode(s.mode);
         skill.setShare(s.share);
         skill.setText(s.seconds || '');
+        skill.setReady(ready);
         skill.setUses(`${state.skill.uses}/${state.skill.usesMax}`);
       }
       setSpeed(info.speed);

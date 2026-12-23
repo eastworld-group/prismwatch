@@ -127,6 +127,8 @@ export interface Meta {
   /** False when the text is not a valid save. The old save is then untouched. */
   importText(text: string): boolean;
   onChange: (() => void) | null;
+  /** All progress was swapped for another: a reset, or a loaded save. */
+  onReplaced: (() => void) | null;
 }
 
 export interface MenuActions {

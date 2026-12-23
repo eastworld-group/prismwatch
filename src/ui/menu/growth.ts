@@ -50,8 +50,10 @@ function stepMoment(ctx: Ctx, step: RoadStep, before: Outfit, then: () => void):
   };
 }
 
-/** Buys the next thing on the road, then shows it. */
+let showing = false;
+/** Buys the next thing on the road, then shows it. The next purchase waits until this one has been shown. */
 export function buyNext(ctx: Ctx, ...bursts: string[]): void {
+  if (showing) return;
   const { meta } = ctx, before = meta.info.outfit;
   ctx.burst('level', ...bursts);
   if (!ctx.act({ kind: 'level-robot' }, 'level-up')) return;
@@ -59,7 +61,9 @@ export function buyNext(ctx: Ctx, ...bursts: string[]): void {
   const { level, road } = meta.info.robot, steps = road.filter((s) => s.level === level && (s.kind !== 'power' || level > PATH_AT.evolve));
   const next = () => { const s = steps.shift(); if (s) { ctx.sound('unlock'); ctx.moment(stepMoment(ctx, s, before, next)); } };
   const choice = mustChoose(meta) && before.robot === 'rusty';
-  if (steps.length || choice) window.setTimeout(() => (choice ? ctx.choosePath() : next()), calm() ? 0 : HOP_MS);
+  if (!steps.length && !choice) return;
+  showing = true;
+  window.setTimeout(() => { showing = false; if (choice) ctx.choosePath(); else next(); }, calm() ? 0 : HOP_MS);
 }
 
 /** The first path rebuilds Rusty before the player's eyes. Later ones are ways of being, side by side. */

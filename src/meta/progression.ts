@@ -75,7 +75,9 @@ export const sideCount = (s: Save, path: PathDef) => PATH_AT.sides.filter(at => 
 export function sideChoices(s: Save, path = currentPath(s)): WeaponId[] {
   if (!path) return [];
   const [main, second, last] = path.weapons;
-  const own = [main, second, last[branchOf(s, path)]];
+  // The third weapon can be carried from another path until this one brings its own.
+  const own: WeaponId[] = [main, second];
+  if (s.paths[path.id]! >= PATH_AT.weapons[2]) own.push(last[branchOf(s, path)]);
   return [...new Set(PATHS.filter(p => p.id !== path.id).flatMap(p => available(s, p)))].filter(id => !own.includes(id));
 }
 

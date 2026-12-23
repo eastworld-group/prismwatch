@@ -130,10 +130,15 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
     entry.shown = entry.shown.filter(id => id !== card.id);
     entry.shown.push(card.id);
   }
+  const { focus } = run.state;
+  const focused = (c: CardDef) => focus !== null && about(c, focus);
+  const needFocus = !offers.some(focused) && available.some(focused);
+  /** Places to keep free for a card of this kind and one for the focus. One card can be both. */
+  const room = (kind: ((c: CardDef) => boolean) | null) => kind ? 1 + Number(needFocus && !available.some(c => kind(c) && focused(c))) : Number(needFocus);
   const pair = recipes.find(c => pairs.has(c.id));
-  if (pair && !offers.some(c => pairs.has(c.id)) && offers.length < limit - Number(needGrowth)) offerRecipe(pair);
+  if (pair && !offers.some(c => pairs.has(c.id)) && offers.length < limit - room(needGrowth ? growth : null)) offerRecipe(pair);
   const needPersonal = !needGrowth && !offers.some(growth) && !offers.some(personal) && available.some(personal);
-  const reserve = Number(needGrowth || needPersonal);
+  const kind = needGrowth ? growth : needPersonal ? personal : null, reserve = room(kind);
   for (const c of recipes) {
     if (offers.length >= limit - reserve) break;
     if (c.effect.kind === 'fusion') offerRecipe(c);
@@ -143,8 +148,10 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
     const reservedFit = Number(!offers.some(fits) && available.some(fits));
     for (let n = offers.filter(build).length; n < DRAFT.openingBuilds && offers.length < limit - reservedFit; n++) draw(build);
   }
-  const { focus } = run.state;
-  if (focus && !offers.some(c => about(c, focus))) draw(c => about(c, focus));
+  if (needFocus && !offers.some(focused)) {
+    const both = kind && offers.length === limit - 1 && available.some(c => kind(c) && focused(c));
+    draw(c => focused(c) && (!both || kind(c)));
+  }
   if (!offers.some(growth)) draw(growth);
   if (needPersonal) draw(personal);
   if (!offers.some(fits)) draw(fits);

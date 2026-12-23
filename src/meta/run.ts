@@ -1,4 +1,4 @@
-import type { Command, RunConfig } from '../contracts';
+import type { Command, Outfit, RunConfig } from '../contracts';
 import type { Box } from './save';
 
 // Vite gives the production bundle a content-hashed filename.
@@ -12,6 +12,8 @@ export interface StoredRun {
   readonly tick: number;
   readonly wave: number;
   readonly hash: number;
+  /** What the robot looked like when the run began. */
+  readonly outfit?: Outfit;
 }
 
 function sum(text: string) {

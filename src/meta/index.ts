@@ -50,12 +50,17 @@ export function createMeta(box: Box): Meta {
     get info() { return info; },
     get saved() { return saved; },
     onChange: null,
-    act: action => commit(from => {
-      const next = apply(from, action);
-      if (!next) return null;
-      if (action.kind !== 'reset') payAchievements(next);
-      return { save: next, value: true };
-    }) ?? false,
+    onReplaced: null,
+    act(action) {
+      const done = commit(from => {
+        const next = apply(from, action);
+        if (!next) return null;
+        if (action.kind !== 'reset') payAchievements(next);
+        return { save: next, value: true };
+      }) ?? false;
+      if (done && action.kind === 'reset') meta.onReplaced?.();
+      return done;
+    },
     openCrate: crate => commit(from => {
       const opened = openCrate(from, crate);
       if (!opened) return null;
@@ -70,7 +75,9 @@ export function createMeta(box: Box): Meta {
     exportText: () => toText(save),
     importText(text) {
       const found = fromText(text);
-      return !!found && !!commit(() => ({ save: found, value: true }));
+      const done = !!found && !!commit(() => ({ save: found, value: true }));
+      if (done) meta.onReplaced?.();
+      return done;
     },
   };
   return meta;

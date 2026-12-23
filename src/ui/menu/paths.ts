@@ -43,6 +43,7 @@ export function createPaths(ctx: Ctx): Screen {
           }));
         }
         function state(): HTMLElement {
+          if (has && path && !using) return use(path);
           if (has) return h('p', 'pm-state', pic(ICONS.check), fork >= 0 ? 'Yours. Tap the other one to switch, for free' : 'Yours');
           const shop = path ? info.paths.find((p) => p.id === path)! : null;
           if (shop && !shop.open) return info.features.path ? take(path!) : h('p', 'pm-state', pic(ICONS.padlock), 'Finish Rusty first');

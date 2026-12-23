@@ -107,6 +107,15 @@ export function createPicker(actions: UiActions): Picker {
   el.setAttribute('aria-labelledby', title.id);
   el.hidden = true;
 
+  const drawCards = (state: Readonly<SimState>) => cards.replaceChildren(...(state.draft?.offers ?? []).map((id) => {
+    const card = cardButton(id, state, () => {
+      // Read before `choose`, which leaves ban mode.
+      const kind = banning ? 'ban' : 'pick';
+      choose(card, () => actions.send({ kind, card: id }));
+    });
+    return card;
+  }));
+
   let visitor: Visitor | null = null;
   let held = false, level = 0, tip = '', focus: SimState['focus'] = null;
   const setSub = setText(sub), setTitle = setText(title), markHeld = setClass(el, 'held');
@@ -145,7 +154,7 @@ export function createPicker(actions: UiActions): Picker {
       const { offers, visitor: guest } = state.draft;
       const next = `${guest}|${state.draft.level}|${state.picksOwed}|${state.cards.length}|${offers.join()}`;
       if (next === key && !el.hidden) {
-        if (state.focus !== focus) { focus = state.focus; drawBuild(state); }
+        if (state.focus !== focus) { focus = state.focus; drawBuild(state); cards.classList.add('still'); drawCards(state); }
         return false;
       }
       key = next;
@@ -158,14 +167,8 @@ export function createPicker(actions: UiActions): Picker {
       drawBuild(state);
       if (visitor) portrait.replaceChildren(pic(PORTRAITS[visitor]));
       awake();
-      cards.replaceChildren(...offers.map((id) => {
-        const card = cardButton(id, state, () => {
-          // Read before `choose`, which leaves ban mode.
-          const kind = banning ? 'ban' : 'pick';
-          choose(card, () => actions.send({ kind, card: id }));
-        });
-        return card;
-      }));
+      cards.classList.remove('still');
+      drawCards(state);
       // Four or five cards take a flatter form. See .pw-cards.many.
       cards.classList.toggle('many', offers.length > 3);
       cards.scrollTop = 0;

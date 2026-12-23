@@ -370,3 +370,18 @@ it('holds a card for the weapon in focus in every choice while one is left', () 
   draft.command(run, { kind: 'focus', weapon: 'popgun' });
   expect(run.state.focus).toBeNull();
 });
+
+it('keeps a card for the focus while several recipes are waiting', () => {
+  for (let seed = 0; seed < 60; seed++) {
+    const r = makeRun(seed, loadout, 11, 6);
+    r.state.weapons = loadout.map(id => weapon(id, 3));
+    draft.open(r);
+    draft.command(r, { kind: 'focus', weapon: loadout[0]! });
+    for (let i = 0; i < 4; i++) {
+      draft.command(r, { kind: 'skip' });
+      const mine = offers(r).map(id => CARDS.find(c => c.id === id)!).filter(({ effect, needs }) => ('weapon' in effect && effect.weapon === loadout[0]) || needs?.weapons?.includes(loadout[0]!));
+      expect(mine.length, `seed ${seed}: ${offers(r).join()}`).toBeGreaterThan(0);
+      expect(progresses(r)).toBe(true);
+    }
+  }
+});
