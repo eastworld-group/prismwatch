@@ -1,8 +1,9 @@
 import { SPEEDS, type SimState, type SkillId, type Visitor, type UiActions, type UiInfo, type WeaponId } from '../../contracts';
-import { ROBOTS, TUNING } from '../../data';
+import { ROADS, ROBOTS, TUNING } from '../../data';
 import { bar, button, h, memo, pic, setClass, setShown, setText } from './dom';
 import { ICONS, shapeSvg, skillIcon, weaponIcon } from './icons';
-import { barSteps, cityIsLow, shortNumber, shownHp, skillView, weaponDef } from './logic';
+import { roadIcon } from './pictures';
+import { nextWorth, barSteps, cityIsLow, shortNumber, shownHp, skillView, weaponDef } from './logic';
 
 export interface Hud {
   readonly top: HTMLElement;
@@ -80,6 +81,14 @@ function skillButton(onPress: () => void) {
 
 export function createHud(actions: UiActions): Hud {
   const wave = h('span', 'pw-label'), track = waveTrack();
+  const chip = h('span', 'pw-road-chip');
+  const setRoad = memo((id: NonNullable<SimState['road']>['id'] | undefined) => {
+    const road = ROADS.find((r) => r.id === id);
+    chip.hidden = !road;
+    if (!road) return;
+    chip.classList.toggle('hard', road.hard);
+    chip.replaceChildren(pic(roadIcon(road.id)), road.name);
+  });
   const hp = h('strong'), shield = h('span', 'pw-barrier');
   const city = bar('city'), barrier = bar('barrier');
   city.el.append(barrier.el);
@@ -87,13 +96,13 @@ export function createHud(actions: UiActions): Hud {
   const core = pic(ICONS.core, 'pw-core');
   core.removeAttribute('aria-hidden');
   core.setAttribute('role', 'img');
-  core.setAttribute('aria-label', 'Next pick is Rare or better');
+  core.setAttribute('aria-label', 'Next card is Rare or better');
   const coins = h('span');
   coins.setAttribute('role', 'img');
   const consoleBox = h('div', 'pw-console pw-plate',
-    h('div', 'pw-wave', wave, track.el),
+    h('div', 'pw-wave', wave, track.el, chip),
     h('div', 'pw-city', h('span', 'pw-label', 'City ', hp, shield), city.el),
-    h('div', 'pw-energy', h('span', 'pw-label', pic(ICONS.energy), picks, core), energy.el),
+    h('div', 'pw-energy', h('span', 'pw-label', picks, core), energy.el),
     h('div', 'pw-coins', pic(ICONS.coins), coins));
   const pause = button('pw-pause pw-plate', () => actions.setPaused(true), pic(ICONS.pause));
   pause.setAttribute('aria-label', 'Pause');
@@ -117,8 +126,8 @@ export function createHud(actions: UiActions): Hud {
   const showBarrier = setShown(barrier.el), showCore = setShown(core);
   const setLow = setClass(consoleBox, 'low'), showAlarm = setClass(alarm, 'on'), setAlarm = setText(alarm);
   const setPicks = memo((n: number) => {
-    picks.textContent = n ? `${n} ${n === 1 ? 'pick' : 'picks'}` : 'Energy';
-    if (n) picks.dataset['bump'] = n % 2 ? 'a' : 'b';
+    picks.textContent = `Next card ×${n}`;
+    if (n > 1) picks.dataset['bump'] = n % 2 ? 'a' : 'b';
     else delete picks.dataset['bump'];
   });
   const setCoins = memo((n: number) => {
@@ -151,7 +160,8 @@ export function createHud(actions: UiActions): Hud {
       setAlarm(alarmOn ? 'City low' : '');
 
       energy.set(barSteps(state.light, state.lightNeeded));
-      setPicks(state.picksOwed);
+      setRoad(state.road?.id);
+      setPicks(nextWorth(state.picksOwed));
       showCore(state.cores > 0);
       setCoins(state.coins);
 

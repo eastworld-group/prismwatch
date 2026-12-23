@@ -1,5 +1,5 @@
 import { TICKS_PER_SECOND, type CardDef, type Colour, type FusionColour, type Rarity, type RunResult, type SimState, type TurretId, type WeaponDef, type WeaponId } from '../../contracts';
-import { CARDS, TUNING, TURRETS, WEAPONS } from '../../data';
+import { CARDS, FAMILIES, STAGES, STRETCHES, stageRules, TUNING, TURRETS, WEAPONS } from '../../data';
 
 /** Everything here is free of the page, so it can be tested on its own. */
 
@@ -91,7 +91,7 @@ export const FUSIONS: readonly FusionRecipe[] = CARDS.flatMap((c): FusionRecipe[
   return c.effect.kind === 'fusion' && a && b ? [{ colour: c.effect.colour, name: capital(c.effect.colour), parts: [a, b], text: c.text }] : [];
 });
 
-const rankOf = (build: Build, id: WeaponId) => build.weapons.find((w) => w.weapon === id)?.rank ?? 0;
+const rankOf = (build: Pick<Build, 'weapons'>, id: WeaponId) => build.weapons.find((w) => w.weapon === id)?.rank ?? 0;
 
 /** Highest rank among built weapons of one colour. */
 export function bestRank(build: Build, colour: Colour): number {
@@ -107,13 +107,42 @@ export interface FusionHint {
   readonly text: string;
 }
 
+export function familyProgress(count: number, worth: number) {
+  const after = Math.min(6, count + worth);
+  return { after, added: after - Math.min(count, 6) };
+}
+
+export function roadLength(wave: number): number {
+  const stretch = STRETCHES.find((s) => s.from === wave % TUNING.waves + 1);
+  return stretch ? stretch.until - stretch.from + 1 : 0;
+}
+
+export const nextWorth = (owed: number) => Math.min(TUNING.cardsPerPick, Math.max(1, owed));
+
+export function skipRepair({ config, draft }: Pick<SimState, 'config' | 'draft'>): number {
+  const twists = config.endless ? [] : STAGES.find((s) => s.id === config.stage)?.twists;
+  const repair = TUNING.skipRepair * (draft?.worth ?? 1) * stageRules(config.ascension, twists ?? []).mend;
+  return Math.round(repair * 10) / 10;
+}
+
+/** Extra copies become damage, but still count towards the same family. */
+export function copiesOf(card: CardDef, build: Pick<Build, 'cards' | 'weapons'>, worth: number) {
+  const e = card.effect;
+  const room = e.kind === 'build' ? 1 : e.kind === 'rank' ? weaponDef(e.weapon)!.ranks.length - rankOf(build, e.weapon)
+    : card.maxCopies - build.cards.filter((id) => id === card.id).length;
+  return Math.max(0, Math.min(room, worth));
+}
+
+const spare = CARDS.find((c) => c.spare)!.effect;
+export const spareDamage = (extra: number) => extra && spare.kind === 'stat' ? `+${Math.round(extra * spare.amount * 100)}% damage` : '';
+
 /** The fusion a weapon card brings closer, or null. Of two, the one that is nearer to done. */
-export function fusionHint(card: CardDef, build: Build): FusionHint | null {
+export function fusionHint(card: CardDef, build: Build, copies = 1): FusionHint | null {
   if (card.effect.kind !== 'build' && card.effect.kind !== 'rank') return null;
   const weapon = weaponDef(card.effect.weapon);
   if (!weapon) return null;
-  const next = rankOf(build, weapon.id) + 1;
-  if (next > FUSION_RANK || next <= bestRank(build, weapon.colour)) return null;
+  const next = Math.min(FUSION_RANK, rankOf(build, weapon.id) + copies);
+  if (next <= bestRank(build, weapon.colour)) return null;
   const inPlay = [...build.config.loadout, ...build.weapons.map((w) => w.weapon)];
   let found: FusionRecipe | null = null, foundRank = -1;
   for (const recipe of FUSIONS) {
@@ -175,20 +204,28 @@ const names = new Map([
   ['Marked for scrap', 'Marked to burst'], ['Scrap trap', 'Mine trap'],
   ['Sharp lock', 'Sharp aim'], ['Lock echo', 'Stay Locked'],
 ]);
-const cardName = (def: CardDef) => names.get(def.name) ?? def.name;
+function cardName(def: CardDef) {
+  if (def.spare) {
+    const family = FAMILIES.find((f) => f.id === def.family);
+    return family ? `${family.name} · ${def.text}` : def.text;
+  }
+  return names.get(def.name) ?? def.name;
+}
 
-export function cardView(id: string, build: Build): CardView {
+export function cardView(id: string, build: Build, worth = 1): CardView {
   const def = cardById.get(id);
   if (!def) return { id, name: capital(id.replaceAll('-', ' ')), text: '', note: '', rarity: 'common', colours: [], def: null, hint: null };
-  const base = { id, name: cardName(def), text: def.text, rarity: def.rarity, colours: cardColours(def), def, hint: fusionHint(def, build) };
+  const copies = copiesOf(def, build, worth);
+  const base = { id, name: cardName(def), text: def.text, rarity: def.rarity, colours: cardColours(def), def, hint: fusionHint(def, build, copies) };
   const e = def.effect;
   if (e.kind === 'deal' && e.max && e.max < 0) {
     return { ...base, note: '', price: `Lose ${Math.round(-100 * e.max)}% of full health`, text: base.text.replace(/^Lose .*?\.\s+/, '') };
   }
+  if (id === 'scavenger') return { ...base, text: def.text.split(',')[0]!, note: '' };
   if (e.kind === 'build') return { ...base, note: '' };
   if (e.kind === 'rank') {
     const weapon = weaponDef(e.weapon), from = rankOf(build, e.weapon);
-    return { ...base, name: `Rank ${from} to ${from + 1}`, text: weapon?.ranks[from]?.text ?? def.text, note: '' };
+    return { ...base, name: `Rank ${from} to ${from + copies}`, text: weapon?.ranks[from + copies - 1]?.text ?? def.text, note: '' };
   }
   if (e.kind === 'fusion') return { ...base, note: `${base.colours.map((c, i) => (i ? c : capital(c))).join(' + ')}` };
   const have = build.cards.filter((c) => c === id).length;

@@ -1,4 +1,4 @@
-import type { CardDef, FamilyId, WeaponId } from '../../contracts';
+import type { CardDef, FamilyId, RoadId, WeaponId } from '../../contracts';
 import { WEAPON_FAMILY } from '../../data/words';
 import { cardIcon, weaponIcon } from './icons';
 
@@ -96,7 +96,7 @@ const byWord: Record<string, Scene> = {
   Drone: 'drone', Triple: 'triple', More: 'more', Chain: 'chain', Volley: 'volley', Revenge: 'revenge', Hunt: 'drone', Opener: 'opener', 'Extra shot': 'more', 'Extra blade': 'more', Scatter: 'scatter', 'Extra line': 'triple',
   Heavy: 'heavy', Focus: 'focus', 'Wide eye': 'wideeye', Remember: 'wideeye', Critical: 'critical', Crack: 'crack', Finish: 'finish', 'Boss killer': 'boss',
   Repair: 'repair', 'Push back': 'push', 'Last stand': 'last', Patch: 'repair', 'Second life': 'life', Salvage: 'repair', 'More cards': 'cards', Energy: 'energy', 'Skill up': 'skill',
-  '2 cards': 'cards', '3 cards': 'cards', 'Rare card': 'cards', '2 rare cards': 'cards', '60 coins': 'coins',
+  Power: 'heavy', 'Card ×2': 'cards', 'Card ×3': 'cards', 'Rare card': 'cards', 'Rare card ×2': 'cards', '60 coins': 'coins',
 };
 /** A weapon's own icon inside a scene, in the colour of its family. */
 const place = (id: WeaponId, x: number, y: number, size: number) => {
@@ -105,9 +105,29 @@ const place = (id: WeaponId, x: number, y: number, size: number) => {
 };
 const wrap = (inner: string) => `<svg viewBox="0 0 64 64" focusable="false">${inner}</svg>`;
 
-export const hasPicture = (card: CardDef) => 'weapon' in card.effect && card.effect.kind !== 'weapon' || card.word === 'Combo' || card.word === 'Fusion' || card.word in byWord;
+/** The same landmark above the road and in the small HUD chip. */
+const landmarks: Record<RoadId, string> = {
+  quiet: dot('f', 32, 30, 20) + p('k', 'M5 45 25 23 35 36 44 28 60 45Z') + p('w', 'M18 31 25 23 31 31 25 29Z'),
+  'short-cut': p('f', 'M6 52 19 14H45L58 52Z') + p('k', 'M17 52V34L26 25H38L47 34V52Z') + p('w', 'M28 50V40H22L32 30 42 40H36V50Z'),
+  supply: p('f', 'M8 21 32 9 56 21V45L32 57 8 45Z') + l('w', 'M8 21 32 33 56 21M32 33V56', 4) + p('k', 'M17 25 42 13 48 16 23 29V39L17 36Z'),
+  storm: p('m', 'M6 34V23L17 18 23 9H40L45 19 57 24V34Z') + p('f', 'M30 18H44L34 32H46L22 59 28 40H17Z'),
+  nest: foe(32, 22, 1.55, 'f') + foe(15, 46, .95) + foe(49, 46, .95),
+  patrol: p('w', 'M10 7 23 16 32 5 41 16 54 7 49 23H15Z') + foe(32, 41, 1.8, 'f'),
+  minefield: l('w', 'M37 22 43 12H51', 5) + dot('f', 53, 11, 6) + dot('f', 28, 37, 20) + p('k', 'M25 24H31V40H25ZM25 44H31V50H25Z'),
+  racetrack: p('f', 'M5 11H20L36 32 20 53H5L21 32Z') + p('w', 'M29 11H44L60 32 44 53H29L45 32Z'),
+};
+export const roadIcon = (id: RoadId) => wrap(landmarks[id]);
+function roadPicture(id: RoadId) {
+  return wrap(p('m', 'M0 40 9 32 21 40H46L53 30 64 40V44H0Z') +
+    p('k', 'M25 41H39L61 64H3Z') + l('f', 'M25 42 4 63M39 42 60 63', 2) +
+    p('w', 'M31 45H33V49H31ZM30 54H34L35 62H29Z') + at(10, 0, .69, landmarks[id]));
+}
+
+export const hasPicture = (card: CardDef) => card.effect.kind === 'road' || 'weapon' in card.effect && card.effect.kind !== 'weapon' || card.word === 'Combo' || card.word === 'Fusion' || card.word in byWord;
 /** A new weapon or a rank shows the weapon itself. Everything else shows what it does. */
 export function cardPicture(card: CardDef | null): string {
+  if (card?.effect.kind === 'road') return roadPicture(card.effect.road);
+  if (card?.spare && card.family) return familySign(card.family);
   if (card?.effect.kind === 'build') return weaponIcon(card.effect.weapon);
   if (card?.effect.kind === 'rank') return wrap(place(card.effect.weapon, 0, 8, 46) + p('o', 'M52 6 63 17V25L52 14 41 25V17Z') + p('o', 'M52 22 63 33V41L52 30 41 41V33Z'));
   // Two weapons that now work together.
@@ -118,6 +138,7 @@ export function cardPicture(card: CardDef | null): string {
 
 /** The file of the rendered picture, one for each picture and family. */
 export function renderName(card: CardDef): string {
+  if (card.effect.kind === 'road') return `road-${card.effect.road}`;
   const { effect, family, word, needs } = card, what = effect.kind === 'build' || effect.kind === 'rank' ? `${effect.weapon}${effect.kind === 'rank' ? '-up' : ''}`
     : word === 'Combo' && needs?.weapons?.length === 2 ? needs.weapons.join('-and-') : byWord[word] ?? (effect.kind === 'fusion' ? `fusion-${effect.colour}` : card.id);
   return `${what}-${family ?? 'none'}`;
