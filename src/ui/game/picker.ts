@@ -49,7 +49,7 @@ function familyLine(def: CardDef, state: Readonly<SimState>): HTMLElement | null
   if (!step) return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', `${family.name} is complete`));
   const { after, added } = familyProgress(count, state.draft?.worth ?? 1);
   const left = step.at - after, dots = familyDots(count, added);
-  if (left <= 0) return h('span', 'pw-fam unlocks', pic(familySign(family.id)), h('span', '', dots, h('b', '', ` Unlocks ${step.name}`), h('span', 'pw-hear', `, ${family.name} family.`), ` ${step.text}`));
+  if (left <= 0) return h('span', 'pw-fam unlocks', pic(familySign(family.id)), h('span', '', h('b', '', `Unlocks ${step.name}`), h('span', 'pw-hear', `, ${family.name} family.`), ` ${step.text}`));
   return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', family.name), dots, h('span', 'pw-fam-left', `${left} more: ${step.name}`));
 }
 
@@ -86,15 +86,15 @@ function cardButton(id: string, state: Readonly<SimState>, onPress: () => void):
   const level = rank ? state.weapons.find((w) => w.weapon === weapon)?.rank : 0;
   const marks = h('span', 'pw-marks', ...Array.from({ length: rarity.marks }, () => h('i')));
   marks.title = rarity.label;
-  const changes = def && (worth > 1 || rank || def.effect.kind === 'weapon') ? changesOf(def, state).slice(0, 1) : [];
+  const changes = def && (worth > 1 || rank || def.effect.kind === 'weapon') ? changesOf(def, state).slice(0, 1).filter((c) => !extra || c.from !== '0') : [];
   const el = button('pw-card pw-plate', onPress,
     art(def),
     h('span', 'pw-card-body',
       h('span', 'pw-card-top', h('span', 'pw-target', owner ? pic(weaponIcon(owner)) : null, fresh ? 'New weapon' : def?.visitor ? view.name : def ? targetOf(def) : '', level ? h('span', 'pw-level', `, level ${level + copies}`) : null), marks),
       h('strong', 'pw-word', fresh || !def ? view.name : def.id === 'scavenger' ? 'More energy' : def.word),
       h('span', 'pw-text', copies > 1 && !rank ? h('b', '', `×${copies} `) : null, ...numbers(view.text)),
-      extra ? h('b', 'pw-extra', extra) : null,
-      changes.length ? h('span', 'pw-changes', ...changes.map((c) => h('span', '', `${c.label} `, h('s', '', c.from), ' ', h('b', '', c.to)))) : null,
+      // One line of numbers. What the text above says already ("1 more enemy") is not said again.
+      extra || changes.length ? h('span', 'pw-changes', ...changes.map((c) => h('span', '', `${c.label} `, h('s', '', c.from), ' ', h('b', '', c.to), ' ')), extra ? h('b', 'pw-extra', extra) : null) : null,
       view.price ? h('span', 'pw-price', ...numbers(view.price)) : null,
       def ? familyLine(def, state) : null,
       view.hint?.completes ? h('span', 'pw-fam unlocks', h('span', '', view.hint.text)) : null));

@@ -27,7 +27,7 @@ DETAIL.push([/<path class="sl" stroke-width="2.4" d="M8 4H24M8 29.500H24"\/>/g, 
 const rich = (svg) => DETAIL.reduce((s, [from, to]) => s.replace(from, to), svg);
 
 const jobs = new Map();
-for (const card of CARDS) { const name = renderName(card); if (name && !jobs.has(name)) jobs.set(name, { svg: rich(cardPicture(card)), family: card.family }); }
+for (const card of CARDS) { const name = renderName(card); if (name && !jobs.has(name)) jobs.set(name, { svg: rich(cardPicture(card)), family: card.effect.kind === 'road' ? card.rarity === 'epic' ? 'fire' : 'city' : card.family }); }
 const list = [...jobs].filter(([name]) => !want.length || want.some((w) => name.includes(w)));
 
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });

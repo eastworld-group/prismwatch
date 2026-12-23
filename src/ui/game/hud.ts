@@ -126,7 +126,7 @@ export function createHud(actions: UiActions): Hud {
   const showBarrier = setShown(barrier.el), showCore = setShown(core);
   const setLow = setClass(consoleBox, 'low'), showAlarm = setClass(alarm, 'on'), setAlarm = setText(alarm);
   const setPicks = memo((n: number) => {
-    picks.textContent = `Next card ×${n}`;
+    picks.textContent = n > 1 ? `Next card ×${n}` : 'Next card';
     if (n > 1) picks.dataset['bump'] = n % 2 ? 'a' : 'b';
     else delete picks.dataset['bump'];
   });
