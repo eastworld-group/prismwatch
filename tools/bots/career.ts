@@ -1,49 +1,51 @@
-import type { CreateSim, Meta, MetaAction, PartSlot, PathId, Speed } from '../../src/contracts';
-import { PATHS, PATH_AT, STAGES } from '../../src/data';
+import { ITEM_TIERS, SLOTS, type CreateSim, type ItemTier, type Meta, type MetaAction, type SetId, type Speed } from '../../src/contracts';
+import { FIRST_GUNS, HERO, ITEMS, STAGES, TIER_NAMES } from '../../src/data';
 import { createMeta } from '../../src/meta';
+import { tierOf } from '../../src/meta/items';
 import { simulate, type Bot } from './play';
 
-export interface Run { readonly stage: number; readonly robotLevel: number; readonly won: boolean; readonly wave: number; readonly coins: number; readonly bought: number; readonly power: number; readonly best: boolean }
-export interface Career { readonly player: number; readonly slugs: { fired: number; hit: number }; readonly path: PathId; readonly forks: Forks; readonly runs: Run[]; pathAt?: number; readonly wins: Record<number, number>; dry: number; error?: string }
+export interface Run { readonly stage: number; readonly won: boolean; readonly wave: number; readonly coins: number; readonly bought: number; readonly power: number; readonly best: boolean }
+export interface Career {
+  readonly player: number; readonly slugs: { fired: number; hit: number }; readonly first: SetId;
+  readonly runs: Run[]; gunAt?: number; heroAt?: number; readonly tiers: Partial<Record<ItemTier, number>>;
+  readonly wins: Record<number, number>; dry: number; error?: string;
+}
 
-const slots: readonly PartSlot[] = ['barrel', 'loader', 'plating', 'generator', 'optics', 'toolkit'];
+function buildReady(meta: Meta) {
+  if (!meta.info.features.heroes) return;
+  for (const { set, ready } of meta.info.heroes) {
+    if (ready && !meta.act({ kind: 'build-hero', set })) throw Error('Rejected robot ' + set);
+  }
+}
 
-/** A colour that suits the path, for every run after the first chapter. */
-const COLOURS = { missile: 'blast', laser: 'fire', blade: 'force' } as const;
-
-type Forks = readonly [0 | 1, 0 | 1, 0 | 1];
-
-export function spend(meta: Meta, path: PathId, forks: Forks): number {
-  let bought = 0;
-  for (const crate of ['salvage', 'prime'] as const) while (meta.openCrate(crate));
-  if (meta.info.features.colour && !meta.save.colour) meta.act({ kind: 'colour', family: COLOURS[path] });
-  meta.act({ kind: 'merge-all' });
+function equip(meta: Meta) {
+  for (const crate of ['salvage', 'prime'] as const) while (meta.save.crates[crate]) {
+    if (!meta.openCrate(crate)) throw Error('Rejected chest');
+  }
+  // Bank a rank before merging can use up pieces of a different set.
+  buildReady(meta);
+  if (meta.info.merges) meta.act({ kind: 'merge-all' });
   meta.act({ kind: 'wear-best' });
+  buildReady(meta);
+}
+
+export function spend(meta: Meta, first: SetId): number {
+  let bought = 0;
+  if (!meta.save.armed && meta.info.features.gun && !meta.act({ kind: 'first-gun', set: first })) throw Error('Rejected first weapon');
+  if (meta.info.features.colour && !meta.save.colour) {
+    meta.act({ kind: 'colour', family: first === 'rook' ? 'blast' : first === 'juno' ? 'fire' : 'force' });
+  }
+  equip(meta);
   for (;;) {
     const { info, save } = meta, now = info.power;
-    if (!save.path && !info.paths.find(p => p.id === path)!.blocked) {
-      if (!meta.act({ kind: 'open-path', path })) throw Error('Rejected first path');
-      bought++;
-      continue;
-    }
-    // Open a second path for a side weapon, then go back to the chosen one.
-    if (info.slots.some(s => s.kind === 'side' && !s.opensAt && !s.weapon)) {
-      const other = info.paths.find(p => !p.blocked);
-      if (other) {
-        if (!meta.act({ kind: 'open-path', path: other.id }) || !meta.act({ kind: 'pick-path', path })) throw Error('Rejected side path');
-        bought++;
-        continue;
-      }
-    }
     const options: { action: MetaAction; score: number }[] = [];
     const add = (action: MetaAction, cost: number | null) => {
       if (cost === null || cost > save.coins) return;
       const after = info.powerAfter(action);
       if (after !== null) options.push({ action, score: (after - now) / cost });
     };
-    add({ kind: 'level-robot' }, info.robot.cost);
-    for (const slot of slots) add({ kind: 'level-part', slot }, info.parts[slot].cost);
-    for (const { weapon } of info.slots) if (weapon) add({ kind: 'level-weapon', weapon }, info.weaponCost(weapon));
+    for (const slot of SLOTS) add({ kind: 'level-slot', slot }, info.slots[slot].cost);
+    if (info.features.crates) for (const crate of ['salvage', 'prime'] as const) add({ kind: 'buy-crate', crate }, info.crateCost[crate]);
     if (info.features.turrets) {
       const empty = info.pads.findIndex(p => p.opensAt === null && !p.turret);
       const stored = info.turrets.find(t => t.level && t.pad === null);
@@ -60,32 +62,28 @@ export function spend(meta: Meta, path: PathId, forks: Forks): number {
     if (!best) return bought;
     if (!meta.act(best.action)) throw Error('Rejected purchase ' + JSON.stringify(best.action));
     bought++;
-    if (best.action.kind === 'level-robot') {
-      for (const index of [0, 1, 2] as const) {
-        if (meta.save.paths[path] === PATH_AT.forks[index] && !meta.act({ kind: 'fork', path, index, option: forks[index] })) throw Error('Rejected fork');
-      }
-    }
+    if (best.action.kind === 'buy-crate') equip(meta);
   }
 }
 
 export function career(createSim: CreateSim, player: number, length: number, bot: Bot, speed: Speed = 1, slugs = { fired: 0, hit: 0 }): Career {
   const box = new Map<string, string>(), meta = createMeta({ getItem: (k) => box.get(k) ?? null, setItem: (k, v) => { box.set(k, v); } });
-  // Alternate robots within a path, then rotate the two later choices across each group of six.
-  const path = PATHS[(player - 1) % PATHS.length]!.id;
-  const group = Math.floor((player - 1) / (2 * PATHS.length));
-  const forks: Forks = [player % 2 ? 0 : 1, (player + group) % 2 ? 0 : 1, (player + Math.floor(group / 2)) % 2 ? 0 : 1];
-  const c: Career = { player, path, forks, slugs, runs: [], wins: {}, dry: 0 };
+  const first = FIRST_GUNS[(player - 1) % FIRST_GUNS.length]!;
+  const c: Career = { player, first, slugs, runs: [], tiers: {}, wins: {}, dry: 0 };
   let dry = 0;
   try {
     for (let i = 1; i <= length && !c.wins[STAGES.length]; i++) {
       const stage = meta.info.stages.filter(s => s.open).at(-1)!.id;
       const result = simulate(createSim, bot, meta.runConfig({ seed: player * 1000 + i, stage, endless: false }), speed);
-      const { coins, newBest } = meta.finish(result), bought = spend(meta, path, forks);
-      c.runs.push({ stage, robotLevel: result.config.robotLevel, won: result.won, wave: result.wavesCleared + Number(!result.won), coins, bought, power: meta.info.power, best: newBest || result.won });
+      const { coins, newBest } = meta.finish(result), bought = spend(meta, first);
+      c.runs.push({ stage, won: result.won, wave: result.wavesCleared + Number(!result.won), coins, bought, power: meta.info.power, best: newBest || result.won });
       dry = newBest || result.won ? 0 : dry + 1;
       c.dry = Math.max(c.dry, dry);
       if (result.won) c.wins[stage] ??= i;
-      if (meta.save.paths[path]) c.pathAt ??= i;
+      if (meta.save.armed) c.gunAt ??= i;
+      if (Object.keys(meta.save.heroes).length) c.heroAt ??= i;
+      const top = tierOf(meta.info.bag[0]?.item ?? null);
+      for (const tier of ITEM_TIERS) if (tier <= top) c.tiers[tier] ??= i;
     }
   } catch (error) { c.error = error instanceof Error ? error.stack : String(error); }
   return c;
@@ -107,29 +105,21 @@ export function careerReport(all: readonly Career[], bot: Bot, length: number, s
   };
   const lines = [
     `# Simulated careers: ${all.length} players, up to ${length} runs, "${bot}" at x${speed}`, '',
-    'Every player starts with an empty save, plays the newest stage, and buys what gives the most power for a coin. A third of them takes each path. Three numbers are lowest / middle / highest.', '',
+    'Every player starts with an empty save, plays the newest stage, and buys what gives the most power for a coin. Players rotate through the first weapons. Three numbers are lowest / middle / highest.', '',
     '| | |', '|---|---|',
     `| Wave reached in the first run | ${column(r => r.wave, 0)} |`,
     `| Slugs hitting at least one enemy | ${hit} of ${fired} (${fired ? (100 * hit / fired).toFixed(1) + '%' : 'n/a'}) |`,
-    `| Path chosen after run | ${span(ok.map(c => c.pathAt))} |`,
-    `| Stage 1 won in run | ${span(ok.map(c => c.wins[1]))} |`,
+    `| First weapon after run | ${span(ok.map(c => c.gunAt))} |`,
+    `| First robot after run | ${span(ok.map(c => c.heroAt))} |`,
+    ...HERO.tiers.map(t => `| First item at least tier ${TIER_NAMES[t - 1]} after run | ${span(ok.map(c => c.tiers[t]))} |`),
     `| Runs among the first 10 with nothing to buy after | ${ok.reduce((n, c) => n + c.runs.slice(0, 10).filter(r => !r.bought).length, 0)} of ${ok.reduce((n, c) => n + Math.min(10, c.runs.length), 0)} |`,
     `| Campaign beaten | ${campaign(ok)} |`,
-    ...PATHS.map(p => `| ... on the ${p.name} path | ${campaign(ok.filter(c => c.path === p.id))} |`),
-    ...PATHS.flatMap(p => p.robots.map((robot, index) => {
-      const group = ok.filter(c => c.path === p.id && c.forks[0] === index);
-      return `| ... ${p.name} / ${robot} | ${campaign(group)} |`;
-    })),
-    ...PATHS.flatMap(p => p.forks.slice(1).map(({ title, level, options }, index) => {
-      const players = ok.filter(c => c.path === p.id && c.runs.some(r => r.robotLevel >= level));
-      const choice = (i: 0 | 1) => `${options[i].name} ${campaign(players.filter(c => c.forks[index + 1] === i))}`;
-      return `| ${p.name} · ${title} | ${choice(0)} vs ${choice(1)} |`;
-    })),
+    ...FIRST_GUNS.map(set => `| First weapon · ${ITEMS.find(d => d.set === set && d.slot === 'gun')!.name} | ${campaign(ok.filter(c => c.first === set))} |`),
     `| Longest streak without a new best | ${span(ok.map(c => c.dry))} |`, '',
     '| Run | Stage | Wave reached | Coins | Upgrades bought | Power after |', '|---:|---|---|---|---|---|',
     ...Array.from({ length }, (_, i) => i).filter(i => i < 12 || i % 5 === 4).map(i => `| ${i + 1} | ${column(r => r.stage, i)} | ${column(r => r.wave, i)} | ${column(r => r.coins, i)} | ${column(r => r.bought, i)} | ${column(r => r.power, i)} |`), '',
-    '| Stage | Reached | Won | Attempts to win |', '|---:|---:|---:|---|',
-    ...STAGES.map(({ id }) => `| ${id} | ${ok.filter(c => c.runs.some(r => r.stage === id)).length} | ${ok.filter(c => c.wins[id]).length} | ${span(ok.filter(c => c.wins[id]).map(c => c.runs.filter(r => r.stage === id).length))} |`), '',
+    '| Stage | Reached | Won | Won in run | Attempts to win |', '|---:|---:|---:|---|---|',
+    ...STAGES.map(({ id }) => `| ${id} | ${ok.filter(c => c.runs.some(r => r.stage === id)).length} | ${ok.filter(c => c.wins[id]).length} | ${span(ok.map(c => c.wins[id]))} | ${span(ok.filter(c => c.wins[id]).map(c => c.runs.filter(r => r.stage === id).length))} |`), '',
     ...all.filter(c => c.error).map(c => `- Player ${c.player} stopped: ${c.error}`),
   ];
   return lines.join('\n') + '\n';

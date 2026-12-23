@@ -41,7 +41,6 @@ export function place(s: Draft, pad: number, id: TurretId | null): boolean {
 }
 
 export function cleanTurrets(s: Draft, levels: Readonly<Record<string, unknown>>, pads: readonly unknown[]): void {
-  if (!hasFeature(s, 'turrets')) return;
   s.turrets = Object.fromEntries(TURRETS.flatMap(({ id }) => {
     const level = levels[id];
     return typeof level === 'number' && Number.isFinite(level) && level >= 1 ? [[id, Math.min(TURRET_MAX, Math.floor(level))]] : [];

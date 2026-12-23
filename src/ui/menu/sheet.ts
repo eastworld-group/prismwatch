@@ -27,6 +27,7 @@ export function createSheet(onClose: () => void): SheetView {
       el.hidden = !sheet;
       if (!fresh || !sheet) return;
       keyed(el, 'sheet');
+      el.classList.toggle('pm-item-sheet', sheet.id.startsWith('item-'));
       body.replaceChildren();
       body.scrollTop = 0;
     },
@@ -36,11 +37,9 @@ export function createSheet(onClose: () => void): SheetView {
       const head = now.head?.();
       art.replaceChildren(...(head ? [head.art] : []));
       line.replaceChildren(...(head ? [head.line] : []));
-      const top = body.scrollTop, row = body.querySelector('.pm-tiles.row')?.scrollLeft ?? 0;
+      const top = body.scrollTop;
       fill(body, now.draw().filter((n) => n !== null));
       body.scrollTop = top;
-      const tiles = body.querySelector('.pm-tiles.row');
-      if (tiles) tiles.scrollLeft = row;
     },
     focus() { heading.focus({ preventScroll: true }); },
   };

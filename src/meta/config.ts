@@ -1,14 +1,51 @@
-import type { CardEffect, PartDef, RunConfig, Save } from '../contracts';
-import { CHAPTERS, ECONOMY, FINAL_DAMAGE, PARTS, PATH_AT, PATHS, PERK_TIERS, lessonOf, STAGES, STARTERS, TRAITS, TUNING, TURRET, robotLevelEffect, weaponLevelEffect } from '../data';
-import { pieces } from './gear';
-import { currentPath, robotInfo, slots } from './progression';
+import type { CardEffect, Outfit, RunConfig, Save, SlotDef, WeaponId } from '../contracts';
+import { CHAPTERS, ECONOMY, GUN_AT, HERO, lessonOf, SET_DEFS, SLOT_DEFS, STAGES, STARTERS, TUNING, TURRET } from '../data';
+import { pieces, ranks, setOf, tierOf } from './items';
+import { bySlot } from './progression';
 import { armed } from './turrets';
+
+const sets = new Map(SET_DEFS.map(d => [d.id, d]));
+export function wornSets(s: Save) {
+  const worn = Object.values(s.worn).map(setOf);
+  return SET_DEFS.map(({ id: set }) => ({ set, pieces: worn.filter(id => id === set).length }))
+    .filter(d => d.pieces).sort((a, b) => b.pieces - a.pieces);
+}
+
+export function outfit(s: Save): Outfit {
+  const items = bySlot(slot => {
+    const key = s.worn[slot];
+    if (!key) return null;
+    const { set, tier } = pieces.get(key)!;
+    return { set, tier };
+  });
+  const pack = items.pack && sets.get(items.pack.set)!.weapons[1];
+  const gun = items.gun && items.gun.tier >= GUN_AT.third ? sets.get(items.gun.set)!.weapons : null;
+  const third = gun && (gun[2] === pack ? gun[3] : gun[2]);
+  return { items, weapons: [pack, third], partner: s.partner && { set: s.partner, rank: s.heroes[s.partner]! } };
+}
+
+export function arsenal({ items, weapons, partner }: Outfit) {
+  const robot: RunConfig['robot'] = items.gun?.set ?? 'rusty', gunTier = items.gun?.tier ?? 0;
+  const loadout: WeaponId[] = [items.gun ? sets.get(items.gun.set)!.weapons[0] : 'popgun'];
+  const ready: { weapon: WeaponId; rank: number }[] = [];
+  weapons.forEach((weapon, i) => {
+    if (!weapon) return;
+    loadout.push(weapon);
+    ready.push({ weapon, rank: i === 1 && gunTier >= GUN_AT.headStart ? 2 : 1 });
+  });
+  if (partner) {
+    const weapon = sets.get(partner.set)!.weapons.find(id => !loadout.includes(id))!;
+    loadout.push(weapon);
+    ready.push({ weapon, rank: 1 });
+  }
+  return { robot, gunTier, loadout, ready } as const;
+}
 
 function scaled(effect: CardEffect, times: number): CardEffect {
   switch (effect.kind) {
     case 'all': return { kind: 'all', effects: effect.effects.map(e => scaled(e, times)) };
     case 'stat': case 'flat': return { ...effect, amount: effect.amount * times };
-    default: throw new Error('Part levels must add stats or flat bonuses');
+    default: throw new Error('Slot levels must add stats or flat bonuses');
   }
 }
 
@@ -19,54 +56,59 @@ function primary(effect: CardEffect): number {
   return 0;
 }
 
-export function bonus(part: PartDef, level: number, tier: number) {
-  const value = primary(part.perLevel) * (level - 1) + (tier ? primary(part.perTier[tier - 1]!) : 0);
-  const percent = part.step.endsWith('%');
-  return percent ? `+${Math.round(value * 100)}%` : `+${value}`;
+export function bonus(def: SlotDef, level: number, tier: number) {
+  const value = primary(def.perLevel) * (level - 1) + (tier ? primary(def.perTier[tier - 1]!) : 0);
+  return def.step.endsWith('%') ? `+${Math.round(value * 100)}%` : `+${value}`;
 }
 
 const damageIn = (e: CardEffect): number => e.kind === 'all' ? e.effects.reduce((sum, x) => sum + damageIn(x), 0) : e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0;
 
-function build(s: Save) {
-  const { id: robot, level: robotLevel } = robotInfo(s), path = currentPath(s);
-  const effects: CardEffect[] = [robotLevelEffect(robotLevel)];
-  path?.forks.forEach(({ level, options }, i) => { if (robotLevel >= level) effects.push(options[s.forks[path.id]?.[i] ?? 0].effect); });
-  const loadout = slots(s).flatMap(slot => slot.weapon ?? []);
-  for (const id of loadout) {
-    const w = s.weapons[id];
-    if (!w || id === 'popgun') continue;
-    if (w.level > 1) effects.push(weaponLevelEffect(id, w.level));
-    TRAITS[id].forEach((trait, i) => {
-      if (trait.level <= w.level) effects.push(trait.options[w.traits[i] ?? 0].effect);
-    });
+function build(s: Save, lesson = 0, rating = false) {
+  const look = outfit(s), guns = arsenal(look), effects: CardEffect[] = [];
+  let share = lesson + ranks(s) * HERO.share;
+  // Perks on the four support items and set bonuses vary by set. In the
+  // rating, give each one credit as an ability, independent of its effect.
+  // Otherwise swapping to a higher tier can cost more than the upgrade adds.
+  let abilities = 0;
+  if (look.partner) effects.push({ kind: 'weapon', weapon: guns.loadout.at(-1)!, mul: { power: HERO.power[look.partner.rank - 1]! } });
+  for (const def of SLOT_DEFS) {
+    const level = s.levels[def.slot], key = s.worn[def.slot];
+    if (level > 1) effects.push(scaled(def.perLevel, level - 1));
+    for (const mark of def.marks) if (level >= mark.level) effects.push(mark.effect);
+    if (!key) continue;
+    const { tier, perks } = pieces.get(key)!;
+    effects.push(def.perTier[tier - 1]!);
+    for (const [i, perk] of perks.entries()) {
+      if (perk.tier > tier) break;
+      const next = perks[i + 1];
+      if (next?.better && next.tier <= tier) continue;
+      if (rating && def.slot !== 'gun' && def.slot !== 'pack') { abilities++; continue; }
+      if (perk.effect) effects.push(perk.effect);
+      share += perk.share ?? 0;
+    }
   }
-  for (const part of PARTS) {
-    const { level, gear } = s.parts[part.slot];
-    if (level > 1) effects.push(scaled(part.perLevel, level - 1));
-    for (const mark of part.marks) if (level >= mark.level) effects.push(mark.effect);
-    if (!gear) continue;
-    const { family, tier } = pieces.get(gear)!;
-    effects.push(part.perTier[tier - 1]!);
-    if (tier >= PERK_TIERS[0]) effects.push(family.perks[tier >= PERK_TIERS[1] ? 1 : 0].effect);
+  for (const { set, pieces } of wornSets(s)) {
+    for (const bonus of sets.get(set)!.bonuses) if (pieces >= bonus.pieces) {
+      if (rating) { abilities++; continue; }
+      effects.push(bonus.effect);
+      share += bonus.share ?? 0;
+    }
   }
   for (const { id, trophy } of STAGES) if (s.stagesWon.includes(id)) effects.push(trophy.effect);
-  // A share of everything bought, so it is what it says at any level.
-  if (path && robotLevel >= PATH_AT.final) effects.push({ kind: 'stat', stat: 'damage', amount: FINAL_DAMAGE * (1 + effects.reduce((sum, e) => sum + damageIn(e), 0)) });
-  return { robot, robotLevel, loadout, effects, turrets: armed(s) };
+  if (share) effects.push({ kind: 'stat', stat: 'damage', amount: share * (1 + effects.reduce((sum, e) => sum + damageIn(e), 0)) });
+  return { config: { ...guns, effects, turrets: armed(s) }, abilities };
 }
 
 export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | 'endless'>): RunConfig {
-  // One card of the chosen colour for each finished chapter, two at most.
+  const lesson = options.endless ? 0 : lessonOf(s.losses[options.stage]);
   const start = s.colour ? STARTERS[s.colour].filter((_, i) => s.stagesWon.includes(CHAPTERS[i]!.last)) : [];
-  const made = build(s), lesson = options.endless ? 0 : lessonOf(s.losses[options.stage]);
-  // A share of everything bought, like the final machine.
-  const effects = lesson ? [...made.effects, { kind: 'stat', stat: 'damage', amount: lesson * (1 + made.effects.reduce((sum, e) => sum + damageIn(e), 0)) } as const] : made.effects;
-  return { ...options, ...made, effects, start, ascension: options.endless ? 0 : s.ascension };
+  return { ...options, ...build(s, lesson).config, start, ascension: options.endless ? 0 : s.ascension };
 }
 
-function loadoutPower(s: Save): number {
-  const { effects, loadout, turrets } = build(s);
-  let damage = 1, rate = 1, support = 1, weapons = loadout.length;
+export function power(s: Save): number {
+  const { config: { effects, ready, turrets }, abilities } = build(s, 0, true);
+  let damage = 1, rate = 1, support = 1, weapons = 1;
+  const mods = new Map(ready.map(({ weapon, rank }) => [weapon, { add: 1 + (rank - 1) * ECONOMY.weaponPower, mul: 1 }]));
   function add(e: CardEffect) {
     switch (e.kind) {
       case 'all': e.effects.forEach(add); break;
@@ -78,32 +120,25 @@ function loadoutPower(s: Save): number {
       case 'flat':
         support += e.amount / (e.flat === 'base-hp' ? TUNING.baseHp * 2 : TUNING.waves);
         break;
-      case 'weapon': weapons += e.add?.power ?? ECONOMY.weaponPower; break;
+      case 'weapon': {
+        const mod = mods.get(e.weapon);
+        if (mod && (e.mul?.power || e.add?.power)) {
+          mod.add += e.add?.power ?? 0;
+          mod.mul *= e.mul?.power ?? 1;
+        } else weapons += ECONOMY.weaponPower;
+        break;
+      }
       case 'behaviour': support += ECONOMY.weaponPower; break;
     }
   }
   effects.forEach(add);
+  for (const { add, mul } of mods.values()) weapons += add * mul;
   for (const { level } of turrets) support += ECONOMY.turretShare * (1 + TURRET.power * (level - 1));
-  return Math.round(10 * damage * rate * support * weapons);
-}
-
-/** Opening a new path equips a weaker robot. Keep credit for the strongest path
- * and give even a stored upgrade or a gain lost to rounding one whole point. */
-export function power(s: Save): number {
-  let best = loadoutPower(s);
-  let points = (s.counts.merges ?? 0) + s.opened + s.crates.salvage + s.crates.prime;
-  for (const { id } of PATHS) {
-    const level = s.paths[id];
-    if (!level) continue;
-    points += level - PATH_AT.evolve + 1;
-    if (id !== s.path) best = Math.max(best, loadoutPower({ ...s, path: id }));
-  }
+  let points = abilities + (s.counts.merges ?? 0) + s.opened + s.crates.salvage + s.crates.prime + ranks(s);
   for (const level of Object.values(s.turrets)) points += level;
-  for (const { slot, marks } of PARTS) {
-    const { level, gear } = s.parts[slot];
-    points += level - 1 + (gear ? pieces.get(gear)!.tier : 0);
-    for (const mark of marks) if (level >= mark.level) points += ECONOMY.partMarkPower;
+  for (const { slot, marks } of SLOT_DEFS) {
+    points += s.levels[slot] - 1 + tierOf(s.worn[slot]) * ECONOMY.markPower;
+    for (const mark of marks) if (s.levels[slot] >= mark.level) points += ECONOMY.markPower;
   }
-  for (const w of Object.values(s.weapons)) points += w.level - 1;
-  return best + points;
+  return points + Math.round(10 * damage * rate * support * weapons);
 }

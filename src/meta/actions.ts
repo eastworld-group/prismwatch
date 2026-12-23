@@ -1,11 +1,8 @@
-import { FAMILY_IDS, type MetaAction, type Save } from '../contracts';
-import { ASCENSION, CRATES, PATH_AT, partCost, turretCost, weaponCost } from '../data';
+import { FAMILY_IDS, SETS, SLOTS, type MetaAction, type Save } from '../contracts';
+import { ASCENSION, CRATES, FIRST_GUNS, itemKey, slotCost, turretCost } from '../data';
 import { fillOrders } from './counts';
-import { merge, pieces, wearBest } from './gear';
-import {
-  currentPath, hasFeature, partPrice, pathById, pathInfo, patrol, rebuild, robotInfo, sideChoices,
-  sideCount, unlocked, weaponPrice, weaponState, type Draft,
-} from './progression';
+import { buildHero, merge, pieces, receive, wearBest } from './items';
+import { hasFeature, slotPrice, patrol, type Draft } from './progression';
 import { cleanSettings, newSave } from './save';
 import { buyTurret, levelTurret, place } from './turrets';
 
@@ -23,81 +20,48 @@ export function apply(save: Save, action: MetaAction): Save | null {
     return true;
   };
   switch (action.kind) {
-    case 'pick-path':
-      if (!s.paths[action.path]) return null;
-      s.path = action.path;
-      break;
-    case 'open-path': {
-      const path = pathById.get(action.path);
-      if (!path) return null;
-      const { cost, blocked } = pathInfo(s, path);
-      if (blocked || !pay(cost)) return null;
-      s.paths = { ...s.paths, [path.id]: PATH_AT.evolve };
-      s.path = path.id;
-      rebuild(s, save);
+    case 'first-gun': {
+      if (s.armed || !hasFeature(s, 'gun') || !FIRST_GUNS.includes(action.set)) return null;
+      s.armed = true;
+      s.goal = action.set;
+      const gun = itemKey(action.set, 'gun', 1);
+      receive(s, [gun]);
+      s.worn = { ...s.worn, gun };
       break;
     }
-    case 'level-robot': {
-      const { cost, level } = robotInfo(s), path = currentPath(s);
-      if (!pay(cost)) return null;
-      if (path) {
-        s.paths = { ...s.paths, [path.id]: level + 1 };
-        rebuild(s, save);
-      } else s.rusty++;
+    case 'goal':
+      if (!SETS.includes(action.set)) return null;
+      s.goal = action.set;
       break;
-    }
-    case 'fork': {
-      const { path, index, option } = action, at = PATH_AT.forks[index];
-      if (at === undefined || (s.paths[path] ?? 0) < at || (option !== 0 && option !== 1)) return null;
-      const chosen = PATH_AT.forks.map((_, i) => s.forks[path]?.[i] ?? 0);
-      chosen[index] = option;
-      s.forks = { ...s.forks, [path]: chosen };
-      if (index === 0) rebuild(s, save);
+    case 'build-hero':
+      if (!hasFeature(s, 'heroes') || !SETS.includes(action.set) || !buildHero(s, action.set)) return null;
       break;
-    }
+    case 'partner':
+      if (action.set !== null && (!SETS.includes(action.set) || !s.heroes[action.set])) return null;
+      s.partner = action.set;
+      break;
     case 'buy-turret': if (!buyTurret(s, action.turret, pay)) return null; break;
     case 'level-turret': if (!levelTurret(s, action.turret, pay)) return null; break;
     case 'place': if (!place(s, action.pad, action.turret)) return null; break;
-    case 'level-part': {
-      const { slot } = action, part = s.parts[slot];
-      if (!pay(partPrice(s, slot))) return null;
-      s.parts = { ...s.parts, [slot]: { ...part, level: part.level + 1 } };
+    case 'level-slot': {
+      const { slot } = action;
+      if (!pay(slotPrice(s, slot))) return null;
+      s.levels = { ...s.levels, [slot]: s.levels[slot] + 1 };
       break;
     }
     case 'wear': {
-      const { slot, gear } = action;
-      if (!s.parts[slot] || (gear !== null && (!s.gear[gear] || pieces.get(gear)?.family.slot !== slot))) return null;
-      s.parts = { ...s.parts, [slot]: { ...s.parts[slot], gear } };
+      const { slot, item } = action;
+      if (!SLOTS.includes(slot) || (item !== null && (!s.bag[item] || pieces.get(item)?.slot !== slot || (slot === 'gun' && !s.armed)))) return null;
+      s.worn = { ...s.worn, [slot]: item };
       break;
     }
     case 'wear-best': wearBest(s); break;
-    case 'merge': if (!merge(s, action.gear)) return null; break;
+    case 'merge': if (!action.item || !merge(s, action.item)) return null; break;
     case 'merge-all': if (!merge(s)) return null; break;
     case 'buy-crate': {
       const { crate } = action;
       if (!hasFeature(s, 'crates') || !Object.hasOwn(CRATES, crate) || !pay(CRATES[crate].cost)) return null;
       s.crates = { ...s.crates, [crate]: s.crates[crate] + 1 };
-      break;
-    }
-    case 'level-weapon': {
-      const { weapon } = action, w = s.weapons[weapon];
-      if (!w || !pay(weaponPrice(s, weapon))) return null;
-      s.weapons = { ...s.weapons, [weapon]: weaponState(weapon, w.level + 1, w.traits) };
-      break;
-    }
-    case 'trait': {
-      const { weapon, index, option } = action, w = s.weapons[weapon];
-      if (!w || !unlocked(s, weapon) || !Number.isInteger(index) || w.traits[index] === undefined || (option !== 0 && option !== 1)) return null;
-      const traits = [...w.traits];
-      traits[index] = option;
-      s.weapons = { ...s.weapons, [weapon]: { ...w, traits } };
-      break;
-    }
-    case 'sides': {
-      const path = currentPath(s), ids = action.weapons, choices = sideChoices(s);
-      if (!path || !sideCount(s, path) || ids.length > sideCount(s, path) || new Set(ids).size !== ids.length
-        || ids.some(id => !choices.includes(id))) return null;
-      s.sides = { ...s.sides, [path.id]: [...ids] };
       break;
     }
     case 'refund': {
@@ -107,16 +71,11 @@ export function apply(save: Save, action: MetaAction): Save | null {
         if (!level || level <= 1) return null;
         s.coins += spent(turretCost, level);
         s.turrets = { ...s.turrets, [what.turret]: 1 };
-      } else if ('weapon' in what) {
-        const w = s.weapons[what.weapon];
-        if (!w || w.level <= 1) return null;
-        s.coins += spent(weaponCost, w.level);
-        s.weapons = { ...s.weapons, [what.weapon]: weaponState(what.weapon, 1) };
       } else {
-        const part = s.parts[what.part];
-        if (!part || part.level <= 1) return null;
-        s.coins += spent(partCost, part.level);
-        s.parts = { ...s.parts, [what.part]: { ...part, level: 1 } };
+        const level = s.levels[what.slot];
+        if (!level || level <= 1) return null;
+        s.coins += spent(slotCost, level);
+        s.levels = { ...s.levels, [what.slot]: 1 };
       }
       break;
     }

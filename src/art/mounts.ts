@@ -1,6 +1,5 @@
 import type { Mount } from '../contracts/art';
 import type { WeaponId } from '../contracts/ids';
-import type { Choice } from '../contracts/view';
 import { BONE, disc, flat, flats, INK, line, mass, plate, STEEL, type Energy, type Ramp } from './kit';
 
 /** The three weapon colours as light, and as lit metal. */
@@ -59,28 +58,6 @@ const MOUNTED: Readonly<Record<WeaponId, () => string>> = {
 export function mountArt(weapon: WeaponId, id: string): string {
   void id;
   return MOUNTED[weapon]();
-}
-
-const PATE = '-7 -10 7 -10 10 -7 10 7 7 10 -7 10 -10 7 -10 -7';
-/** One emblem for each option of the last fork, in the order of `forks` in src/data/paths.ts. */
-const BADGES: Readonly<Record<string, readonly [first: () => string, second: () => string]>> = {
-  missile: [
-    () => mass(PATE, GREEN.main) + flat(wheel(0, 0, 8, [[8.5, 0], [4, 0.5]]), GREEN.core),
-    () => mass(PATE, GREEN.main) + flat('-8.5 -8 -4 -5 4 -5 8.5 -8 7.5 2 3.5 8 -3.5 8 -7.5 2', GREEN.core) + flats('-6 -2 -2 0 -3 2 -6 1|6 -2 2.5 0 3 2 6 1', INK) + line('1 -6 -1 -1 1.5 3 -1 9', INK, 2),
-  ],
-  laser: [
-    () => mass(PATE, RED.main) + flat('0 -9 6 0 5 6 0 8 -5 6 -6 0 -3 -2', RED.main) + flat('0 -2 3 3 0 7 -3 3', '#ffe2a8'),
-    () => mass(PATE, RED.main) + flat('-1.5 -9 -8 -2 -3 8 -0.5 3 -3.5 0 0.5 -4', '#e6f7ff') + flat('3 -8 8 -1 2.5 9 3.5 4 0.5 1 4.5 -3', '#8fd2ff'),
-  ],
-  blade: [
-    () => mass(PATE, BLUE.main) + flats('-3 -3 3 -3 3 3 0 10 -3 3|-1.5 -9 1.5 -9 1.5 -5 -1.5 -5', BLUE.core) + flat('-7 -6 7 -6 7 -3 -7 -3', BLUE.main),
-    () => mass(PATE, BLUE.main) + flat('-9 4 9 4 9 7 -9 7', '#ffc873') + flat('-7 3 -5.5 -4 -2 -7 2 -7 5.5 -4 7 3', '#ffc873') + line('-2.5 -6 -2.5 2|2.5 -6 2.5 2', INK, 1.5),
-  ],
-};
-
-/** What the robot is for: one badge for each of the six purposes, in a box from -11 -11 to 11 11. */
-export function badgeArt(path: string, purpose: Choice): string {
-  return purpose ? (BADGES[path]?.[purpose - 1]?.() ?? '') : '';
 }
 
 /** Bolts a drawing onto a robot. */

@@ -3,7 +3,7 @@ import { clearRun, loadRun, RUN_BUILD, storeRun, type StoredRun } from './run';
 
 const run: StoredRun = {
   build: RUN_BUILD, tick: 36000, wave: 30, hash: 0xffffffff,
-  config: { seed: 3, stage: 1, endless: true, robot: 'rusty', robotLevel: 1, loadout: ['popgun'], effects: [], ascension: 0, turrets: [] },
+  config: { seed: 3, stage: 1, endless: true, robot: 'rusty', gunTier: 0, loadout: ['popgun'], effects: [], ascension: 0, turrets: [] },
   commands: Array.from({ length: 18000 }, (_, seq) => ({ kind: 'aim', tick: seq * 2, seq, x: 321, y: 455 })),
 };
 

@@ -1,7 +1,7 @@
 import { ECONOMY } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { PATROL } from './gearIcons';
+import { PATROL } from './icons';
 import { unexplained } from './logic';
 import { amount, group, introLine, keyed, meter, price, type Ctx, type Screen } from './parts';
 

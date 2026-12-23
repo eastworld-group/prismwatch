@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createMeta } from '../../src/meta';
 import { createSim } from '../../src/sim';
 import { newSave, toText } from '../../src/meta/save';
-import { PATHS } from '../../src/data';
+import { FIRST_GUNS } from '../../src/data';
 import { career, careerReport, spend } from './career';
 import { simulate } from './play';
 
@@ -38,24 +38,45 @@ it.each([1, 2, 4] as const)('delays the human turn by 0.2 real seconds at x%i', 
   expect(turns.some((tick, i) => i && tick - turns[i - 1]! === interval)).toBe(true);
 });
 
-it('rotates all six pilots and both options of every fork', () => {
-  const players = Array.from({ length: 24 }, (_, i) => career(createSim, i + 1, 0, 'human'));
-  const report = careerReport(players, 'human', 0, 1);
-  for (const path of PATHS) {
-    const group = players.filter(p => p.path === path.id);
-    expect(new Set(group.map(p => p.forks.join(''))).size).toBe(8);
-    for (const robot of path.robots) expect(report).toContain(path.name + ' / ' + robot);
-  }
+it('rotates first weapons by player, records their timing and compares campaigns by starting set', () => {
+  const players = Array.from({ length: 4 }, (_, i) => career(createSim, i + 1, 3, 'lazy'));
+  expect(players.map(p => p.first)).toEqual([...FIRST_GUNS, FIRST_GUNS[0]]);
+  expect(players.every(c => !c.error && c.gunAt === 2)).toBe(true);
+  const report = careerReport(players, 'lazy', 3, 1);
+  expect(report).not.toMatch(/path|fork/i);
+  expect(report).toContain('First weapon after run | 2 / 2 / 2');
+  for (const name of ['Rook', 'Juno', 'Nix']) expect(report).toContain(name);
+  for (const tier of ['B', 'A', 'S', 'SS', 'SSS']) expect(report).toContain('tier ' + tier + ' ');
+  expect(report).toContain('First robot');
+  expect(report).toContain('Won in run');
 });
 
-it('buys the first path immediately, takes the chosen forks and fills open pads', () => {
+it('chooses the goal, builds immediately, moves on and spends on useful upgrades', () => {
   const meta = createMeta({ getItem: () => null, setItem() {} });
-  meta.importText(toText({ ...newSave(), rusty: 5, runs: 3, coins: 100 }));
-  expect(spend(meta, 'blade', [1, 0, 1])).toBeGreaterThan(0);
-  expect(meta.save.path).toBe('blade');
-  meta.importText(toText({ ...meta.save, stagesWon: [1, 2, 3, 4, 5], coins: 50000 }));
-  spend(meta, 'blade', [1, 0, 1]);
-  expect(meta.save.forks.blade).toEqual([1, 0, 1]);
-  expect(meta.info.robot.id).toBe('bram');
+  meta.importText(toText({ ...newSave(), runs: 2 }));
+  spend(meta, 'nix');
+  expect(meta.save.goal).toBe('nix');
+  expect(meta.save.worn.gun).toBe('nix-gun:1');
+  meta.importText(toText({ ...meta.save, runs: 8, stagesWon: [1, 2, 3, 4, 5], coins: 50000,
+    crates: { prime: 2, salvage: 1 }, bag: { ...meta.save.bag, 'nix-gun:3': 1, 'nix-pack:3': 1, 'nix-core:3': 1,
+      'nix-helmet:3': 1, 'nix-armour:3': 1, 'nix-glove:3': 1, 'isla-helmet:1': 5 } }));
+  const before = meta.info.power;
+  expect(spend(meta, 'nix')).toBeGreaterThan(0);
+  expect(meta.save).toMatchObject({ goal: 'rook', partner: 'nix', heroes: { nix: 1 }, crates: { prime: 0, salvage: 0 } });
+  expect(meta.save.counts.merges).toBeGreaterThan(0);
+  expect(meta.info.power).toBeGreaterThan(before);
+  expect(meta.info.affordable.slots).toEqual([]);
   expect(meta.runConfig({ seed: 1, stage: 1, endless: false }).turrets).toHaveLength(4);
+});
+
+it('spends a one-upgrade budget on the largest power gain per coin', () => {
+  const meta = createMeta({ getItem: () => null, setItem() {} });
+  meta.importText(toText({ ...newSave(), runs: 1, coins: 18, levels: { ...newSave().levels, gun: 2 } }));
+  const { info } = meta;
+  const best = info.affordable.slots.map(slot => {
+    const gain = info.powerAfter({ kind: 'level-slot', slot })! - info.power;
+    return { slot, score: gain / info.slots[slot].cost! };
+  }).sort((a, b) => b.score - a.score)[0]!;
+  expect(spend(meta, 'juno')).toBe(1);
+  expect(meta.save.levels[best.slot]).toBe(info.slots[best.slot].level + 1);
 });

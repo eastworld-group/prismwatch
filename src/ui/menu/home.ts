@@ -1,11 +1,9 @@
 import { outfitKey } from '../../art/registry';
 import { button, h, pic } from '../game/dom';
-import { living } from './art';
-import { buyNext } from './growth';
-import { mustChoose, robotDef, stageLook, unexplained, wantsColour } from './logic';
-import { offer } from './offer';
-import { FLOAT_MS, amount, buyButton, introLine, keyed, replay, type Ctx, type Screen } from './parts';
-import { nextView } from './road';
+import { ICONS } from '../game/icons';
+import { living, portrait } from './art';
+import { mustChoose, stageLook } from './logic';
+import { FLOAT_MS, amount, goalBar, keyed, replay, type Ctx, type Screen } from './parts';
 import { sky, type Stages } from './stage';
 
 const svg = (box: string, inner: string, fit = '') => `<svg viewBox="${box}" ${fit} focusable="false">${inner}</svg>`;
@@ -24,22 +22,20 @@ export interface Home extends Screen {
 /** Three things and no more: the robot, one upgrade, Play. Everything else has its own page. */
 export function createHome(ctx: Ctx, stages: Stages): Home {
   const { meta } = ctx;
-  let intro: ReturnType<typeof unexplained> = null, wears = '', seen = '';
+  let wears = '', seen = '';
 
   // The robot stays on the page between draws, so it never stops breathing.
-  const robot = keyed(button('pm-robot', () => { ctx.sound('tap'); ctx.go('paths'); }), 'robot'), floats = h('span', 'pm-floats');
+  const robot = keyed(button('pm-robot', () => { ctx.sound('tap'); ctx.go('items'); }), 'robot'), floats = h('span', 'pm-floats');
   const door = h('div', 'pm-door'), hero = h('div', 'pm-hero', door, pic(WALL, 'pm-wall'), h('span', 'pm-lamp'), pic(PAD, 'pm-pad'), robot, floats);
 
-  /** What the coins are best spent on now. When nothing can be paid, what the player is saving for. */
-  function upgrade(): HTMLElement | null {
-    if (mustChoose(meta)) return keyed(button('pw-plate pw-main pm-choose', () => { ctx.sound('tap'); ctx.choosePath(); }, h('strong', '', 'Choose a path')), 'offer');
-    if (wantsColour(meta)) return keyed(button('pw-plate pw-main pm-choose', () => { ctx.sound('tap'); ctx.chooseColour(); }, h('strong', '', 'Choose your colour')), 'offer');
-    const best = offer(ctx, 'offer'), next = nextView(meta), { cost } = meta.info.robot;
-    const words = (title: string, text: string) => h('span', 'pm-offer-words', h('strong', '', title), h('span', '', text));
-    const el = best ? buyButton(ctx, words(best.title, best.gain), `Buy ${best.title}, ${best.gain}`, best.cost, () => best.buy(), 'offer')
-      : next && cost !== null ? buyButton(ctx, words(next.title, `${amount(cost - meta.save.coins)} more coins`), `Buy ${next.title}`, cost, () => buyNext(ctx), 'offer') : null;
-    el?.classList.add('pm-offer');
-    return el;
+  function suggestion(): HTMLElement | null {
+    const { info, save } = meta;
+    const chests = info.features.crates && Object.values(save.crates).some(Boolean);
+    const robotReady = info.features.heroes && info.heroes.some(h => h.ready);
+    const open = chests ? () => ctx.go('crates') : mustChoose(meta) ? () => ctx.chooseGun() : robotReady ? () => ctx.go('robots') : null;
+    if (!open) return goalBar(info.next);
+    return keyed(button('pw-plate pw-side pm-offer', () => { ctx.sound('tap'); open(); },
+      h('strong', '', info.next.text), pic(ICONS.right)), 'offer');
   }
 
   /** A run that was left in the middle comes first. */
@@ -50,8 +46,7 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
   }
 
   return {
-    title: '',
-    enter() { intro = unexplained(meta, 'home'); },
+    title: 'Rusty',
     cheer(gain) {
       replay(robot, 'hop');
       const text = h('i', '', `+${amount(gain)} Power`);
@@ -59,11 +54,15 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
       floats.replaceChildren(text);
     },
     draw() {
-      const { info } = meta, key = outfitKey(info.outfit), look = stageLook(stages.stage);
-      if (key !== wears) { wears = key; robot.replaceChildren(living(info.outfit)); }
+      const { info } = meta, partner = info.outfit.partner, key = `${outfitKey(info.outfit)}-${partner?.set}-${partner?.rank}`, look = stageLook(stages.stage);
+      if (key !== wears) {
+        wears = key;
+        robot.classList.toggle('paired', !!partner);
+        robot.replaceChildren(...(partner ? [portrait(partner.set, partner.rank)] : []), living(info.outfit));
+      }
       if (look !== seen) { seen = look; door.replaceChildren(sky(look, 0.9)); }
-      robot.setAttribute('aria-label', `${robotDef(info.robot.id).name}. See everything it can become`);
-      return { body: [hero, introLine(intro), upgrade(), stages.line()], foot: playButtons() };
+      robot.setAttribute('aria-label', 'See Rusty’s items');
+      return { body: [hero, suggestion(), stages.line()], foot: playButtons() };
     },
   };
 }

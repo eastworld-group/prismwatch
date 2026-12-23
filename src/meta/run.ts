@@ -1,4 +1,4 @@
-import type { Command, Outfit, RunConfig } from '../contracts';
+import { ITEM_TIERS, type Command, type Outfit, type RunConfig } from '../contracts';
 import type { Box } from './save';
 
 // Vite gives the production bundle a content-hashed filename.
@@ -56,7 +56,7 @@ export function loadRun(box: Box): StoredRun | null {
         !Number.isSafeInteger(wave) || wave < 1 || hash !== (hash >>> 0) ||
         !Number.isSafeInteger(config.seed) || !Number.isSafeInteger(config.stage) ||
         typeof config.robot !== 'string' || typeof config.endless !== 'boolean' ||
-        !Number.isSafeInteger(config.robotLevel) || !Number.isSafeInteger(config.ascension) ||
+        (config.gunTier !== 0 && !ITEM_TIERS.includes(config.gunTier)) || !Number.isSafeInteger(config.ascension) ||
         !Array.isArray(config.loadout) || !config.loadout.length || !Array.isArray(config.effects) ||
         !Array.isArray(config.turrets) || !Array.isArray(run.commands)) return null;
 

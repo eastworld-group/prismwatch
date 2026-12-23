@@ -1,9 +1,11 @@
 import type { FamilyId, StageDef, StageId } from '../../contracts';
-import { CARDS, CHAPTERS, FAMILIES, lessonOf, STAR_GOALS, starPay, STARTERS } from '../../data';
+import { CARDS, CHAPTERS, FAMILIES, huntOf, lessonOf, STAR_GOALS, starPay, STARTERS } from '../../data';
 import { paintCity } from '../../render/game/city';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { CRATE_ART } from './gearIcons';
+import { portrait } from './art';
+import { setDef } from './inventory';
+import { CRATE_ART } from './icons';
 import { familySign } from '../game/pictures';
 import { chapterOf, frontier, stageBoss, stageBossTraits, stageLook, stageName, stageTrophy, stageTwists, WAVES } from './logic';
 import { keyed, stepper, type Ctx, type Sheet } from './parts';
@@ -38,7 +40,7 @@ export function waveLine(ctx: Ctx, stage: StageId, reached: number, from = reach
   line.style.setProperty('--reached', String(reached / WAVES));
   line.style.setProperty('--from', String(from / WAVES));
   line.setAttribute('role', 'img');
-  line.setAttribute('aria-label', `${reached} of ${WAVES} waves held. ${next ? `The next crate is at wave ${next.wave}` : 'All crates found'}`);
+  line.setAttribute('aria-label', `${reached} of ${WAVES} waves held. ${next ? `The next chest is at wave ${next.wave}` : 'All chests found'}`);
   return line;
 }
 
@@ -91,8 +93,8 @@ export function createStages(ctx: Ctx): Stages {
       id: 'map', title: 'Where to?',
       draw() {
         const { save, info } = meta;
-        const row = (key: string, look: StageDef['look'] | null, on: boolean, title: string, text: string, tag: HTMLElement | null, press: () => void) => {
-          const el = keyed(button(`pm-place ${on ? 'on' : ''}`, press, look ? sky(look, 0.45) : null, h('span', 'pm-place-words', h('strong', '', title), h('span', 'pm-dim', text)), tag), key);
+        const row = (key: string, look: StageDef['look'] | null, on: boolean, title: string, text: string, tag: HTMLElement | null, press: () => void, drop?: HTMLElement) => {
+          const el = keyed(button(`pm-place ${on ? 'on' : ''}`, press, look ? sky(look, 0.45) : null, h('span', 'pm-place-words', h('strong', '', title), h('span', 'pm-dim', text), drop ?? null), tag), key);
           if (on) el.setAttribute('aria-current', 'true');
           return el;
         };
@@ -118,6 +120,7 @@ export function createStages(ctx: Ctx): Stages {
             stepper('Next chapter', ICONS.right, chapter < CHAPTERS.length - 1, () => turn(1), 'chapter-up')),
           ...here.map((s) => {
             const left = info.milestones(s.id).filter((m) => !m.done).length, boss = stageBoss(s.id);
+            const set = huntOf(s.id);
             const tag = h('span', 'pm-place-tag', stageStars(s.stars),
               !s.open ? pic(ICONS.padlock) : left ? h('span', 'pm-left', pic(CRATE_ART.salvage), `x${left}`) : null);
             const goals = starGoals(STAR_GOALS.map(({ text }, i) => ({ text, have: s.stars[i]!, fresh: false })));
@@ -132,7 +135,7 @@ export function createStages(ctx: Ctx): Stages {
               twistList(s.id),
               lesson ? h('p', 'pm-prize', pic(ICONS.battle), h('span', '', h('strong', '', 'Lessons '), `+${lesson}% damage here until you win`)) : null,
               h('p', 'pm-prize', pic(ICONS.goals), h('span', '', h('strong', '', s.won ? 'Trophy won ' : 'Trophy '), stageTrophy(s.id))), goals,
-              h('p', 'pm-dim', s.stars.every(Boolean) ? 'All stars earned' : `${starPay(s.id)} coins per new star · All three earn a Prime crate`), choose);
+              h('p', 'pm-dim', s.stars.every(Boolean) ? 'All stars earned' : `${starPay(s.id)} coins per new star · All three earn a Prime chest`), choose);
             const place = row(`stage-${s.id}`, stageLook(s.id), !isEndless() && s.id === current(),
               `${s.id}. ${stageName(s.id)}`, s.best && !s.won ? `${twists || boss}. Best: ${s.best} of ${WAVES} waves` : `${twists ? `${twists}. ` : ''}${boss ?? 'No boss'}`, tag, () => {
                 ctx.sound('tap');
@@ -141,7 +144,7 @@ export function createStages(ctx: Ctx): Stages {
                 if (!expand) return;
                 show(true);
                 entry.scrollIntoView({ block: 'nearest' });
-              });
+              }, h('span', 'pm-drop-set', portrait(set, 1), `Drops ${setDef(set).name} pieces`));
             const show = (on: boolean) => {
               detail.hidden = !on;
               place.setAttribute('aria-expanded', String(on));
@@ -151,7 +154,7 @@ export function createStages(ctx: Ctx): Stages {
             if (s.id === open) show(true); else { detail.hidden = true; place.setAttribute('aria-expanded', 'false'); }
             if (!s.open) {
               place.classList.add('locked');
-              place.setAttribute('aria-label', `Stage ${s.id}, ${stageName(s.id)}, locked, 0 of ${s.stars.length} stars`);
+              place.setAttribute('aria-label', `Stage ${s.id}, ${stageName(s.id)}, locked, drops ${setDef(set).name} pieces, 0 of ${s.stars.length} stars`);
             }
             const entry = h('div', 'pm-stage-entry', place, detail);
             return entry;

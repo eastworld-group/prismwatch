@@ -1,18 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterArt } from '../contracts/art';
-import type { GearTier, PartSlot } from '../contracts/ids';
+import { ITEM_TIERS, SETS, SLOTS, type ItemTier, type SetId } from '../contracts/ids';
 import type { Outfit } from '../contracts/view';
-import { PATH_AT } from '../data/paths';
-import { ROBOTS } from '../data/robots';
-import { SLOTS } from './gear';
-import { TIERS } from './kit';
-import { getOutfitArt as artOf, getRobotArt, lookTier, outfitKey as keyOf, robotArt, tiersOf, builtOutfit } from './registry';
+import { GUN_AT, ITEMS, itemKey, SET_DEFS } from '../data/items';
+import { finish, sets } from './items';
+import { SOCKETS, TIER_LOOK } from './kit';
+import { bolted, mountArt } from './mounts';
+import { getHeroArt, getItemArt, getOutfitArt, outfitKey } from './registry';
 import { toSvg } from './svg';
 import { MAX_BYTES, MAX_CARRIED_BYTES, MAX_GEAR_BYTES, validateArt } from './validate';
-
-type Bare = Pick<Outfit, 'robot' | 'level' | 'gear'>;
-const full = (o: Bare): Outfit => ({ weapons: [], rebuild: 0, purpose: 0, ...o });
-const getOutfitArt = (o: Bare) => artOf(full(o)), outfitKey = (o: Bare) => keyOf(full(o));
 
 const good: CharacterArt = {
   id: 't', name: 'T', author: 'claude', idea: 'test',
@@ -41,95 +37,148 @@ describe('art validation', () => {
   });
 });
 
-describe('robot art', () => {
-  // Textures are cached by id, so two tiers with one id would show the wrong robot.
-  it('has every robot at every tier it can reach, each with its own id', () => {
-    // Rusty is rebuilt into another robot, so he has no last looks.
-    expect(robotArt).toHaveLength((ROBOTS.length - 1) * TIERS.length + 3);
-    expect(new Set(robotArt.map((a) => a.id)).size).toBe(robotArt.length);
+const ranks = [1, 2, 3, 4, 5] as const;
+const joints = (art: CharacterArt) => art.parts.map(({ name, z, pivot }) => [name, z, pivot]);
+const part = (art: CharacterArt, name: CharacterArt['parts'][number]['name']) => art.parts.find((p) => p.name === name)!.svg;
+const limit = MAX_BYTES + MAX_GEAR_BYTES + MAX_CARRIED_BYTES;
+const empty: Outfit['items'] = { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null };
+function outfit(items: Outfit['items']): Outfit {
+  const weapons = (set: SetId) => SET_DEFS.find((s) => s.id === set)!.weapons;
+  const left = items.pack && weapons(items.pack.set)[1];
+  const gun = items.gun && items.gun.tier >= GUN_AT.third && weapons(items.gun.set);
+  return { items, weapons: [left, gun ? gun[gun[2] === left ? 3 : 2] : null], partner: null };
+}
+
+function suit(a: SetId, tier: ItemTier, b: SetId = a, mask = 0): Outfit {
+  const items = Object.fromEntries(SLOTS.map((slot, i) => [slot, { set: mask & (1 << i) ? b : a, tier }]));
+  return outfit(items as Outfit['items']);
+}
+
+const bare = getOutfitArt(outfit(empty));
+// Capture the actual eyes, pupils, brows and grate, excluding the changing fire and head transform.
+const face = part(bare, 'head').slice(part(bare, 'head').indexOf('<g data-detail="lamps">'), -4);
+const grate = part(bare, 'body').slice(part(bare, 'body').indexOf('<g data-detail="grate">'));
+function check(o: Outfit) {
+  const art = getOutfitArt(o);
+  expect(art.id).toBe(outfitKey(o));
+  expect(validateArt(art, limit), art.id).toEqual([]);
+  expect(art.sockets).toEqual(SOCKETS);
+  expect(art.mounts).toEqual(bare.mounts);
+  expect(joints(art)).toEqual(joints(bare));
+  expect(part(art, 'head').endsWith(face + '</g>')).toBe(true);
+  expect(part(art, 'body').endsWith(grate)).toBe(true);
+  const ids = art.parts.flatMap((p) => Array.from(p.svg.matchAll(/ id="([^"]+)"/g), (m) => m[1]));
+  expect(new Set(ids).size).toBe(ids.length);
+  return art;
+}
+
+describe('partners', () => {
+  it('keeps distinct drawings, stable joints and working mounts through all five ranks', () => {
+    const ids = new Set<string>();
+    for (const set of SETS) {
+      const drawings = new Set<string>();
+      for (const rank of ranks) {
+        const art = getHeroArt(set, rank);
+        expect(validateArt(art), art.id).toEqual([]);
+        expect(art.sockets).toEqual(SOCKETS);
+        expect(joints(art)).toEqual(joints(getHeroArt(set, 1)));
+        for (const mount of Object.values(art.mounts!)) expect(part(art, mount.part)).toBeTruthy();
+        ids.add(art.id);
+        drawings.add(toSvg(art, { silhouette: true }).replaceAll(art.id, 'same'));
+      }
+      expect(drawings.size).toBe(ranks.length);
+    }
+    expect(ids.size).toBe(SETS.length * ranks.length);
   });
-  it('changes the look when enough is bought, and ends with the final machine', () => {
-    const from = (robot: Outfit['robot']) => Array.from({ length: 20 }, (_, i) => i + 1).filter((bought) => lookTier(robot, bought) !== lookTier(robot, bought - 1));
-    for (const { id } of ROBOTS) expect(from(id)).toEqual(id === 'rusty' ? [3, 5] : [9, 12, 15, 20]);
-    expect(lookTier('rook', PATH_AT.final)).toBe(4);
-  });
-  for (const { id, name } of ROBOTS) {
-    describe(name, () => {
-      const tiers = tiersOf(id).map((tier) => getRobotArt(id, tier));
-      it.each(tiers)('$id is valid', (art) => {
-        expect(validateArt(art)).toEqual([]);
-        expect(art.name).toBe(name);
-      });
-      it('fires from the same points and turns on the same joints at every tier', () => {
-        for (const art of tiers) {
-          expect(art.sockets).toEqual(getRobotArt('rook', 0).sockets);
-          expect(art.parts.map((p) => [p.name, p.pivot, p.z])).toEqual(tiers[0]!.parts.map((p) => [p.name, p.pivot, p.z]));
-        }
-      });
-      it('is a different drawing at every look it can reach', () => {
-        const drawings = tiers.map((art) => toSvg({ ...art, id: 'x' }, { silhouette: true }));
-        expect(new Set(drawings).size).toBe(tiers.length);
-      });
-    });
-  }
 });
 
-const GEAR_TIERS: readonly GearTier[] = [1, 2, 3, 4, 5];
-const wearing = (tier: (slot: PartSlot) => GearTier | 0): Outfit['gear'] => ({ barrel: tier('barrel'), loader: tier('loader'), plating: tier('plating'), generator: tier('generator'), optics: tier('optics'), toolkit: tier('toolkit') });
-const HOLDS: Readonly<Record<PartSlot, string>> = { barrel: 'prop', loader: 'prop', plating: 'body', generator: 'body', optics: 'head', toolkit: 'body' };
+describe('Rusty', () => {
+  it('starts with both lamps and a barred furnace, carries weapons on the back', () => {
+    expect(face.match(/<circle/g)!.length).toBeGreaterThanOrEqual(12);
+    expect(grate).toContain('94 151 94 171');
+    check(outfit(empty));
+    for (const side of ['left', 'right'] as const) expect(bare.mounts![side].part).toBe('back');
+  });
 
-describe('robots with gear on', () => {
-  // A piece never depends on another, so full sets and single pieces cover every mix.
-  it.each(ROBOTS.map((r) => r.id))('%s wears a full set of every tier at every look', (robot) => {
-    for (const level of [1, 3, 5, 9, 12, 15, 20]) for (const tier of [0, ...GEAR_TIERS] as const) {
-      const outfit = { robot, level, gear: wearing(() => tier) }, art = getOutfitArt(outfit);
-      expect(validateArt(art, MAX_BYTES + MAX_GEAR_BYTES), art.id).toEqual([]);
-      expect(art.id).toBe(outfitKey(outfit));
+  it('keeps the third weapon on the right with or without a pack', () => {
+    for (const left of [null, 'siege-rocket'] as const) {
+      const o = { ...outfit(empty), weapons: [left, 'gravity-charge'] as const };
+      const art = check(o), back = part(art, 'back');
+      expect(back).toContain(bolted(art.mounts!.right, mountArt('gravity-charge', art.id + '-mount1')));
+      expect(back.includes(bolted(art.mounts!.left, mountArt('siege-rocket', art.id + '-mount0')))).toBe(!!left);
     }
   });
-  it.each(ROBOTS.map((r) => r.id))('%s shows each piece on the part that carries it, different at every tier', (robot) => {
-    const bare = getOutfitArt({ robot, level: 1, gear: wearing(() => 0) });
+
+  it.each(ITEMS)('$set $slot has seven different drawings, each valid alone and on Rusty', ({ set, slot }) => {
+    const icons = new Set<string>(), worn = new Set<string>();
+    for (const tier of ITEM_TIERS) {
+      const icon = getItemArt(itemKey(set, slot, tier), 't');
+      expect(validateArt({ ...good, parts: good.parts.map((p) => p.name === 'body' ? { ...p, svg: icon } : p) }, MAX_GEAR_BYTES)).toEqual([]);
+      expect(icon).toContain(TIER_LOOK[tier].main);
+      if (tier === 7) expect(icon).toContain('linearGradient');
+      const art = check(outfit({ ...empty, [slot]: { set, tier } }));
+      const piece = sets[set][slot](finish(tier, 't'));
+      // Compare the actual worn plates, without letting cache ids or posture count as a change.
+      const fragments = Object.values(piece).filter((s): s is string => typeof s === 'string' && s.length > 0);
+      expect(fragments.length).toBeGreaterThan(0);
+      for (const svg of fragments) {
+        expect(icon.includes(svg)).toBe(true);
+        expect(art.parts.some((p) => p.svg.replaceAll(art.id + '-' + slot, 't').includes(svg))).toBe(true);
+      }
+      icons.add(icon);
+      worn.add(fragments.join(''));
+    }
+    expect(icons.size).toBe(7);
+    expect(worn.size).toBe(7);
+  });
+
+  it.each(SETS)('%s changes the gun shape at A and grows each item at B and S', (set) => {
+    // Compare outlines without counting paint, light, ids, or icon scaling as growth.
+    const shape = (slot: typeof SLOTS[number], tier: ItemTier) =>
+      Object.values(sets[set][slot](finish(tier, 't')))
+        .filter((s): s is string => typeof s === 'string')
+        .join('').replace(/<defs>.*?<\/defs>/gs, '').replace(/#[\da-f]+/gi, '');
     for (const slot of SLOTS) {
-      const drawings = GEAR_TIERS.map((tier) => {
-        const parts = getOutfitArt({ robot, level: 1, gear: wearing((s) => (s === slot ? tier : 0)) }).parts;
-        const changed = parts.filter((p, i) => p.name !== 'glow' && p.svg !== bare.parts[i]!.svg);
-        expect(changed.map((p) => p.name)).toEqual([HOLDS[slot]]);
-        return changed[0]!.svg;
-      });
-      expect(new Set(drawings).size).toBe(GEAR_TIERS.length);
+      expect(shape(slot, 3)).not.toBe(shape(slot, 2));
+      expect(shape(slot, 5)).not.toBe(shape(slot, 4));
     }
+    expect(shape('gun', GUN_AT.rebuilt)).not.toBe(shape('gun', 3));
   });
-  it('gives one key to one look, whatever the order of the slots', () => {
-    const gear = { ...wearing(() => 0), barrel: 2, optics: 5 } as const;
-    const backwards = Object.fromEntries(Object.entries(gear).reverse()) as unknown as Outfit['gear'];
-    expect(outfitKey({ robot: 'rook', level: 9, gear })).toBe(outfitKey({ robot: 'rook', level: 11, gear: backwards }));
-    expect(outfitKey({ robot: 'rook', level: 9, gear })).not.toBe(outfitKey({ robot: 'rook', level: 12, gear }));
-    expect(outfitKey({ robot: 'rook', level: 9, gear })).not.toBe(outfitKey({ robot: 'rook', level: 9, gear: { ...gear, optics: 4 } }));
-  });
-});
 
-describe('what is bought shows on the robot', () => {
-  const others = ROBOTS.filter((r) => r.id !== 'rusty').map((r) => r.id);
-  const looks = (o: Outfit) => toSvg({ ...artOf(o), id: 'x' }).replaceAll(`${keyOf(o)}-`, '');
-  it.each(others)('%s has a place for every weapon, a badge, legs and a way of moving', (robot) => {
-    for (const tier of TIERS) {
-      const art = getRobotArt(robot, tier), names = art.parts.map((p) => p.name);
-      expect(names).toEqual(expect.arrayContaining(['legs', 'wings']));
-      expect(art.motion).toBeDefined();
-      for (const at of [...Object.values(art.mounts!), art.badge!]) expect(names).toContain(at.part);
+  it.each(SETS)('%s earns wings only when the weakest piece reaches S', (set) => {
+    for (const tier of ITEM_TIERS) {
+      const art = check(suit(set, tier));
+      expect(part(art, 'wings') !== part(bare, 'wings')).toBe(tier >= 5);
+    }
+    for (const slot of SLOTS) for (const tier of [0, 4, 5] as const) {
+      const art = check(outfit({ ...suit(set, 7).items, [slot]: tier ? { set, tier } : null }));
+      expect(part(art, 'wings') !== part(bare, 'wings')).toBe(tier === 5);
     }
   });
-  it.each(others)('%s looks different after every weapon, fork and look', (robot) => {
-    const seen = [6, 8, 9, 12, 15, 16, 18, 20].map((level) => looks(builtOutfit(robot, level)));
-    expect(new Set(seen).size).toBe(seen.length);
-    expect(looks(builtOutfit(robot, 16, [1, 0]))).not.toBe(looks(builtOutfit(robot, 16)));
-    expect(looks(builtOutfit(robot, 18, [0, 1]))).not.toBe(looks(builtOutfit(robot, 18)));
-  });
-  it('is valid with everything on, at every look', () => {
-    for (const robot of others) for (const level of [16, 20]) for (const fork of [0, 1]) {
-      const outfit: Outfit = { ...builtOutfit(robot, level, [fork, fork], wearing(() => 5)) };
-      const all = { ...outfit, weapons: [...outfit.weapons, 'lance-laser', 'seeker-missiles'] as const };
-      expect(validateArt(artOf(all), MAX_BYTES + MAX_GEAR_BYTES + MAX_CARRIED_BYTES), keyOf(all)).toEqual([]);
+
+  it('fits all 62 mixed arrangements of each pair of sets, including both weapons', () => {
+    const keys = new Set<string>();
+    for (const [i, a] of SETS.entries()) for (const b of SETS.slice(i + 1)) {
+      for (let mask = 1; mask < (1 << SLOTS.length) - 1; mask++) {
+        const art = check(suit(a, 7, b, mask));
+        expect(part(art, 'wings')).toBe(part(bare, 'wings'));
+        expect(keys.has(art.id)).toBe(false);
+        keys.add(art.id);
+      }
     }
+  });
+
+  it('keys every slot, set, tier and mount independently of object order or partner', () => {
+    const keys = new Set([bare.id]);
+    for (const { set, slot } of ITEMS) for (const tier of ITEM_TIERS) {
+      keys.add(outfitKey(outfit({ ...empty, [slot]: { set, tier } })));
+    }
+    expect(keys.size).toBe(1 + ITEMS.length * ITEM_TIERS.length);
+    const o = suit('rook', 5, 'juno', 3);
+    const reversed = Object.fromEntries(Object.entries(o.items).reverse()) as Outfit['items'];
+    expect(outfitKey({ ...o, items: reversed, partner: { set: 'isla', rank: 2 } })).toBe(outfitKey(o));
+    const swapped = { ...o, weapons: [...o.weapons].reverse() };
+    expect(outfitKey(swapped)).not.toBe(outfitKey(o));
+    expect(part(check(swapped), 'back')).not.toBe(part(check(o), 'back'));
   });
 });

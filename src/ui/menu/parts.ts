@@ -1,8 +1,8 @@
-import type { CrateId, GearKey, Goal, MenuActions, Meta, MetaAction, PathId, UiSound, WeaponId } from '../../contracts';
+import type { CrateId, Goal, MenuActions, Meta, MetaAction, UiSound, WeaponId } from '../../contracts';
 import { bar, button, h, pic, type PressButton } from '../game/dom';
-import { shapeSvg, weaponIcon } from '../game/icons';
-import { COIN, CRATE_ART, gearIcon } from './gearIcons';
-import { familyOf, pieceView, tierOf, weaponDef, type Tab } from './logic';
+import { weaponIcon } from '../game/icons';
+import { COIN, CRATE_ART } from './icons';
+import { weaponDef, type Tab } from './logic';
 import type { Chapter } from './guide';
 import type { Moment } from './moment';
 
@@ -30,8 +30,7 @@ export interface Ctx {
   openCrates(queue: readonly CrateId[], opened?: (count: number) => void): void;
   /** What lies under the thumb has just changed, so a second tap must not count yet. */
   guard(): void;
-  /** The three paths over the whole screen, or straight to the page of one. */
-  choosePath(path?: PathId): void;
+  chooseGun(): void;
   /** The map, where the colour is chosen. */
   chooseColour(): void;
   /** Marks elements for a short burst after the next draw. */
@@ -149,42 +148,9 @@ export const stepper = (label: string, svg: string, enabled: boolean, onPress: (
   return el;
 };
 
-/** How much stronger the robot would be, or nothing when it cannot be said. */
-export function powerGain(meta: Meta, action: MetaAction): HTMLElement | null {
-  const after = meta.info.powerAfter(action), by = after === null ? 0 : after - meta.info.power;
-  return by ? h('span', `pm-by ${by < 0 ? 'less' : ''}`, `${by > 0 ? '+' : ''}${amount(by)} Power`) : null;
-}
-
-// ---------- Weapons ----------
-
-export function weaponName(id: WeaponId): HTMLElement {
-  const def = weaponDef(id);
-  return h('strong', 'pm-name', pic(shapeSvg(def.colour)), def.name);
-}
 export function weaponPic(id: WeaponId, className = ''): HTMLElement {
   const el = pic(weaponIcon(id), className);
   el.dataset['colour'] = weaponDef(id).colour;
-  return el;
-}
-
-// ---------- Gear ----------
-
-/** One to five marks, so a tier never depends on its colour alone. */
-export const pips = (tier: number): HTMLElement => h('span', 'pm-pips', ...Array.from({ length: tier }, () => h('i')));
-
-/** A piece in its tier's frame. */
-export function gearArt(key: GearKey, className = ''): HTMLElement {
-  const el = h('span', `pm-gear ${className}`, pic(gearIcon(familyOf(key).id)), pips(tierOf(key)));
-  el.dataset['tier'] = String(tierOf(key));
-  return el;
-}
-
-export function gearTile(key: GearKey, options: { readonly count: number; readonly worn: boolean; readonly on: boolean; readonly merges: boolean; readonly press: () => void }): PressButton {
-  const v = pieceView(key);
-  const el = keyed(button(`pm-tile ${options.on ? 'on' : ''}`, options.press, gearArt(key),
-    options.count > 1 ? h('span', 'pm-count', `x${options.count}`) : null, options.worn ? h('span', 'pm-worn', 'Worn') : options.merges ? h('span', 'pm-worn merge', 'Merge') : null), `gear-${key}`);
-  el.setAttribute('aria-label', `${v.tierName} ${v.name}, ${options.count}${options.worn ? ', worn' : ''}${options.merges ? ', can merge' : ''}`);
-  el.setAttribute('aria-pressed', String(options.on));
   return el;
 }
 

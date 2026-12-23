@@ -2,9 +2,8 @@ import type { Meta, Save } from '../contracts';
 import { apply } from './actions';
 import { runConfig } from './config';
 import { payAchievements } from './counts';
-import { openCrate } from './gear';
 import { infoFor } from './info';
-import { finishRun } from './rewards';
+import { finishRun, openCrate } from './rewards';
 import { fromText, initialSave, newSave, readSave, storeSave, toText, type Box } from './save';
 
 export { apply, finishRun, runConfig };
