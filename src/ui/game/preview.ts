@@ -1,5 +1,5 @@
 import { TICKS_PER_SECOND, type CardDef, type CardEffect, type HookId, type SimState, type StatId, type WeaponId } from '../../contracts';
-import { CARDS, PLAN_FAMILY, TUNING } from '../../data';
+import { CARDS, PLAN_FAMILY, ROADS, TUNING } from '../../data';
 import { applyEffect, createBuild, weaponStats } from '../../sim/build';
 import type { Build } from '../../sim/run';
 import { copiesOf, matchesPlan, planOf, weaponDef } from './logic';
@@ -78,7 +78,7 @@ const NUMBERS: readonly [key: string, label: string, show: (v: number) => string
   ['slow', 'Slow', percent], ['slowTicks', 'Slow time', seconds], ['freezeTicks', 'Freeze time', seconds], ['burnDps', 'Burn per second', whole], ['turn', '', whole],
 ];
 
-type PreviewState = Pick<SimState, 'config' | 'cards' | 'weapons'> & Partial<Pick<SimState, 'draft' | 'plan'>>;
+type PreviewState = Pick<SimState, 'config' | 'cards' | 'weapons'> & Partial<Pick<SimState, 'draft' | 'plan' | 'roadsPaid'>>;
 
 function addCard(build: Build, card: CardDef, plan: PreviewState['plan']) {
   applyEffect(build, card.effect);
@@ -88,6 +88,7 @@ function addCard(build: Build, card: CardDef, plan: PreviewState['plan']) {
 function buildOf(state: PreviewState): Build {
   const build = createBuild(state.config);
   for (const effect of planOf(state.plan)?.effects ?? []) applyEffect(build, effect);
+  for (const id of state.roadsPaid ?? []) { const { effect } = ROADS.find((r) => r.id === id)!.pay; if (effect) applyEffect(build, effect); }
   for (const id of state.cards) { const card = CARDS.find((c) => c.id === id); if (card) addCard(build, card, state.plan); }
   return build;
 }
@@ -104,6 +105,12 @@ function numbersOf(build: Build, weapon: WeaponId, rank: number): Map<string, nu
     if (v === undefined) return [];
     return [[key, key === 'damage' || key === 'burnDps' ? v * power : key === 'dps' ? v * power * rate : key === 'cooldown' ? v / rate : key === 'splash' ? v * build.stats['splash-radius'] : v] as const];
   }));
+}
+
+/** "1 more missile" counts what the plain weapon gets. With a bonus that doubles it, two come. */
+export function moreText(text: string, changes: readonly Change[]): string {
+  const change = changes.find((c) => c.label === 'Shots' || c.label === 'Beams'), more = change ? Number(change.to) - Number(change.from) : 0;
+  return more > 1 && Number.isInteger(more) ? text.replace(/\b1 more (missile|blade|rocket)?/, (_, what?: string) => `${more} more ${what ? `${what}s` : ''}`) : text;
 }
 
 /** The numbers that move when this card is taken, before and after, at most two. */

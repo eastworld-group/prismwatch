@@ -2,9 +2,9 @@ import type { CardDef, SimState, UiActions, Visitor } from '../../contracts';
 import { FAMILIES, familyCounts, ROADS } from '../../data';
 import { button, h, memo, pic, setClass, setText, type PressButton } from './dom';
 import { ICONS, PORTRAITS, weaponIcon } from './icons';
-import { RARITIES, cardView, copiesOf, familyProgress, matchesPlan, planMark, planOf, roadLength, skipRepair, spareDamage } from './logic';
+import { RARITIES, cardView, copiesOf, familyProgress, matchesPlan, planFits, planMark, planOf, roadLength, roadPrize, skipRepair, spareDamage } from './logic';
 import { cardPicture, familySign } from './pictures';
-import { changesOf, targetOf, weaponOf } from './preview';
+import { changesOf, moreText, targetOf, weaponOf } from './preview';
 import { fetchRenders, renderOf } from './renders';
 
 /** If the run ignores a choice, the cards come back to life after this long. */
@@ -75,9 +75,9 @@ function cardButton(id: string, state: Readonly<SimState>, onPress: () => void):
   const view = cardView(id, state, worth), { def } = view, rarity = RARITIES[view.rarity], fresh = def?.effect.kind === 'build', rank = def?.effect.kind === 'rank';
   const effect = def?.effect;
   if (def && effect?.kind === 'plan') {
-    const plan = planOf(effect.plan)!;
+    const plan = planOf(effect.plan)!, fits = planFits(plan.family, state.weapons);
     const el = button('pw-card pw-plate pw-plan-choice', onPress, art(def),
-      h('span', 'pw-card-body', h('strong', 'pw-word', view.name),
+      h('span', 'pw-card-body', h('strong', 'pw-word', view.name), fits ? h('b', 'pw-fits', fits) : null,
         h('span', 'pw-text', ...numbers(view.text)),
         view.price ? h('span', 'pw-price', ...numbers(view.price)) : null));
     el.dataset['card'] = el.dataset['key'] = id;
@@ -91,7 +91,7 @@ function cardButton(id: string, state: Readonly<SimState>, onPress: () => void):
         h('b', 'pw-risk', road.hard ? 'Hard' : 'Calm'),
         h('strong', 'pw-word', road.name),
         h('span', 'pw-text', ...numbers(road.text)),
-        h('span', 'pw-pay', h('span', '', 'At the end'), h('strong', '', road.prize))));
+        h('span', 'pw-pay', h('span', '', 'At the end'), h('strong', '', roadPrize(road, state)))));
     el.dataset['card'] = id;
     return el;
   }
@@ -100,14 +100,15 @@ function cardButton(id: string, state: Readonly<SimState>, onPress: () => void):
   const level = rank ? state.weapons.find((w) => w.weapon === weapon)?.rank : 0;
   const marks = h('span', 'pw-marks', ...Array.from({ length: rarity.marks }, () => h('i')));
   marks.title = rarity.label;
-  const changes = def && (worth > 1 || rank || def.effect.kind === 'weapon') ? changesOf(def, state).slice(0, 1).filter((c) => !extra || c.from !== '0') : [];
+  const all = def && (worth > 1 || rank || def.effect.kind === 'weapon') ? changesOf(def, state) : [], changes = all.slice(0, 1).filter((c) => !extra || c.from !== '0');
+  const text = rank ? moreText(view.text, all) : view.text;
   const mark = planMark(state.plan, def);
   const el = button('pw-card pw-plate', onPress,
     art(def), mark ? h('span', 'pw-plan-mark', mark) : null,
     h('span', 'pw-card-body',
       h('span', 'pw-card-top', h('span', 'pw-target', owner ? pic(weaponIcon(owner)) : null, fresh ? 'New weapon' : def?.visitor ? view.name : def ? targetOf(def) : '', level ? h('span', 'pw-level', `, level ${level + copies}`) : null), marks),
       h('strong', 'pw-word', fresh || !def ? view.name : def.id === 'scavenger' ? 'More energy' : def.word),
-      h('span', 'pw-text', copies > 1 && !rank ? h('b', '', `×${copies} `) : null, ...numbers(view.text)),
+      h('span', 'pw-text', copies > 1 && !rank ? h('b', '', `×${copies} `) : null, ...numbers(text)),
       // One line of numbers. What the text above says already ("1 more enemy") is not said again.
       extra || changes.length ? h('span', 'pw-changes', ...changes.map((c) => h('span', '', `${c.label} `, h('s', '', c.from), ' ', h('b', '', c.to), ' ')), extra ? h('b', 'pw-extra', extra) : null) : null,
       view.price ? h('span', 'pw-price', ...numbers(view.price)) : null,

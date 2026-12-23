@@ -1,5 +1,5 @@
-import { TICKS_PER_SECOND, type CardDef, type Colour, type FusionColour, type Rarity, type Visitor, type RunResult, type SimState, type TurretId, type WeaponDef, type WeaponId } from '../../contracts';
-import { CARDS, FAMILIES, PLAN_FAMILY, PLANS, STAGES, STRETCHES, stageRules, TUNING, TURRETS, WEAPONS } from '../../data';
+import { TICKS_PER_SECOND, type CardDef, type Colour, type FamilyId, type FusionColour, type Rarity, type RoadDef, type Visitor, type RunResult, type SimState, type TurretId, type WeaponDef, type WeaponId, type WeaponState } from '../../contracts';
+import { CARDS, FAMILIES, PLAN_FAMILY, PLANS, roadCoins, roadHeal, STAGES, STRETCHES, stageRules, TUNING, TURRETS, WEAPON_FAMILY, WEAPONS } from '../../data';
 
 /** Everything here is free of the page, so it can be tested on its own. */
 
@@ -125,6 +125,20 @@ export function matchesPlan(plan: SimState['plan'] | undefined, card: CardDef | 
   return !!card?.family && card.family === planOf(plan)?.family;
 }
 export const planMark = (plan: SimState['plan'], card: CardDef | null) => matchesPlan(plan, card) ? 'Your plan' : '';
+
+/** What a road pays here, as the battle will pay it: repairs shrink on dry stages, coins grow with the stage. */
+export function roadPrize(road: RoadDef, { config }: Pick<SimState, 'config'>): string {
+  const { twists } = config.endless ? { twists: undefined } : STAGES.find((d) => d.id === config.stage)!;
+  if (road.pay.coins) return `${roadCoins(road, config.stage)} coins`;
+  if (road.pay.heal) return `Repairs ${Math.round(100 * roadHeal(road, stageRules(config.ascension, twists ?? []).mend))}% of the city`;
+  return road.prize;
+}
+
+/** Which of his weapons a plan suits, the main gun first. */
+export function planFits(family: FamilyId | null, weapons: readonly Pick<WeaponState, 'weapon'>[]): string {
+  const at = family ? weapons.findIndex((w) => WEAPON_FAMILY[w.weapon] === family) : -1;
+  return at < 0 ? '' : at ? `Fits ${weaponDef(weapons[at]!.weapon)!.name}` : 'Fits your main weapon';
+}
 
 export function roadLength(wave: number): number {
   const stretch = STRETCHES.find((s) => s.from === wave % TUNING.waves + 1);

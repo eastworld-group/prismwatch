@@ -1,4 +1,5 @@
 import type { StageId, WeaponId } from '../contracts/ids';
+import type { RoadDef } from '../contracts/content';
 import type { Feature } from '../contracts/meta';
 import type { RunResult } from '../contracts/sim';
 import { familyCounts } from './families';
@@ -140,3 +141,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   ...steps('endless', 'endless', (n) => `Reach wave ${n} in Endless`, [['Still here', 20, 50], ['Night shift', 35, 100], ['No sunrise', 50, 200]]),
   ...steps('ascension', 'ascension', (n) => `Clear Ascension ${n}`, [['Higher', 1, 100], ['Highest', 10, 500]]),
 ];
+
+/** What a road really pays on a stage. `mend`: how much repairs are worth there. */
+export const roadCoins = ({ pay }: RoadDef, stage: number): number => Math.round((pay.coins ?? 0) * (1 + ECONOMY.perStage * (stage - 1)));
+export const roadHeal = ({ pay }: RoadDef, mend: number): number => (pay.heal ?? 0) * mend;

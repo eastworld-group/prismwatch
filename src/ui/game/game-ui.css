@@ -286,6 +286,7 @@
   margin-bottom: .55em; padding: .18em .28em; color: #07161a; background: var(--f);
   font: 750 max(12px, .86em)/1.15 system-ui, sans-serif; text-align: center;
 }
+.pw-fits { color: var(--f, var(--lamp)); font-size: max(12px, .92em); font-weight: 700; }
 .pw-card:has(.pw-plan-mark) .pw-art { grid-column: 1; grid-row: 1; }
 .pw-loadout { display: grid; justify-items: start; gap: .22em; }
 [data-hand=left] .pw-loadout { order: 1; justify-items: end; }

@@ -269,6 +269,8 @@ export interface SimState {
   readonly stops: Readonly<Partial<Record<number, Visitor>>>;
   /** The road taken, up to and including wave `until`. */
   road: { readonly id: RoadId; readonly from: number; readonly until: number } | null;
+  /** Roads finished and paid, in order. Their bonuses count for the rest of the run. */
+  roadsPaid: RoadId[];
   /** Set only while phase is 'draft'. */
   draft: DraftState | null;
   /** Null for the starter robot, which has none. */

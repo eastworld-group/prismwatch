@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { RunConfig, WeaponId } from '../../contracts';
-import { CARDS } from '../../data';
+import { CARDS, ROADS } from '../../data';
 import { createSim } from '../../sim';
-import { skipRepair } from './logic';
-import { GOALS, changesOf, goalOf, targetOf, weaponOf } from './preview';
+import { planFits, roadPrize, skipRepair } from './logic';
+import { GOALS, changesOf, goalOf, moreText, targetOf, weaponOf } from './preview';
 
 const config: RunConfig = { seed: 3, stage: 1, robot: 'rook', gunTier: 6, loadout: ['seeker-missiles', 'siege-rocket', 'arc-coil'], effects: [], turrets: [], endless: false, ascension: 0 };
 const card = (id: string) => CARDS.find((c) => c.id === id)!;
@@ -68,5 +68,31 @@ describe('what a card says about itself', () => {
       expect(rows.length).toBeLessThanOrEqual(2);
       for (const r of rows) expect(r.from, c.id).not.toBe(r.to);
     }
+  });
+  it('says how many missiles really come when a bonus doubles them', () => {
+    const swarm = { ...config, effects: [{ kind: 'weapon', weapon: 'seeker-missiles', mul: { count: 2 } }] } as RunConfig;
+    const changes = changesOf(card('rank-seeker-missiles'), { ...state(), config: swarm });
+    expect(moreText('1 more missile, all heavier', changes)).toBe('2 more missiles, all heavier');
+    expect(moreText('Throws 1 more blade', [{ label: 'Shots', from: '1', to: '2' }])).toBe('Throws 1 more blade');
+    expect(moreText('Reaches 1 more target', [])).toBe('Reaches 1 more target');
+  });
+  it('counts the bonus of a finished road', () => {
+    const [before] = changesOf(card('rank-seeker-missiles'), state()), [after] = changesOf(card('rank-seeker-missiles'), { ...state(), roadsPaid: ['nest'] });
+    expect(Number(after!.from)).toBeCloseTo(Number(before!.from) * 1.4, 0);
+  });
+  it('prints what a road pays on this stage', () => {
+    const at = (id: string, stage: number) => roadPrize(ROADS.find((r) => r.id === id)!, { config: { ...config, stage } as RunConfig });
+    expect(at('supply', 1)).toBe('30 coins');
+    expect(at('supply', 11)).toBe('90 coins');
+    expect(at('quiet', 1)).toBe('Repairs 20% of the city');
+    expect(at('quiet', 18)).toBe('Repairs 4% of the city');
+    expect(at('nest', 18)).toBe('+40% damage for this run');
+  });
+  it('tells which plan fits a weapon he carries', () => {
+    const { weapons } = state([], [['seeker-missiles', 1], ['siege-rocket', 1]]);
+    expect(planFits('swarm', weapons)).toBe('Fits your main weapon');
+    expect(planFits('blast', weapons)).toBe('Fits Siege Rocket');
+    expect(planFits('ice', weapons)).toBe('');
+    expect(planFits(null, weapons)).toBe('');
   });
 });

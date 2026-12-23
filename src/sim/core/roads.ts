@@ -1,5 +1,5 @@
 import type { CardId, RoadId } from '../../contracts';
-import { CARDS, ECONOMY, ROADS, stageRules, STRETCHES, TUNING } from '../../data';
+import { CARDS, roadCoins, roadHeal, ROADS, stageRules, STRETCHES, TUNING } from '../../data';
 import { applyEffect } from '../build';
 import type { Battle } from './battle';
 
@@ -38,11 +38,12 @@ export function takeRoad(run: Battle, id: RoadId) {
 export function leaveRoad(run: Battle) {
   const s = run.state;
   if (!s.road || s.wave < s.road.until) return;
-  const { id, pay } = roads.get(s.road.id)!;
+  const road = roads.get(s.road.id)!, { id, pay } = road;
   s.road = null;
   setRules(run);
-  if (pay.heal) s.hp = Math.min(s.maxHp, s.hp + Math.round(s.maxHp * pay.heal * run.rules.mend));
-  if (pay.coins) s.coins += Math.round(pay.coins * (1 + ECONOMY.perStage * (s.config.stage - 1)));
+  s.roadsPaid.push(id);
+  s.hp = Math.min(s.maxHp, s.hp + Math.round(s.maxHp * roadHeal(road, run.rules.mend)));
+  s.coins += roadCoins(road, s.config.stage);
   if (pay.effect) applyEffect(run.build, pay.effect);
   s.cores += pay.rare ?? 0;
   s.picksOwed += (pay.picks ?? 0) + (pay.rare ?? 0);
