@@ -59,19 +59,24 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
   const fires = { ...groundPool(), ...combat.patches };
   const events: SimEvent[] = [];
   const skill = skillOf(config), { flats } = build, hp = TUNING.baseHp + flats['base-hp'];
-  const turrets = (config.turrets ?? []).map(createTurret);
-  const uses = config.robotLevel >= PATH_AT.skillTwice ? 2 : 1;
+  const turrets = config.turrets.map(createTurret);
+  const usesMax = config.robotLevel >= PATH_AT.skillTwice ? 2 : 1;
   const state: Battle['state'] = {
     config, tick: 0, phase: 'combat', wave: 1, waveTick: 0,
     hp, maxHp: hp, level: 1, light: flats['start-energy'],
     lightNeeded: TUNING.energyFirstLevel + TUNING.energyPerLevel,
     picksOwed: 0, rerollsLeft: TUNING.rerolls + flats.rerolls, bansLeft: TUNING.bans + flats.bans, kills: 0,
     fusions: [], cards: [], draft: null, enemies, projectiles, ground: fires,
-    skill: skill && { id: skill.id, cooldown: 0, cooldownMax: skill.cooldown, active: 0, uses, usesMax: uses }, turrets, barrier: null, boss: null, cores: 0,
+    skill: skill && { id: skill.id, cooldown: 0, cooldownMax: Math.ceil(skill.cooldown / build.stats['skill-rate']), active: 0, uses: usesMax, usesMax },
+    turrets, barrier: null, boss: null, cores: 0,
     aim: { x: TUNING.gun.x, y: 0, auto: false, handUntil: 0 }, coins: 0,
     weapons: [{ weapon: main, rank: 1, cooldown: 0, targets: [], ramp: 0,
       end: main === 'lance-laser' ? { x: TUNING.gun.x, y: 0 } : null }],
   };
+  const third = config.loadout[2];
+  if (third && config.robotLevel >= PATH_AT.headStart) {
+    state.weapons.push({ weapon: third, rank: 2, cooldown: 0, targets: [], ramp: 0, end: null });
+  }
   const turretDamage: Battle['turretDamage'] = {};
   Object.assign(combat.progress, { turretDamage });
   const rules = ascensionRules(config.ascension);

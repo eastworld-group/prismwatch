@@ -1,5 +1,5 @@
 import type { CardEffect, PartDef, RunConfig, Save } from '../contracts';
-import { ECONOMY, FINAL_DAMAGE, PARTS, PATH_AT, PERK_TIERS, TRAITS, TUNING, TURRET, robotLevelEffect, weaponLevelEffect } from '../data';
+import { ECONOMY, FINAL_DAMAGE, PARTS, PATH_AT, PATHS, PERK_TIERS, TRAITS, TUNING, TURRET, robotLevelEffect, weaponLevelEffect } from '../data';
 import { pieces } from './gear';
 import { currentPath, robotInfo, slots } from './progression';
 import { armed } from './turrets';
@@ -54,8 +54,7 @@ export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | '
   return { ...options, ...build(s), ascension: options.endless ? 0 : s.ascension };
 }
 
-/** Small gains can round away on Rusty. Each level, gear tier and merge also earns one whole point. */
-export function power(s: Save): number {
+function loadoutPower(s: Save): number {
   const { effects, loadout, turrets } = build(s);
   let damage = 1, rate = 1, support = 1, weapons = loadout.length;
   function add(e: CardEffect) {
@@ -74,9 +73,23 @@ export function power(s: Save): number {
     }
   }
   effects.forEach(add);
-  for (const { level } of turrets) support += TURRET.power * (2 + level) / 2;
-  let points = s.counts.merges ?? 0;
+  for (const { level } of turrets) support += ECONOMY.turretShare * (1 + TURRET.power * (level - 1));
+  return Math.round(10 * damage * rate * support * weapons);
+}
+
+/** Opening a new path equips a weaker robot. Keep credit for the strongest path
+ * and give even a stored upgrade or a gain lost to rounding one whole point. */
+export function power(s: Save): number {
+  let best = loadoutPower(s);
+  let points = (s.counts.merges ?? 0) + s.opened + s.crates.salvage + s.crates.prime;
+  for (const { id } of PATHS) {
+    const level = s.paths[id];
+    if (!level) continue;
+    points += level - PATH_AT.evolve + 1;
+    if (id !== s.path) best = Math.max(best, loadoutPower({ ...s, path: id }));
+  }
+  for (const level of Object.values(s.turrets)) points += level;
   for (const { level, gear } of Object.values(s.parts)) points += level - 1 + (gear ? pieces.get(gear)!.tier : 0);
   for (const w of Object.values(s.weapons)) points += w.level - 1;
-  return Math.round(10 * damage * rate * support * weapons) + points;
+  return best + points;
 }

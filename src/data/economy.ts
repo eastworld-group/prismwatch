@@ -13,7 +13,7 @@ export const ECONOMY = {
   /** Found on the field. */
   perElite: 10, perBoss: 25,
   /** Each stage after the first pays this much more. */
-  perStage: 0.7,
+  perStage: 0.55,
   perAscension: 0.15,
   /** Endless pays per wave only up to here, so waiting is never the best plan. */
   endlessWaves: 60,
@@ -22,6 +22,8 @@ export const ECONOMY = {
   /** Damage and city health of every purchase on the road. */
   robot: { damage: 0.12, baseHp: 5 },
   weaponPower: 0.06,
+  /** Each wall gun supports a fraction of the main arsenal. */
+  turretShare: 0.06,
   /** Another path. Up to the level of the best one, its levels then cost this share: it learns from the others. */
   firstPath: 100, openPath: 250, catchUp: 0.5,
   /** Coins gathered while away. It fills up and then waits, so nothing is ever missed by not coming back sooner. */
@@ -40,7 +42,7 @@ export const PROGRESSION = {
 /** Cost to reach a level, by the level reached. The first few come fast, the last ones are a goal. */
 export const partCost = (to: number): number => Math.round(8 + 4 * (to - 1) + 0.5 * (to - 1) * (to - 1));
 /** What each purchase on the road costs. Up to 5 it is Rusty. 6 is the path itself, see `firstPath` and `openPath`. */
-export const levelCost = (to: number): number => (to < 6 ? [20, 30, 45, 60][to - 2]! : 60 + 25 * (to - 7) + 10 * (to - 7) * (to - 7));
+export const levelCost = (to: number): number => (to < 6 ? [20, 30, 45, 60][to - 2]! : 60 + 20 * (to - 7) + (to - 7) * (to - 7));
 export const weaponCost = (to: number): number => 20 + 10 * (to - 2);
 export const RUSTY_MAX = 5, PATH_MAX = 20, WEAPON_MAX = 20, TURRET_MAX = 20;
 
@@ -83,6 +85,7 @@ export const ORDERS: readonly OrderDef[] = [
   { id: 'kills-run', text: 'Destroy 200 machines in one run', count: 'kills', need: 200, coins: 35, oneRun: true },
   { id: 'cryo-damage', text: 'Deal 3,000 damage with Cryo Beam', count: 'damage:cryo-beam', need: 3000, coins: 30, weapon: 'cryo-beam' },
   { id: 'healthy', text: 'Win with the city above 80 health', count: 'healthy', need: 1, coins: 40 },
+  { id: 'blade-damage', text: 'Deal 6,000 damage with Buzz Blade', count: 'damage:buzz-blade', need: 6000, coins: 30, weapon: 'buzz-blade' },
   { id: 'rail-damage', text: 'Deal 6,000 damage with Rail Driver', count: 'damage:rail-driver', need: 6000, coins: 35, weapon: 'rail-driver' },
   { id: 'boss-2', text: 'Destroy 2 bosses', count: 'bosses', need: 2, coins: 40, stage: 1 },
   { id: 'fusion-run', text: 'Make 2 fusions in one run', count: 'fusions', need: 2, coins: 40, oneRun: true, stage: 1 },

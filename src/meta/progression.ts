@@ -52,8 +52,13 @@ export function partPrice(s: Save, slot: PartSlot) {
   return part && part.level < PART_MAX ? partCost(part.level + 1) : null;
 }
 
+function available(s: Save, path: PathDef) {
+  const level = s.paths[path.id] ?? 0;
+  return weaponsOf(path).filter((_, i) => level >= PATH_AT.weapons[Math.min(i, 2)]!);
+}
+
 export function unlocked(s: Save, weapon: WeaponId) {
-  return PATHS.some(p => weaponsOf(p).some((id, i) => id === weapon && (s.paths[p.id] ?? 0) >= PATH_AT.weapons[Math.min(i, 2)]!));
+  return PATHS.some(p => available(s, p).includes(weapon));
 }
 
 export function weaponPrice(s: Save, weapon: WeaponId) {
@@ -69,8 +74,9 @@ export function weaponState(id: WeaponId, level: number, choices: readonly unkno
 export const sideCount = (s: Save, path: PathDef) => PATH_AT.sides.filter(at => (s.paths[path.id] ?? 0) >= at).length;
 export function sideChoices(s: Save, path = currentPath(s)): WeaponId[] {
   if (!path) return [];
-  const own = weaponsOf(path);
-  return [...new Set(PATHS.filter(p => p.id !== path.id && s.paths[p.id]).flatMap(weaponsOf))].filter(id => !own.includes(id) && unlocked(s, id));
+  const [main, second, last] = path.weapons;
+  const own = [main, second, last[branchOf(s, path)]];
+  return [...new Set(PATHS.filter(p => p.id !== path.id).flatMap(p => available(s, p)))].filter(id => !own.includes(id));
 }
 
 export function slots(s: Save): WeaponSlot[] {
@@ -98,7 +104,7 @@ export function rebuild(s: Draft, before?: Save) {
     const saved = s.sides[path.id];
     const kept = [...new Set(saved)].filter(id => choices.includes(id)).slice(0, count);
     // Preserve deliberate empty slots across reloads. Fill when a slot or a choice first opens.
-    if (!saved || (before && (count > sideCount(before, path) || choices.length > sideChoices(before, path).length))) {
+    if (!saved || (before && (kept.length < saved.length || count > sideCount(before, path) || choices.length > sideChoices(before, path).length))) {
       for (const id of choices) if (kept.length < count && !kept.includes(id)) kept.push(id);
     }
     if (count) fitted[path.id] = kept;

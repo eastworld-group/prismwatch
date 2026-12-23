@@ -175,9 +175,9 @@ it('assists an unfinished boss mark and rescales remaining hand time through a w
   send(run, { kind: 'speed', tick: 1, seq: 2, speed: 4 });
   step(run);
   expect(aim.handUntil).toBe(1 + (2 * lock.handTicks - 1) * 2);
-  const mark = { x: gun.x + 20, y: gun.y - 500, radius: 10, need: 12, lit: 0 };
-  run.state.boss = { boss: 'rivetmaw', id: 1, second: false, stunned: 0,
-    attack: { id: 'cannon', tick: 0, warnTicks: 120, marks: [mark] } };
+  const mark = { x: gun.x + 20, y: gun.y - 500, radius: 10, need: 12, lit: 0, open: true };
+  run.state.boss = { boss: 'rivetmaw', mini: false, id: 1, second: false, stunned: 0,
+    attack: { id: 'cannon', rule: 'all', real: 0, tick: 0, warnTicks: 120, marks: [mark] } };
   updateAim(run);
   expect(aim.handUntil).toBe(2 + lock.handTicks - 0.75);
   expect(aim.x).toBeGreaterThan(gun.x);

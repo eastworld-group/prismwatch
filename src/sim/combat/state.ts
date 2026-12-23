@@ -1,5 +1,6 @@
 import type { SimEvent } from '../../contracts';
 import { TUNING, WEAPONS } from '../../data';
+import type { Flight } from './blade';
 import type { Battle } from '../core/battle';
 import { weaponStats } from '../build';
 
@@ -26,10 +27,12 @@ export function createCombat() {
     burns, lives, patches,
     // Pool columns are already hashed with their entities. Only these timers and counters remain.
     progress: {
+      // Removing other entities can move both the blade and its victims to new slots.
+      blades: {} as Record<number, Flight>,
       tracking: { hand: null as { x: number; y: number } | null, target: 0, speed: 1, aligned: false },
       counters: new Uint32Array(WEAPONS.length), beamWait: new Float64Array(WEAPONS.length),
       rackTicks: 0, valveTicks: 0, counterReady: 0, hotUntil: 0,
-      weldedWave: 0, saves: 0, drones: 0, wave: 0, salvos: 0, nextSalvo: 0, temporaryHp: 0,
+      weldedWave: 0, saves: 0, drones: 0, wave: 0, salvos: [] as number[], temporaryHp: 0,
     },
     /** This tick's hit events by enemy and colour. A crowd in a blast reports one number each, not hundreds. */
     hits: { tick: -1, seen: new Map<number, Hit>() },

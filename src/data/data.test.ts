@@ -70,11 +70,15 @@ describe('content', () => {
     for (const h of hooks) expect(HOOKS).toContain(h);
     expect(stats.length).toBeLessThanOrEqual(CARDS.length / 2);
   });
-  it('gives every path 3 weapons and 2 robots of its own, and every part 3 families of gear', () => {
-    const weapons = PATHS.flatMap((p) => p.weapons), robots = PATHS.flatMap((p) => p.robots);
+  it('covers every weapon across the forks and gives each path two robots, and every part 3 families of gear', () => {
+    const weapons = PATHS.flatMap((p) => p.weapons.flat()), robots = PATHS.flatMap((p) => p.robots);
     expect(new Set(weapons).size).toBe(WEAPONS.length - 1);
     expect(new Set(robots).size).toBe(ROBOTS.length - 1);
-    for (const p of PATHS) for (const id of p.robots) expect(ROBOTS.find((r) => r.id === id)?.path).toBe(p.id);
+    for (const p of PATHS) {
+      expect(p.forks.map(f => f.level)).toEqual([11, 16, 18]);
+      expect(new Set(p.weapons.flat()).size).toBe(4);
+      for (const id of p.robots) expect(ROBOTS.find(r => r.id === id)?.path).toBe(p.id);
+    }
     for (const part of PARTS) expect(GEAR.filter((g) => g.slot === part.slot)).toHaveLength(3);
     for (const c of Object.values(CRATES)) expect(c.odds.reduce((a, b) => a + b)).toBe(100);
   });

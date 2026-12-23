@@ -92,6 +92,11 @@ export const CARDS: readonly CardDef[] = [
   mod('seeker-missiles', 'needle', 'Needle tips', 'Seekers pierce 2 more enemies', { pierce: 2 }),
   mod('seeker-missiles', 'static', 'Static trail', 'Seekers jump to one more target', { jumps: 1 }),
 
+  mod('buzz-blade', 'saw-teeth', 'Saw teeth', 'Blades cut a wider path', { width: 20 }),
+  mod('buzz-blade', 'heavy-disc', 'Heavy disc', 'Every third blade deals triple damage', { every: 3, everyMul: 3 }),
+  mod('buzz-blade', 'razor-wire', 'Razor wire', 'Blade hits jump to one more target', { jumps: 1 }),
+  mod('buzz-blade', 'spare-disc', 'Spare disc', 'Throw one more blade', { count: 1 }, 'epic'),
+
   mod('lance-laser', 'afterimage', 'Afterimage', 'Laser burns targets for +8 damage per second', { burnDps: 8, burnTicks: 120 }),
   mod('lance-laser', 'prism-scar', 'Prism scar', 'Laser hits pierce 2 more enemies', { pierce: 2 }),
   mod('lance-laser', 'flare-tip', 'Flare tip', 'Every 10th laser pulse deals 5× damage', { every: 10, everyMul: 5 }),

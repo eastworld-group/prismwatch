@@ -93,7 +93,7 @@ it('honours boss damage but halves slows and prevents execution, freezing and di
   const run = arena('cryo-beam', 4);
   const s = run.state;
   addEnemy(run, gun.x, 450);
-  s.boss = { id: 1, boss: 'rivetmaw', second: false, stunned: 0, attack: null };
+  s.boss = { id: 1, boss: 'rivetmaw', mini: false, second: false, stunned: 0, attack: null };
   run.build.stats['boss-damage'] = 2;
   applyEffect(run.build, { kind: 'weapon', weapon: 'cryo-beam', add: { execute: 0.9 } });
   directHit(run, 0, 0, 10);
@@ -111,7 +111,7 @@ function fight(weapon: WeaponId, effect?: CardEffect) {
   const run = arena(weapon);
   if (effect) applyEffect(run.build, effect);
   const { enemies: e } = run.state;
-  for (const [x, y] of [[316, 680], [316, 625], [316, 560], [316, 500], [395, 615], [155, 650], [134, 590], [480, 590], [325, 658], [325, 610], [431, 610]] as const) {
+  for (const [x, y] of [[316, 680], [316, 625], [316, 560], [316, 500], [395, 615], [155, 650], [134, 590], [480, 590], [325, 658], [325, 610], [431, 610], [357, 680]] as const) {
     addEnemy(run, x, y, 1000);
   }
   e.maxHp[0] = 10000;
@@ -137,7 +137,7 @@ function fight(weapon: WeaponId, effect?: CardEffect) {
   return hash(run);
 }
 
-it('all 72 original trait options change a fixed fight, independently of their build data', () => {
+it('all trait options change a fixed fight, independently of their build data', () => {
   const names = new Set<string>();
   for (const { id } of WEAPONS) {
     if (id === 'popgun') continue;
@@ -151,7 +151,7 @@ it('all 72 original trait options change a fixed fight, independently of their b
       }
     }
   }
-  expect(names.size).toBe(72);
+  expect(names.size).toBe(80);
 });
 
 it('applies local power to direct and secondary hits and counts empowered shots per weapon', () => {

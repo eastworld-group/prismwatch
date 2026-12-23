@@ -2,6 +2,7 @@ import { FIELD_W, PROJECTILE_KINDS, type ProjectileKind } from '../../contracts'
 import { COMBAT, TUNING } from '../../data';
 import { weaponStats } from '../build';
 import type { Battle } from '../core/battle';
+import { throwBlade } from './blade';
 import { WALL, statsOf, type Stats } from './state';
 import { seekers, target } from './targeting';
 
@@ -50,6 +51,7 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
   const scale = speed / Math.max(1, Math.sqrt(dx * dx + dy * dy));
   p.vx[i] = dx * scale;
   p.vy[i] = dy * scale;
+  if (kind === 'blade') run.combat.progress.blades[p.id[i]!] = throwBlade(p.vx[i]!, p.vy[i]!, stats);
 }
 
 export function launchFromRack(run: Battle, source: number, enemy: number, damage: number, index: number, free = false) {
