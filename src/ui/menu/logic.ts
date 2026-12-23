@@ -1,4 +1,4 @@
-import type { CrateId, Feature, GearDef, GearKey, GearTier, Meta, MetaAction, PartDef, PartSlot, PathDef, PathId, RoadStep, RobotDef, RobotId, RunResult, Save, StageDef, StageId, TurretDef, TurretId, WeaponId } from '../../contracts';
+import type { CrateId, Feature, GearDef, GearKey, GearTier, HurtBy, Meta, MetaAction, PartDef, PartSlot, PathDef, PathId, RoadStep, RobotDef, RobotId, RunResult, Save, StageDef, StageId, TurretDef, TurretId, WeaponId } from '../../contracts';
 import * as data from '../../data';
 
 /** Reads the save and the rules for the screens. No page here, so it can be tested on its own. Prices and limits come from `meta.info`. */
@@ -184,3 +184,16 @@ export function traitRows(save: Save, weapon: WeaponId) {
 }
 /** The next trait level above this one, or null. */
 export const nextTrait = (weapon: WeaponId, level: number): number | null => data.TRAITS[weapon].find((t) => t.level > level)?.level ?? null;
+
+/** What took the most health from the city, and the families that answer it. Nothing when it was hardly hurt. */
+export function beatenBy({ hurtBy = {} }: Pick<RunResult, 'hurtBy'>) {
+  const all = Object.entries(hurtBy) as [HurtBy, number][], total = all.reduce((sum, [, n]) => sum + n, 0);
+  if (!total) return null;
+  // A boss that lands is a boss like any other attack of it.
+  const sums = new Map<string, number>();
+  for (const [by, n] of all) { const key = by in data.ANSWERS ? by : 'boss'; sums.set(key, (sums.get(key) ?? 0) + n); }
+  const [key, most] = [...sums].reduce((a, b) => b[1] > a[1] ? b : a);
+  const foe = data.ENEMIES.find((e) => e.id === key);
+  const name = foe ? `${foe.name}s` : { bolt: 'Bomber shots', bomb: 'Bombs', boss: 'Boss attacks' }[key]!;
+  return { name, percent: Math.round(100 * most / total), helps: data.ANSWERS[key as keyof typeof data.ANSWERS] };
+}

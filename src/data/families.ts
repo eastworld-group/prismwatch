@@ -1,4 +1,4 @@
-import type { CardId, FamilyDef, FamilyId, HookId } from '../contracts';
+import type { BossId, CardId, FamilyDef, FamilyId, HookId, HurtBy } from '../contracts';
 import { FAMILY_IDS } from '../contracts';
 import { CARDS } from './cards';
 
@@ -49,3 +49,9 @@ export function familyCounts(cards: readonly CardId[]): Record<FamilyId, number>
   for (const id of cards) { const f = families.get(id); if (f) counts[f]++; }
   return counts;
 }
+
+/** What to try after a loss: the families whose cards answer this threat. */
+export const ANSWERS: Readonly<Record<Exclude<HurtBy, BossId>, readonly [FamilyId, FamilyId]>> = {
+  warhead: ['swarm', 'ice'], dart: ['shock', 'blast'], scout: ['shock', 'swarm'], swarmer: ['blast', 'shock'], hulk: ['force', 'fire'], warden: ['fire', 'force'],
+  splitter: ['blast', 'fire'], mender: ['force', 'blast'], weaver: ['ice', 'swarm'], bomber: ['swarm', 'force'], bolt: ['swarm', 'force'], bomb: ['blast', 'city'], boss: ['city', 'force'],
+};

@@ -10,8 +10,13 @@ export const config: RunConfig = {
   effects: [], turrets: [], endless: false, robotLevel: 1, ascension: 0,
 };
 
+/** Without the one card every wave gives, so tests of the battle run straight on. Earned cards still open a choice. */
 export const stub: Draft = {
   ...draft,
+  open(run, visitor) {
+    if (run.state.picksOwed === 1 && run.state.level === 1 && !run.state.cores && !visitor) run.state.picksOwed = 0;
+    draft.open(run, visitor);
+  },
   createBuild(c) {
     return createBuild({ ...c, robot: 'rusty' });
   },
