@@ -48,9 +48,12 @@ export const ECONOMY = {
   patrol: { hours: 8, perHour: 8, perStage: 4 },
 } as const;
 
-/** Every lost try makes the robot stronger on that stage, until it is won. Hard stays hard, but nobody is stuck. A try counts from this wave on. */
-export const LESSON = { damage: 0.06, most: 20, fromWave: 3 } as const;
-export const lessonOf = (losses = 0): number => LESSON.damage * Math.min(LESSON.most, losses);
+/** Every lost try makes the robot stronger on that stage, until it is won, and each one more than the last: a hard stage stays hard, but it is never a wall. A try counts from this wave on. */
+export const LESSON = { damage: 0.04, more: 0.01, most: 20, fromWave: 3 } as const;
+export function lessonOf(losses = 0): number {
+  const n = Math.min(LESSON.most, losses);
+  return n * (LESSON.damage + LESSON.more * n);
+}
 
 export const starPay = (stage: StageId): number => Math.round(ECONOMY.star * (1 + ECONOMY.perStage * (stage - 1)));
 

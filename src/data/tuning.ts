@@ -22,7 +22,7 @@ export const TUNING = {
   baseLine: 850,
   energyPerPoint: 1,
   energyFirstLevel: 4,
-  energyPerLevel: 3,
+  energyPerLevel: 5,
   rerolls: 1,
   bans: 1,
   skipRepair: 6,

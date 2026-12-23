@@ -10,7 +10,7 @@ const { gun } = TUNING;
 
 /** What a player who reads the cards would take. */
 export function sensible(s: Readonly<SimState>, offers: readonly CardId[]): CardId {
-  const weak = s.hp < s.maxHp * 0.6, held = familyCounts(s.cards);
+  const weak = s.hp < s.maxHp * 0.6, worth = s.draft?.worth ?? 1, held = familyCounts(s.cards);
   // A family close to its power is worth more than any single card.
   function value(id: CardId) {
     const { family } = cards.get(id)!, n = family ? held[family] : 0, steps = family ? FAMILIES.find(f => f.id === family)!.steps.map(x => x.at) : [0];
@@ -19,12 +19,16 @@ export function sensible(s: Readonly<SimState>, offers: readonly CardId[]): Card
   function alone(id: CardId) {
     const card = cards.get(id)!, { effect } = card, base = rarity[card.rarity];
     switch (effect.kind) {
+      // The hard road pays, as long as the city can take it.
+      case 'road': return card.rarity === 'common' ? 50 : s.hp < s.maxHp * 0.7 ? 20 : 80;
       case 'deal': return id === 'patch-up' ? (weak ? 90 : 10) : id === 'open-hood' ? 60 : id === 'hot-goods' ? (weak ? 5 : 65) : 40;
       case 'build': return 80 + role[weapons.get(effect.weapon)!.role];
       case 'fusion': return 100;
       case 'rank': {
         const def = weapons.get(effect.weapon)!, main = s.weapons[0]!.weapon === effect.weapon;
-        return 50 + role[def.role] + (main ? 12 : 0);
+        // A card that counts more than once is worth most where every copy fits.
+        const steps = Math.min(worth, def.ranks.length - s.weapons.find(w => w.weapon === effect.weapon)!.rank);
+        return 50 + role[def.role] + (main ? 12 : 0) + 15 * (steps - 1);
       }
       case 'all': return base + 28;
       case 'stat': return base + (effect.stat === 'damage' || effect.stat === 'fire-rate' ? 16 : 0);

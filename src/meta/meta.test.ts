@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CardEffect, CardId, MetaAction, RunResult, Save } from '../contracts';
-import { LESSON, ECONOMY, levelCost, partCost, STAGES, starPay, STAR_FAMILY, STAR_GOALS, MILESTONES, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, turretCost, TURRET_MAX, TURRETS, TRAITS, WEAPON_MAX, robotLevelEffect, weaponLevelEffect } from '../data';
+import { LESSON, lessonOf, ECONOMY, levelCost, partCost, STAGES, starPay, STAR_FAMILY, STAR_GOALS, MILESTONES, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, turretCost, TURRET_MAX, TURRETS, TRAITS, WEAPON_MAX, robotLevelEffect, weaponLevelEffect } from '../data';
 import { apply, createMeta, finishRun, runConfig } from './index';
 import { infoFor } from './info';
 import { clean, loadSave, newSave, pack, toText, type Box } from './save';
@@ -217,9 +217,11 @@ describe('a career', () => {
     expect(lose(start, LESSON.fromWave - 1).losses).toEqual({});
     const twice = lose(lose(start));
     expect(twice.losses).toEqual({ 2: 2 });
-    expect(damage(twice) / damage(start)).toBeCloseTo(1 + 2 * LESSON.damage);
+    expect(damage(twice) / damage(start)).toBeCloseTo(1 + lessonOf(2));
+    // Each try helps more than the one before.
+    for (let n = 1; n < LESSON.most; n++) expect(lessonOf(n + 1) - lessonOf(n)).toBeGreaterThan(lessonOf(n) - lessonOf(n - 1));
     expect(damage(twice, 1)).toBeCloseTo(damage(start, 1));
-    expect(damage({ ...start, losses: { 2: 500 } }) / damage(start)).toBeCloseTo(1 + LESSON.most * LESSON.damage);
+    expect(damage({ ...start, losses: { 2: 500 } }) / damage(start)).toBeCloseTo(1 + lessonOf(LESSON.most));
     expect(clean(JSON.parse(JSON.stringify(twice)))!.losses).toEqual({ 2: 2 });
     expect(finishRun(twice, { ...result(twice, 15, { won: true }), config: runConfig(twice, { ...options, stage: 2 }) }).save.losses).toEqual({});
   });
