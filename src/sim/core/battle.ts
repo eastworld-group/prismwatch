@@ -72,10 +72,8 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     weapons: [{ weapon: main, rank: 1, cooldown: 0, targets: [], ramp: 0,
       end: main === 'lance-laser' ? { x: TUNING.gun.x, y: 0 } : null }],
   };
-  // The hash enumerates state and combat progress. Keep the old shape for empty walls.
   const turretDamage: Battle['turretDamage'] = {};
-  if (turrets.length) Object.assign(combat.progress, { turretDamage });
-  else Object.defineProperty(state, 'turrets', { enumerable: false });
+  Object.assign(combat.progress, { turretDamage });
   const rules = ascensionRules(config.ascension);
   const drop = remover(enemies);
   return {

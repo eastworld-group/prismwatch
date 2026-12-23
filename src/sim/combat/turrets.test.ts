@@ -211,13 +211,3 @@ it('replays with identical totals and includes wall state in the hash', () => {
   run.state.turrets[0]!.cooldown++;
   expect(hash(run)).not.toBe(before);
 });
-
-it('preserves the pre-wall replay hash for an empty list', () => {
-  const run = createBattle({ ...config, turrets: [] }, stub);
-  ticks(run, 240);
-  expect(run.state.turrets).toEqual([]);
-  // Compare against the old state shape even when weapon data or wave schedules change.
-  const before = hash(run);
-  Reflect.deleteProperty(run.state, 'turrets');
-  expect(before).toBe(hash(run));
-});
