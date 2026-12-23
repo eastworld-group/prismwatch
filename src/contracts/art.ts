@@ -3,7 +3,11 @@
 export const ART_W = 200;
 export const ART_H = 240;
 
-export const PART_NAMES = ['glow', 'back', 'body', 'armBack', 'head', 'armFront', 'prop'] as const;
+/**
+ * `wings` is the big shape behind everything (wings, a halo, flames) and may leave the canvas.
+ * `back` carries the weapons on the shoulders. `legs` is whatever it stands on: feet, wheels, a skirt, a rift.
+ */
+export const PART_NAMES = ['wings', 'glow', 'back', 'legs', 'body', 'armBack', 'head', 'armFront', 'prop'] as const;
 export type PartName = (typeof PART_NAMES)[number];
 
 /** Parts every playable robot must have. */
@@ -22,8 +26,31 @@ export interface ArtPart {
   readonly pivot: Point;
   /** Lower draws first. */
   readonly z: number;
+  /** How far the drawing may leave the canvas on every side, in canvas units. */
+  readonly bleed?: number;
   /** 'add' parts are light. They are left out of the silhouette. */
   readonly blend?: 'normal' | 'add';
+}
+
+/** Where a carried weapon is bolted on. Weapons are drawn around their own foot at 0 0, pointing up. */
+export interface Mount extends Point {
+  readonly part: PartName;
+  readonly scale: number;
+  /** Degrees, clockwise. */
+  readonly turn: number;
+}
+/** `left` and `right` are the shoulders: second and third weapon. The hips carry weapons of other paths. */
+export const MOUNTS = ['left', 'right', 'hipLeft', 'hipRight'] as const;
+export type MountName = (typeof MOUNTS)[number];
+
+/** How a robot carries itself. The battle and the menus both read it. */
+export interface Motion {
+  /** What the legs do: bend, roll, sway like cloth, step like an insect, or float. */
+  readonly base: 'walk' | 'roll' | 'sway' | 'crawl' | 'float' | 'stand';
+  /** What the wings do. */
+  readonly wings: 'beat' | 'flicker' | 'spin' | 'fan' | 'still';
+  /** 0.5 is light and quick, 1 is normal, 2 is a building. Heavy robots breathe slowly, kick less and land hard. */
+  readonly weight: number;
 }
 
 export interface CharacterArt {
@@ -35,5 +62,9 @@ export interface CharacterArt {
   readonly idea: string;
   readonly parts: readonly ArtPart[];
   /** Where shots leave, in the shared space. The lead sets these after the drawing is final. */
+  readonly mounts?: Readonly<Record<MountName, Mount>>;
+  /** Where the badge of its purpose sits. */
+  readonly badge?: Mount;
+  readonly motion?: Motion;
   readonly sockets?: { readonly muzzle: Point; readonly racks: readonly [Point, ...Point[]] };
 }

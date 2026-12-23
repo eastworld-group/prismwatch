@@ -1,10 +1,10 @@
-import { FEATURES, type Feature, type Goal, type MetaInfo, type Save, type StageId } from '../contracts';
+import { FEATURES, type Feature, type Choice, type Goal, type MetaInfo, type Save, type StageId } from '../contracts';
 import { ACHIEVEMENTS, CRATES, MILESTONES, PART_MAX, PARTS, PATHS, ROBOTS, STAGES, WEAPONS, PROGRESSION } from '../data';
 import { apply } from './actions';
 import { bonus, power } from './config';
 import { achievementCount, orderById } from './counts';
 import { best, canMerge, mergeCount, tierOf } from './gear';
-import { byPart, hasFeature, partPrice, pathInfo, patrol, robotInfo, sideChoices, slots, weaponPrice } from './progression';
+import { byPart, currentPath, hasFeature, partPrice, pathInfo, patrol, robotInfo, sideChoices, slots, weaponPrice } from './progression';
 import { turretInfo } from './turrets';
 
 const milestones = (s: Save, stage: StageId) =>
@@ -38,6 +38,8 @@ export function nextGoal(s: Save): Goal {
 
 export function infoFor(s: Save): MetaInfo {
   const robot = robotInfo(s), weapons = slots(s), wall = turretInfo(s);
+  /** The option taken at a fork, once the robot got there. */
+  const path = currentPath(s), forked = (i: 1 | 2): Choice => path && robot.level >= path.forks[i]!.level ? (s.forks[path.id]?.[i] ?? 0) === 0 ? 1 : 2 : 0;
   const affordable = (cost: number | null) => cost !== null && cost <= s.coins;
   const gear = byPart(slot => tierOf(s.parts[slot].gear));
   return {
@@ -59,7 +61,7 @@ export function infoFor(s: Save): MetaInfo {
       };
     }),
     ...wall,
-    outfit: { robot: robot.id, level: robot.level, gear },
+    outfit: { robot: robot.id, level: robot.level, gear, weapons: weapons.slice(1).map(w => w.weapon), rebuild: forked(1), purpose: forked(2) },
     slots: weapons, sideChoices: sideChoices(s), weaponCost: id => weaponPrice(s, id),
     canMerge: key => canMerge(s, key), merges: mergeCount(s),
     crateCost: { salvage: CRATES.salvage.cost, prime: CRATES.prime.cost },

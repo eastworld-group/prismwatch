@@ -55,7 +55,8 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
 }
 
 export function launchFromRack(run: Battle, source: number, enemy: number, damage: number, index: number, free = false) {
-  const rack = TUNING.racks[index % TUNING.racks.length]!;
+  // The gun in the hand fires from its muzzle. Everything else leaves the shoulder.
+  const rack = source === 0 && !free ? TUNING.gun : TUNING.racks[index % TUNING.racks.length]!;
   const weapon = run.state.weapons[source]!;
   const kind = free ? 'missile' : weapon.weapon === 'siege-rocket' ? 'rocket'
     : weapon.weapon === 'gravity-charge' ? 'charge' : 'missile';

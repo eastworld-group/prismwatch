@@ -29,7 +29,7 @@ const cell = (svg, bg, h) => `<div style="background:${bg};padding:${h > 200 ? 1
 const row = (cells) => `<div style="display:flex">${cells.join('')}</div>`;
 // The game never clips a turned part, so the poses have a margin.
 // The largest turns in src/render/game/robot.ts: aim, launch kick, cheer.
-const pose = (art, turns) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 240 260" width="240" height="260">${sortedParts(art).map((p) => {
+const pose = (art, turns) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-45 -45 290 330" width="290" height="330">${sortedParts(art).map((p) => {
   const arm = art.parts.find((q) => q.name === 'armFront').pivot, turn = turns[p.name] ?? 0;
   const carried = p.name === 'prop' || p.name === 'glow' ? `rotate(${turns.armFront ?? 0} ${arm.x} ${arm.y}) ` : '';
   return `<g transform="${carried}rotate(${turn} ${p.pivot.x} ${p.pivot.y})"${p.blend ? ' style="mix-blend-mode:screen"' : ''}>${p.svg}</g>`;

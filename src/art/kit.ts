@@ -1,9 +1,11 @@
 import type { ArtPart, CharacterArt, Point } from '../contracts/art';
+import type { Choice } from '../contracts/view';
 
 /** 0 for a new robot, then one more at each new look. 4 is the final machine. `registry.ts` says when. */
 export type Tier = 0 | 1 | 2 | 3 | 4;
 export const TIERS: readonly Tier[] = [0, 1, 2, 3, 4];
-export type DrawRobot = (tier: Tier) => CharacterArt;
+/** `rebuild` is the way the main gun was rebuilt: 0 as bought, 1 the first option, 2 the second. The gun in the hand changes shape. */
+export type DrawRobot = (tier: Tier, rebuild?: Choice) => CharacterArt;
 
 /** The sim fires from fixed points, so every robot at every tier has its launchers here. */
 export const SOCKETS = { muzzle: { x: 173, y: 22 }, racks: [{ x: 30, y: 12 }, { x: 14, y: 26 }, { x: 49, y: 19 }] } as const;

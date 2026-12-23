@@ -9,8 +9,10 @@ export function sortedParts(art: CharacterArt): ArtPart[] {
   return [...art.parts].sort((a, b) => a.z - b.z);
 }
 
-export function wrapSvg(inner: string): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ART_W} ${ART_H}" width="${ART_W}" height="${ART_H}">${inner}</svg>`;
+/** `bleed` widens the picture on every side, for a part that leaves the canvas. */
+export function wrapSvg(inner: string, bleed = 0): string {
+  const w = ART_W + 2 * bleed, h = ART_H + 2 * bleed;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-bleed} ${-bleed} ${w} ${h}" width="${w}" height="${h}"${bleed ? '' : ' overflow="visible"'}>${inner}</svg>`;
 }
 
 export function toSvg(art: CharacterArt, options: SvgOptions = {}): string {
@@ -18,10 +20,11 @@ export function toSvg(art: CharacterArt, options: SvgOptions = {}): string {
   const inner = parts
     .map((p) => `<g data-part="${p.name}"${p.blend === 'add' ? ' style="mix-blend-mode:screen"' : ''}>${p.svg}</g>`)
     .join('');
-  if (!options.silhouette) return wrapSvg(inner);
+  const bleed = Math.max(0, ...art.parts.map((p) => p.bleed ?? 0));
+  if (!options.silhouette) return wrapSvg(inner, bleed);
   const id = `${art.id}-sil`;
   return wrapSvg(
-    `<filter id="${id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter><g filter="url(#${id})">${inner}</g>`,
+    `<filter id="${id}" filterUnits="userSpaceOnUse" x="${-bleed}" y="${-bleed}" width="${ART_W + 2 * bleed}" height="${ART_H + 2 * bleed}" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter><g filter="url(#${id})">${inner}</g>`, bleed,
   );
 }
 

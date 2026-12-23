@@ -9,12 +9,13 @@ export async function loadArt(scene: Phaser.Scene, art: CharacterArt, scale: num
     art.parts.map(async (part) => {
       const key = `${name}:${part.name}`;
       if (scene.textures.exists(key)) return null;
-      const image = new Image(ART_W, ART_H);
-      image.src = svgDataUri(wrapSvg(part.svg));
+      const bleed = part.bleed ?? 0;
+      const image = new Image(ART_W + 2 * bleed, ART_H + 2 * bleed);
+      image.src = svgDataUri(wrapSvg(part.svg, bleed));
       await image.decode();
       const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(ART_W * scale);
-      canvas.height = Math.ceil(ART_H * scale);
+      canvas.width = Math.ceil((ART_W + 2 * bleed) * scale);
+      canvas.height = Math.ceil((ART_H + 2 * bleed) * scale);
       canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
       return { key, canvas };
     }),
@@ -30,10 +31,11 @@ export function makePuppet(scene: Phaser.Scene, art: CharacterArt, height: numbe
   const puppet = scene.add.container(0, 0) as Puppet;
   puppet.parts = new Map();
   for (const part of sortedParts(art)) {
+    const bleed = part.bleed ?? 0, w = ART_W + 2 * bleed, h = ART_H + 2 * bleed;
     const image = scene.add
       .image((part.pivot.x - ART_W / 2) * k, (part.pivot.y - 228) * k, `${name}:${part.name}`)
-      .setOrigin(part.pivot.x / ART_W, part.pivot.y / ART_H)
-      .setDisplaySize(ART_W * k, height);
+      .setOrigin((part.pivot.x + bleed) / w, (part.pivot.y + bleed) / h)
+      .setDisplaySize(w * k, h * k);
     if (part.blend === 'add') image.setBlendMode('ADD');
     puppet.add(image);
     puppet.parts.set(part.name, image);

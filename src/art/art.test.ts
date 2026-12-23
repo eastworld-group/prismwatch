@@ -6,9 +6,13 @@ import { PATH_AT } from '../data/paths';
 import { ROBOTS } from '../data/robots';
 import { SLOTS } from './gear';
 import { TIERS } from './kit';
-import { getOutfitArt, getRobotArt, lookTier, outfitKey, robotArt, tiersOf } from './registry';
+import { getOutfitArt as artOf, getRobotArt, lookTier, outfitKey as keyOf, robotArt, tiersOf, builtOutfit } from './registry';
 import { toSvg } from './svg';
-import { MAX_BYTES, MAX_GEAR_BYTES, validateArt } from './validate';
+import { MAX_BYTES, MAX_CARRIED_BYTES, MAX_GEAR_BYTES, validateArt } from './validate';
+
+type Bare = Pick<Outfit, 'robot' | 'level' | 'gear'>;
+const full = (o: Bare): Outfit => ({ weapons: [], rebuild: 0, purpose: 0, ...o });
+const getOutfitArt = (o: Bare) => artOf(full(o)), outfitKey = (o: Bare) => keyOf(full(o));
 
 const good: CharacterArt = {
   id: 't', name: 'T', author: 'claude', idea: 'test',
@@ -101,5 +105,31 @@ describe('robots with gear on', () => {
     expect(outfitKey({ robot: 'rook', level: 9, gear })).toBe(outfitKey({ robot: 'rook', level: 11, gear: backwards }));
     expect(outfitKey({ robot: 'rook', level: 9, gear })).not.toBe(outfitKey({ robot: 'rook', level: 12, gear }));
     expect(outfitKey({ robot: 'rook', level: 9, gear })).not.toBe(outfitKey({ robot: 'rook', level: 9, gear: { ...gear, optics: 4 } }));
+  });
+});
+
+describe('what is bought shows on the robot', () => {
+  const others = ROBOTS.filter((r) => r.id !== 'rusty').map((r) => r.id);
+  const looks = (o: Outfit) => toSvg({ ...artOf(o), id: 'x' }).replaceAll(`${keyOf(o)}-`, '');
+  it.each(others)('%s has a place for every weapon, a badge, legs and a way of moving', (robot) => {
+    for (const tier of TIERS) {
+      const art = getRobotArt(robot, tier), names = art.parts.map((p) => p.name);
+      expect(names).toEqual(expect.arrayContaining(['legs', 'wings']));
+      expect(art.motion).toBeDefined();
+      for (const at of [...Object.values(art.mounts!), art.badge!]) expect(names).toContain(at.part);
+    }
+  });
+  it.each(others)('%s looks different after every weapon, fork and look', (robot) => {
+    const seen = [6, 8, 9, 12, 15, 16, 18, 20].map((level) => looks(builtOutfit(robot, level)));
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(looks(builtOutfit(robot, 16, [1, 0]))).not.toBe(looks(builtOutfit(robot, 16)));
+    expect(looks(builtOutfit(robot, 18, [0, 1]))).not.toBe(looks(builtOutfit(robot, 18)));
+  });
+  it('is valid with everything on, at every look', () => {
+    for (const robot of others) for (const level of [16, 20]) for (const fork of [0, 1]) {
+      const outfit: Outfit = { ...builtOutfit(robot, level, [fork, fork], wearing(() => 5)) };
+      const all = { ...outfit, weapons: [...outfit.weapons, 'lance-laser', 'seeker-missiles'] as const };
+      expect(validateArt(artOf(all), MAX_BYTES + MAX_GEAR_BYTES + MAX_CARRIED_BYTES), keyOf(all)).toEqual([]);
+    }
   });
 });

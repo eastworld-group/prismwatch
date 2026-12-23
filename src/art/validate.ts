@@ -4,6 +4,8 @@ import { ART_H, ART_W, PART_NAMES, REQUIRED_PARTS, type CharacterArt } from '../
 export const MAX_BYTES = 40_000;
 /** What six pieces of Legendary gear may add. */
 export const MAX_GEAR_BYTES = 16_000;
+/** What four carried weapons and a badge may add. */
+export const MAX_CARRIED_BYTES = 10_000;
 
 /** A broken tag would only show up as a texture that fails to load on the phone. */
 function firstUnbalancedTag(svg: string): string | null {
@@ -32,6 +34,8 @@ export function validateArt(art: CharacterArt, limit = MAX_BYTES): string[] {
     if (p.svg.trim() === '') problems.push(`${p.name}: empty`);
     if (/<svg|<script|<image|<text|<foreignObject|<style|<animate|<use/i.test(p.svg)) problems.push(`${p.name}: forbidden tag`);
     if (/\son\w+=|https?:|data:|NaN|undefined/i.test(p.svg)) problems.push(`${p.name}: forbidden content`);
+    if (p.bleed && p.name !== 'wings') problems.push(`${p.name}: only the wings may leave the canvas`);
+    if ((p.bleed ?? 0) > 45) problems.push(`${p.name}: bleed over 45`);
     if (p.pivot.x < 0 || p.pivot.x > ART_W || p.pivot.y < 0 || p.pivot.y > ART_H) problems.push(`${p.name}: pivot outside the canvas`);
     const ids = [...p.svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1] ?? '');
     for (const id of ids) if (!id.startsWith(art.id)) problems.push(`${p.name}: id "${id}" must start with "${art.id}"`);

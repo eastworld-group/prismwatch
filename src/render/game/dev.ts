@@ -7,6 +7,7 @@
 //       skill&skill=eclipse
 // &turrets=missile-rack:20,cold-lamp:5 puts guns on the wall, from the left. In play they shoot.  &main=buzz-blade&blades=2&width=60 throws saws in play
 import type { EnemyId, EnemyPool, GearTier, ProjectileKind, ProjectilePool, RobotId, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, TurretId, WeaponId } from '../../contracts';
+import { builtOutfit } from '../../art/registry';
 import { GROUND_KINDS, PROJECTILE_KINDS } from '../../contracts/sim';
 import { BOSS } from '../../data/bosses';
 import { ENEMIES } from '../../data/enemies';
@@ -23,7 +24,7 @@ const query = new URLSearchParams(location.search), scene = query.get('scene') ?
 const PLAY = ['play', 'fall', 'landing', 'burst', 'volley', 'beam', 'elite', 'crowd', 'stress', 'fusion'];
 const WEAPON = (query.get('w') ?? 'scorch-jet') as WeaponId, main = (query.get('main') ?? 'popgun') as WeaponId;
 const loadout: WeaponId[] = scene === 'fall' || scene === 'landing' || scene === 'burst' ? [] : scene === 'beam' ? ['lance-laser', 'cryo-beam'] : scene === 'weapon' ? [WEAPON] : scene === 'stress' || scene === 'crowd' ? ['lance-laser', 'seeker-missiles', 'cryo-beam'] : [main];
-const gear = num('gear', 0) as GearTier | 0, outfit = { robot: (query.get('robot') ?? 'rusty') as RobotId, level: num('level', 1), gear: { barrel: gear, loader: gear, plating: gear, generator: gear, optics: gear, toolkit: gear } };
+const gear = num('gear', 0) as GearTier | 0, outfit = builtOutfit((query.get('robot') ?? 'rusty') as RobotId, num('level', 1), [num('rebuild', 0), num('purpose', 0)], { barrel: gear, loader: gear, plating: gear, generator: gear, optics: gear, toolkit: gear });
 const turrets = (query.get('turrets') ?? '').split(',').filter(Boolean).map((text, pad) => { const [id, level] = text.split(':'); return { turret: id as TurretId, level: Number(level ?? 1), pad }; });
 const config: RunConfig = { seed: num('seed', 7), stage: 1, robot: outfit.robot, loadout, turrets, effects: query.has('width') ? [{ kind: 'weapon', weapon: 'buzz-blade', add: { width: num('width', 48) } }] : [], endless: false, robotLevel: outfit.level, ascension: 0 };
 

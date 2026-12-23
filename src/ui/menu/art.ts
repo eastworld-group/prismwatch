@@ -1,5 +1,5 @@
 import type { Outfit, RobotId } from '../../contracts';
-import { getOutfitArt, getRobotArt, lookTier } from '../../art/registry';
+import { builtOutfit, getOutfitArt, getRobotArt, lookTier } from '../../art/registry';
 import { sortedParts, svgDataUri, toSvg, wrapSvg } from '../../art/svg';
 import { h } from '../game/dom';
 
@@ -28,7 +28,8 @@ export function shadowOf(id: RobotId, level = 1, className = ''): HTMLElement {
   return el;
 }
 
-export const bare = (robot: RobotId, level: number): Outfit => ({ robot, level, gear: { barrel: 0, loader: 0, plating: 0, generator: 0, optics: 0, toolkit: 0 } });
+/** The robot without gear, carrying what its path holds by then. */
+export const bare = (robot: RobotId, level: number, forks?: readonly [number, number]): Outfit => builtOutfit(robot, level, forks);
 
 /** The robot in parts that breathe, look around and glow. The styles move them around the joints set here. */
 export function living(outfit: Outfit, className = ''): HTMLElement {

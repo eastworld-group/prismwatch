@@ -10,7 +10,7 @@ import { BattleScene, type Costume } from './scene';
 
 const costume = (outfit: Outfit, look: string): Costume => ({ art: getOutfitArt(outfit), key: outfitKey(outfit), look: lookNamed(look) });
 /** Shown until the first `prepare`. */
-const BARE: Outfit = { robot: 'rusty', level: 1, gear: { barrel: 0, loader: 0, plating: 0, generator: 0, optics: 0, toolkit: 0 } };
+const BARE: Outfit = { robot: 'rusty', level: 1, gear: { barrel: 0, loader: 0, plating: 0, generator: 0, optics: 0, toolkit: 0 }, weapons: [], rebuild: 0, purpose: 0 };
 
 /** What the player may turn down. It works at once, also in the middle of a battle. `effects` fades weapon light from 0.3 to 1, never enemies or warnings. */
 export function setViewSettings(next: { readonly shake?: boolean; readonly flashes?: boolean; readonly effects?: number }): void {
