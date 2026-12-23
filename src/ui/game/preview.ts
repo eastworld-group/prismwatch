@@ -2,7 +2,7 @@ import { TICKS_PER_SECOND, type CardDef, type CardEffect, type HookId, type SimS
 import { CARDS, TUNING } from '../../data';
 import { applyEffect, createBuild, weaponStats } from '../../sim/build';
 import type { Build } from '../../sim/run';
-import { weaponDef } from './logic';
+import { copiesOf, weaponDef } from './logic';
 
 /** What a card is for, in the words of somebody playing. Every card has exactly one. */
 export const GOALS = {
@@ -99,18 +99,21 @@ function numbersOf(build: Build, weapon: WeaponId, rank: number): Map<string, nu
 }
 
 /** The numbers that move when this card is taken, before and after, at most two. */
-export function changesOf(card: CardDef, state: Pick<SimState, 'config' | 'cards' | 'weapons'>): Change[] {
-  const e = card.effect;
+export function changesOf(card: CardDef, state: Pick<SimState, 'config' | 'cards' | 'weapons'> & Partial<Pick<SimState, 'draft'>>, worth = state.draft?.worth ?? 1): Change[] {
+  const e = card.effect, copies = copiesOf(card, state, worth);
+  if (!copies) return [];
   if (e.kind === 'stat') {
-    const total = buildOf(state).stats[e.stat] - 1, unit = e.stat === 'lock-bonus' ? TUNING.lock.bonus : 1;
+    const build = buildOf(state), total = build.stats[e.stat] - 1, unit = e.stat === 'lock-bonus' ? TUNING.lock.bonus : 1;
     const show = (v: number) => `+${Math.round(v * unit * 100)}%`;
-    return total > 0.001 ? [{ label: 'Total', from: show(total), to: show(total + e.amount) }] : [];
+    for (let i = 0; i < copies; i++) applyEffect(build, e);
+    const after = build.stats[e.stat] - 1;
+    return (total > 0.001 || copies > 1) && show(total) !== show(after) ? [{ label: 'Total', from: show(total), to: show(after) }] : [];
   }
   const weapon = e.kind === 'weapon' || e.kind === 'rank' || e.kind === 'behaviour' ? weaponOf(card) : null, rank = weapon && state.weapons.find((w) => w.weapon === weapon)?.rank;
   if (!rank || (e.kind === 'rank' && !weaponDef(weapon)?.ranks[rank])) return [];
   const build = buildOf(state), before = numbersOf(build, weapon, rank);
-  if (e.kind !== 'rank') applyEffect(build, e);
-  const after = numbersOf(build, weapon, e.kind === 'rank' ? rank + 1 : rank);
+  if (e.kind !== 'rank') for (let i = 0; i < copies; i++) applyEffect(build, e);
+  const after = numbersOf(build, weapon, e.kind === 'rank' ? rank + copies : rank);
   return NUMBERS.flatMap(([key, label, show]): Change[] => {
     const to = after.get(key), from = before.get(key) ?? 0;
     return !label || to === undefined || show(to) === show(from) ? [] : [{ label, from: show(from), to: show(to) }];

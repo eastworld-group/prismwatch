@@ -1,5 +1,5 @@
 import type { RobotId, WeaponId } from '../../contracts';
-import { CARDS, CHAPTERS as JOURNEY, CRATES, FAMILIES, GEAR, PART_MAX, PARTS, PATH_AT, PATHS, PERK_TIERS, RUSTY_MAX, STAGES, TIER_NAMES, TRAITS, TUNING, TURRET_MAX, WEAPON_MAX, WEAPONS } from '../../data';
+import { CARDS, CHAPTERS as JOURNEY, CRATES, FAMILIES, GEAR, PART_MAX, PARTS, PATH_AT, PATHS, PERK_TIERS, RUSTY_MAX, STAGES, STRETCHES, TIER_NAMES, TRAITS, TUNING, TURRET_MAX, WEAPON_MAX, WEAPONS } from '../../data';
 import { lookTier } from '../../art/registry';
 import { button, h, pic } from '../game/dom';
 import { ICONS, shapeSvg, skillIcon } from '../game/icons';
@@ -33,9 +33,10 @@ export function createGuide(ctx: Ctx): Guide {
     const { stages } = meta.info, won = stages.filter((s) => s.won).length;
     return [
       group('How a run works',
-        fact(pic(ICONS.battle), `${WAVES} waves, then the boss`, 'Every run starts at wave 1 and takes a few minutes. The boss waits at the end. You can leave in the middle and go on later.'),
+        fact(pic(ICONS.battle), `Boss on wave ${WAVES}`, 'Every run starts at wave 1 and takes a few minutes. The boss waits at the end. You can leave in the middle and go on later.'),
         fact(pic(ICONS.robots), 'The robot fights by itself', 'It aims, fires and uses its skill. You decide what it becomes.'),
-        fact(pic(ICONS.reroll), 'Cards last for one run', 'You pick them as you fight. They are gone when the run ends, so every run plays differently.')),
+        fact(pic(ICONS.reroll), 'Cards last for one run', 'Each wave ends with one stop. Choose a card, meet a visitor or pick a road.'),
+        fact(pic(ICONS.crossroads), 'Pick a road', `After waves ${STRETCHES.map((s) => s.from - 1).join(', ')}, take the calm road or face a harder fight for a bigger prize.`)),
       group('Families: three of one colour',
         h('p', 'pm-dim', 'Nearly every card has a colour. The third card unlocks its power, the sixth makes it huge.'),
         ...FAMILIES.map((f) => { const row = fact(pic(familySign(f.id)), f.steps[0].name, f.steps[0].text); row.dataset['family'] = f.id; row.classList.add('pw-fam'); return row; })),
@@ -113,15 +114,16 @@ export function createGuide(ctx: Ctx): Guide {
   function cards(): HTMLElement[] {
     const fusions = CARDS.filter((c) => c.effect.kind === 'fusion');
     return [
-      h('p', 'pm-lead', 'Kills fill the energy bar. When it is full, you pick one of three cards for this run.'),
+      h('p', 'pm-lead', `Pick one card at a time. Kills fill the energy bar so that card can count up to ×${TUNING.cardsPerPick}.`),
       group('Make a plan',
         fact(pic(ICONS.goals), 'Follow a colour', 'Three cards of one colour unlock a power. Six make it huge. The dots show how far you are.'),
+        fact(pic(ICONS.energy), 'Extra copies', 'At the limit, extra copies give damage and still count for the family. Skipping multiplies repairs too.'),
         fact(pic(ICONS.right), 'Read the big word', 'It says what the card does. The line below says how, and a green number is what your weapon gets.')),
       group('What to look for',
         fact(pic(ICONS.weapons), 'The same weapon again', 'Each copy raises its rank, and counts for its colour too.'),
         fact(pic(ICONS.lock), 'Rarer cards', 'Later waves offer better ones, and elites drop cores for even better ones.')),
       group(`Fusions: two colours, both at rank ${TUNING.fusion.rank}`, ...fusions.map((c) => fact(h('span', 'pm-mix', ...(c.needs?.colours ?? []).map((x) => pic(shapeSvg(x)))), c.name, c.text))),
-      h('p', 'pm-dim', 'A fusion is always offered as soon as you have earned it.'),
+      h('p', 'pm-dim', 'Raise a weapon of each colour to unlock its fusion card.'),
     ];
   }
 
@@ -151,4 +153,3 @@ export function families(slot: (typeof PARTS)[number]['slot']): HTMLElement {
 function traitList(id: WeaponId): HTMLElement {
   return h('details', 'pm-families', h('summary', '', h('strong', '', 'Traits to choose from')), ...TRAITS[id].map((t) => h('div', 'pm-family plain', h('span', 'pm-road-node', String(t.level)), h('div', '', ...t.options.map((o) => h('p', '', h('strong', '', o.name), ` ${o.text}`))))));
 }
-

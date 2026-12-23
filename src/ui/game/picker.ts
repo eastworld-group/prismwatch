@@ -1,8 +1,8 @@
 import type { CardDef, SimState, UiActions, Visitor } from '../../contracts';
-import { FAMILIES, familyCounts, TUNING } from '../../data';
+import { FAMILIES, familyCounts, ROADS } from '../../data';
 import { button, h, memo, pic, setClass, setText, type PressButton } from './dom';
 import { ICONS, PORTRAITS, weaponIcon } from './icons';
-import { RARITIES, cardView } from './logic';
+import { RARITIES, cardView, copiesOf, familyProgress, roadLength, skipRepair, spareDamage } from './logic';
 import { cardPicture, familySign } from './pictures';
 import { changesOf, targetOf, weaponOf } from './preview';
 import { fetchRenders, renderOf } from './renders';
@@ -16,7 +16,7 @@ export interface Picker {
   /** Returns true when a new set of cards appeared, which restarts the press guard. */
   update(state: Readonly<SimState>, now: number): boolean;
   setHeld(held: boolean): void;
-  /** A first-time line in place of the number of picks. */
+  /** A first-time hint. */
   setTip(text: string): void;
   /** Escape leaves ban mode. */
   cancelBan(): boolean;
@@ -34,11 +34,11 @@ function numbers(text: string) {
   return text.split(/([+]?\d+(?:\.\d+)?(?:%|×|st|nd|rd|th)?)/).map((part, i) => i % 2 ? h('b', '', part) : part);
 }
 
-/** Six dots, with a gap after the third. `next` is the one this card would fill. */
-export function familyDots(count: number, next = -1): HTMLElement {
-  const el = h('span', 'pw-dots', ...Array.from({ length: 6 }, (_, i) => h('i', i < count ? 'on' : i === next ? 'next' : '')));
+/** Six dots, with a gap after the third. Outline every new dot. */
+export function familyDots(count: number, added = 0): HTMLElement {
+  const el = h('span', 'pw-dots', ...Array.from({ length: 6 }, (_, i) => h('i', i < count ? 'on' : i < count + added ? 'next' : '')));
   el.setAttribute('role', 'img');
-  el.setAttribute('aria-label', `${Math.min(count, 6)} of 6`);
+  el.setAttribute('aria-label', `${Math.min(count, 6)}${added ? ` to ${Math.min(6, count + added)}` : ''} of 6`);
   return el;
 }
 
@@ -47,9 +47,10 @@ function familyLine(def: CardDef, state: Readonly<SimState>): HTMLElement | null
   if (!family) return null;
   const count = familyCounts(state.cards)[family.id], step = family.steps.find((s) => s.at > count);
   if (!step) return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', `${family.name} is complete`));
-  const left = step.at - count - 1;
-  if (!left) return h('span', 'pw-fam unlocks', pic(familySign(family.id)), h('span', '', h('b', '', `Unlocks ${step.name}`), h('span', 'pw-hear', `, ${family.name} family.`), ` ${step.text}`));
-  return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', family.name), familyDots(count, count), h('span', 'pw-fam-left', `${left} more: ${step.name}`));
+  const { after, added } = familyProgress(count, state.draft?.worth ?? 1);
+  const left = step.at - after, dots = familyDots(count, added);
+  if (left <= 0) return h('span', 'pw-fam unlocks', pic(familySign(family.id)), h('span', '', dots, h('b', '', ` Unlocks ${step.name}`), h('span', 'pw-hear', `, ${family.name} family.`), ` ${step.text}`));
+  return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', family.name), dots, h('span', 'pw-fam-left', `${left} more: ${step.name}`));
 }
 
 /** The rendered picture. The flat one stands in until it is there. */
@@ -66,18 +67,33 @@ function art(def: CardDef | null): HTMLElement {
 }
 
 function cardButton(id: string, state: Readonly<SimState>, onPress: () => void): PressButton {
-  const view = cardView(id, state), { def } = view, rarity = RARITIES[view.rarity], fresh = def?.effect.kind === 'build', rank = def?.effect.kind === 'rank';
+  const worth = state.draft?.worth ?? 1;
+  const view = cardView(id, state, worth), { def } = view, rarity = RARITIES[view.rarity], fresh = def?.effect.kind === 'build', rank = def?.effect.kind === 'rank';
+  const effect = def?.effect;
+  if (def && effect?.kind === 'road') {
+    const road = ROADS.find((r) => r.id === effect.road)!;
+    const el = button(`pw-card pw-plate pw-road ${road.hard ? 'hard' : 'calm'}`, onPress,
+      art(def), h('span', 'pw-card-body',
+        h('b', 'pw-risk', road.hard ? 'Hard' : 'Calm'),
+        h('strong', 'pw-word', road.name),
+        h('span', 'pw-text', ...numbers(road.text)),
+        h('span', 'pw-pay', h('span', '', 'At the end'), h('strong', '', road.prize))));
+    el.dataset['card'] = id;
+    return el;
+  }
+  const copies = def ? copiesOf(def, state, worth) : worth, extra = spareDamage(worth - copies);
   const weapon = def && weaponOf(def), owner = weapon && !fresh ? weapon : null;
   const level = rank ? state.weapons.find((w) => w.weapon === weapon)?.rank : 0;
   const marks = h('span', 'pw-marks', ...Array.from({ length: rarity.marks }, () => h('i')));
   marks.title = rarity.label;
-  const changes = def && (rank || def.effect.kind === 'weapon') ? changesOf(def, state).slice(0, 1) : [];
+  const changes = def && (worth > 1 || rank || def.effect.kind === 'weapon') ? changesOf(def, state).slice(0, 1) : [];
   const el = button('pw-card pw-plate', onPress,
     art(def),
     h('span', 'pw-card-body',
-      h('span', 'pw-card-top', h('span', 'pw-target', owner ? pic(weaponIcon(owner)) : null, fresh ? 'New weapon' : def?.visitor ? view.name : def ? targetOf(def) : '', level ? h('span', 'pw-level', `, level ${level + 1}`) : null), marks),
-      h('strong', 'pw-word', fresh || !def ? view.name : def.word),
-      h('span', 'pw-text', ...numbers(view.text)),
+      h('span', 'pw-card-top', h('span', 'pw-target', owner ? pic(weaponIcon(owner)) : null, fresh ? 'New weapon' : def?.visitor ? view.name : def ? targetOf(def) : '', level ? h('span', 'pw-level', `, level ${level + copies}`) : null), marks),
+      h('strong', 'pw-word', fresh || !def ? view.name : def.id === 'scavenger' ? 'More energy' : def.word),
+      h('span', 'pw-text', copies > 1 && !rank ? h('b', '', `×${copies} `) : null, ...numbers(view.text)),
+      extra ? h('b', 'pw-extra', extra) : null,
       changes.length ? h('span', 'pw-changes', ...changes.map((c) => h('span', '', `${c.label} `, h('s', '', c.from), ' ', h('b', '', c.to)))) : null,
       view.price ? h('span', 'pw-price', ...numbers(view.price)) : null,
       def ? familyLine(def, state) : null,
@@ -95,6 +111,7 @@ export function createPicker(actions: UiActions): Picker {
   title.id = 'pw-pick-title';
   title.tabIndex = -1;
   const cards = h('div', 'pw-cards');
+  sub.id = 'pw-pick-sub';
   const tool = (icon: string, name: string, onPress: () => void) => {
     const label = h('strong', '', name), left = h('span');
     return { el: button('pw-plate pw-act', onPress, pic(icon), h('span', 'pw-act-text', label, left)), setName: setText(label), setLeft: setText(left) };
@@ -113,7 +130,9 @@ export function createPicker(actions: UiActions): Picker {
   const reroll = tool(ICONS.reroll, 'Reroll', () => choose(null, () => actions.send({ kind: 'reroll' })));
   const ban = tool(ICONS.ban, 'Ban', () => { if (!waiting) setBanning(!banning); });
   const skip = tool(ICONS.skip, 'Skip', () => choose(null, () => actions.send({ kind: 'skip' })));
-  skip.setLeft(`Repair ${TUNING.skipRepair}`);
+  const badge = h('span', 'pw-worth');
+  badge.id = 'pw-pick-worth';
+  title.setAttribute('aria-describedby', `${badge.id} ${sub.id}`);
   const portrait = h('span', 'pw-portrait');
   const actionsRow = h('div', 'pw-acts', reroll.el, ban.el, skip.el);
   // The plan so far: every family started, and how far its next power is.
@@ -130,7 +149,7 @@ export function createPicker(actions: UiActions): Picker {
       return item;
     }));
   };
-  const el = h('section', 'pw-picker', h('header', 'pw-pick-head', portrait, title, sub), strip, cards, actionsRow);
+  const el = h('section', 'pw-picker', h('header', 'pw-pick-head', portrait, title, badge, sub), strip, cards, actionsRow);
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-labelledby', title.id);
   el.hidden = true;
@@ -145,12 +164,13 @@ export function createPicker(actions: UiActions): Picker {
   }));
 
   let visitor: Visitor | null = null;
-  let held = false, owed = 0, tip = '';
+  let held = false, stretch = '', tip = '';
   const setSub = setText(sub), setTitle = setText(title), markHeld = setClass(el, 'held');
   const words = () => {
     const guest = visitor && guests[visitor];
     setTitle(guest ? guest.name : banning ? 'Ban a card' : 'Pick a card');
-    setSub(held ? 'Lift your thumb first' : banning ? 'Gone for this run' : guest?.talk || tip || (owed > 1 ? `${owed} picks` : ''));
+    setSub(held ? 'Lift your thumb first' : banning ? 'Gone for this run' : stretch || guest?.talk || tip);
+    badge.hidden = banning || !badge.textContent;
     markHeld(held || (tip !== '' && !banning));
   };
   const setBanning = (on: boolean) => {
@@ -179,17 +199,22 @@ export function createPicker(actions: UiActions): Picker {
       if (waiting && now - waitingSince > GIVE_UP_MS) awake();
       setLeft(state.rerollsLeft);
       setBans(state.bansLeft);
-      const { offers, visitor: guest } = state.draft;
-      const next = `${guest}|${state.draft.level}|${state.picksOwed}|${state.cards.length}|${offers.join()}`;
+      const { offers, visitor: guest, worth } = state.draft;
+      const next = `${guest}|${state.draft.level}|${state.wave}|${worth}|${state.cards.length}|${offers.join()}`;
       if (next === key && !el.hidden) return false;
       key = next;
-      owed = state.picksOwed;
+      const roads = guest === 'crossroads';
+      stretch = roads ? `Next ${roadLength(state.wave)} waves` : '';
+      badge.textContent = worth > 1 ? `Counts ×${worth}` : '';
+      actionsRow.hidden = roads;
+      skip.setLeft(`Repair ${skipRepair(state)}`);
+      el.classList.toggle('roads', roads);
       visitor = guest;
-      el.classList.toggle('visiting', !!visitor);
+      el.classList.toggle('visiting', !!visitor && !roads);
       reroll.el.hidden = ban.el.hidden = !!visitor;
-      portrait.hidden = !visitor;
+      portrait.hidden = !visitor || roads;
       drawPlan(state);
-      if (visitor) portrait.replaceChildren(pic(PORTRAITS[visitor]));
+      if (visitor && !roads) portrait.replaceChildren(pic(PORTRAITS[visitor]));
       awake();
       drawCards(state);
       // Four or five cards take a flatter form. See .pw-cards.many.

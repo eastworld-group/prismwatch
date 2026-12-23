@@ -3,13 +3,33 @@ import type { WeaponId } from '../../contracts';
 import { CARDS, WEAPONS } from '../../data';
 import { cardIcon, effectIcon, weaponIcon } from './icons';
 import { hasPicture } from './pictures';
-import { PressGuard, barSteps, cityIsLow, cardView, damageRows, fusionProgress, resultText, shortNumber, shownHp, skillView, takenCards } from './logic';
+import { PressGuard, copiesOf, familyProgress, nextWorth, roadLength, spareDamage, barSteps, cityIsLow, cardView, damageRows, fusionProgress, resultText, shortNumber, shownHp, skillView, takenCards } from './logic';
 import { createTips } from './tips';
 
 const ALL: WeaponId[] = ['seeker-missiles', 'lance-laser', 'siege-rocket', 'cryo-beam'];
 const build = (ranks: Partial<Record<WeaponId, number>>, more: { cards?: string[]; fusions?: ('yellow' | 'cyan' | 'magenta')[]; loadout?: WeaponId[] } = {}) => ({
   weapons: (Object.entries(ranks) as [WeaponId, number][]).map(([weapon, rank]) => ({ weapon, rank, cooldown: 0, targets: [], ramp: 0, end: null })),
   cards: more.cards ?? [], fusions: more.fusions ?? [], config: { loadout: more.loadout ?? ALL },
+});
+
+describe('one stop per wave', () => {
+  it('uses the stretch after this wave, including in Endless', () => {
+    expect([3, 7, 11, 18, 26].map(roadLength)).toEqual([4, 4, 3, 4, 3]);
+    expect([0, 1, 2, 3, 6].map(nextWorth)).toEqual([1, 1, 2, 3, 3]);
+  });
+  it('counts the whole pick for the family even if copies overflow', () => {
+    const copies = (id: string) => copiesOf(CARDS.find((c) => c.id === id)!, build({ popgun: 3 }, { cards: ['power'] }), 3);
+    expect(copies('build-arc-coil')).toBe(1);
+    expect(copies('power')).toBe(1);
+    expect(spareDamage(3 - copies('rank-popgun'))).toBe('+40% damage');
+    expect(spareDamage(1)).toBe('+20% damage');
+    expect(familyProgress(1, 3)).toEqual({ after: 4, added: 3 });
+    expect(familyProgress(5, 3)).toEqual({ after: 6, added: 1 });
+  });
+  it('names extra damage by family and leaves the original spare parts alone', () => {
+    expect(takenCards(['spare-ice', 'spare-plain', 'spare-ice', 'spare-heart', 'spare-disc']).map((c) => [c.name, c.count]))
+      .toEqual([['Ice · +20% damage', 2], ['+20% damage', 1], ['Spare heart', 1], ['Spare disc', 1]]);
+  });
 });
 
 describe('press guard for panels', () => {
@@ -87,7 +107,7 @@ describe('card text', () => {
   });
   it('separates the health price from the benefit only on costly deals', () => {
     const rusty = build({ popgun: 1 }, { loadout: ['popgun'] });
-    expect(cardView('shady-core', rusty)).toMatchObject({ price: 'Lose 20% of full health', text: '2 picks, Rare or better' });
+    expect(cardView('shady-core', rusty)).toMatchObject({ price: 'Lose 20% of full health', text: 'A Rare card that counts double' });
     expect(cardView('loose-change', rusty).price).toBeUndefined();
     expect(cardView('patch-up', rusty).price).toBeUndefined();
     expect(cardView('rank-popgun', rusty)).toMatchObject({ name: 'Rank 1 to 2', hint: null });

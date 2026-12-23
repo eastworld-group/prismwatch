@@ -5,7 +5,7 @@ import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { CRATE_ART } from './gearIcons';
 import { familySign } from '../game/pictures';
-import { chapterOf, frontier, stageBoss, stageLook, stageName, stageTrophy, stageTwists, WAVES } from './logic';
+import { chapterOf, frontier, stageBoss, stageBossTraits, stageLook, stageName, stageTrophy, stageTwists, WAVES } from './logic';
 import { keyed, stepper, type Ctx, type Sheet } from './parts';
 import { stageStars, starGoals } from './stars';
 
@@ -125,7 +125,11 @@ export function createStages(ctx: Ctx): Stages {
               : h('p', 'pm-dim', `Win stage ${s.id - 1} to open`);
             const twists = stageTwists(s.id).map((t) => t.name).join(' and ');
             const lesson = Math.round(100 * lessonOf(save.losses[s.id]));
-            const detail = h('div', 'pm-place-detail', twistList(s.id),
+            const traits = stageBossTraits(s.id);
+            const detail = h('div', 'pm-place-detail',
+              traits.length ? h('div', 'pm-boss-traits', h('strong', '', boss),
+                ...traits.map((t) => h('p', 'pm-dim', h('b', '', t.name), ' · ', t.text))) : null,
+              twistList(s.id),
               lesson ? h('p', 'pm-prize', pic(ICONS.battle), h('span', '', h('strong', '', 'Lessons '), `+${lesson}% damage here until you win`)) : null,
               h('p', 'pm-prize', pic(ICONS.goals), h('span', '', h('strong', '', s.won ? 'Trophy won ' : 'Trophy '), stageTrophy(s.id))), goals,
               h('p', 'pm-dim', s.stars.every(Boolean) ? 'All stars earned' : `${starPay(s.id)} coins per new star · All three earn a Prime crate`), choose);

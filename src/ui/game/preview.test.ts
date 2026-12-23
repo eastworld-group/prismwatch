@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RunConfig, WeaponId } from '../../contracts';
 import { CARDS } from '../../data';
 import { createSim } from '../../sim';
+import { skipRepair } from './logic';
 import { GOALS, changesOf, goalOf, targetOf, weaponOf } from './preview';
 
 const config: RunConfig = { seed: 3, stage: 1, robot: 'rook', robotLevel: 6, loadout: ['seeker-missiles', 'siege-rocket', 'arc-coil'], effects: [], turrets: [], endless: false, ascension: 0 };
@@ -23,6 +24,18 @@ describe('what a card says about itself', () => {
     expect(weaponOf(card('cluster'))).toBe('seeker-missiles');
     expect(weaponOf(card('power'))).toBeNull();
     expect(weaponOf(card('pair-hail'))).toBeNull();
+  });
+  it('previews the final rank and never runs beyond the last one', () => {
+    const rank = card('rank-seeker-missiles');
+    expect(changesOf(rank, state(), 2)[0]?.to).toBe('4');
+    expect(changesOf(rank, state([], [['seeker-missiles', 3]]), 3)[0]?.to).toBe('4.8');
+    expect(changesOf(rank, state([], [['seeker-missiles', 4]]), 3)).toEqual([]);
+  });
+  it('uses the draft multiplier for shots, stat totals and skip repairs', () => {
+    const triple = { ...state(), draft: { visitor: null, level: 1, worth: 3, offers: [] } };
+    expect(changesOf(card('extra-missiles'), triple)[0]?.to).toBe('10');
+    expect(changesOf(card('sharp-lock'), triple)[0]?.to).toBe('+50%');
+    expect(skipRepair(triple)).toBe(3 * skipRepair(state()));
   });
   it('shows real numbers, before and after, with everything taken so far', () => {
     expect(changesOf(card('rank-seeker-missiles'), state())).toEqual([{ label: 'Damage', from: '2.8', to: '3.5' }, { label: 'Shots', from: '4', to: '5' }]);

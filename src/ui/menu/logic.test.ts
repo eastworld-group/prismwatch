@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GearKey } from '../../contracts';
 import { CRATES, GEAR, PARTS, PATHS, PATH_AT, PATH_MAX, RUSTY_MAX, STAGES, WEAPONS } from '../../data';
 import { fakeMeta, fakeSave } from './fakeMeta';
-import { alike, badge, beatenBy, bestBuy, crateQueue, frontier, groupOf, landing, mergedKey, mustChoose, nextTrait, openTabs, partProgress, piecesOf, pieceView, roadLevels, robotAt, runTitle, seenId, stageBoss, stageName, stepWeapon, TABS, traitRows, unexplained, waits, whereTo } from './logic';
+import { alike, badge, beatenBy, bestBuy, crateQueue, frontier, groupOf, landing, mergedKey, mustChoose, nextTrait, openTabs, partProgress, piecesOf, pieceView, roadLevels, robotAt, runTitle, seenId, stageBoss, stageBossTraits, stageName, stepWeapon, TABS, traitRows, unexplained, waits, whereTo } from './logic';
 
 const chosen = { runs: 5, rusty: RUSTY_MAX, path: 'missile', paths: { missile: PATH_AT.evolve } } as const;
 
@@ -121,6 +121,9 @@ describe('stages', () => {
     expect(stageName(1)).toBe(STAGES[0]!.name);
     expect(stageName(99)).toBe('Stage 99');
     expect(stageBoss(99)).toBeNull();
+    expect(stageBossTraits(1)).toEqual([]);
+    expect(stageBossTraits(11)).toEqual([{ name: 'Orbit', text: 'Never stands still' }]);
+    expect(stageBossTraits(30).map((t) => t.name)).toEqual(['Learning', 'Countdown']);
   });
   it('titles a loss by the wave it reached', () => {
     expect(runTitle({ won: false, wavesCleared: 4, config: { endless: false } })).toBe('Wave 5');

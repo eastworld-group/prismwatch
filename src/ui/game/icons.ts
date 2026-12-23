@@ -133,6 +133,7 @@ export const skillIcon = (id: SkillId): string => SKILL_ICONS[id];
 export function effectIcon(e: CardEffect | null | undefined): string {
   switch (e?.kind) {
     case 'build': case 'rank': case 'weapon': return weaponIcon(e.weapon);
+    case 'road': return ICONS.crossroads;
     case 'fusion': return FUSION_ICONS[e.colour];
     case 'stat': return STAT_ICONS[e.stat];
     case 'flat': return FLAT_ICONS[e.flat];
