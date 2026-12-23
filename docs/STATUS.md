@@ -1,6 +1,6 @@
 # Status
 
-**The fifth version is built.** A player finished the ten stages of the fourth in about 4 hours and asked for a harder and more rewarding game. A strict look at the whole game found why a loss felt empty: whoever fell behind got no cards, so the run was decided before it began.
+**The fifth version is built and live.** A player finished the ten stages of the fourth in about 4 hours and asked for a harder and more rewarding game. A strict look at the whole game found why a loss felt empty: whoever fell behind got no cards, so the run was decided before it began.
 
 ## New in this version
 - 30 stages in 3 chapters. Chapter 2 gives every stage a twist, chapter 3 gives two at once. Every first win leaves a trophy that lasts
@@ -18,8 +18,12 @@
 - 6 guns for the city wall, three stars a stage, Endless, 10 Ascension levels, missions, patrol, crates, three soundtracks
 - Runs can be continued. Offline play. Nothing costs money, no ads, no energy, no daily chores
 
-## Last full test (@DATE@)
-@TESTS@
+## Last full test (2026-12-24)
+- `npm run check`: types, lint, build and 705 unit tests, with the speed test on its own
+- `npm run shots`: 41 browser tests in Chromium and WebKit. 3 skipped where an engine cannot do them
+- Reviews: Codex read Claude's code twice, Claude read Codex's. See `docs/reports/v5-review.md`
+- Simulated careers from an empty save, 5 players: chapter 1 won in run 43 to 73. Three finished all 30 stages in run 163, 187 and 265: 13 to 19 hours at x2, 9 to 14 at x4, with an estimate for time in menus. The other two were at stage 25 and 26 after 217 and 299 runs. Stages 18, 20 and 30 were made a little easier after that
+- Longest streak without a new best wave: 15 to 29 runs. Hard stages are still hard
 
 ## Not tested
 - Frame rate, heat and touch on a real iPhone

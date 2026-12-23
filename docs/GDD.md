@@ -97,7 +97,7 @@ Parts, robot purchases and the tree: at once. Crates: run 1. Missions: run 2. Wa
 | Stage 1 won | Run 2 to 6 |
 | A plan against random picks | At least three times the wins |
 | The seven families | Each wins about as often as the others, with no family that is a trap and none that is always best |
-| Campaign beaten | Run 25 to 45, about the same on every path and robot |
+| Campaign beaten | Run 160 to 330: 13 hours or more at x2, 9 or more at x4 |
 | Longest streak of losses with no new best wave | About 15 for the middle player, and never a wall: every lost try gives 6% more damage on that stage, up to 120%, until it is won |
 
 ## Rules that do not bend
