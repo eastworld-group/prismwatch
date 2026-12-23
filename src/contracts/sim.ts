@@ -1,7 +1,7 @@
 import type { Command } from './commands';
 import type { SimEvent } from './events';
 import type { CardEffect, Visitor } from './content';
-import type { BossId, CardId, EntityId, FusionColour, RobotId, SkillId, Speed, StageId, Tick, TurretId, WeaponId } from './ids';
+import type { BossId, CardId, EnemyId, EntityId, FusionColour, RobotId, SkillId, Speed, StageId, Tick, TurretId, WeaponId } from './ids';
 
 export interface RunConfig {
   readonly seed: number;
@@ -261,6 +261,9 @@ export interface SimState {
   readonly ground: GroundPool;
 }
 
+/** What can hurt the city: a machine that lands, a shot of a Bomber, a bomb, a boss attack. */
+export type HurtBy = EnemyId | 'bolt' | 'bomb' | 'boss';
+
 export interface RunResult {
   readonly won: boolean;
   readonly wavesCleared: number;
@@ -278,6 +281,8 @@ export interface RunResult {
   readonly blocked: number;
   readonly hp: number;
   readonly maxHp: number;
+  /** Health the city lost, by what took it. */
+  readonly hurtBy?: { readonly [K in HurtBy]?: number };
   /** Sealed bombs shot down, and those that reached the city. */
   readonly bombs: { readonly popped: number; readonly landed: number };
   /** Power Shots let go in the gold. */

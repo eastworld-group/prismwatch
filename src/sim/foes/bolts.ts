@@ -1,4 +1,4 @@
-import { PROJECTILE_KINDS } from '../../contracts';
+import { PROJECTILE_KINDS, type HurtBy } from '../../contracts';
 import { FOES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 
@@ -33,13 +33,13 @@ export function parkBolts(run: Battle) {
   run.moveShots(p.capacity, p.count, run.bolts);
 }
 
-export function flyBolts(run: Battle, hitBase: (run: Battle, amount: number, x: number) => void) {
+export function flyBolts(run: Battle, hitBase: (run: Battle, amount: number, x: number, by: HurtBy) => void) {
   const p = run.state.projectiles;
   for (let i = p.capacity; i < TUNING.maxProjectiles; i++) {
     p.prevY[i] = p.y[i]!;
     p.y[i]! += p.vy[i]!;
     if (p.y[i]! < TUNING.baseLine) continue;
-    hitBase(run, p.damage[i]!, p.x[i]!);
+    hitBase(run, p.damage[i]!, p.x[i]!, 'bolt');
     // The first reserved slot has already flown, so it can fill this gap.
     if (i !== p.capacity) run.moveShots(i, p.capacity, 1);
     p.capacity++;

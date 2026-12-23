@@ -1,6 +1,6 @@
-import type { Command, Visitor } from '../../contracts';
+import type { Command, Visitor, HurtBy } from '../../contracts';
 import { TUNING, WAVE } from '../../data';
-import { baseHits, resolveDeaths } from '../combat/deaths';
+import { baseHits, resolveDeaths, hurt } from '../combat/deaths';
 import { aimCommand, periodicEffects, updateAim } from '../combat/aim';
 import { burn } from '../combat/ground';
 import { burnCraters, fireTurrets } from '../combat/turrets';
@@ -55,12 +55,12 @@ function applyDraft(run: Battle) {
   }
 }
 
-function hitBase(run: Battle, amount: number, x: number) {
+function hitBase(run: Battle, amount: number, x: number, by: HurtBy) {
   const s = run.state;
   if (!s.hp) return;
   amount = absorb(run, amount, x);
   if (amount <= 0) return;
-  s.hp = Math.max(0, s.hp - amount);
+  hurt(run, amount, by);
   onBaseHit(run);
   run.emit({ tick: s.tick, kind: 'base-hit', enemy: null, x, amount, hp: s.hp });
 }
@@ -88,8 +88,12 @@ function finishTick(run: Battle, bossWave: boolean, cleared: boolean) {
   const repair = run.build.hooks.get('repair');
   const amount = run.build.flats.repair + (repair ? repair.params.perWave! * repair.copies : 0);
   s.hp = Math.min(s.maxHp, s.hp + amount * run.rules.repair);
+  // A wave survived is always worth a card. Without this, whoever falls behind stops growing, and loses without a choice.
+  const owed = Math.max(1, s.picksOwed + run.heldPicks);
+  s.picksOwed = Math.min(owed, TUNING.picksPerWave);
+  run.heldPicks = owed - s.picksOwed;
   const visitor = visitors[(s.wave - 1) % TUNING.waves + 1];
-  if (visitor || s.picksOwed) run.draft.open(run, visitor);
+  run.draft.open(run, visitor);
   nextWave(run);
 }
 

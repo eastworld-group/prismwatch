@@ -5,12 +5,14 @@ export const TUNING = {
   spawnTicks: 960,
   waves: 15,
   hpPerPoint: 10,
-  /** Steep up to wave `lateFrom`, so every early run ends a little further on. Then gentler, so no single wave is a wall. */
-  hpGrowth: { early: 1.38, late: 1.2, lateFrom: 8 },
+  /** Gentle at first, so every run gets to build something. Then steeper than the cards grow, so a win is close and a loss comes late. */
+  hpGrowth: { early: 1.18, late: 1.42, lateFrom: 6 },
+  /** Cards after one wave. More than this wait for the next one, so the battle is never a queue of menus. */
+  picksPerWave: 3,
   /** On top of the numbers in bosses.ts. */
   bossHp: 2.6,
   /** Enemy and boss health on each stage. Steepest early, where upgrades are cheapest. */
-  stageHp: [1.8, 14, 30, 50, 85, 160, 380, 540, 1200, 1700],
+  stageHp: [1.6, 32, 42, 96, 113, 211, 525, 865, 3000, 3340, 11000, 18000, 19000, 20000, 25000, 31200, 39000, 48800, 61000, 76200, 95200, 119000, 148800, 186000, 232500, 290600, 363200, 454000, 567500, 709400],
   /** Waves with an elite. */
   eliteWaveHp: 1.35,
   /** A share of an armoured enemy's hit always gets through. */

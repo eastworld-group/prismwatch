@@ -1,3 +1,4 @@
+import type { HurtBy } from '../../contracts';
 import { ELITE, ENEMIES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { fused } from './fusions';
@@ -82,6 +83,13 @@ export function resolveDeaths(run: Battle) {
   for (let i = e.count - 1; i >= 0; i--) if (e.hp[i]! <= 0) run.removeEnemy(i);
 }
 
+/** Takes health from the city and remembers what did it. */
+export function hurt(run: Battle, amount: number, by: HurtBy) {
+  const s = run.state, taken = Math.min(s.hp, amount);
+  s.hp -= taken;
+  run.hurtBy[by] = (run.hurtBy[by] ?? 0) + taken;
+}
+
 export function baseHits(run: Battle) {
   const { state } = run;
   const e = state.enemies;
@@ -100,7 +108,7 @@ export function baseHits(run: Battle) {
     resolveDeaths(run);
     // Stopped by the barrier: as good as shot down, so a shield never costs the player cards.
     if (!amount) { run.draft.gainEnergy(run, points); continue; }
-    state.hp = Math.max(0, state.hp - amount);
+    hurt(run, amount, def.id);
     onBaseHit(run);
     run.emit({ tick: state.tick, kind: 'base-hit', enemy: def.id, x, amount, hp: state.hp });
   }

@@ -1,4 +1,4 @@
-import { FIELD_W, type BossAttackDef, type BossDef, type EnemyId } from '../../contracts';
+import { FIELD_W, type BossAttackDef, type BossDef, type EnemyId, type HurtBy } from '../../contracts';
 import { BOSS, BOSSES, ENEMIES, FOES, STAGES, TUNING, WAVE } from '../../data';
 import type { Battle } from '../core/battle';
 import { kinds, spawnEnemy } from '../core/spawning';
@@ -79,7 +79,7 @@ function isOpen(mark: BossAttackDef['marks'][number], progress: number) {
 }
 
 function resolve(run: Battle, i: number, def: BossDef, stopped: boolean,
-  hitBase: (run: Battle, amount: number, x: number) => void) {
+  hitBase: (run: Battle, amount: number, x: number, by: HurtBy) => void) {
   const s = run.state, clock: BossClock = run.bossClock;
   const { enemies: e, boss, tick } = s;
   if (!boss?.attack) return;
@@ -95,7 +95,7 @@ function resolve(run: Battle, i: number, def: BossDef, stopped: boolean,
     if (hit.damage) {
       const mark = boss.attack.marks[0]!;
       const share = boss.attack.rule === 'part' ? 1 - mark.lit / mark.need : 1;
-      hitBase(run, hit.damage * share * run.rules.bossDamage, e.x[i]!);
+      hitBase(run, hit.damage * share * run.rules.bossDamage, e.x[i]!, 'boss');
     }
     if (hit.tangleTicks) clock.tangleUntil = tick + 1 + hit.tangleTicks;
     if (hit.spawn) escorts(run, i, hit.spawn.enemy, hit.spawn.count);
@@ -114,7 +114,7 @@ function resolve(run: Battle, i: number, def: BossDef, stopped: boolean,
 
 // Advance after deaths so a killing shot on the last warning tick cancels the attack.
 // Warning tick zero is shown to the player before the first tick of aim is counted.
-export function tickBoss(run: Battle, hitBase: (run: Battle, amount: number, x: number) => void) {
+export function tickBoss(run: Battle, hitBase: (run: Battle, amount: number, x: number, by: HurtBy) => void) {
   const s = run.state, clock: BossClock = run.bossClock;
   const { boss, tick, enemies: e } = s;
   if (!boss) return;
@@ -144,7 +144,7 @@ export function tickBoss(run: Battle, hitBase: (run: Battle, amount: number, x: 
   const overtime = boss.mini ? -1 : age - run.rules.overtime;
   if (overtime >= 0 && overtime % BOSS.escortInterval === 0) escorts(run, i, BOSS.escort, BOSS.escortCount);
   const rage = overtime - BOSS.rage;
-  if (rage >= 0 && rage % BOSS.escortInterval === 0) hitBase(run, BOSS.rageDamage * (1 + rage / BOSS.escortInterval), e.x[i]!);
+  if (rage >= 0 && rage % BOSS.escortInterval === 0) hitBase(run, BOSS.rageDamage * (1 + rage / BOSS.escortInterval), e.x[i]!, 'boss');
   if (boss.stunned) boss.stunned--;
   if (clock.rest > 0 && --clock.rest > 0) return;
   const attack = current(def, clock.next);

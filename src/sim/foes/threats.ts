@@ -1,4 +1,4 @@
-import { FIELD_W, type ThreatKind, type ThreatState } from '../../contracts';
+import { FIELD_W, type ThreatKind, type ThreatState, type HurtBy } from '../../contracts';
 import { ECONOMY, THREATS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { blastAll, worth } from '../combat/power';
@@ -56,7 +56,7 @@ export function popThreat(run: Battle, index: number) {
   }
 }
 
-export function flyThreats(run: Battle, hitBase: (run: Battle, amount: number, x: number) => void) {
+export function flyThreats(run: Battle, hitBase: (run: Battle, amount: number, x: number, by: HurtBy) => void) {
   const s = run.state;
   for (let j = s.threats.length - 1; j >= 0; j--) {
     const t = s.threats[j]!;
@@ -71,7 +71,7 @@ export function flyThreats(run: Battle, hitBase: (run: Battle, amount: number, x
     run.emit({ tick: s.tick, kind: 'threat-gone', id: t.id, threat: t.kind, x: t.x, y: t.y });
     if (landed) {
       run.bombs.landed++;
-      hitBase(run, s.maxHp * THREATS.bombHit, t.x);
+      hitBase(run, s.maxHp * THREATS.bombHit, t.x, 'bomb');
     }
   }
 }
