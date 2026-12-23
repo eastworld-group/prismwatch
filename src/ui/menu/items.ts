@@ -3,9 +3,10 @@ import { MERGE } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { itemArt, living } from './art';
+import { evolve, formBar } from './evolution';
 import { emptyIcon } from './icons';
 import { itemSeen } from './logic';
-import { bagRows, itemDef, levelView, mergeView, pieceView, setBonuses, setDef, slotDef, suggestion } from './inventory';
+import { bagRows, formView, itemDef, levelView, mergeView, pieceView, setBonuses, setDef, slotDef, suggestion } from './inventory';
 import { merge } from './moment';
 import { amount, buyButton, keyed, type Ctx, type Screen, type Sheet } from './parts';
 
@@ -24,7 +25,8 @@ function bestButton(ctx: Ctx): HTMLElement {
     return el;
   }
   return keyed(button('pw-plate pw-main pm-best-action', () => {
-    if (pick.kind === 'choose') { ctx.sound('tap'); ctx.chooseGun(); }
+    if (pick.kind === 'evolve') evolve(ctx);
+    else if (pick.kind === 'choose') { ctx.sound('tap'); ctx.chooseGun(); }
     else if (pick.kind === 'merge-all') merge(ctx);
     else {
       ctx.burst(...SLOTS.filter(s => ctx.meta.info.slots[s].better).map(s => `slot-${s}`));
@@ -67,10 +69,11 @@ export function createItems(ctx: Ctx): Screen {
       const top = bag.scrollTop;
       bag.replaceChildren(...(tiles.length ? tiles : [h('p', 'pm-dim', 'Find items in battle and in chests.')]));
       bag.scrollTop = top;
-      const display = h('div', 'pm-rack', h('div', 'pm-stand', living(info.outfit)), ...SLOTS.map(place));
+      const name = h('h2', 'pm-form-name', formView(info.form).current.name);
+      const display = h('div', 'pm-rack', h('div', 'pm-stand', name, living(info.outfit)), ...SLOTS.map(place));
       const power = h('div', 'pm-power', pic(ICONS.energy), h('strong', '', `Power ${amount(info.power)}`),
         h('span', '', setBonuses(info).join(' · ')));
-      return { body: [display, power, bestButton(ctx), h('h2', 'pm-bag-title', 'Bag'), bag] };
+      return { body: [display, formBar(ctx), power, bestButton(ctx), h('h2', 'pm-bag-title', 'Bag'), bag] };
     },
   };
 }
@@ -78,10 +81,8 @@ export function createItems(ctx: Ctx): Screen {
 function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null): Sheet {
   const { meta } = ctx, def = slotDef(slot), v = key && pieceView(key);
   let selected = key;
-  function recipe(): HTMLElement | null {
-    if (!selected || !v) return null;
-    const plan = mergeView(meta.info, selected);
-    if (!plan) return null;
+  function recipe(plan: ReturnType<typeof mergeView>): HTMLElement | null {
+    if (!v || !plan) return null;
     const { keep } = plan;
     if (!keep) return h('p', 'pm-dim', `Merge · ${plan.inputs.length} of ${MERGE} at tier ${v.tierName}`);
     const choices = plan.choices.map(item => {
@@ -106,7 +107,9 @@ function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null): Sheet {
     }),
     draw() {
       const { info } = meta, { level, item, better } = info.slots[slot], { cost, gain, next } = levelView(info, slot);
-      const raiseButton = cost === null ? null : buyButton(ctx, 'Raise', `Raise ${def.name}`, cost, () => raise(ctx, slot), `level-${slot}`);
+      const plan = selected && mergeView(info, selected);
+      const raiseButton = cost === null ? null : buyButton(ctx, 'Raise', `Raise ${def.name}`, cost, () => raise(ctx, slot),
+        `level-${slot}`, plan?.keep ? 'pw-side' : 'pw-main');
       const target = slot === 'gun' && !meta.save.armed ? null : key ?? better;
       const wear = target && target !== item ? keyed(button('pw-plate pw-side pm-wear', () => {
         if (ctx.act({ kind: 'wear', slot, item: target }, 'unlock', true)) ctx.sheet(null);
@@ -116,7 +119,7 @@ function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null): Sheet {
           h('strong', '', p.letter), h('span', '', p.text)))) : null,
         h('section', 'pm-slot-info', h('div', '', h('strong', '', `${def.name} · Level ${level}`), h('span', '', gain)), raiseButton,
           next ? h('p', 'pm-dim', `Level ${next.level} · ${next.text}`) : null),
-        wear, recipe(),
+        wear, recipe(plan),
       ];
     },
   };

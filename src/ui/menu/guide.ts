@@ -2,7 +2,7 @@ import { CARDS, CHAPTERS as JOURNEY, FAMILIES, HERO, MERGE, STAGES, STRETCHES, T
 import { button, h, pic } from '../game/dom';
 import { ICONS, shapeSvg } from '../game/icons';
 import { familySign } from '../game/pictures';
-import { itemArt, portrait } from './art';
+import { formPortrait, itemArt, portrait } from './art';
 import { MERGE as MERGE_ICON, COIN } from './icons';
 import { tierName } from './inventory';
 import { chapterOf, frontier, mark, stageBoss, stageName, turretDef, WAVES } from './logic';
@@ -10,13 +10,13 @@ import { group, keyed, type Ctx, type Screen } from './parts';
 import { turretPic } from './wall';
 
 export type Chapter = 'run' | 'items' | 'guns' | 'cards';
-const CHAPTERS: readonly (readonly [Chapter, string])[] = [['run', 'A run'], ['items', 'Items'], ['guns', 'Wall'], ['cards', 'Cards']];
+const CHAPTERS: readonly (readonly [Chapter, string])[] = [['items', 'Items'], ['run', 'A run'], ['guns', 'Wall'], ['cards', 'Cards']];
 
 export interface Guide extends Screen { open(chapter: Chapter): void }
 
 export function createGuide(ctx: Ctx): Guide {
   const { meta } = ctx;
-  let chapter: Chapter = 'run';
+  let chapter: Chapter = 'items';
 
   const fact = (art: HTMLElement, title: string, text: string) => h('div', 'pm-fact', art, h('div', '', h('strong', '', title), h('span', '', text)));
 
@@ -47,6 +47,7 @@ export function createGuide(ctx: Ctx): Guide {
 
   function items(): HTMLElement[] {
     return [group('Rusty’s items',
+      fact(formPortrait(meta.info.outfit, false), 'Evolution', 'Get all six items to the next tier. Rusty evolves.'),
       fact(itemArt(itemKey('rook', 'gun', 1)), 'Wear', 'Tap an item in the bag to put it on Rusty.'),
       fact(pic(MERGE_ICON), 'Merge', `${MERGE} for the same place and tier make one tier higher.`),
       fact(itemArt(itemKey('rook', 'armour', 3)), 'Sets', 'Wear 3 or 6 from one set for a bonus.'),

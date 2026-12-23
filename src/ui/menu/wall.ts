@@ -49,7 +49,7 @@ export function wallSheet(ctx: Ctx, pad: number): Sheet {
   function row(id: TurretId): HTMLElement {
     const t = meta.info.turrets.find((x) => x.id === id)!, def = turretDef(id), where = t.pad === pad ? 'Here' : t.pad !== null ? `On place ${t.pad + 1}` : t.level ? 'Not on the wall' : null;
     const el = keyed(button('pm-row-main', () => show(id), art(id, t.level ?? 1), h('span', 'pm-row-words', h('strong', 'pm-name', def.name), h('span', '', def.text), h('span', 'pm-dim', t.level ? `${mark(t.level)}. ${where}` : `Ends with: ${def.steps.at(-1)!.text.toLowerCase()}`))), `turret-${id}`);
-    return h('li', `pm-row ${t.pad === pad ? 'on' : ''}`, el, t.level ? null : h('span', 'pm-row-acts', buyButton(ctx, 'Buy', def.name, t.cost!, () => buy(id, true), `buy-${id}`)));
+    return h('li', `pm-row ${t.pad === pad ? 'on' : ''}`, el, t.level ? null : h('span', 'pm-row-acts', buyButton(ctx, 'Buy', def.name, t.cost!, () => buy(id, true), `buy-${id}`, 'pw-side')));
   }
 
   function page(id: TurretId): (HTMLElement | null)[] {

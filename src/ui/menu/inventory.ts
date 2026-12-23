@@ -1,5 +1,5 @@
-import { ITEM_TIERS, SLOTS, type ItemKey, type ItemSlot, type ItemTier, type MetaInfo, type SetId } from '../../contracts';
-import { huntOf, ITEMS, itemKey, MERGE, SET_DEFS, SLOT_DEFS, TIER_NAMES } from '../../data';
+import { ITEM_TIERS, SLOTS, type FormInfo, type ItemKey, type ItemSlot, type ItemTier, type MetaInfo, type Save, type SetId } from '../../contracts';
+import { FORMS, huntOf, ITEMS, itemKey, MERGE, SET_DEFS, SLOT_DEFS, TIER_NAMES } from '../../data';
 import { mustChoose, type Known } from './logic';
 
 export const setDef = (id: SetId) => SET_DEFS.find(s => s.id === id)!;
@@ -38,8 +38,42 @@ export function levelView(info: MetaInfo, slot: ItemSlot) {
   };
 }
 
+export function formView({ form, needs, done, ready }: FormInfo) {
+  const current = FORMS[form - 1]!, next = FORMS[form];
+  const bar = !next || !needs ? `${current.name} · Final form` : ready ? `Evolve into ${next.name}`
+    : `${next.name}: ${done} of ${SLOTS.length} items at tier ${tierName(needs)}`;
+  return { current, next, bar };
+}
+
+/** Count each place once. Drops into empty places can already be worn when the report opens. */
+export function formProgress({ form, met, needs, done }: FormInfo, finds: readonly ItemKey[], before: Save['worn']) {
+  if (!needs) return null;
+  const gained = new Set<ItemSlot>();
+  for (const key of finds) {
+    const { slot } = itemDef(key), old = before[slot];
+    if (tierOf(key) >= needs && (!old || tierOf(old) < needs)) gained.add(slot);
+  }
+  if (!gained.size) return null;
+  const extra = [...gained].filter(s => !met[s]).length;
+  return `${done + extra} of ${SLOTS.length} for ${FORMS[form]!.name}${extra ? ' if worn' : ''}`;
+}
+
+export const REAL_TIER = TIER_NAMES.indexOf('B') + 1;
+
+/** Remember the first upgrade to each real tier in each place, even across swaps and reloads. */
+export function newParts(before: Save['worn'], { worn, seen }: Save) {
+  return SLOTS.flatMap(slot => {
+    const item = worn[slot], old = before[slot];
+    if (!old || !item || item === old) return [];
+    const tier = tierOf(item), id = `part-${slot}-${tier}`;
+    if (tier < REAL_TIER || tierOf(old) >= tier || seen.includes(id)) return [];
+    return [{ item, slot, id }];
+  });
+}
+
 export function suggestion(known: Known) {
   const { info, save } = known;
+  if (info.form.ready) return { kind: 'evolve', title: formView(info.form).bar } as const;
   if (mustChoose(known)) return { kind: 'choose', title: 'Choose a weapon' } as const;
   if (info.merges) return { kind: 'merge-all', title: `Merge ${info.merges}` } as const;
   const better = SLOTS.filter(s => info.slots[s].better).length;

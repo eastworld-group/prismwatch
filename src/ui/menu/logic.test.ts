@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, SAVE_VERSION, type ItemKey, type MetaInfo, type Save } from '../../contracts';
+import { DEFAULT_SETTINGS, SAVE_VERSION, type FormInfo, type ItemKey, type MetaInfo, type Save } from '../../contracts';
 import { ITEMS, itemKey, STAGES, TIER_NAMES } from '../../data';
-import { bagGains, bagRows, betterFind, huntStage, levelView, mergeView, pieceView, setBonuses, suggestion } from './inventory';
+import { bagGains, bagRows, betterFind, formProgress, formView, huntStage, levelView, mergeView, newParts, pieceView, setBonuses, suggestion } from './inventory';
 import { beatenBy, crateQueue, frontier, itemSeen, landing, openTabs, runTitle, seenId, stageBoss, stageBossTraits, stageName, waits, type Known } from './logic';
 
 const levels = { gun: 1, pack: 1, armour: 1, core: 1, helmet: 1, glove: 1 };
@@ -46,6 +46,43 @@ describe('pages', () => {
     });
     expect(landing(state, 'rewards', 'goals', 0)).toBe('crates');
     expect(crateQueue(state.save)).toEqual(['salvage', 'salvage', 'prime']);
+  });
+});
+
+describe('Rusty evolves', () => {
+  const met = { gun: true, pack: true, armour: true, core: true, helmet: true, glove: false };
+  const five: FormInfo = { form: 2, needs: 3, done: 5, met, ready: false };
+  const ready: FormInfo = { ...five, done: 6, met: { ...met, glove: true }, ready: true };
+  const final: FormInfo = { ...ready, form: 7, needs: null, ready: false };
+
+  it('names the next tier from zero through five, the action at six, and the last form', () => {
+    expect(formView(known().info.form).bar).toBe('Tin Rusty: 0 of 6 items at tier C');
+    expect(formView(five).bar).toBe('Iron Rusty: 5 of 6 items at tier B');
+    expect(formView(ready).bar).toBe('Evolve into Iron Rusty');
+    expect(formView(final).bar).toBe('Prism Rusty · Final form');
+    expect(formView(final).next).toBeUndefined();
+  });
+  it('puts evolution ahead of every other action and calls the player back to Items', () => {
+    const state = known({ form: ready, merges: 3, features: { ...features, gun: true } });
+    expect(suggestion(state)).toEqual({ kind: 'evolve', title: 'Evolve into Iron Rusty' });
+    expect(landing(known({ form: ready, features: { ...features, heroes: true } }), 'rusty', 'robots', 0)).toBe('items');
+    expect(suggestion(known({ form: five, merges: 3 })).kind).toBe('merge-all');
+    expect(suggestion(known({ form: final, merges: 3 })).kind).toBe('merge-all');
+  });
+  it('counts a find once and tells a possible gain from one already worn', () => {
+    const before: Save['worn'] = { ...empty, gun: 'rook-gun:3', glove: 'nix-glove:2' };
+    expect(formProgress(five, ['rook-gun:4', 'nix-glove:2'], before)).toBeNull();
+    expect(formProgress(five, ['rook-glove:3', 'nix-glove:4'], before)).toBe('6 of 6 for Iron Rusty if worn');
+    expect(formProgress(ready, ['nix-glove:4'], before)).toBe('6 of 6 for Iron Rusty');
+    expect(formProgress(final, ['nix-glove:7'], before)).toBeNull();
+  });
+  it('snaps new tiers from B up, including several at once, without replaying swaps', () => {
+    const before: Save['worn'] = { ...empty, gun: 'juno-gun:2', pack: 'nix-pack:1', glove: 'rook-glove:3', helmet: 'hive-helmet:3' };
+    const after: Save = { ...save, worn: { ...before, gun: 'rook-gun:3', pack: 'nix-pack:2', glove: 'bram-glove:3', helmet: 'hive-helmet:4', core: 'isla-core:3' } };
+    const parts = newParts(before, after);
+    expect(parts.map(p => p.slot)).toEqual(['gun', 'helmet']);
+    expect(newParts(before, { ...after, seen: parts.map(p => p.id) })).toEqual([]);
+    expect(newParts(after.worn, { ...save, worn: before })).toEqual([]);
   });
 });
 

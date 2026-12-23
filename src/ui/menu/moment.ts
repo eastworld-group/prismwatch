@@ -3,7 +3,8 @@ import { MERGE } from '../../data';
 import { button, dialog, h } from '../game/dom';
 import { itemArt } from './art';
 import { bagGains, itemDef, pieceView, tierOf } from './inventory';
-import { keyed, type Ctx } from './parts';
+import { evolutionScene, type Evolution } from './evolution';
+import { calm, keyed, type Ctx } from './parts';
 
 export interface Moment {
   readonly size: 'robot' | 'thing' | 'merge';
@@ -24,9 +25,8 @@ export function merge(ctx: Ctx, item?: ItemKey) {
   if (!ctx.act(item ? { kind: 'merge', item } : { kind: 'merge-all' }, 'merge', true)) return;
   const after = ctx.meta.info.bag;
   const gains = bagGains(before, after), spent = bagGains(after, before);
-  if (item) ctx.sheet(null);
   const best = gains.at(-1);
-  if (!best) { ctx.refresh(); return; }
+  if (!best) { ctx.sheet(null); return; }
   const v = pieceView(best.item);
   const inputs: ItemKey[] = [];
   // For a chain, the first step in this place has three real inputs in the old bag.
@@ -52,13 +52,28 @@ export function merge(ctx: Ctx, item?: ItemKey) {
 
 export function createMoment(sound: () => void, closed: () => void) {
   const { el, heading } = dialog('pm-moment', 'pm-moment-title', '');
-  const hide = () => { el.hidden = true; el.replaceChildren(); };
-  const next = () => { if (!el.hidden) { sound(); hide(); closed(); } };
+  let timer = 0, skip: (() => void) | null = null;
+  const hide = () => { clearTimeout(timer); skip = null; el.hidden = true; el.replaceChildren(); };
+  const close = () => { if (!el.hidden) { sound(); hide(); closed(); } };
+  const next = (escape = false) => {
+    if (skip) skip();
+    else if (escape || el.dataset['size'] !== 'evolve') close();
+  };
   return {
     el, hide, next,
-    show(m: Moment) {
-      heading.textContent = m.title;
+    show(m: Moment | Evolution) {
+      hide();
       el.dataset['size'] = m.size;
+      if (m.size === 'evolve') {
+        el.dataset['tier'] = String(m.after.form);
+        const { scene, finish } = evolutionScene(m, heading, close);
+        el.replaceChildren(scene);
+        el.hidden = false;
+        skip = () => { clearTimeout(timer); skip = null; finish(); };
+        if (calm()) skip(); else timer = window.setTimeout(skip, 3000);
+        return;
+      }
+      heading.textContent = m.title;
       el.dataset['tier'] = String(m.tier ?? '');
       const incoming = m.inputs?.map((item, i) => {
         const tile = itemArt(item);

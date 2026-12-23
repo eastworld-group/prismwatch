@@ -16,6 +16,15 @@ export function itemArt(key: ItemKey): HTMLElement {
 }
 
 const uris = new Map<string, string>();
+/** These depend on the entire outfit, so keep them only for the life of the sheet. */
+export function formPortrait(outfit: Outfit, silhouette: boolean): HTMLImageElement {
+  const el = h('img', `pm-portrait${silhouette ? ' pm-shadow' : ''}`);
+  el.src = svgDataUri(toSvg(getOutfitArt(outfit), { silhouette }));
+  el.alt = '';
+  el.draggable = false;
+  return el;
+}
+
 export function portrait(set: SetId, rank: HeroRank, silhouette = false): HTMLImageElement {
   const key = `${set}-${rank}-${silhouette}`, el = h('img', `pm-portrait${silhouette ? ' pm-shadow' : ''}`);
   if (!uris.has(key)) uris.set(key, svgDataUri(toSvg(getHeroArt(set, rank), { silhouette })));

@@ -98,7 +98,7 @@ export function createSettings(ctx: Ctx, onReset: () => void): Screen {
       const { settings } = meta.save;
       return {
         body: [
-          keyed(button('pw-plate pw-side pm-help', () => { ctx.sound('tap'); ctx.guide('run'); }, pic(ICONS.guide), 'How to play'), 'guide'),
+          keyed(button('pw-plate pw-side pm-help', () => { ctx.sound('tap'); ctx.guide('items'); }, pic(ICONS.guide), 'How to play'), 'guide'),
           group('Battle',
             choice('Speed', settings.speed, SPEEDS.map((v) => [v, `x${v}`] as const), (speed) => set({ speed }))),
           group('Sound', slider('sound', 'Sounds', 0, 100), slider('music', 'Music', 0, 100), choice('Soundtrack', settings.track, TRACK_NAMES, (track) => set({ track })), toggle('vibration', 'Vibration')),
