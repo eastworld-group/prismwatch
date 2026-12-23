@@ -1,6 +1,6 @@
 # Prismwatch: rules for every worker
 
-A portrait missile defense game for the browser, with roguelite upgrades. The hero is a rocket flyer in a 1930s Art Deco world (`docs/research/rocket-age.md`). Read `docs/GDD.md` first, then your task file. `GAME_PLAN.md` is the full plan.
+A portrait missile defense game for the browser, with roguelite upgrades. The hero is Rusty, a brass steam robot with a rocket pack: steampunk body, space-age gear of the 1950s (`docs/design/steam/STYLE.md`). Read `docs/GDD.md` first, then your task file. `GAME_PLAN.md` is the full plan.
 
 ## Hard rules
 - Edit only the paths your task file lists. If you need another file changed, say so in your report.

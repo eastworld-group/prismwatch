@@ -1,17 +1,15 @@
 # Status
 
-**The seventh version: every run has a plan, and a lost run still counts.**
+**The eighth version: Rusty is a brass steam robot with a rocket pack, and he becomes one of twelve types.**
 
 ## New in this version
-- After wave 1 the player picks a plan for the run: a family of cards, or a trade such as Glass cannon or Big gun
-- Five guests, others at other waves in every run: mechanic, dealer, wreck, copier, smith. The bar at the top shows who comes
-- The boss remembers: 35% of the damage stays until the stage is won, up to 60% of its health
-- The last boss fights alone, and a fight that cannot be won ends sooner
-- Nothing hangs in the air for good, and hits on the city grow with the stage. Before, a player who killed one machine could still beat stage 28
-- All 30 stages and their bosses measured again, one by one
-
-## Decided for the next version
-The look moves to the rocket age of the 1930s: Rusty as a person-sized flyer with a rocket pack in a Deco city. The names Rusty and Prismwatch stay. See `docs/research/rocket-age.md`
+- Rusty drawn from scratch: thick outlines, glowing goggles, red scarf, hat, coat and a fire in his chest. Steampunk body, space-age gear of the 1950s. Style guide: `docs/design/steam/STYLE.md`
+- Six suits with seven tiers of weapon, backpack, armour, core, helmet and glove. Every tier shows on him
+- The final build is a type with its own giant weapon and its own way of fighting: Rocket, Boulder, Swarm, Lightning, Laser, Fire, Prism, Frost, Blade, Gravity, Saw, Fortress. See `docs/ITEMS.md`
+- Six of them bring the weapon of the backpack to the front as the main gun
+- From tier 4 on Rusty has machine wings and hovers over the wall
+- Weapons picked in a run are bolted onto him, with a new picture at every rank
+- Bosses, enemies, city and menus stay as they were
 
 ## Already there
 - Six items to wear in seven tiers, three of a kind merge. Rusty grows through a road of 1, 3, 6, 12 and 24 forms
