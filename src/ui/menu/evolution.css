@@ -2,7 +2,7 @@
 .pm-lights { display: flex; justify-content: center; gap: .28em; }
 .pm-lights i {
   width: 1.34em; height: .48em; transform: skew(-16deg);
-  background: #091a20; box-shadow: inset 0 0 0 1px #52737a;
+  background: #141435; box-shadow: inset 0 0 0 1px #686b8f;
 }
 .pm-lights .on {
   background: var(--t); box-shadow: inset 0 2px #ffffff75, 0 0 .48em var(--t-deep);
@@ -16,8 +16,8 @@
 [data-place=items] .pm-stand .pm-living { position: relative; inset: auto; justify-self: center; }
 .pm-ui .pm-form-bar {
   position: relative; min-height: 44px; display: grid; justify-items: center; align-content: center;
-  gap: .38em; padding: .25em 1.7em; color: var(--bone); background: linear-gradient(#19343d, #10242b);
-  box-shadow: inset 0 -1px #38606b;
+  gap: .38em; padding: .25em 1.7em; color: var(--bone); background: linear-gradient(#2c2c58, #1e1e40);
+  box-shadow: inset 0 -1px #525689;
 }
 .pm-form-bar > .pw-pic { position: absolute; right: .65em; top: 50%; translate: 0 -50%; }
 .pm-ui .pm-form-bar.ready {
@@ -32,7 +32,7 @@
 /* The stage stays square even on a short phone. All distances scale with the drawing. */
 .pm-moment[data-size=evolve] {
   --land: 1.68s;
-  background: radial-gradient(ellipse closest-side at 50% 41%, #17323a, #071419 85%, #040d11);
+  background: radial-gradient(ellipse closest-side at 50% 41%, #2a2a55, #0f0f29 85%, #0a0a1b);
 }
 .pm-evolution {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -63,7 +63,7 @@
 .pm-evo-items .pm-item:is(:nth-child(2), :nth-child(5)) { --y: -53%; }
 .pm-evo-items .pm-item:nth-child(3n) { --y: 109%; }
 .pm-evolution .pm-moment-words { width: 100%; text-wrap: balance; }
-.pm-ui .pm-evolution h2 { color: var(--t); font-size: min(9cqw, 3.2em); overflow-wrap: anywhere; text-shadow: 0 3px #040d11, 0 0 .68em var(--t-deep); }
+.pm-ui .pm-evolution h2 { color: var(--t); font-size: min(9cqw, 3.2em); overflow-wrap: anywhere; text-shadow: 0 3px #0a0a1b, 0 0 .68em var(--t-deep); }
 .pm-evolution .pm-moment-foot { width: 100%; height: 4em; flex: none; }
 @container (max-height: 520px) {
   .pm-evo-stage { width: min(100%, 46cqh); }
@@ -139,13 +139,13 @@
 .pm-part-note, .pm-snap-preview { position: absolute; left: 50%; translate: -50% 0; z-index: 6; pointer-events: none; }
 .pm-part-note {
   top: calc(var(--st) + 3.5em); padding: .35em .7em; max-width: 98%; text-align: center;
-  background: #061419f5; color: #fff6de; box-shadow: inset 0 -2px var(--lamp);
+  background: #0f0f29f5; color: #fff6de; box-shadow: inset 0 -2px var(--lamp);
   white-space: nowrap; animation: pm-rise .92s both;
 }
 .pm-results .pm-part-note { top: calc(var(--st) + .4em); }
 .pm-frame:has(.pm-part-note) .pm-float { display: none; }
 .enter > .pm-scroll > .pm-rack:has(.pm-snap-on) { animation: none; }
-.pm-ui .pm-snap-preview { top: 20%; width: 10em; height: 12em; background: radial-gradient(closest-side, #0c1e25, transparent); }
+.pm-ui .pm-snap-preview { top: 20%; width: 10em; height: 12em; background: radial-gradient(closest-side, #181839, transparent); }
 .pm-ui .pm-living.pm-snap-on { transform-origin: 50% 95%; animation: pm-fit-bounce .38s .28s; }
 .pm-ui .pm-living.pm-snap-on .pm-fit-part { animation: pm-fit-in .31s cubic-bezier(.5,0,.9,.6) backwards; }
 .pm-ui [data-part=head].pm-fit-part { --from-y: -62px; }
