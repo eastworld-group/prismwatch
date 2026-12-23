@@ -23,7 +23,8 @@ export class Aim {
   draw(aim: AimState, muzzle: { readonly x: number; readonly y: number }, locked: boolean, byHand: boolean, beam: boolean, time: number, dt: number): void {
     const { gun, lock } = TUNING, { under } = this.layers, { solid, soft, glow } = this.atlas, turn = angleTo(aim.x, aim.y), dx = Math.sin(turn), dy = -Math.cos(turn);
     this.hold = clamp(this.hold + (locked ? dt * 8 : -dt * 5), 0, 1);
-    const bright = (byHand ? 1 : 0.75) * (0.8 + 0.2 * this.hold);
+    // The robot turns the gun itself, so its line is only a hint.
+    const bright = (byHand ? 1 : 0.36) * (0.8 + 0.2 * this.hold);
     // How far the muzzle lies beside the true line, to the right of it.
     const aside = (muzzle.y - gun.y) * dx - (muzzle.x - gun.x) * dy;
     // Two fans from the middle line, where the light is, to the edges, where there is none.

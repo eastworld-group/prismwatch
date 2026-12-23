@@ -1,8 +1,9 @@
 import type { RobotId, WeaponId } from '../../contracts';
-import { CARDS, CRATES, DRAFT, GEAR, PART_MAX, PARTS, PATH_AT, PATHS, PERK_TIERS, RUSTY_MAX, STAGES, TIER_NAMES, TRAITS, TURRET_MAX, WEAPON_MAX, WEAPONS } from '../../data';
+import { CARDS, CRATES, DRAFT, FAMILIES, GEAR, PART_MAX, PARTS, PATH_AT, PATHS, PERK_TIERS, RUSTY_MAX, STAGES, TIER_NAMES, TRAITS, TURRET_MAX, WEAPON_MAX, WEAPONS } from '../../data';
 import { lookTier } from '../../art/registry';
 import { button, h, pic } from '../game/dom';
 import { ICONS, shapeSvg, skillIcon } from '../game/icons';
+import { familySign } from '../game/pictures';
 import { portrait } from './art';
 import { gearIcon, PART_ICONS } from './gearIcons';
 import { mark, pathDef, robotDef, roadLevels, stageBoss, stageName, turretDef, WAVES, weaponAt } from './logic';
@@ -33,7 +34,12 @@ export function createGuide(ctx: Ctx): Guide {
     return [
       group('How a run works',
         fact(pic(ICONS.battle), `${WAVES} waves, then the boss`, 'Every run starts at wave 1 and takes a few minutes. The boss waits at the end. You can leave in the middle and go on later.'),
-        fact(pic(ICONS.reroll), 'Cards last for one run', 'You pick them as you fight. They are gone when the run ends, so every run plays differently.'),
+        fact(pic(ICONS.robots), 'The robot fights by itself', 'It aims, fires and uses its skill. You decide what it becomes.'),
+        fact(pic(ICONS.reroll), 'Cards last for one run', 'You pick them as you fight. They are gone when the run ends, so every run plays differently.')),
+      group('Families: three of one colour',
+        h('p', 'pm-dim', 'Every card belongs to a family. The third card unlocks its power, the sixth makes it huge.'),
+        ...FAMILIES.map((f) => { const row = fact(pic(familySign(f.id)), f.steps[0].name, f.steps[0].text); row.dataset['family'] = f.id; row.classList.add('pw-fam'); return row; })),
+      group('Stages',
         fact(pic(ICONS.goals), 'Winning a stage is your save point', 'The next stage stays open. Replay a stage to earn missing stars. Collect all three for a Prime crate.')),
       group('What you keep, win or lose',
         fact(pic(ICONS.coins), 'Coins and crates', 'A lost run pays too. The further you get, the more it pays.'),

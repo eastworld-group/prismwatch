@@ -49,7 +49,7 @@ export const PATHS: readonly PathDef[] = [
   {
     id: 'missile', name: 'Missile', text: 'Volleys that hunt, rockets that flatten a crowd', colour: 'green',
     robots: ['rook', 'hive'], weapons: ['seeker-missiles', 'siege-rocket', ['gravity-charge', 'arc-coil']],
-    road: road(['Rook', 'A stubborn siege robot'], ['Seeker Missiles', 'Your new main gun. Volleys curve to whatever you aim near'], ['Siege Rocket', 'Slow, with a huge blast'],
+    road: road(['Rook', 'A stubborn siege robot'], ['Seeker Missiles', 'Your new main gun. Volleys curve to their targets'], ['Siege Rocket', 'Slow, with a huge blast'],
       ['Evolve again', 'Stay Rook for bigger blasts, or become Hive and let drones hunt'], ['Third weapon', 'Gravity Charge for Rook, Arc Coil for Hive']),
     forks: forks(['Rook', 'Hive'],
       way('Rook', 'Bigger blasts, and a barrage across the whole sky', none),
@@ -63,7 +63,7 @@ export const PATHS: readonly PathDef[] = [
   {
     id: 'laser', name: 'Laser', text: 'A beam that never stops. Melt them or freeze them', colour: 'red',
     robots: ['juno', 'isla'], weapons: ['lance-laser', 'cryo-beam', ['scorch-jet', 'gravity-charge']],
-    road: road(['Juno', 'A reckless racer rebuilt as a gunner'], ['Lance Laser', 'Your new main gun. A beam along your aim that burns hotter on one target'], ['Cryo Beam', 'Slows whatever it touches'],
+    road: road(['Juno', 'A reckless racer rebuilt as a gunner'], ['Lance Laser', 'Your new main gun. A beam that burns hotter the longer it holds one target'], ['Cryo Beam', 'Slows whatever it touches'],
       ['Evolve again', 'Stay Juno for heat and speed, or become Isla and freeze the sky'], ['Third weapon', 'Scorch Jet for Juno, Gravity Charge for Isla']),
     forks: forks(['Juno', 'Isla'],
       way('Juno', 'Faster fire, more red damage, and an overdrive', none),
@@ -77,7 +77,7 @@ export const PATHS: readonly PathDef[] = [
   {
     id: 'blade', name: 'Blade', text: 'Spinning blades that slice through everything and come back', colour: 'blue',
     robots: ['nix', 'bram'], weapons: ['buzz-blade', 'arc-coil', ['rail-driver', 'shield-pylon']],
-    road: road(['Nix', 'All claws and edges, built from enemy scrap'], ['Buzz Blade', 'Your new main gun. A blade slices along your aim, then comes back the same way'], ['Arc Coil', 'Lightning that jumps between enemies'],
+    road: road(['Nix', 'All claws and edges, built from enemy scrap'], ['Buzz Blade', 'Your new main gun. A blade slices through a line, then comes back the same way'], ['Arc Coil', 'Lightning that jumps between enemies'],
       ['Evolve again', 'Stay Nix for extra card choices, or become Bram and build a fortress'], ['Third weapon', 'Rail Driver for Nix, Shield Pylon for Bram']),
     forks: forks(['Nix', 'Bram'],
       way('Nix', 'One more card to choose from, and all three fusions at once', none),

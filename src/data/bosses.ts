@@ -137,7 +137,7 @@ export const BOSSES: readonly BossDef[] = [
     ] },
   },
   {
-    id: 'twinpane', name: 'Twinpane', text: 'Aim across the mirror for Echo Shot. Look for the pane that flashes twice.',
+    id: 'twinpane', name: 'Twinpane', text: 'It copies itself in a mirror. Only the pane that flashes twice is real.',
     hp: 3500, armour: 0, radius: 92, y: 210, sway: 56,
     attacks: [
       attack('echo-shot', 'Echo Shot', 210, 90, [mark(146, 24, 55)], { damage: 20 }, 'mirror'),

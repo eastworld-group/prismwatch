@@ -67,7 +67,7 @@ export const TRAITS: Readonly<Record<WeaponId, readonly TraitDef[]>> = {
       ['Hot Wire', 'Fire leaps to a nearby target', { jumps: 1 }]],
     [['Smoke Screen', 'Slow enemies inside the cone', { slow: 0.25, slowTicks: 40 }],
       ['Fire Lance', 'Flames pierce two targets behind each hit', { pierce: 2 }]],
-    [['Double Torch', 'Aim a second cone at another group', { beams: 1 }],
+    [['Double Torch', 'A second cone at another group', { beams: 1 }],
       ['Spark Swarm', 'Flames release a small missile on each hit', { minis: 1, miniDamage: 1 }]]),
   'rail-driver': branches('rail-driver',
     [['Spall', 'Each hit scatters two small missiles', { minis: 2, miniDamage: 4 }],

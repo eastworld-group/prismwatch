@@ -186,7 +186,8 @@
 /* Four or five cards: the same lines, closer together. */
 .many .pw-card { grid-template-columns: 4.6em minmax(0, 1fr); }
 .many .pw-art .pw-pic { font-size: 3.6em; }
-.many .pw-card-body { gap: .04em; padding: .3em .7em .3em .65em; }
+.many .pw-card-body { position: relative; gap: .04em; padding: .32em .7em .32em .65em; } .many .pw-card-top { position: absolute; top: .55em; right: .7em; font-size: .92em; }
+.pw-picker:has(.many) .pw-plan { flex-wrap: nowrap; } .pw-picker:has(.many) .pw-plan li { padding: .2em .4em; gap: .25em; font-size: .84em; }
 .many .pw-word { font-size: 1.45em; } .many .pw-text { font-size: .96em; line-height: 1.18; } .many .pw-changes { display: none; } .many .pw-fam { margin-top: .1em; font-size: .86em; }
 
 /* ---------- Panels ---------- */

@@ -76,18 +76,24 @@ const scenes = {
   skill: ring('f', 32, 32, 25, 4) + boom(32, 32, 1.3),
   pull: foe(10, 14, .9) + foe(54, 14, .9) + arrow(20, 26, 135, .8) + arrow(44, 26, 225, .8) + dot('f', 32, 46, 11) + dot('k', 32, 46, 5),
   coins: dot('f', 24, 38, 16) + dot('k', 24, 38, 10) + dot('f', 43, 25, 14) + dot('k', 43, 25, 8),
-  wingmen: drone(14, 20, .9) + drone(50, 20, .9) + shot(14, 48, 1) + shot(32, 32, 1.3) + shot(50, 48, 1),
+  weaken: foe(24, 36, 1.6) + flame(14, 14, .9) + flame(32, 12, 1) + l('k', 'M24 22 20 34 28 40 24 50', 3) + arrow(52, 34, 180, 1.5),
+  napalm: p('f', 'M2 50C10 42 20 46 32 42 44 46 54 42 62 50 58 60 6 60 2 50Z') + flame(14, 38, 1.1) + flame(32, 32, 1.5) + flame(50, 38, 1.1) + shot(32, 9, .9, 'w', 180),
+  rush: shot(32, 32, 1.9) + l('f', 'M14 12V40M22 24V52M42 24V52M50 12V40', 4) + p('f', 'M27 50H37L32 63Z'),
+  explode: at(32, 32, 1, p('f', STAR), 12) + at(32, 32, 1.9, p('f', STAR)) + foe(32, 32, 1.3) + l('w', 'M8 10 14 16M56 10 50 16M8 54 14 48M56 54 50 48', 3),
+  cloud: p('f', 'M14 46A11 11 0 0 1 14 25 16 16 0 0 1 43 19 13 13 0 0 1 52 46Z') + foe(22, 35, .8) + foe(42, 35, .8) + l('w', 'M16 54V60M32 52V60M48 54V60', 3),
+  bigboom: at(32, 32, 2.2, p('f', STAR)) + dot('k', 32, 34, 12) + l('k', 'M32 22 38 13', 4) + dot('w', 28, 30, 3.5),
+  opener: [8, 20, 32, 44, 56].map((x) => shot(x, 40, 1, 'f')).join('') + p('w', 'M22 6 44 16 22 26Z') + l('w', 'M22 4V28', 3),
 } as const;
 type Scene = keyof typeof scenes;
 
 /** From the word on the card, so a word and its picture can never disagree. */
 const byWord: Record<string, Scene> = {
-  Burn: 'burn', 'Fire wall': 'firewall', Weaken: 'burn', Napalm: 'spread', 'More flames': 'spread', Spread: 'spread', Pull: 'pull', Embers: 'ember', 'Fire ring': 'ember', 'Stay hot': 'recharge', Split: 'split', Sweep: 'sweep',
-  Slow: 'slow', Freeze: 'freeze', Shatter: 'shatter', 'Freeze all': 'freezeAll', 'Thaw hit': 'shatter', Splinter: 'scatter', 'Cold cloud': 'freezeAll', Jump: 'jump', 'Long jump': 'jump', 'More beams': 'split', 'Freeze trap': 'freeze',
-  Fast: 'fast', Pulse: 'pulse', Recharge: 'recharge', Rush: 'fast', Refill: 'refill', Bounce: 'bounce', 'Twin bolt': 'energy', Pierce: 'pierce', Surge: 'critical',
-  Burst: 'burst', Wider: 'wider', Huge: 'huge', Twice: 'twice', 'Black hole': 'hole', 'Big boom': 'huge', Explode: 'burst', Mines: 'mines', 'More rockets': 'more', Double: 'more',
-  Drone: 'drone', Triple: 'triple', More: 'more', Chain: 'chain', Volley: 'volley', Revenge: 'revenge', Hunt: 'drone', Opener: 'volley', 'Extra shot': 'more', 'Extra blade': 'more', Scatter: 'scatter', 'Extra line': 'triple',
-  Heavy: 'heavy', Focus: 'focus', 'Wide eye': 'wideeye', Remember: 'focus', Critical: 'critical', Crack: 'crack', Finish: 'finish', 'Boss killer': 'boss',
+  Burn: 'burn', 'Fire wall': 'firewall', Weaken: 'weaken', Napalm: 'napalm', 'More flames': 'spread', Spread: 'spread', Pull: 'pull', Embers: 'ember', 'Fire ring': 'ember', 'Stay hot': 'recharge', Split: 'split', Sweep: 'sweep',
+  Slow: 'slow', Freeze: 'freeze', Shatter: 'shatter', 'Freeze all': 'freezeAll', 'Thaw hit': 'shatter', Splinter: 'scatter', 'Cold cloud': 'cloud', Jump: 'jump', 'Long jump': 'jump', 'More beams': 'split', 'Freeze trap': 'freeze',
+  Fast: 'fast', Pulse: 'pulse', Recharge: 'recharge', Rush: 'rush', Refill: 'refill', Bounce: 'bounce', 'Twin bolt': 'energy', Pierce: 'pierce', Surge: 'critical',
+  Burst: 'burst', Wider: 'wider', Huge: 'huge', Twice: 'twice', 'Black hole': 'hole', 'Big boom': 'bigboom', Explode: 'explode', Mines: 'mines', 'More rockets': 'more', Double: 'more',
+  Drone: 'drone', Triple: 'triple', More: 'more', Chain: 'chain', Volley: 'volley', Revenge: 'revenge', Hunt: 'drone', Opener: 'opener', 'Extra shot': 'more', 'Extra blade': 'more', Scatter: 'scatter', 'Extra line': 'triple',
+  Heavy: 'heavy', Focus: 'focus', 'Wide eye': 'wideeye', Remember: 'wideeye', Critical: 'critical', Crack: 'crack', Finish: 'finish', 'Boss killer': 'boss',
   Repair: 'repair', 'Push back': 'push', 'Last stand': 'last', Patch: 'repair', 'Second life': 'life', Salvage: 'repair', 'More cards': 'cards', Energy: 'energy', 'Skill up': 'skill',
   '2 cards': 'cards', '3 cards': 'cards', 'Rare card': 'cards', '2 rare cards': 'cards', '60 coins': 'coins',
 };
@@ -97,6 +103,8 @@ export const hasPicture = (card: CardDef) => 'weapon' in card.effect && card.eff
 /** A new weapon or a rank shows the weapon itself. Everything else shows what it does. */
 export function cardPicture(card: CardDef | null): string {
   if (card && (card.effect.kind === 'build' || card.effect.kind === 'rank')) return weaponIcon(card.effect.weapon);
+  // Two weapons that now work together.
+  if (card?.word === 'Combo' && card.needs?.weapons?.length === 2) return wrap(card.needs.weapons.map((w, i) => weaponIcon(w).replace('<svg', `<svg x="${i * 28}" y="${i * 28}" width="36" height="36"`)).join('') + plus(50, 14, 1, 'w'));
   const scene = card && byWord[card.word];
   return scene ? wrap(scenes[scene]) : cardIcon(card);
 }

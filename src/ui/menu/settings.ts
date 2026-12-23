@@ -100,9 +100,7 @@ export function createSettings(ctx: Ctx, onReset: () => void): Screen {
         body: [
           keyed(button('pw-plate pw-side pm-help', () => { ctx.sound('tap'); ctx.guide('run'); }, pic(ICONS.guide), 'How to play'), 'guide'),
           group('Battle',
-            choice('Speed', settings.speed, SPEEDS.map((v) => [v, `x${v}`] as const), (speed) => set({ speed })),
-            toggle('autoAim', 'Auto-aim', 'Turns the gun for you, slower and weaker than by hand'),
-            slider('aimSpeed', 'Aim speed', 50, 200, 'How far the gun turns for one slide')),
+            choice('Speed', settings.speed, SPEEDS.map((v) => [v, `x${v}`] as const), (speed) => set({ speed }))),
           group('Sound', slider('sound', 'Sounds', 0, 100), slider('music', 'Music', 0, 100), choice('Soundtrack', settings.track, TRACK_NAMES, (track) => set({ track })), toggle('vibration', 'Vibration')),
           group('Picture', slider('effects', 'Weapon effects', 30, 100, 'Lower makes warnings stand out'), toggle('shake', 'Screen shake'), toggle('flashes', 'Flashes')),
           group('Comfort',
