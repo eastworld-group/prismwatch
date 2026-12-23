@@ -55,3 +55,28 @@ Every role owns **one giant feature**, about a third of his whole area at tier 7
 
 ## Accessories are upgrades you can see
 Each slot must be recognisable on him from its icon. Seven tiers: 1 tin, dented · 2 copper, first own shape · 3 the suit's enamel · 4 brass, a moving part appears · 5 larger, second build shape · 6 runs hot: glow, steam · 7 white gold, everything open and lit. No tier only changes a colour.
+
+# The formula: steampunk body, 1950s space-age gear, rocketeer attitude
+
+Steam gives him brass, leather, rivets, pistons, chimneys. The space age of the 1950s gives him **tail fins, teardrop rockets, ray guns with rings, glass domes and valves, chrome stripes, orbit rings, starburst badges, radar dishes, atom glow**. Rule of thumb: tiers 1 to 3 are steam workshop, from tier 4 space-age machines grow on it, tier 7 is a rocket serial poster. The mix must look like one engineer built it: brass always holds the glass and chrome.
+
+# Twelve build types
+
+The path gives the suit. From tier 5 the build turns it into one of twelve types. Each has its own giant, its own black outline and its own shot. This table wins over the table of round 2 for tiers 5 to 7; tiers 1 to 4 lead towards both.
+
+| Suit, build | Type | The giant at tier 7 | Pack, wings | Colour of its glow |
+|---|---|---|---|---|
+| rook 0 | **ROCKET** | One huge finned teardrop rocket on a shoulder rail | Booster with tail fins, bomber wings | orange |
+| rook 1 | **BOULDER** | Steam catapult cannon: open drum with an iron-bound rock ball as big as his chest | Two chimneys, crane arms that hold spare boulders instead of wings | furnace red |
+| hive 0 | **SWARM** | Honeycomb rack fanned out over both shoulders, dozens of small rockets | Beehive boiler, dragonfly launch frames | amber |
+| hive 1 | **LIGHTNING** | Two tall coil towers with ball tops on his back, arcs between them, coil gun | Glass battery jars, orbit rings as wings | electric yellow white |
+| juno 0 | **LASER** | Ray rifle longer than he is tall, rings and lens | Slim racing engine, knife wings | teal |
+| juno 1 | **FIRE** | Flamethrower with a dragon-like horn bell and big fuel tanks | Tanks with fire windows, burner fins | red orange |
+| isla 0 | **PRISM** | Large cut crystal in a brass ring that splits light into a fan | Glass tube sunburst as wings | rainbow, mostly white |
+| isla 1 | **FROST** | Lighthouse freezer lamp under a glass dome, icicles | Cooling tower, radiator panels | ice blue |
+| nix 0 | **BLADE** | A halo of flying propeller blades behind him, disc launcher | Turbine, ringed rotors | violet |
+| nix 1 | **GRAVITY** | A dark sphere caught inside three orbit rings on his gun | Second sphere reactor, floating ring segments | deep purple with a white rim |
+| bram 0 | **SAW** | Circular saw as tall as his torso | Chain-drive boiler, half saw wheels | green |
+| bram 1 | **FORTRESS** | Tower shield and furnace gauntlet, small gun turret on the shoulder | Boiler with castle top, folding armour shutters | warm window light |
+
+Colours: orange, amber, teal, pale blue, violet and green stay the enamel of the six suits. The glow tells the type.
