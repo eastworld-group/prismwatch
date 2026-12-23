@@ -1,6 +1,6 @@
 import type { Build, Suit, Tier } from '../contract';
 import {
-  band, box, disc, e, f, facet, g, hub, ink, line, p, repeat, stud, trim, tube, xy,
+  band, box, disc, e, f, facet, g, hub, ink, line, p, patch, repeat, stud, trim, tube, xy,
   b, c, hot, is, l, ll, ls, m, ml, sun, w, wl
 } from '../kit';
 import { bell, cartridge, steam } from './nix';
@@ -51,12 +51,44 @@ function shield(t: Tier) {
     + (t === 7 ? repeat([-45, 45], x => stud(x, 7, w, 6)) + line('M-77 80L0 144L77 80', w, 6) : '');
 }
 
+function bastion(t: Tier) {
+  const metal = trim(t);
+  const plate = p('M-180 -88H-150V-62H-128V-96H-98V-62H-76V-88H-46L-51 41L-113 93L-175 41Z', m, 8) +
+    f('M-175 -82H-157V30L-115 82L-171 38Z', is) +
+    f('M-71 -83H-51L-56 38L-72 52Z', ml) +
+    p('M-158 -36L-113 -43L-68 -36V28L-113 71L-158 28Z', t >= 3 ? green : c, 5) +
+    f('M-155 -33L-113 -39V65L-155 26Z', t >= 3 ? pine : ls) +
+    p('M-181 -62L-113 -69L-45 -62V-41L-113 -49L-181 -41Z', metal, 5) +
+    line('M-109 -63L-52 -57', wl, 5) +
+    repeat([-166, -113, -60], (x, j) => xy(x, j === 1 ? -94 : -86,
+      box(-13, 0, 26, 24, 2, t >= 3 ? b : ml) + line('M-8 5H8', wl, 4))) +
+    (t === 1 ? xy(-113, 7, scale(1.44, windowAt(0, 0, t))) : windowAt(-113, 7, t)) +
+    (t >= 2 ? windowAt(-140, -1, t) + windowAt(-86, -1, t) : '') +
+    (t >= 3 ? line('M-163 32L-113 78L-63 32', metal, 7) : '') +
+    (t === 4 ? repeat([-166, -60], x => hub(x, -51, 12, 12, b) + stud(x, -51, m, 5)) : '');
+  return box(-232, -22, 232, 44, 5, m, 7) + line('M-219 -11H-11', ml, 6) +
+    band(-15, -32, 28, 64, metal, 6) + e(-6, 0, 6, 21, hot) +
+    xy(-149, 0, xy(113, 0, plate), 49);
+}
+
 function gun(t: Tier, build: Build) {
-  const len = reach(t), metal = trim(t), fort = t >= 5 && build === 1;
+  const len = reach(t), metal = trim(t), fort = build === 1;
   const axle = len - 132 * size(t);
   const handle = box(-18, -40, 36, 86, 5, l, 7) + box(-23, 32, 46, 17, 6, metal)
     + box(-49, -65, 126, 48, 10, m, 7) + box(-50, -68, 19, 54, 4, metal)
     + tube('M0 33L89 12L98 -32', b, 11);
+  if (t < 5) {
+    const s = .36 + t * .07, x = len - 147 * s;
+    const head = fort ? xy(len, 0, scale(.54 + t * .09, bastion(t))) : xy(x, 0, scale(s, saw(t))) +
+      tube('M34 0H' + x, m, 40) + line('M42 -12H' + x, ml, 6) +
+      line('M45 9H' + x, metal, 6) + hub(x, 0, 20, 20, metal, 6) + stud(x, 0, spark, 9) +
+      (t >= 3 ? xy(x, 0, scale(s, tube('M-143 -40Q-118 -158 19 -144', green, 21) +
+        line('M-135 -56Q-115 -128 -36 -137', mint, 6))) : '');
+    return handle + xy(0, -39,
+      (t === 4 ? tube('M44 7L60 36L91 28', c, 12) : '') + head +
+      (t === 1 ? patch(7, -3) : xy(8, -29, scale(.59 + .085 * t, cartridge(t, fort ? hot : green, fort ? sun : spark)))) +
+      (t === 4 ? hub(47, 0, 16, 16, b) + stud(47, 0, m, 6) : ''));
+  }
   const head = fort ? xy(axle, -39, scale(size(t), shield(t)), 69) :
     xy(axle, -39, g('scale(' + size(t) * .82 + ' ' + size(t) + ')', saw(t)), 69);
   const drive = fort ? '' : xy(axle, -39, scale(size(t),

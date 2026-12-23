@@ -11,6 +11,8 @@ export interface OutfitArt {
   suit: Suit | null;
   tiers: Tiers;
   build: Build;
+  /** The weapon can specialize before the rest of the suit. */
+  gunBuild?: Build;
   flying: boolean;
   wingTier?: Tier;
   side?: string;
@@ -261,7 +263,7 @@ export function glove(suit: Suit | null, i: Tier) {
 
 interface Layer { name: PartName; pivot: Point; svg: string; }
 export function layers(opts: OutfitArt) {
-  const { suit, build, flying, side, mate } = opts;
+  const { suit, build, gunBuild = build, flying, side, mate } = opts;
   const tiers = suit ? opts.tiers : bare;
   const rig = skeleton(opts);
   const { far, near, chest, hip, head, neck, aim, lean, look, pack, packTilt } = rig;
@@ -279,7 +281,7 @@ export function layers(opts: OutfitArt) {
     return at(hip, 0, mate ? cloth.replaceAll(suit.coat[0], ls).replaceAll(suit.coat[1], m) : cloth);
   };
   add('legs', hip, tails(true) + leg(suit, tiers.armour, far, side) + leg(suit, tiers.armour, near, side));
-  add('prop', far.palm, at(far.palm, aim, suit && tiers.gun ? suit.gun(tiers.gun, build) : popgun()) + at(far.palm, aim, fingers()));
+  add('prop', far.palm, at(far.palm, aim, suit && tiers.gun ? suit.gun(tiers.gun, gunBuild) : popgun()) + at(far.palm, aim, fingers()));
   add('armFront', far.shoulder, arm(suit, tiers.armour, far, side));
   add('body', chest, tails(false) + at(chest, lean, torso(suit, tiers.armour, tiers.core, mate)));
   // Wingmates wear a folded side cap with a brass cockade.

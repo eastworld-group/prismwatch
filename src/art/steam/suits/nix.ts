@@ -1,6 +1,6 @@
 import type { Build, Suit, Tier } from '../contract';
 import {
-  band, box, disc, e, f, facet, g, hub, line, p, repeat, stud, trim, tube, xy,
+  band, box, disc, e, f, facet, g, hub, line, p, patch, repeat, stud, trim, tube, xy,
   b, c, hot, is, l, ll, ls, m, ml, rim, sun, w, wl
 } from '../kit';
 
@@ -73,9 +73,44 @@ function rotor(t: Tier) {
     + hub(0, 0, 19, 19, trim(t)) + disc(0, 0, 10, t >= 6 ? light : violet);
 }
 
+// Three swept cutting edges slide out of the open end of the guide.
+function cutter(t: Tier) {
+  const vane = p('M-27 10Q-81 -57 8 -82Q-14 -53 22 -23L13 10Z', '#b7c8d7', 7) +
+    f('M-36 -17Q-51 -56 3 -77Q-30 -53 -36 -17Z', light) +
+    f('M-24 -5Q-40 -31 -8 -59Q-7 -39 17 -21Z', violet);
+  return spin(3, vane) + disc(0, 0, 31, plum, 6) + disc(0, 0, 23, lilac) +
+    hub(0, 0, 14, 14, trim(t)) + stud(0, 0, light, 6);
+}
+
+function emitter(t: Tier) {
+  const ring = 'M-70 0A70 70 0 1 0 70 0A70 70 0 1 0 -70 0';
+  return tube(ring, trim(t), 15) + line('M-67 -4A67 67 0 0 1 67 -4', lilac, 6) +
+    disc(0, 0, 48, '#8922e2', 5) + disc(0, 0, 41, light, 0) + disc(-3, 3, 38, '#120d24', 0) +
+    f('M-35 7Q-14 38 27 19Q-15 60 -35 7Z', '#492383') +
+    f('M3 -29L8 -21L17 -19L9 -15L6 -8L2 -15L-6 -17L1 -21Z', light) +
+    (t >= 2 ? xy(0, 0, tube('M-75 0Q0 39 75 0', lilac, 8) + line('M-65 5Q0 31 67 3', light, 3), -26) : '') +
+    (t >= 3 ? repeat([-90, 90], a => xy(0, 0, hub(70, 0, 13, 13, violet) + stud(70, 0, light, 6), a)) : '') +
+    (t === 4 ? xy(0, 0, tube('M-79 0Q0 53 79 0', trim(t), 7), 25) : '');
+}
+
 function gun(t: Tier, build: Build) {
-  const len = reach(t), metal = trim(t), mass = t >= 5 && build === 1;
-  const receiver = box(-17, -36, 33, 83, 5, l, 6) + box(-22, 32, 44, 16, 4, metal)
+  const len = reach(t), metal = trim(t), mass = build === 1;
+  const grip = box(-17, -36, 33, 83, 5, l, 6) + box(-22, 32, 44, 16, 4, metal);
+  if (t < 5) {
+    const s = .66 + t * .1, x = len - (mass ? 78 : 82) * s;
+    const guide = mass ? '' : facet('M-125 -31L-92 -43L-50 -17L-29 32L-5 54L47 58L11 76L-70 65L-112 21Z',
+      m, 'M-121 -25L-76 17L-57 53L10 71L-68 61L-108 19Z', 'M-94 -38L-58 -17L-80 -17Z') +
+      line('M-93 -5L-53 46L14 62', t >= 3 ? lilac : light, 9) +
+      (t >= 3 ? p('M-114 -28L-100 -62L-48 -75L-64 -53Z', violet, 6) + line('M-100 -56L-65 -65', lilac, 5) : '') +
+      (t === 4 ? p('M-84 19L-60 58L-118 87Z', violet, 6) + line('M-104 72L-81 52', light, 4) : '');
+    return grip + xy(0, -39,
+      box(-43, -25, x + 43 - 61 * s, 50, 10, m, 7) + line('M-33 -15H' + (x - 64 * s), ml, 6) +
+      band(-34, -29, 18, 58, metal) +
+      (t >= 2 ? tube('M-28 10L18 37L55 9', t >= 3 ? violet : c, 9) : '') +
+      (t === 1 ? patch(19, 0) : xy(-5, -24, scale(.61 + t * .06, cartridge(t, mass ? '#5516b7' : violet, lilac)))) +
+      xy(x, 0, scale(s, mass ? emitter(t) : guide + xy(0, 0, cutter(t), -36))));
+  }
+  const receiver = grip
     + box(-45, -64, 132, 48, 12, m, 7) + box(-45, -66, 19, 52, 4, metal)
     + line('M-17 -28H20', rim, 3)
     + box(46, -54, len - 47, 30, 6, is, 6) + line('M66 -40H' + (len - 8), metal, 10);
