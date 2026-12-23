@@ -3,8 +3,8 @@ import { CARDS, CHAPTERS, FAMILIES, huntOf, lessonOf, STAR_GOALS, starPay, START
 import { paintCity } from '../../render/game/city';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { portrait } from './art';
-import { setDef } from './inventory';
+import { gunArt, portrait } from './art';
+import { setDef, tierOf } from './inventory';
 import { CRATE_ART } from './icons';
 import { familySign } from '../game/pictures';
 import { bossProgress, chapterOf, frontier, stageBoss, stageBossTraits, stageLook, stageName, stageTrophy, stageTwists, WAVES } from './logic';
@@ -141,7 +141,9 @@ export function createStages(ctx: Ctx): Stages {
             stepper('Next chapter', ICONS.right, chapter < CHAPTERS.length - 1, () => turn(1), 'chapter-up')),
           ...here.map((s) => {
             const left = info.milestones(s.id).filter((m) => !m.done).length, boss = stageBoss(s.id);
-            const set = huntOf(s.id);
+            const set = huntOf(s.id), gun = info.guns.find(g => g.gun === s.gun);
+            const drop = gun ? `Boss has: ${gun.name}` : `Drops ${setDef(set).name} pieces`;
+            const picture = gun ? gunArt(gun.gun, save.worn.gun ? tierOf(save.worn.gun) : 1) : portrait(set, 1);
             const tag = h('span', 'pm-place-tag', stageStars(s.stars),
               !s.open ? pic(ICONS.padlock) : left ? h('span', 'pm-left', pic(CRATE_ART.salvage), `x${left}`) : null);
             const goals = starGoals(STAR_GOALS.map(({ text }, i) => ({ text, have: s.stars[i]!, fresh: false })));
@@ -167,7 +169,7 @@ export function createStages(ctx: Ctx): Stages {
                 if (!expand) return;
                 show(true);
                 entry.scrollIntoView({ block: 'nearest' });
-              }, h('span', 'pm-drop-set', portrait(set, 1), `Drops ${setDef(set).name} pieces`), ...progress);
+              }, h('span', 'pm-drop-set', picture, drop), ...progress);
             const show = (on: boolean) => {
               detail.hidden = !on;
               place.setAttribute('aria-expanded', String(on));
@@ -177,7 +179,7 @@ export function createStages(ctx: Ctx): Stages {
             if (s.id === open) show(true); else { detail.hidden = true; place.setAttribute('aria-expanded', 'false'); }
             if (!s.open) {
               place.classList.add('locked');
-              place.setAttribute('aria-label', `Stage ${s.id}, ${stageName(s.id)}, locked, drops ${setDef(set).name} pieces, 0 of ${s.stars.length} stars`);
+              place.setAttribute('aria-label', `Stage ${s.id}, ${stageName(s.id)}, locked, ${drop}, 0 of ${s.stars.length} stars`);
             }
             const entry = h('div', 'pm-stage-entry', place, detail);
             return entry;

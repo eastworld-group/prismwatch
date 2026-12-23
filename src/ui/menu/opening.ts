@@ -58,7 +58,7 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
       return bag.find(b => b.item === k)?.merges ? 'Can merge' : 'In the bag';
     });
     const tiles = pieces.map((key, i) => {
-      const v = pieceView(key), li = h('li', 'wait', itemArt(key), h('strong', 'pm-tier-name', v.name), h('span', '', v.tierName), h('em', places[i] === 'Worn now' ? 'worn' : '', places[i]!));
+      const v = pieceView(key, ctx.meta.info), li = h('li', 'wait', itemArt(key, ctx.meta.save.build), h('strong', 'pm-tier-name', v.name), h('span', '', v.tierName), h('em', places[i] === 'Worn now' ? 'worn' : '', places[i]!));
       li.dataset['tier'] = String(v.tier);
       return li;
     });

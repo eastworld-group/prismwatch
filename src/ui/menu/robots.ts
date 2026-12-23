@@ -31,7 +31,7 @@ export function createRobots(ctx: Ctx, stages: Stages): Screen {
       const pieces = SLOTS.map(slot => {
         const tier = have[slot], full = own ? !!tier : needs === null || tier >= needs;
         const label = `${tier ? tierName(tier) : '–'}${!own && needs ? ` / ${tierName(needs)}` : ''}`;
-        const tile = h('span', `pm-slot pm-required ${full ? 'full' : ''}`, itemArt(piece(slot)),
+        const tile = h('span', `pm-slot pm-required ${full ? 'full' : ''}`, itemArt(piece(slot), save.build),
           h('strong', 'pm-slot-level', label), full ? pic(ICONS.check) : null);
         tile.setAttribute('role', 'img');
         tile.setAttribute('aria-label', `${slotDef(slot).name} · ${label}`);

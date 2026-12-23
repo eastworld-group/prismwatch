@@ -1,4 +1,4 @@
-import type { CrateId, Goal, MenuActions, Meta, MetaAction, UiSound, WeaponId } from '../../contracts';
+import type { CrateId, Goal, GunId, MenuActions, Meta, MetaAction, UiSound, WeaponId } from '../../contracts';
 import { bar, button, h, pic, type PressButton } from '../game/dom';
 import { weaponIcon } from '../game/icons';
 import { COIN, CRATE_ART } from './icons';
@@ -32,6 +32,7 @@ export interface Ctx {
   /** What lies under the thumb has just changed, so a second tap must not count yet. */
   guard(): void;
   chooseRoad(): void;
+  weapons(preview?: GunId): void;
   /** The map, where the colour is chosen. */
   chooseColour(): void;
   /** Marks elements for a short burst after the next draw. */

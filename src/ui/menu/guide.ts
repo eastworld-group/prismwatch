@@ -51,18 +51,19 @@ export function createGuide(ctx: Ctx): Guide {
 
   function items(): HTMLElement[] {
     return [group('Rusty’s road',
-      fact(formPortrait(meta.info.outfit, false), 'Path', 'After two runs, pick Missile, Laser or Blade.'),
-      fact(portrait('rook', 1), 'Suit', 'At C, pick one of two suits.'),
-      fact(pic(ICONS.weapons), 'Side path', 'At B, add a weapon from another path.'),
-      fact(pic(ICONS.crossroads), 'Final build', 'At S, choose how Rusty fights.'),
-      fact(pic(ICONS.ascension), `${FINALS} final forms`, 'Change any choice for coins. Keep your items and levels.')),
+      fact(formPortrait(meta.info.outfit, false), 'Path', 'After two runs, pick a path and get its first weapon.'),
+      fact(itemArt(meta.save.worn.gun ?? itemKey('rook', 'gun', 1), meta.save.build), 'Weapons', 'Bosses hold twelve weapons. Beat them to get theirs. Swap for free, the tier stays.'),
+      fact(portrait('rook', 1), 'Suit', 'Your weapon sets your path, suit and backpack. At C, choose a suit and its weapon.'),
+      fact(pic(ICONS.weapons), 'Side path', 'At B, add a weapon from another path. Change it for coins.'),
+      fact(pic(ICONS.crossroads), 'Final build', 'At S, pick a weapon. Your final build follows it.'),
+      fact(pic(ICONS.ascension), `${FINALS} final forms`, 'Your weapon and side path decide your final form.')),
     group('Items',
-      fact(itemArt(itemKey('rook', 'gun', 1)), 'Evolution', 'Get all six items to the next tier. Rusty evolves.'),
-      fact(itemArt(itemKey('rook', 'pack', 2)), 'Wear', 'Tap a bag item to wear it. Your weapon and backpack follow your suit.'),
+      fact(pic(ICONS.ascension), 'Evolution', 'Get all six items to the next tier. Rusty evolves.'),
+      fact(itemArt(itemKey('rook', 'pack', 2)), 'Wear', 'Tap a bag item to wear it. Weapon parts raise the tier for all weapons.'),
       fact(itemArt(itemKey('rook', 'armour', 3)), 'Gear', 'Armour, core, helmet and glove have sets. Match 2 or 4 for a bonus.'),
       fact(pic(COIN), 'Levels', 'Coins raise a place. Its level stays when you swap items.')),
     group('Merging',
-      fact(pic(MERGE_ICON), 'Merge', `${MERGE} for the same place and tier make one tier higher. Choose the gear set in Robots.`)),
+      fact(pic(MERGE_ICON), 'Merge', `${MERGE} for the same place and tier make one tier higher. Choose the gear set in Crew.`)),
     group('Wingmate',
       fact(portrait('hive', 1), 'Fight together', `Collect another robot’s four pieces of gear, plus any weapon and backpack. All six need ${tierName(HERO.tiers[0])} or better. You keep them.`))];
   }

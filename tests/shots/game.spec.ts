@@ -303,7 +303,7 @@ test('home shows one suggestion, one place and Play, and never scrolls', async (
   const cases = [
     ['a path to choose', { runs: 4, coins: 60 }, 'Choose your path'],
     ['a chest', { crates: { salvage: 1, prime: 0 } }, 'Open a'],
-    ['an evolution', { crates: { salvage: 0, prime: 0 }, way: 'missile', robot: 1, side: 1, form: 5, build: 1, ...kit('hive', 6) }, 'Evolve into Blazing Stormcaller'],
+    ['an evolution', { crates: { salvage: 0, prime: 0 }, way: 'missile', robot: 1, side: 1, form: 5, build: 1, seen: ['gun-hive-1'], ...kit('hive', 6) }, 'Evolve into Blazing Stormcaller'],
     ['nothing to press', { crates: { salvage: 0, prime: 0 }, form: 6, partner: 'rook', heroes: { rook: 1 }, runs: 30 }, null],
   ] as const;
   for (const [name, change, offer] of cases) {

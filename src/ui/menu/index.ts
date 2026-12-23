@@ -22,7 +22,7 @@ import { calls, groupOf, GROUPS, landing, mustChoose, openTabs, seenId, unexplai
 import { createMoment } from './moment';
 import { createOpening } from './opening';
 import { FLOAT_MS, amount, counter, fill, keyed, replay, type Ctx, type Screen } from './parts';
-import { createItems } from './items';
+import { createItems, weaponSheet } from './items';
 import { createRobots } from './robots';
 import { createResults } from './results';
 import { createSettings } from './settings';
@@ -83,6 +83,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       const { power } = meta.info, ok = meta.act(action), gain = meta.info.power - power;
       if (!ok) { sound('refuse'); bursts = []; }
       else if (name) { sound(name); if (name === 'level-up' || name === 'buy' || name === 'merge') buzz(12); }
+      if (ok && action.kind === 'arm' && results.el.hidden) armed = true;
       if (!quiet) draw();
       if (ok && gain > 0 && action.kind !== 'evolve' && !root.hidden && results.el.hidden) { if (place === 'home') home.cheer(gain); else float(gain); }
       return ok;
@@ -102,7 +103,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       if (m.size === 'evolve') { choice.hide(); pressed = 'form-bar'; }
       if (m.size === 'merge' || m.size === 'evolve') sheet.show(null);
       buzz(30);
-      moment.show(m);
+      moment.show(m, meta.save.build);
       settle(MOMENT_PAUSE);
     },
     ask(question, run) {
@@ -127,6 +128,11 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     },
     openCrates(queue, opened) { opening.show(queue, opened); settle(CRATE_PAUSE); },
     guard: () => presses.rearm(),
+    weapons(preview) {
+      if (place !== 'items') go('items');
+      ctx.sheet(weaponSheet(ctx, preview));
+      ctx.guard();
+    },
     chooseColour() { ctx.sheet(stages.map()); },
     chooseRoad() {
       if (root.hidden || !choice.el.hidden || !(mustChoose(meta) || (meta.info.form.ready && meta.info.form.asks))) return;
@@ -238,7 +244,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   }
 
   // The last outfit actually shown. A merge can change several pieces behind a moment.
-  let worn = meta.save.worn;
+  let worn = meta.save.worn, armed = false;
   function draw(): void {
     if (root.hidden) return;
     const before = worn;
@@ -262,7 +268,8 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     sheet.draw();
     if (key) focusKey(key);
     burst(frame);
-    if (place === 'items' || place === 'crates') snapParts(meta, frame, before);
+    if (place === 'items' || place === 'crates') snapParts(meta, frame, before, armed);
+    armed = false;
   }
   function focusKey(key: string): void {
     if (key && results.el.hidden) frame.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });

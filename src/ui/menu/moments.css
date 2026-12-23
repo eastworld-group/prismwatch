@@ -190,3 +190,14 @@
 .compact .pm-boss-track { height: .62em; }
 .pm-boss-bar.compact strong { font-size: 1em; }
 .pm-boss-bar.compact > span:first-of-type { white-space: nowrap; }
+
+.pm-new-weapon {
+  display: grid; grid-template-columns: minmax(0, 31fr) minmax(0, 69fr); gap: .6em .8em;
+  align-items: center; padding: .8em; line-height: 1.25; box-shadow: inset 0 2px var(--path);
+  background: radial-gradient(ellipse at 15% 35%, #345863, #10262e 65%);
+}
+.pm-ui .pm-new-weapon h2 { line-height: 1.05; color: #fff1cf; font-size: 1.65em; margin: .08em 0 .22em; }
+.pm-new-weapon > :is(button, p) { grid-column: 1 / -1; text-align: center; }
+.pm-new-weapon button { font-size: 1.2em; }
+.pm-new-weapon button:disabled { color: var(--dim); }
+.pm-results:has(.pm-new-weapon) .pm-find { width: 23%; overflow-wrap: anywhere; grid-template-columns: minmax(0, 1fr); }

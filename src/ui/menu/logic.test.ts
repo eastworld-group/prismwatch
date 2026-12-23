@@ -1,10 +1,10 @@
-import { roadInfo } from '../../meta/road';
-import { changeView, choiceLabel, FINALS, roadOutfit, roadRows } from './road';
+import { gunInfo, roadInfo } from '../../meta/road';
+import { branchGun, changeView, choiceLabel, FINALS, gunOutfit, roadOutfit, roadRows } from './road';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, SAVE_VERSION, type FormInfo, type ItemKey, type MetaInfo, type Save } from '../../contracts';
-import { ITEMS, itemKey, SCAR, STAGES, TIER_NAMES } from '../../data';
+import { gunParts, ITEMS, itemKey, perksOf, SCAR, STAGES, TIER_NAMES } from '../../data';
 import { bagGains, bagRows, betterFind, formProgress, formView, huntStage, levelView, mergeView, newParts, pieceView, setBonuses, suggestion } from './inventory';
-import { beatenBy, bossProgress, crateQueue, frontier, itemSeen, landing, openTabs, runTitle, seenId, stageBoss, stageBossTraits, stageName, waits, type Known } from './logic';
+import { beatenBy, bossProgress, crateQueue, frontier, itemSeen, landing, openTabs, runTitle, seenId, stageBoss, stageBossTraits, stageName, unseenGuns, waits, type Known } from './logic';
 
 const levels = { gun: 1, pack: 1, armour: 1, core: 1, helmet: 1, glove: 1 };
 const empty = { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null };
@@ -65,6 +65,13 @@ describe('pages', () => {
     expect(waits(known({ bag }), 'rusty', 0)).toBe(true);
     expect(waits(known({ bag, affordable: { slots: ['gun'], turrets: [] } }, { seen: [itemSeen('rook-gun:1')] }), 'rusty', 0)).toBe(false);
   });
+  it('keeps weapon news separate from bag pieces', () => {
+    const progress = { ...save, way: 'missile', guns: ['rook-0', 'isla-1'], seen: ['gun-rook-0'] } as const;
+    const info = { guns: gunInfo(progress) };
+    expect(unseenGuns(known(info, progress)).map(g => g.name)).toEqual(['Frost Lamp']);
+    expect(waits(known(info, progress), 'rusty', 0)).toBe(true);
+    expect(waits(known(info, { seen: [...progress.seen, 'gun-isla-1'] }), 'rusty', 0)).toBe(false);
+  });
   it('opens a waiting chest first, and saves the best for last', () => {
     const state = known({ features: { ...features, crates: true, orders: true } }, {
       seen: [seenId('crates'), seenId('orders')], crates: { prime: 1, salvage: 2 },
@@ -109,12 +116,22 @@ describe('the road', () => {
     expect(names.size).toBe(24);
     expect(FINALS).toBe(names.size);
   });
+  it('starts each branch at its first weapon and previews the exact tiers worn', () => {
+    const road = roadInfo(volcano);
+    expect(roadRows(road).map(row => row.nodes.map(n => branchGun(road, n.action)))).toEqual([
+      ['rook-0', 'juno-0', 'nix-0'], ['rook-0', 'hive-0'], [null, null], ['rook-0', 'rook-1'],
+    ]);
+    const state = { ...volcano, worn: { ...empty, gun: 'rook-gun:5', pack: 'rook-pack:2' } } as const;
+    expect(gunOutfit(state, 'isla-1')).toMatchObject({
+      robot: 'isla', build: 1, items: { gun: { set: 'isla', tier: 5 }, pack: { set: 'isla', tier: 2 }, core: null },
+    });
+    expect(state.worn.gun).toBe('rook-gun:5');
+  });
   it('quotes the change price, checks the exact balance and names the resulting build', () => {
-    const road = roadInfo(laser), alt = roadRows(road)[1]!.nodes[1]!;
-    expect(changeView({ ...laser, coins: 299 }, road, alt)).toEqual({ short: 1, name: 'Laser Hive', button: 'Need 1 more coin' });
-    expect(changeView({ ...laser, coins: 300 }, road, alt).button).toBe('Change for 300');
-    const other = roadRows(roadInfo(volcano))[2]!.nodes[1]!;
-    expect(changeView(volcano, roadInfo(volcano), other).name).toBe('Earthsplitter');
+    const road = roadInfo(laser);
+    expect(changeView({ ...laser, coins: 299 }, road, 1)).toEqual({ short: 1, name: 'Blade Rook', button: 'Need 1 more coin' });
+    expect(changeView({ ...laser, coins: 300 }, road, 1).button).toBe('Change for 300');
+    expect(changeView(volcano, roadInfo(volcano), 1).name).toBe('Earthsplitter');
   });
 });
 
@@ -200,6 +217,15 @@ describe('bag and sheet', () => {
     }
     expect(pieceView('rook-armour:3')).toMatchObject({ name: 'Castle Plate', bonus: '+45 city health' });
     expect(levelView(known({ slots: { ...slots, armour: { ...max, level: 5 } } }).info, 'armour').next?.level).toBe(15);
+  });
+  it('shows the name and perks of each weapon even at the first tier', () => {
+    for (const gun of gunInfo(save)) {
+      const [set, build] = gunParts(gun.gun);
+      const item = ITEMS.find(i => i.slot === 'gun' && i.set === set)!;
+      const v = pieceView(itemKey(set, 'gun', 1), gun);
+      expect(v.name).toBe(gun.name);
+      expect(v.perks.map(p => p.text)).toEqual(perksOf(item, build).map(p => p.text));
+    }
   });
   it('merges gear for the goal and weapons and backpacks for Rusty', () => {
     const bag = [entry('nix-core:1', 1, true, true), entry('rook-core:1', 2, false, true), entry('juno-core:1', 1, false, true),

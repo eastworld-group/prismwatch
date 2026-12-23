@@ -1,11 +1,12 @@
 import { SLOTS, type Form, type FormInfo, type ItemSlot, type Meta, type Outfit, type PartName, type Save } from '../../contracts';
 import { FEATURE_UNLOCK, FORMS, itemKey, WAY_DEFS } from '../../data';
+import { holding } from '../../meta/road';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { getOutfitArt } from '../../art/registry';
 import { formPortrait, itemArt, living } from './art';
-import { formView, itemDef, newParts, slotDef, tierName } from './inventory';
-import { changeView, FINALS, roadOutfit, roadRows, TITLES, type RoadNode } from './road';
+import { formView, pieceView, newParts, slotDef, tierName } from './inventory';
+import { branchGun, changeView, FINALS, roadOutfit, roadRows, TITLES, type RoadNode } from './road';
 import { mustChoose } from './logic';
 import { keyed, type Ctx, type Sheet } from './parts';
 
@@ -34,13 +35,15 @@ export function formBar(ctx: Ctx) {
 
 function askChange(ctx: Ctx, node: RoadNode) {
   const { save, info } = ctx.meta, { road } = info;
-  const { short, name, button } = changeView(save, road, node);
+  if (node.action.ask !== 'side') return;
+  const { to } = node.action;
+  const { short, name, button } = changeView(save, road, to);
   ctx.sound('tap');
   ctx.ask({
     title: `Change to ${name}?`,
     text: `${TITLES[node.action.ask]}: ${node.name}. ${node.text}. Items and levels stay. Costs ${road.price} coins.`,
     no: 'Keep', yes: button, change: true, disabled: !!short,
-  }, () => ctx.act({ kind: 'change', ask: 'side', to: node.action.to as 0 | 1 }, 'buy'));
+  }, () => ctx.act({ kind: 'change', ask: 'side', to }, 'buy'));
 }
 
 function formSheet(ctx: Ctx): Sheet {
@@ -74,16 +77,21 @@ function formSheet(ctx: Ctx): Sheet {
         }
         const nodes = row.nodes.map(node => {
           const { action, state, name } = node;
-          const image = formPortrait(roadOutfit(save, step, action), state === 'ahead');
+          const gun = branchGun(road, action);
+          const look = gun ? roadOutfit({ ...save, ...holding(gun) }, step) : roadOutfit(save, step, action);
+          const image = formPortrait(look, state === 'ahead');
           const caption = h('strong', '', name);
-          const tile = state === 'dim' ? button('pm-road-choice dim', () => askChange(ctx, node), image, caption)
+          const tile = gun ? button(`pm-road-choice ${state}`, () => {
+            ctx.sound('tap'); ctx.weapons(gun);
+          }, image, caption) : state === 'dim' ? button('pm-road-choice dim', () => askChange(ctx, node), image, caption)
             : h('div', `pm-road-choice ${state}`, image, caption);
-          if (state === 'dim') tile.setAttribute('aria-label', `Change to ${name}`);
+          if (gun) tile.setAttribute('aria-label', `See ${name} weapons`);
+          else if (state === 'dim') tile.setAttribute('aria-label', `Change to ${name}`);
           if (state === 'taken') tile.setAttribute('aria-current', 'true');
           return keyed(tile, `road-${row.ask}-${action.to}`);
         });
         const ahead = row.nodes.every(n => n.state === 'ahead');
-        const head = h('div', 'pm-road-label', h('strong', '', TITLES[row.ask]), h('span', 'pm-dim', ahead ? need : 'Tap to change'));
+        const head = h('div', 'pm-road-label', h('strong', '', TITLES[row.ask]), h('span', 'pm-dim', ahead ? need : row.ask === 'side' ? 'Tap to change' : 'See weapons'));
         const fork = h('section', 'pm-road-fork', head, h('div', 'pm-road-row', ...nodes));
         fork.dataset['ask'] = row.ask;
         tree.append(fork);
@@ -114,7 +122,7 @@ export function evolutionScene({ before, after, from, to }: Evolution, heading: 
   heading.textContent = to;
   const items = SLOTS.map((slot, i) => {
     const piece = before.items[slot]!;
-    const tile = itemArt(itemKey(piece.set, slot, piece.tier));
+    const tile = itemArt(itemKey(piece.set, slot, piece.tier), before.build);
     tile.style.setProperty('--i', String(i));
     return tile;
   });
@@ -140,15 +148,17 @@ const JOINTS: Record<ItemSlot, readonly PartName[]> = {
 const PARTS = { gun: 'arm', glove: 'glove', helmet: 'head', armour: 'body', pack: 'backpack', core: 'core' };
 
 /** Move the new drawing itself so each part meets its own joint, even on a mixed outfit. */
-export function snapParts(meta: Meta, page: HTMLElement, before: Save['worn']) {
-  if (before === meta.save.worn) return;
-  const parts = newParts(before, meta.save);
+export function snapParts(meta: Meta, page: HTMLElement, before: Save['worn'], armed = false) {
+  if (!armed && before === meta.save.worn) return;
+  const parts = armed && meta.save.worn.gun
+    ? [{ item: meta.save.worn.gun, slot: 'gun' as const, id: null }]
+    : newParts(before, meta.save);
   const first = parts[0];
   if (!first) return;
   const { outfit } = meta.info;
   const target = page.querySelector<HTMLElement>('.pm-stand .pm-living, .pm-result-head .pm-living');
   const robot = target ?? living(outfit, 'pm-snap-preview');
-  const message = parts.length === 1 ? `New ${PARTS[first.slot]}: ${itemDef(first.item).name}` : `${parts.length} new parts`;
+  const message = armed ? meta.info.guns.find(g => g.held)!.name : parts.length === 1 ? `New ${PARTS[first.slot]}: ${pieceView(first.item, meta.info).name}` : `${parts.length} new parts`;
   const line = h('strong', 'pm-part-note', message);
   line.setAttribute('role', 'status');
   page.querySelector('.pm-part-note')?.remove();
@@ -156,7 +166,7 @@ export function snapParts(meta: Meta, page: HTMLElement, before: Save['worn']) {
   if (!target) page.append(robot);
   robot.classList.add('pm-snap-on');
   for (const { item, slot, id } of parts) {
-    meta.act({ kind: 'seen', id });
+    if (id) meta.act({ kind: 'seen', id });
     for (const name of JOINTS[slot]) robot.querySelector(`[data-part="${name}"]`)?.classList.add('pm-fit-part');
     // The core shares the body layer. Fly its own drawing over the furnace.
     if (slot === 'core') {
