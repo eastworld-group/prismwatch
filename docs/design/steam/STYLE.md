@@ -36,3 +36,22 @@ Wings are machines with spar, hinge and piston. No feathers.
 
 ## Ours alone
 References show level of finish and mood only. Do not copy any character, pose, weapon or costume from them. Not allowed: a finned gold helmet, a double-buttoned flight jacket, feather wings, a heavy with minigun and tower shield, animal robots.
+
+# Round 2: six roles, six slots of accessories, one Rusty
+
+Round 1 decided the common base: **the Laser artist's Rusty** (head with brow and jaw, joints, stance, line and shading helpers). The Missile artist's launchers and the Blade artist's saws and big forearms are the best weapons. What is missing: the last forms must tower over the first ones. A player who sees scrap and final side by side should laugh out loud.
+
+## Rule of the giant
+Every role owns **one giant feature**, about a third of his whole area at tier 7, with a hint of it at tier 2. Everything else stays calm so that it can be read.
+
+| Set | Role | The giant | Pack and wings | Accessories (helmet, glove, core, armour) |
+|---|---|---|---|---|
+| rook | **Siege gunner**: planted, wide | Shoulder cannon as thick as his chest | Two chimney stacks with steam; bomber wings with a rocket under each | Heavy brow with a periscope; loading claw; furnace door; bunker shoulder plates |
+| hive | **Rocketeer sergeant**: busy, loaded | Honeycomb rack over his shoulders | Beehive boiler; launch frames as wings | Radio helmet with antenna ring; belt-feed gauntlet; six small fires; bandoliers with rockets |
+| juno | **Sharpshooter**: tall, turned sideways | Rifle longer than he is tall | Slim racing engine; knife wings with burners | Telescope eyepiece; range-finder cuff; blue-white flame; one-sided cape plate |
+| isla | **Frost keeper**: calm, upright | Lighthouse lamp with a glass dome | Cooling tower; radiator fans of glass tubes as wings | Diver's helmet collar; valve glove; frozen core with gauge; long coat plates |
+| nix | **Blade juggler**: crouched, quick | Ring of flying propeller blades behind him | Turbine; ringed rotors on arms | Winged ear caps (small machine blades); wrist launcher; spinning core; light striped armour |
+| bram | **Foundry smith**: leaning in, huge arms | Furnace gauntlet on the near arm, larger than his chest | Boiler with pressure gauge; half saw wheels as wings | Welding mask pushed up; the gauntlet itself; open forge door; leather apron with plates |
+
+## Accessories are upgrades you can see
+Each slot must be recognisable on him from its icon. Seven tiers: 1 tin, dented · 2 copper, first own shape · 3 the suit's enamel · 4 brass, a moving part appears · 5 larger, second build shape · 6 runs hot: glow, steam · 7 white gold, everything open and lit. No tier only changes a colour.
