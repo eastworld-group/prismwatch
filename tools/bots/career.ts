@@ -1,5 +1,5 @@
 import { ITEM_TIERS, SLOTS, WAYS, type CreateSim, type ItemTier, type Meta, type MetaAction, type Speed, type WayId } from '../../src/contracts';
-import { FORMS, HERO, STAGES, TIER_NAMES, WAY_DEFS } from '../../src/data';
+import { FORMS, gunId, HERO, STAGES, TIER_NAMES, WAY_DEFS } from '../../src/data';
 import { createMeta } from '../../src/meta';
 import { tierOf } from '../../src/meta/items';
 import { simulate, type Bot } from './play';
@@ -35,6 +35,9 @@ function equip(meta: Meta, plan: Plan) {
   meta.act({ kind: 'wear-best' });
   while (meta.info.form.ready) if (!meta.act({ kind: 'evolve', ...(meta.info.form.asks && { choice: plan[meta.info.form.asks] }) })) throw Error('Rejected evolution');
   buildReady(meta);
+  // The weapon of his plan as soon as he has it, until then what the road gave him.
+  const gun = gunId(WAY_DEFS.find(d => d.id === plan.way)!.sets[plan.robot], plan.build);
+  meta.act({ kind: 'arm', gun });
 }
 
 export function spend(meta: Meta, plan: Plan): number {

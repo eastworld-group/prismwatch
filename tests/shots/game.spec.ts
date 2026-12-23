@@ -252,7 +252,7 @@ test('a robot that fails to load leaves the player in the menu, and settings mad
   await page.evaluate(() => {
     window.session.actions.setPaused(true);
     window.menu.showHome();
-    if (!window.meta.act({ kind: 'change', ask: 'way', to: 1 })) throw new Error('no other path');
+    if (!window.meta.act({ kind: 'arm', gun: 'hive-0' })) throw new Error('no other weapon');
     window.meta.act({ kind: 'settings', settings: { speed: 4 } });
     const real = Image.prototype.decode;
     Image.prototype.decode = () => Promise.reject(new Error('broken'));

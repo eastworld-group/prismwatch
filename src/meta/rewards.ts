@@ -1,9 +1,9 @@
 import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemTier, type SetId, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CHAPTERS, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MERGE, MILESTONES, OWN_SLOTS, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION, SCAR } from '../data';
+import { CHAPTERS, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, GUN_STAGES, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MERGE, MILESTONES, OWN_SLOTS, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION, SCAR } from '../data';
 import { countRun, fillOrders, orderById, payAchievements, waveReached } from './counts';
 import { Rng } from '../sim/rng';
 import { pieces, receive, shaped } from './items';
-import { ownSet } from './road';
+import { bossGun, ownSet } from './road';
 import { nextGoal } from './info';
 import { bySlot, hasFeature, type Draft } from './progression';
 
@@ -99,6 +99,11 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
     if (owned.length === STAR_GOALS.length) award('prime', `All stars on stage ${stage}`);
   }
 
+  // A boss gives his weapon up once. Who got it in another way takes a chest instead.
+  const gun = firstWin ? bossGun(save, stage) : null;
+  if (gun) s.guns = [...s.guns, gun];
+  else if (firstWin && GUN_STAGES[stage]) award('prime', 'You have the boss’s weapon');
+
   const items = looseItems(s, r, payingStage);
   receive(s, items);
   let newBest: boolean, boss: Rewards['boss'] = null;
@@ -165,5 +170,5 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
   const done = payAchievements(s);
   add('Achievements', done.reduce((sum, a) => sum + a.coins, 0));
   for (const a of done) unlocks.push({ kind: 'achievement', id: a.id, title: a.name, text: a.text });
-  return { save: s, rewards: { coins: s.coins - save.coins, parts, items, crates, unlocks, stars, newBest, boss, next: nextGoal(s) } };
+  return { save: s, rewards: { coins: s.coins - save.coins, parts, items, crates, unlocks, stars, newBest, boss, gun, next: nextGoal(s) } };
 }

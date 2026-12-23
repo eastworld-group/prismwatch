@@ -1,8 +1,8 @@
-import { FAMILY_IDS, SETS, SLOTS, WAYS, type Ask, type Form, type MetaAction, type Save } from '../contracts';
-import { ASCENSION, changeCost, chestLevel, CRATES, FORMS, itemKey, slotCost, turretCost } from '../data';
+import { FAMILY_IDS, SETS, SLOTS, WAYS, type Ask, type Form, type GunId, type MetaAction, type Save } from '../contracts';
+import { ASCENSION, changeCost, chestLevel, CRATES, gunId, itemKey, slotCost, turretCost } from '../data';
 import { fillOrders } from './counts';
 import { buildHero, formInfo, merge, nextHero, pieces, receive, reshape, wearBest } from './items';
-import { ownSet } from './road';
+import { forkGun, heldGun, holding, ownSet } from './road';
 import { hasFeature, slotPrice, patrol, type Draft } from './progression';
 import { cleanSettings, newSave } from './save';
 import { buyTurret, levelTurret, place } from './turrets';
@@ -13,11 +13,18 @@ function spent(price: (to: number) => number, level: number) {
   return total;
 }
 
-function turn(s: Draft, ask: Ask, to: 0 | 1) {
-  s[ask] = to;
-  if (ask !== 'robot') return;
+/** Puts a weapon into his hands. Path, suit, type and backpack follow it. */
+export function arm(s: Draft, gun: GunId) {
+  if (!s.guns.includes(gun)) s.guns = [...s.guns, gun];
+  Object.assign(s, holding(gun));
   reshape(s);
   if (s.goal === ownSet(s)) s.goal = nextHero(s);
+}
+
+function turn(s: Draft, ask: Ask, to: 0 | 1) {
+  const gun = forkGun(s, ask, to);
+  if (gun) arm(s, gun);
+  else s[ask] = to;
 }
 
 export function apply(save: Save, action: MetaAction): Save | null {
@@ -31,7 +38,7 @@ export function apply(save: Save, action: MetaAction): Save | null {
     case 'choose-way': {
       if (s.way || !hasFeature(s, 'gun') || !WAYS.includes(action.way)) return null;
       s.way = action.way;
-      reshape(s);
+      arm(s, gunId(ownSet(s)!, 0));
       s.goal = nextHero(s);
       const gun = itemKey(ownSet(s)!, 'gun', 1);
       receive(s, [gun]);
@@ -49,15 +56,15 @@ export function apply(save: Save, action: MetaAction): Save | null {
       if (asks) turn(s, asks, choice!);
       break;
     }
+    case 'arm':
+      if (!s.way || !s.guns.includes(action.gun) || action.gun === heldGun(s)) return null;
+      arm(s, action.gun);
+      break;
     case 'change': {
-      const { ask, to } = action, way = WAYS[to];
-      if (!s.way || !way || (ask === 'way' ? way === s.way : s.form < FORMS.findIndex(f => f.asks === ask) + 1 || s[ask] === to || to > 1)) return null;
+      const { ask, to } = action;
+      if (!s.way || ask !== 'side' || s.side === null || s.side === to || (to !== 0 && to !== 1)) return null;
       if (!pay(changeCost(s.form))) return null;
-      if (ask === 'way') {
-        s.way = way;
-        reshape(s);
-        if (s.goal === ownSet(s)) s.goal = nextHero(s);
-      } else turn(s, ask, to as 0 | 1);
+      s.side = to;
       break;
     }
     case 'build-hero':

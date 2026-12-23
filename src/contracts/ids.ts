@@ -53,5 +53,7 @@ export const ITEM_TIERS = [1, 2, 3, 4, 5, 6, 7] as const;
 export type ItemTier = (typeof ITEM_TIERS)[number];
 /** Set, place and tier, for example "rook-gun:2". Equal keys are equal items, so a bag is only counts. */
 export type ItemKey = `${SetId}-${ItemSlot}:${ItemTier}`;
+/** One of the twelve weapons: the suit it belongs to, and which of its two. What Rusty holds decides his path, his suit and how he fights. */
+export type GunId = `${SetId}-${0 | 1}`;
 export type CrateId = 'salvage' | 'prime';
 export type StageId = number;

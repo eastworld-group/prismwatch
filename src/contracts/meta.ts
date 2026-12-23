@@ -1,4 +1,4 @@
-import type { CrateId, ItemKey, ItemSlot, ItemTier, SetId, StageId, TurretId, WayId, WeaponId } from './ids';
+import type { CrateId, GunId, ItemKey, ItemSlot, ItemTier, SetId, StageId, TurretId, WayId, WeaponId } from './ids';
 import type { Ask, FamilyId } from './content';
 import type { Save, Settings } from './save';
 import type { RunConfig, RunResult } from './sim';
@@ -10,6 +10,8 @@ export type MetaAction =
   /** Rusty's path, and with it his first real weapon. Free, once, when the feature `gun` is open. */
   | { readonly kind: 'choose-way'; readonly way: WayId }
   | { readonly kind: 'level-slot'; readonly slot: ItemSlot }
+  /** Takes another of the weapons he has found into his hands, free, at any time. Tier and level stay. His path, suit and backpack follow. */
+  | { readonly kind: 'arm'; readonly gun: GunId }
   /** Null takes it off. */
   | { readonly kind: 'wear'; readonly slot: ItemSlot; readonly item: ItemKey | null }
   /** Three items of the slot and tier of this one become one of the next tier, of the set of `goal`. Weapons and backpacks always have the set of Rusty's robot. Uses spare ones first. */
@@ -21,9 +23,8 @@ export type MetaAction =
   /** Rusty's next form. All six worn items must have its tier. Free, for good, one step at a time. `choice` answers what the form asks, see `FormInfo.asks`. */
   /** `from`: the form the question was asked for, so a second tap cannot answer the next one. */
   | { readonly kind: 'evolve'; readonly choice?: 0 | 1; readonly from?: Form }
-  /** Takes the other way at a fork that was passed, or another path (`to` counts WAYS). Costs `road.price`. Form, items and levels stay. His weapons change shape. */
-  | { readonly kind: 'change'; readonly ask: 'way'; readonly to: 0 | 1 | 2 }
-  | { readonly kind: 'change'; readonly ask: Ask; readonly to: 0 | 1 }
+  /** Takes the other side path. Costs `road.price`. Everything else changes with the weapon, see `arm`. */
+  | { readonly kind: 'change'; readonly ask: 'side'; readonly to: 0 | 1 }
   /** Which set merging makes, and which robot to build next. */
   | { readonly kind: 'goal'; readonly set: SetId }
   /** Builds the robot of a set, or raises its rank as far as the pieces allow. Needs its four pieces of gear, and any weapon and backpack, each at least of the tier of that rank. Never the robot that Rusty is himself. Nothing is used up. The first one becomes the partner. */
@@ -68,6 +69,8 @@ export interface Rewards {
   readonly boss: { readonly left: number; readonly before: number | null; readonly scar: number } | null;
   /** The three goals of the stage just played, or empty for Endless. `fresh`: earned for the first time in this run. */
   readonly stars: readonly { readonly text: string; readonly have: boolean; readonly fresh: boolean }[];
+  /** The weapon taken from the boss, the first time a stage is won that holds one he does not have. */
+  readonly gun: GunId | null;
   /** Something always close: the next milestone, unlock or useful upgrade. */
   readonly next: Goal;
 }
@@ -92,7 +95,7 @@ export interface ForkInfo {
   /** The form that asks. */
   readonly form: Form;
   readonly options: readonly { readonly name: string; readonly text: string; /** The robot it leads to. For a side path the first one of that path. */ readonly set: SetId }[];
-  /** Null until his form reaches it. */
+  /** Which weapon he holds, or which side path he took. `robot` and `build` are known before his form asks for them. */
   readonly taken: 0 | 1 | null;
 }
 /** The road of the path he is on, or of the first one before he has chosen. */
@@ -105,6 +108,19 @@ export interface RoadInfo {
   readonly name: string;
   /** What a change costs. */
   readonly price: number;
+}
+/** One of the twelve weapons on the rack, in a fixed order: by path, then by suit. */
+export interface GunInfo {
+  readonly gun: GunId;
+  readonly way: WayId;
+  readonly name: string;
+  /** One word for how it fights: "Rocket", "Frost". */
+  readonly type: string;
+  readonly text: string;
+  readonly found: boolean;
+  readonly held: boolean;
+  /** The stage whose boss holds it. */
+  readonly stage: StageId;
 }
 /** How far Rusty is from his next form. */
 export interface FormInfo {
@@ -122,7 +138,7 @@ export interface FormInfo {
 /** Prices and limits the menus show, so no rule is written twice. */
 export interface MetaInfo {
   readonly features: Readonly<Record<Feature, boolean>>;
-  readonly stages: readonly { readonly id: StageId; readonly open: boolean; readonly won: boolean; readonly best: number; /** Which of the three stars are owned. */ readonly stars: readonly boolean[] }[];
+  readonly stages: readonly { readonly id: StageId; readonly open: boolean; readonly won: boolean; readonly best: number; /** The weapon its boss still holds, or null when he has it or there is none. */ readonly gun: GunId | null; /** Which of the three stars are owned. */ readonly stars: readonly boolean[] }[];
   /** One number for how strong the robot is. Goes up with every upgrade. */
   readonly power: number;
   /** What `power` would be after an action, or null when it is not allowed or cannot be paid. */
@@ -135,6 +151,7 @@ export interface MetaInfo {
   readonly bag: readonly { readonly item: ItemKey; readonly count: number; readonly spare: number; readonly worn: boolean; readonly merges: boolean }[];
   readonly form: FormInfo;
   readonly road: RoadInfo;
+  readonly guns: readonly GunInfo[];
   /** In the order of SETS. */
   readonly heroes: readonly HeroInfo[];
   /** The bonus of all ranks together: "+12%". */

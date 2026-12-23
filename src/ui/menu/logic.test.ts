@@ -10,19 +10,19 @@ const levels = { gun: 1, pack: 1, armour: 1, core: 1, helmet: 1, glove: 1 };
 const empty = { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null };
 const save: Save = {
   version: SAVE_VERSION, revision: 0, coins: 50, runs: 0, stagesWon: [], bestWave: {}, losses: {}, scars: {}, bossLeft: {}, bestEndless: 0, stars: {}, turrets: {}, pads: [],
-  levels, worn: empty, bag: {}, form: 1, way: null, robot: null, side: null, build: null, heroes: {}, partner: null, goal: 'rook', crates: { salvage: 0, prime: 0 }, opened: 0,
+  levels, worn: empty, bag: {}, form: 1, way: null, robot: null, side: null, build: null, heroes: {}, partner: null, guns: [], goal: 'rook', crates: { salvage: 0, prime: 0 }, opened: 0,
   sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [], counts: {}, colour: null,
   ascension: 0, ascensionBest: 0, seen: [], settings: DEFAULT_SETTINGS,
 };
 const features = { crates: false, gun: false, orders: false, heroes: false, turrets: false, patrol: false, endless: false, colour: false, ascension: false };
 const max = { level: 60, max: 60, cost: null, now: '+59', after: '+59', top: '+59', item: null, better: null };
 const slots = { gun: max, pack: max, armour: max, core: max, helmet: max, glove: max };
-const stages = (open: number) => STAGES.map(({ id }) => ({ id, open: id <= open, won: id < open, best: 0, stars: [] }));
+const stages = (open: number) => STAGES.map(({ id }) => ({ id, open: id <= open, won: id < open, best: 0, gun: null, stars: [] }));
 
 function known(overrides: Partial<MetaInfo> = {}, progress: Partial<Save> = {}): Known {
   return { save: { ...save, ...progress }, info: {
     features, slots, power: 100, powerAfter: () => null, stages: stages(1), sets: [], bag: [], heroes: [], heroBonus: '+0%',
-    road: roadInfo({ ...save, ...progress }),
+    road: roadInfo({ ...save, ...progress }), guns: [],
     form: { form: 1, needs: 2, asks: 'robot', met: { gun: false, pack: false, armour: false, core: false, helmet: false, glove: false }, done: 0, ready: false },
     outfit: { form: 1, robot: null, side: null, build: null, items: empty, weapons: [], partner: null }, loadout: [], turrets: [], pads: [], merges: 0,
     crateCost: { salvage: 0, prime: 0 }, chests: { level: 1, better: 5, odds: { salvage: [100], prime: [100] }, sure: 3 }, pity: 1, patrol: () => ({ coins: 0, full: false, perHour: 0 }), milestones: () => [],

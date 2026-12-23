@@ -396,7 +396,7 @@ it('keeps inventory, prices, power previews and save round trips consistent over
       { kind: 'refund', what: { slot } }, { kind: 'refund', what: { turret } }, { kind: 'place', turret, pad: rng.int(4) },
       { kind: 'wear', item: rng.int(2) ? info.slots[slot].better : null, slot }, { kind: 'wear-best' },
       { kind: 'merge', item }, { kind: 'merge-all' }, { kind: 'buy-crate', crate: 'salvage' },
-      { kind: 'goal', set }, { kind: 'evolve', choice: 0 }, { kind: 'change', ask: 'way', to: rng.int(3) as 0 }, { kind: 'change', ask: 'robot', to: rng.int(2) as 0 }, { kind: 'build-hero', set }, { kind: 'partner', set },
+      { kind: 'goal', set }, { kind: 'evolve', choice: 0 }, { kind: 'arm', gun: pick(info.guns).gun }, { kind: 'change', ask: 'side', to: rng.int(2) as 0 }, { kind: 'build-hero', set }, { kind: 'partner', set },
     ]);
     if (i % 10 === 0) s = finishRun(s, result(s, rng.int(15), { config: runConfig(s, { ...options, seed: i }) })).save;
     else if (i % 4 === 0) s = openCrate(s, pick(['salvage', 'prime'] as const))?.save ?? s;

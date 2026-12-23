@@ -1,4 +1,4 @@
-import type { CrateId, ItemKey, ItemSlot, SetId, Speed, StageId, TurretId, WayId } from './ids';
+import type { CrateId, GunId, ItemKey, ItemSlot, SetId, Speed, StageId, TurretId, WayId } from './ids';
 import type { FamilyId } from './content';
 import type { Form, HeroRank } from './view';
 
@@ -54,7 +54,9 @@ export interface SaveV4 {
   readonly form: Form;
   /** Rusty's path. Null until the first real weapon is chosen. */
   readonly way: WayId | null;
-  /** What was chosen on the road, each once its form is reached: which robot of the path, which of the two other paths beside it, and which build. */
+  /** Every weapon found, in the order he got them. Never lost. They share one tier and one level. Missing in older saves. */
+  readonly guns: readonly GunId[];
+  /** `robot` and `build` say which weapon he holds, `side` which of the two other paths he took beside it, once its form is reached. */
   readonly robot: 0 | 1 | null;
   readonly side: 0 | 1 | null;
   readonly build: 0 | 1 | null;

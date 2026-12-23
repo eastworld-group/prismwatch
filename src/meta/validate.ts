@@ -1,7 +1,7 @@
-import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SETS, SLOTS, SPEEDS, TRACKS, WAYS, type Ask, type Form, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId, type Settings } from '../contracts';
-import { ACHIEVEMENTS, ASCENSION, CRATES, FORMS, HERO, itemKey, MILESTONES, ORDERS, SCAR, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
+import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SETS, SLOTS, SPEEDS, TRACKS, WAYS, type Ask, type Form, type GunId, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId, type Settings } from '../contracts';
+import { ACHIEVEMENTS, ASCENSION, CRATES, FORMS, GUN_STAGES, HERO, itemKey, MILESTONES, ORDERS, SCAR, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
 import { arsenal, outfit } from './config';
-import { ownSet } from './road';
+import { heldGun, ownSet, RACK } from './road';
 import { fillOrders, orderById } from './counts';
 import { nextHero, pieces, reshape } from './items';
 import { bySlot, hasFeature, type Draft } from './progression';
@@ -11,7 +11,7 @@ export function newSave(): Save {
   return {
     version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], stars: {}, bestWave: {}, losses: {}, scars: {}, bossLeft: {}, bestEndless: 0,
     turrets: {}, pads: [null, null, null, null], levels: bySlot(() => 1), worn: bySlot(() => null),
-    bag: {}, form: 1, way: null, robot: null, side: null, build: null, heroes: {}, partner: null, goal: 'hive', crates: { salvage: 0, prime: 0 },
+    bag: {}, form: 1, way: null, robot: null, side: null, build: null, heroes: {}, partner: null, guns: [], goal: 'hive', crates: { salvage: 0, prime: 0 },
     opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
     counts: {}, colour: null, ascension: 0, ascensionBest: 0, seen: [], settings: { ...DEFAULT_SETTINGS },
   };
@@ -46,12 +46,13 @@ function inventory(v: Fields, s: Draft) {
   s.bag = bag;
   s.way = WAYS.find(way => way === v.way) ?? null;
   s.form = s.way ? whole(v.form, FORMS.length, 1) as Form : 1;
-  // A robot kept from an older version counts before its form is reached.
-  const taken = (ask: Ask) => s.way && (v[ask] === 0 || v[ask] === 1) && (ask === 'robot' || s.form > FORMS.findIndex(f => f.asks === ask)) ? v[ask]
-    : s.form > FORMS.findIndex(f => f.asks === ask) ? 0 : null;
-  s.robot = taken('robot');
-  s.side = taken('side');
-  s.build = taken('build');
+  const passed = s.form > FORMS.findIndex(f => f.asks === 'side'), taken = (ask: Ask) => v[ask] === 1 ? 1 : 0;
+  s.robot = s.way && taken('robot');
+  s.build = s.way && taken('build');
+  s.side = passed ? taken('side') : null;
+  // Older saves know no weapons. Whoever has beaten a boss has earned his.
+  const held = heldGun(s), own = array(v.guns), old = !Array.isArray(v.guns);
+  s.guns = [...new Set([...own.filter((gun): gun is GunId => RACK.includes(gun as GunId)), ...(old ? s.stagesWon.flatMap(id => GUN_STAGES[id] ?? []) : []), ...(held ? [held] : [])])];
   s.levels = bySlot(slot => whole(fields(v.levels)[slot], SLOT_MAX, 1));
   s.worn = bySlot(slot => {
     const key = fields(v.worn)[slot] as ItemKey;

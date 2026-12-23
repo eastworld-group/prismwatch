@@ -3,7 +3,7 @@ import { ACHIEVEMENTS, CHEST_STAGES, chestLevel, CRATES, HERO, MILESTONES, SET_D
 import { apply } from './actions';
 import { arsenal, bonus, outfit, power, wornSets } from './config';
 import { achievementCount, orderById } from './counts';
-import { named, roadInfo } from './road';
+import { bossGun, gunInfo, named, roadInfo } from './road';
 import { best, canMerge, formInfo, heroInfo, mergeCount, pieces, ranks, tierOf } from './items';
 import { bySlot, hasFeature, slotPrice, patrol } from './progression';
 import { turretInfo } from './turrets';
@@ -20,7 +20,7 @@ function inventory(s: Save) {
       now: bonus(def, level, tier), after: bonus(def, Math.min(level + 1, SLOT_MAX), tier), top: bonus(def, SLOT_MAX, tier),
     };
   });
-  return { slots, form: formInfo(s), road: roadInfo(s), heroes: SETS.map(id => heroInfo(s, id)), merges: mergeCount(s) };
+  return { slots, form: formInfo(s), road: roadInfo(s), guns: gunInfo(s), heroes: SETS.map(id => heroInfo(s, id)), merges: mergeCount(s) };
 }
 
 export function nextGoal(s: Save, { slots, form, heroes, merges } = inventory(s)): Goal {
@@ -64,7 +64,7 @@ export function infoFor(s: Save): MetaInfo {
   return {
     features: Object.fromEntries(FEATURES.map(f => [f, hasFeature(s, f)])) as Record<Feature, boolean>,
     stages: STAGES.map(d => ({
-      id: d.id, won: s.stagesWon.includes(d.id), open: d.id === 1 || s.stagesWon.includes(d.id - 1), best: s.bestWave[d.id] ?? 0,
+      id: d.id, won: s.stagesWon.includes(d.id), open: d.id === 1 || s.stagesWon.includes(d.id - 1), best: s.bestWave[d.id] ?? 0, gun: bossGun(s, d.id),
       stars: STAR_GOALS.map((_, i) => s.stars[d.id]?.includes(i) ?? false),
     })),
     power: power(s),

@@ -40,14 +40,14 @@ function askChange(ctx: Ctx, node: RoadNode) {
     title: `Change to ${name}?`,
     text: `${TITLES[node.action.ask]}: ${node.name}. ${node.text}. Items and levels stay. Costs ${road.price} coins.`,
     no: 'Keep', yes: button, change: true, disabled: !!short,
-  }, () => ctx.act(node.action, 'buy'));
+  }, () => ctx.act({ kind: 'change', ask: 'side', to: node.action.to as 0 | 1 }, 'buy'));
 }
 
 function formSheet(ctx: Ctx): Sheet {
   const { meta } = ctx;
   return {
     id: 'forms',
-    get title() { return `Final forms: ${meta.save.build === null ? 0 : 1} of ${FINALS}`; },
+    get title() { return `Final forms: ${meta.info.form.form > 4 ? 1 : 0} of ${FINALS}`; },
     draw() {
       const { save, info } = meta, { outfit, form, road } = info;
       const { bar, next } = formView(meta);

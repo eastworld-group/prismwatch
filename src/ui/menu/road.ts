@@ -1,12 +1,13 @@
-import { SLOTS, WAYS, type Ask, type Form, type MetaAction, type RoadInfo, type Save } from '../../contracts';
+import { SLOTS, WAYS, type Ask, type Form, type RoadInfo, type Save } from '../../contracts';
 import { FORMS, itemKey, SET_DEFS, WAY_DEFS } from '../../data';
 import { outfit } from '../../meta/config';
-import { named, ownSet } from '../../meta/road';
+import { forkGun, holding, named, ownSet } from '../../meta/road';
 import { pieces, shaped } from '../../meta/items';
 
 export const TITLES = { way: 'Path', robot: 'Suit', side: 'Side path', build: 'Final build' };
 export const FINALS = SET_DEFS.reduce((count, set) => count + set.builds.reduce((n, build) => n + build.finals.length, 0), 0);
-type Change = Extract<MetaAction, { kind: 'change' }>;
+/** An answer on the tree. Only the side path is changed there, everything else comes with a weapon. */
+export interface Change { readonly kind: 'change'; readonly ask: Ask | 'way'; readonly to: 0 | 1 | 2 }
 type State = 'ahead' | 'taken' | 'dim';
 
 /** An old save can know its robot before the form that asks for it. Until then the question is still ahead. */
@@ -37,8 +38,10 @@ export function roadRows(road: RoadInfo, reached: Form = 7) {
 
 export type RoadNode = ReturnType<typeof roadRows>[number]['nodes'][number];
 
-function changed(save: Save, action: Change): Save {
-  return action.ask === 'way' ? { ...save, way: WAYS[action.to] } : { ...save, [action.ask]: action.to };
+function changed(save: Save, { ask, to }: Change): Save {
+  if (ask === 'way') return { ...save, way: WAYS[to]! };
+  const gun = forkGun(save, ask, to as 0 | 1);
+  return gun ? { ...save, ...holding(gun) } : { ...save, [ask]: to };
 }
 
 /** Preserve later choices, just as a paid change does. Never spend coins to preview it. */
@@ -56,9 +59,9 @@ export function roadOutfit(save: Save, form: Form, action?: Change) {
   const step = (ask: Ask) => FORMS.findIndex(f => f.asks === ask) + 1;
   const base: Save = {
     ...save, form, way: save.way ?? WAYS[0],
-    robot: form >= step('robot') ? save.robot ?? 0 : null,
+    robot: save.robot ?? 0,
     side: form >= step('side') ? save.side ?? 0 : null,
-    build: form >= step('build') ? save.build ?? 0 : null,
+    build: save.build ?? 0,
   };
   const future = action ? changed(base, action) : base;
   const robot = ownSet(future)!, worn = { ...save.worn }, needs = FORMS[form - 1]!.needs;
