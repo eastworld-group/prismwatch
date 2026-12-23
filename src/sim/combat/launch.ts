@@ -27,6 +27,7 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
     if (newest >= 0) p.damage[newest]! += amount * lives;
     return;
   }
+  if (kind === 'slug' && run.slugs) run.slugs.fired++;
   const i = p.count++;
   const speed = kind === 'drone' ? COMBAT.droneSpeed : stats.speed!;
   p.id[i] = run.nextId++;

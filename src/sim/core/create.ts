@@ -1,12 +1,13 @@
 import type { CreateSim } from '../../contracts';
 import type { Draft } from '../run';
-import { createBattle } from './battle';
+import { createBattle, type Battle } from './battle';
 import { hash } from './hash';
 import { send, step } from './step';
 
-export function createSimWith(draft: Draft): CreateSim {
+export function createSimWith(draft: Draft, slugs?: Battle['slugs']): CreateSim {
   return config => {
     const run = createBattle(config, draft);
+    run.slugs = slugs;
     const { state, events } = run;
     return {
       state,

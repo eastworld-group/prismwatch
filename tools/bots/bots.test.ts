@@ -16,3 +16,21 @@ it('a new player loses the first runs but always comes home with something to bu
   for (const run of runs) expect(run.bought).toBeGreaterThan(0);
   expect(runs[3]!.power).toBeGreaterThan(runs[0]!.power);
 });
+
+it.each([1, 2, 4] as const)('delays the human turn by 0.2 real seconds at x%i', speed => {
+  const turns: number[] = [];
+  simulate(config => {
+    const sim = createSim(config);
+    return {
+      ...sim,
+      send(c) {
+        if (c.kind === 'aim') turns.push(c.tick);
+        sim.send(c);
+      },
+    };
+  }, 'human', fresh(), speed);
+  expect(turns.length).toBeGreaterThan(2);
+  const interval = 30 * speed;
+  expect(turns.every(tick => tick % interval === 12 * speed)).toBe(true);
+  expect(turns.some((tick, i) => i && tick - turns[i - 1]! === interval)).toBe(true);
+});

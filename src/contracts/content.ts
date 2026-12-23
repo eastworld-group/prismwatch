@@ -99,7 +99,7 @@ export interface RoadStep {
   readonly text: string;
 }
 
-export interface ForkDef { readonly level: 16 | 18; readonly title: string; readonly options: readonly [TraitOption, TraitOption] }
+export interface ForkDef { readonly level: 11 | 16 | 18; readonly title: string; readonly options: readonly [TraitOption, TraitOption] }
 
 /** A gun for the city wall. */
 export interface TurretDef {
@@ -121,11 +121,12 @@ export interface PathDef {
   readonly name: string;
   readonly text: string;
   readonly colour: Colour;
-  readonly robot: RobotId;
-  /** Two lasting choices, at levels 16 and 18. Changing one is free. */
-  readonly forks: readonly [ForkDef, ForkDef];
-  /** The first is the main gun. They open at levels 6, 8 and 11. */
-  readonly weapons: readonly [WeaponId, WeaponId, WeaponId];
+  /** What it is from level 6, and what the second option of the first fork makes of it. */
+  readonly robots: readonly [RobotId, RobotId];
+  /** Three lasting choices, at levels 11, 16 and 18: which robot, which gun, which purpose. Changing one is free. */
+  readonly forks: readonly [ForkDef, ForkDef, ForkDef];
+  /** The first is the main gun. They open at levels 6, 8 and 12. The last place depends on the robot. */
+  readonly weapons: readonly [WeaponId, WeaponId, readonly [WeaponId, WeaponId]];
   readonly road: readonly RoadStep[];
 }
 

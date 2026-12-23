@@ -33,8 +33,19 @@ export const TUNING = {
     bonus: 0.25,
     /** Tangent of the cone's half angle, about 6 degrees. */
     halfWidth: 0.105,
-    /** Auto-aim: how much of the way it turns each tick, its share of the bonus, and how long an aim by hand wins over it. */
-    autoTurn: 0.15, autoShare: 0.8, handTicks: 150,
+    /** Tangents of the maximum turn per tick (3.5° auto, 1.5° assisted) and gun travel (80°). */
+    autoTurn: 0.0612, assistTurn: 0.0262, widest: 5.67,
+    /** Rusty lines up a new slug more slowly inside 27°. Once aligned it follows at full speed. */
+    slugFineWidth: 0.5095, slugTurn: 0.0062,
+    /** Keep the current threat unless another lands at least this many ticks earlier. */
+    switchTicks: 24,
+    /** Tangents of hand capture angles (3°, 6°, 9°), and fraction of angular error corrected. */
+    assistWidth: { 1: 0.0524, 2: 0.105, 4: 0.1584 },
+    assistShare: { 1: 0.65, 2: 0.95, 4: 1 },
+    /** Fade out through the outer part of the cone so the gun releases smoothly. */
+    assistFade: 0.18,
+    /** Auto-aim's share of Locked damage and the hand's priority in real-time 60 Hz ticks. */
+    autoShare: 0.65, handTicks: 150,
   },
   /** How far behind the first enemy a slug can still hit another one. */
   slugCarry: 160,

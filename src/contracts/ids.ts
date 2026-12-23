@@ -25,14 +25,14 @@ export type BossId = 'rivetmaw' | 'spindle-nest' | 'kilnback' | 'splitjaw' | 'ha
 /** Bosses live in the enemy pool too, so weapons need no special case. */
 /** `warhead` and `dart` are falling missiles: they come down at a slant, speed up, and blow up on the city. */
 export type EnemyId = 'warhead' | 'dart' | 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber' | BossId;
-/** Everybody starts as Rusty, then becomes one of the others. */
+/** Everybody starts as Rusty. Each path begins as one robot, and can become the other at level 11. */
 export type RobotId = 'rusty' | 'rook' | 'juno' | 'nix' | 'bram' | 'hive' | 'isla';
 export type SkillId = 'barrage' | 'overdrive' | 'swarm' | 'deep-freeze' | 'bulwark' | 'eclipse';
 /** Guns the player buys and puts on the city wall. They find their own targets. */
 export type TurretId = 'missile-rack' | 'chatter-gun' | 'spark-pole' | 'cold-lamp' | 'scrap-mortar' | 'repair-crane';
 export type CardId = string;
-/** What Rusty can become at level 6. Each type is one robot with 3 weapons of its own. The player can own them all in time. */
-export type PathId = 'missile' | 'laser' | 'blade' | 'turret' | 'swarm' | 'frost';
+/** What Rusty can become at level 6. The player can own all three in time. */
+export type PathId = 'missile' | 'laser' | 'blade';
 /** The six places on the robot that can be upgraded and wear gear. */
 export type PartSlot = 'barrel' | 'loader' | 'plating' | 'generator' | 'optics' | 'toolkit';
 /** Common, Good, Rare, Epic, Legendary. */

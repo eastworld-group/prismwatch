@@ -1,6 +1,6 @@
 import type { RobotDef } from '../contracts/content';
 
-/** Rusty, then the robot of each type. */
+/** Rusty, then two for each path. */
 export const ROBOTS: readonly RobotDef[] = [
   {
     id: 'rusty', name: 'Rusty', path: null, personality: 'Scrapyard leftovers with one good eye', skill: null,
@@ -8,7 +8,7 @@ export const ROBOTS: readonly RobotDef[] = [
   },
   {
     id: 'rook', name: 'Rook', path: 'missile', personality: 'Stubborn old siege robot',
-    passive: { name: 'Bigger Bang', text: 'Blasts are 25% wider, and Seekers fire 1 more missile', effect: { kind: 'all', effects: [{ kind: 'stat', stat: 'splash-radius', amount: 0.25 }, { kind: 'weapon', weapon: 'seeker-missiles', add: { count: 1 } }] } },
+    passive: { name: 'Bigger Bang', text: '1 more missile a volley, and blasts are 25% wider', effect: { kind: 'all', effects: [{ kind: 'stat', stat: 'splash-radius', amount: 0.25 }, { kind: 'weapon', weapon: 'seeker-missiles', add: { count: 1 } }] } },
     skill: {
       id: 'barrage', name: 'Barrage', text: 'Missiles across the full width', cooldownTicks: 2100, params: { missiles: 24, damage: 9, salvos: 1 },
       upgrades: [
@@ -31,7 +31,7 @@ export const ROBOTS: readonly RobotDef[] = [
     },
   },
   {
-    id: 'bram', name: 'Bram', path: 'turret', personality: 'Huge, gentle construction robot',
+    id: 'bram', name: 'Bram', path: 'blade', personality: 'Huge, gentle construction robot',
     passive: { name: 'Strong Back', text: 'Wall guns are 40% stronger, and +50 city health', effect: { kind: 'all', effects: [{ kind: 'stat', stat: 'turret-power', amount: 0.4 }, { kind: 'flat', flat: 'base-hp', amount: 50 }] } },
     skill: {
       id: 'bulwark', name: 'Bulwark', text: 'A barrier takes the hits for the city', cooldownTicks: 2100, params: { hp: 70, ticks: 720, burst: 0, wave: 0 },
@@ -43,7 +43,7 @@ export const ROBOTS: readonly RobotDef[] = [
     },
   },
   {
-    id: 'hive', name: 'Hive', path: 'swarm', personality: 'Quiet drone carrier',
+    id: 'hive', name: 'Hive', path: 'missile', personality: 'Quiet drone carrier',
     passive: { name: 'Full House', text: '2 more missiles a volley, and every 12th kill launches a drone', effect: { kind: 'all', effects: [{ kind: 'weapon', weapon: 'seeker-missiles', add: { count: 2 } }, { kind: 'behaviour', hook: 'hunter', params: { every: 12, damage: 12 } }] } },
     skill: {
       id: 'swarm', name: 'Swarm', text: 'Drones pour out and hunt everything', cooldownTicks: 2100, params: { drones: 30, damage: 9, lives: 1 },
@@ -55,7 +55,7 @@ export const ROBOTS: readonly RobotDef[] = [
     },
   },
   {
-    id: 'isla', name: 'Isla', path: 'frost', personality: 'Calm deep-sea machine',
+    id: 'isla', name: 'Isla', path: 'laser', personality: 'Calm deep-sea machine',
     passive: { name: 'Undertow', text: 'Slows last 50% longer, and slowed enemies take 15% more damage', effect: { kind: 'all', effects: [{ kind: 'stat', stat: 'slow-time', amount: 0.5 }, { kind: 'behaviour', hook: 'shatter', params: { bonus: 0.15 } }] } },
     skill: {
       id: 'deep-freeze', name: 'Deep Freeze', text: 'Freezes the whole field', cooldownTicks: 2100, params: { ticks: 150, damage: 0, bonus: 0 },

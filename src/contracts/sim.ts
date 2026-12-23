@@ -1,7 +1,7 @@
 import type { Command } from './commands';
 import type { SimEvent } from './events';
 import type { CardEffect, Visitor } from './content';
-import type { BossId, CardId, EntityId, FusionColour, RobotId, SkillId, StageId, Tick, TurretId, WeaponId } from './ids';
+import type { BossId, CardId, EntityId, FusionColour, RobotId, SkillId, Speed, StageId, Tick, TurretId, WeaponId } from './ids';
 
 export interface RunConfig {
   readonly seed: number;
@@ -141,12 +141,14 @@ export interface WeaponState {
   end: { x: number; y: number } | null;
 }
 
-/** The gun always points somewhere and always fires. It stays where the player left it. */
+/** Actual firing direction, including hand assistance or Auto-aim. */
 export interface AimState {
   /** The point it is turned to. Only the direction from TUNING.gun matters. */
   x: number;
   y: number;
-  /** The Auto-aim switch: the gun follows the lowest threat by itself. An aim by hand wins for a moment. */
+  /** Player-selected speed for hand assistance. Defaults to x1 when omitted. */
+  speed?: Speed;
+  /** Auto-aim tracks the most urgent threat. An aim by hand wins for a moment. */
   auto: boolean;
   /** Tick until which the player's own aim wins over Auto-aim. */
   handUntil: Tick;

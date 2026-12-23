@@ -41,13 +41,13 @@ function applyCommands(run: Battle) {
 }
 
 // The tick stands still in a draft and combat goes on from the same one, so stop as soon as the draft closes.
-// A touch during a draft must not reach the battle, but switching Auto-aim on is a setting and counts.
+// A touch during a draft must not reach the battle, but speed and Auto-aim settings count.
 function applyDraft(run: Battle) {
   const { state, commands } = run;
   while (state.phase === 'draft' && commands.length && commands[commands.length - 1]!.tick === state.tick) {
     const c = commands.pop()!;
     if (forDraft(c)) run.draft.command(run, c);
-    else if (c.kind === 'auto-aim') aimCommand(run, c);
+    else if (c.kind === 'auto-aim' || c.kind === 'speed') aimCommand(run, c);
   }
 }
 

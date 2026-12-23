@@ -1,43 +1,50 @@
 import type { Feature, MetaInfo, PartSlot, PathDef, Save, WeaponId, WeaponSlot } from '../contracts';
 import {
-  ECONOMY, FEATURE_UNLOCK, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, ROBOTS, RUSTY_MAX, RUSTY_ROAD,
-  TRAITS, WEAPON_MAX, partCost, pathCost, rustyCost, weaponCost,
+  ECONOMY, FEATURE_UNLOCK, PART_MAX, PARTS, PATH_AT, PATH_MAX, PATHS, RUSTY_MAX, RUSTY_ROAD,
+  TRAITS, WEAPON_MAX, levelCost, partCost, weaponCost,
 } from '../data';
 
 export type Draft = { -readonly [K in keyof Save]: Save[K] };
 export const pathById = new Map(PATHS.map(p => [p.id, p]));
-export const currentPath = (s: Save) => PATHS.find(p => p.robots.includes(s.robot));
+export const currentPath = (s: Save) => PATHS.find(p => p.id === s.path);
+export const pathCount = (s: Save) => Object.keys(s.paths).length;
 export const byPart = <T>(get: (slot: PartSlot) => T) =>
   Object.fromEntries(PARTS.map(({ slot }) => [slot, get(slot)])) as Record<PartSlot, T>;
 
 export function hasFeature(s: Save, feature: Feature): boolean {
   const rule = FEATURE_UNLOCK[feature];
   return s.runs >= (rule.runs ?? 0) && s.rusty >= (rule.rusty ?? 0)
-    && (!rule.stage || s.stagesWon.includes(rule.stage)) && (!rule.path || Object.keys(s.paths).length > 0);
+    && (!rule.stage || s.stagesWon.includes(rule.stage)) && (!rule.path || pathCount(s) > 0);
 }
 
-export function robots(s: Save): MetaInfo['robots'] {
-  return ROBOTS.map(({ id, path }) => {
-    if (!path) return { id, owned: true, how: '' };
-    const def = pathById.get(path)!, second = def.robots[1] === id;
-    const owned = (s.paths[path] ?? 0) >= (second ? PATH_AT.robot : 1);
-    const how = second ? `Raise ${def.name} to level ${PATH_AT.robot}` : `Open the ${def.name} path`;
-    return { id, owned, how: owned ? '' : how };
-  });
+/** Everything a path can hand out. The last place has two, and switching the robot switches it. */
+export const weaponsOf = ({ weapons: [main, second, last] }: PathDef): WeaponId[] => [main, second, ...last];
+export const branchOf = (s: Save, path: PathDef): 0 | 1 => (s.paths[path.id] ?? 0) >= PATH_AT.forks[0] ? s.forks[path.id]?.[0] ?? 0 : 0;
+export const robotOf = (s: Save, path: PathDef) => path.robots[branchOf(s, path)];
+/** The robot of a path, and from the first fork on also what it can become. */
+export const robotCount = (s: Save) => 1 + PATHS.reduce((n, p) => n + (s.paths[p.id] ? s.paths[p.id]! >= PATH_AT.forks[0] ? 2 : 1 : 0), 0);
+
+/** A path learns from the others: up to the level of the best one, its levels cost less. */
+export function levelPrice(s: Save, path: PathDef | undefined, to: number) {
+  const best = Math.max(0, ...PATHS.filter(p => p !== path).map(p => s.paths[p.id] ?? 0));
+  return Math.round(levelCost(to) * (path && to <= best ? ECONOMY.catchUp : 1));
 }
 
 export function robotInfo(s: Save): MetaInfo['robot'] {
   const path = currentPath(s), level = path ? s.paths[path.id]! : s.rusty;
   const road = path?.road ?? RUSTY_ROAD, max = path ? PATH_MAX : RUSTY_MAX;
-  const cost = level >= max ? null : (path ? pathCost : rustyCost)(level + 1);
-  return { level, max, cost, road, next: road.find(step => step.level > level) ?? null };
+  return {
+    id: path ? robotOf(s, path) : 'rusty', path: path?.id ?? null, level, max, road,
+    cost: level >= max ? null : levelPrice(s, path, level + 1), next: road.find(step => step.level > level) ?? null,
+  };
 }
 
-export function pathInfo(s: Save, { id }: PathDef) {
-  const level = s.paths[id] ?? 0, open = level > 0, cost = Object.keys(s.paths).length ? ECONOMY.openPath : 0;
-  const blocked = open ? 'Already open' : !hasFeature(s, 'path') ? `Raise Rusty to level ${RUSTY_MAX}`
+export function pathInfo(s: Save, path: PathDef) {
+  const { id } = path, robot = robotOf(s, path);
+  const level = s.paths[id] ?? 0, open = level > 0, cost = pathCount(s) ? ECONOMY.openPath : ECONOMY.firstPath;
+  const blocked = open ? 'Already yours' : !hasFeature(s, 'path') ? `Raise Rusty to level ${RUSTY_MAX}`
     : cost > s.coins ? `Need ${cost - s.coins} more coins` : null;
-  return { id, level, open, cost, blocked };
+  return { id, robot, level, open, cost, blocked };
 }
 
 export function partPrice(s: Save, slot: PartSlot) {
@@ -46,7 +53,7 @@ export function partPrice(s: Save, slot: PartSlot) {
 }
 
 export function unlocked(s: Save, weapon: WeaponId) {
-  return PATHS.some(p => p.weapons.some((id, i) => id === weapon && (s.paths[p.id] ?? 0) >= PATH_AT.weapons[i]!));
+  return PATHS.some(p => weaponsOf(p).some((id, i) => id === weapon && (s.paths[p.id] ?? 0) >= PATH_AT.weapons[Math.min(i, 2)]!));
 }
 
 export function weaponPrice(s: Save, weapon: WeaponId) {
@@ -61,14 +68,17 @@ export function weaponState(id: WeaponId, level: number, choices: readonly unkno
 
 export const sideCount = (s: Save, path: PathDef) => PATH_AT.sides.filter(at => (s.paths[path.id] ?? 0) >= at).length;
 export function sideChoices(s: Save, path = currentPath(s)): WeaponId[] {
-  return path ? PATHS.filter(p => p.id !== path.id).flatMap(p => p.weapons.filter(id => unlocked(s, id))) : [];
+  if (!path) return [];
+  const own = weaponsOf(path);
+  return [...new Set(PATHS.filter(p => p.id !== path.id && s.paths[p.id]).flatMap(weaponsOf))].filter(id => !own.includes(id) && unlocked(s, id));
 }
 
 export function slots(s: Save): WeaponSlot[] {
   const path = currentPath(s);
   if (!path) return [{ kind: 'main', weapon: 'popgun', opensAt: null }];
   const level = s.paths[path.id]!, sides = s.sides[path.id] ?? [];
-  const result: WeaponSlot[] = path.weapons.map((id, i) => {
+  const [main, second, last] = path.weapons;
+  const result: WeaponSlot[] = [main, second, last[branchOf(s, path)]].map((id, i) => {
     const at = PATH_AT.weapons[i]!;
     return { kind: i ? 'path' : 'main', weapon: level >= at ? id : null, opensAt: level >= at ? null : at };
   });
@@ -83,7 +93,7 @@ export function rebuild(s: Draft, before?: Save) {
   const weapons = { ...s.weapons }, fitted = { ...s.sides };
   for (const path of PATHS) {
     if (!s.paths[path.id]) continue;
-    for (const id of path.weapons) if (unlocked(s, id)) weapons[id] ??= weaponState(id, 1);
+    for (const id of weaponsOf(path)) if (unlocked(s, id)) weapons[id] ??= weaponState(id, 1);
     const choices = sideChoices(s, path), count = sideCount(s, path);
     const saved = s.sides[path.id];
     const kept = [...new Set(saved)].filter(id => choices.includes(id)).slice(0, count);
@@ -96,10 +106,7 @@ export function rebuild(s: Draft, before?: Save) {
   }
   s.weapons = weapons;
   s.sides = fitted;
-  if (!robots(s).some(r => r.id === s.robot && r.owned)) {
-    const path = currentPath(s);
-    s.robot = path && s.paths[path.id] ? path.robots[0] : 'rusty';
-  }
+  if (!s.path || !s.paths[s.path]) s.path = PATHS.find(p => s.paths[p.id])?.id ?? null;
 }
 
 const HOUR = 60 * 60 * 1000;

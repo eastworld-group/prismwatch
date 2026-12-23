@@ -1,60 +1,153 @@
-import type { Command } from '../../contracts';
-import { BOSS, TUNING } from '../../data';
+import type { AimState, Command } from '../../contracts';
+import { BOSS, ENEMIES, FOES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
+import { fallSpeed } from '../foes/fall';
+import { statsOf } from './state';
 import { damage } from './damage';
 import { launchFromRack } from './launch';
 import { radiusOf } from './targeting';
 
 const { gun, lock } = TUNING;
 const lowestAim = gun.y - 60;
-/** The gun turns 80 degrees to each side. This is the tangent. */
-const widest = 5.6;
 
 export function aimCommand(run: Battle, c: Command) {
-  const { aim, tick } = run.state;
+  const { aim, tick, boss } = run.state;
+  const { tracking } = run.combat.progress;
+  if (c.kind === 'speed') aim.speed = c.speed;
   if (c.kind === 'auto-aim') aim.auto = c.enabled;
   if (c.kind === 'aim') {
     aim.x = Math.round(c.x);
     aim.y = Math.min(lowestAim, Math.round(c.y));
-    aim.handUntil = tick + lock.handTicks;
+    tracking.hand = { x: aim.x, y: aim.y };
+    tracking.target = 0;
+    tracking.speed = boss?.attack ? 1 : aim.speed ?? 1;
+    aim.handUntil = tick + lock.handTicks * tracking.speed;
   }
 }
 
-function steer(run: Battle) {
-  const { aim, enemies: e, boss } = run.state;
-  let x = aim.x, y = aim.y;
+// Rotate by at most one angular step. Comparing tan(angle) via cross/dot also
+// lets us land exactly on the desired ray, even when the target is very close.
+function turn(aim: AimState, dx: number, dy: number, limit: number) {
+  const ax = aim.x - gun.x, ay = aim.y - gun.y;
+  const cross = ax * dy - ay * dx, dot = ax * dx + ay * dy;
+  const aligned = Math.abs(cross) <= limit * dot;
+  if (!aligned) {
+    const step = cross < 0 ? -limit : limit;
+    const length = Math.sqrt(1 + step * step);
+    dx = (ax - ay * step) / length;
+    dy = (ay + ax * step) / length;
+  }
+  const scale = Math.max(1, (lowestAim - gun.y) / dy);
+  aim.x = gun.x + dx * scale;
+  aim.y = gun.y + dy * scale;
+  return aligned;
+}
+
+// Missile speed grows linearly with height fallen. Integrate reciprocal speed
+// over the remaining descent with a midpoint and both endpoints (Simpson's rule).
+function landingTicks(height: number, vy: number, missile: boolean) {
+  if (!vy) return Infinity;
+  if (!missile) return height / vy;
+  const now = FOES.fallTo - (FOES.fallTo - FOES.fallFrom) * height / TUNING.baseLine;
+  return height / vy * (1 + 8 * now / (now + FOES.fallTo) + now / FOES.fallTo) / 6;
+}
+
+// Solve |position + velocity * t| = slugSpeed * t for the first future contact.
+function flight(dx: number, dy: number, vx: number, vy: number, speed: number) {
+  const dot = dx * vx + dy * vy, distance2 = dx * dx + dy * dy;
+  const closing = speed * speed - vx * vx - vy * vy;
+  return closing > 0 ? distance2 / (Math.sqrt(dot * dot + closing * distance2) - dot) : 0;
+}
+
+function steer(run: Battle, auto: boolean) {
+  const { aim, enemies: e, boss, weapons } = run.state;
+  const { tracking } = run.combat.progress;
+  if (auto) tracking.hand = null;
+  const hand = tracking.hand;
+  if (!auto && !hand) return;
+  const hx = hand ? hand.x - gun.x : 0, hy = hand ? hand.y - gun.y : 0;
+  const speed = aim.speed ?? 1;
+  // Beams and rails hit instantly. Seekers steer themselves after launch.
+  const slugSpeed = weapons[0]!.weapon === 'popgun' ? statsOf(run, 0).speed! : 0;
+  let best = 0, score = Infinity, x = 0, y = 0;
   const marks = boss?.attack?.marks;
-  if (marks) {
-    for (let i = 0; i < marks.length; i++) {
+  // Negative ids identify marks. Enemy ids stay stable when the pool moves a slot.
+  const count = marks ? marks.length : e.count;
+  for (let i = 0; i < count; i++) {
+    let dx: number, dy: number, id: number, wait: number;
+    if (marks) {
       const mark = marks[i]!;
       if (mark.lit >= mark.need) continue;
-      x = mark.x;
-      y = mark.y;
-      break;
+      dx = mark.x - gun.x;
+      dy = mark.y - gun.y;
+      id = -1 - i;
+      wait = i;
+    } else {
+      if (e.hp[i]! <= 0 || e.y[i]! < 0 || e.y[i]! >= gun.y) continue;
+      dx = e.x[i]! - gun.x;
+      dy = e.y[i]! - gun.y;
+      id = e.id[i]!;
+      const kind = ENEMIES[e.kind[i]!]!.id;
+      const missile = kind === 'warhead' || kind === 'dart';
+      const vy = fallSpeed(run, i);
+      wait = kind === 'bomber' ? Infinity : landingTicks(TUNING.baseLine - e.y[i]!, vy, missile);
+      if (slugSpeed) {
+        const vx = missile ? e.vx[i]! : e.x[i]! - e.prevX[i]!;
+        const fall = kind === 'bomber' && e.y[i] === e.prevY[i] ? 0 : vy;
+        const ticks = flight(dx, dy, vx, fall, slugSpeed);
+        dx += vx * ticks;
+        dy += fall * ticks;
+      }
     }
-  } else {
-    let best = -1;
-    for (let i = 0; i < e.count; i++) {
-      if (e.hp[i]! <= 0 || e.y[i]! < 0) continue;
-      // Too low at the side for the gun to reach. Something else can still be saved.
-      if (e.y[i]! >= gun.y || Math.abs(e.x[i]! - gun.x) > widest * (gun.y - e.y[i]!)) continue;
-      if (best < 0 || e.y[i]! > e.y[best]! || (e.y[i] === e.y[best] && e.id[i]! < e.id[best]!)) best = i;
+    if (dy >= 0 || Math.abs(dx) > -dy * lock.widest) continue;
+    if (hand) {
+      const dot = hx * dx + hy * dy;
+      if (dot <= 0) continue;
+      // Measure from the requested direction so repeated corrections cannot drift.
+      const offset = (hx * dy - hy * dx) / dot;
+      wait = Math.abs(offset);
+      if (wait > lock.assistWidth[speed]) continue;
+      const fade = Math.min(1, (1 - wait / lock.assistWidth[speed]) / lock.assistFade);
+      const correction = offset * lock.assistShare[speed] * fade;
+      dx = hx - hy * correction;
+      dy = hy + hx * correction;
+      if (id === tracking.target) wait = -1;
+    } else if (!marks && id === tracking.target) wait -= lock.switchTicks;
+    const winsTie = id === tracking.target || (best !== tracking.target && id < best);
+    if (!best || wait < score || (wait === score && winsTie)) {
+      best = id;
+      score = wait;
+      x = dx;
+      y = dy;
     }
-    if (best >= 0) {
-      // The aim point may not lie lower than this, so a low enemy is aimed at through a point further out in its direction.
-      const reach = Math.max(1, (gun.y - lowestAim) / (gun.y - e.y[best]!));
-      x = gun.x + (e.x[best]! - gun.x) * reach;
-      y = gun.y + (e.y[best]! - gun.y) * reach;
-    }
+    if (auto && marks) break;
   }
-  aim.x += (x - aim.x) * lock.autoTurn;
-  aim.y = Math.min(lowestAim, aim.y + (y - aim.y) * lock.autoTurn);
+  if (best !== tracking.target) tracking.aligned = false;
+  tracking.target = best;
+  if (best) {
+    let limit: number = hand ? lock.assistTurn : lock.autoTurn;
+    if (auto && slugSpeed && !marks && !tracking.aligned) {
+      const ax = aim.x - gun.x, ay = aim.y - gun.y;
+      if (Math.abs(ax * y - ay * x) < lock.slugFineWidth * (ax * x + ay * y)) limit = lock.slugTurn;
+    }
+    tracking.aligned = turn(aim, x, y, limit);
+  } else if (hand) {
+    aim.x = hand.x;
+    aim.y = hand.y;
+  }
 }
 
 export function updateAim(run: Battle) {
   const { aim, enemies: e, tick, boss } = run.state;
+  // Preserve the remaining real time when speed changes, including forced x1 warnings.
+  const { tracking } = run.combat.progress;
+  const speed = boss?.attack ? 1 : aim.speed ?? 1;
+  if (tracking.speed !== speed) {
+    if (aim.handUntil > tick) aim.handUntil = tick + (aim.handUntil - tick) * speed / tracking.speed;
+    tracking.speed = speed;
+  }
   const auto = aim.auto && tick >= aim.handUntil;
-  if (auto) steer(run);
+  steer(run, auto);
   const ax = aim.x - gun.x, ay = aim.y - gun.y;
   const length = Math.sqrt(ax * ax + ay * ay);
   const width = lock.halfWidth * run.build.stats['lock-width'];

@@ -4,7 +4,8 @@ import { apply } from './actions';
 import { bonus, power } from './config';
 import { achievementCount, orderById } from './counts';
 import { best, canMerge, mergeCount, tierOf } from './gear';
-import { byPart, hasFeature, partPrice, pathInfo, patrol, robotInfo, robots, sideChoices, slots, weaponPrice } from './progression';
+import { byPart, hasFeature, partPrice, pathInfo, patrol, robotInfo, sideChoices, slots, weaponPrice } from './progression';
+import { turretInfo } from './turrets';
 
 const milestones = (s: Save, stage: StageId) =>
   MILESTONES.map(m => ({ ...m, done: s.milestones.includes(`${stage}:${m.wave}`) }));
@@ -12,7 +13,7 @@ const milestones = (s: Save, stage: StageId) =>
 export function nextGoal(s: Save): Goal {
   const crate = Object.values(CRATES).find(c => s.crates[c.id]);
   if (crate) return { text: `Open a ${crate.name}`, have: 1, need: 1 };
-  if (hasFeature(s, 'path') && !hasFeature(s, 'weapons')) return { text: 'Choose a path', have: 1, need: 1 };
+  if (hasFeature(s, 'path') && !hasFeature(s, 'weapons')) return { text: 'Choose what to become', have: 1, need: 1 };
   const stage = STAGES.find(d => !s.stagesWon.includes(d.id)) ?? STAGES.at(-1)!;
   const have = s.bestWave[stage.id] ?? 0;
   const milestone = milestones(s, stage.id).find(m => !m.done);
@@ -24,7 +25,7 @@ export function nextGoal(s: Save): Goal {
   const offer = (name: string, level: number, cost: number | null) => {
     if (cost !== null && s.coins >= cost) upgrades.push({ text: `Raise ${name} to level ${level + 1}`, have: s.coins, need: cost });
   };
-  offer(ROBOTS.find(r => r.id === s.robot)!.name, robot.level, robot.cost);
+  offer(ROBOTS.find(r => r.id === robot.id)!.name, robot.level, robot.cost);
   for (const { name, slot } of PARTS) offer(name, s.parts[slot].level, partPrice(s, slot));
   for (const { weapon } of slots(s)) {
     if (weapon && s.weapons[weapon]) offer(WEAPONS.find(w => w.id === weapon)!.name, s.weapons[weapon].level, weaponPrice(s, weapon));
@@ -36,7 +37,7 @@ export function nextGoal(s: Save): Goal {
 }
 
 export function infoFor(s: Save): MetaInfo {
-  const robot = robotInfo(s), weapons = slots(s);
+  const robot = robotInfo(s), weapons = slots(s), wall = turretInfo(s);
   const affordable = (cost: number | null) => cost !== null && cost <= s.coins;
   const gear = byPart(slot => tierOf(s.parts[slot].gear));
   return {
@@ -49,7 +50,7 @@ export function infoFor(s: Save): MetaInfo {
       const next = apply(s, action);
       return next && power(next);
     },
-    robots: robots(s), robot, paths: PATHS.map(p => pathInfo(s, p)),
+    robot, paths: PATHS.map(p => pathInfo(s, p)),
     parts: byPart(slot => {
       const def = PARTS.find(p => p.slot === slot)!, part = s.parts[slot];
       return {
@@ -57,7 +58,8 @@ export function infoFor(s: Save): MetaInfo {
         now: bonus(def, part.level, gear[slot]), after: bonus(def, Math.min(part.level + 1, PART_MAX), gear[slot]), top: bonus(def, PART_MAX, gear[slot]),
       };
     }),
-    outfit: { robot: s.robot, level: robot.level, gear },
+    ...wall,
+    outfit: { robot: robot.id, level: robot.level, gear },
     slots: weapons, sideChoices: sideChoices(s), weaponCost: id => weaponPrice(s, id),
     canMerge: key => canMerge(s, key), merges: mergeCount(s),
     crateCost: { salvage: CRATES.salvage.cost, prime: CRATES.prime.cost },
@@ -74,6 +76,7 @@ export function infoFor(s: Save): MetaInfo {
       robot: affordable(robot.cost),
       parts: PARTS.filter(p => affordable(partPrice(s, p.slot))).map(p => p.slot),
       weapons: weapons.flatMap(({ weapon }) => weapon && affordable(weaponPrice(s, weapon)) ? [weapon] : []),
+      turrets: hasFeature(s, 'turrets') ? wall.turrets.filter(t => affordable(t.cost)).map(t => t.id) : [],
     },
     next: nextGoal(s),
   };

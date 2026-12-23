@@ -1,7 +1,8 @@
 import type { CardEffect, PartDef, RunConfig, Save } from '../contracts';
-import { ECONOMY, PARTS, PERK_TIERS, TRAITS, TUNING, robotLevelEffect, weaponLevelEffect } from '../data';
+import { ECONOMY, FINAL_DAMAGE, PARTS, PATH_AT, PERK_TIERS, TRAITS, TUNING, TURRET, robotLevelEffect, weaponLevelEffect } from '../data';
 import { pieces } from './gear';
 import { currentPath, robotInfo, slots } from './progression';
+import { armed } from './turrets';
 
 function scaled(effect: CardEffect, times: number): CardEffect {
   switch (effect.kind) {
@@ -25,9 +26,10 @@ export function bonus(part: PartDef, level: number, tier: number) {
 }
 
 function build(s: Save) {
-  const robotLevel = robotInfo(s).level;
-  const rank = currentPath(s) ? ECONOMY.robot.pathStart + robotLevel : robotLevel;
-  const effects: CardEffect[] = [robotLevelEffect(rank)];
+  const { id: robot, level: robotLevel } = robotInfo(s), path = currentPath(s);
+  const effects: CardEffect[] = [robotLevelEffect(robotLevel)];
+  path?.forks.forEach(({ level, options }, i) => { if (robotLevel >= level) effects.push(options[s.forks[path.id]?.[i] ?? 0].effect); });
+  if (path && robotLevel >= PATH_AT.final) effects.push({ kind: 'stat', stat: 'damage', amount: FINAL_DAMAGE });
   const loadout = slots(s).flatMap(slot => slot.weapon ?? []);
   for (const id of loadout) {
     const w = s.weapons[id];
@@ -45,7 +47,7 @@ function build(s: Save) {
     effects.push(part.perTier[tier - 1]!);
     if (tier >= PERK_TIERS[0]) effects.push(family.perks[tier >= PERK_TIERS[1] ? 1 : 0].effect);
   }
-  return { robot: s.robot, robotLevel, loadout, effects };
+  return { robot, robotLevel, loadout, effects, turrets: armed(s) };
 }
 
 export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | 'endless'>): RunConfig {
@@ -54,7 +56,7 @@ export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | '
 
 /** Small gains can round away on Rusty. Each level, gear tier and merge also earns one whole point. */
 export function power(s: Save): number {
-  const { effects, loadout } = build(s);
+  const { effects, loadout, turrets } = build(s);
   let damage = 1, rate = 1, support = 1, weapons = loadout.length;
   function add(e: CardEffect) {
     switch (e.kind) {
@@ -72,6 +74,7 @@ export function power(s: Save): number {
     }
   }
   effects.forEach(add);
+  for (const { level } of turrets) support += TURRET.power * (2 + level) / 2;
   let points = s.counts.merges ?? 0;
   for (const { level, gear } of Object.values(s.parts)) points += level - 1 + (gear ? pieces.get(gear)!.tier : 0);
   for (const w of Object.values(s.weapons)) points += w.level - 1;

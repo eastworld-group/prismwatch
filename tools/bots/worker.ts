@@ -1,8 +1,13 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import { createSim } from '../../src/sim';
+import type { Speed } from '../../src/contracts';
+import { createSimWith } from '../../src/sim';
+import { draft } from '../../src/sim/draft';
 import { career } from './career';
 import type { Bot } from './play';
 
-export interface Job { readonly players: readonly number[]; readonly length: number; readonly bot: Bot }
-const { players, length, bot } = workerData as Job;
-parentPort!.postMessage(players.map(player => career(createSim, player, length, bot)));
+export interface Job { readonly players: readonly number[]; readonly length: number; readonly bot: Bot; readonly speed: Speed }
+const { players, length, bot, speed } = workerData as Job;
+parentPort!.postMessage(players.map(player => {
+  const slugs = { fired: 0, hit: 0 };
+  return career(createSimWith(draft, slugs), player, length, bot, speed, slugs);
+}));

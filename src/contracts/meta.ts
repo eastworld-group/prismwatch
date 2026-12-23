@@ -7,9 +7,9 @@ import type { Outfit } from './view';
 export type MetaAction =
   /** Only one that is owned. */
   | { readonly kind: 'pick-path'; readonly path: PathId }
-  /** Becomes this type and uses it. The first is free once Rusty is level 5. It starts at level 6. */
+  /** Takes this path and uses it. Costs coins, and can be bought once Rusty is level 5. It starts at level 6. */
   | { readonly kind: 'open-path'; readonly path: PathId }
-  /** Raises Rusty, or the type in use. */
+  /** Buys the next thing on the road of the robot in use. */
   | { readonly kind: 'level-robot' }
   | { readonly kind: 'level-part'; readonly slot: PartSlot }
   /** Null takes it off. */
@@ -25,8 +25,8 @@ export type MetaAction =
   | { readonly kind: 'trait'; readonly weapon: WeaponId; readonly index: number; readonly option: 0 | 1 }
   /** Weapons of other opened paths for the side slots of the path in use. */
   | { readonly kind: 'sides'; readonly weapons: readonly WeaponId[] }
-  /** The first is index 0, at level 16. */
-  | { readonly kind: 'fork'; readonly path: PathId; readonly index: 0 | 1; readonly option: 0 | 1 }
+  /** Index 0 is at level 11 and decides the robot. */
+  | { readonly kind: 'fork'; readonly path: PathId; readonly index: 0 | 1 | 2; readonly option: 0 | 1 }
   /** Buys it and puts it on the first empty pad that is open. */
   | { readonly kind: 'buy-turret'; readonly turret: TurretId }
   | { readonly kind: 'level-turret'; readonly turret: TurretId }
@@ -82,7 +82,7 @@ export interface MetaInfo {
   powerAfter(action: MetaAction): number | null;
   /** Level, limit and next price of the robot in use. Price is null at the top. */
   readonly robot: { readonly id: RobotId; readonly path: PathId | null; readonly level: number; readonly max: number; readonly cost: number | null; readonly road: readonly RoadStep[]; readonly next: RoadStep | null };
-  /** Every type in the order of the data. Level is 0 for one that is not owned. */
+  /** Every path in the order of the data. Level is 0 for one that is not owned. */
   readonly paths: readonly { readonly id: PathId; readonly robot: RobotId; readonly level: number; readonly open: boolean; /** Price to open it. */ readonly cost: number; /** Why it cannot be opened, in words, or null. */ readonly blocked: string | null }[];
   readonly parts: Readonly<Record<PartSlot, { readonly level: number; readonly max: number; readonly cost: number | null; /** Total bonus now and after one level, for "+20% → +30%". */ readonly now: string; readonly after: string; /** The same at the top level. */ readonly top: string; readonly gear: GearKey | null; /** A better piece is lying around. */ readonly better: boolean }>>;
   readonly outfit: Outfit;

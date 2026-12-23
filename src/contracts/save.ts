@@ -35,17 +35,17 @@ export interface SaveV3 {
   readonly stagesWon: readonly StageId[];
   readonly bestWave: Readonly<Partial<Record<StageId, number>>>;
   readonly bestEndless: number;
-  /** The type in use. Null while the robot is still Rusty. */
+  /** The path in use. Null while the robot is still Rusty. */
   readonly path: PathId | null;
   /** Rusty's level, 1 to 5. */
   readonly rusty: number;
-  /** Level of every type owned, 6 to 20. Empty until Rusty has become something. */
+  /** Level of every path owned, 6 to 20. Empty until Rusty has become something. */
   readonly paths: Readonly<Partial<Record<PathId, number>>>;
   /** Weapon levels, 1 to 20, and A (0) or B (1) for each trait reached. Kept for every weapon ever owned. */
   readonly weapons: Readonly<Partial<Record<WeaponId, { readonly level: number; readonly traits: readonly (0 | 1)[] }>>>;
-  /** Extra weapons from other opened paths, in the side slots of each type. */
+  /** Extra weapons from other opened paths, in the side slots of each path. */
   readonly sides: Readonly<Partial<Record<PathId, readonly WeaponId[]>>>;
-  /** The choice made at each fork of a type, A (0) or B (1). Missing in older saves, which means none yet. */
+  /** The choice made at each of the three forks of a path, A (0) or B (1). Missing in older saves, which means none yet. */
   readonly forks: Readonly<Partial<Record<PathId, readonly (0 | 1)[]>>>;
   /** Level of every wall gun owned, 1 to 20. Missing in older saves. */
   readonly turrets: Readonly<Partial<Record<TurretId, number>>>;

@@ -37,10 +37,16 @@ export class Session {
 
   readonly actions: UiActions = {
     send: (body) => {
+      if (body.kind === 'speed') return this.actions.setSpeed(body.speed);
       this.send(body);
       if (body.kind === 'auto-aim') { this.autoAim = body.enabled; this.saved(); }
     },
-    setSpeed: (speed) => { this.speed = speed; this.saved(); },
+    setSpeed: (speed) => {
+      if (speed === this.speed) return;
+      this.speed = speed;
+      this.send({ kind: 'speed', speed });
+      this.saved();
+    },
     setPaused: (paused) => { this.paused = paused; this.clock.reset(); },
     restart: () => {
       this.begin();
@@ -80,6 +86,7 @@ export class Session {
     this.paused = false;
     this.resultShown = false;
     this.clock.reset();
+    this.send({ kind: 'speed', speed: this.speed });
     if (this.autoAim) this.send({ kind: 'auto-aim', enabled: true });
   }
 

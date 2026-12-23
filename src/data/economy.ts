@@ -19,11 +19,11 @@ export const ECONOMY = {
   endlessWaves: 60,
   /** One loose piece of gear for this many waves cleared, and one for each elite. */
   wavesPerPiece: 5,
-  /** Damage and city health of every robot level. */
+  /** Damage and city health of every purchase on the road. */
   robot: { damage: 0.12, baseHp: 5 },
   weaponPower: 0.06,
-  /** Another type. Up to the level of the best one, its levels then cost this share: it learns from the others. */
-  openPath: 250, catchUp: 0.5,
+  /** Another path. Up to the level of the best one, its levels then cost this share: it learns from the others. */
+  firstPath: 100, openPath: 250, catchUp: 0.5,
   /** Coins gathered while away. It fills up and then waits, so nothing is ever missed by not coming back sooner. */
   patrol: { hours: 8, perHour: 8, perStage: 4 },
 } as const;
@@ -39,18 +39,18 @@ export const PROGRESSION = {
 
 /** Cost to reach a level, by the level reached. The first few come fast, the last ones are a goal. */
 export const partCost = (to: number): number => Math.round(8 + 4 * (to - 1) + 0.5 * (to - 1) * (to - 1));
-/** Up to 5 it is Rusty. Choosing the first type, level 6, is free. */
+/** What each purchase on the road costs. Up to 5 it is Rusty. 6 is the path itself, see `firstPath` and `openPath`. */
 export const levelCost = (to: number): number => (to < 6 ? [20, 30, 45, 60][to - 2]! : 60 + 25 * (to - 7) + 10 * (to - 7) * (to - 7));
 export const weaponCost = (to: number): number => 20 + 10 * (to - 2);
 export const RUSTY_MAX = 5, PATH_MAX = 20, WEAPON_MAX = 20, TURRET_MAX = 20;
 
-/** One new system at a time. `rusty` is Rusty's level, `path` any type owned. */
+/** One new system at a time. `rusty` is Rusty's level, `path` any path owned. */
 export const FEATURE_UNLOCK: Readonly<Record<Feature, { readonly runs?: number; readonly stage?: StageId; readonly rusty?: number; readonly path?: true; readonly title: string; readonly text: string }>> = {
   crates: { runs: 1, title: 'Crates', text: 'Open them for gear. Three alike make one better' },
   orders: { runs: 2, title: 'Missions', text: 'Three small goals that pay coins. A new one arrives when you finish one' },
   turrets: { runs: 3, title: 'Wall guns', text: 'Buy guns for the city wall. They fire on their own while you aim' },
-  path: { rusty: 5, title: 'Types', text: 'Choose what Rusty becomes: missile, laser, blade, turret, swarm or frost' },
-  weapons: { path: true, title: 'Weapons', text: 'Raise the weapons of your robot, and choose how they grow' },
+  path: { rusty: 5, title: 'Paths', text: 'Choose what Rusty becomes: missile, laser or blade' },
+  weapons: { path: true, title: 'Weapons', text: 'Raise the weapons of your path, and choose how they grow' },
   patrol: { stage: 1, title: 'Patrol', text: 'Your robot gathers coins while you are away' },
   endless: { stage: 3, title: 'Endless', text: 'No final wave. How far can you get?' },
   ascension: { stage: 10, title: 'Ascension', text: 'Ten harder versions of the whole campaign, with better pay' },
@@ -107,8 +107,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   ...steps('blocked', 'blocked', (n) => `Stop ${n} boss attacks`, [['Not today', 5, 30], ['Steady hands', 40, 80], ['Untouchable', 150, 150]]),
   ...steps('fusions', 'fusions', (n) => (n === '1' ? 'Make a fusion' : `Make ${n} fusions`), [['Mixed signals', 1, 20], ['Full spectrum', 25, 60], ['Pure light', 100, 120]]),
   ...steps('elites', 'elites', (n) => `Destroy ${n} elites`, [['Core collector', 10, 30], ['Core hoarder', 80, 100]]),
-  ...steps('robots', 'robots', (n) => `Own ${n} robots`, [['Company', 2, 40], ['Garage band', 4, 100], ['Full hangar', 6, 300]]),
-  ...steps('pathMax', 'pathMax', (n) => `Raise a type to level ${n}`, [['All grown up', 9, 40], ['Heavy frame', 12, 80], ['The final machine', 20, 400]]),
+  ...steps('robots', 'robots', (n) => `Own ${n} robots`, [['Company', 2, 40], ['Garage band', 4, 100], ['Full hangar', 7, 300]]),
+  ...steps('pathMax', 'pathMax', (n) => `Raise a path to level ${n}`, [['All grown up', 9, 40], ['Heavy frame', 12, 80], ['The final machine', 20, 400]]),
   ...steps('weaponMax', 'weaponMax', (n) => `Raise a weapon to level ${n}`, [['First trait', 5, 20], ['Well oiled', 10, 40], ['Masterwork', 20, 120]]),
   ...steps('partMax', 'partMax', (n) => `Raise a part to level ${n}`, [['Oiled up', 5, 20], ['Overbuilt', 15, 80], ['No room left', 30, 300]]),
   ...steps('tierMax', 'tierMax', (n) => `Own a piece of ${['', 'Common', 'Good', 'Rare', 'Epic', 'Legendary'][Number(n)]} gear`, [['Shiny', 3, 30], ['Purple reign', 4, 80], ['Museum piece', 5, 300]]),

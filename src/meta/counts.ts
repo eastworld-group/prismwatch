@@ -1,7 +1,7 @@
 import type { OrderState, RunResult, Save } from '../contracts';
 import { ACHIEVEMENTS, ORDERS, PATHS, PROGRESSION, WEAPONS } from '../data';
 import { tierOf } from './gear';
-import { hasFeature, robots, unlocked, type Draft } from './progression';
+import { hasFeature, robotCount, weaponsOf, unlocked, type Draft } from './progression';
 
 export const waveReached = (r: RunResult): number => r.wavesCleared + (r.won ? 0 : 1);
 
@@ -24,7 +24,7 @@ export function countRun(r: RunResult): Record<string, number> {
 export function achievementCount(s: Save, count: string): number {
   switch (count) {
     case 'stages': return s.stagesWon.length;
-    case 'robots': return robots(s).filter(r => r.owned).length;
+    case 'robots': return robotCount(s);
     case 'pathMax': return Math.max(0, ...Object.values(s.paths));
     case 'partMax': return Math.max(...Object.values(s.parts).map(p => p.level));
     case 'tierMax': return Math.max(0, ...Object.keys(s.gear).map(key => tierOf(key as keyof Save['gear'])));
@@ -48,7 +48,7 @@ export const orderById = new Map(ORDERS.map(o => [o.id, o]));
 
 const colourOf = new Map(WEAPONS.map(w => [w.id, w.colour]));
 /** A fusion needs two colours, so some path must have them. Not tied to the robot in use: a mission must not vanish when it changes. */
-const canFuse = (s: Save) => PATHS.some(p => new Set(p.weapons.filter(id => unlocked(s, id)).map(id => colourOf.get(id))).size > 1);
+const canFuse = (s: Save) => PATHS.some(p => new Set(weaponsOf(p).filter(id => unlocked(s, id)).map(id => colourOf.get(id))).size > 1);
 
 export function fillOrders(s: Draft, previous: readonly OrderState[] = []) {
   if (!hasFeature(s, 'orders')) { s.orders = []; return; }

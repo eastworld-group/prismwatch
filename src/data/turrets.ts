@@ -69,7 +69,7 @@ export const TURRET = {
   power: 0.12, robotShare: 0.5,
   /** Muzzles on the wall, matching the drawing. The robot stands between 1 and 2. */
   pads: [{ x: 48, y: 838 }, { x: 142, y: 838 }, { x: 398, y: 838 }, { x: 492, y: 838 }],
-  /** Stage that opens each pad. The first is there from the start. The Turret type opens all four at once. */
+  /** Stage that opens each pad. The first is there from the start. */
   opensAt: [null, 1, 3, 5] as readonly (StageId | null)[],
 } as const;
 /** To reach a level, from 2 on. */

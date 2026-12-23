@@ -23,6 +23,7 @@ export function createCombat() {
     burns, lives, patches,
     // Pool columns are already hashed with their entities. Only these timers and counters remain.
     progress: {
+      tracking: { hand: null as { x: number; y: number } | null, target: 0, speed: 1, aligned: false },
       counters: new Uint32Array(WEAPONS.length), beamWait: new Float64Array(WEAPONS.length),
       rackTicks: 0, valveTicks: 0, counterReady: 0, hotUntil: 0,
       weldedWave: 0, saves: 0, drones: 0, wave: 0, salvos: 0, nextSalvo: 0, temporaryHp: 0,

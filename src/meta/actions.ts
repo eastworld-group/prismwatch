@@ -1,12 +1,13 @@
 import type { MetaAction, Save } from '../contracts';
-import { ASCENSION, CRATES, partCost, pathCost, weaponCost } from '../data';
+import { ASCENSION, CRATES, PATH_AT, partCost, turretCost, weaponCost } from '../data';
 import { fillOrders } from './counts';
 import { merge, pieces, wearBest } from './gear';
 import {
-  currentPath, hasFeature, partPrice, pathById, pathInfo, patrol, rebuild, robotInfo, robots, sideChoices,
+  currentPath, hasFeature, partPrice, pathById, pathInfo, patrol, rebuild, robotInfo, sideChoices,
   sideCount, unlocked, weaponPrice, weaponState, type Draft,
 } from './progression';
 import { cleanSettings, newSave } from './save';
+import { buyTurret, levelTurret, place } from './turrets';
 
 function spent(price: (to: number) => number, level: number) {
   let total = 0;
@@ -22,17 +23,17 @@ export function apply(save: Save, action: MetaAction): Save | null {
     return true;
   };
   switch (action.kind) {
-    case 'pick-robot':
-      if (!robots(s).some(r => r.id === action.robot && r.owned)) return null;
-      s.robot = action.robot;
+    case 'pick-path':
+      if (!s.paths[action.path]) return null;
+      s.path = action.path;
       break;
     case 'open-path': {
       const path = pathById.get(action.path);
       if (!path) return null;
       const { cost, blocked } = pathInfo(s, path);
       if (blocked || !pay(cost)) return null;
-      s.paths = { ...s.paths, [path.id]: 1 };
-      s.robot = path.robots[0];
+      s.paths = { ...s.paths, [path.id]: PATH_AT.evolve };
+      s.path = path.id;
       rebuild(s, save);
       break;
     }
@@ -45,6 +46,17 @@ export function apply(save: Save, action: MetaAction): Save | null {
       } else s.rusty++;
       break;
     }
+    case 'fork': {
+      const { path, index, option } = action, at = PATH_AT.forks[index];
+      if (at === undefined || (s.paths[path] ?? 0) < at || (option !== 0 && option !== 1)) return null;
+      const chosen = PATH_AT.forks.map((_, i) => s.forks[path]?.[i] ?? 0);
+      chosen[index] = option;
+      s.forks = { ...s.forks, [path]: chosen };
+      break;
+    }
+    case 'buy-turret': if (!buyTurret(s, action.turret, pay)) return null; break;
+    case 'level-turret': if (!levelTurret(s, action.turret, pay)) return null; break;
+    case 'place': if (!place(s, action.pad, action.turret)) return null; break;
     case 'level-part': {
       const { slot } = action, part = s.parts[slot];
       if (!pay(partPrice(s, slot))) return null;
@@ -89,12 +101,11 @@ export function apply(save: Save, action: MetaAction): Save | null {
     }
     case 'refund': {
       const { what } = action;
-      if ('path' in what) {
-        const level = s.paths[what.path];
+      if ('turret' in what) {
+        const level = s.turrets[what.turret];
         if (!level || level <= 1) return null;
-        s.coins += spent(pathCost, level);
-        s.paths = { ...s.paths, [what.path]: 1 };
-        rebuild(s, save);
+        s.coins += spent(turretCost, level);
+        s.turrets = { ...s.turrets, [what.turret]: 1 };
       } else if ('weapon' in what) {
         const w = s.weapons[what.weapon];
         if (!w || w.level <= 1) return null;

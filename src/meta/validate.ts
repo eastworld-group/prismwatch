@@ -1,13 +1,14 @@
 import { DEFAULT_SETTINGS, SAVE_VERSION, SPEEDS, TRACKS, type Save, type Settings } from '../contracts';
-import { ACHIEVEMENTS, ASCENSION, CRATES, MILESTONES, PART_MAX, PATH_MAX, PATHS, ROBOTS, RUSTY_MAX, STAGES, WEAPON_MAX } from '../data';
+import { ACHIEVEMENTS, ASCENSION, CRATES, MILESTONES, PART_MAX, PATH_AT, PATH_MAX, PATHS, RUSTY_MAX, STAGES, WEAPON_MAX } from '../data';
 import { fillOrders, orderById } from './counts';
 import { pieces } from './gear';
-import { byPart, hasFeature, rebuild, weaponState, type Draft } from './progression';
+import { byPart, hasFeature, rebuild, weaponState, weaponsOf, type Draft } from './progression';
+import { cleanTurrets } from './turrets';
 
 export function newSave(): Save {
   return {
     version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], bestWave: {}, bestEndless: 0,
-    robot: 'rusty', rusty: 1, paths: {}, weapons: {}, sides: {},
+    path: null, rusty: 1, paths: {}, weapons: {}, sides: {}, forks: {}, turrets: {}, pads: [null, null, null, null],
     parts: byPart(() => ({ level: 1, gear: null })), gear: {}, crates: { salvage: 0, prime: 0 },
     opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
     counts: {}, ascension: 0, ascensionBest: 0, seen: [], settings: { ...DEFAULT_SETTINGS },
@@ -48,16 +49,19 @@ function inventory(v: Fields, s: Draft) {
 }
 
 function garage(v: Fields, s: Draft) {
-  s.robot = ROBOTS.find(r => r.id === v.robot)?.id ?? 'rusty';
+  s.path = PATHS.find(p => p.id === v.path)?.id ?? null;
   s.rusty = whole(v.rusty, RUSTY_MAX, 1);
   if (hasFeature(s, 'path')) {
     for (const path of PATHS) {
-      const level = whole(fields(v.paths)[path.id], PATH_MAX);
-      if (!level) continue;
+      const saved = fields(v.paths)[path.id];
+      if (!saved) continue;
+      const level = whole(saved, PATH_MAX, PATH_AT.evolve);
+      const forks = array(fields(v.forks)[path.id]);
+      if (forks.length) s.forks = { ...s.forks, [path.id]: PATH_AT.forks.map((_, i): 0 | 1 => forks[i] === 1 ? 1 : 0) };
       s.paths = { ...s.paths, [path.id]: level };
       const sides = fields(v.sides)[path.id];
       if (Array.isArray(sides)) s.sides = { ...s.sides, [path.id]: sides };
-      for (const id of path.weapons) {
+      for (const id of weaponsOf(path)) {
         const w = fields(fields(v.weapons)[id]);
         if (finite(w.level)) s.weapons = { ...s.weapons, [id]: weaponState(id, whole(w.level, WEAPON_MAX, 1), array(w.traits)) };
       }
@@ -66,9 +70,25 @@ function garage(v: Fields, s: Draft) {
   rebuild(s);
 }
 
+/** Version 2 counted path levels from 1 and called the third path storm. Level 1 of a path is level 6 now, and the second robot is a choice instead of an extra. */
+function fromV2(v: Fields): Fields {
+  const old = fields(v.paths), sides = fields(v.sides), paths: Fields = {}, moved: Fields = {}, forks: Fields = {};
+  const ids = { missile: ['missile', 'hive'], laser: ['laser', 'isla'], storm: ['blade', 'bram'] } as const;
+  const inUse = Object.entries(ids).find(([id]) => ({ missile: ['rook', 'hive'], laser: ['juno', 'isla'], storm: ['bram', 'nix'] })[id]!.includes(String(v.robot)));
+  for (const [from, [to, second]] of Object.entries(ids)) {
+    const level = whole(old[from], 10);
+    if (!level) continue;
+    paths[to] = level + PATH_AT.evolve - 1;
+    moved[to] = sides[from];
+    if (v.robot === second) forks[to] = [1, 0, 0];
+  }
+  return { ...v, version: SAVE_VERSION, paths, sides: moved, forks, path: inUse?.[1][0] ?? null };
+}
+
 function sameShape(input: unknown, sample: unknown): boolean {
   if (Array.isArray(sample)) return Array.isArray(input);
   if (record(sample)) return record(input);
+  if (sample === null) return input === null || typeof input === 'string';
   if (typeof sample === 'number') return finite(input);
   return typeof input === typeof sample;
 }
@@ -78,6 +98,7 @@ function sameShape(input: unknown, sample: unknown): boolean {
  * A missing field starts at its default, so a later version can add one without losing anybody's progress.
  */
 export function clean(v: unknown): Save | null {
+  if (record(v) && v.version === 2) v = fromV2(v);
   if (!record(v) || v.version !== SAVE_VERSION) return null;
   const s: Draft = newSave();
   if (!Object.entries(s).every(([key, value]) => v[key] === undefined || sameShape(v[key], value))) return null;
@@ -90,6 +111,7 @@ export function clean(v: unknown): Save | null {
     .map(d => [d.id, whole(fields(v.bestWave)[d.id], d.waves.length)]));
   s.bestEndless = whole(v.bestEndless);
   garage(v, s);
+  cleanTurrets(s, fields(v.turrets), array(v.pads));
   inventory(v, s);
   s.crates = { salvage: whole(fields(v.crates).salvage), prime: whole(fields(v.crates).prime) };
   s.opened = whole(v.opened);
