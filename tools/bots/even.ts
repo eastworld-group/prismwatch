@@ -5,28 +5,24 @@
 //   npx tsx tools/bots/even.ts sum results.jsonl                            (the strength each one needs)
 // Every line of measuring stands alone, so many can run side by side.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { type GunId, type ItemKey, type ItemTier, type RunConfig, type Save, type SetId, type StageId } from '../../src/contracts';
-import { EVEN, gunId, gunParts, itemKey, PACK_POWER } from '../../src/data';
-import { runConfig } from '../../src/meta';
+import { ITEM_TIERS, type GunId, type ItemTier, type SetId } from '../../src/contracts';
 import { tierOf } from '../../src/meta/items';
 import { createSim } from '../../src/sim';
 import { career } from './career';
-import { simulate } from './play';
+import { mean, measure, type Reading, type Shot } from './evenMeasure';
 
 const [, , mode, file, a, name, many = '16'] = process.argv;
-interface Shot { save: Save; stage: number; tier: number }
-/** A special weapon should be worth this much more damage than a plain one. */
-const SPECIAL = 1.35;
+type Snapshot = Shot & { tier: number };
 
 if (mode === 'saves') {
-  const shots: Shot[] = [], [from, to] = a!.split('-').map(Number) as [number, number];
+  const shots: Snapshot[] = [], [from, to] = a!.split('-').map(Number) as [number, number];
   for (let player = from; player <= to; player++)
     career(createSim, player, Number(name), 'human', 2, undefined, undefined, (save, stage) => shots.push({ save, stage, tier: tierOf(save.worn.gun) }));
   writeFileSync(file!, JSON.stringify(shots));
-  for (let t = 1; t <= 7; t++) { const s = shots.filter(x => x.tier === t).map(x => x.stage).sort((x, y) => x - y); console.log(`tier ${t}: ${s.length} runs, stage ${s[0]} / ${s[s.length >> 1]} / ${s.at(-1)}`); }
+  for (const t of ITEM_TIERS) { const s = shots.filter(x => x.tier === t).map(x => x.stage).sort((x, y) => x - y); console.log(`tier ${t}: ${s.length} runs, stage ${s[0]} / ${s[s.length >> 1]} / ${s.at(-1)}`); }
 } else if (mode === 'sum') {
-  interface Row { what: string; tier: number; was: number; at: [k: number, far: number][]; strong: number | null }
-  const rows = readFileSync(file!, 'utf8').trim().split('\n').map(line => JSON.parse(line) as Row), mean = (list: number[]) => list.reduce((x, y) => x + y, 0) / list.length;
+  interface Row extends Omit<Reading, 'winRate'> { what: string; tier: number }
+  const rows = readFileSync(file!, 'utf8').trim().split('\n').map(line => JSON.parse(line) as Row);
   for (const tier of new Set(rows.map(r => r.tier))) for (const packs of [false, true]) {
     const here = rows.filter(r => r.tier === tier && !r.what.includes('-') === packs), plain = here.filter(r => !r.what.endsWith('-2'));
     if (!here.length) continue;
@@ -41,26 +37,8 @@ if (mode === 'saves') {
     }
   }
 } else {
-  const tier = Number(a) as ItemTier, runs = Number(many), all = file!.split(',').flatMap(f => JSON.parse(readFileSync(f, 'utf8')) as Shot[]).filter(s => s.tier === tier);
+  const tier = Number(a) as ItemTier, runs = Number(many), all = file!.split(',').flatMap(f => JSON.parse(readFileSync(f, 'utf8')) as Snapshot[]).filter(s => s.tier === tier);
   const shots = Array.from({ length: runs }, (_, i) => all[Math.floor(i * all.length / runs)]!);
-  /** How far he gets, from 0 to 1. Half of it is the boss. */
-  const far = (change: (s: Save) => Save, boost = 1) => shots.reduce((sum, { save, stage }, i) => {
-    const config = runConfig(change(save), { seed: 700 + i, stage: stage as StageId, endless: false });
-    const effects: RunConfig['effects'] = boost === 1 ? config.effects : [...config.effects, ...config.loadout.map(weapon => ({ kind: 'weapon', weapon, mul: { power: boost } }) as const)];
-    const { won, wavesCleared, bossLeft } = simulate(createSim, 'human', { ...config, effects }, 2);
-    return sum + (won ? 1 : wavesCleared / 28 + 0.5 * (1 - (bossLeft ?? 1)));
-  }, 0) / runs;
-  let row: number[], index: number, wear: (s: Save) => Save, plain = false;
-  if (mode === 'gun') {
-    const [set, build] = gunParts(name as GunId), key: ItemKey = itemKey(gunId(set, build), tier);
-    [row, index, plain] = [(EVEN as unknown as Record<string, number[][]>)[set]![build]!, tier - 1, build !== 2];
-    wear = s => ({ ...s, bag: { ...s.bag, [key]: 1 }, worn: { ...s.worn, gun: key }, form: Math.max(s.form, tier) as Save['form'] });
-  } else {
-    row = PACK_POWER as unknown as number[];
-    index = name as unknown as number;
-    wear = s => { const key = itemKey(`${name as SetId}-pack`, (tierOf(s.worn.pack) || tier) as ItemTier); return { ...s, bag: { ...s.bag, [key]: 1 }, worn: { ...s.worn, pack: key } }; };
-  }
-  const was = row[index]!, at = [0.55, 1, 1.8].map(k => { row[index] = was * k; return [k, far(wear)]; });
-  row[index] = was;
-  console.log(JSON.stringify({ what: name, tier, was, at, strong: plain ? far(wear, SPECIAL) : null }));
+  const reading = measure({ what: name as GunId | SetId, tier, shots, factors: [0.55, 1, 1.8], bot: 'human', reference: true, neutral: false });
+  console.log(JSON.stringify({ what: name, tier, ...reading }));
 }
