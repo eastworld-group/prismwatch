@@ -169,12 +169,13 @@ it('brings the dragon back in armour, with its glasses the other way round', () 
     const run = meet(FIGHTS.find(f => f.stage === stage && !f.endless)!, 0.24);
     announced(run, 1);
     const { marks } = run.state.boss!.attack!, x = run.state.enemies.x[0]!;
-    return { shield: run.state.enemies.shield[0]!, sides: marks.map(m => Math.sign(Math.round(m.x - x))) };
+    return { shield: run.state.enemies.shield[0]!, glasses: marks.map(m => Math.round(m.x - x)) };
   };
   const first = spots(40), again = spots(49);
   expect(first.shield).toBe(0);
   expect(again.shield).toBeGreaterThan(0);
-  expect(again.sides.map(n => n + 0)).toEqual(first.sides.map(n => 0 - n));
+  expect(new Set(first.glasses).size).toBe(3);
+  expect(again.glasses).toEqual([...first.glasses].reverse());
   expect(bossFor(40, 'roaring-forty')).toBe(BOSSES.find(b => b.id === 'roaring-forty'));
 });
 
