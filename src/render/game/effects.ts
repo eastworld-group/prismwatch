@@ -1,11 +1,12 @@
 import { AMBER, clamp, lerp, type Painter, type Pic, settings, TINT, WHITE, WORLD } from './paint';
+import { drawBit } from './pixels';
 import type { Atlas } from './atlas';
 
 export const SPARKS = 420, CHUNKS = 150, POPS = 220;
 
 interface Spark { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; tint: number }
 /** `hot` pieces burn as they fall. */
-interface Chunk { hot: boolean; pic: Pic; layer: Painter; tint: number; fall: number; x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; turn: number; spin: number }
+interface Chunk { shard: string; hot: boolean; pic: Pic; layer: Painter; tint: number; fall: number; x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; turn: number; spin: number }
 /** A picture that grows and fades: a flash, a ring, a puff, or the white ghost of something just destroyed. */
 interface Pop { exact: boolean; pic: Pic; layer: Painter; x: number; y: number; from: number; to: number; age: number; life: number; tint: number; alpha: number; turn: number; mode: number; hold: number }
 
@@ -32,7 +33,7 @@ export class Effects {
   private pace = 1;
   private live = 0;
   private patches = 0;
-  private calm = false;
+  calm = false;
 
   // Count new pops immediately, including bursts arriving together between frames.
   get strength(): number {
@@ -44,7 +45,7 @@ export class Effects {
   wild = 0;
 
   constructor(private readonly atlas: Atlas, private readonly fx: Painter, private readonly debris: Painter, private readonly front: Painter = fx) {
-    this.chunks = Array.from({ length: CHUNKS }, () => ({ hot: false, pic: atlas.chunk, layer: debris, tint: WHITE, fall: 420, x: 0, y: 0, vx: 0, vy: 0, age: 1, life: 0, size: 0, turn: 0, spin: 0 }));
+    this.chunks = Array.from({ length: CHUNKS }, () => ({ shard: '', hot: false, pic: atlas.chunk, layer: debris, tint: WHITE, fall: 420, x: 0, y: 0, vx: 0, vy: 0, age: 1, life: 0, size: 0, turn: 0, spin: 0 }));
     this.pops = Array.from({ length: POPS }, () => ({ exact: false, pic: atlas.glow, layer: fx, x: 0, y: 0, from: 0, to: 0, age: 1, life: 0, tint: 0, alpha: 0, turn: 0, mode: 0, hold: 0 }));
   }
 
@@ -119,6 +120,7 @@ export class Effects {
     for (let i = 0; i < count; i++) {
       const s = this.chunks[this.nextChunk]!;
       this.nextChunk = (this.nextChunk + 1) % CHUNKS;
+      s.shard = `shard-${1 + this.nextChunk % 3}`;
       s.pic = this.atlas.chunk; s.tint = WHITE; s.layer = this.debris; s.hot = false;
       const turn = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
       s.x = x; s.y = y; s.vx = Math.cos(turn) * v; s.vy = Math.sin(turn) * v - speed * 0.3; s.age = 0; s.life = 0.5 + Math.random() * 0.4; s.size = size * (0.6 + Math.random() * 0.7); s.turn = turn; s.spin = (Math.random() - 0.5) * 18;
@@ -319,7 +321,10 @@ export class Effects {
       if (s.age >= s.life) continue;
       const f = 1 - s.age / s.life;
       s.age += dt; s.vx *= slow; s.vy = s.vy * slow + s.fall * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.turn += s.spin * dt;
-      s.layer.sprite(s.pic, s.x, s.y, s.size, s.size, s.turn, s.tint, Math.min(1, f * 2.5));
+      const alpha = Math.min(1, f * 2.5);
+      if (s.pic !== atlas.chunk || !drawBit(s.layer, s.shard, s.x, s.y, s.age, this.calm, s.vx < 0, alpha)) {
+        s.layer.sprite(s.pic, s.x, s.y, s.size, s.size, s.turn, s.tint, alpha);
+      }
       if (s.hot) { this.fx.line(atlas.soft, s.x - s.vx * 0.22, s.y - s.vy * 0.22, s.x, s.y, 1, s.size * 5, 0xff6a22, 0, Math.min(1, f * 1.6)); this.fx.sprite(atlas.spark, s.x, s.y, s.size * 0.5, s.size * 0.5, 0, 0xffb050, f); }
     }
     this.live = 0;

@@ -1,12 +1,13 @@
 import type { FamilyId } from '../../contracts/content';
 import type { SimEvent } from '../../contracts/events';
 import type { PowerFlight, PowerState, ThreatState } from '../../contracts/sim';
+import { TUNING } from '../../data/tuning';
 import { POWER } from '../../data/power';
 import { LIGHTNING, type Arcs } from './arcs';
 import type { Atlas } from './atlas';
 import type { Effects } from './effects';
 import { BLADES, shotPic, sized } from './pixelFoes';
-import { fine, grid, snap } from './pixels';
+import { drawBit, fine, grid, snap } from './pixels';
 import { bladePic, rocketScale, turned } from './shots';
 import { AMBER, clamp, extent, FILL, ICE, type Layers, lerp, WHITE } from './paint';
 
@@ -124,6 +125,9 @@ export class Power {
   private threat(t: ThreatState, alpha: number, time: number): void {
     const { foes, foeLight, ground } = this.layers, { glow, ring, soft, bomb, courier, beacon } = this.atlas;
     const x = lerp(t.prevX, t.x, alpha), y = lerp(t.prevY, t.y, alpha);
+    // Integrate the lamp speed over the descent, from two changes per second to eight.
+    const clock = t.kind === 'bomb' ? t.age / 60 * (2 + 3 * clamp(y / TUNING.baseLine, 0, 1)) / 6 : time;
+    if (drawBit(foes, t.kind === 'courier' ? 'supply' : t.kind, x, y, clock, this.effects.calm, t.vx < 0)) return;
     if (t.kind === 'bomb') {
       const beat = 0.5 + 0.5 * Math.sin(time * (5 + y / 90));
       foeLight.line(soft, x, y - 90, x, y - 14, 4, 26, 0xff5a2a, 0, 0.8);

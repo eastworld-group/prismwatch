@@ -1,11 +1,14 @@
 import { GROUND_KINDS, type GroundPool } from '../../contracts/sim';
+import { drawBit } from './pixels';
 import type { Atlas } from './atlas';
-import { arc, clamp, GREEN, ICE, type Layers, noise, WHITE, WORLD } from './paint';
+import { arc, clamp, GREEN, ICE, type Layers, noise, settings, WHITE, WORLD } from './paint';
 
 const FIRE = GROUND_KINDS.indexOf('fire'), FROST = GROUND_KINDS.indexOf('frost'), PULL = GROUND_KINDS.indexOf('pull');
 
 /** Burning, frozen, pulling and mined patches. Decorative patches recede as the field fills. */
 export class Ground {
+  private readonly still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+
   constructor(private readonly atlas: Atlas, private readonly layers: Layers) {}
 
   draw(pool: GroundPool, time: number, strength = 1): void {
@@ -62,6 +65,7 @@ export class Ground {
   private mine(x: number, y: number, r: number, seed: number, time: number, fade: number): void {
     const { ground, shots, trails } = this.layers, { solid, mine, glow } = this.atlas, bob = Math.sin(time * 2.4 + seed) * 2;
     for (let i = 0; i < 12; i++) { const a = i * 0.5236 + time * 0.4; arc(ground, solid, x, y, r - 1.5, r, a, a + 0.26, 1, GREEN, 0.34 * fade); }
+    if (drawBit(shots, 'mine', x, y, time, !!this.still?.matches || !settings.flashes)) return;
     shots.sprite(mine, x, y + bob, WORLD, WORLD, time * 0.6 + seed, WHITE, 1);
     trails.sprite(glow, x, y + bob, 0.26, 0.26, 0, GREEN, fade);
   }

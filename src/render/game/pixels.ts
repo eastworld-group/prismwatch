@@ -110,3 +110,14 @@ export function stamp(on: Painter, pic: Pic, x: number, y: number, tint = 0xffff
   const { unit } = grid;
   on.sprite(pic, x + (pic.w * unit) / 2, y + (pic.h * unit) / 2, unit, unit, 0, tint, alpha, mode);
 }
+
+/** Draw an optional two-pose battle sprite. Both cuts share an anchor even when their outlines differ. */
+export function drawBit(on: Painter, name: string, x: number, y: number, time: number, still: boolean, flip = false, alpha = 1): boolean {
+  const key = `bit/${name}`, first = sprite(key);
+  if (!first) return false;
+  const pose = !still && (Math.floor(time * 6) & 1) ? sprite(key + '+') ?? first : first;
+  const [left, top, w, h] = pose.box as readonly [number, number, number, number];
+  const px = flip ? w - 1 - pose.pivot[0]! : pose.pivot[0]!;
+  stamp(on, piece(pose.sheet, left, top, w, h, flip), fine(x - px * grid.unit), fine(y - pose.pivot[1]! * grid.unit), 0xffffff, alpha);
+  return true;
+}

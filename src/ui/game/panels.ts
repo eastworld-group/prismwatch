@@ -4,7 +4,8 @@ import { button, dialog, h, pic } from './dom';
 import { FUSION_ICONS, shapeSvg, weaponIcon } from './icons';
 import { FUSIONS, takenCards, weaponDef } from './logic';
 import { familyDots } from './picker';
-import { cardPicture, familySign } from './pictures';
+import { familySign } from './pictures';
+import { art } from './renders';
 
 export interface PauseMenu {
   readonly el: HTMLElement;
@@ -64,7 +65,7 @@ export function createPauseMenu(actions: UiActions, rearm: () => void): PauseMen
       const fusionList = h('ul', 'pw-list', ...fusions.map((f) => h('li', '', pic(FUSION_ICONS[f.colour]), h('span', '', h('strong', '', f.name), h('span', 'pw-row-text', f.text)), h('em', '', 'Active'))));
       const taken = takenCards(state.cards);
       const cards = h('ul', 'pw-chips', ...taken.map((c) => {
-        const chip = h('li', '', pic(cardPicture(c.def)), c.name, c.count > 1 ? h('em', '', `x${c.count}`) : null);
+        const chip = h('li', '', art(c.def, true), c.name, c.count > 1 ? h('em', '', `x${c.count}`) : null);
         if (c.def?.family) chip.dataset['family'] = c.def.family;
         return chip;
       }));

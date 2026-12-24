@@ -211,3 +211,10 @@ WORLDS = {
     9: dict(file='09-planets', floor=.885, shade=0x6a2838, light=0xffa050, sun=(1, -.6), motes='ember'),
     10: dict(file='10-blackhole', floor=.885, shade=0x3a2060, light=0xffa860, sun=(-1, -1), motes='star'),
 }
+
+# bits/<name>.png and optional <name>-move.png, measured across the first pose.
+BITS = {
+    'bomb': 34, 'beacon': 30, 'supply': 40, 'mine': 20,
+    'boost-overdrive': 28, 'boost-ricochet': 28, 'boost-freeze': 28, 'boost-rain': 28,
+    'shard-1': 8, 'shard-2': 10, 'shard-3': 12, 'coin': 14,
+}
