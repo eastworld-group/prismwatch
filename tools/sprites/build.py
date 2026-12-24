@@ -68,6 +68,11 @@ def jobs(base):
                     yield name, path, 'battle', dict(kind='machine', side=round(radius * big * table.MACHINE, 1), slant=slant, lean=table.NOSE_FIRST.get(machine, 0), optional=bool(coat or slant or big > 1))
                 if path and machine not in table.NOSE_FIRST:
                     yield f'{name}+', find(base, path.stem + '-move', path.parent), 'battle', dict(kind='machine', side=round(radius * big * table.MACHINE, 1), slant=0, lean=0, like=str(path), optional=True)
+    for bit, wide in table.BITS.items():
+        path = find(base, bit, 'bits')
+        yield f'bit/{bit}', path, 'battle', dict(kind='bit', wide=wide)
+        if path:
+            yield f'bit/{bit}+', find(base, bit + '-move', 'bits'), 'battle', dict(kind='bit', wide=wide, like=str(path), optional=True)
     for shot, row in table.SHOTS.items():
         for turn in range(0, 91, 15) if row.get('turns') else (0,):
             yield f'shot/{shot}' + (f'#{turn}' if turn else ''), find(base, row['file'], 'hero/shots'), 'battle', dict(row, kind='shot', turn=turn, optional=turn > 0)
@@ -261,7 +266,7 @@ def make(job):
         pitch = (sole - crown) / o['tall']
     elif o['kind'] == 'thing':
         pitch = max(y1 - y0, x1 - x0) / o['longest'] if 'longest' in o else o['whole'][0] / o['whole'][1]
-    elif o['kind'] == 'boss':
+    elif o['kind'] in ('boss', 'bit'):
         pitch = (x1 - x0) / o['wide']
     sprite, (left, top, px, py) = pixel.cut(image, pitch)
     at = lambda p: [int(round((p[0] - left) / px - .5)), int(round((p[1] - top) / py - .5))]

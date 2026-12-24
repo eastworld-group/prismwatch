@@ -201,6 +201,10 @@
 @keyframes pw-card-in { from { opacity: 0; transform: translateY(1.2em); } 60% { opacity: .55; transform: none; } }
 .pw-art { position: relative; display: grid; place-items: center; overflow: hidden; margin: var(--bw) 0 var(--bw) var(--bw); background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--f) 30%, #0b181d), #0b181d 78%); clip-path: polygon(0 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); }
 .pw-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-user-select: none; user-select: none; pointer-events: none; }
+.pw-art.pw-pixel-card { background: #0b181d; -webkit-mask-image: none; mask-image: none; }
+.pw-card:is([data-rarity=epic], [data-rarity=legendary]):has(.pw-pixel-card)::after { display: none; }
+.pw-card-thumb { display: grid; width: 1.5em; height: 2.25em; place-items: center; }
+.pw-pixel-card img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .pw-art .pw-pic { font-size: 5.4em; }
 .pw-card-body { display: flex; flex-direction: column; justify-content: center; gap: .16em; padding: .5em .9em .5em .8em; min-width: 0; }
 .pw-card-top { display: flex; align-items: center; justify-content: space-between; gap: .6em; padding-right: .4em; }

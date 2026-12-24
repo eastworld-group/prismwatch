@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { CARDS } from '../../data';
 import { cardIcon } from './icons';
 import { cardPicture, renderName } from './pictures';
-import { renderOf } from './renders';
+import { cardFiles, renderOf } from './renders';
 import { targetOf } from './preview';
 
 describe('rendered cards', () => {
-  it('has a picture for every card. If this fails, run tools/cards/render.mjs', () => {
+  it('prefers pixels by name and retains unmatched renders', () => {
+    const files = cardFiles({ './renders/a.webp': 'old', './renders/b.webp': 'fallback' }, { './pixelcards/a.png': 'new' });
+    expect(files.get('a')).toEqual({ src: 'new', pixel: true });
+    expect(files.get('b')).toEqual({ src: 'fallback', pixel: false });
+  });
+  it('covers all 146 picture names with pixels or old renders', () => {
+    expect(new Set(CARDS.map(renderName)).size).toBe(146);
     expect(CARDS.filter((c) => !renderOf(c)).map((c) => c.id)).toEqual([]);
   });
   it('gives each plan and wreck offer its own art, icon and stable render name', () => {

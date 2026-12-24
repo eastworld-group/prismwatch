@@ -3,9 +3,9 @@ import { FAMILIES, familyCounts, ROADS } from '../../data';
 import { button, h, memo, pic, setClass, setText, type PressButton } from './dom';
 import { ICONS, PORTRAITS, weaponIcon } from './icons';
 import { RARITIES, cardView, copiesOf, familyProgress, matchesPlan, planFits, planMark, planOf, roadLength, roadPrize, skipRepair, spareDamage } from './logic';
-import { cardPicture, familySign } from './pictures';
+import { familySign } from './pictures';
 import { changesOf, moreText, targetOf, weaponOf } from './preview';
-import { fetchRenders, renderOf } from './renders';
+import { art, fetchRenders } from './renders';
 
 /** If the run ignores a choice, the cards come back to life after this long. */
 const GIVE_UP_MS = 700;
@@ -55,19 +55,6 @@ function familyLine(def: CardDef, state: Readonly<SimState>): HTMLElement | null
   const left = step.at - after, dots = familyDots(count, added);
   if (left <= 0) return h('span', 'pw-fam unlocks', pic(familySign(family.id)), h('span', '', h('b', '', `Unlocks ${step.name}`), h('span', 'pw-hear', `, ${family.name} family.`), ` ${step.text}`));
   return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', family.name), dots, h('span', 'pw-fam-left', `${left} more: ${step.name}`));
-}
-
-/** The rendered picture. The flat one stands in until it is there. */
-function art(def: CardDef | null): HTMLElement {
-  const src = renderOf(def), flat = () => pic(cardPicture(def));
-  const el = h('span', 'pw-art', flat());
-  if (!src) return el;
-  const img = h('img');
-  img.alt = '';
-  img.draggable = false;
-  img.onload = () => { el.replaceChildren(img); };
-  img.src = src;
-  return el;
 }
 
 function cardButton(id: string, state: Readonly<SimState>, onPress: () => void): PressButton {

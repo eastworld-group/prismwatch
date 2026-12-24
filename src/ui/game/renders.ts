@@ -1,17 +1,43 @@
 import type { CardDef } from '../../contracts';
-import { renderName } from './pictures';
+import { h, pic } from './dom';
+import { cardPicture, renderName } from './pictures';
 
-/** Made by tools/cards/render.mjs. */
-const files = import.meta.glob<string>('./renders/*.webp', { eager: true, query: '?url', import: 'default' });
+const old = import.meta.glob<string>('./renders/*.webp', { eager: true, query: '?url', import: 'default' });
+const pixels = import.meta.glob<string>('./pixelcards/*.png', { eager: true, query: '?url', import: 'default' });
 
-export const renderOf = (card: CardDef | null): string | undefined => card ? files[`./renders/${renderName(card)}.webp`] : undefined;
+export function cardFiles(renders: Record<string, string>, cards: Record<string, string>) {
+  const files = new Map<string, { src: string; pixel: boolean }>();
+  for (const [path, src] of Object.entries(renders)) files.set(path.slice('./renders/'.length, -5), { src, pixel: false });
+  for (const [path, src] of Object.entries(cards)) files.set(path.slice('./pixelcards/'.length, -4), { src, pixel: true });
+  return files;
+}
+
+const files = cardFiles(old, pixels);
+export const renderOf = (card: CardDef | null): string | undefined => card ? files.get(renderName(card))?.src : undefined;
+
+/** Keep the SVG until the picture loads. Pause chips use it for cards without pixel art. */
+export function art(def: CardDef | null, chip = false): HTMLElement {
+  const file = def && files.get(renderName(def)), flat = pic(cardPicture(def));
+  if (chip && !file?.pixel) return flat;
+  const el = h('span', chip ? 'pw-card-thumb' : 'pw-art', flat);
+  if (!file) return el;
+  const img = h('img');
+  img.alt = '';
+  img.draggable = false;
+  img.onload = () => {
+    if (file.pixel) el.classList.add('pw-pixel-card');
+    el.replaceChildren(img);
+  };
+  img.src = file.src;
+  return el;
+}
 
 let started = false;
 /** Fetches every picture ahead of the first choice, a few at a time. The browser keeps the files, nothing stays unpacked in memory. */
 export function fetchRenders(): void {
   if (started) return;
   started = true;
-  const left = Object.values(files), next = () => {
+  const left = Array.from(files.values(), (file) => file.src), next = () => {
     const src = left.pop();
     if (!src) return;
     const img = new Image();

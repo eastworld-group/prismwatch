@@ -3,6 +3,7 @@ import type { BoostId, BoostState } from '../../contracts/sim';
 import type { Atlas } from './atlas';
 import type { Effects } from './effects';
 import { clamp, type Layers, lerp, settings, WHITE } from './paint';
+import { drawBit } from './pixels';
 import type { Lettering } from './text';
 
 export const BOOST: Record<BoostId, { name: string; tint: number }> = {
@@ -39,8 +40,11 @@ export class Boost {
         const f = clamp(1 - state.wait / Math.max(1, state.flight), 0, 1), bow = 4 * f * (1 - f);
         const x = lerp(state.x, heart.x, f) + (state.x > heart.x ? -76 : 76) * bow;
         const y = lerp(state.y, heart.y, f) - bow * Math.min(170, 60 + (heart.y - state.y) * 0.19);
-        fx.sprite(glow, x, y, 1.25, 1.25, 0, tint, 0.85);
-        marks.sprite(capsule, x, y, 1, 1, calm ? 0 : 0.45 * Math.sin(f * Math.PI * 2), tint, 1);
+        const vx = heart.x - state.x + (state.x > heart.x ? -76 : 76) * 4 * (1 - 2 * f);
+        if (!drawBit(marks, `boost-${state.boost}`, x, y, time, calm, vx < 0)) {
+          fx.sprite(glow, x, y, 1.25, 1.25, 0, tint, 0.85);
+          marks.sprite(capsule, x, y, 1, 1, calm ? 0 : 0.45 * Math.sin(f * Math.PI * 2), tint, 1);
+        }
       } else if (state.left > 0) {
         const pulse = calm ? 1 : 1 + 0.08 * Math.sin(time * 6);
         fx.sprite(glow, heart.x, heart.y, 3.4 * pulse, 3.2 * pulse, 0, tint, 0.85);
