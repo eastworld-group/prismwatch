@@ -15,7 +15,7 @@
 
 ## Already there
 - Six items to wear in seven tiers, three of a kind merge. Rusty grows through a road of 1, 3, 6, 12 and 24 forms
-- 30 stages in 3 chapters, a choice of two roads inside a run, 30 bosses, three stars a stage, 10 Ascension levels, a partner robot, city wall guns, missions, patrol, chests, three soundtracks, Endless
+- 30 stages in 3 chapters, a choice of two roads inside a run, 30 bosses, three stars a stage, 10 Ascension levels, six small helper robots, city wall guns, missions, patrol, chests, three soundtracks, Endless
 - The robot does everything in a battle. The game is choosing upgrades with a plan
 - Runs can be continued. Offline play. Nothing costs money, no ads, no energy, no daily chores
 

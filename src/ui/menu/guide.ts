@@ -2,7 +2,7 @@ import { CARDS, CHAPTERS as JOURNEY, FAMILIES, HERO, MERGE, PLANS_FROM, PLAN_FAM
 import { button, h, pic } from '../game/dom';
 import { ICONS, shapeSvg } from '../game/icons';
 import { familySign } from '../game/pictures';
-import { formPortrait, itemArt, portrait } from './art';
+import { formPortrait, helper, itemArt, portrait } from './art';
 import { MERGE as MERGE_ICON, COIN } from './icons';
 import { FINALS } from './road';
 import { tierName } from './inventory';
@@ -64,8 +64,8 @@ export function createGuide(ctx: Ctx): Guide {
       fact(pic(COIN), 'Levels', 'Coins raise a place. Its level stays when you swap items.')),
     group('Merging',
       fact(pic(MERGE_ICON), 'Merge', `${MERGE} for the same place and tier make one tier higher. Choose the gear set in Crew.`)),
-    group('Wingmate',
-      fact(portrait('hive', 1), 'Fight together', `Collect another robot’s four pieces of gear, plus any weapon and backpack. All six need ${tierName(HERO.tiers[0])} or better. You keep them.`))];
+    group('Helper',
+      fact(helper('hive', 1), 'Small robot', `It flies beside Rusty and fires its own weapon. Collect another set’s four pieces of gear, plus any weapon and backpack. All six need ${tierName(HERO.tiers[0])} or better. You keep them.`))];
   }
 
   function guns(): HTMLElement[] {

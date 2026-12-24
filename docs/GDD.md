@@ -78,7 +78,7 @@ A card adds its share on top of everything bought. +25% is a quarter more in sta
 Ten bosses, and a smaller one halfway through every stage that pays a rare card. In the first chapter each stage has its own. They come back in the later chapters, where the rules of the place make them different fights. The first six teach marks. The last four each bend one rule: marks that move and open in turn (Shuttlewight), a mark that counts half filled (Ladlejack), aiming in a mirror and finding the real pane (Twinpane), and holding still or coming back (The Hollow Crown).
 
 ## Six items
-Weapon (damage), backpack (fire rate), armour (city health), core (energy and skill), helmet (Power Shot) and glove (repair). Coins raise the place, up to level 60, with an ability at 5, 15, 25, 40 and 55. Items have seven tiers: D, C, B, A, S, SS, SSS. **Any 3 of one place and tier merge** into the next. Armour, core, helmet and glove come in six sets with a bonus at 2 and 4 pieces, and four pieces of another robot build that robot, who then fights beside Rusty.
+Weapon (damage), backpack (fire rate), armour (city health), core (energy and skill), helmet (Power Shot) and glove (repair). Coins raise the place, up to level 60, with an ability at 5, 15, 25, 40 and 55. Items have seven tiers: D, C, B, A, S, SS, SSS. **Any 3 of one place and tier merge** into the next. Armour, core, helmet and glove come in six sets with a bonus at 2 and 4 pieces, and four pieces of another set build its helper, a small flying robot that fights beside Rusty.
 
 **Chests** come from milestones (waves 3, 7, 11 and 15 of every stage, once), from missions, or for coins. The odds are on screen and get better after every 5 stages won. A Prime chest holds a great item at least every 10th time. There is nothing to buy with money, no energy, no ads, no daily chores.
 
@@ -92,7 +92,7 @@ Weapon (damage), backpack (fire rate), armour (city health), core (energy and sk
 Three on every stage: win, win with 8 cards of one colour, win with the city at full health. They can come from different runs. Each pays coins once, and all three a Prime crate. The second asks for a plan: a simulated player who does not plan for it has it in about half of the wins, one who does in nearly all.
 
 ## What opens when
-Items: at once. Chests: run 1. Path and first weapon: after run 2. Missions: run 4. Wingmates that fight beside Rusty: run 15. Wall guns: stage 2. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Your colour: stage 10. Ascension: stage 30. Whoever cleared an Ascension level when the campaign had ten stages keeps it.
+Items: at once. Chests: run 1. Path and first weapon: after run 2. Missions: run 4. Helpers that fly beside Rusty: run 15. Wall guns: stage 2. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Your colour: stage 10. Ascension: stage 30. Whoever cleared an Ascension level when the campaign had ten stages keeps it.
 
 ## Balance goals (bots check them)
 | | Goal |

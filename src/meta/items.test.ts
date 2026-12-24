@@ -284,7 +284,7 @@ describe('twelve weapons', () => {
     expect(apply(empty, { kind: 'arm', gun: 'rook-0' })!.worn.gun).toBe('rook-gun:5');
     expect(apply(empty, { kind: 'arm', gun: 'isla-1' })!.worn.gun).toBe('isla-gun:5');
   });
-  it('leaves the strength of a wingmate alone when he brings one of the suit\'s own weapons', () => {
+  it('leaves the strength of a helper alone when it brings one of the suit\'s own weapons', () => {
     const nix: Save = { ...own, way: 'blade', robot: 0, build: 0, side: 0, guns: ['nix-0'], heroes: { bram: 1 }, partner: 'bram', worn: { ...newSave().worn, gun: 'nix-gun:7' }, bag: { 'nix-gun:7': 1 } };
     const { loadout, effects } = runConfig(nix, options), last = loadout.at(-1);
     expect(loadout).toContain('buzz-blade');

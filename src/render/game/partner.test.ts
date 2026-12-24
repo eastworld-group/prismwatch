@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { getOutfitArt, outfitKey } from '../../art/registry';
 import { previewOutfit } from './preview';
+import { Helper } from './helper';
 import { Robot } from './robot';
 import { BattleScene, type Costume } from './scene';
 
@@ -19,14 +20,17 @@ it('reuses partner textures across changes to Rusty and replaces them only on a 
   Object.assign(scene, { textures: { create: () => ({ add: vi.fn() }) }, add: { image: () => image } });
   const removed: string[] = [];
   const load = vi.spyOn(Robot, 'load').mockImplementation(async (_scene, _art, key) => ({ destroy: () => removed.push(key) }) as unknown as Robot);
+  const helpers = vi.spyOn(Helper, 'load').mockImplementation(async (_scene, _art, key) => ({ destroy: () => removed.push(key) }) as unknown as Helper);
   await Promise.all([scene.dress(first), scene.dress(first)]);
-  expect(load).toHaveBeenCalledTimes(2);
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(helpers).toHaveBeenCalledTimes(1);
   const next = { ...first, key: 'other-rusty' };
   await scene.dress(next);
   expect(removed).toEqual([first.key]);
   await scene.dress({ ...next, partner: { set: 'rook', rank: 3 } });
   await scene.dress({ ...next, partner: { set: 'juno', rank: 3 } });
   await scene.dress({ ...next, partner: null });
-  expect(load).toHaveBeenCalledTimes(5);
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(helpers).toHaveBeenCalledTimes(3);
   expect(removed).toEqual([first.key, 'partner-rook-2', 'partner-rook-3', 'partner-juno-3']);
 });

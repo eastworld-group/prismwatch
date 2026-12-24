@@ -1,6 +1,7 @@
 import type { GunId, HeroRank, ItemKey, ItemTier, Outfit, SetId } from '../../contracts';
 import { gunParts, itemKey } from '../../data';
 import { getHeroArt, getItemArt, getOutfitArt } from '../../art/registry';
+import { getHelperArt } from '../../art/steam/helpers';
 import { sortedParts, svgDataUri, toSvg, wrapSvg } from '../../art/svg';
 import { h, pic } from '../game/dom';
 import { tierName, tierOf } from './inventory';
@@ -35,14 +36,19 @@ export function formPortrait(outfit: Outfit, silhouette: boolean): HTMLImageElem
   return el;
 }
 
-export function portrait(set: SetId, rank: HeroRank, silhouette = false): HTMLImageElement {
-  const key = `${set}-${rank}-${silhouette}`, el = h('img', `pm-portrait${silhouette ? ' pm-shadow' : ''}`);
-  if (!uris.has(key)) uris.set(key, svgDataUri(toSvg(getHeroArt(set, rank), { silhouette })));
+function still(draw: typeof getHeroArt, kind: string, set: SetId, rank: HeroRank, silhouette: boolean): HTMLImageElement {
+  const key = `${kind}-${set}-${rank}-${silhouette}`, el = h('img', `pm-portrait ${kind}${silhouette ? ' pm-shadow' : ''}`);
+  if (!uris.has(key)) uris.set(key, svgDataUri(toSvg(draw(set, rank), { silhouette })));
   el.src = uris.get(key)!;
   el.alt = '';
   el.draggable = false;
   return el;
 }
+
+/** Rusty in the suit of a set. */
+export const portrait = (set: SetId, rank: HeroRank, silhouette = false) => still(getHeroArt, 'pm-suit', set, rank, silhouette);
+/** The small robot that flies beside him. */
+export const helper = (set: SetId, rank: HeroRank, silhouette = false) => still(getHelperArt, 'pm-helper', set, rank, silhouette);
 
 /** Move each drawing around its own joints. A second Rusty can stand in front of the first. */
 export function living(outfit: Outfit, className = ''): HTMLElement {

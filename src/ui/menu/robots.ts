@@ -2,7 +2,7 @@ import { SETS, SLOTS, type SetId } from '../../contracts';
 import { HERO, itemKey, OWN_SLOTS } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { itemArt, living, portrait } from './art';
+import { helper, itemArt, living } from './art';
 import { huntStage, setDef, slotDef, tierName } from './inventory';
 import { keyed, stepper, type Ctx, type Screen } from './parts';
 import { stageStars } from './stars';
@@ -25,9 +25,9 @@ export function createRobots(ctx: Ctx, stages: Stages): Screen {
       const own = set === info.road.set;
       const piece = (slot: typeof SLOTS[number]) => itemKey(OWN_SLOTS.includes(slot) ? info.road.set ?? set : set, slot, have[slot] || needs || 1);
       const title = h('div', 'pm-chapter pm-roster',
-        stepper('Previous wingmate', ICONS.left, true, () => turn(-1), 'robot-prev'),
+        stepper('Previous helper', ICONS.left, true, () => turn(-1), 'robot-prev'),
         h('span', '', h('h2', '', own ? info.road.name : name), own ? h('strong', 'pm-yours', 'This is Rusty') : stageStars(HERO.tiers.map((_, i) => rank > i))),
-        stepper('Next wingmate', ICONS.right, true, () => turn(1), 'robot-next'));
+        stepper('Next helper', ICONS.right, true, () => turn(1), 'robot-next'));
       const pieces = SLOTS.map(slot => {
         const tier = have[slot], full = own ? !!tier : needs === null || tier >= needs;
         const label = `${tier ? tierName(tier) : '–'}${!own && needs ? ` / ${tierName(needs)}` : ''}`;
@@ -38,7 +38,7 @@ export function createRobots(ctx: Ctx, stages: Stages): Screen {
         return tile;
       });
       const collect = () => ctx.act({ kind: 'goal', set }, 'tap');
-      const picture = own ? living(info.outfit) : portrait(set, rank || 1, !rank);
+      const picture = own ? living(info.outfit) : helper(set, rank || 1, !rank);
       const stand = save.goal !== set ? keyed(button('pm-stand', collect, picture), 'collect') : h('div', 'pm-stand', picture);
       if (save.goal !== set) stand.setAttribute('aria-label', `Merge gear for ${name}`);
       const rack = h('div', 'pm-rack', stand, ...pieces);
@@ -49,8 +49,8 @@ export function createRobots(ctx: Ctx, stages: Stages): Screen {
         ctx.moment({
           size: 'robot', eyebrow: `Rank ${built}`, title: rank ? `${name} grows stronger` : `${name} joins Rusty.`,
           text: `${meta.info.heroBonus} to all damage`, button: 'Continue', tier: HERO.tiers[built - 1],
-          inputs: SLOTS.map(piece), before: portrait(set, built, true),
-          art: h('span', 'pm-duo', living(meta.info.outfit), portrait(set, built)),
+          inputs: SLOTS.map(piece), before: helper(set, built, true),
+          art: h('span', 'pm-duo', living(meta.info.outfit), helper(set, built)),
         });
       };
       const hunt = hunting ? keyed(button('pw-plate pw-side pm-hunt', () => {
@@ -62,7 +62,7 @@ export function createRobots(ctx: Ctx, stages: Stages): Screen {
       const active = save.partner === set;
       const partner = keyed(button('pw-plate pw-side', () => ctx.act({ kind: 'partner', set: active ? null : set }, 'tap'), active ? 'Leave at home' : 'Fight beside Rusty'), 'partner');
       const gain = needs ? `${done} of ${SLOTS.length} at ${tierName(needs)} · Rank ${rank + 1} gives +${Math.round(HERO.share * 100)}% to all damage and ${Math.round(HERO.power.at(rank)! * 100)}% weapon power.` : 'Top rank';
-      return { body: [title, rack, h('p', 'pm-rank', 'A full set calls a second robot who fights beside Rusty.'), own ? null : h('p', 'pm-rank', gain),
+      return { body: [title, rack, h('p', 'pm-rank', 'A full set builds a small helper. It flies beside Rusty and fires its own weapon.'), own ? null : h('p', 'pm-rank', gain),
         own ? null : ready ? keyed(button('pw-plate pw-main pm-build', build, rank ? `Raise ${name}’s rank` : `Build ${name}`), 'build-hero') : hunt,
         h('div', 'pm-two', goal, !own && rank ? partner : null)] };
     },

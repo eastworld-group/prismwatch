@@ -1,6 +1,6 @@
 import { registerCanvas } from '../artTextures';
 import Phaser from 'phaser';
-import { getHeroArt } from '../../art/registry';
+import { getHelperArt } from '../../art/steam/helpers';
 import type { CharacterArt } from '../../contracts/art';
 import type { SimEvent } from '../../contracts/events';
 import { FIELD_H, FIELD_W } from '../../contracts/ids';
@@ -24,6 +24,7 @@ import { Banner, DamageNumbers } from './numbers';
 import { AMBER, BLUE, clamp, extent, GREEN, ICE, type Layers, LIGHT, RED, settings, WHITE, WORLD } from './paint';
 import { FAMILY as FAMILY_TINT, Power } from './power';
 import { QuadLayer } from './quads';
+import { Helper } from './helper';
 import { Robot, STAND } from './robot';
 import { Scars } from './scars';
 import { BLADE, BOLT, BOULDER, CHARGE, DRONE, Shots, SLUG, weaponNumber } from './shots';
@@ -76,7 +77,7 @@ export class BattleScene extends Phaser.Scene {
   private roadTint = WHITE;
   private banner!: Banner;
   private robot!: Robot;
-  private partner: Robot | null = null;
+  private partner: Helper | null = null;
   private partnerKey = '';
   private partnerSlot = -1;
   private partnerTarget = 0;
@@ -189,7 +190,7 @@ export class BattleScene extends Phaser.Scene {
       }
       const hero = next.partner, key = hero ? `partner-${hero.set}-${hero.rank}` : '';
       if (key !== this.partnerKey) {
-        const partner = hero ? await Robot.load(this, getHeroArt(hero.set, hero.rank), key, this.ratio, true) : null;
+        const partner = hero ? await Helper.load(this, getHelperArt(hero.set, hero.rank), key, this.ratio) : null;
         this.partner?.destroy();
         this.partner = partner;
         this.partnerKey = key;
@@ -253,7 +254,7 @@ export class BattleScene extends Phaser.Scene {
     this.measure(frame, seconds);
     if (this.partner) {
       if (frame.state.tick > 20 || this.still.matches || frame.state.phase !== 'combat') this.entrance = 0;
-      else this.entrance = Math.max(0, 1 - frame.state.tick / 20) ** 3 * 32;
+      else this.entrance = Math.max(0, 1 - frame.state.tick / 20) ** 3;
       this.posePartner(frame, dt);
     }
     this.effects.beginFrame(this.pace, frame.state.ground.count, this.calm);
@@ -269,7 +270,6 @@ export class BattleScene extends Phaser.Scene {
   private posePartner({ state, events }: RenderFrame, dt: number): void {
     const partner = this.partner!, { config, weapons, enemies } = state;
     if (this.partnerSlot < 0) {
-      partner.place(config.turrets);
       const weapon = config.loadout[config.loadout.length - 1];
       for (let i = 1; i < weapons.length; i++) if (weapons[i]!.weapon === weapon) this.partnerSlot = i;
     }
@@ -346,7 +346,7 @@ export class BattleScene extends Phaser.Scene {
         this.partnerArc = false;
         if (e.rail) {
           const tint = LIGHT[e.colour] ?? GREEN;
-          // Rail pierces along the sim ray. Only bend its first stretch out of the partner's hand.
+          // Rail pierces along the sim ray. Only bend its first stretch out of the helper's gun.
           const dx = e.to.x - e.from.x, dy = e.to.y - e.from.y;
           const join = muzzle === robot.muzzle ? 1 : JOIN / Math.hypot(dx, dy);
           if (join < 1) {
@@ -442,7 +442,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Every weapon has its own flash at the muzzle. What leaves the racks gets one in `launched`. */
-  private fire(weapon: string, robot: Robot): void {
+  private fire(weapon: string, robot: Robot | Helper): void {
     const { effects, atlas } = this, { x, y } = robot.muzzle, back = robot.turn + Math.PI / 2, W = WORLD;
     switch (weapon) {
       case 'popgun':
@@ -464,7 +464,7 @@ export class BattleScene extends Phaser.Scene {
         if (robot === this.partner) { robot.shoot(); effects.pop(atlas.shock, x, y, 0.3, 2.4, 0.5, BLUE, 0.7, 0.1); }
         else effects.pop(atlas.shock, STAND.x, STAND.y - 40, 0.3, 2.4, 0.5, BLUE, 0.7, 0.1);
         break;
-      default: robot.launch(weapon === 'siege-rocket'); if (robot === this.partner) robot.shoot();
+      default: robot.launch(weapon === 'siege-rocket');
     }
   }
 
@@ -525,7 +525,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (state.phase !== 'draft') robot.mounts.carry(state.weapons, 1, this.partnerSlot, this.calm);
-    robot.draw(this.clock, dt, angleTo(state.aim.x, state.aim.y), this.beams.heat, state.phase, this.entrance);
+    robot.draw(this.clock, dt, angleTo(state.aim.x, state.aim.y), this.beams.heat, state.phase);
 
     const mid = (FIELD_H - extent.sky) / 2, tall = FIELD_H + extent.sky, rim = (tint: number, alpha: number) => layers.screen.sprite(atlas.edge, FIELD_W / 2, mid, (FIELD_W + 30) / atlas.edge.w, (tall + 30) / atlas.edge.h, 0, tint, alpha);
     if (this.alarm > 0) {

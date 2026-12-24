@@ -47,7 +47,7 @@ The weapon also decides the type. Six types bring the weapon of the backpack to 
 4. **Weapon and backpack always belong to his suit.** They are his main gun and his second weapon.
 5. **Armour, core, helmet and glove come in six sets**, each with its own ability. 2 and 4 pieces of a set pay a bonus.
 6. **Coins raise the place, not the item.** Levels 1 to 60, an ability at 5, 15, 25, 40 and 55.
-7. **Four pieces of gear of another suit call a wingmate in that suit** (with any weapon and backpack, tier B or better). It fights beside Rusty. Nothing is used up. Merging makes gear of the robot that the player collects: at first the other one of the path.
+7. **Four pieces of gear of another suit build the helper of that set** (with any weapon and backpack, tier B or better): a small flying robot, never a second Rusty. It fires its own weapon beside him. Nothing is used up. Merging makes gear of the robot that the player collects: at first the other one of the path.
 8. **Every stage hunts one set** (`huntOf`): half of the gear that drops there belongs to it. The first find of a run always goes to the place that is furthest behind.
 9. **He stays Rusty**: the same brass robot with the same glowing goggles and red scarf, his red glove on every body, his fire in every core. Only the gear changes.
 

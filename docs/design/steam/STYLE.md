@@ -96,3 +96,7 @@ A bare robot is a machine, a robot in a hat and a coat is somebody. Cloth and le
 
 Growth: tier 1 patched rags · 2 first hat and short coat · 3 coat in the colour of the suit · 4 brass shoulder and tails · 5 full coat, tall hat, glass tank lit · 6 hem glows, steam from the seams · 7 white and gold lining, everything lit.
 The coat moves back from the hip like the scarf, so he looks as if he flies even while he stands. Own drawings only: no bird masks, no owl, no skull, no cards or marks from any known character.
+
+# The helpers: small, cute, never a second Rusty
+
+The robot that a full set builds is a **small flying gadget with a face**, about a third of Rusty's height: `src/art/steam/helpers.ts`. One round body, two big lamps or one big lens, no legs, one tiny red thing, a little gun on a ball joint. Six outlines: kettle (rook), signal lantern (hive), camera (juno), diving bell (isla), gyroscope (nix), tool box (bram). There is one hero on the screen, and wall guns stay on the wall: helpers hover.

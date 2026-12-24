@@ -1,5 +1,7 @@
 import type { CharacterArt, Motion } from '../../contracts/art';
-import { partnerStand, Robot, robotPose, STAND } from './robot';
+import { getHelperArt } from '../../art/steam/helpers';
+import { Helper, PERCH } from './helper';
+import { Robot, robotPose, STAND } from './robot';
 import { describe, expect, it, vi } from 'vitest';
 import type { BossState, EnemyPool, ProjectilePool, SimState } from '../../contracts/sim';
 import { BOSS, BOSSES, restingTrait } from '../../data/bosses';
@@ -310,7 +312,7 @@ describe('entities are followed by id', () => {
   });
 });
 
-describe('a partner on the wall', () => {
+describe('a helper beside Rusty', () => {
   it('previews full and mixed sets and gives the partner the first unused weapon', () => {
     const outfit = previewOutfit(new URLSearchParams('items=r3&partner=rook:2'));
     expect(Object.values(outfit.items)).toEqual(Array(6).fill({ set: 'rook', tier: 3 }));
@@ -325,14 +327,10 @@ describe('a partner on the wall', () => {
     expect(mixed.partner).toBeNull();
   });
 
-  it('prefers the open side and clears the guns with all four pads occupied', () => {
-    const pads = TURRET.pads.map((_, pad) => ({ pad, turret: 'cold-lamp' as const, level: 20 }));
-    expect(partnerStand([]).x).toBeLessThan(STAND.x);
-    expect(partnerStand(pads.slice(0, 2)).x).toBeGreaterThan(STAND.x);
-    expect(partnerStand(pads.slice(2)).x).toBeLessThan(STAND.x);
-    const full = partnerStand(pads);
-    expect(full.y).toBeLessThan(TURRET.pads[0]!.y - 40);
-    expect(Math.abs(full.x - STAND.x)).toBeGreaterThan(80);
+  it('hovers over the wall guns, clear of Rusty and his gun', () => {
+    for (const pad of TURRET.pads) expect(PERCH.y).toBeLessThan(pad.y - 40);
+    expect(STAND.x - PERCH.x).toBeGreaterThan(80);
+    expect(PERCH.height).toBeLessThan(STAND.height * STAND.scale * 0.65);
   });
 
   it('moves only the partner volley, then rejoins the simulation even after the gun turns', () => {
@@ -566,14 +564,17 @@ describe('robot motion', () => {
       setScale(x: number, y: number) { this.scaleX = x; this.scaleY = y; return this; }
       setDisplaySize(x: number, y: number) { return this.setScale(x / 127, y / 145); }
       setDepth() { return this; }
+      setAlpha() { return this; }
+      setBlendMode() { return this; }
       add() {}
     }
-    const rig = async (motion?: Motion, partner = false) => {
-      const images: ImageStub[] = [];
-      const scene = { textures: { exists: () => true }, add: {
-        container: () => new ImageStub(),
-        image: (x: number, y: number) => { const image = new ImageStub(x, y); images.push(image); return image; },
-      } };
+    const images: ImageStub[] = [];
+    const scene = { textures: { exists: () => true }, add: {
+      container: () => new ImageStub(),
+      image: (x: number, y: number) => { const image = new ImageStub(x, y); images.push(image); return image; },
+    } } as unknown as Parameters<typeof Robot.load>[0];
+    const rig = async (motion?: Motion) => {
+      images.length = 0;
       const art: CharacterArt = {
         id: 'test', name: 'Test', author: 'codex', idea: '', sockets: { muzzle: { x: 173, y: 22 }, racks: [{ x: 30, y: 12 }] },
         parts: [{ name: 'prop', pivot: { x: 152, y: 170 }, svg: '', z: 5 }],
@@ -583,22 +584,10 @@ describe('robot motion', () => {
           { name: 'prop', pivot: { x: 152, y: 170 }, svg: '', z: 5 },
         ] }),
       };
-      const robot = await Robot.load(scene as unknown as Parameters<typeof Robot.load>[0], art, 'test', 1, partner);
+      const robot = await Robot.load(scene, art, 'test', 1);
       return { robot, wing: images[0]! };
     };
-    const buddy = (await rig(undefined, true)).robot;
-    const left = buddy.muzzle.x;
-    expect(left).toBeLessThan(STAND.x);
-    buddy.place([{ pad: 1, turret: 'missile-rack', level: 1 }]);
-    buddy.draw(0, 0, 0, 0, 'combat');
-    expect(buddy.muzzle.x).toBeGreaterThan(STAND.x);
-    expect(buddy.angleTo(TUNING.gun.x, 150)).toBeLessThan(0);
-    const idleY = buddy.muzzle.y;
-    buddy.shoot();
-    buddy.draw(0, 0, 0, 0, 'combat');
-    expect(buddy.muzzle.y).toBeGreaterThan(idleY);
     const plain = await rig(), { robot, wing } = await rig({ ...still, base: 'float', wings: 'spin' });
-    expect(STAND.y - idleY).toBeCloseTo((STAND.y - plain.robot.muzzle.y) * 0.8);
     for (const aim of [-1, 0, 1]) {
       for (const r of [plain.robot, robot]) { r.shoot(); r.draw(aim + 2, 0.02, aim, 0, 'combat'); }
       expect(robot.muzzle).toEqual(plain.robot.muzzle);
@@ -608,5 +597,18 @@ describe('robot motion', () => {
     expect(wing.originY).toBeCloseTo(153 / 330);
     expect(wing.scaleX * 127).toBeCloseTo(290 * STAND.height / 240);
     expect(wing.scaleY * 145).toBeCloseTo(330 * STAND.height / 240);
+
+    // The helper shares the drawing code, but hovers and aims on its own.
+    const helper = await Helper.load(scene, getHelperArt('hive', 1), 'helper', 1);
+    const aim = helper.angleTo(TUNING.gun.x, 150);
+    expect(aim).toBeGreaterThan(0);
+    helper.draw(0, 0, 0, 0, 'combat');
+    const idle = { ...helper.muzzle };
+    expect(idle.x).toBeLessThan(STAND.x - 60);
+    helper.shoot();
+    helper.draw(0, 0, 0, 0, 'combat');
+    expect(helper.muzzle.y).toBeGreaterThan(idle.y);
+    helper.draw(0, 0.02, aim, 0, 'combat');
+    expect(helper.muzzle.x).toBeGreaterThan(idle.x);
   });
 });

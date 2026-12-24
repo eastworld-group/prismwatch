@@ -67,12 +67,12 @@ export function bonus(def: SlotDef, level: number, tier: number) {
 const damageIn = (e: CardEffect): number => e.kind === 'all' ? e.effects.reduce((sum, x) => sum + damageIn(x), 0) : e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0;
 
 function build(s: Save, lesson = 0, rating = false) {
-  // The rating also counts a wingmate who has to stay at home, because Rusty became his suit.
+  // The rating also counts a helper that has to stay at home, because Rusty became his suit.
   // It counts the backpack weapon where he bought it, also when a build makes it the main gun.
   const look = outfit(rating ? { ...s, build: null, partner: s.partner ?? SETS.find(set => s.heroes[set]) ?? null } : s), guns = arsenal(look), effects: CardEffect[] = [], end = buildDef(s), side = look.weapons[2];
   if (side) effects.push({ kind: 'weapon', weapon: side, mul: { power: SIDE_POWER } });
   if (end && look.items.gun && !rating) effects.push(end.effect);
-  // A wingmate brings his own weapon and strength, even if it is one of this suit's.
+  // A helper brings its own weapon and strength, even if it is one of this suit's.
   const own = look.partner ? guns.loadout.slice(0, -1) : guns.loadout;
   if (look.items.gun && !rating) {
     const { set, tier } = look.items.gun, even = EVEN[set][s.build ?? 0][tier - 1]!;

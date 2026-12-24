@@ -69,10 +69,11 @@
 .pm-colour .pw-pic { font-size: 1.5em; } .pm-colour span { font-size: max(12px, .72em); }
 .pm-ui .pm-colour.on { background: #3a3020; box-shadow: inset 0 -3px 0 var(--f, var(--lamp)); }
 
-.pm-hero .pm-robot.paired { width: min(95%, 29em); height: min(100% - 2.8em, 28em, 88cqw); }
-.pm-robot.paired > .pm-portrait { position: absolute; width: 53%; height: 72%; right: 0; bottom: 7%; object-position: center bottom; filter: brightness(.82); }
-.pm-hero .pm-robot.paired > .pm-living { position: absolute; inset: 0 auto 0 2%; width: 64%; }
-.pm-hero .pm-robot.paired > .pm-living svg { position: absolute; bottom: 0; height: auto; max-height: 100%; }
+/* The helper is small, on purpose: there is one hero. */
+.pm-ui .pm-buddy { position: absolute; right: max(.4em, calc(50% - 12em)); bottom: 3.6em; width: min(6.4em, 25cqw); display: grid; justify-items: center; }
+.pm-buddy[hidden] { display: none; }
+.pm-buddy .pm-portrait { width: 100%; margin-bottom: -.5em; animation: pm-hover 2.9s ease-in-out infinite; }
+.pm-buddy span { padding: .1em .5em; background: rgb(7 22 26 / .85); font-size: max(12px, .8em); line-height: 1.3; }
 .pm-drop-set { display: flex; gap: .35em; align-items: center; color: #ffe1a6; font-size: .9em; }
 .pm-drop-set .pm-portrait { width: 2.1em; height: 2.3em; }
 .pm-offer { display: flex; justify-content: space-between; align-items: center; gap: .6em; padding: .5em .9em; text-align: left; color: #ffe1a6; --edge: var(--ochre); --face: linear-gradient(#473a22, #2a2720); }

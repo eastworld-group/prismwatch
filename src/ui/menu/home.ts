@@ -1,8 +1,8 @@
 import { outfitKey } from '../../art/registry';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { living, portrait } from './art';
-import { itemDef, pieceView } from './inventory';
+import { helper, living } from './art';
+import { itemDef, pieceView, setDef } from './inventory';
 import { mustChoose, stageLook, unseenGuns } from './logic';
 import { FLOAT_MS, amount, goalBar, keyed, replay, type Ctx, type Screen } from './parts';
 import { sky, type Stages } from './stage';
@@ -23,11 +23,13 @@ export interface Home extends Screen {
 /** Three things and no more: the robot, one upgrade, Play. Everything else has its own page. */
 export function createHome(ctx: Ctx, stages: Stages): Home {
   const { meta } = ctx;
-  let wears = '', seen = '';
+  let wears = '', seen = '', mate = '';
 
   // The robot stays on the page between draws, so it never stops breathing.
   const robot = keyed(button('pm-robot', () => { ctx.sound('tap'); ctx.go('items'); }), 'robot'), floats = h('span', 'pm-floats');
-  const door = h('div', 'pm-door'), hero = h('div', 'pm-hero', door, pic(WALL, 'pm-wall'), h('span', 'pm-lamp'), pic(PAD, 'pm-pad'), robot, floats);
+  // His helper hovers at his side, with its name. A tap opens the crew.
+  const buddy = keyed(button('pm-buddy', () => { ctx.sound('tap'); ctx.go('robots'); }), 'helper');
+  const door = h('div', 'pm-door'), hero = h('div', 'pm-hero', door, pic(WALL, 'pm-wall'), h('span', 'pm-lamp'), pic(PAD, 'pm-pad'), robot, buddy, floats);
 
   function suggestion(): HTMLElement | null {
     const { info, save } = meta;
@@ -63,12 +65,18 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
       floats.replaceChildren(text);
     },
     draw() {
-      const { info } = meta, partner = info.outfit.partner, key = `${info.road.name}-${info.outfit.form}-${outfitKey(info.outfit)}-${partner?.set}-${partner?.rank}`, look = stageLook(stages.stage);
+      const { info } = meta, partner = info.outfit.partner, key = `${info.road.name}-${info.outfit.form}-${outfitKey(info.outfit)}`, flying = partner ? `${partner.set}-${partner.rank}` : '', look = stageLook(stages.stage);
       if (key !== wears) {
         wears = key;
-        robot.classList.toggle('paired', !!partner);
-        robot.replaceChildren(...(partner ? [portrait(partner.set, partner.rank)] : []), living(info.outfit));
+        robot.replaceChildren(living(info.outfit));
       }
+      buddy.hidden = !partner;
+      if (partner && flying !== mate) {
+        const { name } = setDef(partner.set);
+        buddy.replaceChildren(helper(partner.set, partner.rank), h('span', '', name));
+        buddy.setAttribute('aria-label', `${name}, Rusty’s helper`);
+      }
+      mate = flying;
       if (look !== seen) { seen = look; door.replaceChildren(sky(look, 0.9)); }
       robot.setAttribute('aria-label', 'See Rusty’s items');
       return { body: [hero, suggestion(), stages.line()], foot: playButtons() };

@@ -309,7 +309,7 @@ test('home shows one suggestion, one place and Play, and never scrolls', async (
   for (const [name, change, offer] of cases) {
     await own(page, change);
     const keys = await page.locator('.pm-frame .pw-btn:visible').evaluateAll((all) => all.map((b) => (b as HTMLElement).dataset['key']));
-    expect(keys.sort(), name).toEqual([...always, ...(offer ? ['offer'] : [])].sort());
+    expect(keys.sort(), name).toEqual([...always, ...(offer ? ['offer'] : []), ...('partner' in change ? ['helper'] : [])].sort());
     await expect(page.locator('.pm-frame :is(.pm-offer, .pm-goal):visible'), name).toHaveCount(1);
     if (offer) await expect(at(page, 'offer')).toContainText(offer);
     await expect(at(page, 'map')).toContainText('Stage 1');
