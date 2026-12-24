@@ -109,14 +109,14 @@ export const long = (name: string): number => (sprite(`shot/${name}`)?.box[3] ??
 const nameOf = (id: string, small: boolean, strike = false) => (strike ? [`boss/${id}!${small ? '@small' : ''}`] : []).concat(small ? `boss/${id}@small` : [], `boss/${id}`).find((n) => SPRITES[n]);
 
 export async function loadBossSheets(scene: Phaser.Scene, ids: readonly string[]): Promise<void> {
-  await Promise.all([...new Set(ids.flatMap((id) => [nameOf(id, false), nameOf(id, true)]).flatMap((n) => n ? [SPRITES[n]!.sheet] : []))].map((s) => loadSheet(scene, s)));
+  await Promise.all([...new Set(ids.flatMap((id) => [nameOf(id, false), nameOf(id, true), nameOf(id, false, true), nameOf(id, true, true)]).flatMap((n) => n ? [SPRITES[n]!.sheet] : []))].map((s) => loadSheet(scene, s)));
 }
 
 /** Pieces a boss breaks into, in sprite pixels. */
 const CHUNK = 13;
 /** Draws a boss as one sprite, in its first pose or, at the `strike`, in its second. False when it has none, so that the older drawing is used. */
 export function paintPixelBoss(id: string, r: Rig, p: Pose, calm: boolean, strike = false): boolean {
-  const small = r.scale < 0.8, name = nameOf(id, small, strike), s = name && sprite(name);
+  const small = r.scale < 0.8, name = nameOf(id, small, strike), first = nameOf(id, small), s = (name && sprite(name)) ?? (first && sprite(first));
   if (!s) return false;
   const { bodies, foeLight } = r.layers, { solid, glow } = r.atlas, { unit } = grid;
   const [bx, by, w, h] = s.box as [number, number, number, number], [px, py] = s.pivot as [number, number];
@@ -153,6 +153,15 @@ export function paintPixelBoss(id: string, r: Rig, p: Pose, calm: boolean, strik
     if (p.wind > 0.05 && Math.sin(p.t * 20) > -0.3) { spot(lx - 3, ly - 1, 7, 3, 0xfff0c8, p.wind); spot(lx - 1, ly - 3, 3, 7, 0xfff0c8, p.wind); }
   }
   return true;
+}
+
+/** Blocks of a burnt hole, in sprite pixels from its middle. */
+const HOLE = [[-6, -4, 8, 6], [1, -6, 6, 5], [-3, 1, 9, 5], [-8, 1, 4, 3], [4, -1, 4, 4]] as const;
+/** A burnt hole with a few embers, where a part was broken. */
+export function soot(on: Painter, solid: Pic, x: number, y: number, time: number, alpha: number): void {
+  const { unit } = grid, cx = snap(x), cy = snap(y), cell = (px: number, py: number, w: number, h: number, tint: number, a: number) => on.sprite(solid, cx + (px + w / 2) * unit, cy + (py + h / 2) * unit, (w * unit) / solid.w, (h * unit) / solid.h, 0, tint, a);
+  for (const [px, py, w, h] of HOLE) cell(px, py, w, h, 0x120e18, 0.85 * alpha);
+  for (let i = 0; i < 3; i++) if (Math.sin(time * 9 + i * 2.4) > -0.2) cell(-4 + i * 4, -2 + (i % 2) * 4, 1, 1, i % 2 ? 0xffb04a : 0xff7a3a, alpha);
 }
 
 /** It bursts along its pixel grid: every block flies on its own, tumbling down in whole pixels. */

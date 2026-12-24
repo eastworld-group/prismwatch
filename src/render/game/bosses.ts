@@ -13,7 +13,7 @@ import type { Effects } from './effects';
 import type { Enemies } from './enemies';
 import { AMBER, clamp, extent, type Layers, lerp, RED, settings, WHITE } from './paint';
 import { type Pose, Rig } from './rig';
-import { paintPixelBoss } from './pixelFoes';
+import { paintPixelBoss, soot } from './pixelFoes';
 import { sprite } from './pixels';
 import { BOSS_TINT, ease, paintBoss } from './rigs';
 import { Traits } from './traits';
@@ -25,6 +25,8 @@ const BRIGHT_RED = 0xff6a4a;
 /** The atlas is in field units. Keep small labels at 12 CSS px, or 14 with Large text. */
 /** How high a boss hangs while it rests. */
 const REST = 207;
+/** Seconds a stopped part stays dark. */
+const RUINED = 6;
 const labelScale = (base: number) => Math.max(base, 12 / (SMALL_FONT * extent.pixels)) * (settings.largeText ? 14 / 12 : 1);
 const words = (id: string) => id.replace(/-/g, ' ').toUpperCase();
 const attackOf = (boss: BossId, id: string): BossAttackDef | undefined => {
@@ -71,6 +73,8 @@ export class Bosses {
   private knock = 0;
   private roll = 0;
   private under = 69;
+  /** Parts the player stopped, seen from the middle of the boss: they stay dark and smoke for a while. */
+  private readonly broken: { x: number; y: number; left: number; puff: number }[] = [];
   /** A short jolt away from the finger. */
   private jerk = 0;
   private jerkX = 1;
@@ -128,7 +132,7 @@ export class Bosses {
     this.boss = boss; this.id = id; this.name = words(boss); this.end = -1; this.trail = 0; this.barIn = 0; this.knock = this.roll = this.caption = 0; this.sinceStop = 9; this.smoke = 0; this.attackId = null; this.faces = 0;
     const def = bossDefs.find(d => d.id === boss);
     this.card = 9; this.escape = -1; this.move = def?.move; this.vx = this.vy = 0;
-    this.under = this.measure();
+    this.under = this.measure(); this.broken.length = 0;
     this.taps.clear(); this.warnings.clear(); this.shout.clear();
     this.traits.reset(small ? undefined : def?.traits);
     this.size = small ? BOSS.miniSize : 1; this.radius = (def?.radius ?? 90) * this.size;
@@ -189,6 +193,7 @@ export class Bosses {
   struck(id: string, stopped: boolean, x: number, y: number, calm = false): void {
     const { effects, atlas, rig, stage } = this, at = this.warnings.centre() ?? { x, y };
     if (stopped) {
+      this.ruin();
       const repeat = this.sinceStop < 3;
       this.sinceStop = 0;
       if (repeat) {
@@ -306,7 +311,7 @@ export class Bosses {
       }
       this.layers.under.sprite(this.atlas.glow, rig.x, rig.y, this.radius / 21, this.radius / 26, 0, pose.stun > 0.5 ? AMBER : tint, (sprite(`boss/${now.boss}`) ? 0.1 : 0.4) + pose.second * 0.2 + pose.stun * 0.3);
       this.traits.draw(state, pose, this.radius, shield, dt, calm);
-      rig.begin(); this.body(now.boss, calm);
+      rig.begin(); this.body(now.boss, calm); this.ruins(time, dt, calm);
       this.wounds(now.last ? 0 : share, time, dt);
       if (pose.stun > 0.05) this.stars(time, pose.stun);
       if (this.caption > 0 && !attack) {
@@ -417,6 +422,25 @@ export class Bosses {
   }
 
   /** Smoke and fire where it has been hurt. */
+  /** Every part of the stopped move breaks. */
+  private ruin(): void {
+    if (!this.boss || !sprite(`boss/${this.boss}`)) return;
+    for (const m of this.last?.marks ?? []) this.broken.push({ x: m.x + this.lastX - this.rig.x, y: m.y + this.lastY - this.rig.y, left: RUINED, puff: 0 });
+    if (this.broken.length > 4) this.broken.splice(0, this.broken.length - 4);
+  }
+
+  private ruins(time: number, dt: number, calm: boolean): void {
+    for (const b of this.broken) {
+      const x = this.rig.x + b.x, y = this.rig.y + b.y;
+      b.left -= dt; b.puff -= dt;
+      soot(this.layers.bodies, this.atlas.solid, x, y, time, clamp(b.left, 0, 1));
+      if (b.puff > 0 || dt === 0 || calm) continue;
+      b.puff = 0.34;
+      this.effects.pop(this.atlas.smoke, x, y - 6, 0.25, 1, 0.9, 0x2c2830, 0.6, 0.05, this.layers.ground, time);
+    }
+    while (this.broken.length && this.broken[0]!.left <= 0) this.broken.shift();
+  }
+
   private wounds(share: number, time: number, dt: number): void {
     const { rig, effects, atlas, radius } = this, chimney = this.boss === 'kilnback';
     this.smoke -= dt;

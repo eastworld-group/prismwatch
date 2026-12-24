@@ -2,6 +2,7 @@ import type { CrateId, Goal, GunInfo, ItemKey, Rewards, RunResult, StageId, Turr
 import { CRATES, FAMILIES, LESSON, lessonOf } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
+import { symbol } from './sprite';
 import { damageRows } from '../game/logic';
 import { itemArt, living } from './art';
 import { CRATE_ART } from './icons';
@@ -148,7 +149,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
         fell ? h('section', 'pm-fell', h('span', '', h('span', 'pm-dim', 'What broke through'), h('strong', '', fell.name), h('span', 'pm-dim', `${fell.percent}% of the damage to the city`)), h('span', 'pm-helps', h('span', 'pm-dim', 'Try'), ...fell.helps.map(id => h('span', 'pm-help-family', sign(id), h('strong', '', FAMILIES.find(f => f.id === id)!.name)))))
           : rewards.stars.length ? starGoals(rewards.stars) : null,
         lesson ? h('p', 'pm-prize new', pic(ICONS.battle), h('span', '', h('strong', '', result.wavesCleared >= LESSON.fromWave && meta.save.losses[stage]! <= LESSON.most ? 'Lesson learned' : 'Lessons'), `+${Math.round(lesson * 100)}% damage on this stage until you win`)) : null,
-        ...rewards.unlocks.filter((u) => u.kind === 'trophy').map((u) => h('p', 'pm-prize new', pic(ICONS.goals), h('span', '', h('strong', '', u.title), u.text))),
+        ...rewards.unlocks.filter((u) => u.kind === 'trophy').map((u) => h('p', 'pm-prize new', symbol('trophy', ICONS.goals), h('span', '', h('strong', '', u.title), u.text))),
         endless ? null : waveLine(ctx, stage, result.wavesCleared, 0),
         goalBar(nextGoal(rewards.next, stage, endless)),
         rows.length ? h('ul', 'pm-unlocks', ...rows) : null,

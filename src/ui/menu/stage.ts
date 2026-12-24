@@ -10,6 +10,7 @@ import { setDef, tierOf } from './inventory';
 import { familySign } from '../game/pictures';
 import { bossProgress, chapterOf, frontier, stageBoss, stageBossTraits, stageLook, stageName, stageTrophy, stageTwists, WAVES } from './logic';
 import { chestMark, keyed, stepper, type Ctx, type Sheet } from './parts';
+import { hasSprite, still, symbol } from './sprite';
 import { stageStars, starGoals } from './stars';
 
 const pictures = new Map<string, string>();
@@ -28,6 +29,12 @@ export function sky(look: StageDef['look'], ratio: number, stage: StageId): HTML
   el.style.backgroundImage = `url(${file ?? picture(look, ratio)})`;
   el.setAttribute('aria-hidden', 'true');
   return el;
+}
+
+/** The medal of the world a stage lies in, or nothing while there is none. */
+function medal(stage: StageId): HTMLElement | null {
+  const name = `medal/${/^\d/.test(worldOf(stage)?.image ?? '') ? 'world-' : ''}${worldOf(stage)?.image}`;
+  return hasSprite(name) ? still(name, 'pm-medal', () => h('span')) : null;
 }
 
 /** The waves of a stage as a line with its four crates, filled as far as the player got. `from` animates the last stretch. */
@@ -127,7 +134,7 @@ export function createStages(ctx: Ctx): Stages {
         const colours = !info.features.colour ? null : h('section', 'pm-colours', h('strong', '', 'Your colour'),
           h('span', 'pm-dim', save.colour ? `Every run starts with ${starts}` : 'Choose one. Every run then starts with a card of it'),
           h('div', '', ...FAMILIES.map((f) => {
-            const el = keyed(button(`pm-colour ${save.colour === f.id ? 'on' : ''}`, () => { ctx.act({ kind: 'colour', family: f.id }, 'tap', true); ctx.refresh(); }, pic(familySign(f.id)), h('span', '', f.name)), `colour-${f.id}`);
+            const el = keyed(button(`pm-colour ${save.colour === f.id ? 'on' : ''}`, () => { ctx.act({ kind: 'colour', family: f.id }, 'tap', true); ctx.refresh(); }, symbol(`family-${f.id}`, familySign(f.id)), h('span', '', f.name)), `colour-${f.id}`);
             el.dataset['family'] = f.id;
             el.setAttribute('aria-pressed', String(save.colour === f.id));
             return el;
@@ -139,7 +146,7 @@ export function createStages(ctx: Ctx): Stages {
           isEndless() ? null : waveLine(ctx, current(), info.stages.find((s) => s.id === current())!.best),
           colours,
           h('div', 'pm-chapter', stepper('Chapter before', ICONS.left, chapter > 0, () => turn(-1), 'chapter-down'),
-            h('span', '', h('strong', '', `Chapter ${chapter + 1}: ${part.name}`), h('span', 'pm-dim', done ? `${done} of ${here.length} won` : part.text)),
+            h('span', '', medal(part.first), h('strong', '', `Chapter ${chapter + 1}: ${part.name}`), h('span', 'pm-dim', done ? `${done} of ${here.length} won` : part.text)),
             stepper('Next chapter', ICONS.right, chapter < CHAPTERS.length - 1, () => turn(1), 'chapter-up')),
           ...here.map((s) => {
             const left = info.milestones(s.id).filter((m) => !m.done).length, boss = stageBoss(s.id);
@@ -147,7 +154,7 @@ export function createStages(ctx: Ctx): Stages {
             const drop = gun ? `Boss has: ${gun.name}` : `Drops ${setDef(set).name} pieces`;
             const picture = gun ? gunArt(gun.gun, save.worn.gun ? tierOf(save.worn.gun) : 1) : portrait(set, 1);
             const tag = h('span', 'pm-place-tag', stageStars(s.stars),
-              !s.open ? pic(ICONS.padlock) : left ? h('span', 'pm-left', chestMark('salvage'), `x${left}`) : null);
+              !s.open ? symbol('lock', ICONS.padlock) : left ? h('span', 'pm-left', chestMark('salvage'), `x${left}`) : null);
             const goals = starGoals(STAR_GOALS.map(({ text }, i) => ({ text, have: s.stars[i]!, fresh: false })));
             const choose = s.open ? keyed(button('pw-plate pw-main', () => pick(s.id, false), `Choose stage ${s.id}`), `choose-${s.id}`)
               : h('p', 'pm-dim', `Win stage ${s.id - 1} to open`);
@@ -161,7 +168,7 @@ export function createStages(ctx: Ctx): Stages {
                 ...traits.map((t) => h('p', 'pm-dim', h('b', '', t.name), ' · ', t.text))) : null,
               twistList(s.id),
               lesson ? h('p', 'pm-prize', pic(ICONS.battle), h('span', '', h('strong', '', 'Lessons '), `+${lesson}% damage here until you win`)) : null,
-              h('p', 'pm-prize', pic(ICONS.goals), h('span', '', h('strong', '', s.won ? 'Trophy won ' : 'Trophy '), stageTrophy(s.id))), goals,
+              h('p', 'pm-prize', symbol('trophy', ICONS.goals), h('span', '', h('strong', '', s.won ? 'Trophy won ' : 'Trophy '), stageTrophy(s.id))), goals,
               h('p', 'pm-dim', s.stars.every(Boolean) ? 'All stars earned' : `${starPay(s.id)} coins per new star · All three earn a Prime chest`), choose);
             const place = row(`stage-${s.id}`, stageLook(s.id), !isEndless() && s.id === current(),
               `${s.id}. ${stageName(s.id)}`, scar !== undefined ? twists : s.best && !s.won ? `${twists || boss}. Best: ${s.best} of ${WAVES} waves` : `${twists ? `${twists}. ` : ''}${boss ?? 'No boss'}`, tag, () => {

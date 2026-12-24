@@ -2,7 +2,7 @@ import type { CrateId, Goal, GunId, MenuActions, Meta, MetaAction, UiSound, Weap
 import { bar, button, h, pic, type PressButton } from '../game/dom';
 import { ICONS, weaponIcon } from '../game/icons';
 import { COIN, CRATE_ART } from './icons';
-import { hasSprite, still } from './sprite';
+import { hasSprite, still, symbol } from './sprite';
 import { weaponDef, type Tab } from './logic';
 import type { Chapter } from './guide';
 import type { Moment } from './moment';
@@ -175,7 +175,7 @@ export function weaponPic(id: WeaponId, className = ''): HTMLElement {
   return el;
 }
 
-export const coinPic = (): HTMLElement => still('small/coin', '', () => pic(COIN));
+export const coinPic = (): HTMLElement => symbol('coin', COIN);
 
 /** All chests share the size of the largest picture, so that a rattling or open one keeps its pixels. */
 const CHEST: readonly [number, number] = [98, 92];

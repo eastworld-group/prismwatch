@@ -1,6 +1,6 @@
 import { picture, sheetFile } from '../../art/pixel/files';
 import { SPRITES } from '../../art/pixel/manifest';
-import { h } from '../game/dom';
+import { h, pic } from '../game/dom';
 
 /** One picture of the sheets in a menu, as a canvas whose pixels each cover the same whole number of screen pixels. */
 interface Shown { readonly canvas: HTMLCanvasElement; readonly w: number; readonly h: number; readonly roomW: number; readonly roomH: number }
@@ -48,6 +48,9 @@ export function still(name: string, className: string, instead: () => HTMLElemen
   else picture(url).then((image) => { ready.set(url, image); draw(canvas, image, sprite.box); }).catch(() => { if (el.isConnected) el.replaceWith(instead()); });
   return el;
 }
+
+/** One of the small signs, `small/…`. `svg` is the older drawing. */
+export const symbol = (name: string, svg: string, className = ''): HTMLElement => still(`small/${name}`, className, () => pic(svg, className));
 
 /** The size of one pixel of a frame, for CSS: about one and a third, on whole screen pixels. */
 export function framePixels(root: HTMLElement): void {

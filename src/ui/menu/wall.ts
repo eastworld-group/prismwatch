@@ -3,7 +3,7 @@ import { TURRET_LOOKS, turretLook, turretSvg } from '../../art/turrets';
 import { TURRET_MAX, TURRETS } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { still } from './sprite';
+import { still, symbol } from './sprite';
 import { mark, stageName, turretDef, unexplained } from './logic';
 import { buyButton, introLine, keyed, levelGate, levelTrack, refundButton, type Ctx, type Screen, type Sheet } from './parts';
 
@@ -30,7 +30,7 @@ function wallPads(ctx: Ctx): HTMLElement {
   const pads = info.pads.map(({ turret, opensAt }, i) => {
     const level = info.turrets.find((t) => t.id === turret)?.level ?? 1, ready = opensAt === null && (turret ? info.affordable.turrets.includes(turret) : info.affordable.turrets.length > 0 || info.turrets.some((t) => t.level && t.pad === null));
     const el = keyed(button(`pm-wall-pad ${ready ? 'ready' : ''} ${opensAt === null ? '' : 'closed'}`, () => { ctx.sound('tap'); ctx.sheet(wallSheet(ctx, i)); },
-      turret && opensAt === null ? art(turret, level) : pic(opensAt === null ? ICONS.skip : ICONS.padlock), h('span', '', opensAt !== null ? `Win stage ${opensAt}` : turret ? h('strong', '', turretDef(turret).name) : 'Add a gun', opensAt === null && turret ? h('span', 'pm-dim', mark(level)) : null)), `pad-${i}`);
+      turret && opensAt === null ? art(turret, level) : opensAt === null ? pic(ICONS.skip) : symbol('lock', ICONS.padlock), h('span', '', opensAt !== null ? `Win stage ${opensAt}` : turret ? h('strong', '', turretDef(turret).name) : 'Add a gun', opensAt === null && turret ? h('span', 'pm-dim', mark(level)) : null)), `pad-${i}`);
     el.setAttribute('aria-label', opensAt !== null ? `Wall place ${i + 1}. Win ${stageName(opensAt)} to open it` : turret ? `${turretDef(turret).name}, ${mark(level)}` : `Wall place ${i + 1}, empty`);
     el.disabled = opensAt !== null;
     return el;

@@ -66,7 +66,6 @@ export function piece(sheet: string, x: number, y: number, w: number, h: number,
   return pic;
 }
 
-export interface Ready extends PixelSprite { readonly name: string }
 /** The sprite with this name, if there is one and its sheet has been loaded. */
 export function sprite(name: string): PixelSprite | null {
   const s = SPRITES[name];

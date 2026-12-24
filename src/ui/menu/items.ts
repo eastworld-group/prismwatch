@@ -2,6 +2,7 @@ import { ITEM_TIERS, SLOTS, type ItemKey, type ItemSlot, type ItemTier } from '.
 import { MERGE, seenItem } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
+import { symbol } from './sprite';
 import { itemArt, living } from './art';
 import { emptyIcon, MERGE as MERGE_ICON } from './icons';
 import { mustChoose, unseen, unseenGuns } from './logic';
@@ -117,7 +118,7 @@ export function createItems(ctx: Ctx): Screen {
         info.form.needs ? h('p', 'pm-dim', `Grows at weapon tier ${tierName(info.form.needs)}`) : null);
       const display = h('div', 'pm-rack', h('div', 'pm-stand', name, living(info.outfit)), ...SLOTS.map(place));
       const sets = setBonuses(info);
-      const power = h('div', 'pm-power', h('span', '', pic(ICONS.energy), h('strong', '', `Power ${amount(info.power)}`)),
+      const power = h('div', 'pm-power', h('span', '', symbol('energy', ICONS.energy), h('strong', '', `Power ${amount(info.power)}`)),
         sets.length ? keyed(button('pm-set-chip', () => { ctx.sound('tap'); ctx.sheet(setSheet(ctx)); }, 'Set bonus', ...sets.map(s => h('strong', '', s.label)), pic(ICONS.right)), 'sets') : null);
       const note = sleepNote(ctx);
       return { body: [display, note ? h('div', '', note, power) : power, bestButton(ctx), h('h2', 'pm-bag-title', 'Bag', fits ? fitBadge(fits) : null), bag] };
@@ -144,7 +145,7 @@ function ladder(ctx: Ctx, v: ReturnType<typeof pieceView>) {
     const el = keyed(button(`pm-tier${tier < v.tier && !locked ? ' filled' : ''}`, () => {
       ctx.sound('tap');
       preview(el.getAttribute('aria-pressed') === 'true' || (current && !locked) ? null : tier);
-    }, h('strong', '', name), locked ? pic(ICONS.padlock, 'pm-tier-lock') : null), `tier-${name}`);
+    }, h('strong', '', name), locked ? symbol('lock', ICONS.padlock, 'pm-tier-lock') : null), `tier-${name}`);
     el.dataset.tier = String(tier);
     el.setAttribute('aria-label', [`Tier ${name}`, current && 'current', current && locked && 'sleeping', locked && opens(tier)].filter(Boolean).join(', '));
     if (current) el.setAttribute('aria-current', 'step');

@@ -9,7 +9,7 @@ import { h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { tierName, tierOf } from './inventory';
 import { pixelRusty } from './pixelRusty';
-import { still as sprite } from './sprite';
+import { still as sprite, symbol } from './sprite';
 
 let serial = 0;
 
@@ -22,7 +22,7 @@ function itemPicture(key: ItemKey) {
 export function itemArt(key: ItemKey, sleeping = false): HTMLElement {
   const tier = tierOf(key);
   const el = h('span', 'pm-item', itemPicture(key), h('strong', 'pm-letter', tierName(tier)),
-    sleeping ? h('span', 'pm-sleep-mark', pic(ICONS.padlock)) : null);
+    sleeping ? h('span', 'pm-sleep-mark', symbol('lock', ICONS.padlock)) : null);
   el.dataset['tier'] = String(tier);
   return el;
 }

@@ -64,3 +64,17 @@
 /* One lamp for every step a wall gun has grown. */
 .pm-turret.pm-sprite { position: relative; }
 .pm-turret.pm-sprite::after { content: ""; position: absolute; bottom: 0; left: 50%; height: calc(3 * var(--px)); width: calc((var(--lamps, 0) * 6 - 2) * var(--px)); translate: -50% 0; background: repeating-linear-gradient(90deg, #ffc95e 0 calc(4 * var(--px)), #08060c 0 calc(6 * var(--px))); }
+
+/* Not enough coins yet: the plate fills up inside its frame as the price comes closer. */
+.pw-plate.pm-buy.short::after {
+  content: ""; position: absolute; z-index: -1; inset: calc(5 * var(--px)) calc(5 * var(--px)) calc(7 * var(--px));
+  background: linear-gradient(90deg, #5b4722 var(--have), transparent var(--have));
+}
+/* What is chosen wears a second, bright line. */
+.pw-plate:not(.pw-card):is(.pw-act, .pm-first-card)[aria-pressed=true] { box-shadow: 0 0 0 calc(2 * var(--px)) var(--lamp); }
+
+/* Small signs. Two screen pixels for one of theirs on most phones. */
+.pm-star.pm-sprite { width: 16px; height: 16px; font-size: 1em; }
+.pm-results .pm-star.pm-sprite { width: 1em; height: 1em; font-size: max(24px, 1.8em); }
+.pm-sleep-mark .pm-sprite, .pm-tier-lock.pm-sprite { width: 16px; height: 16px; }
+.pm-medal.pm-sprite { justify-self: center; width: 44px; height: 44px; }

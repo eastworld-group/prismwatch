@@ -1,6 +1,7 @@
 import { CARDS, CHAPTERS as JOURNEY, FAMILIES, MERGE, SPECIAL_FROM, TIER_NAMES, PLANS_FROM, PLAN_FAMILY, SCAR, STAGES, STRETCHES, TUNING, TURRET_MAX } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS, shapeSvg } from '../game/icons';
+import { symbol } from './sprite';
 import { familySign } from '../game/pictures';
 import { itemArt } from './art';
 import { MERGE as MERGE_ICON } from './icons';
@@ -35,13 +36,13 @@ export function createGuide(ctx: Ctx): Guide {
         h('p', 'pm-dim', 'Nearly every card has a colour. The third card unlocks its power, the sixth makes it huge.'),
         ...FAMILIES.map((f) => { const row = fact(pic(familySign(f.id)), f.steps[0].name, f.steps[0].text); row.dataset['family'] = f.id; row.classList.add('pw-fam'); return row; })),
       group('Stages',
-        fact(pic(ICONS.goals), 'Winning a stage is your save point', 'The next stage stays open. Replay a stage to earn missing stars. Collect all three for a Prime chest.')),
+        fact(symbol('star-full', ICONS.goals), 'Winning a stage is your save point', 'The next stage stays open. Replay a stage to earn missing stars. Collect all three for a Prime chest.')),
       group('What you keep, win or lose',
         fact(pic(ICONS.coins), 'Coins and chests', 'A lost run pays too. The further you get, the more it pays.'),
         fact(pic(ICONS.robots), 'Every upgrade', 'Rusty keeps his items and levels.')),
       group('Chapters',
         ...JOURNEY.map((c, i) => fact(pic(stages.find((s) => s.id === c.last)!.won ? ICONS.check : ICONS.right), `${i + 1}. ${c.name}`, `${c.text}. Stages ${c.first} to ${c.last}.`)),
-        fact(pic(ICONS.goals), 'Trophies', 'The boss of every stage leaves one. It makes Rusty stronger for good.')),
+        fact(symbol('trophy', ICONS.goals), 'Trophies', 'The boss of every stage leaves one. It makes Rusty stronger for good.')),
       group(`The road ahead: ${won} of ${STAGES.length} stages won`, h('ol', 'pm-journey', ...stages.filter((s) => chapterOf(s.id) === chapterOf(frontier(meta))).map((s) => h('li', s.won ? 'done' : s.open ? 'next' : 'later',
         h('span', 'pm-road-node', s.won ? pic(ICONS.check) : String(s.id)), h('span', 'pm-journey-words', h('strong', '', stageName(s.id)), h('span', 'pm-dim', `Boss: ${stageBoss(s.id)}`)))))),
       h('p', 'pm-dim', 'Endless has no final wave and opens early. After the last stage comes Ascension: ten harder versions of the whole campaign.'),
