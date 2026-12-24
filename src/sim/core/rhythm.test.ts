@@ -39,7 +39,7 @@ it('changes neither the machines nor the points of a wave, and all of them come 
 it('gives each shape a face of its own', () => {
   const { rain, wall, pincer, silence, convoy } = RHYTHM;
   for (const plan of like('rain')) {
-    const starts = plan.filter(s => s.points <= rain.light && !s.elite).map(s => s.tick * rain.showers / TUNING.spawnTicks);
+    const starts = plan.filter(s => (s.points <= rain.light || ENEMIES[s.kind]!.id === 'meteor') && !s.elite).map(s => s.tick * rain.showers / TUNING.spawnTicks);
     expect(starts.every(at => (at - Math.floor(at)) * TUNING.spawnTicks / rain.showers <= rain.lasts + 1)).toBe(true);
   }
   for (const plan of like('wall')) {

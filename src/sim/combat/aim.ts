@@ -1,6 +1,6 @@
 import { markHit } from './quirks';
 import type { AimState, Command } from '../../contracts';
-import { BOSS, ENEMIES, FOES, TUNING } from '../../data';
+import { BOSS, ENEMIES, FALLS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { markTargetX, tangled } from '../foes/boss';
 import { fallSpeed } from '../foes/fall';
@@ -54,11 +54,11 @@ function turn(aim: AimState, dx: number, dy: number, limit: number) {
 
 // Missile speed grows linearly with height fallen. Integrate reciprocal speed
 // over the remaining descent with a midpoint and both endpoints (Simpson's rule).
-function landingTicks(height: number, vy: number, missile: boolean) {
+function landingTicks(height: number, vy: number, falls: (typeof FALLS)[number]) {
   if (!vy) return Infinity;
-  if (!missile) return height / vy;
-  const now = FOES.fallTo - (FOES.fallTo - FOES.fallFrom) * height / TUNING.baseLine;
-  return height / vy * (1 + 8 * now / (now + FOES.fallTo) + now / FOES.fallTo) / 6;
+  if (!falls) return height / vy;
+  const [from, to] = falls, now = to - (to - from) * height / TUNING.baseLine;
+  return height / vy * (1 + 8 * now / (now + to) + now / to) / 6;
 }
 
 // Solve |position + velocity * t| = slugSpeed * t for the first future contact.
@@ -97,7 +97,7 @@ function steer(run: Battle, auto: boolean) {
       dy = e.y[i]! - gun.y;
       id = e.id[i]!;
       const kind = ENEMIES[e.kind[i]!]!.id;
-      const missile = kind === 'warhead' || kind === 'dart';
+      const missile = FALLS[e.kind[i]!]!;
       const vy = fallSpeed(run, i);
       // A closed Shutter waits until there is nothing else, or until it opens.
       wait = kind === 'bomber' || shut(e, i) ? Infinity : landingTicks(TUNING.baseLine - e.y[i]!, vy, missile);

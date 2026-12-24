@@ -68,6 +68,17 @@ def jobs(base):
                     yield name, path, 'battle', dict(kind='machine', side=round(radius * big * table.MACHINE, 1), slant=slant, lean=table.NOSE_FIRST.get(machine, 0), optional=bool(coat or slant or big > 1))
                 if path and machine not in table.NOSE_FIRST:
                     yield f'{name}+', find(base, path.stem + '-move', path.parent), 'battle', dict(kind='machine', side=round(radius * big * table.MACHINE, 1), slant=0, lean=0, like=str(path), optional=True)
+    for name, (radius, widest) in table.MISSILES.items():
+        path = find(base, name.removesuffix('-small'), 'machines/falling')
+        for slant in table.SLANTS:
+            yield f'machine/{name}' + (f'#{slant}' if slant else ''), path, 'battle', dict(kind='machine', side=round(radius * table.MACHINE, 1), slant=slant, lean=0, widest=widest, optional=slant > 0)
+    for name, radius in table.STONES.items():
+        path = find(base, name, 'machines/falling')
+        for big in (1, table.BIG) if radius > 8 else (1,):
+            tag, size = f'machine/{name}' + ('!' if big > 1 else ''), dict(kind='machine', side=round(radius * big * table.MACHINE, 1), slant=0, lean=0)
+            yield tag, path, 'battle', dict(size, optional=big > 1)
+            if path:
+                yield f'{tag}+', find(base, f'{name}-move', 'machines/falling'), 'battle', dict(size, like=str(path), optional=True)
     for shot, row in table.SHOTS.items():
         for turn in range(0, 91, 15) if row.get('turns') else (0,):
             yield f'shot/{shot}' + (f'#{turn}' if turn else ''), find(base, row['file'], 'hero/shots'), 'battle', dict(row, kind='shot', turn=turn, optional=turn > 0)
@@ -251,7 +262,7 @@ def make(job):
         whole = pixel.straight(image, -o['lean']) if o['lean'] else image
         y0, y1, x0, x1 = bounds(o.get('like') or whole)
         # Measured upright, so it does not grow when it leans.
-        pitch = ((y1 - y0) * (x1 - x0)) ** .5 / o['side']
+        pitch = max(((y1 - y0) * (x1 - x0)) ** .5 / o['side'], (x1 - x0) / o.get('widest', 1e6))
         if o['lean'] or o['slant']:
             image = pixel.straight(image, o['slant'] - o['lean'])
     else:

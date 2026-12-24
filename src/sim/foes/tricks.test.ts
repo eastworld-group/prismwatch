@@ -11,7 +11,7 @@ import { addEnemy, arena, config, stub } from '../core/fixtures';
 import { hash } from '../core/hash';
 import { kinds, spawnDue, spawnEnemy, type Spawn } from '../core/spawning';
 import { step } from '../core/step';
-import { fallSpeed } from './fall';
+import { fallSpeed, gripOn } from './fall';
 import { hatch, lather, line, shelter, trio, unload, wire } from './tricks';
 
 /** Nothing shoots here. */
@@ -853,13 +853,80 @@ describe('soap blower', () => {
   });
 });
 
-it('plays all twenty-two the same way twice, elites too, with every number finite and everybody landing', () => {
+describe('meteor', () => {
+  const { from, to, grip, clear, share, side } = FOES.meteor, darts = kinds.get('dart')!, of = (id: EnemyId) => ENEMIES[kinds.get(id)!]!;
+  /** Ticks until it lands. `each` is done before every one of them. */
+  const falls = (id: EnemyId, each?: (run: Battle) => void) => {
+    const run = quiet();
+    put(run, id, 270, 0, 1e6);
+    let n = 0;
+    for (; n < 5000 && run.state.enemies.count; n++) { each?.(run); step(run); }
+    return n;
+  };
+
+  it('starts slower than a warhead, ends faster, and is a little longer on its way', () => {
+    const run = quiet(), { enemies: e } = run.state, speed = (id: EnemyId, y: number) => { const i = put(run, id, 270, y), v = fallSpeed(run, i) * TICKS_PER_SECOND; e.count--; return v; };
+    expect(speed('meteor', 0)).toBeCloseTo(of('meteor').speed * from);
+    expect(speed('meteor', TUNING.baseLine)).toBeCloseTo(of('meteor').speed * to);
+    expect(speed('meteor', 0)).toBeLessThan(speed('warhead', 0));
+    expect(speed('meteor', TUNING.baseLine)).toBeGreaterThan(speed('warhead', TUNING.baseLine));
+    const ratio = falls('meteor') / falls('warhead');
+    expect(ratio).toBeGreaterThan(1);
+    expect(ratio).toBeLessThan(1.3);
+  });
+
+  it('is hardly held by cold: frozen all the time it still comes down, a warhead much later', () => {
+    const cold = (run: Battle) => { if (run.state.enemies.count) freeze(run, 0, 0, 60); };
+    expect(falls('meteor', cold)).toBeLessThan(falls('meteor') / (1 - grip) + 5);
+    expect(falls('warhead', cold)).toBeGreaterThan(1.8 * falls('warhead'));
+    const run = quiet();
+    expect(gripOn(run, put(run, 'meteor', 270, 100))).toBeCloseTo(grip);
+    expect(gripOn(run, put(run, 'warhead', 270, 100))).toBe(1);
+  });
+
+  it('breaks into two pieces that fall apart and pay nothing, but not close to the city and not when it lands', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'meteor', 270, 300, 1000);
+    damage(run, 0, 0, 1e6, false);
+    resolveDeaths(run);
+    expect(Array.from(e.kind.subarray(0, e.count))).toEqual([darts, darts]);
+    expect(Array.from(e.points.subarray(0, e.count))).toEqual([0, 0]);
+    expect(Array.from(e.timer.subarray(0, e.count))).toEqual([-1, -1]);
+    expect(e.hp[0]).toBeCloseTo(1000 * share);
+    step(run);
+    for (const i of [0, 1]) expect(e.y[i]).toBeGreaterThan(300);
+    expect(run.state.light).toBe(1);
+    for (let n = 0; n < 2000 && e.count; n++) step(run);
+    expect(run.events.flatMap(event => event.kind === 'base-hit' ? [event.x] : []).sort((a, b) => a - b)).toEqual([expect.closeTo(270 - side), expect.closeTo(270 + side)]);
+    put(run, 'meteor', 270, clear + 1, 1000);
+    damage(run, 0, 0, 1e6, false);
+    resolveDeaths(run);
+    expect(e.count).toBe(0);
+    put(run, 'meteor', 270, TUNING.baseLine, 1000);
+    step(run);
+    expect(e.count).toBe(0);
+  });
+
+  it('leaves as many pieces as there is room for, and both stay on the field at an edge', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'meteor', 5, 200, 1000);
+    while (e.count < e.capacity) addEnemy(run, 200, -20);
+    damage(run, 0, 0, 1e6, false);
+    resolveDeaths(run);
+    const pieces = Array.from({ length: e.count }, (_, i) => i).filter(i => e.kind[i] === darts);
+    expect(e.count).toBeLessThanOrEqual(e.capacity);
+    expect(pieces).toHaveLength(1);
+    for (const i of pieces) { expect(e.x[i]).toBeGreaterThanOrEqual(of('dart').radius); expect(e.landingX[i]).toBeGreaterThanOrEqual(FOES.margin); }
+  });
+});
+
+it('plays all of them the same way twice, elites too, with every number finite and everybody landing', () => {
   const play = () => {
     const run = createBattle({ ...config, loadout: ['seeker-missiles', 'lance-laser'] }, stub), { enemies: e } = run.state;
     run.empty = true;
     run.state.hp = run.state.maxHp = 1e9;
     for (const id of ['keg', 'skipper', 'blinker', 'parasol', 'lodestone', 'carrier', 'sandbag', 'jumper-plug', 'brake-star', 'flashbulb', 'pip', 'hatch-pod', 'triplets', 'echo',
-      'drummer', 'nest-egg', 'shutter', 'spring-box', 'ragpicker', 'pinwheel', 'crawler', 'soap-blower'] as const)
+      'drummer', 'nest-egg', 'shutter', 'spring-box', 'ragpicker', 'pinwheel', 'crawler', 'soap-blower', 'meteor'] as const)
       for (let k = 0; k < 8; k++) (id === 'triplets' ? trio : id === 'crawler' ? line : (r: Battle, s: Spawn) => spawnEnemy(r, s.kind, s.hp, s.x, s.points, s.elite, s.y))(run, { tick: 0, kind: kinds.get(id)!, hp: 400, x: FOES.margin + k * 60, y: -20 - 10 * k, points: 1, elite: k === 0 });
     const hashes: number[] = [];
     let least = Infinity, most = -Infinity;

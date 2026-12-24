@@ -3,7 +3,7 @@ import { ITEM_TIERS, SETS, SLOTS } from '../contracts/ids';
 import { HOOKS, STATS, TWIST_IDS } from '../contracts/content';
 import { FIELD_W, TICKS_PER_SECOND } from '../contracts';
 import { SKY_BOSSES } from './skyBosses';
-import { ASCENSION, ascensionRules, bossFor, BOSSES, movesOf, NEVER_SMALL, REMATCHES, CARDS, CHAPTERS, CRATES, dropOdds, ECONOMY, ENEMIES, FAMILIES, huntOf, ITEMS, MERGE, ROBOTS, SET_DEFS, FORMS, FIRST_GUNS, GUN_STAGES, gunId, SPECIAL_FROM, tiersOf, SLOT_DEFS, slotCost, stageRules, STAGES, STARTERS, TUNING, TWISTS, WEAPONS, setsAt } from './index';
+import { ASCENSION, ascensionRules, bossFor, BOSSES, movesOf, NEVER_SMALL, REMATCHES, CARDS, CHAPTERS, CRATES, dropOdds, ECONOMY, ENEMIES, FAMILIES, huntOf, ITEMS, MERGE, METEORS, ROBOTS, SET_DEFS, FORMS, FIRST_GUNS, GUN_STAGES, gunId, SPECIAL_FROM, tiersOf, SLOT_DEFS, slotCost, stageRules, STAGES, STARTERS, TUNING, TWISTS, WEAPONS, setsAt } from './index';
 
 const points = Object.fromEntries(ENEMIES.map((e) => [e.id, e.points]));
 
@@ -74,6 +74,27 @@ describe('content', () => {
     });
     for (const [i, ids] of met.entries()) if (i > 11) expect(ids.length, `${i + 1}`).toBeGreaterThan(0);
     fresh.forEach((id, i) => expect(met.slice(stages[i]!).filter(ids => ids.includes(id)).length, id).toBeGreaterThan(2));
+  });
+
+  it('turns about every third warhead into a meteor from Orbit on, and Comet Junction has a real shower of them', () => {
+    const fallen = STAGES.map(({ waves }) => {
+      const sum = (id: 'meteor' | 'warhead') => waves.slice(METEORS.wave - 1, -1).reduce((n, w) => n + (w.enemies[id] ?? 0) * points[id]!, 0);
+      return { stones: sum('meteor'), all: sum('meteor') + sum('warhead'), kinds: waves.filter(w => w.enemies.meteor).length };
+    });
+    const { shower, first, share } = METEORS;
+    fallen.forEach(({ stones, all, kinds }, i) => {
+      if (i + 1 < first) { expect(stones, `${i + 1}`).toBe(0); return; }
+      if (i + 1 === shower.stage) return;
+      expect(stones / all, `${i + 1}`).toBeGreaterThan(share - 0.06);
+      expect(stones / all, `${i + 1}`).toBeLessThanOrEqual(share);
+      expect(kinds, `${i + 1}`).toBeGreaterThan(5);
+    });
+    const junction = STAGES[shower.stage - 1]!;
+    expect(junction.name).toBe('Comet Junction');
+    expect(fallen[shower.stage - 1]!.stones).toBeGreaterThan(2.5 * Math.max(...fallen.filter((_, i) => i + 1 !== shower.stage).map(f => f.stones)));
+    expect(junction.waves.filter(w => w.shape === 'rain' && w.enemies.meteor).length).toBeGreaterThan(3);
+    // Everywhere else some warheads still fall between them.
+    for (const { id, waves } of STAGES) if (id !== shower.stage) for (const w of waves.slice(0, -1)) if (w.enemies.meteor) expect(w.enemies.warhead).toBeGreaterThan(0);
   });
 
   it.each([...BOSSES, ...Object.entries(REMATCHES).map(([stage, { id }]) => bossFor(Number(stage), id))])('$name leaves time to aim even at maximum ascension', boss => {

@@ -147,6 +147,12 @@ MACHINES.update({'drummer': 17, 'nest-egg': 19, 'shutter': 16, 'spring-box': 15,
 # as large, like the elites). shutter-move.png is no movement: it is the closed shutter.
 MACHINES.update({'nest-egg-mid': 14, 'nest-egg-small': 10.5, 'ragpicker-full': 20.5, 'bubble': 21, 'bubble-small': 16, 'bubble-big': 30})
 DRAWN_AS = {'nest-egg-mid': 'nest-egg', 'nest-egg-small': 'nest-egg', 'ragpicker-full': 'ragpicker', 'bubble-small': 'bubble', 'bubble-big': 'bubble'}
+# What falls on the city, in machines/falling/, drawn once for the whole journey and pointing straight down. Which part of it has which is in
+# `looksOf` in src/render/game/pixelFoes.ts. Missiles lean like the warhead and are never wider than it: the second number is the most, without the outline, which adds up to two pixels. The small ones are the darts.
+MISSILES = {**{name: (11, 14) for name in ('rivet-bomb', 'torpedo', 'milk-bottle', 'corkscrew', 'finned-dart', 'twin-tube', 'sky-whistle', 'moon-shell')},
+            **{f'{name}-small': (8, 9) for name in ('milk-bottle', 'corkscrew', 'finned-dart', 'sky-whistle')}}
+# Stones never lean. They tumble between two pictures, the second one is <name>-move.png.
+STONES = {'meteor-big': 16, 'iron-meteor': 16, 'ice-comet': 16, 'star-stone': 16, 'meteor-small-1': 8, 'meteor-small-2': 8}
 COATS = ('scrap', 'sky', 'space', 'alien')
 # What flies nose first is drawn once for every slant. The number is how far the master itself leans, in degrees to the right.
 NOSE_FIRST = dict(warhead=-17, dart=0)

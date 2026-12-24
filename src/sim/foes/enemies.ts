@@ -5,7 +5,7 @@ import { kinds, spawnEnemy } from '../core/spawning';
 import { dropBoost, frozenBirth } from '../combat/boosts';
 import { radiusOf } from '../combat/targeting';
 import { shootBolt } from './bolts';
-import { blink, crack, hatch, lather, rise, shed, skip, spring, throwDarts, unload, unplug, wire } from './tricks';
+import { blink, crack, hatch, lather, rise, shed, skip, spring, shatter, throwDarts, unload, unplug, wire } from './tricks';
 
 export function triangle(t: number, period: number) {
   return 1 - 4 * Math.abs(((t / period + 0.25) % 1) - 0.5);
@@ -43,6 +43,7 @@ export function removeFoe(run: Battle, i: number, drop: (i: number) => void) {
   if (shadow) rise(run, x, y, life);
   if (id === 'nest-egg') crack(run, x, y, life, shells + 1);
   if (id === 'pinwheel') throwDarts(run, x, y, life);
+  if (id === 'meteor' && y < FOES.meteor.clear) shatter(run, x, y, life);
   if (!split) return;
   const kind = kinds.get('swarmer')!;
   const radius = ENEMIES[kind]!.radius;

@@ -5,7 +5,7 @@ import type { StageDef, StageId, WaveShape } from '../contracts';
  * Ticks are counted from the start of the wave.
  */
 export const RHYTHM = {
-  /** Machines of up to `light` points come in short showers. The heavier ones keep an even pace. */
+  /** Meteors and machines of up to `light` points come in short showers. The heavier ones keep an even pace. */
   rain: { light: 2, showers: 3, lasts: 110 },
   /** Rows across the whole field. */
   wall: { row: 6 },

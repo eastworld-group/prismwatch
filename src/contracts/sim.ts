@@ -62,7 +62,7 @@ export interface EnemyPool extends Pool {
   readonly slow: Float64Array;
   /** Sideways speed in units a tick, for enemies that fall at a slant. 0 for the rest. */
   readonly vx: Float64Array;
-  /** What a machine counts for itself, such as the ticks since a Blinker's last jump. 1 once a Sandbag has dropped its ballast, a Brake Star has opened its sail or a Jumper Plug has used its wire, and on the shadow of an Echo. A Pip counts its hops, and half of one while it is on its way. How many shells a Nest Egg has lost, how often a Rag Picker has eaten, and the ticks a Drummer, a Shutter or a Soap Blower has been there. Ticks left on the way up for a Spring Box and for a dart from a Pinwheel, and -1 on a Spring Box that has jumped. */
+  /** What a machine counts for itself, such as the ticks since a Blinker's last jump. 1 once a Sandbag has dropped its ballast, a Brake Star has opened its sail or a Jumper Plug has used its wire, and on the shadow of an Echo. A Pip counts its hops, and half of one while it is on its way. How many shells a Nest Egg has lost, how often a Rag Picker has eaten, and the ticks a Drummer, a Shutter or a Soap Blower has been there. Ticks left on the way up for a Spring Box and for a dart from a Pinwheel, and -1 on a Spring Box that has jumped. A dart with -1 is a piece of a meteor, which only its picture shows. */
   readonly timer: Float64Array;
   /** 1 while Locked: inside the narrow cone the gun points along. */
   readonly lit: Uint8Array;

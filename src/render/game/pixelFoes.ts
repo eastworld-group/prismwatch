@@ -11,6 +11,20 @@ import type { Pose, Rig } from './rig';
 /** The coat the common machines wear on this part of the journey. */
 export const coatOf = (stage: number): string => stage <= 5 ? 'scrap' : stage <= 15 ? '' : stage <= 25 ? 'sky' : stage <= 40 ? 'space' : 'alien';
 
+/** What falls on the city there: the big missiles take turns between three looks, and the small ones have the last of them, so there are never more than three. */
+export interface Looks { readonly missiles: readonly [string, string, string]; readonly stones: readonly string[] }
+const MISSILES: Readonly<Record<string, Looks['missiles']>> = {
+  scrap: ['warhead', 'rivet-bomb', 'milk-bottle'], '': ['warhead', 'torpedo', 'corkscrew'], sky: ['warhead', 'twin-tube', 'sky-whistle'],
+  space: ['warhead', 'moon-shell', 'finned-dart'], alien: ['warhead', 'moon-shell', 'corkscrew'],
+};
+const CHIPS = ['meteor-small-1', 'meteor-small-2'] as const;
+export const looksOf = (stage: number): Looks => ({
+  missiles: MISSILES[coatOf(stage)]!, stones: stage <= 35 ? ['meteor-big', 'iron-meteor'] : stage <= 45 ? ['ice-comet'] : ['star-stone'],
+});
+/** The look of one of them, the same for all its life. A dart with a timer below zero is a piece of a meteor. */
+export const fallerOf = (id: string, timer: number, looks: Looks, n: number): string =>
+  id === 'meteor' ? looks.stones[n % looks.stones.length]! : id === 'warhead' ? looks.missiles[n % 3]! : timer < 0 ? CHIPS[n % 2]! : `${looks.missiles[2]}-small`;
+
 /** Figures move as they did on sixteen bits: whole sprite pixels, in steps, so many a second. */
 export const BEAT = 12;
 /** The time of the last step. The hair more keeps a step that rounding would miss. */

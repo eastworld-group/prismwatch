@@ -2,7 +2,7 @@ import type { BossTrait, BossTraitKind } from '../../contracts/content';
 import type { WeaponId } from '../../contracts/ids';
 import type { BossState, SimState } from '../../contracts/sim';
 import { ascensionRules } from '../../data/ascension';
-import { ENEMIES } from '../../data/enemies';
+import { FALLS } from '../../data/enemies';
 import { WEAPONS } from '../../data/weapons';
 import type { PicName } from './atlas';
 import type { Effects } from './effects';
@@ -17,7 +17,7 @@ const icons = {
   'arc-coil': 'star', 'gravity-charge': 'charge', 'shield-pylon': 'shield', 'ray-gun': 'ring', 'sonic-horn': 'shock',
 } as const satisfies Record<WeaponId, PicName>;
 const colours = new Map(WEAPONS.map(w => [w.id, LIGHT[w.colour]]));
-const machines = ENEMIES.map(e => e.id !== 'warhead' && e.id !== 'dart');
+const machines = FALLS.map(f => !f);
 
 /** One set per rig. Event accents use real seconds, even when several ticks pass per frame. */
 export class Traits {

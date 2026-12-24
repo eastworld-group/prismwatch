@@ -29,7 +29,7 @@ import { Ground } from './ground';
 import { Marvels } from './legends';
 import { Banner, DamageNumbers } from './numbers';
 import { AMBER, BLUE, clamp, extent, GREEN, ICE, type Layers, LIGHT, RED, settings, WHITE, WORLD } from './paint';
-import { coatOf, floorShadow, loadBossSheets } from './pixelFoes';
+import { floorShadow, loadBossSheets } from './pixelFoes';
 import { fine, grid, keepBosses, loadSheet, setGrid, snap } from './pixels';
 import { PixelRusty } from './pixelRusty';
 import { FAMILY as FAMILY_TINT, Power } from './power';
@@ -442,7 +442,7 @@ export class BattleScene extends Phaser.Scene {
     const ids = waves.flatMap((w) => [w.boss, w.mini].filter((id) => id !== undefined));
     this.booked = ids; this.extra = [];
     this.invite(ids);
-    this.enemies.coat = coatOf(stage);
+    this.enemies.dressFor(stage);
     this.light();
   }
 

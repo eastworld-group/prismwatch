@@ -6,7 +6,7 @@ import { enemyPool } from '../../sim/core/pools';
 import type { Atlas } from './atlas';
 import { Enemies } from './enemies';
 import type { Layers, Painter, Pic } from './paint';
-import { BEAT, type BossMood, bossPicture, machineOf, machinePicture, paintPixelBoss, slanted, ticked } from './pixelFoes';
+import { BEAT, type BossMood, bossPicture, fallerOf, looksOf, machineOf, machinePicture, paintPixelBoss, slanted, ticked } from './pixelFoes';
 import { grid, setSheet } from './pixels';
 import { type Pose, Rig } from './rig';
 
@@ -126,7 +126,7 @@ describe('the picture of a small machine', () => {
     pool.count = 1; pool.id[0] = 7; pool.kind[0] = ENEMIES.findIndex((e) => e.id === id); pool.x[0] = pool.prevX[0] = 200; pool.y[0] = pool.prevY[0] = 400; pool.hp[0] = pool.maxHp[0] = 9;
     let time = 0;
     const sheets = (layer = bodies, calm = false) => { const all = new Set<string>(); for (let i = 0; i < 40; i++) { layer.sprite.mockClear(); enemies.draw(pool, 1, time += 1 / 60, 1 / 60, 0.3, 0, calm); for (const [pic] of layer.sprite.mock.calls) if (pic.sheet) all.add(pic.sheet); } return [...all]; };
-    return { pool, sheets, foes };
+    return { enemies, pool, sheets, foes };
   };
   it('shows the state of a Shutter and never flickers, not even with reduced motion', () => {
     drawn('machine/shutter', 'machine/shutter+');
@@ -158,6 +158,60 @@ describe('the picture of a small machine', () => {
     expect(sheets(foes)).toEqual([]);
     pool.wrap[0] = 3;
     expect(sheets(foes)).toEqual(['px-machine/bubble']);
+  });
+  const own = ['rivet-bomb', 'torpedo', 'milk-bottle', 'corkscrew', 'finned-dart', 'twin-tube', 'sky-whistle', 'moon-shell'], id = (name: string) => ENEMIES.findIndex((e) => e.id === name);
+  it('never lets more than three missiles look different in one stage, always beside the warhead, and each keeps its look', () => {
+    const met = new Set<string>();
+    for (let stage = 1; stage <= 50; stage++) {
+      const looks = looksOf(stage), all = new Set<string>();
+      for (let n = 0; n < 60; n++) for (const [foe, timer] of [['warhead', 0], ['dart', 0], ['dart', 12]] as const) {
+        const look = fallerOf(foe, timer, looks, n);
+        expect(fallerOf(foe, foe === 'dart' ? 3 : 0, looks, n)).toBe(look);
+        all.add(look.replace('-small', '')); met.add(look.replace('-small', ''));
+      }
+      expect(all.size, `${stage}`).toBe(3); expect(all).toContain('warhead');
+      const stones = new Set(Array.from({ length: 20 }, (_, n) => fallerOf('meteor', 0, looks, n)));
+      expect(stones.size).toBeLessThanOrEqual(2);
+      expect(fallerOf('dart', -1, looks, stage)).toMatch(/^meteor-small-[12]$/);
+    }
+    expect([...met].sort()).toEqual(['warhead', ...own].sort());
+    expect([30, 35, 36, 45, 46].map((stage) => fallerOf('meteor', 0, looksOf(stage), 0))).toEqual(['meteor-big', 'meteor-big', 'ice-comet', 'ice-comet', 'star-stone']);
+  });
+  it('shows these pictures, a stone in both of its own, and what there was before while one is missing', () => {
+    const none = [...own.flatMap((n) => [n, `${n}-small`]), 'meteor-big', 'iron-meteor', 'ice-comet', 'star-stone', 'meteor-small-1', 'meteor-small-2'].flatMap((n) => [n, `${n}!`, `${n}+`, `${n}!+`, ...[15, 30, 45].map((t) => `${n}#${t}`)].map((t) => `machine/${t}`));
+    for (const n of none) delete (SPRITES as Record<string, PixelSprite>)[n];
+    const shows = (foe: string, stage: number, n: number, timer = 0) => { const a = alone(foe); a.enemies.dressFor(stage); a.pool.id[0] = n; a.pool.timer[0] = timer; return a.sheets(); };
+    // Two parts of the journey, because a missing picture is remembered for its coat.
+    for (const [foe, timer] of [['warhead', 0], ['dart', 0], ['dart', -1], ['meteor', 0]] as const) for (const n of [6, 7, 8]) expect(shows(foe, 20, n, timer), `${foe} ${n}`).toEqual(['px-battle']);
+    drawn('machine/moon-shell', 'machine/finned-dart', 'machine/finned-dart-small', 'machine/ice-comet', 'machine/ice-comet+');
+    expect([6, 7, 8].map((n) => shows('warhead', 40, n))).toEqual([['px-battle'], ['px-machine/moon-shell'], ['px-machine/finned-dart']]);
+    expect(shows('dart', 40, 7)).toEqual(['px-machine/finned-dart-small']);
+    expect(shows('meteor', 40, 7).sort()).toEqual(['px-machine/ice-comet', 'px-machine/ice-comet+']);
+  });
+  it('wraps a meteor in fire at its front and lets it lose sparks, blue ones for ice, within the same puffs', () => {
+    const paint = (foe: string, stage: number, timer = 0) => {
+      const under = { sprite: vi.fn<Painter['sprite']>(), line() {}, quad() {} }, foes = { sprite: vi.fn<Painter['sprite']>(), line() {}, quad() {} }, other = { sprite() {}, line() {}, quad() {} };
+      const named = new Proxy({}, { get: (_, name) => ({ name, uv: { u0: 0, v0: 0, u1: 1, v1: 1 }, w: 10, h: 10 }) }) as Atlas;
+      const enemies = new Enemies(named, new Proxy({}, { get: (_, name) => name === 'under' ? under : name === 'foes' ? foes : other }) as Layers), pool = enemyPool();
+      enemies.dressFor(stage);
+      pool.count = 1; pool.id[0] = 7; pool.kind[0] = id(foe); pool.x[0] = pool.prevX[0] = 200; pool.hp[0] = pool.maxHp[0] = 9; pool.slow[0] = 1; pool.timer[0] = timer;
+      let y = 300;
+      for (let i = 0; i < 120; i++) { under.sprite.mockClear(); foes.sprite.mockClear(); pool.prevY[0] = y; pool.y[0] = y += 3; enemies.draw(pool, 1, 1 + i / 60, 1 / 60, 0.3); }
+      const of = (name: string, on = under) => on.sprite.mock.calls.filter(([p]) => (p as unknown as { name: string }).name === name);
+      return { y, flames: of('flame'), sparks: of('spark'), marks: of('ring', foes) };
+    };
+    const rock = paint('meteor', 28), ice = paint('meteor', 40), missile = paint('warhead', 28), chip = paint('dart', 28, -1);
+    for (const { y, flames, sparks, marks } of [rock, ice, chip]) {
+      expect(flames).toHaveLength(2); expect(marks.length).toBeGreaterThan(0);
+      for (const [, , fy] of flames) expect(fy).toBeGreaterThan(y);
+      expect(sparks.length).toBeGreaterThan(5); expect(sparks.length).toBeLessThan(60);
+      for (const [, , sy] of sparks) expect(sy).toBeLessThan(y);
+    }
+    for (const [, , fy] of missile.flames) expect(fy).toBeLessThan(missile.y);
+    expect(missile.sparks).toHaveLength(0);
+    const blue = (tint: number) => (tint & 255) > (tint >> 16);
+    for (const [, , , , , , tint] of [...ice.flames, ...ice.sparks]) expect(blue(tint!)).toBe(true);
+    for (const [, , , , , , tint] of [...rock.flames, ...rock.sparks, ...chip.sparks]) expect(blue(tint!)).toBe(false);
   });
   it('turns a dart that is thrown up on its head', () => {
     const dart = machineOf('dart', '', false)!, down = slanted(dart, 0.1), up = slanted(dart, Math.PI - 0.1);

@@ -6,6 +6,9 @@ import { rhythmOf } from './rhythm';
 export const WAVE = { initial: 16, increment: 4, elitePoints: 12, eliteEvery: 5, endlessGrowth: 1.22 } as const;
 export const waveBudget = (wave: number) => WAVE.initial + WAVE.increment * wave;
 
+/** From `first` on every third warhead is a meteor, counted in points and from the third wave of a stage on. On Comet Junction they are the main thing, most often as rain. */
+export const METEORS = { first: 26, wave: 3, share: 1 / 3, shower: { stage: 36, share: 0.35, warheads: 0.1 } } as const;
+
 type Foe = Exclude<EnemyId, BossId>;
 type Mix = Partial<Record<Foe, number>>;
 
@@ -22,13 +25,17 @@ const SHAPES = [
 function district(id: number, name: string, look: StageDef['look'], boss: BossId,
   foes: readonly [Foe, Foe, Foe, Foe, Foe], escort: Mix = {}, twists: readonly TwistId[] = [], mini = BOSSES[id - 2]!.id): Omit<StageDef, 'trophy'> {
   const packs = twists.includes('packs');
+  // Points of warheads that are still to become meteors.
+  let owed = 0;
   const waves: StageDef['waves'][number][] = SHAPES[id % SHAPES.length]!.map((plan, i) => {
     const wave = i + 1, [names, leader] = plan.split('+').map(part => Array.from(part, letter => foes['abcde'.indexOf(letter)]!));
     const [first, second, third] = names!, elite = leader?.[0];
     let left = waveBudget(wave) - (elite ? WAVE.elitePoints : 0);
     const enemies: Mix = {};
     // Something is always falling on the city.
-    spend('warhead', 0.22);
+    const falling = id >= METEORS.first && wave >= METEORS.wave, shower = falling && id === METEORS.shower.stage;
+    if (shower) spend('meteor', METEORS.shower.share);
+    spend('warhead', shower ? METEORS.shower.warheads : 0.22);
     function spend(foe: Foe, share: number) {
       const cost = ENEMIES.find(def => def.id === foe)!.points;
       const pack = cost % 2 ? FOES.pack : 1;
@@ -40,6 +47,13 @@ function district(id: number, name: string, look: StageDef['look'], boss: BossId
     if (second) spend(second, third ? 0.55 : 1);
     if (third) spend(third, 1);
     if (left) spend('warhead', 1);
+    if (falling && !shower) {
+      // Two meteors cost as much as three warheads. One warhead always stays.
+      owed += enemies.warhead! * ENEMIES.find(def => def.id === 'warhead')!.points * METEORS.share;
+      const n = Math.min(Math.floor(owed / 6 + 1e-9), Math.floor((enemies.warhead! - 1) / 3));
+      if (n) { enemies.meteor = 2 * n; enemies.warhead! -= 3 * n; }
+      owed -= 6 * n;
+    }
     const small = wave === 8 || (packs && (wave === 4 || wave === 12));
     return { enemies, elite: elite && { enemy: elite, points: WAVE.elitePoints }, mini: small ? mini : undefined };
   });

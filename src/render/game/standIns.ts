@@ -16,6 +16,7 @@ export const STAND_IN_FOE: Readonly<Partial<Record<EnemyId, EnemyShape>>> = {
   sandbag: 'splitter', 'jumper-plug': 'lodestone', 'brake-star': 'skipper', flashbulb: 'blinker', pip: 'scout', 'hatch-pod': 'splitter', triplets: 'swarmer', echo: 'weaver',
   // Only bodies that do nothing of their own, so that no fuse burns on a drum.
   drummer: 'splitter', 'nest-egg': 'scout', shutter: 'hulk', 'spring-box': 'scout', ragpicker: 'splitter', pinwheel: 'weaver', crawler: 'swarmer', 'soap-blower': 'splitter',
+  meteor: 'warhead',
 };
 export const drawnAs = (id: BossId): Drawn => id in STAND_IN_BOSS ? STAND_IN_BOSS[id as SkyBossId] : id as Drawn;
 export type LateId = WastesBossId | FoundryBossId;

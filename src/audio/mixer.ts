@@ -26,9 +26,9 @@ function cue(e: SimEvent, counting: boolean, main?: Effect): Effect | undefined 
     case 'arc': return e.rail ? 'rail-driver' : 'arc-coil';
     case 'barrier': return e.broke ? 'break' : 'barrier';
     case 'splash': return e.radius < 55 ? 'small' : e.radius < 90 ? 'medium' : 'large';
-    case 'base-hit': return e.enemy === 'warhead' ? 'thud' : 'base-hit';
+    case 'base-hit': return e.enemy === 'warhead' || e.enemy === 'meteor' ? 'thud' : 'base-hit';
     case 'death':
-      if (e.enemy === 'warhead' && e.y < whistleLine) return 'crack';
+      if ((e.enemy === 'warhead' || e.enemy === 'meteor') && e.y < whistleLine) return 'crack';
       return e.elite ? 'elite' : 'death';
     case 'boss-attack': return e.stopped ? 'stopped' : 'breach';
     case 'boss-second': return 'boss-half';

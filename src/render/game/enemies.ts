@@ -1,18 +1,18 @@
 import type { EnemyPool } from '../../contracts/sim';
 import type { EntityId } from '../../contracts/ids';
-import { bodyShare, ELITE, ENEMIES, FOES, isShut } from '../../data/enemies';
+import { bodyShare, ELITE, ENEMIES, FALLS, FOES, isShut } from '../../data/enemies';
 import { LOCK_SIZE, type Atlas, type PicName } from './atlas';
 import { PAINTED, RADIUS, SHAPES, type EnemyShape } from './drawEnemies';
 import type { Effects } from './effects';
 import { DOME, Folds, machineDeath } from './foeEffects';
 import { CLOSE, Fallers } from './fallers';
 import { grid, fine } from './pixels';
-import { bubbleOf, machineBody, machineOf, machinePicture, outline, pictureOf, scorch, slanted, ticked, type Machine } from './pixelFoes';
+import { bubbleOf, coatOf, fallerOf, looksOf, machineBody, machineOf, machinePicture, outline, pictureOf, scorch, slanted, ticked, type Machine } from './pixelFoes';
 import { AMBER, clamp, extent, FILL, ICE, type Layers, type Pic, RED, TINT, WHITE } from './paint';
 import { STAND_IN_FOE } from './standIns';
 import { TUNING } from '../../data/tuning';
 
-const WARHEAD = SHAPES.indexOf('warhead'), DART = SHAPES.indexOf('dart'), SCOUT = SHAPES.indexOf('scout'), SWARMER = SHAPES.indexOf('swarmer'), HULK = SHAPES.indexOf('hulk'), WARDEN = SHAPES.indexOf('warden'), MENDER = SHAPES.indexOf('mender'), WEAVER = SHAPES.indexOf('weaver'), BOMBER = SHAPES.indexOf('bomber');
+const DART = SHAPES.indexOf('dart'), SCOUT = SHAPES.indexOf('scout'), SWARMER = SHAPES.indexOf('swarmer'), HULK = SHAPES.indexOf('hulk'), WARDEN = SHAPES.indexOf('warden'), MENDER = SHAPES.indexOf('mender'), WEAVER = SHAPES.indexOf('weaver'), BOMBER = SHAPES.indexOf('bomber');
 const KEG = SHAPES.indexOf('keg'), SKIPPER = SHAPES.indexOf('skipper'), BLINKER = SHAPES.indexOf('blinker'), PARASOL = SHAPES.indexOf('parasol'), LODESTONE = SHAPES.indexOf('lodestone'), CARRIER = SHAPES.indexOf('carrier');
 const kindOf = (id: string) => ENEMIES.findIndex((e) => e.id === id), DRUMMER = kindOf('drummer'), SHUTTER = kindOf('shutter');
 /** Those that change while they live. */
@@ -56,9 +56,11 @@ export interface EnemyView {
   flash: number;
   /** Eases towards the lock state, so brackets snap on without popping. */
   lock: number;
-  /** A warhead or a dart, and which of the two. */
+  /** It falls on the city by itself, and whether it is a dart. */
   falls: boolean;
   small: boolean;
+  /** Not a missile but a meteor or a piece of one: 1 when it burns, 2 for ice. */
+  stone: 0 | 1 | 2;
   /** The last place its smoke was laid. */
   trailX: number;
   trailY: number;
@@ -100,8 +102,9 @@ export class Enemies {
   private readonly halos: readonly Pic[];
   private readonly rims: readonly Pic[];
   private readonly locks: readonly Pic[];
-  /** Which coat the common machines wear: see `coatOf`. */
-  coat = '';
+  /** Which coat the common machines wear, and what falls between them. */
+  private coat = '';
+  private looks = looksOf(6);
   /** The colour of the sky, on what is still far up. */
   haze = WHITE;
   /** Hears of every shield that has just been shot away. */
@@ -114,6 +117,9 @@ export class Enemies {
     this.fallers = new Fallers(atlas, layers);
     this.locks = [atlas.lock0, atlas.lock1, atlas.lock2, atlas.lock3];
   }
+
+  /** Goes to the part of the journey where this stage lies. */
+  dressFor(stage: number): void { this.coat = coatOf(stage); this.looks = looksOf(stage); }
 
   clear(): void {
     this.views.clear();
@@ -162,16 +168,16 @@ export class Enemies {
   }
 
   private meet(pool: EnemyPool, i: number, time: number, boss: boolean): EnemyView {
-    const v = this.spare.pop() ?? { id: 0, foe: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, falls: false, small: false, trailX: 0, trailY: 0, born: 0, fuse: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]!, pixel: null, lean: 0, form: 0, shut: false, missing: 0 };
-    const def = ENEMIES[pool.kind[i]!];
+    const v = this.spare.pop() ?? { id: 0, foe: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, falls: false, small: false, stone: 0, trailX: 0, trailY: 0, born: 0, fuse: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]!, pixel: null, lean: 0, form: 0, shut: false, missing: 0 };
+    const def = ENEMIES[pool.kind[i]!], falls = FALLS[pool.kind[i]!];
     v.seen = -1; v.id = pool.id[i]!; v.foe = pool.kind[i]!; v.elite = pool.elite[i] === 1; v.boss = boss; v.size = (def?.radius ?? 15) * (v.elite ? ELITE.radius : 1);
     // Anything without a drawing borrows the closest one by size.
     const named = SHAPES.indexOf((def && STAND_IN_FOE[def.id] ? STAND_IN_FOE[def.id] : def?.id) as EnemyShape);
     v.shape = named >= 0 ? named : v.size > 20 ? HULK : v.size < 11 ? SWARMER : SCOUT;
-    v.falls = v.shape === WARHEAD || v.shape === DART; v.small = v.shape === DART;
+    v.falls = !!falls; v.small = v.shape === DART;
     v.flash = v.lock = v.shield = 0; v.dead = false; v.fuse = v.shape === CARRIER ? -9 : time; v.trailX = v.trailY = 0;
-    v.turn = v.falls ? Math.atan2(-pool.vx[i]!, ((def?.speed ?? 50) * FOES.fallFrom) / 60) : 0;
-    v.pixel = null; v.shut = false;
+    v.turn = falls ? Math.atan2(-pool.vx[i]!, (def!.speed * falls[0]) / 60) : 0;
+    v.pixel = null; v.shut = false; v.stone = 0;
     if (!boss) this.dress(v, pool, i);
     v.born = pool.y[i]! < 40 ? time : -9;
     this.views.set(v.id, v);
@@ -180,10 +186,14 @@ export class Enemies {
 
   /** The picture and the size it has now. */
   private dress(v: EnemyView, pool: EnemyPool, i: number): void {
-    const kind = pool.kind[i]!, def = ENEMIES[kind], timer = pool.timer[i]!, id = def?.id ?? '', name = pictureOf(id, timer, pool.link[i]!);
+    const kind = pool.kind[i]!, def = ENEMIES[kind], timer = pool.timer[i]!, id = def?.id ?? '', stone = id === 'meteor' || (v.small && timer < 0);
+    const name = v.falls ? fallerOf(id, timer, this.looks, v.id) : pictureOf(id, timer, pool.link[i]!);
+    v.stone = !stone ? 0 : this.looks.stones[0] === 'ice-comet' ? 2 : 1;
     v.form = id === 'crawler' ? Number(pool.link[i]! > 0) : timer;
     v.size = (def?.radius ?? 15) * bodyShare(kind, timer) * (v.elite ? ELITE.radius : 1);
-    v.pixel = machineOf(name, this.coat, v.elite) ?? (name === id ? null : machineOf(id, this.coat, v.elite));
+    v.pixel = machineOf(name, this.coat, v.elite) ?? (name === id ? null : machineOf(id, this.coat, v.elite))
+      // A meteor without a picture is a large warhead.
+      ?? (id === 'meteor' ? machineOf('warhead', this.coat, true) : null);
   }
 
   /** What the newer machines do, for as long as it lasts: the beat of a Drummer, those it drives on, and a bubble. */
@@ -361,7 +371,8 @@ export class Enemies {
   private stand(v: EnemyView, m: Machine, x: number, y: number, health: number, slow: number, wobble: number, share: number, flash: number, calm: boolean, crowded: boolean, pulse: number): void {
     const { atlas, layers: { bodies, under } } = this, { unit } = grid, cold = slow < 0.98, frozen = slow <= 0.01, look = LOOKS[v.shape]!;
     // The second picture stands on the same point as the first. On a Shutter it is the closed one and no movement. What has none moves by its parts.
-    const still = frozen || calm, shows = v.foe === SHUTTER ? v.shut : machinePicture(this.clock, v.id, still) === 1, second = !v.falls && m.moved && shows ? m.moved : null, first = v.body = v.falls ? slanted(m, v.turn) : m.slants[0]!, pic = second ?? first, bob = v.falls || still ? 0 : Math.round(wobble * (v.shape === SKIPPER ? 2.4 : 1.2)) * unit, px = fine(x), py = fine(y) + bob;
+    // Missiles lean the way they fly. Stones tumble, half as fast as machines move.
+    const leans = v.falls && m.slants.length > 1, still = frozen || calm, shows = v.foe === SHUTTER ? v.shut : machinePicture(this.clock * (v.falls ? 0.5 : 1), v.id, still) === 1, second = !leans && m.moved && shows ? m.moved : null, first = v.body = leans ? slanted(m, v.turn) : m.slants[0]!, pic = second ?? first, bob = v.falls || still ? 0 : Math.round(wobble * (v.shape === SKIPPER ? 2.4 : 1.2)) * unit, px = fine(x), py = fine(y) + bob;
     const move = still || v.falls || m.moved ? undefined : m.move, step = move ? Math.floor(this.clock * 6 + v.id) : 0, bx = second ? px + m.ox * unit : px, by = second ? py + m.oy * unit : py;
     const body = (tint: number, alpha: number, mode: number) => machineBody(bodies, m, pic, bx, by, step, v.lean, tint, alpha, mode);
     if (v.elite) { under.sprite(atlas.glow, x, y, v.size / 26, v.size / 26, 0, RED, 0.28 * pulse + 0.1); outline(bodies, pic, bx, by, cold ? ICE : 0xffa033, 1); }
@@ -374,7 +385,7 @@ export class Enemies {
     if (v.shut && !second) body(SHADE, 0.6, FILL);
     if (health < 0.7 && !crowded) scorch(bodies, atlas, px, py, first.w, first.h, v.id, health < 0.34 ? 4 : 2);
     if (cold) body(frozen ? 0xd6f4ff : 0x4fb4ff, frozen ? 0.62 : clamp(0.24 + (1 - slow) * 0.34, 0, 0.55), FILL);
-    else if (share > CLOSE) body(0xff3a22, 0.2, FILL);
+    else if (share > CLOSE && v.stone !== 2) body(0xff3a22, 0.2, FILL);
     if (v.flash > 0.02) body(WHITE, v.flash * flash * 1.5, FILL);
   }
 

@@ -13,7 +13,7 @@ const indexOf = (id: EnemyId) => ENEMIES.findIndex(def => def.id === id);
 const keg = indexOf('keg'), parasol = indexOf('parasol'), swarmer = indexOf('swarmer');
 const plug = indexOf('jumper-plug'), star = indexOf('brake-star'), bulb = indexOf('flashbulb'), pip = indexOf('pip'), pod = indexOf('hatch-pod'), triplets = indexOf('triplets'), echo = indexOf('echo'),
   drummer = indexOf('drummer'), egg = indexOf('nest-egg'), picker = indexOf('ragpicker'), crawler = indexOf('crawler'), blower = indexOf('soap-blower'), dart = indexOf('dart'),
-  falling = [indexOf('warhead'), dart];
+  falling = [indexOf('warhead'), dart, indexOf('meteor')];
 const within = (x: number, radius: number) => Math.max(radius, Math.min(FIELD_W - radius, x));
 
 function signal(run: Battle, foe: EnemyId, x: number, y: number, radius: number, toX = x, toY = y) {
@@ -207,6 +207,18 @@ export function throwDarts(run: Battle, x: number, y: number, hp: number) {
     frozenBirth(run, i);
   }
   signal(run, 'pinwheel', x, y, ENEMIES[indexOf('pinwheel')]!.radius);
+}
+
+/** Two pieces of a meteor fall on, apart from each other, as many as the field has room for. */
+export function shatter(run: Battle, x: number, y: number, hp: number) {
+  const { enemies: e } = run.state, { share, side } = FOES.meteor;
+  for (let sign = -1; sign <= 1; sign += 2) {
+    const i = spawnEnemy(run, dart, hp * share * run.rules.childHp, within(x, ENEMIES[dart]!.radius), 0, false, y);
+    if (i < 0) return;
+    e.landingX[i] = Math.max(FOES.margin, Math.min(FIELD_W - FOES.margin, x + sign * side));
+    e.timer[i] = -1;
+    frozenBirth(run, i);
+  }
 }
 
 /** Half broken it jumps back up, towards the middle of the field. `fallVelocity` moves it. Not while it is frozen or still at the edge. */

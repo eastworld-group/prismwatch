@@ -116,7 +116,7 @@ it('keeps bombers below a boss, so its marks stay clear', () => {
   expect(e.y[0]).toBe(FOES.bomberYUnderBoss);
 });
 
-it.each(['warhead', 'dart'] as const)('%s accelerates on a fixed slant and reaches the chosen x even after a slow', enemy => {
+it.each(['warhead', 'dart', 'meteor'] as const)('%s accelerates on a fixed slant and reaches the chosen x even after a slow', enemy => {
   const run = arena('shield-pylon');
   const { enemies: e, weapons } = run.state;
   weapons[0]!.cooldown = 1e6;
@@ -128,12 +128,12 @@ it.each(['warhead', 'dart'] as const)('%s accelerates on a fixed slant and reach
   expect(landing).toBeGreaterThanOrEqual(FOES.margin);
   expect(landing).toBeLessThanOrEqual(FIELD_W - FOES.margin);
   step(run);
-  const dx = e.vx[0]!, dy = e.y[0]! - e.prevY[0]!;
+  const dx = e.vx[0]!, dy = e.y[0]! - e.prevY[0]!, left = enemy === 'meteor' ? 1 - FOES.meteor.grip / 2 : 0.5;
   expect(dx).not.toBe(0);
   e.slow[0] = 0.5;
   step(run);
-  expect(e.vx[0]).toBeCloseTo(dx / 2);
-  expect(e.y[0]! - e.prevY[0]!).toBeCloseTo(dy / 2);
+  expect(e.vx[0]).toBeCloseTo(dx * left, 2);
+  expect(e.y[0]! - e.prevY[0]!).toBeCloseTo(dy * left, 2);
   e.slow[0] = 1;
   for (let t = 0; t < TUNING.waveTicks && e.y[0]! < TUNING.baseLine / 2; t++) step(run);
   expect(e.y[0]! - e.prevY[0]!).toBeGreaterThan(dy);

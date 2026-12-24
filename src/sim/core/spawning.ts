@@ -1,5 +1,5 @@
 import { FIELD_W, type EnemyId, type StageDef, type WaveShape } from '../../contracts';
-import { ELITE, ENDLESS_RHYTHM, ENEMIES, FOES, RHYTHM, STAGES, TUNING, WAVE, waveBudget } from '../../data';
+import { ELITE, ENDLESS_RHYTHM, ENEMIES, FALLS, FOES, RHYTHM, STAGES, TUNING, WAVE, waveBudget } from '../../data';
 import { fallVelocity } from '../foes/fall';
 import { line, shelter, trio } from '../foes/tricks';
 import type { Rng } from '../rng';
@@ -17,7 +17,7 @@ export interface Spawn {
 
 type Wave = StageDef['waves'][number];
 export const kinds = new Map(ENEMIES.map((def, i) => [def.id, i]));
-const regular = ENEMIES.filter(def => def.points > 0);
+const regular = ENEMIES.filter(def => def.points > 0), early = regular.filter(def => def.id !== 'meteor'), meteor = kinds.get('meteor')!;
 
 /** How much tougher enemies get from this wave to the next. */
 export const waveGrowth = (stage: number, wave: number) => wave < TUNING.hpGrowth.lateFrom ? TUNING.hpGrowth.early : TUNING.hpGrowth.late[Math.floor((stage - 1) / TUNING.hpGrowth.stages)]!;
@@ -34,7 +34,8 @@ function arrange(shape: WaveShape, groups: readonly Group[], rng: Rng): Entry[] 
   switch (shape) {
     case 'steady': return groups.map((g, j) => ({ ...g, tick: pace(j), x: anywhere(g) }));
     case 'rain': {
-      const { light, showers, lasts } = RHYTHM.rain, small = groups.filter(g => g.points <= light), rest = groups.filter(g => g.points > light);
+      const { light, showers, lasts } = RHYTHM.rain, rains = (g: Group) => g.points <= light || g.kind === meteor && !g.elite;
+      const small = groups.filter(rains), rest = groups.filter(g => !rains(g));
       return [...rest.map((g, j) => ({ ...g, tick: pace(j, rest.length), x: anywhere(g) })), ...small.map((g, j) => {
         const at = j * showers / small.length, shower = Math.floor(at);
         return { ...g, tick: pace(shower, showers) + Math.floor((at - shower) * lasts), x: anywhere(g) };
@@ -118,12 +119,13 @@ export function scheduleEndless(run: Battle) {
   const { state: s, combatRng: rng, plan } = run;
   plan.splice(0, run.cursor);
   run.cursor = 0;
+  const from = s.wave < FOES.meteor.endlessFrom ? early : regular;
   const elite = s.wave % WAVE.eliteEvery === 0
-    ? { enemy: regular[rng.int(regular.length)]!.id, points: WAVE.elitePoints } : undefined;
+    ? { enemy: from[rng.int(from.length)]!.id, points: WAVE.elitePoints } : undefined;
   const enemies: Partial<Record<EnemyId, number>> = {};
   let budget = waveBudget(s.wave) - (elite?.points ?? 0);
   while (budget > 0) {
-    let def = regular[rng.int(regular.length)]!;
+    let def = from[rng.int(from.length)]!;
     if (def.points * (def.points % 2 ? FOES.pack : 1) > budget) def = ENEMIES[kinds.get('scout')!]!;
     const count = def.points % 2 ? FOES.pack : 1;
     enemies[def.id] = (enemies[def.id] ?? 0) + count;
@@ -154,7 +156,7 @@ export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, poi
   e.vx[i] = e.lockUntil[i] = 0;
   e.lit[i] = e.cryoUntil[i] = e.frozenUntil[i] = e.cyanUntil[i] = e.timer[i] = e.held[i] = e.sheltered[i] = e.link[i] = e.shaken[i] = e.wrap[i] = e.soaked[i] = e.drummed[i] = 0;
   e.landingX[i] = x;
-  if (def.id === 'warhead' || def.id === 'dart') {
+  if (FALLS[kind]) {
     const left = Math.max(FOES.margin, x - FOES.slant);
     const right = Math.min(FIELD_W - FOES.margin, x + FOES.slant);
     e.landingX[i] = left + run.combatRng.float() * (right - left);

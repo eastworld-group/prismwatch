@@ -1,5 +1,5 @@
 import { FIELD_W, TICKS_PER_SECOND, type BossDef, type BossState, type BossTraitKind, type EnemyId, type HurtBy, type WeaponId } from '../../contracts';
-import { BOSS, ENEMIES, FOES } from '../../data';
+import { BOSS, ENEMIES, FALLS, FOES } from '../../data';
 import type { Battle } from '../core/battle';
 import { kinds, spawnEnemy } from '../core/spawning';
 import { triangle } from './enemies';
@@ -69,8 +69,7 @@ function learn(run: Battle, i: number, clock: TraitClock) {
 function hasMachine(e: Battle['state']['enemies'], boss: number) {
   for (let j = 0; j < e.count; j++) {
     if (j === boss || e.hp[j]! <= 0) continue;
-    const id = ENEMIES[e.kind[j]!]!.id;
-    if (id !== 'warhead' && id !== 'dart') return true;
+    if (!FALLS[e.kind[j]!]) return true;
   }
   return false;
 }

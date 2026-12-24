@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
-import { ENEMIES, STAGES, TUNING } from '../../data';
+import { ENEMIES, FOES, STAGES, TUNING } from '../../data';
 import { WAVE } from '../../data/stages';
 import { createBattle } from './battle';
 import { addEnemy, arena, config, stub } from './fixtures';
 import { hash } from './hash';
 import { setRules } from './roads';
-import { scheduleWave, spawnDue } from './spawning';
+import { scheduleEndless, scheduleWave, spawnDue } from './spawning';
 import { step } from './step';
 import { ignite } from '../combat/ground';
 
@@ -124,6 +124,19 @@ it('generates fresh endless budgets around two random bosses without ever winnin
   }
   expect(run.bosses).toHaveLength(2);
   expect(s.phase).toBe('combat');
+});
+
+it('brings meteors into Endless only from their wave on', () => {
+  const run = createBattle({ ...config, endless: true }, stub), rock = ENEMIES.findIndex(def => def.id === 'meteor'), met = new Set<number>();
+  for (let wave = 1; wave <= 60; wave++) {
+    run.state.wave = wave;
+    run.plan.length = 0;
+    scheduleEndless(run);
+    expect(run.plan.reduce((sum, entry) => sum + entry.points, 0)).toBe(16 + wave * 4);
+    if (run.plan.some(entry => entry.kind === rock)) met.add(wave);
+  }
+  expect(Math.min(...met)).toBeGreaterThanOrEqual(FOES.meteor.endlessFrom);
+  expect(met.size).toBeGreaterThan(10);
 });
 
 it('stacks ascension rules with additive health, including elites and bosses', () => {

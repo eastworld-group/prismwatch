@@ -39,6 +39,8 @@ export const ENEMIES: readonly EnemyDef[] = [
   { id: 'crawler', name: 'Crawler', points: 6, speed: 46, radius: 12, armour: 0, shieldShare: 0, contactDamage: 4, question: 'Four links on one winding path' },
   { id: 'ragpicker', name: 'Rag Picker', points: 5, speed: 34, radius: 17, armour: 0, shieldShare: 0, contactDamage: 12, question: 'It eats what falls near it, and grows' },
   { id: 'soap-blower', name: 'Soap Blower', points: 5, speed: 34, radius: 16, armour: 0, shieldShare: 0, contactDamage: 9, question: 'Its bubbles swallow one hit each, however big' },
+  // From Orbit on, between the warheads.
+  { id: 'meteor', name: 'Meteor', points: 3, speed: 48, radius: 16, armour: 0, shieldShare: 0, contactDamage: 12, question: 'Slow at first, then very fast, and too heavy to hold' },
   ...BOSSES.map(({ id, name, radius, armour, text }) => ({
     id, name, radius, armour, question: text, points: 0, speed: 0, shieldShare: 0, contactDamage: 0,
   })),
@@ -101,8 +103,16 @@ export const FOES = {
   crawler: { links: 4, wide: 70, period: 240, hurry: 1.8, wait: 0.35, turn: 4 },
   /** Every `ticks` a bubble for the nearest machine without one, `most` in all. A bubble swallows one hit. Flames and beams need `soak` ticks to eat through it. */
   soapBlower: { ticks: 150, most: 5, soak: 30 },
+  /** A meteor falls like a warhead, with shares of its speed of its own. Cold and pushes hold it only by this share of what they do to others.
+   * Shot down above `clear` it breaks into two darts, each with a share of its health, that land this far to both sides. Lower down nothing is left of it.
+   * Endless has them from this wave on. */
+  meteor: { from: 0.45, to: 2.1, grip: 0.3, clear: 600, share: 0.15, side: 90, endlessFrom: 15 },
   boltTicks: 180, boltSpeed: 5, boltDamage: 5,
 } as const;
+
+/** By the place in ENEMIES: the shares of its speed at the top and at the city, for what comes down at a slant and blows up there. Null for the machines. */
+export const FALLS: readonly (readonly [number, number] | null)[] = ENEMIES.map(({ id }) =>
+  id === 'warhead' || id === 'dart' ? [FOES.fallFrom, FOES.fallTo] : id === 'meteor' ? [FOES.meteor.from, FOES.meteor.to] : null);
 
 const egg = ENEMIES.findIndex(def => def.id === 'nest-egg'), picker = ENEMIES.findIndex(def => def.id === 'ragpicker');
 /** How large a machine is now, as a share of its usual size. Only two kinds ever change. */

@@ -34,12 +34,13 @@ export type SkyBossId = 'night-ferry' | 'gravel-gert' | 'sir-squall' | 'hard-cas
 export type PlanId = 'fire' | 'ice' | 'shock' | 'blast' | 'swarm' | 'force' | 'city' | 'glass' | 'fortress' | 'big-gun' | 'collector' | 'boss-hunter' | 'treasure';
 export type RoadId = 'quiet' | 'short-cut' | 'supply' | 'storm' | 'nest' | 'patrol' | 'minefield' | 'racetrack';
 /** Bosses live in the enemy pool too, so weapons need no special case. */
-/** `warhead` and `dart` are falling missiles: they come down at a slant, speed up, and blow up on the city. */
+/** `warhead` and `dart` are falling missiles: they come down at a slant, speed up, and blow up on the city. A `meteor` does the same, but it is heavy and starts slowly. */
 export type EnemyId = 'warhead' | 'dart' | 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber'
   | 'keg' | 'blinker' | 'carrier' | 'parasol' | 'skipper' | 'lodestone'
   | 'sandbag' | 'jumper-plug' | 'brake-star' | 'flashbulb'
   | 'pip' | 'hatch-pod' | 'triplets' | 'echo'
-  | 'drummer' | 'nest-egg' | 'shutter' | 'spring-box' | 'ragpicker' | 'pinwheel' | 'crawler' | 'soap-blower' | BossId;
+  | 'drummer' | 'nest-egg' | 'shutter' | 'spring-box' | 'ragpicker' | 'pinwheel' | 'crawler' | 'soap-blower'
+  | 'meteor' | BossId;
 /** Seven sets of items. Cosmo is only found from space on, see `COSMO_FROM`. Each has two weapons, a special one that both can be merged into, a backpack and four pieces of armour. */
 export const SETS = ['rook', 'juno', 'nix', 'hive', 'isla', 'bram', 'cosmo'] as const;
 export type SetId = (typeof SETS)[number];
