@@ -1,5 +1,5 @@
-import { SETS, SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
-import { carried, CHAPTERS, ECONOMY, EVEN, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, SPECIAL_WORTH, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
+import { SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
+import { carried, CHAPTERS, ECONOMY, EVEN, fitted, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, SPECIAL_WORTH, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
 import { heldGun } from './guns';
 import { pieces, ranks, setOf, tierOf } from './items';
 import { bySlot } from './progression';
@@ -67,7 +67,7 @@ const damageIn = (e: CardEffect): number => e.kind === 'all' ? e.effects.reduce(
 
 function build(s: Save, lesson = 0, rating = false) {
   // The rating looks at tiers and levels, not at which weapon he took: all are equally strong. Only special ones count more.
-  const look = outfit(rating ? { ...s, partner: s.partner ?? SETS.find(set => s.heroes[set]) ?? null } : s), guns = arsenal(look), effects: CardEffect[] = [];
+  const look = outfit(s), guns = arsenal(look), effects: CardEffect[] = [];
   const { robot, build: type, weapons: [pack, third] } = look;
   if (robot && !rating) {
     const main = guns.loadout[0]!, even = EVEN[robot][type!][look.items.gun!.tier - 1]!;
@@ -90,7 +90,7 @@ function build(s: Save, lesson = 0, rating = false) {
     if (level > 1) effects.push(scaled(def.perLevel, level - 1));
     for (const mark of def.marks) if (level >= mark.level) effects.push(mark.effect);
     if (!key) continue;
-    const { tier, focus, perks } = pieces.get(key)!;
+    const { tier, ...item } = pieces.get(key)!, { focus, perks } = fitted(item, pack ?? null);
     effects.push(def.perTier[tier - 1]!);
     if (rating) abilities += tier; else effects.push(focus.effect[tier - 1]!);
     for (const perk of perks) {
@@ -120,7 +120,7 @@ export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | '
   const lesson = options.endless || s.ascension ? 0 : lessonOf(s.losses[options.stage]);
   const start = s.colour ? STARTERS[s.colour].filter((_, i) => s.stagesWon.includes(CHAPTERS[i]!.last)) : [];
   const stage = options.endless ? Math.max(1, ...s.stagesWon) as StageId : options.stage;
-  return { ...options, stage, plans: !!s.guns.length && s.runs >= PLANS_FROM, bossScar: options.endless || s.ascension ? 0 : s.scars[options.stage] ?? 0, ...build(s, lesson).config, start, ascension: options.endless ? 0 : s.ascension };
+  return { ...options, stage, plans: !!s.worn.gun && s.runs >= PLANS_FROM, bossScar: options.endless || s.ascension ? 0 : s.scars[options.stage] ?? 0, ...build(s, lesson).config, start, ascension: options.endless ? 0 : s.ascension };
 }
 
 export function power(s: Save): number {

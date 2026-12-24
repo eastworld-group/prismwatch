@@ -69,10 +69,14 @@ export function readSave(box: Box, keys: readonly string[] = KEYS) {
 export function initialSave(box: Box) {
   const state = readSave(box);
   if (state.empty && state.readable) {
+    let broken = false;
     for (const keys of BEFORE) {
       const before = readSave(box, keys);
-      if (!before.readable || !before.empty) return { ...before, empty: before.readable && !!before.save };
+      if (!before.readable || before.save) return { ...before, empty: before.readable };
+      // Both copies are damaged: an even older one may still be whole.
+      broken ||= !before.empty;
     }
+    if (broken) return { ...state, empty: false };
     try {
       const settings = legacySettings(box);
       if (settings) return { ...state, save: { ...newSave(), settings } };

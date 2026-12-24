@@ -26,7 +26,7 @@ function inventory(s: Save) {
 export function nextGoal(s: Save, { slots, specials, guns, heroes, merges } = inventory(s)): Goal {
   const crate = Object.values(CRATES).find(c => s.crates[c.id]);
   if (crate) return { text: `Open a ${crate.name}`, have: 1, need: 1 };
-  if (hasFeature(s, 'gun') && !s.guns.length) return { text: 'Choose your first weapon', have: 1, need: 1 };
+  if (hasFeature(s, 'gun') && !s.worn.gun) return { text: 'Choose your first weapon', have: 1, need: 1 };
   const special = specials.find(x => x.ready);
   if (special) return { text: `Merge two weapons into ${guns.find(g => g.gun === special.gun)!.name}`, have: 2, need: 2, now: true };
   const goal = heroes.find(h => h.set === s.goal)!;

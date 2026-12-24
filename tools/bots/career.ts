@@ -1,5 +1,5 @@
 import { ITEM_TIERS, SETS, SLOTS, type CreateSim, type GunId, type ItemTier, type Meta, type MetaAction, type RunResult, type Save, type Speed, type WeaponId } from '../../src/contracts';
-import { FIRST_GUNS, FORMS, gunId, gunParts, HERO, MERGE, STAGES, TIER_NAMES } from '../../src/data';
+import { FIRST_GUNS, FORMS, gunId, gunParts, HERO, itemKey, MERGE, STAGES, TIER_NAMES } from '../../src/data';
 import { createMeta } from '../../src/meta';
 import { pieces, tierOf } from '../../src/meta/items';
 import { buildDef, heldGun } from '../../src/meta/guns';
@@ -49,7 +49,10 @@ function equip(meta: Meta, plan: Plan) {
     const best = guns.reduce<(typeof guns)[number] | null>((a, b) => !a || worth(b) > worth(a) ? b : a, null);
     if (!best) break;
     if (best !== meta.save.worn.gun && !meta.act({ kind: 'wear', slot: 'gun', item: best })) throw Error('Rejected weapon');
-    if (meta.info.mergeOf(best)?.uses.length !== MERGE - 1) break;
+    const uses = meta.info.mergeOf(best)?.uses, { set, build, tier } = pieces.get(best)!;
+    if (uses?.length !== MERGE - 1) break;
+    // The other weapon of the set is worth more in the special weapon, once it is close.
+    if (build !== 2 && tier >= 3 && uses.includes(itemKey(gunId(set, build ? 0 : 1), tier))) break;
     if (!meta.act({ kind: 'merge', item: best })) throw Error('Rejected merge');
   }
   buildReady(meta);
@@ -57,7 +60,7 @@ function equip(meta: Meta, plan: Plan) {
 
 export function spend(meta: Meta, plan: Plan, ledger?: { spent: number }): number {
   let bought = 0;
-  if (!meta.save.guns.length && meta.info.features.gun && !meta.act({ kind: 'first-gun', gun: plan.first })) throw Error('Rejected first weapon');
+  if (!meta.save.worn.gun && meta.info.features.gun && !meta.act({ kind: 'first-gun', gun: plan.first })) throw Error('Rejected first weapon');
   if (meta.info.features.colour && !meta.save.colour) {
     meta.act({ kind: 'colour', family: plan.first === 'rook-0' ? 'blast' : plan.first === 'juno-0' ? 'fire' : 'force' });
   }
@@ -121,7 +124,7 @@ export function career(createSim: CreateSim, player: number, length: number, bot
       dry = newBest || result.won ? 0 : dry + 1;
       c.dry = Math.max(c.dry, dry);
       if (result.won) c.wins[stage] ??= i;
-      if (meta.save.guns.length) c.gunAt ??= i;
+      if (meta.save.worn.gun) c.gunAt ??= i;
       if (meta.save.guns.some(gun => gunParts(gun)[1] === 2)) c.specialAt ??= i;
       if (Object.keys(meta.save.heroes).length) c.heroAt ??= i;
       for (let form = 2; form <= meta.save.form; form++) c.forms[form] ??= i;

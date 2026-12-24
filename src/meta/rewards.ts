@@ -17,13 +17,16 @@ function rollTier(rng: Rng, odds: readonly number[]): ItemTier {
 }
 
 /** Before he has chosen a weapon he finds neither another one nor a backpack: he starts bare. */
-const places = (s: Save) => SLOTS.filter(slot => s.guns.length || (slot !== 'gun' && slot !== 'pack'));
+const places = (s: Save) => SLOTS.filter(slot => s.worn.gun || (slot !== 'gun' && slot !== 'pack'));
 function drop(rng: Rng, s: Save, set: SetId, tier: ItemTier, place?: ItemSlot): ItemKey {
   const open = places(s), slot = place ?? open[rng.int(open.length)]!;
   if (slot !== 'gun') return itemKey(`${set}-${slot}` as ItemKind, tier);
   // Special weapons are only made, never found.
   const held = heldGun(s), own = rng.int(100) < CHEST_GUN.held, build = rng.int(2) as 0 | 1;
-  return itemKey(held && !isSpecial(held) && own ? held : gunId(set, build), tier);
+  if (!held || isSpecial(held)) return itemKey(gunId(set, build), tier);
+  // The chance on screen is the whole chance, so the other roll must not give it too.
+  const other = gunId(set, build);
+  return itemKey(own ? held : other === held ? gunId(set, build ? 0 : 1) : other, tier);
 }
 
 /** The place whose pieces, all merged, are worth least. One find of every run goes there, so no place falls far behind. */
@@ -46,7 +49,7 @@ export function openCrate(save: Save, crate: CrateId) {
     let tier = rollTier(rng, def.odds[level]!);
     if (def.pity && save.sinceEpic + 1 >= def.pity && !sure && i === def.pieces - 1) tier = Math.max(tier, best) as ItemTier;
     sure ||= tier >= best;
-    drops.push(drop(rng, save, SETS[rng.int(SETS.length)]!, tier, crate === CHEST_GUN.sure && !i && save.guns.length ? 'gun' : undefined));
+    drops.push(drop(rng, save, SETS[rng.int(SETS.length)]!, tier, crate === CHEST_GUN.sure && !i ? 'gun' : undefined));
   }
   const s: Draft = {
     ...save, crates: { ...save.crates, [crate]: save.crates[crate] - 1 }, opened: save.opened + 1,

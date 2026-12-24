@@ -52,10 +52,10 @@ function inventory(v: Fields, s: Draft) {
   s.levels = bySlot(slot => whole(fields(v.levels)[slot], SLOT_MAX, 1));
   s.worn = bySlot(slot => {
     const key = fields(v.worn)[slot] as ItemKey;
-    return pieces.get(key)?.slot === slot && bag[key] ? key : slot === 'gun' ? owned[0] ?? null : null;
+    return pieces.get(key)?.slot === slot && bag[key] ? key : slot === 'gun' && typeof key === 'string' ? owned[0] ?? null : null;
   });
-  // Whoever has found weapons holds one, even if a broken save lost them all.
-  if (s.guns.length && !s.worn.gun) {
+  // Whoever has found weapons holds one, even if a broken save lost them all. Without a word about it he has not chosen his first one yet.
+  if (s.guns.length && !owned.length) {
     const key: ItemKey = `${s.guns.find(gun => !isSpecial(gun)) ?? gunId(SETS[0], 0)}:1`;
     s.bag = { ...bag, [key]: 1 };
     s.worn = { ...s.worn, gun: key };
@@ -160,10 +160,10 @@ function fromV4(v: Fields): Fields {
   const best = Math.max(0, ...Object.keys(old).filter(key => whole(old[key]) > 0).map(tier)), was = fields(v.worn).gun;
   const worn = held && best ? `${held}:${old[was as string] ? tier(was) || best : best}` : null;
   // Before the rack was saved, the stages he had won say which weapons he had found.
-  const guns = !held ? [] : [...new Set([held, ...(Array.isArray(v.guns) ? array(v.guns).filter((gun): gun is GunId => RACK.includes(gun as GunId))
+  const guns = [...new Set([...(held ? [held] : []), ...(Array.isArray(v.guns) ? array(v.guns).filter((gun): gun is GunId => RACK.includes(gun as GunId))
     : STAGES.filter(d => array(v.stagesWon).includes(d.id)).flatMap(d => GUN_STAGES[d.id] ?? []))])];
-  if (worn) for (const gun of guns) if (gun !== held) {
-    const key = `${gun}:${worn.at(-1)}`;
+  for (const gun of guns) if (gun !== held) {
+    const key = `${gun}:${worn ? worn.at(-1) : 1}`;
     bag[key] = (bag[key] ?? 0) + 1;
   }
   return { ...v, version: SAVE_VERSION, bag, guns, worn: { ...fields(v.worn), gun: worn } };

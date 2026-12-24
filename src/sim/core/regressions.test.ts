@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { PROJECTILE_KINDS, type CardEffect, type HookId } from '../../contracts';
 import { TRAITS, TUNING } from '../../data';
 import { applyEffect } from '../build';
+import { periodicEffects } from '../combat/aim';
 import { hitScale, startBoss } from '../foes/boss';
 import { restoreBolts, shootBolt } from '../foes/bolts';
 import { support } from '../foes/enemies';
@@ -82,6 +83,28 @@ it('saves the base once for every spare heart', () => {
   expect(run.state.phase).toBe('lost');
 });
 
+it('gives every spare heart its own health, the strongest first', () => {
+  const run = arena('shield-pylon');
+  run.state.weapons[0]!.cooldown = 1e9;
+  for (const hp of [20, 80]) applyEffect(run.build, behaviour('spare-heart', { hp }));
+  const left = [0, 0].map(() => {
+    run.state.hp = 1;
+    addEnemy(run, 300, 849.9, 1e6);
+    step(run);
+    return run.state.hp;
+  });
+  expect(left).toEqual([80, 20]);
+});
+
+it('lets two clocks of the same kind run side by side', () => {
+  const run = arena('shield-pylon');
+  run.state.weapons[0]!.cooldown = 1e9;
+  for (const [every, damage] of [[100, 7], [250, 30]] as const) applyEffect(run.build, behaviour('pressure-valve', { every, damage }));
+  const i = addEnemy(run, 300, 100, 1e6);
+  for (let t = 0; t < 500; t++) periodicEffects(run);
+  expect(run.state.enemies.hp[i]).toBeCloseTo(1e6 - 5 * 7 - 2 * 30, 0);
+});
+
 it('does not let menders heal a boss', () => {
   const run = arena();
   run.state.wave = TUNING.waves;
@@ -101,14 +124,14 @@ it('owes a hunter drone until the next direct kill', () => {
   const run = arena('shield-pylon');
   applyEffect(run.build, behaviour('hunter', { every: 2, damage: 5 }));
   run.state.weapons[0]!.cooldown = 1e9;
-  run.combat.progress.drones = 1;
+  run.combat.progress.drones = [5];
   addEnemy(run, 100, 300, 1e6);
   const i = addEnemy(run, 200, 300, 1);
   run.state.enemies.hp[i] = 0;
   Object.assign(run.deaths, { count: 1 });
   run.deaths.enemy[0] = i; run.deaths.source[0] = 0; run.deaths.secondary[0] = 0;
   step(run);
-  expect(run.combat.progress.drones).toBe(0);
+  expect(run.combat.progress.drones).toEqual([]);
   expect(run.state.projectiles.count).toBe(1);
 });
 

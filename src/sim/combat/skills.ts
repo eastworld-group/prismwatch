@@ -65,8 +65,8 @@ export function onBaseHit(run: Battle) {
   const { state: s, combat: { progress }, build: { hooks } } = run;
   const heart = hooks.get('spare-heart');
   if (s.hp <= 0 && heart && progress.saves < heart.copies) {
-    progress.saves++;
-    s.hp = Math.min(s.maxHp, heart.params.hp!);
+    // The strongest first.
+    s.hp = Math.min(s.maxHp, heart.each.map(p => p.hp!).sort((a, b) => b - a)[progress.saves++]!);
   }
   const weld = hooks.get('emergency-weld');
   if (weld && progress.weldedWave !== s.wave && s.hp > 0) {
@@ -81,11 +81,11 @@ export function onBaseHit(run: Battle) {
       s.enemies.held[i]! += repulse.distance!;
     }
   }
-  const counter = hooks.get('counterweight');
-  if (counter && s.tick >= progress.counterReady) {
-    progress.counterReady = s.tick + counter.params.cooldown!;
-    salvo(run, counter.params.missiles! * counter.copies, atLeast(run, counter.params.damage!));
-  }
+  hooks.get('counterweight')?.each.forEach((counter, own) => {
+    if (s.tick < (progress.counterReady[own] ?? 0)) return;
+    progress.counterReady[own] = s.tick + counter.cooldown!;
+    salvo(run, counter.missiles!, atLeast(run, counter.damage!));
+  });
 }
 
 export function onWaveStart(run: Battle) {

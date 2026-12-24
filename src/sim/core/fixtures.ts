@@ -44,7 +44,7 @@ export function addEnemy(run: Battle, x: number, y: number, hp = 100, kind: Enem
 export function hook(run: Battle, id: HookId, copies = 1) {
   for (const { effect } of CARDS) {
     if (effect.kind === 'behaviour' && effect.hook === id) {
-      run.build.hooks.set(id, { copies, params: effect.params });
+      run.build.hooks.set(id, { copies, params: effect.params, each: Array.from({ length: copies }, () => effect.params) });
       return;
     }
   }

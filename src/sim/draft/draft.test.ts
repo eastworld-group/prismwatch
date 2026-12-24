@@ -272,7 +272,7 @@ it('stacks hooks and adds the new health and lock damage immediately', () => {
   exhaust(r, 'repair', 'sharp-lock');
   draft.open(r);
   for (const card of ['repair', 'sharp-lock', 'repair', 'sharp-lock']) draft.command(r, { kind: 'pick', card });
-  expect(r.build.hooks.get('repair')).toEqual({ copies: 2, params: { max: 20, perWave: 4 } });
+  expect(r.build.hooks.get('repair')).toMatchObject({ copies: 2, params: { max: 20, perWave: 4 } });
   expect(r.state).toMatchObject({ hp: 90, maxHp: 140 });
   expect(r.build.stats['lock-bonus']).toBeCloseTo(3);
 });

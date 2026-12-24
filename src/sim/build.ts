@@ -1,12 +1,13 @@
 import { FLATS, STATS, type CardEffect, type FlatId, type HookId, type RobotDef, type RunConfig, type StatId, type WeaponId } from '../contracts';
 import { GUN_AT, ROBOTS, WEAPONS } from '../data';
-import type { Build } from './run';
+import type { Build, Hook } from './run';
 
 const weaponDefs = new Map(WEAPONS.map((w) => [w.id, w]));
 
 /**
  * The same behaviour can come from a card, a module and the base with different numbers. Combat multiplies by `copies`,
  * so the stored numbers are the average. Whole numbers stay whole, because some of them count kills or ticks.
+ * What runs on a clock or counts kills reads `each` instead: every copy keeps its own time and strength.
  * A few cannot be multiplied: two finishing thresholds are not one bigger threshold. Those keep the best of each number.
  */
 export const BEST: ReadonlySet<HookId> = new Set<HookId>(['execute', 'tenth-shot', 'last-stand', 'repulse',
@@ -16,18 +17,17 @@ export const BEST: ReadonlySet<HookId> = new Set<HookId>(['execute', 'tenth-shot
 const SUMS: Partial<Record<HookId, string>> = {
   'burn-rounds': 'share', 'ice-rounds': 'slow', 'shock-rounds': 'share', 'blast-rounds': 'share', kindling: 'bonus', escort: 'count', 'power-freeze': 'ticks', 'bomb-heal': 'heal', 'emergency-weld': 'heal', 'opening-salvo': 'missiles',
 };
-function merge(hook: HookId, old: { copies: number; params: Readonly<Record<string, number>> } | undefined, params: Readonly<Record<string, number>>) {
-  if (!old) return { copies: 1, params };
+function merge(hook: HookId, old: Hook | undefined, params: Hook['params']): Hook {
+  if (!old) return { copies: 1, params, each: [params] };
   const next: Record<string, number> = {};
   for (const [k, v] of Object.entries(params)) {
     const before = old.params[k] ?? v;
     if (SUMS[hook]) { next[k] = k === SUMS[hook] ? before + v : Math.max(before, v); continue; }
     if (BEST.has(hook)) { next[k] = k === 'cooldown' || k === 'every' ? Math.min(before, v) : Math.max(before, v); continue; }
-    // Two that happen every 6 and every 15 kills become two at once every 9, so none is lost.
-    const mean = k === 'every' ? (old.copies + 1) / (old.copies / before + 1 / v) : (before * old.copies + v) / (old.copies + 1);
+    const mean = (before * old.copies + v) / (old.copies + 1);
     next[k] = Number.isInteger(before) && Number.isInteger(v) ? Math.round(mean) : mean;
   }
-  return { copies: old.copies + 1, params: next };
+  return { copies: old.copies + 1, params: next, each: [...old.each, params] };
 }
 
 /** Two ways to freeze: the one that comes more often, and the one that lasts longer. Everything else adds up. */

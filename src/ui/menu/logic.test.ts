@@ -96,7 +96,8 @@ describe('weapons and growth', () => {
     const recipe = specialRecipe(state.info.specials[0]!);
     expect(recipe).toMatchObject({ inputs: ['rook-0:4', 'rook-1:4'], output: 'rook-2:4' });
     const after = apply(state.save, { kind: 'fuse', set: 'rook', tier: 4 })!;
-    expect(after.worn.gun).toBe(recipe.output);
+    // The better one stays in his hands.
+    expect(after.worn.gun).toBe('rook-0:5');
     expect(after.bag).toEqual({ 'rook-0:5': 1, 'rook-2:4': 1 });
   });
   it('grows when a worn weapon merges and keeps the rank after a swap', () => {
@@ -193,7 +194,7 @@ describe('bag and sheet', () => {
       .toEqual([{ item: 'juno-core:2', count: 1 }, { item: 'rook-0:3', count: 2 }]);
   });
   it('offers to wear a better find only while it is still in the bag', () => {
-    const state = known({ bag: [entry('rook-0:3'), entry('juno-core:2', 1, true)] }, { guns: ['rook-0'] });
+    const state = known({ bag: [entry('rook-0:3'), entry('juno-core:2', 1, true)] }, { guns: ['rook-0'], worn: { ...save.worn, gun: 'rook-0:2' } });
     expect(betterFind({ ...state, save }, ['rook-0:3'])).toBeUndefined();
     expect(betterFind(state, ['juno-core:2'])).toBeUndefined();
     expect(betterFind(state, ['rook-0:3', 'juno-core:2'])).toBe('rook-0:3');

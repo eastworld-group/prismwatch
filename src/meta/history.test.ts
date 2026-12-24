@@ -30,6 +30,9 @@ it('keeps 60 recent runs in one separate versioned key and rejects foreign field
   }
   const invalid = [null, 1, {}, ...[{ seconds: -1 }, { stage: 0 }, { bossLeft: 1.1 }, { timestamp: 123 },
     { damageByWeapon: undefined }, { taken: ['unknown'] }, { hurtBy: { secret: 1 } }, { damageByWeapon: { popgun: -1 } }].map(change => ({ ...run, ...change }))];
+  // The version before wrote a side path into every run.
+  box.setItem(key, JSON.stringify({ version: 1, runs: [{ ...run, side: null }, { ...run, side: 'blade' }] }));
+  expect(loadHistory(box)).toEqual([run, run]);
   box.setItem(key, JSON.stringify({ version: 1, runs: [...invalid, run] }));
   expect(loadHistory(box)).toEqual([run]);
   expect(report(loadHistory(box))).not.toMatch(/timestamp|secret|unknown/);

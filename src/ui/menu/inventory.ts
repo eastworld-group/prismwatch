@@ -1,5 +1,5 @@
 import { SLOTS, type ItemKey, type ItemSlot, type ItemTier, type MetaInfo, type Save, type SetId, type SpecialInfo } from '../../contracts';
-import { gunId, huntOf, ITEMS, itemKey, MERGE, SET_DEFS, SLOT_DEFS, SPECIAL_FROM, TIER_NAMES } from '../../data';
+import { carried, fitted, gunId, huntOf, ITEMS, itemKey, MERGE, SET_DEFS, SLOT_DEFS, SPECIAL_FROM, TIER_NAMES } from '../../data';
 import { mustChoose, type Known } from './logic';
 
 export const setDef = (id: SetId) => SET_DEFS.find(s => s.id === id)!;
@@ -9,8 +9,10 @@ export const tierName = (tier: ItemTier) => TIER_NAMES[tier - 1]!;
 const byKind = new Map(ITEMS.map(def => [def.kind as string, def]));
 export const itemDef = (key: ItemKey) => byKind.get(key.split(':')[0]!)!;
 
-export function pieceView(key: ItemKey) {
-  const { set, slot, name, focus, perks, build } = itemDef(key), tier = tierOf(key);
+/** `gun`: the weapon in his hands. A backpack brings another gun if he holds its own already. */
+export function pieceView(key: ItemKey, gun: ItemKey | null = null) {
+  const def = itemDef(key), held = gun && itemDef(gun), tier = tierOf(key);
+  const { set, slot, name, focus, perks, build } = def.slot === 'pack' && held ? fitted(def, carried({ set: held.set, build: held.build!, tier: tierOf(gun!) }, def.set)[0]) : def;
   return {
     set, slot, name, tier, tierName: tierName(tier), bonus: slotDef(slot).tierText[tier - 1]!,
     type: build === null ? slotDef(slot).name : setDef(set).builds[build].name,
@@ -118,7 +120,7 @@ export const huntStage = (info: MetaInfo, set: SetId) => info.stages
 export function betterFind({ info, save }: Known, items: readonly ItemKey[]) {
   return [...items].sort((a, b) => tierOf(b) - tierOf(a)).find(item => {
     const { slot } = itemDef(item);
-    if (slot === 'gun' && !save.guns.length) return false;
+    if (slot === 'gun' && !save.worn.gun) return false;
     const { item: worn, better } = info.slots[slot];
     return info.bag.some(b => b.item === item && b.spare > 0) &&
       (item === better || !worn || tierOf(item) > tierOf(worn));

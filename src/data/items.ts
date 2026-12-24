@@ -176,7 +176,7 @@ const GUN_FOCUS: Readonly<Record<SetId, readonly [Focus, Focus]>> = {
     focus('Burn', [0.05, 0.08, 0.12, 0.16, 0.2, 0.26, 0.34], n => `Burning machines take ${share(n)} more damage`, n => hook('kindling', { bonus: n }))],
   nix: [
     focus('Speed', [0.04, 0.08, 0.12, 0.16, 0.21, 0.27, 0.35], n => `Weapons fire ${share(n)} faster`, n => stat('fire-rate', n)),
-    focus('Pull', [1.06, 1.12, 1.18, 1.25, 1.33, 1.42, 1.55], n => `Black holes pull from ${share(n - 1)} farther`, n => gun('gravity-charge', { pull: n }))],
+    focus('Pull', [1.06, 1.12, 1.18, 1.25, 1.33, 1.42, 1.55], n => `Black holes are ${share(n - 1)} wider`, n => gun('gravity-charge', { splash: n, pull: n }))],
   hive: [
     focus('Power Shot', [0.1, 0.2, 0.35, 0.5, 0.75, 1.1, 1.6], n => `Power Shots hit ${share(n)} harder`, n => stat('power-damage', n)),
     focus('Chain', [1.06, 1.12, 1.18, 1.25, 1.33, 1.42, 1.55], n => `Lightning jumps ${share(n - 1)} farther`, n => gun('arc-coil', { jumpRange: n }))],
@@ -220,8 +220,8 @@ function gunPerks(set: SetDef, build: GunBuild): readonly ItemPerk[] {
     { tier: 7, text: 'The third weapon starts every run at rank 2' }, { tier: 7, text: '+25% to all damage', share: SHARE },
   ];
 }
-function packItem(set: SetDef): readonly [string, Focus, readonly ItemPerk[]] {
-  const weapon = set.pack, way = SECOND.has(set.id) ? 1 : 0, { name } = WEAPONS.find((w) => w.id === weapon)!;
+function packItem(set: SetDef, weapon = set.pack): readonly [string, Focus, readonly ItemPerk[]] {
+  const way = SECOND.has(set.id) ? 1 : 0, { name } = WEAPONS.find((w) => w.id === weapon)!;
   return [`${set.name} Pack`,
     focus(name, [1, 1.1, 1.2, 1.35, 1.5, 1.9, 3], n => n === 1 ? `Brings the ${name}` : `Brings the ${name}, ${share(n - 1)} stronger`, n => gun(weapon, { power: n })),
     [0, 1, 2, 3].map((i) => { const { text, effect } = TRAITS[weapon][i]!.options[way]; return { tier: (i + 2) as ItemTier, text: `${name}: ${text.toLowerCase()}`, effect }; })];
@@ -280,6 +280,13 @@ export const ITEMS: readonly ItemDef[] = SET_DEFS.flatMap((set): ItemDef[] => {
     ...(['armour', 'core', 'helmet', 'glove'] as const).map((slot): ItemDef => ({ kind: `${set.id}-${slot}`, set: set.id, slot, build: null, name: ARMOUR[set.id][slot][0], focus: ARMOUR[set.id][slot][1], perks: [] })),
   ];
 });
+/** What an item does in his hands. A backpack whose gun he already holds brings another one, and then all it does is for that one. */
+export function fitted<T extends Pick<ItemDef, 'slot' | 'set' | 'focus' | 'perks'>>(item: T, pack: WeaponId | null): T {
+  const set = SET_DEFS.find((d) => d.id === item.set)!;
+  if (item.slot !== 'pack' || !pack || pack === set.pack) return item;
+  const [, focus, perks] = packItem(set, pack);
+  return { ...item, focus, perks };
+}
 export const itemKey = (kind: ItemKind, tier: ItemTier): ItemKey => `${kind}:${tier}`;
 /** A special weapon starts at tier A. */
 export const tiersOf = ({ build }: ItemDef): readonly ItemTier[] => ([1, 2, 3, 4, 5, 6, 7] as const).filter((t) => build !== 2 || t >= SPECIAL_FROM);

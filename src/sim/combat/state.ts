@@ -33,8 +33,8 @@ export function createCombat() {
       counters: new Uint32Array(WEAPONS.length), beamWait: new Float64Array(WEAPONS.length),
       /** What each beam last heated up. */
       heated: new Uint32Array(WEAPONS.length),
-      rackTicks: 0, valveTicks: 0, counterReady: 0, hotUntil: 0,
-      weldedWave: 0, saves: 0, drones: 0, wave: 0, salvos: [] as number[], temporaryHp: 0,
+      rackTicks: [] as number[], valveTicks: [] as number[], counterReady: [] as number[], hotUntil: 0,
+      weldedWave: 0, saves: 0, drones: [] as number[], wave: 0, salvos: [] as number[], temporaryHp: 0,
       /** Ticks since each family attack last went off. */
       clocks: {} as Record<string, number>,
       /** Machines whose first hit is over. Only kept while Ambush needs it. */

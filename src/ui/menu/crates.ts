@@ -25,7 +25,7 @@ export function createCrates(ctx: Ctx): Screen {
       ? keyed(button(total === 1 ? 'pw-plate pw-main' : 'pw-plate pw-side', () => { ctx.sound('tap'); ctx.openCrates(Array<CrateId>(have).fill(id)); }, 'Open'), `open-${id}`)
       : buyButton(ctx, 'Buy', `Buy a ${def.name}`, cost, () => { ctx.burst(`crate-${id}`); ctx.act({ kind: 'buy-crate', crate: id }, 'buy'); }, `buy-${id}`, 'pw-side');
     if (have) open.setAttribute('aria-label', `Open ${have} ${def.name}${have > 1 ? 's' : ''}`);
-    const weapon = id === CHEST_GUN.sure ? h('strong', 'pm-guarantee', save.guns.length ? 'One weapon inside' : 'One weapon inside after your first pick') : null;
+    const weapon = id === CHEST_GUN.sure ? h('strong', 'pm-guarantee', 'One weapon inside') : null;
     return keyed(h('section', `pm-crate ${have ? 'have' : ''}`, h('h2', '', def.name), h('div', 'pm-crate-art', cratePic(id), have ? h('span', 'pm-count', `x${have}`) : null),
       h('p', 'pm-contents', `${def.pieces} items`, weapon), odds, h('p', 'pm-pity', def.pity === null ? '' : info.pity <= 1 ? `Tier ${tierName(info.chests.sure)} or better next` : `Tier ${tierName(info.chests.sure)} or better within ${info.pity}`), open), `crate-${id}`);
   }

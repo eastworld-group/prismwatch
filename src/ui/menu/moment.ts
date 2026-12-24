@@ -33,7 +33,7 @@ export function merge(ctx: Ctx, item?: ItemKey) {
   if (gun) gains.sort((a, b) => Number(a.item === gun) - Number(b.item === gun));
   const best = gains.at(-1);
   if (!best) { ctx.sheet(null); return; }
-  const v = pieceView(gun ?? best.item);
+  const v = pieceView(gun ?? best.item, info.slots.gun.item);
   const inputs: ItemKey[] = plan ? [plan.item, ...plan.uses] : [];
   // For a chain, the first step in this place has three real inputs in the old bag.
   const slot = itemDef(best.item).slot;

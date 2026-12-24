@@ -54,7 +54,7 @@ test('preview is free, a missing weapon stays locked and a double tap wears the 
   });
   await settled(page);
   await tap(page, 'tab-home');
-  await expect(page.locator('.pm-offer')).not.toContainText('New weapon');
+  await expect(page.locator('.pm-offer', { hasText: 'New weapon' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

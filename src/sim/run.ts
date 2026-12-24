@@ -2,6 +2,8 @@ import type { CardId, CommandBody, FlatId, HookId, RoadId, SimEvent, SimState, S
 import type { Rng } from './rng';
 
 /** Totals of every card and permanent upgrade. src/sim/build.ts writes it, combat reads it. */
+/** A behaviour a build has. `each`: the numbers of every copy, for those that run on clocks of their own. */
+export interface Hook { copies: number; params: Readonly<Record<string, number>>; each: readonly Readonly<Record<string, number>>[] }
 export interface Build {
   /** Multipliers. 1 means unchanged. */
   readonly stats: Record<StatId, number>;
@@ -10,7 +12,7 @@ export interface Build {
   /** Whole amounts. 0 means none. */
   readonly flats: Record<FlatId, number>;
   /** How many copies of each behaviour are active. */
-  readonly hooks: Map<HookId, { copies: number; params: Readonly<Record<string, number>> }>;
+  readonly hooks: Map<HookId, Hook>;
   /** Changes to single weapons. Read them through `weaponStats`. */
   readonly weapons: Map<WeaponId, { add: Record<string, number>; mul: Record<string, number> }>;
   readonly cache: Map<Readonly<Record<string, number>>, Readonly<Record<string, number>>>;

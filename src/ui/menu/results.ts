@@ -53,7 +53,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
   }
 
   function drawFind(row: HTMLElement, key: ItemKey) {
-    const v = pieceView(key);
+    const v = pieceView(key, ctx.meta.save.worn.gun);
     row.replaceChildren(itemArt(key), h('strong', 'pm-tier-name', v.name));
     row.dataset['tier'] = String(v.tier);
   }

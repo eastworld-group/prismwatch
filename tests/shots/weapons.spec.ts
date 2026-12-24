@@ -91,7 +91,7 @@ test('a special uses both parents once and only after confirmation', async ({ pa
   await expect(page.locator('.pm-moment[data-size=special] .pm-incoming .pm-item')).toHaveCount(2);
   await expect(page.locator('.pm-fused .pm-living svg')).toBeVisible();
   const after = await stored(page);
-  expect(after).toMatchObject({ worn: { gun: 'rook-2:4' }, counts: { merges: 1 }, coins: before.coins });
+  expect(after).toMatchObject({ worn: { gun: 'rook-2:4' }, counts: { merges: 1 }, coins: before.coins + 10 }); // The goal "Merge items once" pays 10.
   expect(after.bag['rook-0:4']).toBeUndefined();
   expect(after.bag['rook-1:4']).toBeUndefined();
   await settled(page);

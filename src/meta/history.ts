@@ -67,6 +67,8 @@ function read(box: Pick<Box, 'getItem'>): Book {
   try {
     const data = JSON.parse(text);
     if (data?.version === VERSION && Array.isArray(data.runs)) {
+      // Up to version 9 a run also had a side path.
+      for (const run of data.runs) if (record(run)) delete run.side;
       const runs = data.runs.slice(-LIMIT).filter(valid);
       const last = runs.at(-1);
       return { runs, waiting: last?.left && last === data.runs.at(-1) && whole(data.waiting) ? data.waiting : undefined };

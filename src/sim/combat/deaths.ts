@@ -51,9 +51,8 @@ export function resolveDeaths(run: Battle) {
     if (state.skill?.id === 'overdrive' && state.skill.active) state.skill.active += run.skill!.params.extend!;
     const swap = hooks.get('hot-swap');
     if (swap && !wall && state.weapons[source]!.weapon === 'lance-laser') run.combat.progress.hotUntil = state.tick + swap.params.ticks! * swap.copies;
-    const salvage = hooks.get('salvage');
-    if (salvage && state.kills % salvage.params.every! === 0) {
-      run.draft.gainEnergy(run, salvage.params.energy! * salvage.copies / TUNING.energyPerPoint);
+    for (const salvage of hooks.get('salvage')?.each ?? []) {
+      if (state.kills % salvage.every! === 0) run.draft.gainEnergy(run, salvage.energy! / TUNING.energyPerPoint);
     }
     const blackout = hooks.get('blackout');
     if (blackout && state.kills % blackout.params.every! === 0) {
@@ -63,13 +62,10 @@ export function resolveDeaths(run: Battle) {
     }
     const wild = hooks.get('wildfire')?.params;
     if (wild && alight(run, i) && run.fires.count < wild.most!) ignite(run, 0, e.x[i]!, e.y[i]!, wild.radius! * run.build.stats['splash-radius'], worth(run, wild.share!), wild.ticks!);
-    const hunter = hooks.get('hunter');
-    if (hunter && state.kills % hunter.params.every! === 0) run.combat.progress.drones++;
+    const { drones } = run.combat.progress;
+    for (const hunter of hooks.get('hunter')?.each ?? []) if (state.kills % hunter.every! === 0) drones.push(hunter.damage!);
     // Only a direct kill launches it, so drones cannot feed themselves. One that is owed waits for the next.
-    if (hunter && run.combat.progress.drones && !deaths.secondary[j]) {
-      run.combat.progress.drones--;
-      salvo(run, hunter.copies, atLeast(run, hunter.params.damage!, source), true, 1, false, source);
-    }
+    if (drones.length && !deaths.secondary[j]) salvo(run, 1, atLeast(run, drones.shift()!, source), true, 1, false, source);
     if (e.elite[i]) run.elites++;
     run.draft.gainEnergy(run, points);
     run.emit({

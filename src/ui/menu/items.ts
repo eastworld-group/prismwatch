@@ -134,7 +134,7 @@ function recipe(key: ItemKey, plan: NonNullable<ReturnType<typeof mergeView>>) {
 }
 
 export function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null, back?: HTMLElement): Sheet {
-  const { meta } = ctx, def = slotDef(slot), v = key && pieceView(key);
+  const { meta } = ctx, def = slotDef(slot), v = key && pieceView(key, meta.save.worn.gun);
   const list = v?.perks.length ? perks(v) : null;
   let expanded = false;
   return {

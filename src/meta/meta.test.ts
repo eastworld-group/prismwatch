@@ -378,6 +378,13 @@ describe('save upgrades', () => {
       }
     });
 
+  it('looks past a damaged old save for an older one that is whole', () => {
+    const box = memory(), v2 = { ...old, version: 2, coins: 345 };
+    box.setItem('prismwatch.v3.b', 'damaged');
+    box.setItem('prismwatch.v2.a', pack(v2 as unknown as Save));
+    expect(loadSave(box).coins).toBeGreaterThanOrEqual(345);
+  });
+
   it('keeps inactive paths as weapons of the active one and refunds shared weapons just once', () => {
     const s = clean({ ...old, paths: { missile: 8, laser: 20, blade: 16 }, path: 'laser', forks: { blade: [1] } })!;
     expect(s.bag).toMatchObject({ 'juno-0:2': 7, 'juno-0:6': 1, 'juno-pack:5': 1, 'juno-0:5': 1, 'bram-pack:4': 1 });
@@ -385,9 +392,9 @@ describe('save upgrades', () => {
     expect(s.worn.gun).toBe('juno-0:6');
   });
 
-  it('gives a player without a path the weapon he owns and upgrades an old Storm pilot through version 3', () => {
+  it('lets a player without a path choose, keeps what he owns, and upgrades an old Storm pilot through version 3', () => {
     const s = clean({ ...old, runs: 2 })!;
-    expect(s).toMatchObject({ guns: ['rook-0'], worn: { gun: 'rook-0:2' } });
+    expect(s).toMatchObject({ guns: ['rook-0'], worn: { gun: null } });
     expect(s.bag['hive-0:2'] ?? s.bag['rook-0:2']).toBe(6);
     const v2 = clean({ ...old, version: 2, paths: { storm: 1, missile: 10 }, robot: 'bram' })!;
     expect(v2.worn.gun).toBe('bram-0:4');
@@ -548,8 +555,9 @@ describe('a boss that remembers', () => {
   });
 
   it('offers plans once a weapon is chosen and the first runs are over', () => {
-    expect(runConfig(rich({ guns: ['rook-0'], runs: PLANS_FROM }), options).plans).toBe(true);
-    expect(runConfig(rich({ guns: ['rook-0'], runs: PLANS_FROM - 1 }), options).plans).toBe(false);
+    const worn = { ...newSave().worn, gun: 'rook-0:1' } as const;
+    expect(runConfig(rich({ worn, runs: PLANS_FROM }), options).plans).toBe(true);
+    expect(runConfig(rich({ worn, runs: PLANS_FROM - 1 }), options).plans).toBe(false);
     expect(runConfig(rich({ runs: 20 }), options).plans).toBe(false);
   });
 });

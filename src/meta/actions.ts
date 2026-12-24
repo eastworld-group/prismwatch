@@ -21,7 +21,7 @@ export function apply(save: Save, action: MetaAction): Save | null {
   };
   switch (action.kind) {
     case 'first-gun': {
-      if (s.guns.length || !hasFeature(s, 'gun') || !FIRST_GUNS.includes(action.gun)) return null;
+      if (s.worn.gun || !hasFeature(s, 'gun') || !FIRST_GUNS.includes(action.gun)) return null;
       const gun = itemKey(action.gun, 1);
       receive(s, [gun]);
       put(s, 'gun', gun);
@@ -50,7 +50,7 @@ export function apply(save: Save, action: MetaAction): Save | null {
     }
     case 'wear': {
       const { slot, item } = action;
-      if (!SLOTS.includes(slot) || (item !== null && (!s.bag[item] || pieces.get(item)?.slot !== slot || (slot === 'gun' && !s.guns.length)))) return null;
+      if (!SLOTS.includes(slot) || (item !== null && (!s.bag[item] || pieces.get(item)?.slot !== slot || (slot === 'gun' && !s.worn.gun)))) return null;
       // Once he has a real weapon he never goes back to the popgun.
       if (slot === 'gun' && item === null) return null;
       put(s, slot, item);
