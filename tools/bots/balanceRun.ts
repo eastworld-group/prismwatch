@@ -1,5 +1,6 @@
-// Balance of the campaign: tries per stage, weapons, and new stage health. A part of ten stages takes about a minute.
+// Balance of the campaign: tries per stage, weapons, and new stage health. A part of ten stages takes about a minute with five workers on a free machine.
 // npx tsx tools/bots/balanceRun.ts --from 31 --to 40 --players 10 --workers 5
+// --workers 2  is the default, kind to a battery. 5 is the most.
 // --rounds 3   repeats with the proposed health and prints each round. The code stays as it is: paste the last line into tuning.ts
 // --seed 7     other luck for the same players
 import { parseArgs } from 'node:util';
@@ -10,7 +11,7 @@ import type { Bot } from './play';
 
 const { values } = parseArgs({ options: {
   from: { type: 'string', default: '1' }, to: { type: 'string', default: String(STAGES.length) },
-  players: { type: 'string', default: '10' }, workers: { type: 'string', default: '4' },
+  players: { type: 'string', default: '10' }, workers: { type: 'string', default: process.env.BOT_WORKERS ?? '2' },
   bot: { type: 'string', default: 'lazy' }, rounds: { type: 'string', default: '1' },
   most: { type: 'string', default: '20' }, damp: { type: 'string', default: '0.1' }, seed: { type: 'string', default: '0' },
 } });
