@@ -1,4 +1,4 @@
-import type { CardId, CreateSim, GunId, Meta, RunConfig, RunResult, StageId } from '../../src/contracts';
+import type { CardId, CreateSim, GunId, Meta, RunConfig, RunResult, Save, StageId } from '../../src/contracts';
 import { CARDS, familyCounts, STAGES, TUNING } from '../../src/data';
 import { createMeta } from '../../src/meta';
 import { buildDef, heldGun } from '../../src/meta/guns';
@@ -42,7 +42,7 @@ export function madeUp(config: RunConfig, won: boolean, wavesCleared: number): R
 }
 
 /** Plays up to a stage at the wished pace, but with made up runs. The shop, the chests and the merging are the real ones, so it follows every change of the items. Returns the number of runs. */
-export function warmUp(meta: Meta, player: number, until: StageId): number {
+export function warmUp(meta: Meta, player: number, until: StageId, watch?: (save: Save, stage: StageId, seed: number) => void): number {
   const plan = planOf(player), losses = [7, 11, 14, 12];
   let runs = 0;
   for (let stage = 1; stage < until; stage++) {
@@ -50,6 +50,7 @@ export function warmUp(meta: Meta, player: number, until: StageId): number {
     const tries = Math.floor(middle(stage) + (player % 2 ? 0.5 : 0));
     for (let n = 1; n <= tries; n++) {
       const won = n === tries, config = meta.runConfig({ seed: player * 1000 + ++runs, stage, endless: false });
+      watch?.(meta.save, stage, config.seed);
       meta.finish(madeUp(config, won, won ? TUNING.waves : Math.min(stage === 1 ? 5 : 14, losses[n - 1]!)));
       spend(meta, plan);
     }
