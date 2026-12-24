@@ -62,3 +62,24 @@ Twelve findings, eight of them reproduced.
 | 10 | Odd Socks shows before a quirk is awake | fix |
 | 11 | Dominoes reaches above the screen | fix |
 | 12 | Walking Castle and Toolbox are strong against one target | fix: shells spread, then balance |
+
+## The pixel look (written by Claude, read by Codex)
+Fifteen findings, all accepted. L: fixed in `v12-legends`, E: fixed in `v12-engine`.
+
+| # | Finding | Who |
+|---|---|---|
+| 1 | The aiming guide shows another line than the shots take | L |
+| 2 | From half health on, marks turn before the picture does | L |
+| 3 | A Legendary or Mythic chest has no real button to go on | E |
+| 4 | Flashes off still shows a white screen at such a chest | E |
+| 5 | A slow world download holds up the battle | E |
+| 6 | Swipes that begin on a picture do not scroll | L |
+| 7 | A world that fails to load leaves the wrong or no background | E |
+| 8 | After the first visit, worlds and bosses are missing offline | L |
+| 9 | A wrong answer from the server stays in the picture store | L |
+| 10 | Worlds and boss sheets are never let go, about 107 MiB | E |
+| 11 | A stopped attack can still show the attack pose | L |
+| 12 | Cosmo's helper fires from Rusty's place | L |
+| 13 | Other weapons empty the throwing hand | E |
+| 14 | "Legendary" does not fit its button | L |
+| 15 | Work for things nobody sees: hidden Rusty (E), pictures cut anew each frame, pieces off the screen (L) | both |
