@@ -45,7 +45,9 @@ export const HOOKS = ['extra-missiles', 'cluster-warheads', 'laser-split', 'tent
   // Any weapon can carry these.
   'burn-rounds', 'ice-rounds', 'shock-rounds', 'blast-rounds', 'kindling', 'fire-line', 'escort',
   // What a family unlocks.
-  'wildfire', 'frost', 'thunder', 'airstrike', 'wingmen', 'ambush', 'guard'] as const;
+  'wildfire', 'frost', 'thunder', 'airstrike', 'wingmen', 'ambush', 'guard',
+  // Shots that bounce from machine to machine.
+  'ricochet', 'pinball'] as const;
 export type HookId = (typeof HOOKS)[number];
 
 export interface DealEffect { readonly kind: 'deal'; readonly heal?: number; readonly hurt?: number; readonly max?: number; readonly coins?: number; readonly picks?: number; readonly rare?: number }
@@ -124,7 +126,7 @@ export interface ItemDef {
   readonly perks: readonly ItemPerk[];
 }
 /** How a weapon makes Rusty fight. */
-export interface BuildDef { /** One word: "Rocket". */ readonly name: string; readonly gun: string; readonly text: string; readonly effect: CardEffect; /** The second weapon of the set is the main gun. */ readonly swap?: true; /** Shape of the big weapon. */ readonly shape: 1 | 2 }
+export interface BuildDef { /** One word: "Rocket". */ readonly name: string; readonly gun: string; readonly text: string; /** What it looks like and does at each tier, D first. Every step can be seen in battle. A step holds everything of its tier, not only what is new. */ readonly steps: Seven<{ readonly text: string; readonly effect: CardEffect }>; /** The second weapon of the set is the main gun. */ readonly swap?: true; /** Shape of the big weapon. */ readonly shape: 1 | 2 }
 
 /** Rusty grows when he first holds a weapon of this tier. The bonus stays for good. */
 export interface FormDef { readonly name: string; readonly needs: ItemTier; readonly text: string; readonly effect: CardEffect | null; /** A share of all damage, for good. */ readonly share: number }

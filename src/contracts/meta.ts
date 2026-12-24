@@ -34,6 +34,8 @@ export type MetaAction =
   | { readonly kind: 'place'; readonly pad: number; readonly turret: TurretId | null }
   /** Every coin spent on it comes back. */
   | { readonly kind: 'refund'; readonly what: { readonly slot: ItemSlot } | { readonly turret: TurretId } }
+  /** Turns this many spare copies into coins. Never what he wears. */
+  | { readonly kind: 'sell'; readonly item: ItemKey; readonly count: number }
   | { readonly kind: 'claim-patrol'; readonly now: number }
   | { readonly kind: 'ascension'; readonly level: number }
   | { readonly kind: 'settings'; readonly settings: Partial<Settings> }
@@ -145,11 +147,11 @@ export interface MetaInfo {
   /** What `power` would be after an action, or null when it is not allowed or cannot be paid. */
   powerAfter(action: MetaAction): number | null;
   /** `now`, `after` and `top` are the whole bonus in words: "+20%", after one level "+30%", and at the last level. `better`: an item in the bag that `wear-best` would put on, or null. */
-  readonly slots: Readonly<Record<ItemSlot, { readonly level: number; readonly max: number; readonly cost: number | null; readonly now: string; readonly after: string; readonly top: string; readonly item: ItemKey | null; readonly better: ItemKey | null }>>;
+  readonly slots: Readonly<Record<ItemSlot, { readonly level: number; readonly max: number; readonly cost: number | null; readonly now: string; readonly after: string; readonly top: string; readonly item: ItemKey | null; readonly better: ItemKey | null; /** Coins that come back if its levels are taken back. 0 at level 1. */ readonly refund: number }>>;
   /** Pieces worn of each set, most first. Only sets with at least one. */
   readonly sets: readonly { readonly set: SetId; readonly pieces: number }[];
   /** Every kind of item owned: best tier first, then by slot. `spare` leaves out a worn one. */
-  readonly bag: readonly { readonly item: ItemKey; readonly count: number; readonly spare: number; readonly worn: boolean; readonly merges: boolean }[];
+  readonly bag: readonly { readonly item: ItemKey; readonly count: number; readonly spare: number; readonly worn: boolean; readonly merges: boolean; /** Coins for one spare copy. */ readonly price: number }[];
   readonly form: FormInfo;
   /** The weapon in his hands. Null with the popgun. */
   readonly gun: GunId | null;
@@ -165,7 +167,7 @@ export interface MetaInfo {
   /** What fires in battle: main gun, backpack, third, helper. */
   readonly loadout: readonly WeaponId[];
   /** In the order of the data. `cost` buys it or its next level, null at the top. `now`, `after` and `top` are its strength in words. */
-  readonly turrets: readonly { readonly id: TurretId; readonly level: number | null; readonly cost: number | null; readonly pad: number | null; readonly now: string; readonly after: string; readonly top: string }[];
+  readonly turrets: readonly { readonly id: TurretId; readonly level: number | null; readonly cost: number | null; readonly pad: number | null; /** Coins that come back if its levels are taken back. 0 at level 1. */ readonly refund: number; readonly now: string; readonly after: string; readonly top: string }[];
   /** The four places on the wall. `opensAt` is the stage that opens it, or null when it is open. */
   readonly pads: readonly { readonly turret: TurretId | null; readonly opensAt: StageId | null }[];
   /** How many merges `merge-all` would do now. */
