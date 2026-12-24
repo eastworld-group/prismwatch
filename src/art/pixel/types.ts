@@ -12,6 +12,11 @@ export interface PixelSprite {
   readonly belt?: number;
   /** Where shots leave. */
   readonly muzzle?: readonly number[];
+  /** Whether the shot leaves his hand empty, or he swings the weapon. */
+  readonly throws?: boolean;
+  readonly strikes?: boolean;
+  /** Width of the strip beside the legs that moves with the weapon, in sprite pixels. */
+  readonly grip?: number;
   /** A wind-up in the raised picture slot. */
   readonly wind?: boolean;
   /** The middle of Rusty's two lenses. */

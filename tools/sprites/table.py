@@ -14,36 +14,95 @@ WORLD = (1080, 82)  # wide, JPEG quality: soft pictures, kept smooth
 # Battle only. The first picture can be a wind-up instead of a raised gun.
 AIM_POSES = {'^': ('-up', '-wind'), '^!': ('-up-fire',)}
 
-# look: file, body = (crown of the helmet, soles) so that he is always equally tall, muzzle, faces (which way the weapon points)
-RUSTY = {
-    'd': dict(file='hero/tiers/d.png', body=(105, 1178), muzzle=(219, 790), faces='left'),
-    'c': dict(file='hero/tiers/c.png', body=(105, 1178), muzzle=(219, 784), faces='left'),
-    'rook': dict(file='hero/outfits/rook.png', body=(118, 1155), muzzle=(131, 197), faces='left'),
-    'juno': dict(file='hero/outfits/juno.png', body=(116, 1238), muzzle=(48, 97), faces='left'),
-    'nix': dict(file='hero/outfits/nix.png', body=(258, 1210), muzzle=(246, 640), faces='left'),
-    'hive': dict(file='hero/outfits/hive.png', body=(52, 1150), muzzle=(1109, 387), faces='right'),
-    'isla': dict(file='hero/outfits/isla.png', body=(95, 1263), muzzle=(203, 820), faces='left'),
-    'bram': dict(file='hero/outfits/bram.png', body=(72, 1256), muzzle=(262, 951), faces='left'),
+# One row per weapon. Slot = family and build in the game. Build 2 sleeps below fine.
+WEAPON_PARTS = {
+    'popgun': dict(grip='hands', file='popgun'),
+    'rocket': dict(grip='shoulder', file='rocket', slot=('rook', 0)),
+    'boulder': dict(grip='throw', file='boulder', slot=('rook', 1)),
+    'volcano': dict(grip='shoulder', file='volcano', slot=('rook', 2)),
+    'laser': dict(grip='hands', file='laser', slot=('juno', 0)),
+    'flame': dict(grip='hands', file='flame', slot=('juno', 1)),
+    'comet': dict(grip='hands', file='comet', slot=('juno', 2)),
+    'blade': dict(grip='throw', file='blade', slot=('nix', 0)),
+    'void': dict(grip='throw', file='void', slot=('nix', 1)),
+    'doom': dict(grip='hands', file='doom', slot=('nix', 2)),
+    'swarm': dict(grip='shoulder', file='swarm', slot=('hive', 0)),
+    'lightning': dict(grip='hands', file='lightning', slot=('hive', 1)),
+    'storm': dict(grip='shoulder', file='storm', slot=('hive', 2)),
+    'prism': dict(grip='hands', file='prism', slot=('isla', 0)),
+    'frost': dict(grip='hands', file='frost', slot=('isla', 1)),
+    'aurora': dict(grip='hands', file='aurora', slot=('isla', 2)),
+    'saw': dict(grip='throw', file='saw', slot=('bram', 0)),
+    'hammer': dict(grip='swing', file='hammer', slot=('bram', 1)),
+    'stronghold': dict(grip='hands', file='stronghold', slot=('bram', 2)),
+    'ray': dict(grip='hands', file='ray', slot=('cosmo', 0)),
+    'sonic': dict(grip='hands', file='sonic', slot=('cosmo', 1)),
+    'bigbang': dict(grip='hands', file='bigbang', slot=('cosmo', 2)),
 }
-RUSTY['cosmo'] = dict(file='hero/outfits/cosmo.png', body=(85, 965), muzzle=(70, 90))
-# The second and the special weapon of each set, and what each set holds above tier SSS.
-for _name in ('rook-boulder', 'rook-volcano', 'juno-flame', 'juno-comet', 'nix-void', 'nix-doom', 'hive-lightning', 'hive-storm',
-              'isla-frost', 'isla-aurora', 'bram-hammer', 'bram-stronghold', 'cosmo-sonic', 'cosmo-bigbang'):
-    RUSTY[_name] = dict(file=f'hero/weapons/{_name}.png')
-for _name in ('rook', 'juno', 'nix', 'hive', 'isla', 'bram', 'cosmo'):
-    RUSTY[f'legendary-{_name}'] = dict(file=f'hero/legendary/{_name}.png')
-    RUSTY[f'mythic-{_name}'] = dict(file=f'hero/mythic/{_name}.png')
-# What he holds in the tiers D to B: the first and the second weapon. Special weapons begin above that.
-for _name in ('rook-rocket', 'rook-boulder', 'juno-laser', 'juno-flame', 'nix-blade', 'nix-void', 'hive-swarm', 'hive-lightning',
-              'isla-prism', 'isla-frost', 'bram-saw', 'bram-hammer', 'cosmo-ray', 'cosmo-sonic'):
-    RUSTY[f'plain-{_name}'] = dict(file=f'hero/plain/{_name}.png')
-# SSS and Legendary with the second and the special weapon. (The first ones are above, without the name of the weapon.)
-for _name in ('rook-boulder', 'rook-volcano', 'juno-flame', 'juno-comet', 'nix-void', 'nix-doom', 'hive-lightning', 'hive-storm',
-              'isla-frost', 'isla-aurora', 'bram-hammer', 'bram-stronghold', 'cosmo-sonic', 'cosmo-bigbang'):
-    RUSTY[f'legendary-{_name}'] = dict(file=f'hero/legendary/{_name}.png')
+# Outfit name -> family of weapons. An outfit can reuse an entire family.
+OUTFITS = {
+    'rook': 'rook', 'juno': 'juno', 'nix': 'nix', 'hive': 'hive',
+    'isla': 'isla', 'bram': 'bram', 'cosmo': 'cosmo',
+}
+
+
+def arsenal():
+    families = {}
+    for name, part in WEAPON_PARTS.items():
+        if part.get('grip') not in ('shoulder', 'hands', 'throw', 'swing'):
+            raise ValueError(f'{name}: missing or unknown grip in WEAPON_PARTS')
+        if 'slot' in part:
+            family, build = part['slot']
+            slots = families.setdefault(family, {})
+            if build in slots:
+                raise ValueError(f'{name} and {slots[build]} both use {family} build {build}')
+            slots[build] = name
+    return {outfit: families[family] for outfit, family in OUTFITS.items()}
+
+
+WEAPONS = arsenal()
+
+
+def looks(arsenal_by_outfit):
+    """The names wishes() asks for, their two parts and the first place to look for a painting."""
+    for tier in ('d', 'c'):
+        yield tier, (tier, 'popgun', f'hero/tiers/{tier}.png')
+    for outfit, weapons in arsenal_by_outfit.items():
+        for build, weapon in weapons.items():
+            fine = f'{outfit}-{weapon}' if build else outfit
+            folder = 'weapons' if build else 'outfits'
+            if build != 2:
+                plain = f'{outfit}-{weapon}'
+                yield f'plain-{plain}', ('plain', weapon, f'hero/plain/{plain}.png')
+            yield fine, (outfit, weapon, f'hero/{folder}/{fine}.png')
+            yield f'legendary-{fine}', (f'legendary-{outfit}', weapon, f'hero/legendary/{fine}.png')
+            if not build:
+                yield f'mythic-{outfit}', (f'mythic-{outfit}', weapon, f'hero/mythic/{outfit}.png')
+
+
+LOOKS = dict(looks(WEAPONS))
+# How many columns beside his legs move with the weapon in the original paintings.
+PAINTED_GRIP = {
+    'bram': 26, 'legendary-bram': 28, 'mythic-bram': 28, 'plain-bram-saw': 22,
+    'bram-hammer': 36, 'bram-hammer!': 34, 'plain-bram-hammer': 27, 'plain-bram-hammer!': 25,
+    'legendary-bram-hammer': 35, 'legendary-bram-hammer!': 35,
+    'isla': 14, 'legendary-isla': 14, 'mythic-isla': 14, 'plain-isla-prism': 17,
+}
+
+# look: file, body = (crown of the helmet, soles) so that he is always equally tall, muzzle, faces (which way the weapon points)
+RUSTY = {name: dict(file=file) for name, (_, _, file) in LOOKS.items()}
 
 # body, muzzle, and whether he holds it to the right.
 for _name, _body, _muzzle, _right in (
+    ('d', (105, 1178), (219, 790), False),
+    ('c', (105, 1178), (219, 784), False),
+    ('rook', (118, 1155), (131, 197), False),
+    ('juno', (116, 1238), (48, 97), False),
+    ('nix', (258, 1210), (246, 640), False),
+    ('hive', (52, 1150), (1109, 387), True),
+    ('isla', (95, 1263), (203, 820), False),
+    ('bram', (72, 1256), (262, 951), False),
+    ('cosmo', (85, 965), (70, 90), None),
     ('rook-boulder', (280, 1160), (860, 190), True),
     ('rook-volcano', (150, 1150), (130, 110), False),
     ('juno-flame', (120, 1230), (150, 290), False),
@@ -101,7 +160,10 @@ for _name, _body, _muzzle, _right in (
     ('mythic-bram', (75, 1255), (290, 890), False),
     ('mythic-cosmo', (108, 1172), (185, 150), False),
 ):
-    RUSTY[_name].update(body=_body, muzzle=_muzzle, faces='right' if _right else 'left')
+    if _name in RUSTY:
+        RUSTY[_name].update(body=_body, muzzle=_muzzle)
+        if _right is not None:
+            RUSTY[_name]['faces'] = 'right' if _right else 'left'
 
 # The middle between his eyes, where it is not found by the round top of his helmet.
 for _name, _lens in (('plain-bram-hammer', (530, 190)), ('rook-boulder', (530, 390)), ('legendary-rook-boulder', (535, 385)), ('legendary-isla-aurora', (740, 430))):
@@ -166,11 +228,10 @@ BIG = 1.6            # elites: as much larger as in the rules, in the same pixel
 # (sheet, prefix, folder, name of the file, how large its longer side is in sprite pixels). With a pair for the size the
 # whole picture counts, so that pictures of one thing keep the same scale: its width there, and its width in sprite pixels.
 THINGS = [('battle', 'wall', 'items/walls', _n, 40) for _n in ('missile-rack', 'chatter-gun', 'cold-lamp', 'spark-pole', 'repair-crane', 'scrap-mortar')]
-_SETS = ('rook', 'juno', 'nix', 'hive', 'isla', 'bram', 'cosmo')
+_SETS = tuple(OUTFITS)
 THINGS += [('battle', 'helper', 'items/helpers', _n, 38) for _n in _SETS]
 THINGS += [('menu-things', 'helper-big', 'items/helpers', _n, 72) for _n in _SETS]
-ICONS = [f'{_s}-{_p}' for _s in _SETS for _p in ('helmet', 'armour', 'glove', 'pack', 'core')] + [f'weapon-{_n}' for _n in (
-    'aurora bigbang blade boulder comet doom flame frost hammer laser lightning popgun prism ray rocket saw sonic storm stronghold swarm void volcano').split()]
+ICONS = [f'{_s}-{_p}' for _s in _SETS for _p in ('helmet', 'armour', 'glove', 'pack', 'core')] + [f'weapon-{_n}' for _n in sorted(WEAPON_PARTS)]
 # Three looks: icons/plain for D, C and B, icons for A, S and SS, icons/grand for the rest. One that is missing shows the middle look.
 THINGS += [('menu-items', _p, _f, _n, 46) for _p, _f in (('icon', 'items/icons'), ('icon-plain', 'items/icons/plain'), ('icon-grand', 'items/icons/grand')) for _n in ICONS]
 THINGS += [('menu-things', 'chest', 'items/chests', f'{_k}-{_s}', (512, 104)) for _k in ('common', 'prime', 'legendary', 'mythic') for _s in ('closed', 'shake', 'open')]

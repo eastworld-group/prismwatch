@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent))
+import parts
 import pixel
 import table
 
@@ -21,10 +22,10 @@ UNIT = 1.385         # field units covered by one sprite pixel on most phones
 ENGINE = hashlib.sha256((Path(__file__).parent / 'pixel.py').read_bytes()).hexdigest()
 
 
-def masters():
+def masters(subfolder='hero/tiers'):
     given = sys.argv[sys.argv.index('--masters') + 1] if '--masters' in sys.argv else os.environ.get('PIXEL_MASTERS')
     for place in ([Path(given)] if given else [ROOT / 'docs/design/pixel', ROOT.parent / 'v12-pixel/docs/design/pixel']):
-        if (place / 'hero/tiers').is_dir():
+        if (place / subfolder).is_dir():
             return place
     return None
 
@@ -37,20 +38,22 @@ def find(base, names, folder=''):
     return None
 
 
-def jobs(base):
-    """(name, file or None, sheet, options) for everything in the table."""
+def heroes(base, old, folder=None):
     marks = base / 'hero/aim-muzzles.json' if base else None
     muzzles = json.loads(marks.read_text()) if marks and marks.is_file() else {}
+    if folder is None and base:
+        folder = base / 'hero/parts'
+    available = parts.read(folder) if folder else None
     for look, row in table.RUSTY.items():
+        stem = row['file'].removesuffix('.png')
         path = find(base, row['file'])
-        for name, tall, sheet in ((f'rusty/{look}', table.HERO, 'rusty'), (f'rusty/{look}@menu', table.HERO_MENU, 'menu')):
-            yield name, path, sheet, dict(row, kind='rusty', tall=tall)
+        painted = {'': (path, dict(row, kind='rusty', tall=table.HERO))}
         # The moment of the shot: the same picture box and the same place for his body.
-        fire = find(base, path.stem + '-fire', path.parent) if path else None
+        fire = find(base, stem + '-fire')
         alone = row.get('fire')
-        yield f'rusty/{look}!', fire, 'rusty', dict(row, kind='rusty', tall=table.HERO, optional=True, **(alone or {'like': str(path) if path else None}))
+        painted['!'] = fire, dict(row, kind='rusty', tall=table.HERO, optional=True, **(alone or {'like': str(path) if path else None}))
         for tag, endings in table.AIM_POSES.items():
-            pose = find(path.parent, [path.stem + end for end in endings]) if path else None
+            pose = find(base, [stem + end for end in endings])
             opts = dict(row, kind='rusty', tall=table.HERO, optional=True, like=str(path) if path else None)
             if pose:
                 # Paths relative to hero/ keep plain, legendary and mythic names distinct.
@@ -68,7 +71,37 @@ def jobs(base):
                     opts.pop('muzzle', None)  # Guess on this drawing, never use the old barrel.
                 if pose.stem.endswith('-wind'):
                     opts['wind'] = True
-            yield f'rusty/{look}{tag}', pose, 'rusty', opts
+            painted[tag] = pose, opts
+
+        # A painting wins for the entire look, including paintings available only in the old sheets.
+        name = f'rusty/{look}'
+        cached = [old[name + tag] for tag in (*painted, '@menu') if name + tag in old]
+        use_parts = not any(p for p, _ in painted.values()) and all(e['data'].get('parts') for e in cached)
+        states = painted
+        if use_parts:
+            outfit, weapon, _ = table.LOOKS[look]
+            part = table.WEAPON_PARTS[weapon]
+            layers = parts.poses(folder, available, outfit, part) if available else {}
+            states = {tag: (layers.get(tag), dict(kind='rusty', tall=table.HERO, optional=bool(tag),
+                          wind=tag == '^' and part['grip'] in ('throw', 'swing'))) for tag in painted}
+        # A set with only a firing or raised master still needs a rest picture to be selectable.
+        rest_cached = name in old and bool(old[name]['data'].get('parts')) == use_parts
+        if not states[''][0] and not rest_cached:
+            nearest = next(((p, opts) for p, opts in states.values() if p), None)
+            if nearest:
+                states[''] = nearest
+        rest, opts = states['']
+        states['@menu'] = rest, dict(opts, tall=table.HERO_MENU)
+        for tag, (source, options) in states.items():
+            was = old.get(name + tag)
+            if not source and was and bool(was['data'].get('parts')) != use_parts:
+                continue  # Never bring a composed state across to a painting.
+            yield name + tag, source, 'menu' if tag == '@menu' else 'rusty', options
+
+
+def jobs(base, old=None, folder=None):
+    """(name, source, sheet, options) for everything in the table."""
+    yield from heroes(base, old or {}, folder)
     for at, (boss, row) in enumerate(table.BOSSES.items()):
         sheet, file = f'boss-{at // 8}', row.get('file', boss)
         path = find(base, file, 'bosses/16bit')
@@ -115,7 +148,13 @@ def jobs(base):
 
 def stamp(path, options):
     h = hashlib.sha256(ENGINE.encode())
-    h.update(path.read_bytes())
+    if isinstance(path, parts.Layers):
+        h.update(Path(parts.__file__).read_bytes())
+        for png in path.files:
+            h.update(png.read_bytes())
+        h.update(json.dumps([path.body, path.weapon, path.standing], sort_keys=True).encode())
+    else:
+        h.update(path.read_bytes())
     if options.get('like'):
         h.update(Path(options['like']).read_bytes())
     h.update(json.dumps({k: v for k, v in options.items() if k not in ('like', 'file', 'optional', 'fire')}, sort_keys=True).encode())
@@ -123,7 +162,7 @@ def stamp(path, options):
 
 
 def opened(path):
-    image = Image.open(path)
+    image = path if isinstance(path, Image.Image) else Image.open(path)
     if image.mode == 'RGBA':
         # What was cut out already goes back onto plain paper, so that every master is read alike.
         ground = Image.new('RGBA', image.size, (242, 242, 242, 255))
@@ -252,6 +291,9 @@ def ramp(sprite, colours):
 
 def make(job):
     name, path, sheet, o = job
+    if isinstance(path, parts.Layers):
+        path, marks = parts.compose(path)
+        o = dict(o, **marks)
     image = opened(path)
     if o['kind'] == 'machine':
         whole = pixel.straight(image, -o['lean']) if o['lean'] else image
@@ -260,10 +302,10 @@ def make(job):
         pitch = max(((y1 - y0) * (x1 - x0)) ** .5 / o['side'], (x1 - x0) / o.get('widest', 1e6))
         if o['lean'] or o['slant']:
             image = pixel.straight(image, o['slant'] - o['lean'])
-    else:
+    elif o['kind'] != 'rusty' or 'body' not in o:
         y0, y1, x0, x1 = bounds(o.get('like') or image)
     if o['kind'] == 'rusty':
-        crown, sole = o.get('body', (y0, y1))
+        crown, sole = o['body'] if 'body' in o else (y0, y1)
         pitch = (sole - crown) / o['tall']
     elif o['kind'] == 'thing':
         pitch = max(y1 - y0, x1 - x0) / o['longest'] if 'longest' in o else o['whole'][0] / o['whole'][1]
@@ -274,18 +316,25 @@ def make(job):
     data = {}
     if o['kind'] == 'rusty':
         a = np.array(sprite)[..., 3] > 0
-        feet = np.where(a[int(a.shape[0] * .93):].any(0))[0]
-        data['pivot'] = [int((feet[0] + feet[-1] + 1) // 2), sprite.height]
-        if o.get('like'):
+        if 'feet' in o:
+            data['parts'] = True
+            data['pivot'] = [int(round((o['feet'][0] - left) / px)), int(round((o['feet'][1] - top) / py))]
+            if 'held' in o:
+                data['grip'] = max(0, min(sprite.width - 1, int(round((o['held'] - left) / px))))
+        elif o.get('like'):
             # Both poses share the feet of the first, so nothing jumps.
             first = ~pixel.paper(np.array(opened(o['like'])))
             low = np.where(first[int(sole - (sole - crown) * .07):int(sole)].any(0))[0]
             data['pivot'] = [at(((low[0] + low[-1]) / 2, 0))[0], min(sprite.height, at((0, sole))[1] + 1)]
+        else:
+            feet = np.where(a[int(a.shape[0] * .93):].any(0))[0]
+            data['pivot'] = [int((feet[0] + feet[-1] + 1) // 2), sprite.height]
         data['faces'] = -1 if o.get('faces', 'left') == 'left' else 1
         if o.get('wind'):
             data['wind'] = True
         # The waist, where the upper half slides over the lower one.
-        data['belt'] = int(round(sprite.height - o['tall'] * .42))
+        feet_y = data['pivot'][1] if 'feet' in o else sprite.height
+        data['belt'] = int(round(feet_y - o['tall'] * .42))
         if 'lens' in o:
             data['lens'] = at(o['lens'])
         if 'muzzle' in o:
@@ -410,8 +459,20 @@ def digest(path):
     return hashlib.sha1(path.read_bytes()).hexdigest()
 
 
+def traits(name, data):
+    """Also annotate paintings reused from a lock written before the kit existed."""
+    state = name.removeprefix('rusty/')
+    look = state.removesuffix('@menu').rstrip('!^')
+    weapon = table.LOOKS[look][1]
+    grip = table.WEAPON_PARTS[weapon]['grip']
+    width = data.get('grip', 0) if data.get('parts') else table.PAINTED_GRIP.get(state, 0)
+    return dict(data, throws=grip == 'throw', strikes=grip == 'swing', grip=width)
+
+
 def main():
-    base, force = masters(), '--force' in sys.argv
+    # Local parts may arrive while the paintings are still in the other masters directory.
+    kit = masters('hero/parts')
+    base, force = masters() or kit, '--force' in sys.argv
     old = json.loads(LOCK.read_text()) if LOCK.is_file() else {}
     # Sheets and lists of two versions do not fit together after a merge: what is taken over would be scraps of other pictures.
     mixed = [p.stem for p in sorted((OUT / 'sheets').glob('*.png')) if old.get(f'sheet/{p.stem}') != digest(p)]
@@ -427,7 +488,7 @@ def main():
         x, y, w, h = entry['box']
         return held[entry['sheet']].crop((x, y, x + w, y + h))
     todo, done, missing = [], {}, []
-    for name, path, sheet, options in jobs(base):
+    for name, path, sheet, options in jobs(base, old, kit / 'hero/parts' if kit else None):
         was = old.get(name)
         if path is None:
             if was:
@@ -457,6 +518,8 @@ def main():
         sheets.setdefault(sheet, []).append((name, sprite))
         if scarf:
             sheets[sheet].append((f'{name}~scarf', scarf))
+        if name.startswith('rusty/'):
+            data = traits(name, data)
         lock[name] = dict(stamp=mark, data=data)
     (OUT / 'sheets').mkdir(parents=True, exist_ok=True)
     wanted = set()
@@ -494,13 +557,14 @@ def main():
         if name.startswith('rusty/') and 'lens' not in d and '^' not in name:
             place = lens(done[name][1], d, table.HERO_MENU if name.endswith('@menu') else table.HERO)
             d = dict(d, **({'lens': place} if place else {}))
-        extra = ''.join(f", {k}: {json.dumps(d[k])}" for k in ('faces', 'belt', 'muzzle', 'wind', 'lens', 'lamp', 'soot') if k in d)
+        extra = ''.join(f", {k}: {json.dumps(d[k])}" for k in ('faces', 'belt', 'muzzle', 'wind', 'lens', 'throws', 'strikes', 'grip', 'lamp', 'soot') if k in d)
         if 'scarf' in e:
             extra += f", scarf: {{ sheet: '{e['scarf']['sheet']}', box: {json.dumps(e['scarf']['box'])}, at: {json.dumps(d['scarf'][:2])}, side: {d['scarf'][2]} }}"
         lines.append(f"  '{name}': {{ sheet: '{e['sheet']}', box: {json.dumps(e['box'])}, pivot: {json.dumps(d['pivot'])}{extra} }},")
     (OUT / 'manifest.ts').write_text(
         "// Written by tools/sprites/build.py. Do not edit: change tools/sprites/table.py and run it again.\n"
         "import type { PixelSprite, World } from './types';\n\n"
+        f"export const WEAPONS: Readonly<Record<string, Readonly<Record<number, string>>>> = {json.dumps(table.WEAPONS)};\n\n"
         "export const SPRITES: Readonly<Record<string, PixelSprite>> = {\n" + '\n'.join(lines) + '\n};\n\n'
         "/** The soft background of each world, five stages each. */\n"
         "export const WORLDS: Readonly<Record<number, World>> = {\n" + '\n'.join(grounds) + '\n};\n')

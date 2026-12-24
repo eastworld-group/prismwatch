@@ -1,0 +1,22 @@
+{
+  "weapons": {
+    "rook": ["rocket", "boulder", "volcano"],
+    "juno": ["laser", "flame", "comet"],
+    "nix": ["blade", "void", "doom"],
+    "hive": ["swarm", "lightning", "storm"],
+    "isla": ["prism", "frost", "aurora"],
+    "bram": ["saw", "hammer", "stronghold"],
+    "cosmo": ["ray", "sonic", "bigbang"]
+  },
+  "throws": [
+    "nix", "legendary-nix", "mythic-nix", "plain-nix-blade", "nix-void", "legendary-nix-void", "plain-nix-void",
+    "rook-boulder", "legendary-rook-boulder", "plain-rook-boulder", "bram", "legendary-bram", "mythic-bram", "plain-bram-saw"
+  ],
+  "strikes": ["bram-hammer", "plain-bram-hammer", "legendary-bram-hammer"],
+  "grip": {
+    "bram": 26, "legendary-bram": 28, "mythic-bram": 28, "plain-bram-saw": 22,
+    "bram-hammer": 36, "bram-hammer!": 34, "plain-bram-hammer": 27, "plain-bram-hammer!": 25,
+    "legendary-bram-hammer": 35, "legendary-bram-hammer!": 35,
+    "isla": 14, "legendary-isla": 14, "mythic-isla": 14, "plain-isla-prism": 17
+  }
+}

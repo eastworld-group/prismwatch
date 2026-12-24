@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ITEMS } from '../../data';
 import { cellOf } from '../../ui/menu/sprite';
-import { iconOf, lookOf, opalOf, throwsIt, wishes, worldOf } from './looks';
+import { gripOf, iconOf, lookOf, opalOf, strikes, throwsIt, wishes, worldOf } from './looks';
 import { SPRITES } from './manifest';
 import type { PixelSprite, World } from './types';
 
@@ -53,9 +53,68 @@ describe('the look of Rusty', () => {
     expect(opalOf(wears('rook', 1, 9), null)).toBe(false);
   });
 
-  it('knows whose hand is empty after the shot', () => {
-    for (const look of ['nix', 'plain-nix-void', 'legendary-nix', 'mythic-bram', 'plain-bram-saw', 'legendary-rook-boulder']) expect(throwsIt(`rusty/${look}`), look).toBe(true);
-    for (const look of ['d', 'rook', 'plain-rook-rocket', 'nix-doom', 'legendary-bram-hammer', 'legendary-juno']) expect(throwsIt(`rusty/${look}`), look).toBe(false);
+  it('keeps the throws, swings and hanging weapons of all 65 original paintings', () => {
+    const original = `
+      c d
+      rook rook-boulder rook-volcano legendary-rook legendary-rook-boulder legendary-rook-volcano mythic-rook plain-rook-rocket plain-rook-boulder
+      juno juno-flame juno-comet legendary-juno legendary-juno-flame legendary-juno-comet mythic-juno plain-juno-laser plain-juno-flame
+      nix nix-void nix-doom legendary-nix legendary-nix-void legendary-nix-doom mythic-nix plain-nix-blade plain-nix-void
+      hive hive-lightning hive-storm legendary-hive legendary-hive-lightning legendary-hive-storm mythic-hive plain-hive-swarm plain-hive-lightning
+      isla isla-frost isla-aurora legendary-isla legendary-isla-frost legendary-isla-aurora mythic-isla plain-isla-prism plain-isla-frost
+      bram bram-hammer bram-stronghold legendary-bram legendary-bram-hammer legendary-bram-stronghold mythic-bram plain-bram-saw plain-bram-hammer
+      cosmo cosmo-sonic cosmo-bigbang legendary-cosmo legendary-cosmo-sonic legendary-cosmo-bigbang mythic-cosmo plain-cosmo-ray plain-cosmo-sonic
+    `.trim().split(/\s+/);
+    const thrown = ['rook-boulder', 'legendary-rook-boulder', 'plain-rook-boulder', 'nix', 'nix-void', 'legendary-nix',
+      'legendary-nix-void', 'mythic-nix', 'plain-nix-blade', 'plain-nix-void', 'bram', 'legendary-bram', 'mythic-bram', 'plain-bram-saw'];
+    const swung = ['bram-hammer', 'legendary-bram-hammer', 'plain-bram-hammer'];
+    const widths: Record<string, number> = {
+      bram: 26, 'legendary-bram': 28, 'mythic-bram': 28, 'plain-bram-saw': 22,
+      'bram-hammer': 36, 'bram-hammer!': 34, 'plain-bram-hammer': 27, 'plain-bram-hammer!': 25,
+      'legendary-bram-hammer': 35, 'legendary-bram-hammer!': 35,
+      isla: 14, 'legendary-isla': 14, 'mythic-isla': 14, 'plain-isla-prism': 17,
+    };
+    const wanted = new Set<string>();
+    for (const robot of ['rook', 'juno', 'nix', 'hive', 'isla', 'bram', 'cosmo']) for (const build of [0, 1, 2]) {
+      for (let tier = 1; tier <= 9; tier++) for (const name of wishes(wears(robot, build, tier))) wanted.add(name);
+    }
+    expect(wanted.size).toBe(65);
+    expect(wanted).toEqual(new Set(original));
+    for (const name of original) {
+      const key = `rusty/${name}`;
+      expect(SPRITES[key], name).toBeDefined();
+      expect(throwsIt(key), name).toBe(thrown.includes(name));
+      expect(strikes(key), name).toBe(swung.includes(name));
+      for (const state of ['', '!', '^', '^!', '@menu']) {
+        const picture = SPRITES[key + state];
+        if (picture || widths[name + state]) expect(gripOf(picture!), key + state).toBe(widths[name + state] ?? 0);
+      }
+    }
+  });
+
+  it('takes new names, actions and widths from a rebuilt manifest, including false and zero', async () => {
+    const base = SPRITES['rusty/bram']!;
+    const pictures = {
+      'rusty/test-disc': { ...base, throws: true, strikes: false, grip: 13 },
+      'rusty/bram': { ...base, throws: false, strikes: true, grip: 0 },
+      'rusty/bram-hammer': { ...base, strikes: false },
+    };
+    vi.resetModules();
+    vi.doMock('./manifest', () => ({ SPRITES: pictures, WORLDS: {}, WEAPONS: { test: { 0: 'bell', 3: 'disc' } } }));
+    try {
+      const kit = await import('./looks');
+      expect(kit.wishes(wears('test', 0, 1))[0]).toBe('plain-test-bell');
+      expect(kit.lookOf(wears('test', 3, 5))).toBe('rusty/test-disc');
+      expect(kit.iconOf('test-3', 5, have('icon/weapon-disc'))).toBe('icon/weapon-disc');
+      expect(kit.throwsIt('rusty/test-disc')).toBe(true);
+      expect(kit.gripOf(pictures['rusty/test-disc'])).toBe(13);
+      expect(kit.throwsIt('rusty/bram')).toBe(false);
+      expect(kit.strikes('rusty/bram')).toBe(true);
+      expect(kit.strikes('rusty/bram-hammer')).toBe(false);
+      expect(kit.gripOf(pictures['rusty/bram'])).toBe(0);
+    } finally {
+      vi.doUnmock('./manifest');
+      vi.resetModules();
+    }
   });
 });
 
