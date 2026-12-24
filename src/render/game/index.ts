@@ -13,7 +13,7 @@ const costume = (outfit: Outfit, look: string): Costume => {
 };
 /** Shown until the first `prepare`. */
 const BARE: Outfit = {
-  form: 1, robot: null, side: null, build: null,
+  form: 1, robot: null, build: null,
   items: { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null },
   weapons: [], partner: null,
 };

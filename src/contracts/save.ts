@@ -1,8 +1,8 @@
-import type { CrateId, GunId, ItemKey, ItemSlot, SetId, Speed, StageId, TurretId, WayId } from './ids';
+import type { CrateId, GunId, ItemKey, ItemSlot, SetId, Speed, StageId, TurretId } from './ids';
 import type { FamilyId } from './content';
 import type { Form, HeroRank } from './view';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /** The three soundtracks. All play the same theme. */
 export const TRACKS = ['march', 'neon', 'drone'] as const;
@@ -25,8 +25,8 @@ export interface Settings {
 /** A mission is a small goal that pays coins. Three are active, and a finished one is replaced at once. No timers. */
 export interface OrderState { readonly id: string; readonly progress: number }
 
-export interface SaveV4 {
-  readonly version: 4;
+export interface SaveV5 {
+  readonly version: 5;
   /** Goes up on every write. The higher valid copy wins when loading. */
   readonly revision: number;
   readonly coins: number;
@@ -50,21 +50,15 @@ export interface SaveV4 {
   readonly worn: Readonly<Record<ItemSlot, ItemKey | null>>;
   /** Every item owned, worn ones included. */
   readonly bag: Readonly<Partial<Record<ItemKey, number>>>;
-  /** Rusty's evolution. Never goes back. */
+  /** The best tier of weapon Rusty ever held. Never goes back. */
   readonly form: Form;
-  /** Rusty's path. Null until the first real weapon is chosen. */
-  readonly way: WayId | null;
-  /** Every weapon found, in the order he got them. Never lost. They share one tier and one level. Missing in older saves. */
+  /** Every weapon ever found, in the order he got them, even if it has been merged since. Empty until he chooses the first. */
   readonly guns: readonly GunId[];
-  /** `robot` and `build` say which weapon he holds, `side` which of the two other paths he took beside it, once its form is reached. */
-  readonly robot: 0 | 1 | null;
-  readonly side: 0 | 1 | null;
-  readonly build: 0 | 1 | null;
-  /** Robots built from a full set, with their rank. */
+  /** Helpers built from the four pieces of armour of a set, with their rank. */
   readonly heroes: Readonly<Partial<Record<SetId, HeroRank>>>;
   /** Which of them fights beside Rusty. */
   readonly partner: SetId | null;
-  /** Merging makes gear of this set. Starts as the other robot of the path, so that it can fight beside Rusty. */
+  /** The set whose helper comes next. Merging everything makes armour of it where it has the choice. */
   readonly goal: SetId;
   readonly crates: Readonly<Record<CrateId, number>>;
   /** Crates opened in all. Also seeds what the next one holds. */
@@ -92,7 +86,7 @@ export interface SaveV4 {
   readonly settings: Settings;
 }
 
-export type Save = SaveV4;
+export type Save = SaveV5;
 
 export const DEFAULT_SETTINGS: Settings = {
   speed: 1, sound: 0.8, music: 0.6, track: 'march', vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false,

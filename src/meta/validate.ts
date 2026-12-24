@@ -1,9 +1,9 @@
-import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SETS, SLOTS, SPEEDS, TRACKS, WAYS, type Ask, type Form, type GunId, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId, type Settings } from '../contracts';
-import { ACHIEVEMENTS, ASCENSION, CRATES, FORMS, GUN_STAGES, HERO, itemKey, MILESTONES, ORDERS, SCAR, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
+import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SETS, SLOTS, SPEEDS, TRACKS, type Form, type GunId, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId, type Settings } from '../contracts';
+import { ACHIEVEMENTS, ASCENSION, CRATES, FORMS, gunId, GUN_STAGES, HERO, MILESTONES, ORDERS, SCAR, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
 import { arsenal, outfit } from './config';
-import { heldGun, ownSet, RACK } from './road';
+import { isSpecial, ownSet, RACK } from './guns';
 import { fillOrders, orderById } from './counts';
-import { nextHero, pieces, reshape } from './items';
+import { kindOf, nextHero, pieces, tierOf } from './items';
 import { bySlot, hasFeature, type Draft } from './progression';
 import { cleanTurrets } from './turrets';
 
@@ -14,7 +14,7 @@ export function newSave(): Save {
   return {
     version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], stars: {}, bestWave: {}, losses: {}, scars: {}, bossLeft: {}, bestEndless: 0,
     turrets: {}, pads: [null, null, null, null], levels: bySlot(() => 1), worn: bySlot(() => null),
-    bag: {}, form: 1, way: null, robot: null, side: null, build: null, heroes: {}, partner: null, guns: [], goal: 'hive', crates: { salvage: 0, prime: 0 },
+    bag: {}, form: 1, guns: [], heroes: {}, partner: null, goal: SETS[0], crates: { salvage: 0, prime: 0 },
     opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
     counts: {}, colour: null, ascension: 0, ascensionBest: 0, paid: [], seen: [], settings: { ...DEFAULT_SETTINGS },
   };
@@ -47,21 +47,20 @@ function inventory(v: Fields, s: Draft) {
     if (count) bag[key] = count;
   }
   s.bag = bag;
-  s.way = WAYS.find(way => way === v.way) ?? null;
-  s.form = s.way ? whole(v.form, FORMS.length, 1) as Form : 1;
-  const passed = s.form > FORMS.findIndex(f => f.asks === 'side'), taken = (ask: Ask) => v[ask] === 1 ? 1 : 0;
-  s.robot = s.way && taken('robot');
-  s.build = s.way && taken('build');
-  s.side = passed ? taken('side') : null;
-  // Older saves know no weapons. Whoever has beaten a boss has earned his.
-  const held = heldGun(s), own = array(v.guns), old = !Array.isArray(v.guns);
-  s.guns = [...new Set([...own.filter((gun): gun is GunId => RACK.includes(gun as GunId)), ...(old ? s.stagesWon.flatMap(id => GUN_STAGES[id] ?? []) : []), ...(held ? [held] : [])])];
+  const owned = (Object.keys(bag) as ItemKey[]).filter(key => pieces.get(key)!.slot === 'gun').sort((a, b) => tierOf(b) - tierOf(a));
+  s.guns = [...new Set([...array(v.guns).filter((gun): gun is GunId => RACK.includes(gun as GunId)), ...owned.map(key => kindOf(key) as GunId)])];
   s.levels = bySlot(slot => whole(fields(v.levels)[slot], SLOT_MAX, 1));
   s.worn = bySlot(slot => {
     const key = fields(v.worn)[slot] as ItemKey;
-    if (slot === 'gun' && !s.way) return null;
-    return pieces.get(key)?.slot === slot && bag[key] ? key : null;
+    return pieces.get(key)?.slot === slot && bag[key] ? key : slot === 'gun' ? owned[0] ?? null : null;
   });
+  // Whoever has found weapons holds one, even if a broken save lost them all.
+  if (s.guns.length && !s.worn.gun) {
+    const key: ItemKey = `${s.guns.find(gun => !isSpecial(gun)) ?? gunId(SETS[0], 0)}:1`;
+    s.bag = { ...bag, [key]: 1 };
+    s.worn = { ...s.worn, gun: key };
+  }
+  s.form = Math.max(whole(v.form, FORMS.length, 1), tierOf(s.worn.gun)) as Form;
   // A robot stays built even if its pieces have since been merged.
   for (const set of SETS) {
     const rank = whole(fields(v.heroes)[set], HERO.tiers.length);
@@ -69,8 +68,10 @@ function inventory(v: Fields, s: Draft) {
   }
   s.partner = SETS.find(set => set === v.partner && s.heroes[set]) ?? null;
   s.goal = SETS.find(set => set === v.goal) ?? nextHero(s);
-  reshape(s);
 }
+
+/** Up to version 4 a weapon was only a set and a tier. */
+const oldKey = (set: SetId, slot: ItemSlot, tier: ItemTier) => `${set}-${slot}:${tier}`;
 
 // Historical unlocks and prices are fixed to the old save formats.
 const paths = [
@@ -92,15 +93,15 @@ function fromV2(v: Fields): Fields {
 }
 
 function fromV3(v: Fields): Fields {
-  const bag: Partial<Record<ItemKey, number>> = {}, worn = bySlot<ItemKey | null>(() => null);
+  const bag: Record<string, number> = {}, worn = bySlot<string | null>(() => null);
   const levels = bySlot(() => 1);
-  function give(key: ItemKey, count = 1) { bag[key] = (bag[key] ?? 0) + count; }
+  function give(key: string, count = 1) { bag[key] = (bag[key] ?? 0) + count; }
   const owned = paths.flatMap(([id, first, second]) => {
     const level = whole(fields(v.paths)[id], 20);
     if (!level) return [];
     const set = level >= 11 && array(fields(v.forks)[id])[0] === 1 ? second : first;
     const tier = level >= 20 ? 6 : level >= 16 ? 5 : level >= 12 ? 4 : level >= 9 ? 3 : 2;
-    return [{ id, set, second, gun: itemKey(set, 'gun', tier), pack: level >= 8 ? itemKey(set, 'pack', (tier - 1) as ItemTier) : null }];
+    return [{ id, set, second, gun: oldKey(set, 'gun', tier), pack: level >= 8 ? oldKey(set, 'pack', (tier - 1) as ItemTier) : null }];
   });
   const active = owned.find(p => p.id === v.path) ?? owned[0], goal = active?.set ?? 'rook';
   const parts: [string, ItemSlot, Record<string, SetId>][] = [
@@ -118,7 +119,7 @@ function fromV3(v: Fields): Fields {
       for (const tier of [1, 2, 3, 4, 5] as const) {
         const old = `${family}:${tier}`, count = whole(fields(v.gear)[old], 100_000);
         if (!count) continue;
-        const key = itemKey(set, slot, tier);
+        const key = oldKey(set, slot, tier);
         give(key, count);
         if (part.gear === old) worn[slot] = key;
       }
@@ -138,7 +139,34 @@ function fromV3(v: Fields): Fields {
     for (let n = 2; n <= level; n++) coins += 20 + 10 * (n - 2);
   }
   const achievements = array(v.achievements).map(id => typeof id === 'string' ? id.replace(/^partMax-/, 'slotMax-') : id);
-  return { ...v, version: SAVE_VERSION, achievements, bag, worn, levels, coins, goal: null, way: active?.id ?? null, robot: active ? Number(active.set === active.second) : null, heroes: {}, partner: null };
+  return { ...v, version: 4, achievements, bag, worn, levels, coins, goal: null, way: active?.id ?? null, robot: active ? Number(active.set === active.second) : null, heroes: {}, partner: null };
+}
+
+/**
+ * Version 4 had three paths, and one weapon that took the shape of any he had found. Now each weapon is an item of its own.
+ * He keeps the one in his hands, and every other one he had found comes in the tier of that one, so nothing he could use is lost.
+ */
+function fromV4(v: Fields): Fields {
+  const path = paths.find(([id]) => id === v.way), bit = (n: unknown) => n === 1 ? 1 : 0;
+  const own = path ? path[1 + bit(v.robot)] as SetId : null, held = own && gunId(own, bit(v.build));
+  const bag: Record<string, number> = {}, old = fields(v.bag);
+  for (const [key, value] of Object.entries(old)) {
+    const count = whole(value, 1_000_000), [kind = '', tier] = key.split(':'), set = SETS.find(id => kind.startsWith(`${id}-`));
+    if (!count || !set) continue;
+    const to = kind.endsWith('-gun') ? `${held ?? gunId(set, 0)}:${tier}` : key;
+    bag[to] = (bag[to] ?? 0) + count;
+  }
+  const tier = (key: unknown) => typeof key === 'string' && /-gun:[1-7]$/.test(key) ? Number(key.at(-1)) : 0;
+  const best = Math.max(0, ...Object.keys(old).filter(key => whole(old[key]) > 0).map(tier)), was = fields(v.worn).gun;
+  const worn = held && best ? `${held}:${old[was as string] ? tier(was) || best : best}` : null;
+  // Before the rack was saved, the stages he had won say which weapons he had found.
+  const guns = !held ? [] : [...new Set([held, ...(Array.isArray(v.guns) ? array(v.guns).filter((gun): gun is GunId => RACK.includes(gun as GunId))
+    : STAGES.filter(d => array(v.stagesWon).includes(d.id)).flatMap(d => GUN_STAGES[d.id] ?? []))])];
+  if (worn) for (const gun of guns) if (gun !== held) {
+    const key = `${gun}:${worn.at(-1)}`;
+    bag[key] = (bag[key] ?? 0) + 1;
+  }
+  return { ...v, version: SAVE_VERSION, bag, guns, worn: { ...fields(v.worn), gun: worn } };
 }
 
 /** Old saves always hold a level or a count. Text without one must not replace a real save. */
@@ -151,8 +179,10 @@ const played = (v: Fields) => [...Object.values(fields(v.parts)).map(p => fields
 export function clean(v: unknown): Save | null {
   if (record(v) && (v.version === 2 || v.version === 3) && !played(v)) return null;
   if (record(v) && v.version === 2) v = fromV2(v);
-  if (record(v) && v.version === 3) {
-    v = fromV3(v);
+  if (record(v) && v.version === 3) v = fromV3(v);
+  if (record(v) && v.version === 4) {
+    if (!SLOTS.some(slot => finite(fields((v as Fields).levels)[slot])) && !Object.keys(fields(v.bag)).length) return null;
+    v = fromV4(v);
   }
   if (!record(v) || v.version !== SAVE_VERSION) return null;
   const s: Draft = newSave();

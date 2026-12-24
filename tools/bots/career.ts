@@ -1,26 +1,26 @@
-import { ITEM_TIERS, SLOTS, WAYS, type CreateSim, type ItemTier, type Meta, type MetaAction, type RunResult, type Speed, type WeaponId, type WayId } from '../../src/contracts';
-import { FORMS, gunId, HERO, STAGES, TIER_NAMES, WAY_DEFS } from '../../src/data';
+import { ITEM_TIERS, SETS, SLOTS, type CreateSim, type GunId, type ItemTier, type Meta, type MetaAction, type RunResult, type Speed, type WeaponId } from '../../src/contracts';
+import { FIRST_GUNS, FORMS, gunId, gunParts, HERO, MERGE, STAGES, TIER_NAMES } from '../../src/data';
 import { createMeta } from '../../src/meta';
-import { tierOf } from '../../src/meta/items';
-import { buildDef } from '../../src/meta/road';
+import { pieces, tierOf } from '../../src/meta/items';
+import { buildDef, heldGun } from '../../src/meta/guns';
 import { simulate, type Bot, type Trace } from './play';
 
-/** Which way a simulated player goes at every fork. */
-export interface Plan { readonly way: WayId; readonly robot: 0 | 1; readonly side: 0 | 1; readonly build: 0 | 1 }
+/** The weapon a simulated player likes best, and the one to start with. */
+export interface Plan { readonly first: GunId; readonly gun: GunId }
 export const planOf = (player: number): Plan => {
-  const n = player - 1, bit = (by: number) => (Math.floor(n / by) % 2) as 0 | 1;
-  return { way: WAYS[n % 3]!, robot: bit(3), side: bit(6), build: bit(12) };
+  const n = player - 1, set = SETS[n % SETS.length]!, gun = gunId(set, (Math.floor(n / SETS.length) % 2) as 0 | 1);
+  return { gun, first: FIRST_GUNS.find(g => gunParts(g)[0] === set) ?? FIRST_GUNS[n % FIRST_GUNS.length]! };
 };
 
 export interface Run { readonly stage: number; readonly won: boolean; readonly wave: number; readonly coins: number; readonly bought: number; readonly power: number; readonly best: boolean }
 export interface Sample extends Trace, Pick<RunResult, 'won' | 'bossLeft' | 'hurtBy' | 'damageByWeapon' | 'powerDamage' | 'damageByTurret'> {
   stage: number; wave: number; main: WeaponId; build: string; held: string[];
-  earned: number; spent: number; bought: number; evolutions: number;
+  earned: number; spent: number; bought: number; grown: number;
 }
 export interface Career {
   readonly samples: Sample[];
   readonly player: number; readonly slugs: { fired: number; hit: number }; readonly plan: Plan;
-  readonly runs: Run[]; gunAt?: number; readonly forms: Record<number, number>; heroAt?: number; readonly tiers: Partial<Record<ItemTier, number>>;
+  readonly runs: Run[]; gunAt?: number; readonly forms: Record<number, number>; specialAt?: number; heroAt?: number; readonly tiers: Partial<Record<ItemTier, number>>;
   readonly wins: Record<number, number>; dry: number; error?: string;
 }
 
@@ -39,18 +39,27 @@ function equip(meta: Meta, plan: Plan) {
   buildReady(meta);
   if (meta.info.merges) meta.act({ kind: 'merge-all' });
   meta.act({ kind: 'wear-best' });
-  while (meta.info.form.ready) if (!meta.act({ kind: 'evolve', ...(meta.info.form.asks && { choice: plan[meta.info.form.asks] }) })) throw Error('Rejected evolution');
+  // Special weapons first, then his own weapon goes up with whatever is left over.
+  for (const { set, ready } of meta.info.specials) {
+    if (ready && ready >= tierOf(meta.save.worn.gun) && !meta.act({ kind: 'fuse', set, tier: ready })) throw Error('Rejected special weapon');
+  }
+  for (;;) {
+    const guns = meta.info.bag.filter(b => pieces.get(b.item)!.slot === 'gun').map(b => b.item);
+    const worth = (key: (typeof guns)[number]) => { const { tier, build, kind } = pieces.get(key)!; return tier * 10 + (build === 2 ? 3 : kind === plan.gun ? 2 : key === meta.save.worn.gun ? 1 : 0); };
+    const best = guns.reduce<(typeof guns)[number] | null>((a, b) => !a || worth(b) > worth(a) ? b : a, null);
+    if (!best) break;
+    if (best !== meta.save.worn.gun && !meta.act({ kind: 'wear', slot: 'gun', item: best })) throw Error('Rejected weapon');
+    if (meta.info.mergeOf(best)?.uses.length !== MERGE - 1) break;
+    if (!meta.act({ kind: 'merge', item: best })) throw Error('Rejected merge');
+  }
   buildReady(meta);
-  // The weapon of his plan as soon as he has it, until then what the road gave him.
-  const gun = gunId(WAY_DEFS.find(d => d.id === plan.way)!.sets[plan.robot], plan.build);
-  meta.act({ kind: 'arm', gun });
 }
 
 export function spend(meta: Meta, plan: Plan, ledger?: { spent: number }): number {
   let bought = 0;
-  if (!meta.save.way && meta.info.features.gun && !meta.act({ kind: 'choose-way', way: plan.way })) throw Error('Rejected path');
+  if (!meta.save.guns.length && meta.info.features.gun && !meta.act({ kind: 'first-gun', gun: plan.first })) throw Error('Rejected first weapon');
   if (meta.info.features.colour && !meta.save.colour) {
-    meta.act({ kind: 'colour', family: plan.way === 'missile' ? 'blast' : plan.way === 'laser' ? 'fire' : 'force' });
+    meta.act({ kind: 'colour', family: plan.first === 'rook-0' ? 'blast' : plan.first === 'juno-0' ? 'fire' : 'force' });
   }
   equip(meta, plan);
   for (;;) {
@@ -102,16 +111,17 @@ export function career(createSim: CreateSim, player: number, length: number, bot
       if (trace) {
         const { won, config, cards, bossLeft, hurtBy, damageByWeapon, powerDamage, damageByTurret } = result;
         c.samples.push({ ...trace, stage, wave, won, bossLeft, hurtBy, damageByWeapon, powerDamage, damageByTurret,
-          main: config.loadout[0]!, build: config.robot + ' / ' + (buildDef(before)?.name ?? 'base'),
-          // Plans and roads are choices too, but the sim keeps them outside its card list.
+          main: config.loadout[0]!, build: config.robot + ' / ' + (heldGun(before) ? buildDef(heldGun(before)!).name : 'base'),
+          // Plans and crossroads are choices too, but the sim keeps them outside its card list.
           held: [...new Set([...cards, ...trace.taken])], bought, spent: ledger.spent,
-          earned: meta.save.coins - before.coins + ledger.spent, evolutions: meta.save.form - before.form });
+          earned: meta.save.coins - before.coins + ledger.spent, grown: meta.save.form - before.form });
       }
       c.runs.push({ stage, won: result.won, wave, coins, bought, power: meta.info.power, best: newBest || result.won });
       dry = newBest || result.won ? 0 : dry + 1;
       c.dry = Math.max(c.dry, dry);
       if (result.won) c.wins[stage] ??= i;
-      if (meta.save.way) c.gunAt ??= i;
+      if (meta.save.guns.length) c.gunAt ??= i;
+      if (meta.save.guns.some(gun => gunParts(gun)[1] === 2)) c.specialAt ??= i;
       if (Object.keys(meta.save.heroes).length) c.heroAt ??= i;
       for (let form = 2; form <= meta.save.form; form++) c.forms[form] ??= i;
       const top = tierOf(meta.info.bag[0]?.item ?? null);
@@ -137,17 +147,18 @@ export function careerReport(all: readonly Career[], bot: Bot, length: number, s
   };
   const lines = [
     `# Simulated careers: ${all.length} players, up to ${length} runs, "${bot}" at x${speed}`, '',
-    'Every player starts with an empty save, plays the newest stage, and buys what gives the most power for a coin. Players rotate through the 24 roads. Three numbers are lowest / middle / highest.', '',
+    'Every player starts with an empty save, plays the newest stage, and buys what gives the most power for a coin. Players differ in the weapon they like best. Three numbers are lowest / middle / highest.', '',
     '| | |', '|---|---|',
     `| Wave reached in the first run | ${column(r => r.wave, 0)} |`,
     `| Slugs hitting at least one enemy | ${hit} of ${fired} (${fired ? (100 * hit / fired).toFixed(1) + '%' : 'n/a'}) |`,
-    `| Path after run | ${span(ok.map(c => c.gunAt))} |`,
-    `| First robot after run | ${span(ok.map(c => c.heroAt))} |`,
+    `| First weapon after run | ${span(ok.map(c => c.gunAt))} |`,
+    `| Special weapon after run | ${span(ok.map(c => c.specialAt))} |`,
+    `| First helper after run | ${span(ok.map(c => c.heroAt))} |`,
     ...HERO.tiers.map(t => `| First item at least tier ${TIER_NAMES[t - 1]} after run | ${span(ok.map(c => c.tiers[t]))} |`),
     ...FORMS.slice(1).map((f, i) => `| ${f.name} after run | ${span(ok.map(c => c.forms[i + 2]))} |`),
     `| Runs among the first 10 with nothing to buy after | ${ok.reduce((n, c) => n + c.runs.slice(0, 10).filter(r => !r.bought).length, 0)} of ${ok.reduce((n, c) => n + Math.min(10, c.runs.length), 0)} |`,
     `| Campaign beaten | ${campaign(ok)} |`,
-    ...WAY_DEFS.flatMap(d => d.sets.map((set, i) => `| ${d.name} · ${set} | ${campaign(ok.filter(c => c.plan.way === d.id && c.plan.robot === i))} |`)),
+    ...SETS.flatMap(set => ([0, 1] as const).map(b => gunId(set, b))).map(gun => `| Likes ${buildDef(gun).name} | ${campaign(ok.filter(c => c.plan.gun === gun))} |`),
     `| Longest streak without a new best | ${span(ok.map(c => c.dry))} |`, '',
     '| Run | Stage | Wave reached | Coins | Upgrades bought | Power after |', '|---:|---|---|---|---|---|',
     ...Array.from({ length }, (_, i) => i).filter(i => i < 12 || i % 5 === 4).map(i => `| ${i + 1} | ${column(r => r.stage, i)} | ${column(r => r.wave, i)} | ${column(r => r.coins, i)} | ${column(r => r.bought, i)} | ${column(r => r.power, i)} |`), '',

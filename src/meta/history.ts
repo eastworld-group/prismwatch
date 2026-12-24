@@ -1,4 +1,4 @@
-import { SETS, SPEEDS, TICKS_PER_SECOND, WAYS, type CardId, type CommandBody, type SimState, type Form, type HurtBy, type RobotId, type Speed, type WayId, type WeaponId } from '../contracts';
+import { SETS, SPEEDS, TICKS_PER_SECOND, type CardId, type CommandBody, type SimState, type Form, type HurtBy, type RobotId, type GunBuild, type Speed, type WeaponId } from '../contracts';
 import { CARDS, ENEMIES, FORMS, STAGES, TUNING, WEAPONS } from '../data';
 import type { StoredRun } from './run';
 import type { Box } from './save';
@@ -28,8 +28,7 @@ export interface HistoryRun {
   seconds: number;
   speed: Speed;
   robot: RobotId;
-  build: 0 | 1 | null;
-  side: WayId | null;
+  build: GunBuild | null;
   form: Form;
   power: number;
   main: WeaponId;
@@ -42,7 +41,7 @@ export interface HistoryRun {
 
 export type History = readonly HistoryRun[];
 const keys = new Set<keyof HistoryRun>(['stage', 'endless', 'won', 'left', 'wave', 'bossLeft', 'seconds', 'speed',
-  'robot', 'build', 'side', 'form', 'power', 'main', 'taken', 'passed', 'hurtBy', 'damageByWeapon']);
+  'robot', 'build', 'form', 'power', 'main', 'taken', 'passed', 'hurtBy', 'damageByWeapon']);
 const whole = (n: number, low = 0) => Number.isSafeInteger(n) && n >= low;
 const amount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER;
 const damages = (v: unknown, known: { has(id: string): boolean }) =>
@@ -54,8 +53,8 @@ function valid(r: HistoryRun): boolean {
     STAGES.some(s => s.id === r.stage) && typeof r.endless === 'boolean' && typeof r.won === 'boolean' &&
     typeof r.left === 'boolean' && !(r.won && (r.left || r.endless)) && whole(r.wave, 1) && (r.endless || r.wave <= TUNING.waves) &&
     (r.bossLeft === null || (!r.endless && amount(r.bossLeft) && r.bossLeft <= 1 && (!r.won || r.bossLeft === 0))) && whole(r.seconds) && SPEEDS.includes(r.speed) &&
-    (r.robot === 'rusty' || SETS.includes(r.robot)) && (r.build === null || r.build === 0 || r.build === 1) &&
-    (r.side === null || WAYS.includes(r.side)) && whole(r.form, 1) && r.form <= FORMS.length && whole(r.power) &&
+    (r.robot === 'rusty' || SETS.includes(r.robot)) && (r.build === null || [0, 1, 2].includes(r.build)) &&
+    whole(r.form, 1) && r.form <= FORMS.length && whole(r.power) &&
     weapons.has(r.main) && list(r.taken, MAX_PICKS) && list(r.passed, MAX_PASSED) &&
     (r.hurtBy === undefined || damages(r.hurtBy, sources)) &&
     ((r.left && r.damageByWeapon === undefined) || damages(r.damageByWeapon, weapons));

@@ -73,14 +73,14 @@ function gaps(careers: readonly Runs[]) {
   for (const career of careers) {
     let previous: number | undefined;
     career.forEach((r, i) => {
-      for (let j = 0; j < r.evolutions; j++) {
+      for (let j = 0; j < r.grown; j++) {
         if (previous !== undefined) intervals.push(i - previous);
         previous = i;
       }
     });
   }
-  return intervals.length ? 'Longest gap between evolutions was ' + count(Math.max(...intervals), 'run') + ' across ' + count(intervals.length, 'completed interval') + '.'
-    : 'No completed intervals between evolutions.';
+  return intervals.length ? 'Longest gap between growth steps was ' + count(Math.max(...intervals), 'run') + ' across ' + count(intervals.length, 'completed interval') + '.'
+    : 'No completed intervals between growth steps.';
 }
 
 const minimum = 30;

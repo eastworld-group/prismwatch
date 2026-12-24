@@ -32,11 +32,7 @@ export type RoadId = 'quiet' | 'short-cut' | 'supply' | 'storm' | 'nest' | 'patr
 /** Bosses live in the enemy pool too, so weapons need no special case. */
 /** `warhead` and `dart` are falling missiles: they come down at a slant, speed up, and blow up on the city. */
 export type EnemyId = 'warhead' | 'dart' | 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber' | BossId;
-/** Rusty's three paths. Each leads to two of the six robots. */
-export const WAYS = ['missile', 'laser', 'blade'] as const;
-export type WayId = (typeof WAYS)[number];
-
-/** Six robots, and six sets of items named after them. */
+/** Six sets of items. Each has two weapons, a special one that both can be merged into, a backpack and four pieces of armour. */
 export const SETS = ['rook', 'juno', 'nix', 'hive', 'isla', 'bram'] as const;
 export type SetId = (typeof SETS)[number];
 /** There is one robot, Rusty. The set of the weapon he wears decides how he fights. `rusty` is him with his popgun. */
@@ -51,9 +47,13 @@ export type ItemSlot = (typeof SLOTS)[number];
 /** D, C, B, A, S, SS, SSS. */
 export const ITEM_TIERS = [1, 2, 3, 4, 5, 6, 7] as const;
 export type ItemTier = (typeof ITEM_TIERS)[number];
-/** Set, place and tier, for example "rook-gun:2". Equal keys are equal items, so a bag is only counts. */
-export type ItemKey = `${SetId}-${ItemSlot}:${ItemTier}`;
-/** One of the twelve weapons: the suit it belongs to, and which of its two. What Rusty holds decides his path, his suit and how he fights. */
-export type GunId = `${SetId}-${0 | 1}`;
+/** One of the two weapons of a set, or 2 for its special weapon. */
+export type GunBuild = 0 | 1 | 2;
+/** One of the eighteen weapons. What Rusty holds decides how he fights and how he looks. */
+export type GunId = `${SetId}-${GunBuild}`;
+/** A kind of item, without its tier: "rook-0" is a weapon, "rook-armour" a piece of armour. */
+export type ItemKind = GunId | `${SetId}-${Exclude<ItemSlot, 'gun'>}`;
+/** Kind and tier, for example "rook-0:2" or "isla-core:5". Equal keys are equal items, so a bag is only counts. */
+export type ItemKey = `${ItemKind}:${ItemTier}`;
 export type CrateId = 'salvage' | 'prime';
 export type StageId = number;

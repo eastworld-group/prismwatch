@@ -2,8 +2,8 @@ import type { Build, Stance, Suit, Tier } from './contract';
 import type { Point, PartName } from '../../contracts/art';
 import type { ItemSlot } from '../../contracts/ids';
 import {
-  amber, on, pt, dist, angle, rad, at, along, xy, box, disc, e, p, f, g, facet, hub, band, mark, repeat, stud, tube, line, vents, shade, trim,
-  outer, inner, fine, ink, bs, b, bl, c, ls, l, ll, is, m, ml, t, glass, rs, r, rl, w, wl, ws, hot, sun
+  amber, on, pt, dist, angle, rad, at, along, xy, box, disc, e, p, f, g, facet, hub, band, mark, repeat, stud, tube, line, shade, trim,
+  outer, inner, fine, ink, bs, b, bl, c, ls, l, ll, is, m, ml, t, rs, r, rl, w, wl, ws, rim, hot, sun
 } from './kit';
 
 export type Tiers = Readonly<Record<ItemSlot, Tier>>;
@@ -15,11 +15,11 @@ export interface OutfitArt {
   gunBuild?: Build;
   flying: boolean;
   wingTier?: Tier;
-  side?: string;
   mate?: boolean;
 }
 const bare: Tiers = { gun: 0, pack: 0, armour: 0, core: 0, helmet: 0, glove: 0 };
-const scrap: Stance = { hip: 257, lean: 0, look: -6, feet: [146, 377], hand: [174, 387], aim: -51 };
+const scrap: Stance = { hip: 257, lean: 4, look: 0, feet: [146, 377], hand: [174, 387], aim: -51 };
+const tarnish = '#b18a4e', patina = '#76543b', rust = '#903c22';
 const bones = { spine: 169, headOffset: 109, thigh: 126, shin: 132, upper: 94, fore: 83, hand: 26 };
 const sole = 684 - outer / 2;
 const muzzle = pt(519, 66);
@@ -89,16 +89,42 @@ function boot(i: Tier, j: Limb, t: string) {
     line('M37 -2Q48 -5 57 1', wl, 3) + stud(29, 12, b, 3) +
     repeat([36, 51], x => line(`M${x} 32l2 -5`, ink, 3)));
 }
-function leg(suit: Suit | null, i: Tier, j: Limb, accent?: string) {
-  const t = suit?.coat[1] ?? m, plate = l, flag = trim(i), light = suit?.coat[2] ?? glass;
+// The exposed piston runs the full distance between two bearings.
+function piston(length: number, sleeve: number, width: number) {
+  return band(0, 0, 15, length, ml, outer) +
+    band(0, 5, width, sleeve, m, outer) + band(0, sleeve, width + 4, 12, c) +
+    line(`M${4 - width / 2} 18v${sleeve - 20}`, rim, 2.5);
+}
+function bearing(joint: Point, size: number) {
+  return hub(joint.x, joint.y, size, size, m, outer) + disc(joint.x, joint.y, size * .53, c, 3) +
+    at(joint, 0, line('M-4 3L4 -3', ink, 3));
+}
+const tape = p('M-16 -16L15 -12L13 14L-16 11Z', ws, inner) +
+  p('M-16 -6L17 -13V0L-15 8Z', w, 3) + line('M6 -7L12 -8', wl, 3);
+
+function bareLeg(j: Limb) {
+  const foot = j.near ?
+    p('M-12 23L-8 -4H8L22 23Z', m) +
+    p('M-24 23H48L60 16L65 27L52 36H-24Z', ml) + line('M-19 31H31', m, 4) :
+    p('M-21 -2Q10 -13 41 -3V32Q10 40 -21 32Z', '#737179') +
+    f('M-18 1L-2 5L-6 17L4 27L-18 30Z', m) +
+    line('M-21 0Q10 9 41 0M-22 31Q10 36 42 31', ink, 6) +
+    line('M9 13L36 10M9 22L36 19', m, 4);
+  return along(j.h, j.knee, piston(bones.thigh, 57, 23)) +
+    along(j.knee, j.ankle, piston(bones.shin, 76, 21) + (j.near ? xy(0, 59, tape, 8) : '')) +
+    bearing(j.h, 17) + bearing(j.knee, 18) +
+    at(j.ankle, j.tilt, foot + disc(0, 1, 12, patina, 5));
+}
+function leg(suit: Suit | null, i: Tier, j: Limb) {
+  if (!i || !suit) return bareLeg(j);
+  const [, t, light] = suit.coat, plate = l, flag = trim(i);
   return along(j.h, j.knee, facet('M-24 0Q-37 41 -20 76L-16 124H16L23 73Q32 41 24 0Z', m,
     'M-24 0L23 2L26 35L2 49L-8 43L1 58L-11 58L-2 83L-20 74L-27 51Z',
     'M21 31L22 58L10 73L13 61L2 64Z', 'M-24 26L-20 55L-14 70L-22 62Z') +
     (i >= 2 ? facet('M-26 24Q-33 43 -22 72L12 83L25 73L28 25Z', i >= 3 ? is : l,
       'M-26 24L26 26L25 39L-10 46L-4 74L-21 70Z', 'M11 47L25 39L23 71L11 77Z', 'M-24 37L-18 68L-23 64Z', inner) : '') +
-    (i >= 4 ? line('M-13 52L2 54L13 45M-13 61L2 63L13 54', w, 3.5) :
-      i === 0 && j.near ? xy(-8, 55, box(-11, -13, 24, 23, 4, l, 3) + line('M-14 -5H-7M-14 3H-7M9 1H16', w, 2.5), -16) : '') +
-    band(0, 82, 46, 17, accent ?? flag)) +
+    (i >= 4 ? line('M-13 52L2 54L13 45M-13 61L2 63L13 54', w, 3.5) : '') +
+    band(0, 82, 46, 17, flag)) +
     hub(j.h.x, j.h.y, 26, 26, m, outer) +
     along(j.knee, j.ankle, facet('M-21 0L-30 40Q-32 77 -21 111L-22 132H20L19 107L29 43L21 0Z', plate,
       'M-29 31L25 36L25 55L-6 65L1 104L-21 113L-28 84Z',
@@ -108,32 +134,43 @@ function leg(suit: Suit | null, i: Tier, j: Limb, accent?: string) {
       (i >= 3 ? p('M-29 34L-16 40L-11 90L-21 105L-29 73Z', m, inner) +
         line('M-22 52L-18 85', light, 4) +
         f('M14 57L24 50L15 85Z', wl) : line('M-18 46L-10 94', shade(plate), 3)) +
-      band(0, 101, 50, 18, i >= 3 ? b : l) + stud(-7, 110) + (i && suit ? suit.greave(i, j.near) : '')) +
-    hub(j.knee.x, j.knee.y, 24, 24, m, outer) + hub(j.knee.x + 3, j.knee.y - 2, 17, 17, i ? b : c) +
+      band(0, 101, 50, 18, i >= 3 ? b : l) + stud(-7, 110) + suit.greave(i, j.near)) +
+    hub(j.knee.x, j.knee.y, 24, 24, m, outer) + hub(j.knee.x + 3, j.knee.y - 2, 17, 17, b) +
     (i >= 3 ? disc(j.knee.x + 4, j.knee.y - 2, 7, i >= 6 ? light : t, 3) :
       xy(j.knee.x, j.knee.y, line('M-2 -1L7 -5', bs, 3))) + boot(i, j, t);
 }
-function arm(suit: Suit | null, i: Tier, j: Limb, accent?: string) {
+
+function upperArm(suit: Suit | null, i: Tier, j: Limb) {
+  if (!i || !suit) return along(j.shoulder, j.elbow, piston(bones.upper, 37, 20)) + bearing(j.shoulder, 21);
   return along(j.shoulder, j.elbow, p('M-20 0L-25 39L-16 88H17L24 38L20 0Z', ls) +
-    f('M-12 24L20 15L20 41L3 72L-3 48L-16 46Z', l) + band(0, 49, 47, 16, accent ?? trim(i))) +
+    f('M-12 24L20 15L20 41L3 72L-3 48L-16 46Z', l) + band(0, 49, 47, 16, trim(i))) +
     hub(j.shoulder.x, j.shoulder.y, 32, 32, m, outer) +
-    (suit && i ? at(j.shoulder, 0, suit.shoulder(i, j.near)) : xy(j.shoulder.x, j.shoulder.y, facet('M-38 7Q-42 -36 -5 -38Q29 -40 36 -4L14 20L-36 21Z', l,
-      'M-37 10Q-41 -23 -17 -31Q-27 -12 -13 -5L12 -2L24 -7L11 12L-31 19Z',
-      'M-15 -32Q17 -44 32 -10L16 -4L12 -18L3 -23L8 -23Z', 'M-34 5Q-39 -15 -22 -25L-29 -13L-28 5Z') +
-      line('M-24 -9L-22 -4M-16 -8L-14 -3M1 -32Q17 -30 23 -20', ll, 3) +
-      facet('M-37 8L14 6L34 -10L38 1L17 20L-36 21Z', trim(i),
-        'M-36 9H-16L-14 20L-35 20Z', 'M14 6L34 -10L37 0L17 19Z', '', inner) + stud(-22, 14, b, 3), j.near ? -18 : 15)) +
-    along(j.elbow, j.wrist, band(0, 2, 30, 63, m, outer) +
-      tube('M-15 9L-23 19L-21 61', ml, 7) + line('M-22 21L-21 39', wl, 3) +
-      facet('M-26 35L-10 29H27L21 76L-20 77Z', i ? l : c,
-        'M-23 36L-11 31L-7 71L-19 72Z', 'M8 31H21L16 71L9 70Z', 'M-20 36L-15 64L-19 60Z') +
-      (i >= 3 ? band(-13, 36, 22, 28, m, 3) + line('M-13 40V59', suit?.coat[2] ?? glass, 5) :
-        line('M-11 35L-7 62', ink, 2.5)) +
-      band(0, 68, 52, 20, i >= 3 ? b : l, outer) + stud(-5, 78) + (suit && i ? suit.bracer(i, j.near) : '')) +
+    at(j.shoulder, 0, suit.shoulder(i, j.near));
+}
+
+function forearm(suit: Suit | null, i: Tier, j: Limb) {
+  if (!i || !suit) return along(j.elbow, j.wrist, piston(bones.fore + 12, 31, 19)) + bearing(j.elbow, 16);
+  return along(j.elbow, j.wrist, band(0, 2, 30, 63, m, outer) +
+    tube('M-15 9L-23 19L-21 61', ml, 7) + line('M-22 21L-21 39', wl, 3) +
+    facet('M-26 35L-10 29H27L21 76L-20 77Z', l,
+      'M-23 36L-11 31L-7 71L-19 72Z', 'M8 31H21L16 71L9 70Z', 'M-20 36L-15 64L-19 60Z') +
+    (i >= 3 ? band(-13, 36, 22, 28, m, 3) + line('M-13 40V59', suit.coat[2], 5) :
+      line('M-11 35L-7 62', ink, 2.5)) +
+    band(0, 68, 52, 20, i >= 3 ? b : l, outer) + stud(-5, 78) + suit.bracer(i, j.near)) +
     hub(j.elbow.x, j.elbow.y, 21, 21, m, outer) + hub(j.elbow.x, j.elbow.y, 13, 13, c) +
     xy(j.elbow.x, j.elbow.y, line('M-5 5L5 -4', ink, 3));
 }
+function arm(suit: Suit | null, tiers: Tiers, j: Limb) {
+  return upperArm(suit, tiers.armour, j) + forearm(suit, tiers.glove, j);
+}
 function mitten(i: Tier) {
+  if (!i) return xy(0, bones.hand,
+    p('M-17 -21L16 -19Q31 -14 28 6L22 23L10 29L-12 28L-24 20L-27 2Z', r) +
+    f('M-16 -18L-12 -12L-19 4L-10 20L20 17L9 26L-10 25L-21 18L-24 1Z', rs) +
+    line('M-10 26V19M2 27V20M13 24V19', ink, 3) +
+    p('M10 -17Q29 -22 31 0L24 9L14 6L10 -3', r, inner) +
+    p('M-18 -7L1 -13L8 5L-12 12Z', '#b5744b', inner) +
+    line('M-13 -11L-10 -5M-3 4L-1 10', w, 3));
   return xy(0, bones.hand, facet('M-21 -22L16 -23Q33 -21 33 0L28 20L14 31L-13 32Q-31 25 -30 4Z', r,
     'M-25 -12L-20 -21L18 -22L22 -8L-10 -11L-17 5L-10 17L8 22L26 16L13 31L-11 31L-29 19Z',
     'M-12 -6L3 -6L-2 3L4 11L-13 7Z', 'M-26 1L-18 22L-25 17Z') +
@@ -143,14 +180,39 @@ function mitten(i: Tier) {
     p('M12 -19Q27 -23 33 -11L36 1L30 10Q18 15 13 6L8 -2', r, inner) + f('M16 -15L25 -15L31 -6L28 3Z', rl));
 }
 
+// The small pilot fire sits inside the cage. A fitted core bolts onto its front.
+function fire() {
+  return hub(0, 0, 23, 26, m, 6) + e(2, 1, 16, 19, hot) +
+    f('M-10 8Q-13 1 -6 -5L-2 1L5 -13Q6 -6 12 1Q15 12 3 14Q-6 15 -10 8Z', sun) +
+    e(2, 0, 39, 39, 'url(#amber)', 0);
+}
+
+function ribs(port: string) {
+  const rib = tube('M-47 0Q-3 24 51 0', tarnish, 10) + line('M-46 2L-14 13', patina, 4);
+  return band(0, -64, 29, 74, m, outer) +
+    tube('M-64 7L-11 -10L40 -6', m, 16) +
+    band(-7, 0, 23, 168, ml, outer) +
+    repeat([24, 55, 86, 118, 138], y => band(-7, y, 34, 13, m)) +
+    hub(-3, 165, 14, 14, ml) + disc(-3, 165, 6, is, 3) +
+    tube('M-35 -2Q-72 46 -32 88L-7 105L37 82Q70 58 38 -3', m, 11) +
+    (port ? '' : xy(22, 49, fire())) +
+    xy(0, 8, rib) +
+    tube('M-49 42Q-20 59 2 65Q34 81 54 48', tarnish, 10) +
+    f('M-48 37L-30 47L-31 51L-22 52L-18 60L-44 49Z', rust) +
+    xy(2, 82, g('scale(.83 1)', rib)) +
+    (port ? xy(22, 49, port) : '');
+}
+
 function torso(suit: Suit | null, i: Tier, core: Tier, mate = false) {
-  const plate = mate ? m : i >= 3 && suit ? suit.coat[0] : l;
+  const port = suit && core ? suit.core(core) : '';
+  if (!suit || !i) return ribs(port);
+  const plate = mate ? m : i >= 3 ? suit.coat[0] : l;
   return band(0, -58, 54, 62, m, outer) +
     band(0, -50, 56, 17, b) +
     p('M-46 171L-42 113L-61 44H63L48 114L48 174L23 193H-13Z', m) +
     f('M-44 149H50L42 170L10 173L-18 184L-45 171Z', is) +
     p('M-8 155L0 177L26 183L44 172L47 153Z', i >= 3 ? plate : ls, inner) +
-    hub(-33, 171, 21, 21, m, inner) + hub(-34, 172, 13, 13, i ? b : c, inner) +
+    hub(-33, 171, 21, 21, m, inner) + hub(-34, 172, 13, 13, b, inner) +
     band(0, 78, 94, 49, m, outer) + line("M-44 107Q6 118 45 107", ink, 4) +
     facet('M-44 87Q-77 61 -73 21Q-72 -19 -23 -21H29Q87 -18 71 54L52 93Q6 117 -44 87Z', plate,
       'M-47 83L-68 28L-39 -9L31 8L-4 43Q-1 83 44 92Q8 109 -47 83Z',
@@ -160,19 +222,37 @@ function torso(suit: Suit | null, i: Tier, core: Tier, mate = false) {
     xy(-32, 39, box(-16, -14, 32, 28, 4, b) + box(-9, -7, 18, 14, 1, l) + line("M-12 1H2", b, 4), -14) +
     p('M43 -18L60 -11L57 58L37 59Z', l, inner) +
     (i >= 3 ? p('M-15 61L-2 76L26 86L53 74L62 65L54 89Q12 113 -16 86Z', trim(i), inner) : '') +
-    (suit && i ? suit.chest(i) : '') +
+    suit.chest(i) +
     (mate ? p('M-62 -21L-29 -12L-35 22L-21 34L-37 106L-54 79Z', m, inner) +
       line('M-52 -9L-42 23L-28 36L-37 84', ml, 5) + stud(-42, 54) : '') +
-    (suit && core ? xy(22, 49, suit.core(core)) :
-      hub(22, 49, 38, 40, i ? trim(i) : c, outer) + e(24, 49, 29, 31, is) + e(26, 49, 20, 22, hot) +
-      f('M12 55Q15 49 21 44L25 49L31 33Q47 53 33 65L20 66Z', sun) +
-      e(26, 49, 34, 35, 'url(#amber)', 0) +
-      (i >= 3 ? line('M13 34V65M38 33V65', is, 3.5) + line('M-8 43Q-7 28 6 22', wl, 3) : '')) +
-    band(0, 120, 117, 34, l, outer) + band(28, 117, 44, 40, i ? trim(i) : b) + box(15, 126, 26, 22, 3, ls) + line("M15 137H30", b, 5) + stud(-8, 136) +
+    xy(22, 49, port || e(0, 0, 31, 34, is, 5) + fire()) +
+    band(0, 120, 117, 34, l, outer) + band(28, 117, 44, 40, trim(i)) + box(15, 126, 26, 22, 3, ls) + line("M15 137H30", b, 5) + stud(-8, 136) +
     xy(-43, 142, band(0, -22, 48, 49, l, outer) + p('M-24 -15V1L0 10L24 1V-15Z', ll, inner) + band(0, 0, 14, 18, l, 3) + stud(0, 9), 8);
 }
 
+function bareSkull() {
+  const stem = 'M-84 -40L-72 -20L-59 -23L-42 -6';
+  const key = 'M0 0C-8 -22 -32 -8 -18 4Q-10 10 0 0C8 -22 32 -8 18 4Q10 10 0 0';
+  const lens = (x: number, radius: number, cracked: boolean) =>
+    xy(x, cracked ? 0 : -6, e(0, 0, radius, 21, patina, 5) +
+      e(1, 0, radius - 5, 16, cracked ? '#162026' : '#ebffff', inner) +
+      (cracked ? line('M-6 -14L2 -5L-4 3L5 14M2 -5L9 -4L13 -8', '#b6cace', 5) :
+        f('M-7 1Q0 8 10 0Q7 13 1 13Q-4 13 -7 1Z', rim)));
+  return line(stem, ink, 16) + xy(-84, -40, line(key, ink, 14), -31) +
+    line(stem, tarnish, 9) + xy(-84, -40, line(key, tarnish, 7), -31) +
+    p('M-48 30L-55 -5Q-54 -31 -39 -44Q-21 -39 -16 -58Q45 -75 60 -13L57 32L43 57L10 64L-20 55Z', tarnish) +
+    f('M-17 -53Q-40 -9 -9 28L-16 52L-45 28L-52 -6Q-50 -31 -39 -40L-24 -36Z', patina) +
+    f('M-39 -41Q-23 -38 -16 -55L-19 -38L-10 -36L-26 -31Z', ls) +
+    f('M-5 -57L16 -57L14 -50L22 -48L18 -39L9 -40L5 -32L-3 -37L-8 -34L-12 -46Z', rust) +
+    line('M26 -48L38 -40', w, 5) +
+    p('M-30 28L5 29L57 16L56 43L43 56L14 63L-9 56Z', tarnish, 5) +
+    f('M-24 31H-3L12 53L48 48L42 54L15 60L-8 54Z', patina) +
+    f('M26 26L54 20L53 37L43 44L35 37L28 40L31 32Z', rust) +
+    disc(-5, 43, 4, patina, 3) + disc(43, 34, 4, tarnish, 3) +
+    lens(44, 17, false) + lens(2, 21, true) + disc(-33, 9, 4, tarnish, 3);
+}
 function skull(i: Tier, t: string) {
+  if (!i) return bareSkull();
   const cap = i >= 2 ? t : l, visor = i >= 4 ? w : i >= 2 ? b : c;
   const key = 'M0 -61C-21 -100 -43 -47 -12 -51Q-6 -51 0 -61C21 -100 43 -47 12 -51Q6 -51 0 -61';
   const lens = (x: number, y: number, rx: number, ry: number) => hub(x, y, rx, ry, i >= 4 ? w : b, inner) +
@@ -205,11 +285,15 @@ function skull(i: Tier, t: string) {
     (i >= 2 ? mark(-56, 15, i >= 4 ? wl : bl, .82) : line('M-61 20L-51 10', ink, 3)) +
     line('M-69 0Q-65 -5 -58 -7', wl, 3) +
     (i >= 3 ? stud(-36, 30, visor, 5) + stud(-44, 38, visor, 4) : '') +
-    (i >= 6 ? xy(-66, 26, band(0, 0, 18, 21, visor) + disc(0, 21, 9, t) + disc(1, 20, 5, wl, 0), 24) : '') +
-    (i === 0 ? xy(-40, -40, box(-15, -11, 30, 23, 4, ll) +
-      line('M-8 -14V-7M1 -14V-7M10 -14V-7M-8 8V14M2 8V14M10 8V14', w, 2.5), -24) + line('M8 -6L4 4L14 9L9 15L14 24M14 9L20 8') : '');
+    (i >= 6 ? xy(-66, 26, band(0, 0, 18, 21, visor) + disc(0, 21, 9, t) + disc(1, 20, 5, wl, 0), 24) : '');
 }
 function scarf(s: Rig, i: Tier) {
+  if (!i) return at(s.chest, s.lean,
+    p('M-23 -23C-69 -13 -79 -60 -129 -47L-109 -39L-127 -29L-100 -31L-110 -19C-81 -33 -70 5 -29 -7Z', '#b03b38') +
+    f('M-102 -34Q-78 -32 -70 -25L-82 -26L-57 -12Q-73 -16 -89 -26L-101 -25Z', rs) +
+    p('M-35 -35Q-4 -24 34 -36L37 -16Q5 -1 -34 -14Z', '#b03b38') +
+    f('M-31 -30Q-8 -20 12 -24L-8 -16L20 -14Q-5 -10 -31 -17Z', rs) +
+    line('M12 -25L30 -31', r, 4));
   return at(s.chest, s.lean, facet('M-28 -13C-111 -40 -124 -128 -220 -94L-182 -83L-207 -51C-141 -91 -126 3 -37 -2Z', r,
     'M-182 -83Q-143 -88 -111 -45L-136 -60Q-108 -22 -49 -23L-32 -6C-132 2 -143 -89 -206 -52Z',
     'M-208 -94Q-165 -112 -126 -80L-156 -89L-150 -84Z') +
@@ -221,28 +305,22 @@ function scarf(s: Rig, i: Tier) {
     (i >= 3 ? line('M-166 -95L-176 -69M-159 -93L-170 -67', w, 3) : ''));
 }
 
-function bottle() {
-  return band(0, -100, 34, 30, b, outer) +
-    facet('M-33 56V4L-24 -5L-33 -22V-49Q-33 -84 0 -85Q33 -84 33 -49V56L15 73H-15Z', m,
-      'M-30 50V9L-23 -8L-31 -30Q-34 -73 -5 -79L-14 -55V32L23 49L16 71H-12Z',
-      'M8 -75Q27 -68 27 -48L20 34L9 42Z', 'M-28 -26L-30 -43Q-32 -61 -18 -68Z') +
-    f('M-23 -5L-8 -15L-14 -7L-2 -2L-26 3Z', ml) +
-    repeat([-36, 40], y => xy(0, y, tube('M-35 0H35', ws, 14) +
-      repeat([-27, -15, -3, 9, 21], x => line(`M${x} -6l-6 12`, ls, 2.5) + line(`M${x + 3} -5l-3 6`, w, 3)), y / 5)) +
-    p('M-16 62H16L29 98H-29Z', m) + band(0, 61, 42, 13, b) + band(0, 91, 63, 14, m, outer);
-}
 function popgun() {
-  const ring = (x: number, y: number, len: number, width: number, a: string, weight = inner) => xy(x, y, band(0, 0, width, len, a, weight), -90);
-  const pop = ring(-35, -38, 19, 25, m) + ring(-24, -38, 60, 43, c, outer) + ring(33, -39, 68, 29, m, outer) +
-    box(41, -57, 46, 36, 10, hot) + box(46, -52, 35, 19, 7, sun, 0) + line('M51 -48H67', wl, 4) +
-    ring(35, -39, 10, 38, c) + ring(82, -39, 10, 38, c) +
-    ring(96, -39, 18, 42, b, outer) + e(114, -39, 7, 18, is) +
-    hub(-8, -38, 11, 11, b) + line('M-11 -35L-5 -41', ink, 3) + vents(12, -45, 3, 7, 13) +
-    p('M10 -60L18 -69H26V-60Z', b, inner);
-
-  return pop + box(-12, -26, 24, 60, 5, l) + band(0, 25, 32, 12, c);
+  // The handle and elbow are crooked, but the lip still meets the bore at (114, -39).
+  return p('M-15 -29L8 -48L36 -40L27 -19L12 -14L15 42L-12 48Z', '#a16037') +
+    line('M-5 39L-6 16M-6 -25L18 -38', ls, 4) +
+    p('M13 -51L49 -65L74 -51L114 -54V-24L68 -23L46 -36L22 -24Z', m) +
+    f('M22 -50L48 -60L72 -46L109 -50V-41L70 -39L46 -51L25 -42Z', ml) +
+    xy(33, -46, tape, -21) +
+    box(101, -58, 13, 38, 3, ml, 5) + e(114, -39, 6, 18, ink, 3) +
+    tube('M128 -30C112 24 42 54 47 -35', '#ceb48b', 5) +
+    p('M113 -50L143 -57L143 -21L113 -28Z', '#c3854d', 5) +
+    e(143, -39, 6, 18, '#e5b97a', 4) + disc(128, -36, 3, l, 0);
 }
-function fingers() {
+function fingers(i: Tier) {
+  if (!i) return box(-20, -11, 38, 36, 7, m, 6) +
+    repeat([-11, 1, 13], y => band(6, y, 31, 12, ml, 3)) +
+    p('M-20 6Q-28 -16 -11 -18L6 -16L4 -6L-8 -4L-9 7Z', c, inner);
   return box(-26, -15, 52, 44, 12, ls, outer) +
     repeat([-13, 1, 14], y => band(6, y, 37, 14, l, 3)) +
     facet('M-25 6Q-33 -13 -16 -19L6 -18Q16 -15 11 -6L-5 1L-10 12Z', l,
@@ -258,12 +336,12 @@ export function helmet(suit: Suit | null, i: Tier, build: Build = null) {
   return skull(i, suit?.coat[1] ?? t) + (i && suit ? suit.helmet(i, build) : '');
 }
 export function glove(suit: Suit | null, i: Tier) {
-  return band(0, -16, 52, 21, l) + mitten(i) + (i && suit ? suit.glove(i) : '');
+  return (i ? band(0, -16, 52, 21, l) : band(0, -5, 31, 17, rs)) + mitten(i) + (i && suit ? suit.glove(i) : '');
 }
 
 interface Layer { name: PartName; pivot: Point; svg: string; }
 export function layers(opts: OutfitArt) {
-  const { suit, build, gunBuild = build, flying, side, mate } = opts;
+  const { suit, build, gunBuild = build, flying, mate } = opts;
   const tiers = suit ? opts.tiers : bare;
   const rig = skeleton(opts);
   const { far, near, chest, hip, head, neck, aim, lean, look, pack, packTilt } = rig;
@@ -273,16 +351,23 @@ export function layers(opts: OutfitArt) {
   }
   const wings = opts.wingTier ?? tiers.pack;
   if (suit && wings >= 4) add('wings', pack, at(pack, packTilt, suit.wings(wings, build)));
-  add('back', chest, at(pack, packTilt, box(16, -15, 110, 40, 9, m, outer) +
-    (suit && tiers.pack ? suit.pack(tiers.pack, build, flying) : bottle())));
+  // Wings follow the form. If the pack is gone, hinge them directly to the spine.
+  let rack = '';
+  if (suit && tiers.pack) {
+    rack = box(16, -15, tiers.armour ? 110 : 139, 40, 9, m, outer) + suit.pack(tiers.pack, build, flying);
+  } else if (suit && wings >= 4) {
+    rack = tube('M-29 -31L0 0H150', m, 18) + hub(0, 0, 25, 25, c, outer);
+  }
+  add('back', chest, rack ? at(pack, packTilt, rack) : '');
   const tails = (back: boolean) => {
     if (!suit || !tiers.armour) return '';
     const cloth = suit.tails(tiers.armour, back);
     return at(hip, 0, mate ? cloth.replaceAll(suit.coat[0], ls).replaceAll(suit.coat[1], m) : cloth);
   };
-  add('legs', hip, tails(true) + leg(suit, tiers.armour, far, side) + leg(suit, tiers.armour, near, side));
-  add('prop', far.palm, at(far.palm, aim, suit && tiers.gun ? suit.gun(tiers.gun, gunBuild) : popgun()) + at(far.palm, aim, fingers()));
-  add('armFront', far.shoulder, arm(suit, tiers.armour, far, side));
+  const axle = tiers.armour ? '' : at(hip, 0, tube('M-34 0H32', m, 18));
+  add('legs', hip, tails(true) + axle + leg(suit, tiers.armour, far) + leg(suit, tiers.armour, near));
+  add('prop', far.palm, at(far.palm, aim, suit && tiers.gun ? suit.gun(tiers.gun, gunBuild) : popgun()) + at(far.palm, aim, fingers(tiers.glove)));
+  add('armFront', far.shoulder, arm(suit, tiers, far));
   add('body', chest, tails(false) + at(chest, lean, torso(suit, tiers.armour, tiers.core, mate)));
   // Wingmates wear a folded side cap with a brass cockade.
   const hat = mate ? skull(tiers.helmet, suit?.coat[1] ?? m) +
@@ -291,10 +376,9 @@ export function layers(opts: OutfitArt) {
     p('M-84 -42L-31 -37L56 -50L71 -35L-14 -27L-68 -12Z', ls, inner) +
     line('M-72 -31L-38 -27L52 -43', trim(tiers.helmet), 5) + hub(-46, -38, 16, 16, b) + mark(-46, -38, wl) :
     helmet(suit, tiers.helmet, build);
-  add('head', neck, scarf(rig, tiers.helmet) + at(head, look, hat +
-    (side ? line('M-22 -12L12 -16L33 -11L66 -20', side, 5) : '')));
+  add('head', neck, scarf(rig, tiers.helmet) + at(head, look, hat));
   const fist = glove(suit, tiers.glove);
-  add('armBack', near.shoulder, arm(suit, tiers.armour, near, side) + along(near.wrist, near.palm,
+  add('armBack', near.shoulder, arm(suit, tiers, near) + along(near.wrist, near.palm,
     mate ? fist.replaceAll(r, l).replaceAll(rs, ls).replaceAll(rl, ll) : fist));
   return { rig, parts };
 }

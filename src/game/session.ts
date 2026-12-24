@@ -31,7 +31,7 @@ export interface SessionOptions {
 export class Session {
   private sim!: Sim;
   private log!: BattleLog;
-  private gear!: Pick<HistoryRun, 'side' | 'form' | 'build' | 'power'>;
+  private gear!: Pick<HistoryRun, 'form' | 'build' | 'power'>;
   private readonly storage: Box;
   private readonly clock = new FixedClock();
   private speed: Speed = 1;
@@ -111,8 +111,8 @@ export class Session {
 
   private launchGear(run?: HistorySnapshot) {
     const save = loadSave(this.storage);
-    const { form, side, build } = run?.outfit ?? outfit(save);
-    this.gear = { form, side, build, power: run?.startingPower ?? power(save) };
+    const { form, build } = run?.outfit ?? outfit(save);
+    this.gear = { form, build, power: run?.startingPower ?? power(save) };
   }
 
   private remember(result?: RunResult, waiting?: number) {

@@ -1,12 +1,12 @@
 import type { ArtPart, Bolt, CharacterArt, Mount, Point } from '../contracts/art';
 import type { HeroRank, Outfit } from '../contracts/view';
-import { SETS, SLOTS, WAYS, type ItemKey, type ItemSlot, type ItemTier, type SetId } from '../contracts/ids';
+import { SETS, SLOTS, type ItemKey, type ItemSlot, type ItemTier, type SetId } from '../contracts/ids';
 import { SET_DEFS } from '../data/items';
 import { WEAPONS } from '../data/weapons';
 import { SOCKETS } from './kit';
 import { armour, glove, helmet, layers, type OutfitArt, type Tiers } from './steam/base';
 import type { Suit } from './steam/contract';
-import { glowPaint, disc, g, on, round } from './steam/kit';
+import { at, glowPaint, disc, g, hub, m, ml, on, rim, round, tube } from './steam/kit';
 import { juno } from './steam/suits/juno';
 import { isla } from './steam/suits/isla';
 import { rook } from './steam/suits/rook';
@@ -19,25 +19,22 @@ export { getMountArt };
 
 const suits: Readonly<Record<SetId, Suit>> = { rook, hive, juno, isla, nix, bram };
 
-export const enamel = { missile: '#ff5d22', laser: '#46ecff', blade: '#d582ff' };
-
 // Short namespaces matter here: every paint reference repeats the key.
-export function outfitKey({ items, weapons, form, robot, side, build }: Outfit): string {
+export function outfitKey({ items, weapons, form, robot, build }: Outfit): string {
   // Mixed radix: 43 choices per unbound slot (empty or six sets x seven tiers).
   const gear = SLOTS.reduce((key, slot) => {
     const item = items[slot];
     const code = item ? (robot ? 0 : SETS.indexOf(item.set) * 7) + item.tier : 0;
     return key * (robot ? 8 : 43) + code;
   }, 0);
-  const road = ((form * 7 + (robot ? SETS.indexOf(robot) + 1 : 0)) * 4 +
-    (side ? WAYS.indexOf(side) + 1 : 0)) * 4 + (build ?? 3);
+  const look = (form * 7 + (robot ? SETS.indexOf(robot) + 1 : 0)) * 4 + (build ?? 3);
   const guns = weapons.map(w => (WEAPONS.findIndex(d => d.id === w) + 1).toString(36)).join('');
-  return 'r' + road.toString(36).padStart(2, '0') + gear.toString(36) + '-' + guns;
+  return 'r' + look.toString(36).padStart(2, '0') + gear.toString(36) + '-' + guns;
 }
 const third = ({ x, y }: Point) => ({ x: round(x / 3), y: round(y / 3) });
 const definition = (set: SetId) => SET_DEFS.find(s => s.id === set)!;
 
-// Before choosing a road a mismatched gun must still bring its own grip distance.
+// With bare hands every piece keeps the style of its own set. A weapon gives them all one style.
 function tailor({ robot, items }: Outfit): Suit | null {
   if (robot) return suits[robot];
   const first = items.armour ?? items.gun ?? items.pack ?? items.helmet ?? items.glove ?? items.core;
@@ -53,6 +50,7 @@ function tailor({ robot, items }: Outfit): Suit | null {
     pack: (t, b, flying) => pack.pack(t, b, flying),
     wings: (t, b) => pack.wings(t, b),
     helmet: (t, b) => donor('helmet').helmet(t, b),
+    bracer: (t, near) => donor('glove').bracer(t, near),
     glove: t => donor('glove').glove(t),
     core: t => donor('core').core(t),
   };
@@ -64,7 +62,6 @@ export function fitting(o: Outfit): OutfitArt {
     tiers: Object.fromEntries(SLOTS.map(slot => [slot, o.items[slot]?.tier ?? 0])) as Tiers,
     gunBuild: o.build, build: o.form >= 5 ? o.build : null,
     flying: o.form >= 4, wingTier: o.form,
-    ...(o.side && o.form >= 3 ? { side: enamel[o.side] } : {}),
   };
 }
 
@@ -82,13 +79,16 @@ const flare: Record<SetId, readonly [string, string, string]> = {
 };
 
 /** Six places that stay visible on every suit and leave his face and chest free: round the pack, on the shoulders, along the belt. */
-function bolts({ pack, packTilt, near, far, lean }: ReturnType<typeof layers>['rig']): Bolt[] {
+function bolts({ pack, packTilt, near, far, lean }: ReturnType<typeof layers>['rig'], tiers: Tiers): Bolt[] {
+  const pad = tiers.armour ? 1 : .5;
   return [
-    { ...third(on(near.shoulder, lean, -16, -24)), turn: -30, over: 'armBack' },
-    { ...third(on(far.h, 0, 22, -30)), turn: 82, over: 'body' },
-    { ...third(on(pack, packTilt, -62, 8)), turn: -84, over: 'back' },
-    { ...third(on(near.h, 0, -34, 4)), turn: -128, over: 'body' },
-    { ...third(on(pack, packTilt, -30, -84)), turn: packTilt - 22, over: 'back' },
+    { ...third(on(near.shoulder, lean, -16 * pad, -24 * pad)), turn: -30, over: 'armBack' },
+    { ...third(tiers.armour ? on(far.h, 0, 22, -30) : far.h), turn: 82, over: 'body' },
+    tiers.pack ? { ...third(on(pack, packTilt, -62, 8)), turn: -84, over: 'back' } :
+      { ...third(on(near.shoulder, lean, -16, 5)), turn: -86, over: 'back' },
+    { ...third(on(near.h, 0, tiers.armour ? -34 : -10, 4)), turn: -128, over: 'body' },
+    tiers.pack ? { ...third(on(pack, packTilt, -30, -84)), turn: packTilt - 22, over: 'back' } :
+      { ...third(on(far.shoulder, lean, 13, 10)), turn: 120, over: 'back' },
     { ...third(on(far.shoulder, lean, 0, -16)), turn: 38, over: 'body' },
   ];
 }
@@ -97,25 +97,26 @@ function draw(outfit: Outfit, id: string, mate: boolean): CharacterArt {
   const { form, robot, weapons } = outfit;
   const options = fitting(outfit);
   const { rig, parts: layers600 } = layers({ ...options, mate });
-  const { pack, packTilt, near, far } = rig;
-  const mount = (offset: number): Mount => ({
-    ...third(on(pack, packTilt, offset, -76)), part: 'back', turn: packTilt, scale: .42,
+  const { pack, packTilt, near, far, chest, lean } = rig;
+  const { tiers } = options;
+  // An advanced gun can bring a second device before there is a pack to carry it.
+  const rail = !tiers.pack && weapons[1] ? at(chest, lean,
+    tube('M-65 7L-110 -4H-151', m, 14) + hub(-151, -4, 12, 12, ml)) : '';
+  const mount = (offset: number, shoulder: Point, turn: number): Mount => ({
+    ...third(tiers.pack ? on(pack, packTilt, offset, -76) : shoulder),
+    part: 'back', turn: tiers.pack ? packTilt : turn, scale: .42,
   });
   const mounts = {
-    left: mount(-28), right: mount(39),
-    hipLeft: { ...third(on(near.h, 0, -24, 40)), part: 'body', turn: -44, scale: .52 },
-    hipRight: { ...third(on(far.h, 0, 24, 40)), part: 'body', turn: 44, scale: .52 },
+    left: mount(-28, far.shoulder, 42), right: mount(39, on(chest, lean, -151, -4), lean - 82),
+    hipLeft: { ...third(tiers.armour ? on(near.h, 0, -24, 40) : near.h), part: 'body', turn: -44, scale: .52 },
+    hipRight: { ...third(tiers.armour ? on(far.h, 0, 24, 40) : far.h), part: 'body', turn: 44, scale: .52 },
   } as const;
   const carried = [mounts.left, mounts.right].map((m, i) => {
     const w = weapons[i];
     return w ? device(w, m) : '';
   }).join('');
-  // Without its weapon he is dressed for a run, where the side weapon is bolted on with its rank.
-  const extra = options.side && weapons[2];
-  const holster = extra ? device(extra, mounts.hipLeft) : '';
   // Allow for the opened cape, raised mask, boilers and gun rings even
   // when high-tier equipment is worn before the first flight.
-  const { tiers } = options;
   const margins: Partial<Record<ArtPart['name'], number>> = {
     wings: [0, 24, 36, 45][form - 4] ?? 0,
     back: tiers.pack >= 5 ? 18 : 0,
@@ -125,23 +126,23 @@ function draw(outfit: Outfit, id: string, mate: boolean): CharacterArt {
   };
   const parts: ArtPart[] = layers600.map(({ name, pivot, svg }, z) => {
     const bleed = margins[name];
-    const device = name === 'back' ? carried : name === 'body' ? holster : '';
+    const device = name === 'back' ? carried : '';
     return {
       name, z, pivot: third(pivot), ...(bleed ? { bleed } : {}),
-      svg: texture(id + '-' + z, g('scale(.333333333)', svg) + device),
+      svg: texture(id + '-' + z, g('scale(.333333333)', svg + (name === 'back' ? rail : '')) + device),
     };
   });
   const { x, y } = SOCKETS.muzzle;
   const gun = outfit.items.gun;
-  const tint = gun ? flare[robot ?? gun.set][options.gunBuild ?? 0] : undefined;
+  const tint = gun ? flare[robot ?? gun.set][options.gunBuild ?? 0] : rim;
   parts.push({
     name: 'glow', z: parts.length, pivot: third(far.palm), blend: 'add',
-    svg: texture(id + '-light', disc(x, y, 11, 'url(#amber)', 0), tint),
+    svg: texture(id + '-light', disc(x, y, gun ? 11 : 5, 'url(#amber)', 0), tint),
   });
   return {
     id, name: mate && robot ? definition(robot).name : 'Rusty', author: 'codex',
     idea: 'A patched boiler pilot dresses for his trade and takes his workshop into the sky.',
-    parts, sockets: SOCKETS, mounts, bolts: bolts(rig),
+    parts, sockets: SOCKETS, mounts, bolts: bolts(rig, tiers),
     badge: { ...third(on(rig.chest, rig.lean, 22, 49)), part: 'body', turn: 0, scale: 1 },
     motion: { base: options.flying ? 'float' : 'stand', wings: options.flying ? 'fan' : 'still', weight: 1 },
   };
@@ -154,13 +155,15 @@ export function getHeroArt(set: SetId, rank: HeroRank): CharacterArt {
   const items = Object.fromEntries(SLOTS.map(slot => [slot, { set, tier }])) as Outfit['items'];
   const [, second, third] = definition(set).weapons;
   return draw({
-    items, robot: set, form: tier, build: null, side: null, partner: null,
+    items, robot: set, form: tier, build: null, partner: null,
     weapons: [second, tier >= 5 ? third : null]
   }, 'wing-' + set + '-' + rank, true);
 }
 
-export function getItemArt(item: ItemKey, id: string, build: Outfit['build'] = null): string {
-  const [set, slot, value] = item.split(/[-:]/) as [SetId, ItemSlot, string];
+export function getItemArt(item: ItemKey, id: string): string {
+  const [set, place, value] = item.split(/[-:]/) as [SetId, string, string];
+  // A weapon has the number of its build where others have their place.
+  const build = /^[012]$/.test(place) ? Number(place) as 0 | 1 | 2 : null, slot = build === null ? place as ItemSlot : 'gun';
   const suit = suits[set], tier = Number(value) as ItemTier;
   const { x, y, span } = suit.crop(slot, tier);
   const paint = {

@@ -1,10 +1,10 @@
-import { FEATURES, SETS, SLOTS, type Feature, type Form, type Goal, type ItemKey, type MetaInfo, type Save, type StageId } from '../contracts';
-import { ACHIEVEMENTS, CHEST_STAGES, chestLevel, CRATES, HERO, MILESTONES, SET_DEFS, SLOT_MAX, SLOT_DEFS, STAGES, SURE, STAR_GOALS, PROGRESSION } from '../data';
+import { FEATURES, SETS, SLOTS, type Feature, type Goal, type ItemKey, type MetaInfo, type Save, type StageId } from '../contracts';
+import { ACHIEVEMENTS, CHEST_STAGES, chestLevel, CRATES, HERO, MERGE, MILESTONES, SET_DEFS, SLOT_MAX, SLOT_DEFS, STAGES, SURE, STAR_GOALS, PROGRESSION } from '../data';
 import { apply } from './actions';
 import { arsenal, bonus, outfit, power, wornSets } from './config';
 import { achievementCount, orderById, orderPay } from './counts';
-import { bossGun, gunInfo, named, roadInfo } from './road';
-import { best, canMerge, formInfo, heroInfo, mergeCount, pieces, ranks, tierOf } from './items';
+import { bossGun, formInfo, gunInfo, heldGun, specialInfo } from './guns';
+import { best, heroInfo, mergeCount, mergeOf, pieces, ranks, tierOf } from './items';
 import { bySlot, hasFeature, slotPrice, patrol } from './progression';
 import { turretInfo } from './turrets';
 
@@ -20,14 +20,15 @@ function inventory(s: Save) {
       now: bonus(def, level, tier), after: bonus(def, Math.min(level + 1, SLOT_MAX), tier), top: bonus(def, SLOT_MAX, tier),
     };
   });
-  return { slots, form: formInfo(s), road: roadInfo(s), guns: gunInfo(s), heroes: SETS.map(id => heroInfo(s, id)), merges: mergeCount(s) };
+  return { slots, form: formInfo(s), gun: heldGun(s), guns: gunInfo(s), specials: specialInfo(s), heroes: SETS.map(id => heroInfo(s, id)), merges: mergeCount(s) };
 }
 
-export function nextGoal(s: Save, { slots, form, heroes, merges } = inventory(s)): Goal {
+export function nextGoal(s: Save, { slots, specials, guns, heroes, merges } = inventory(s)): Goal {
   const crate = Object.values(CRATES).find(c => s.crates[c.id]);
   if (crate) return { text: `Open a ${crate.name}`, have: 1, need: 1 };
-  if (hasFeature(s, 'gun') && !s.way) return { text: 'Choose your path', have: 1, need: 1 };
-  if (form.ready) return { text: form.asks ? 'Evolve and choose your way' : `Evolve into ${named(s, s.form + 1 as Form)}`, have: 1, need: 1 };
+  if (hasFeature(s, 'gun') && !s.guns.length) return { text: 'Choose your first weapon', have: 1, need: 1 };
+  const special = specials.find(x => x.ready);
+  if (special) return { text: `Merge two weapons into ${guns.find(g => g.gun === special.gun)!.name}`, have: 2, need: 2, now: true };
   const goal = heroes.find(h => h.set === s.goal)!;
   const ready = goal.ready ? goal : heroes.find(h => h.ready);
   if (ready && hasFeature(s, 'heroes')) {
@@ -72,11 +73,11 @@ export function infoFor(s: Save): MetaInfo {
       const next = apply(s, action);
       return next && power(next);
     },
-    ...wall, ...items, outfit: look, sets: wornSets(s), loadout: arsenal(look).loadout,
+    ...wall, ...items, mergeOf: item => mergeOf(s, item), outfit: look, sets: wornSets(s), loadout: arsenal(look).loadout,
     heroBonus: `+${Math.round(ranks(s) * HERO.share * 100)}%`,
     bag: keys.map(item => {
       const count = s.bag[item]!, worn = s.worn[pieces.get(item)!.slot] === item;
-      return { item, count, worn, spare: count - Number(worn), merges: canMerge(s, item) };
+      return { item, count, worn, spare: count - Number(worn), merges: mergeOf(s, item)?.uses.length === MERGE - 1 };
     }),
     crateCost: { salvage: CRATES.salvage.cost[chest]!, prime: CRATES.prime.cost[chest]! },
     chests: { level: chest + 1, better: chest + 1 < CRATES.prime.odds.length ? (chest + 1) * CHEST_STAGES : null, odds: { salvage: CRATES.salvage.odds[chest]!, prime: CRATES.prime.odds[chest]! }, sure: SURE[chest]! },

@@ -148,7 +148,7 @@ describe('Rusty', () => {
     for (const side of ['left', 'right'] as const) expect(bare.mounts![side].part).toBe('back');
   });
 
-  it('leaves the patched skull and removes both halves of the coat with their slots', () => {
+  it('leaves the bare skull and removes both halves of the coat with their slots', () => {
     const fitted = fitting(suit('juno', 7));
     expect(figure({ ...fitted, suit: null })).toEqual(figure(fitting(outfit(empty))));
     const worn = fitted.suit!;
@@ -165,6 +165,34 @@ describe('Rusty', () => {
     const head = stripped.find(p => p.name === 'head')!.svg;
     expect(head).toContain(helmet(null, 0));
     expect(head).not.toContain(worn.helmet(7, null));
+  });
+
+  it('leaves the back empty and keeps the scarf, glove and pilot fire without gear', () => {
+    expect(part(bare, 'back')).not.toMatch(/<(path|rect|ellipse|circle)\b/);
+    expect(part(bare, 'head')).toContain(r);
+    expect(part(bare, 'armBack')).toContain(r);
+    expect(part(bare, 'body')).toContain('url(#');
+    expect(part(bare, 'head')).not.toContain('url(#');
+  });
+
+  it.each(SETS)('mounts the %s core and bracers independently of the armour', set => {
+    const options = fitting(suit(set, 7)), worn = options.suit!;
+    for (const armour of [0, 7] as const) {
+      for (const tier of [0, 1, 7] as const) {
+        const { parts } = layers({ ...options, tiers: { ...options.tiers, armour, glove: tier, core: tier } });
+        const body = parts.find(p => p.name === 'body')!.svg;
+        const arm = parts.find(p => p.name === 'armFront')!.svg;
+        const back = parts.find(p => p.name === 'armBack')!.svg;
+        // Some later bracers contain the entire first tier under their trim.
+        for (const i of tier ? [tier] : [1, 7] as const) {
+          expect(body.includes(worn.core(i))).toBe(!!tier);
+          expect(arm.includes(worn.bracer(i, false))).toBe(!!tier);
+          const near = worn.bracer(i, true);
+          if (near) expect(back.includes(near)).toBe(!!tier);
+        }
+        expect(arm.includes(worn.shoulder(7, false))).toBe(armour === 7);
+      }
+    }
   });
 
   it('catches duplicate ids, oversized textures and bleed on the wrong layer', () => {
@@ -220,6 +248,9 @@ describe('Rusty', () => {
     const items = Object.fromEntries(SLOTS.map((slot, i) => [slot, { set: SETS[i], tier: 6 }])) as Outfit['items'];
     const mixed = { ...outfit(items), items, robot: null };
     const art = check(mixed);
+    const gloves = check({ ...mixed, items: { ...items, glove: { set: 'hive', tier: 6 } } });
+    expect(part(gloves, 'armFront')).toContain(fitting(suit('hive', 6)).suit!.bracer(6, false));
+    expect(part(gloves, 'legs')).toEqual(part(art, 'legs'));
     for (const [slot, name] of [['helmet', 'head'], ['pack', 'back'], ['gun', 'prop'], ['armour', 'legs']] as const) {
       const changed = check({ ...mixed, items: { ...items, [slot]: { set: 'bram', tier: 6 } } });
       expect(changed.id).not.toEqual(art.id);

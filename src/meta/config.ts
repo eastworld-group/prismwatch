@@ -1,13 +1,13 @@
 import { SETS, SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
-import { CHAPTERS, ECONOMY, EVEN, FORMS, GUN_AT, HERO, lessonOf, OWN_SLOTS, perksOf, PLANS_FROM, SET_DEFS, SIDE_POWER, SLOT_DEFS, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
+import { carried, CHAPTERS, ECONOMY, EVEN, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
+import { heldGun } from './guns';
 import { pieces, ranks, setOf, tierOf } from './items';
-import { buildDef, ownSet, sideWay } from './road';
 import { bySlot } from './progression';
 import { armed } from './turrets';
 
 const sets = new Map(SET_DEFS.map(d => [d.id, d]));
 export function wornSets(s: Save) {
-  const worn = SLOTS.filter(slot => !OWN_SLOTS.includes(slot)).map(slot => setOf(s.worn[slot]));
+  const worn = SLOTS.filter(slot => slot !== 'gun' && slot !== 'pack').map(slot => setOf(s.worn[slot]));
   return SET_DEFS.map(({ id: set }) => ({ set, pieces: worn.filter(id => id === set).length }))
     .filter(d => d.pieces).sort((a, b) => b.pieces - a.pieces);
 }
@@ -19,17 +19,14 @@ export function outfit(s: Save): Outfit {
     const { set, tier } = pieces.get(key)!;
     return { set, tier };
   });
-  const own = items.gun && sets.get(items.gun.set)!.weapons, swap = !!buildDef(s)?.swap;
-  // His backpack always belongs to the robot that he is, so gun and backpack can change places.
-  const pack = items.pack && sets.get(items.pack.set)!.weapons[swap ? 0 : 1];
-  const third = own && items.gun!.tier >= GUN_AT.third ? own.slice(2).find(id => id !== pack)! : null;
-  const side = sideWay(s);
-  return { form: s.form, robot: ownSet(s), side: sideWay(s)?.id ?? null, build: s.build, items, weapons: [pack, third, side && side.side.weapon], partner: s.partner && { set: s.partner, rank: s.heroes[s.partner]! } };
+  const gun = heldGun(s), [robot, build] = gun ? gunParts(gun) : [null, null];
+  const weapons = carried(items.gun && { ...items.gun, build: build! }, items.pack?.set ?? null);
+  return { form: s.form, robot, build, items, weapons, partner: s.partner && { set: s.partner, rank: s.heroes[s.partner]! } };
 }
 
 export function arsenal({ items, weapons, partner, robot: own, build }: Outfit) {
-  const robot: RunConfig['robot'] = items.gun?.set ?? 'rusty', gunTier = items.gun?.tier ?? 0;
-  const loadout: WeaponId[] = [items.gun ? sets.get(items.gun.set)!.weapons[own && build !== null && sets.get(own)!.builds[build].swap ? 1 : 0] : 'popgun'];
+  const robot: RunConfig['robot'] = own ?? 'rusty', gunTier = items.gun?.tier ?? 0;
+  const loadout: WeaponId[] = [own ? gunWeapon(own, build!) : 'popgun'];
   const ready: { weapon: WeaponId; rank: number }[] = [];
   weapons.forEach((weapon, i) => {
     if (!weapon) return;
@@ -37,9 +34,11 @@ export function arsenal({ items, weapons, partner, robot: own, build }: Outfit) 
     ready.push({ weapon, rank: i === 1 && gunTier >= GUN_AT.headStart ? 2 : 1 });
   });
   if (partner) {
-    const weapon = sets.get(partner.set)!.weapons.find(id => !loadout.includes(id))!;
-    loadout.push(weapon);
-    ready.push({ weapon, rank: 1 });
+    const weapon = sets.get(partner.set)!.weapons.find(id => !loadout.includes(id));
+    if (weapon) {
+      loadout.push(weapon);
+      ready.push({ weapon, rank: 1 });
+    }
   }
   return { robot, gunTier, loadout, ready } as const;
 }
@@ -67,37 +66,35 @@ export function bonus(def: SlotDef, level: number, tier: number) {
 const damageIn = (e: CardEffect): number => e.kind === 'all' ? e.effects.reduce((sum, x) => sum + damageIn(x), 0) : e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0;
 
 function build(s: Save, lesson = 0, rating = false) {
-  // The rating also counts a helper that has to stay at home, because Rusty became his suit.
-  // It counts the backpack weapon where he bought it, also when a build makes it the main gun.
-  const look = outfit(rating ? { ...s, build: null, partner: s.partner ?? SETS.find(set => s.heroes[set]) ?? null } : s), guns = arsenal(look), effects: CardEffect[] = [], end = buildDef(s), side = look.weapons[2];
-  if (side) effects.push({ kind: 'weapon', weapon: side, mul: { power: SIDE_POWER } });
-  if (end && look.items.gun && !rating) effects.push(end.effect);
-  // A helper brings its own weapon and strength, even if it is one of this suit's.
-  const own = look.partner ? guns.loadout.slice(0, -1) : guns.loadout;
-  if (look.items.gun && !rating) {
-    const { set, tier } = look.items.gun, even = EVEN[set][s.build ?? 0][tier - 1]!;
-    if (even !== 1) for (const weapon of sets.get(set)!.weapons.slice(0, 2)) if (own.includes(weapon)) effects.push({ kind: 'weapon', weapon, mul: { power: even } });
-    const third = THIRD_POWER[set], weapon = sets.get(set)!.weapons[2];
-    if (third && tier >= GUN_AT.third && own.includes(weapon)) effects.push({ kind: 'weapon', weapon, mul: { power: third } });
+  // The rating looks at tiers and levels, not at which weapon he took: all are equally strong.
+  const look = outfit(rating ? { ...s, partner: s.partner ?? SETS.find(set => s.heroes[set]) ?? null } : s), guns = arsenal(look), effects: CardEffect[] = [];
+  const { robot, build: type, weapons: [pack, third] } = look;
+  if (robot && !rating) {
+    const main = guns.loadout[0]!, even = EVEN[robot][type!][look.items.gun!.tier - 1]!;
+    effects.push(sets.get(robot)!.builds[type!].effect);
+    if (even !== 1) effects.push({ kind: 'weapon', weapon: main, mul: { power: even } });
+    // Both halves of a special weapon are equally strong.
+    const power = type === 2 ? even : THIRD_POWER[robot];
+    if (third && power) effects.push({ kind: 'weapon', weapon: third, mul: { power } });
   }
+  if (pack && !rating) effects.push({ kind: 'weapon', weapon: pack, mul: { power: PACK_POWER[look.items.pack!.set] } });
   let share = lesson + ranks(s) * HERO.share;
-  // Perks on the four support items and set bonuses vary by set. In the
+  // What an item is good at and set bonuses differ by kind. In the
   // rating, give each one credit as an ability, independent of its effect.
   // Otherwise swapping to a higher tier can cost more than the upgrade adds.
   let abilities = 0;
-  if (look.partner) effects.push({ kind: 'weapon', weapon: guns.loadout.at(-1)!, mul: { power: HERO.power[look.partner.rank - 1]! } });
+  if (look.partner && guns.loadout.length > 1 + look.weapons.filter(Boolean).length) effects.push({ kind: 'weapon', weapon: guns.loadout.at(-1)!, mul: { power: HERO.power[look.partner.rank - 1]! } });
   for (const def of SLOT_DEFS) {
     const level = s.levels[def.slot], key = s.worn[def.slot];
     if (level > 1) effects.push(scaled(def.perLevel, level - 1));
     for (const mark of def.marks) if (level >= mark.level) effects.push(mark.effect);
     if (!key) continue;
-    const item = pieces.get(key)!, { tier } = item, perks = perksOf(item, rating ? null : s.build);
+    const { tier, focus, perks } = pieces.get(key)!;
     effects.push(def.perTier[tier - 1]!);
-    for (const [i, perk] of perks.entries()) {
+    if (rating) abilities += tier; else effects.push(focus.effect[tier - 1]!);
+    for (const perk of perks) {
       if (perk.tier > tier) break;
-      const next = perks[i + 1];
-      if (next?.better && next.tier <= tier) continue;
-      if (rating && def.slot !== 'gun' && def.slot !== 'pack') { abilities++; continue; }
+      if (rating) { abilities++; continue; }
       if (perk.effect) effects.push(perk.effect);
       share += perk.share ?? 0;
     }
@@ -122,7 +119,7 @@ export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | '
   const lesson = options.endless || s.ascension ? 0 : lessonOf(s.losses[options.stage]);
   const start = s.colour ? STARTERS[s.colour].filter((_, i) => s.stagesWon.includes(CHAPTERS[i]!.last)) : [];
   const stage = options.endless ? Math.max(1, ...s.stagesWon) as StageId : options.stage;
-  return { ...options, stage, plans: !!s.way && s.runs >= PLANS_FROM, bossScar: options.endless || s.ascension ? 0 : s.scars[options.stage] ?? 0, ...build(s, lesson).config, start, ascension: options.endless ? 0 : s.ascension };
+  return { ...options, stage, plans: !!s.guns.length && s.runs >= PLANS_FROM, bossScar: options.endless || s.ascension ? 0 : s.scars[options.stage] ?? 0, ...build(s, lesson).config, start, ascension: options.endless ? 0 : s.ascension };
 }
 
 export function power(s: Save): number {

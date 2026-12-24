@@ -1,57 +1,31 @@
-import { ITEM_TIERS, SETS, SLOTS, type FormInfo, type HeroInfo, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId } from '../contracts';
-import { FORMS, HERO, ITEMS, itemKey, MERGE, OWN_SLOTS } from '../data';
-import { ownSet, sibling } from './road';
+import { ITEM_TIERS, SETS, SLOTS, type Form, type GunId, type HeroInfo, type HeroRank, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type MergeInfo, type Save, type SetId } from '../contracts';
+import { gunId, HERO, ITEMS, itemKey, MERGE, SPECIAL_FROM, tiersOf } from '../data';
+import { gunTier } from './guns';
 import { bySlot, hasFeature, type Draft } from './progression';
 
-export const pieces = new Map(ITEMS.flatMap(item => ITEM_TIERS.map(tier =>
-  [itemKey(item.set, item.slot, tier), { ...item, tier }] as const)));
+export const pieces = new Map(ITEMS.flatMap(item => tiersOf(item).map(tier =>
+  [itemKey(item.kind, tier), { ...item, tier }] as const)));
 export const tierOf = (key: ItemKey | null) => key ? pieces.get(key)!.tier : 0;
 export const setOf = (key: ItemKey | null) => key ? pieces.get(key)!.set : null;
-const groups = bySlot(slot => ITEM_TIERS.map(tier => SETS.map(set => itemKey(set, slot, tier))));
+export const kindOf = (key: ItemKey) => pieces.get(key)!.kind;
+/** Every key of a place, by tier. */
+const groups = bySlot(slot => ITEM_TIERS.map(tier => ITEMS.filter(item => item.slot === slot && tiersOf(item).includes(tier)).map(item => itemKey(item.kind, tier))));
 type Bag = Partial<Record<ItemKey, number>>;
 
 const descending = [...ITEM_TIERS].reverse();
+const ANY: readonly ItemSlot[] = ['gun', 'pack'];
 function bestTier(bag: Bag, slot: ItemSlot, set: SetId) {
-  const sets = OWN_SLOTS.includes(slot) ? SETS : [set];
-  return descending.find(tier => sets.some(id => bag[itemKey(id, slot, tier)])) ?? 0;
+  return descending.find(tier => groups[slot][tier - 1]!.some(key => bag[key] && (ANY.includes(slot) || setOf(key) === set))) ?? 0;
 }
 
-/** Weapons and backpacks take the shape of the robot that Rusty is. */
-export const shaped = (key: ItemKey, own: SetId | null) => {
-  const { slot, tier } = pieces.get(key)!;
-  return own && OWN_SLOTS.includes(slot) ? itemKey(own, slot, tier) : key;
-};
-
-/** After every change of the road. */
-export function reshape(s: Draft) {
-  const own = ownSet(s), bag: Bag = {};
-  for (const [key, count] of Object.entries(s.bag) as [ItemKey, number][]) {
-    const to = shaped(key, own);
-    bag[to] = (bag[to] ?? 0) + count;
-  }
-  s.bag = bag;
-  s.worn = bySlot(slot => { const key = s.worn[slot]; return key && shaped(key, own); });
-  if (s.partner && s.partner === own) s.partner = SETS.find(set => set !== own && s.heroes[set]) ?? null;
-}
-
-/** The robot to collect next: the other one of the path, then any that is not built. */
-export function nextHero(s: Save): SetId {
-  const own = ownSet(s), first = sibling(s);
-  return [first, ...SETS].find(set => set !== own && !s.heroes[set]) ?? first;
-}
-
-export function formInfo(s: Save): FormInfo {
-  const needs = FORMS[s.form]?.needs ?? null;
-  const met = bySlot(slot => needs === null || tierOf(s.worn[slot]) >= needs);
-  const done = SLOTS.filter(slot => met[slot]).length;
-  return { form: s.form, needs, asks: FORMS[s.form]?.asks ?? null, met, done, ready: needs !== null && done === SLOTS.length };
-}
+/** The helper to collect next: the first that is not built. */
+export const nextHero = (s: Pick<Save, 'heroes'>): SetId => SETS.find(set => !s.heroes[set]) ?? SETS[0];
 
 export function heroInfo(s: Save, set: SetId): HeroInfo {
   const rank = s.heroes[set] ?? 0, needs = HERO.tiers.at(rank) ?? null;
   const have = bySlot(slot => bestTier(s.bag, slot, set));
   const done = SLOTS.filter(slot => needs === null || have[slot] >= needs).length;
-  return { set, rank, needs, have, done, ready: hasFeature(s, 'heroes') && needs !== null && done === SLOTS.length && set !== ownSet(s) };
+  return { set, rank, needs, have, done, ready: hasFeature(s, 'heroes') && needs !== null && done === SLOTS.length };
 }
 
 export function buildHero(s: Draft, set: SetId) {
@@ -66,90 +40,152 @@ export function buildHero(s: Draft, set: SetId) {
 
 export const ranks = (s: Save) => Object.values(s.heroes).reduce<number>((n, rank) => n + rank, 0);
 
-/** The highest tier. Between equals the worn one stays, so a set bonus is never lost by surprise. */
+/** The highest tier. Between equals the worn one stays, so a set bonus is never lost by surprise. A weapon is a choice: only a better one of the same kind takes its place. */
 export function best(s: Save, slot: ItemSlot) {
-  if (slot === 'gun' && !s.way) return null;
-  let choice = s.worn[slot];
+  const worn = s.worn[slot];
+  if (slot === 'gun') {
+    if (!worn) return null;
+    const kind = kindOf(worn), tier = gunTier(s, kind as GunId);
+    return tier > tierOf(worn) ? itemKey(kind, tier as ItemTier) : worn;
+  }
+  let choice = worn;
   for (const keys of groups[slot]) for (const key of keys) {
     if (!s.bag[key]) continue;
-    if (tierOf(key) > tierOf(choice) || (tierOf(key) === tierOf(choice) && choice !== s.worn[slot] && setOf(key) === s.goal)) choice = key;
+    if (tierOf(key) > tierOf(choice) || (tierOf(key) === tierOf(choice) && choice !== worn && setOf(key) === s.goal)) choice = key;
   }
   return choice;
 }
 
+/** Rusty grows with the best weapon he has ever held. */
+function grow(s: Draft) {
+  s.form = Math.max(s.form, tierOf(s.worn.gun)) as Form;
+}
+export function put(s: Draft, slot: ItemSlot, item: ItemKey | null) {
+  s.worn = { ...s.worn, [slot]: item };
+  if (slot === 'gun') grow(s);
+}
 export function wearBest(s: Draft) {
   s.worn = bySlot(slot => best(s, slot));
+  grow(s);
+}
+
+/** Every weapon he gets counts as found for good, even if it is merged at once. */
+function found(s: Draft, keys: readonly ItemKey[]) {
+  const fresh = keys.filter(key => pieces.get(key)!.slot === 'gun').map(key => kindOf(key) as GunId).filter(gun => !s.guns.includes(gun));
+  if (fresh.length) s.guns = [...s.guns, ...new Set(fresh)];
 }
 
 export function receive(s: Draft, drops: readonly ItemKey[]) {
-  const bag = { ...s.bag }, worn = { ...s.worn };
-  for (const key of drops) {
-    bag[key] = (bag[key] ?? 0) + 1;
-    const { slot } = pieces.get(key)!;
-    if (!worn[slot] && (slot !== 'gun' || s.way)) worn[slot] = key;
-  }
+  const bag = { ...s.bag };
+  for (const key of drops) bag[key] = (bag[key] ?? 0) + 1;
   s.bag = bag;
-  s.worn = worn;
-}
-
-export function canMerge(s: Save, key: ItemKey) {
-  const item = pieces.get(key);
-  return !!item && !!s.bag[key] && item.tier < ITEM_TIERS.length &&
-    groups[item.slot][item.tier - 1]!.reduce((sum, k) => sum + (s.bag[k] ?? 0), 0) >= MERGE;
-}
-
-function take(bag: Bag, key: ItemKey) {
-  if (bag[key] === 1) delete bag[key];
-  else bag[key] = bag[key]! - 1;
-}
-
-/** Merging makes gear of the goal. A worn piece that goes into it comes back in its own set, so a set bonus never breaks by surprise. */
-export const made = (s: Save, slot: ItemSlot, tier: ItemTier, worn: ItemKey | null = null) => shaped(itemKey(setOf(worn) ?? s.goal, slot, tier), ownSet(s));
-
-function single(s: Draft, key: ItemKey, bag: Bag) {
-  if (!canMerge(s, key)) return 0;
-  const { slot, tier } = pieces.get(key)!, worn = s.worn[slot], keys = groups[slot][tier - 1]!;
-  const spare = (k: ItemKey) => (bag[k] ?? 0) - Number(k === worn);
-  for (let i = 0; i < MERGE; i++) {
-    const most = keys.reduce((a, b) => spare(a) >= spare(b) ? a : b);
-    take(bag, !i && spare(key) > 0 ? key : spare(most) > 0 ? most : worn!);
+  found(s, drops);
+  // An empty place puts on what comes. His first weapon he chooses himself.
+  for (const key of drops) {
+    const { slot } = pieces.get(key)!;
+    if (!s.worn[slot] && slot !== 'gun') put(s, slot, key);
   }
-  const result = made(s, slot, ITEM_TIERS.at(tier)!, worn && !bag[worn] ? worn : null);
-  bag[result] = (bag[result] ?? 0) + 1;
-  if ((!worn || !bag[worn] || worn === key) && (slot !== 'gun' || s.way)) s.worn = { ...s.worn, [slot]: result };
-  return 1;
 }
 
-// Low to high, so that one press goes as far as the pieces allow. The set with most copies goes first, so that a single piece of another set lasts longest.
-function bulk(s: Save, bag: Bag, on = { ...s.worn }) {
+function take(bag: Bag, key: ItemKey, n = 1) {
+  const left = bag[key]! - n;
+  if (left) bag[key] = left; else delete bag[key];
+}
+const give = (bag: Bag, key: ItemKey, n = 1) => { bag[key] = (bag[key] ?? 0) + n; };
+const higher = (key: ItemKey) => itemKey(kindOf(key), (tierOf(key) + 1) as ItemTier);
+
+/** How many of this item are free to be used up. Never the worn one, and never a weapon he may still want: the best copy of one that is nearly as good as his own, or that belongs to the same set and so to the special weapon. */
+function spare(bag: Bag, on: Save['worn'], key: ItemKey) {
+  const { slot, set, kind, tier } = pieces.get(key)!, count = bag[key] ?? 0;
+  const wanted = slot === 'gun' && (set === setOf(on.gun) || tier >= tierOf(on.gun) - 1) && gunTier({ bag }, kind as GunId) === tier;
+  return Math.max(0, count - Number(wanted || on[slot] === key));
+}
+
+/** This item goes up. The two others: more of the same, then what is spare, then what there is most of, the worn one last. */
+export function mergeOf(s: Save, item: ItemKey): MergeInfo | null {
+  const piece = pieces.get(item);
+  if (!piece || !s.bag[item] || piece.tier === ITEM_TIERS.length) return null;
+  const { slot, tier } = piece, bag = { ...s.bag }, keys = groups[slot][tier - 1]!, uses: ItemKey[] = [];
+  const have = keys.reduce((sum, key) => sum + (bag[key] ?? 0), 0);
+  take(bag, item);
+  while (uses.length < MERGE - 1) {
+    const left = keys.filter(key => bag[key]);
+    if (!left.length) break;
+    const cost = (key: ItemKey) => key === s.worn[slot] && bag[key] === 1 && key !== item ? 3 : key === item ? 0 : spare(bag, s.worn, key) ? 1 : 2;
+    const next = left.reduce((a, b) => cost(b) < cost(a) || (cost(b) === cost(a) && bag[b]! > bag[a]!) ? b : a);
+    take(bag, next);
+    uses.push(next);
+  }
+  return { item, result: higher(item), uses, have };
+}
+
+function count(s: Draft, n: number) {
+  s.counts = { ...s.counts, merges: (s.counts.merges ?? 0) + n };
+}
+
+export function mergeOne(s: Draft, item: ItemKey): boolean {
+  const plan = mergeOf(s, item);
+  if (!plan || plan.uses.length < MERGE - 1) return false;
+  const bag = { ...s.bag }, { slot } = pieces.get(item)!, worn = s.worn[slot];
+  for (const key of [item, ...plan.uses]) take(bag, key);
+  give(bag, plan.result);
+  s.bag = bag;
+  // What he wore went up or was used up. Without anything there he puts the new one on, but never a weapon before his first.
+  if (worn ? worn === item || !bag[worn] : slot !== 'gun') put(s, slot, plan.result);
+  count(s, 1);
+  return true;
+}
+
+/** Low to high, so that one press goes as far as the pieces allow. What he wears goes up first. */
+function bulk(s: Save, bag: Bag, on: Record<ItemSlot, ItemKey | null>) {
   let total = 0;
-  for (const slot of SLOTS) {
-    for (const keys of groups[slot].slice(0, -1)) {
-    const count = Math.floor(keys.reduce((sum, key) => sum + (bag[key] ?? 0), 0) / MERGE);
-    if (!count) continue;
-    const next = ITEM_TIERS.at(pieces.get(keys[0]!)!.tier)!;
-    for (let n = count * MERGE; n; n--) take(bag, keys.reduce((a, b) => (bag[a] ?? 0) >= (bag[b] ?? 0) ? a : b));
-    const worn = on[slot], used = !!worn && keys.includes(worn) && !bag[worn], result = made(s, slot, next, used ? worn : null), rest = made(s, slot, next);
-    bag[result] = (bag[result] ?? 0) + 1;
-    if (count > 1) bag[rest] = (bag[rest] ?? 0) + count - 1;
-    if (used) on[slot] = result;
-    total += count;
+  for (const slot of SLOTS) for (const keys of groups[slot].slice(0, -1)) for (;;) {
+    const worn = on[slot], here = keys.filter(key => bag[key]);
+    if (!here.length) break;
+    const most = (list: readonly ItemKey[]) => list.reduce<ItemKey | null>((a, b) => !a || bag[b]! > bag[a]! ? b : a, null);
+    const target = worn && here.includes(worn) ? worn
+      : slot === 'gun' ? most(here) : here.find(key => setOf(key) === s.goal && bag[key]! > 1) ?? most(here)!;
+    // The one that goes up is not used up, so it may be the only copy.
+    const free = (key: ItemKey) => key === target ? bag[key]! - 1 : spare(bag, on, key);
+    const uses: ItemKey[] = [], left = new Map(here.map(key => [key, free(key)]));
+    while (uses.length < MERGE - 1) {
+      const next = [...left].filter(([, n]) => n > 0).sort((a, b) => Number(b[0] === target) - Number(a[0] === target) || b[1] - a[1])[0];
+      if (!next) break;
+      left.set(next[0], next[1] - 1);
+      uses.push(next[0]);
     }
+    if (uses.length < MERGE - 1) break;
+    for (const key of [target!, ...uses]) take(bag, key);
+    give(bag, higher(target!));
+    if (worn === target) on[slot] = higher(target!);
+    total++;
   }
   return total;
 }
 
-export const mergeCount = (s: Save) => bulk(s, { ...s.bag });
+export const mergeCount = (s: Save) => bulk(s, { ...s.bag }, { ...s.worn });
 
-export function merge(s: Draft, key?: ItemKey): boolean {
-  const bag = { ...s.bag };
-  const on = { ...s.worn }, count = key === undefined ? bulk(s, bag, on) : single(s, key, bag);
-  if (!count) return false;
+export function mergeAll(s: Draft): boolean {
+  const bag = { ...s.bag }, on = { ...s.worn }, n = bulk(s, bag, on);
+  if (!n) return false;
   s.bag = bag;
-  if (key === undefined) {
-    s.worn = on;
-    wearBest(s);
-  }
-  s.counts = { ...s.counts, merges: (s.counts.merges ?? 0) + count };
+  s.worn = on;
+  wearBest(s);
+  count(s, n);
+  return true;
+}
+
+/** Two weapons of a set become its special one. */
+export function fuse(s: Draft, set: SetId, tier: ItemTier): boolean {
+  if (!SETS.includes(set) || !(tier >= SPECIAL_FROM && ITEM_TIERS.includes(tier))) return false;
+  const parents = [gunId(set, 0), gunId(set, 1)].map(gun => itemKey(gun as ItemKind, tier)), result = itemKey(gunId(set, 2), tier);
+  if (!parents.every(key => s.bag[key])) return false;
+  const bag = { ...s.bag };
+  for (const key of parents) take(bag, key);
+  give(bag, result);
+  s.bag = bag;
+  found(s, [result]);
+  put(s, 'gun', result);
+  count(s, 1);
   return true;
 }

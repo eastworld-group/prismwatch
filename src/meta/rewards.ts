@@ -1,9 +1,9 @@
-import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemTier, type SetId, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CHAPTERS, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, GUN_STAGES, LESSON, LOOT, SURE, dropOdds, huntOf, itemKey, MERGE, MILESTONES, OWN_SLOTS, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION, SCAR } from '../data';
+import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type SetId, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
+import { CHAPTERS, CHEST_GUN, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, GUN_STAGES, LESSON, LOOT, SURE, dropOdds, gunId, huntOf, itemKey, MERGE, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION, SCAR } from '../data';
 import { countRun, fillOrders, orderById, orderPay, payAchievements, waveReached } from './counts';
 import { Rng } from '../sim/rng';
-import { pieces, receive, shaped } from './items';
-import { bossGun, ownSet } from './road';
+import { pieces, receive, tierOf } from './items';
+import { bossGun, heldGun, isSpecial } from './guns';
 import { nextGoal } from './info';
 import { bySlot, hasFeature, type Draft } from './progression';
 
@@ -16,12 +16,17 @@ function rollTier(rng: Rng, odds: readonly number[]): ItemTier {
   return ITEM_TIERS.at(-1)!;
 }
 
-function drop(rng: Rng, own: SetId | null, set: SetId, tier: ItemTier, slot = SLOTS[rng.int(SLOTS.length)]!) {
-  while (!own && OWN_SLOTS.includes(slot)) slot = SLOTS[rng.int(SLOTS.length)]!;
-  return shaped(itemKey(set, slot, tier), own);
+/** Before he has chosen a weapon he finds neither another one nor a backpack: he starts bare. */
+const places = (s: Save) => SLOTS.filter(slot => s.guns.length || (slot !== 'gun' && slot !== 'pack'));
+function drop(rng: Rng, s: Save, set: SetId, tier: ItemTier, place?: ItemSlot): ItemKey {
+  const open = places(s), slot = place ?? open[rng.int(open.length)]!;
+  if (slot !== 'gun') return itemKey(`${set}-${slot}` as ItemKind, tier);
+  // Special weapons are only made, never found.
+  const held = heldGun(s), own = rng.int(100) < CHEST_GUN.held, build = rng.int(2) as 0 | 1;
+  return itemKey(held && !isSpecial(held) && own ? held : gunId(set, build), tier);
 }
 
-/** The place whose pieces, all merged, are worth least. One find of every run goes there, so a single missing item cannot hold up an evolution for long. */
+/** The place whose pieces, all merged, are worth least. One find of every run goes there, so no place falls far behind. */
 function behind(s: Save) {
   const worth = bySlot(() => 0);
   for (const [key, count] of Object.entries(s.bag) as [ItemKey, number][]) {
@@ -30,7 +35,7 @@ function behind(s: Save) {
     for (let t = 1; t < tier; t++) each *= MERGE;
     worth[slot] += each;
   }
-  return SLOTS.filter(slot => ownSet(s) || !OWN_SLOTS.includes(slot)).reduce((a, b) => worth[b] < worth[a] ? b : a);
+  return places(s).reduce((a, b) => worth[b] < worth[a] ? b : a);
 }
 
 export function openCrate(save: Save, crate: CrateId) {
@@ -41,7 +46,7 @@ export function openCrate(save: Save, crate: CrateId) {
     let tier = rollTier(rng, def.odds[level]!);
     if (def.pity && save.sinceEpic + 1 >= def.pity && !sure && i === def.pieces - 1) tier = Math.max(tier, best) as ItemTier;
     sure ||= tier >= best;
-    drops.push(drop(rng, ownSet(save), SETS[rng.int(SETS.length)]!, tier));
+    drops.push(drop(rng, save, SETS[rng.int(SETS.length)]!, tier, crate === CHEST_GUN.sure && !i && save.guns.length ? 'gun' : undefined));
   }
   const s: Draft = {
     ...save, crates: { ...save.crates, [crate]: save.crates[crate] - 1 }, opened: save.opened + 1,
@@ -52,14 +57,14 @@ export function openCrate(save: Save, crate: CrateId) {
 }
 
 function looseItems(s: Save, r: RunResult, stage: number) {
-  const rng = new Rng(r.config.seed), odds = dropOdds(stage), hunt = huntOf(stage), own = ownSet(s);
+  const rng = new Rng(r.config.seed), odds = dropOdds(stage), hunt = huntOf(stage);
   const others = SETS.filter(set => set !== hunt);
   const amount = Math.floor(r.wavesCleared / LOOT.wavesPerPiece) + Math.min(r.elites, LOOT.fromElites);
   const items = Array.from({ length: amount }, (_, i) => {
     const set = r.config.endless ? SETS[rng.int(SETS.length)]! : rng.int(100) < LOOT.hunt ? hunt : others[rng.int(others.length)]!;
-    return drop(rng, own, set, rollTier(rng, odds), i ? undefined : behind(s));
+    return drop(rng, s, set, rollTier(rng, odds), i ? undefined : behind(s));
   });
-  if (r.won && !r.config.endless) items.push(drop(rng, own, hunt, Math.min(LOOT.bossBest, rollTier(rng, odds) + LOOT.bossBetter) as ItemTier));
+  if (r.won && !r.config.endless) items.push(drop(rng, s, hunt, Math.min(LOOT.bossBest, rollTier(rng, odds) + LOOT.bossBetter) as ItemTier));
   return items;
 }
 
@@ -101,10 +106,11 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
 
   // A boss gives his weapon up once. Who got it in another way takes a chest instead.
   const gun = firstWin ? bossGun(save, stage) : null;
-  if (gun) s.guns = [...s.guns, gun];
-  else if (firstWin && GUN_STAGES[stage]) award('prime', 'You have the boss’s weapon');
+  // It comes in the tier of the one he holds, so that he can try it at once.
+  const prize = gun ? [itemKey(gun, Math.max(1, tierOf(s.worn.gun)) as ItemTier)] : [];
+  if (!gun && firstWin && GUN_STAGES[stage]) award('prime', 'You have the boss’s weapon');
 
-  const items = looseItems(s, r, payingStage);
+  const items = [...looseItems(s, r, payingStage), ...prize];
   receive(s, items);
   let newBest: boolean, boss: Rewards['boss'] = null;
   if (endless) {

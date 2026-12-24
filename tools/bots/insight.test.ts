@@ -3,7 +3,7 @@ import { createSim } from '../../src/sim';
 import { career, type Sample } from './career';
 import { cardStats, insightReport } from './report';
 
-const base: Sample = { stage: 1, wave: 15, won: true, seconds: 100, earned: 30, spent: 25, bought: 1, evolutions: 0,
+const base: Sample = { stage: 1, wave: 15, won: true, seconds: 100, earned: 30, spent: 25, bought: 1, grown: 0,
   main: 'popgun', build: 'rusty / base', damageByWeapon: { popgun: 80 }, damageByTurret: {}, powerDamage: 20,
   held: ['power'], offered: ['power', 'repair', 'power'], taken: ['power', 'power'] };
 
@@ -22,7 +22,7 @@ it('weights by holding runs at each stage, with one win per run and a minimum fo
 });
 
 it('reports closed evolution intervals within careers, pooled damage and boss losses among losses', () => {
-  const evolved = { ...base, evolutions: 1 }, lost = { ...base, won: false, bought: 0, wave: 3 };
+  const evolved = { ...base, grown: 1 }, lost = { ...base, won: false, bought: 0, wave: 3 };
   const text = insightReport([[{ ...evolved, won: false, bossLeft: 0.2 }, lost, evolved], [base], [lost]], 'lazy', 2, 1);
   expect(text).toContain('| 1 | 5 | 2 | 2 / 3 | 3×2, 15×3 | — | 1/3 (33.3%) |');
   expect(text).toContain('popgun 80.0%, power 20.0%');
