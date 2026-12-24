@@ -60,6 +60,8 @@
 @keyframes pm-chest-lit { from { filter: brightness(3.5); } }
 @keyframes pm-bob { 0%, 100% { transform: none; } 25%, 75% { transform: translateY(calc(-2 * var(--px))); } 50% { transform: translateY(calc(-4 * var(--px))); } }
 .pm-living.pm-sprite-fly { display: grid; place-items: center; }
+/* As wide as its place: the size of a sign is far too small for him. */
+:where(.pm-living).pm-sprite-fly { width: 100%; height: auto; aspect-ratio: 1; }
 .pm-sprite.pm-shadow > canvas { filter: brightness(0) opacity(.75); }
 /* One lamp for every step a wall gun has grown. */
 .pm-turret.pm-sprite { position: relative; }

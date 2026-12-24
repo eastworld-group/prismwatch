@@ -2,7 +2,7 @@ import { worldOf } from '../../art/pixel/looks';
 import { outfitKey } from '../../art/registry';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { flying, living } from './art';
+import { flying, living, pointsRight } from './art';
 import { setDef } from './inventory';
 import { mustChoose, stageLook, unseenGuns } from './logic';
 import { FLOAT_MS, amount, goalBar, keyed, replay, type Ctx, type Screen } from './parts';
@@ -69,6 +69,8 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
       if (key !== wears) {
         wears = key;
         robot.replaceChildren(living(info.outfit));
+        // The helper keeps out of the way of his weapon.
+        buddy.classList.toggle('left', pointsRight(info.outfit));
       }
       buddy.hidden = !partner;
       if (partner && beside !== mate) {

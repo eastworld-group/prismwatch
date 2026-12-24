@@ -65,6 +65,8 @@ export interface Costume {
   readonly art: CharacterArt; readonly key: string; readonly look: LookName; readonly partner: Outfit['partner'];
   /** His pixel sprite, or null for the older drawing. */
   readonly rusty: string | null;
+  /** With the shimmer of a Mythic weapon over him. */
+  readonly opal?: boolean;
   /** Decides the world behind the fight. Null keeps the one that is there. */
   readonly stage: number | null;
 }
@@ -216,9 +218,9 @@ export class BattleScene extends Phaser.Scene {
         loadEnemies(next.look);
         this.worn.look = next.look;
       }
-      const wanted = next.rusty ?? next.key;
+      const wanted = next.rusty ? `${next.rusty}${next.opal ? ' opal' : ''}` : next.key;
       if (wanted !== this.worn.key) {
-        const pixel = next.rusty ? await PixelRusty.load(this, next.rusty, this.atlas, ATLAS, () => this.still.matches) : null;
+        const pixel = next.rusty ? await PixelRusty.load(this, next.rusty, this.atlas, ATLAS, () => this.still.matches, next.opal) : null;
         const robot = pixel ?? await Robot.load(this, next.art, next.key, this.ratio);
         this.robot?.destroy();
         this.robot = robot;
@@ -455,6 +457,7 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'fire':
         this.partnerArc = e.slot === this.partnerSlot && (e.weapon === 'arc-coil' || e.weapon === 'rail-driver');
+        if (e.slot === 0 && robot instanceof PixelRusty) robot.main();
         this.fire(e.weapon, this.partner && e.slot === this.partnerSlot ? this.partner : robot);
         break;
       case 'base-hit': {
@@ -617,6 +620,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (state.phase !== 'draft') robot.mounts.carry(state.weapons, 1, this.partnerSlot, this.calm);
+    if (robot instanceof PixelRusty) robot.soon = !!state.skill && state.skill.cooldown > 0 && state.skill.cooldown < 60;
     robot.draw(this.clock, dt, angleTo(state.aim.x, state.aim.y), this.beams.heat, state.phase);
 
     const mid = (FIELD_H - extent.sky) / 2, tall = FIELD_H + extent.sky, rim = (tint: number, alpha: number) => layers.screen.sprite(atlas.edge, FIELD_W / 2, mid, (FIELD_W + 30) / atlas.edge.w, (tall + 30) / atlas.edge.h, 0, tint, alpha);

@@ -1,7 +1,8 @@
 import { MOODS, type CharacterArt, type Mood } from '../../contracts/art';
 import type { GunId, HeroRank, ItemKey, ItemTier, Outfit, SetId } from '../../contracts';
 import { itemKey } from '../../data';
-import { iconOf, lookOf } from '../../art/pixel/looks';
+import { iconOf, lookOf, opalOf } from '../../art/pixel/looks';
+import { SPRITES } from '../../art/pixel/manifest';
 import { getHeroArt, getItemArt, getOutfitArt } from '../../art/registry';
 import { getHelperArt } from '../../art/steam/helpers';
 import { sortedParts, svgDataUri, toSvg, wrapSvg } from '../../art/svg';
@@ -53,8 +54,11 @@ export const helper = (set: SetId, rank: HeroRank, silhouette = false): HTMLElem
 /** Move each drawing around its own joints. A second Rusty can stand in front of the first. */
 export function living(outfit: Outfit, className = ''): HTMLElement {
   const look = lookOf(outfit), older = () => moving(getOutfitArt(outfit), className);
-  return look ? pixelRusty(look, className, older) : older();
+  return look ? pixelRusty(look, className, older, opalOf(outfit, look)) : older();
 }
+
+/** Whether he holds his weapon to the right. */
+export const pointsRight = (outfit: Outfit): boolean => SPRITES[lookOf(outfit) ?? '']?.faces === 1;
 
 /** The helper in flight. Without a mood it looks about, blinks and smiles on its own. */
 export function flying(set: SetId, rank: HeroRank, mood?: Mood): HTMLElement {

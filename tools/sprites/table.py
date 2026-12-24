@@ -15,13 +15,6 @@ WORLD = (1080, 82)  # wide, JPEG quality: soft pictures, kept smooth
 RUSTY = {
     'd': dict(file='hero/tiers/d.png', body=(105, 1178), muzzle=(219, 790), faces='left'),
     'c': dict(file='hero/tiers/c.png', body=(105, 1178), muzzle=(219, 784), faces='left'),
-    'b': dict(file='hero/tiers/b.png', body=(105, 1178), muzzle=(197, 809), faces='left'),
-    'a': dict(file='hero/tiers/a.png', body=(105, 1178), muzzle=(194, 815), faces='left'),
-    's': dict(file='hero/tiers/s.png', body=(105, 1178), muzzle=(72, 1045), faces='left'),
-    'ss': dict(file='hero/tiers/ss.png', body=(105, 1178), muzzle=(132, 1097), faces='left'),
-    'sss': dict(file='hero/tiers/sss.png', body=(105, 1178), muzzle=(135, 1110), faces='left'),
-    'legendary': dict(file='hero/tiers/legendary.png', body=(100, 1175), muzzle=(153, 1004)),
-    'mythic': dict(file='hero/tiers/mythic.png', body=(100, 1175), muzzle=(158, 1056)),
     'rook': dict(file='hero/outfits/rook.png', body=(118, 1155), muzzle=(131, 197), faces='left'),
     'juno': dict(file='hero/outfits/juno.png', body=(116, 1238), muzzle=(48, 97), faces='left'),
     'nix': dict(file='hero/outfits/nix.png', body=(258, 1210), muzzle=(246, 640), faces='left'),
@@ -35,6 +28,15 @@ for _name in ('rook-boulder', 'rook-volcano', 'juno-flame', 'juno-comet', 'nix-v
               'isla-frost', 'isla-aurora', 'bram-hammer', 'bram-stronghold', 'cosmo-sonic', 'cosmo-bigbang'):
     RUSTY[_name] = dict(file=f'hero/weapons/{_name}.png')
 for _name in ('rook', 'juno', 'nix', 'hive', 'isla', 'bram', 'cosmo'):
+    RUSTY[f'legendary-{_name}'] = dict(file=f'hero/legendary/{_name}.png')
+    RUSTY[f'mythic-{_name}'] = dict(file=f'hero/mythic/{_name}.png')
+# What he holds in the tiers D to B: the first and the second weapon. Special weapons begin above that.
+for _name in ('rook-rocket', 'rook-boulder', 'juno-laser', 'juno-flame', 'nix-blade', 'nix-void', 'hive-swarm', 'hive-lightning',
+              'isla-prism', 'isla-frost', 'bram-saw', 'bram-hammer', 'cosmo-ray', 'cosmo-sonic'):
+    RUSTY[f'plain-{_name}'] = dict(file=f'hero/plain/{_name}.png')
+# SSS and Legendary with the second and the special weapon. (The first ones are above, without the name of the weapon.)
+for _name in ('rook-boulder', 'rook-volcano', 'juno-flame', 'juno-comet', 'nix-void', 'nix-doom', 'hive-lightning', 'hive-storm',
+              'isla-frost', 'isla-aurora', 'bram-hammer', 'bram-stronghold', 'cosmo-sonic', 'cosmo-bigbang'):
     RUSTY[f'legendary-{_name}'] = dict(file=f'hero/legendary/{_name}.png')
 
 # body, muzzle, and whether he holds it to the right.
@@ -60,8 +62,58 @@ for _name, _body, _muzzle, _right in (
     ('legendary-isla', (95, 1290), (220, 810), False),
     ('legendary-bram', (75, 1255), (300, 900), False),
     ('legendary-cosmo', (85, 965), (140, 130), False),
+    ('mythic-rook', (115, 1155), (170, 215), False),
+    ('mythic-juno', (213, 1322), (50, 165), False),
+    ('mythic-nix', (322, 1240), (200, 700), False),
+    ('legendary-rook-boulder', (290, 1160), (920, 90), True),
+    ('legendary-rook-volcano', (150, 1155), (120, 230), False),
+    ('legendary-juno-flame', (128, 1225), (150, 280), False),
+    ('legendary-juno-comet', (128, 1225), (180, 175), False),
+    ('legendary-nix-void', (260, 1212), (860, 480), True),
+    ('legendary-hive-storm', (58, 1143), (1105, 285), True),
+    ('mythic-hive', (57, 1148), (1130, 405), True),
+    ('mythic-isla', (142, 1338), (185, 870), False),
+    ('legendary-nix-doom', (300, 1205), (275, 620), False),
+    ('legendary-hive-lightning', (55, 1143), (1140, 110), True),
+    ('legendary-isla-frost', (140, 1258), (160, 330), False),
+    ('legendary-isla-aurora', (325, 1260), (400, 490), False),
+    ('legendary-bram-hammer', (75, 1235), (70, 1090), False),
+    ('legendary-bram-stronghold', (75, 1262), (60, 500), False),
+    ('legendary-cosmo-sonic', (100, 1185), (175, 190), False),
+    ('legendary-cosmo-bigbang', (112, 1185), (165, 175), False),
+    ('plain-rook-rocket', (88, 962), (130, 165), False),
+    ('plain-rook-boulder', (88, 962), (800, 100), True),
+    ('plain-juno-laser', (88, 962), (80, 245), False),
+    ('plain-juno-flame', (88, 962), (185, 290), False),
+    ('plain-nix-blade', (88, 962), (200, 420), False),
+    ('plain-nix-void', (88, 962), (775, 380), True),
+    ('plain-hive-swarm', (88, 962), (835, 350), True),
+    ('plain-hive-lightning', (88, 962), (905, 110), True),
+    ('plain-isla-prism', (88, 962), (170, 655), False),
+    ('plain-isla-frost', (88, 962), (175, 330), False),
+    ('plain-bram-saw', (88, 962), (190, 700), False),
+    ('plain-bram-hammer', (88, 962), (90, 870), False),
+    ('plain-cosmo-ray', (88, 962), (75, 110), False),
+    ('plain-cosmo-sonic', (88, 955), (190, 120), False),
+    ('mythic-bram', (75, 1255), (290, 890), False),
+    ('mythic-cosmo', (108, 1172), (185, 150), False),
 ):
     RUSTY[_name].update(body=_body, muzzle=_muzzle, faces='right' if _right else 'left')
+
+# The middle between his eyes, where it is not found by the round top of his helmet.
+for _name, _lens in (('plain-bram-hammer', (530, 190)), ('rook-boulder', (530, 390)), ('legendary-rook-boulder', (535, 385)), ('legendary-isla-aurora', (740, 430))):
+    RUSTY[_name]['lens'] = _lens
+# Second poses that were drawn on their own, not over the first one: their body and muzzle. The feet are laid over each other.
+for _name, _body, _muzzle in (
+    ('mythic-rook', (110, 1155), (170, 215)),
+    ('mythic-juno', (154, 1302), (75, 90)),
+    ('mythic-nix', (310, 1236), (170, 610)),
+    ('mythic-hive', (59, 1143), (1040, 310)),
+    ('mythic-isla', (148, 1280), (180, 720)),
+    ('mythic-bram', (112, 1327), (100, 470)),
+    ('mythic-cosmo', (105, 1161), (240, 160)),
+):
+    RUSTY[_name]['fire'] = dict(body=_body, muzzle=_muzzle)
 
 # ---- Bosses ------------------------------------------------------------------------------------------------------
 # <id>.png, and <id>-hurt.png for the second half of the fight, on the same canvas. lamp: the light that comes on in a warning.
@@ -127,6 +179,8 @@ THINGS += [('menu-things', 'medal', 'items/small', f'world-{_n}', 44) for _n in 
     '01-slums', '02-town', '03-highcity', '04-above', '05-clouds', '06-orbit', '07-moon', '08-space', '09-planets', '10-blackhole')]
 # Files of their own, for borders in the style sheets: name, size in sprite pixels.
 FRAMES = {**{_t: 40 for _t in ('d', 'c', 'b', 'a', 's', 'ss', 'sss', 'legendary', 'mythic')}, 'panel': 44, 'button': 40, 'button-pressed': 40}
+# A and S were both plain gold. A gets the violet of its letter: the same picture, its light and shade on these colours, dark to light.
+RAMPS = {'a': (0x120a20, 0x2e1a56, 0x432486, 0x643ab8, 0x8a5ce0, 0xb48cff, 0xf0e4ff)}
 
 # ---- Worlds ------------------------------------------------------------------------------------------------------
 # worlds/<file>.png, five stages each. Soft pictures with depth of field: a JPEG in src/art/pixel/worlds/, shown smooth.

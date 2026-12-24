@@ -1,18 +1,18 @@
 import { picture, sheetFile } from '../../art/pixel/files';
 import { SPRITES } from '../../art/pixel/manifest';
-import { pieces, type Move, type Piece } from '../../art/pixel/pose';
+import { opal, OPAL_LIGHT, pieces, POSES, REST, trail, type Move, type Piece } from '../../art/pixel/pose';
 import type { PixelSprite } from '../../art/pixel/types';
 import { h } from '../game/dom';
 
-/** Redraws a second. Pixel figures look right in few, clear steps. */
-const STEPS = 12;
 /** Where his soles are in the box, and how much of it he may fill. */
 const FLOOR = 0.95, FILL = 0.93;
+/** Room around him for jumps and the scarf, in sprite pixels of the battle. */
+const OVER = 16, BESIDE = 8;
 /** How long he cheers. After that he stands proudly. */
 const CHEER = 3.1;
 
 interface Doll {
-  readonly el: HTMLElement; readonly canvas: HTMLCanvasElement; readonly name: string;
+  readonly el: HTMLElement; readonly canvas: HTMLCanvasElement; readonly name: string; readonly shimmers: boolean;
   readonly sheets: Map<string, CanvasImageSource>; readonly parts: Piece[];
   since: number; look: PixelSprite | null; size: number; cell: number; x: number; y: number;
 }
@@ -23,7 +23,7 @@ let running = false, last = 0;
 function tick(now: number): void {
   if (!dolls.size) { running = false; return; }
   requestAnimationFrame(tick);
-  if (now - last < 1000 / STEPS - 4) return;
+  if (now - last < 1000 / POSES - 4) return;
   last = now;
   const quiet = still();
   for (const d of dolls) {
@@ -51,32 +51,50 @@ function fit(d: Doll): void {
   }
   if (!d.look) return;
   const { canvas, cell } = d, box = d.el.getBoundingClientRect(), { style } = canvas;
-  canvas.width = Math.ceil((wide * dpr) / cell); canvas.height = Math.ceil((tall * dpr) / cell);
+  const over = OVER * d.size, beside = BESIDE * d.size;
+  canvas.width = Math.ceil((wide * dpr) / cell) + 2 * beside; canvas.height = Math.ceil((tall * dpr) / cell) + over;
   style.width = `${(canvas.width * cell) / dpr}px`; style.height = `${(canvas.height * cell) / dpr}px`;
   // Onto a whole screen pixel, or its rows come out unequal.
-  style.left = `${(Math.round(box.left * dpr) - box.left * dpr) / dpr}px`; style.top = `${(Math.round(box.top * dpr) - box.top * dpr) / dpr}px`;
-  d.x = Math.round((wide * dpr) / cell / 2); d.y = Math.round((tall * dpr * FLOOR) / cell);
+  style.left = `${(Math.round(box.left * dpr) - box.left * dpr - beside * cell) / dpr}px`; style.top = `${(Math.round(box.top * dpr) - box.top * dpr - over * cell) / dpr}px`;
+  d.x = Math.round((wide * dpr) / cell / 2) + beside; d.y = Math.round((tall * dpr * FLOOR) / cell) + over;
   paint(d, 0, still());
 }
+
+const move: Move = { ...REST };
+let shown: Doll, pen: CanvasRenderingContext2D;
+const dot = (x: number, y: number, w: number, tall: number, tint: number): void => {
+  pen.fillStyle = `#${tint.toString(16).padStart(6, '0')}`;
+  pen.fillRect(shown.x + Math.round(x), shown.y + Math.round(y), w, tall);
+};
 
 function paint(d: Doll, time: number, calm: boolean): void {
   const { look, canvas, el } = d, c = canvas.getContext('2d');
   if (!look || !c) return;
-  const move: Move = { time, kick: 0, cheer: el.classList.contains('cheer') && time < CHEER ? 1 : 0, slump: el.classList.contains('slump') ? 1 : 0, hurt: 0, calm };
+  move.time = time; move.calm = calm;
+  move.cheer = el.classList.contains('cheer') && time < CHEER ? 1 : 0; move.slump = el.classList.contains('slump') ? calm ? 1 : Math.min(1, time * 1.6) : 0;
   c.clearRect(0, 0, canvas.width, canvas.height);
   c.imageSmoothingEnabled = false;
+  shown = d; pen = c;
+  trail(look, move, d.size, dot);
   for (const p of pieces(look, move, d.size, d.parts)) {
     const sheet = d.sheets.get(p.sheet);
     if (sheet) c.drawImage(sheet, p.x, p.y, p.w, p.h, d.x + p.dx, d.y + p.dy, p.w, p.h);
   }
+  if (!d.shimmers) return;
+  // Only where he already is.
+  c.globalCompositeOperation = 'source-atop';
+  c.globalAlpha = OPAL_LIGHT;
+  opal(0, canvas.height, calm ? 0 : time, d.size, (y, tall, light) => { c.fillStyle = `#${light.toString(16)}`; c.fillRect(0, y, canvas.width, tall); });
+  c.globalCompositeOperation = 'source-over';
+  c.globalAlpha = 1;
 }
 
-/** Rusty as a sprite of true pixels in a menu. `instead` draws the older picture if this one cannot be loaded. */
-export function pixelRusty(name: string, className: string, instead: () => HTMLElement): HTMLElement {
+/** Rusty as a sprite of true pixels in a menu. `instead` draws the older picture if this one cannot be loaded. `shimmers`: with the light of opal over him. */
+export function pixelRusty(name: string, className: string, instead: () => HTMLElement, shimmers = false): HTMLElement {
   const canvas = h('canvas', ''), el = h('span', `pm-living pm-pixel ${className}`, canvas);
   el.setAttribute('aria-hidden', 'true');
   el.dataset['look'] = name;
-  const doll: Doll = { el, canvas, name, sheets: new Map(), parts: [], since: 0, look: null, size: 1, cell: 1, x: 0, y: 0 };
+  const doll: Doll = { el, canvas, name, shimmers, sheets: new Map(), parts: [], since: 0, look: null, size: 1, cell: 1, x: 0, y: 0 };
   const wanted = new Set([name, `${name}@menu`].flatMap((n) => { const s = SPRITES[n]; return s ? [s.sheet, ...(s.scarf ? [s.scarf.sheet] : [])] : []; }));
   Promise.all([...wanted].map(async (sheet) => { doll.sheets.set(sheet, await picture(sheetFile(sheet)!)); })).then(() => {
     new ResizeObserver(() => fit(doll)).observe(el);

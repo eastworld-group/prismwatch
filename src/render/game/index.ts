@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { lookOf } from '../../art/pixel/looks';
+import { lookOf, opalOf } from '../../art/pixel/looks';
 import { getOutfitArt, outfitKey } from '../../art/registry';
 import { FIELD_H, FIELD_W } from '../../contracts/ids';
 import type { GameView, Outfit } from '../../contracts/view';
@@ -11,7 +11,8 @@ import { BattleScene, type Costume } from './scene';
 const costume = (outfit: Outfit, look: string, stage: number | null): Costume => {
   // In battle the weapons are bolted on one by one, as the run hands them out.
   const bare: Outfit = { ...outfit, weapons: [] };
-  return { art: getOutfitArt(bare), key: outfitKey(bare), partner: outfit.partner, look: lookNamed(look), rusty: lookOf(outfit), stage };
+  const rusty = lookOf(outfit);
+  return { art: getOutfitArt(bare), key: outfitKey(bare), partner: outfit.partner, look: lookNamed(look), rusty, opal: opalOf(outfit, rusty), stage };
 };
 /** Shown until the first `prepare`. */
 const BARE: Outfit = {

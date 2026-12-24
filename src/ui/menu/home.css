@@ -72,10 +72,11 @@
 .pm-colour .pw-pic { font-size: 1.5em; } .pm-colour span { font-size: max(12px, .72em); }
 .pm-ui .pm-colour.on { background: #3a3020; box-shadow: inset 0 -3px 0 var(--f, var(--lamp)); }
 
-/* The helper is small, on purpose: there is one hero. */
-.pm-ui .pm-buddy { position: absolute; right: max(.4em, calc(50% - 12em)); bottom: 3.6em; width: min(6.4em, 25cqw); display: grid; justify-items: center; }
+/* The helper is small, on purpose: there is one hero. It floats beside his shoulder, as high as he is tall. */
+.pm-ui .pm-buddy { position: absolute; right: max(.2em, calc(50% - 13em)); bottom: calc(1.5em + min(100% - 3.4em, 30em, 88cqw) * .4); width: min(7.6em, 27cqw); display: grid; justify-items: center; }
+.pm-ui .pm-buddy.left { right: auto; left: max(.2em, calc(50% - 13em)); }
 .pm-buddy[hidden] { display: none; }
-.pm-buddy .pm-living { aspect-ratio: 200 / 240; margin-bottom: -.5em; }
+.pm-buddy .pm-living:not(.pm-sprite) { aspect-ratio: 200 / 240; margin-bottom: -.5em; }
 .pm-buddy > span:last-child { padding: .1em .5em; background: rgb(7 22 26 / .85); font-size: max(12px, .8em); line-height: 1.3; }
 .pm-drop-set { display: flex; gap: .35em; align-items: center; color: #ffe1a6; font-size: .9em; }
 .pm-drop-set .pm-portrait { width: 2.1em; height: 2.3em; }

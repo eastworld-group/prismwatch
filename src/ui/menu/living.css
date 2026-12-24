@@ -63,6 +63,8 @@
 }
 
 /* Rusty as a sprite of true pixels. Nothing may scale or turn him: his own code moves him pixel by pixel. */
+/* The canvas takes no room, so without a place of its own he fills what is there. */
+:where(.pm-living.pm-pixel) { height: 100%; aspect-ratio: 200 / 240; }
 .pm-living.pm-pixel { overflow: visible; }
 .pm-living.pm-pixel > canvas { position: absolute; left: 0; top: 0; max-width: none; image-rendering: pixelated; }
 .pm-hero .pm-robot > .pm-living.pm-pixel { transform: none; }
