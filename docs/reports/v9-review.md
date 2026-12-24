@@ -59,3 +59,10 @@ Codex drew them, the lead wired them in and Codex reviewed the wiring.
 | Hovering went on with reduced motion | Fixed, with a test |
 | The unlock text asked for more pieces than the rules do | Fixed |
 | The helper's button lies over the box of Rusty's button | Rejected: only over the empty corner beside his legs, where the player sees the helper |
+
+Second round, faces and moods:
+
+| Finding | Result |
+|---|---|
+| The helper appeared with Rusty's animation when it joined him | Fixed |
+| Textures could stay if one face failed to decode | Rejected: the faces are part of the game's own code, never downloaded alone, and the next try finds and uses the textures that are there |

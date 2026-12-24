@@ -111,8 +111,8 @@
 .pm-merged .pm-letter { font-size: clamp(12px, 3cqw, 1em); }
 .pm-merged .pm-item:last-child .pm-letter { font-size: 1.25em; }
 .pm-duo { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-.pm-duo .pm-portrait, .pm-duo .pm-living { width: 100%; height: 100%; max-height: 100%; object-fit: contain; }
-.pm-duo .pm-living { transform: translateY(8%); }
+.pm-duo .pm-living { width: 100%; height: 100%; max-height: 100%; object-fit: contain; }
+.pm-duo .pm-living:not(.pm-flying) { transform: translateY(8%); }
 .pm-flash { pointer-events: none; position: absolute; inset: 0; background: radial-gradient(closest-side, var(--t), transparent); opacity: 0; }
 [data-size=robot] .pm-incoming .pm-item { --x: -148%; --y: -126%; }
 [data-size=robot] .pm-incoming .pm-item:nth-child(even) { --x: 148%; }
@@ -133,8 +133,8 @@
   .pm-moment-words { animation: pm-in .3s calc(var(--land) + .2s) backwards; }
   [data-flashes=on] .pm-moment:not([data-size=thing]) .pm-flash { animation: pm-flash .34s calc(var(--land) - .1s) backwards; }
   .pm-merged .pm-item { animation: pm-land .46s calc(var(--land) + var(--delay)) cubic-bezier(.2,1.25,.5,1) backwards; }
-  .pm-duo .pm-living { animation: pm-in .32s var(--land) backwards; }
-  .pm-duo .pm-portrait { transform-origin: 50% 88%; animation: pm-step-out 1.12s var(--land) ease-out backwards; }
+  .pm-duo .pm-living:not(.pm-flying) { animation: pm-in .32s var(--land) backwards; }
+  .pm-duo .pm-flying { transform-origin: 50% 88%; animation: pm-step-out 1.12s var(--land) ease-out backwards; }
   [data-size=thing] .pm-after { animation: pm-land .5s backwards; }
 }
 [data-size=robot] .pm-before { pointer-events: none; }
