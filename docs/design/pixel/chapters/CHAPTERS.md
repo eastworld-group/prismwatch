@@ -1,20 +1,22 @@
-# The missing morning
+# From the city to the Sun
 
-[Skies](worlds.png) · [Bosses 1–4](../bosses/sheet.png) · [5–8](../bosses/sheet2.png) · [9–14](../bosses/sheet3.png) · [The dragon](../bosses/dragon.png)
+The campaign is one journey upwards (decided by the player): **Earth, the skies, space, the Moon, the planets.** The First Machine sent for reinforcements before it fell. Its last order still ticks up the telegraph wire, and Rusty follows the wire, further out with every chapter. The home screen shows how high he has come.
 
-The First Machine falls. Its last order still ticks up the telegraph wire. **Keep the shutters closed.** Rusty follows the wire. Missiles that slip past still hit the City.
+| Chapter | Stages | World | Light and landmark | Picture |
+|---|---|---|---|---|
+| 1 The City | 1 to 10 | Earth, rooftops by night | blue night, warm windows, clock and radio tower | `worlds/chapter-1.png` |
+| 2 The Skies | 11 to 20 | above the clouds, cable stations and airship towers | morning gold over teal | `worlds/chapter-2.png`, approved |
+| 3 Orbit | 21 to 30 | stations above the planet | violet dark, the bright edge of the Earth | `worlds/chapter-3.png`, approved |
+| 4 The Moon | 31 to 40 | craters, mines, a rail line in grey dust | cold white, the Earth in a black sky | `worlds/chapter-4.png` |
+| 5 The Planets | 41 to 50 | Mercury, Venus, Mars, Jupiter, Saturn and on to the Sun | another sky every two stages, the Sun grows | `worlds/chapter-5.png` |
 
-## 4 · The Weather Line · 31–40
+Chapters 1 to 3 keep their rules, bosses, twists and numbers. Only names and pictures of places change:
+- **11 to 20:** Cloud Road, Hanging Orchard, Airship Harbour, Glass Cirrus, Radio Mast, Sunset Field, Frost Relay, Thunder Shelf, Black Squall, Sky Gate.
+- **21 to 30:** Slag Ring, Pressure Hall, Coil Station, Mirror Array, Cold Shadow, Assembly Nine, Sun Smelter, Long Belt, Core Lift, First Machine.
 
-Mail pilots race steam trains between weather stations. Wet brass, bottle-green boilers and apricot light above cream clouds.
+**Chapter 4, break a part.** Three lamps ride moving parts. Stop a warning and the firing part folds away during the stun. The exposed body takes the usual 1.5x damage.
 
-**Break a part.** Three lamps ride moving parts. Stop a warning and the firing part folds away during the stun. The exposed body takes the usual 1.5× damage.
-
-## 5 · The Night Side · 41–50
-
-Rusty rides the mail service to a ring of brass shutters eclipsing the City. Violet sky, mint horizon, blue harbour lamps. Each win opens another shutter on the map.
-
-**Pass the charge.** At quarter health a live wire links three numbered lamps. Stop the relay to stall all three parts. A miss costs one ordinary hit. The last move then repeats.
+**Chapter 5, pass the charge.** At quarter health a live wire links three numbered lamps. Stop the relay to stall all three parts. A miss costs one ordinary hit. The last move then repeats.
 
 ## The climb
 
@@ -22,25 +24,25 @@ Keep two twists, colour tips and fourteen 20-second waves. Small bosses use only
 
 | Stage | Place | Twists | Small boss | Last boss | Set piece |
 |---|---|---|---|---|---|
-| 31 | Fog Ticket | Horde + Bombs | White Engine | Night Ferry | Swinging lure |
-| 32 | Slate Pit | Plated + Elites | The Press | Gravel Gert | Bucket jaws |
-| 33 | Weather Bureau | Rush + Plated | Night Ferry | Sir Squall | Alternating gusts |
-| 34 | Bullion Lift | Horde + Fast repair | Gravel Gert | Hard Cash | Falling sovereigns |
-| 35 | Trunk Exchange | Brood + Elites | Hard Cash | Miss Cutoff | Crossed lines |
-| 36 | Cloud Junction | Boss pack + Rush | Sir Squall | Last Call | Passing coaches |
-| 37 | Cistern Wharf | No repairs + Bombs | Miss Cutoff | Captain Kipper | Swinging anchor |
-| 38 | Hammer Test | Plated + Boss pack | Last Call | Mr. Sunday | Piston punch |
-| 39 | Wireless Ballroom | Fury + Horde | Captain Kipper | Madame Encore | Electric fan |
-| 40 | Summit Roundhouse | Elites + Bombs | Mr. Sunday | Roaring Forty | First whistle, then the lunge |
-| 41 | Beacon Theatre | Plated + Brood | Madame Encore | Limelight | Six flying burners |
-| 42 | Parcel Orbit | Rush + Bombs | Last Call | Dead Letter | Return post |
-| 43 | Midnight Tea | Fast repair + Elites | Limelight | High Tea | Saucers split off and circle |
-| 44 | Moon Pier | Horde + Boss pack | High Tea | Queen Selene | Broadside from both decks |
-| 45 | Pressure Lock | No repairs + Rush | Night Ferry | Mr. Sunday | Shell shuts between punches |
-| 46 | Hollow Crater | Brood + Fury | Dead Letter | Crater Jack | It bursts out of the moon rock |
-| 47 | Lost Property | Boss pack + Bombs | Miss Cutoff | Last Call | Rear coach leads the relay |
-| 48 | False Dawn | Elites + No repairs | Hard Cash | Old Noon | A decoy with a dummy bell |
-| 49 | The Up Express | Fast repair + Fury | Sir Squall | Roaring Forty | Fresh armour and a reversed relay |
+| 31 | Moon Pier | Horde + Bombs | White Engine | Night Ferry | Swinging lure |
+| 32 | Grey Quarry | Plated + Elites | The Press | Gravel Gert | Bucket jaws |
+| 33 | Hollow Crater | Rush + Plated | Night Ferry | Crater Jack | It bursts out of the moon rock |
+| 34 | Silver Mint | Horde + Fast repair | Gravel Gert | Hard Cash | Falling sovereigns |
+| 35 | Quiet Exchange | Brood + Elites | Hard Cash | Miss Cutoff | Crossed lines |
+| 36 | Dust Junction | Boss pack + Rush | Crater Jack | Last Call | Passing coaches |
+| 37 | Dry Sea | No repairs + Bombs | Miss Cutoff | Captain Kipper | Swinging anchor |
+| 38 | Hammer Dome | Plated + Boss pack | Last Call | Mr. Sunday | Piston punch |
+| 39 | Echo Ballroom | Fury + Horde | Captain Kipper | Madame Encore | Electric fan |
+| 40 | Far Side Roundhouse | Elites + Bombs | Mr. Sunday | Roaring Forty | First whistle, then the lunge |
+| 41 | Mercury Lights | Plated + Brood | Madame Encore | Limelight | Six flying burners |
+| 42 | Venus Post | Rush + Bombs | Last Call | Dead Letter | Return post |
+| 43 | Red Tea Garden | Fast repair + Elites | Limelight | High Tea | Saucers split off and circle |
+| 44 | Canal Harbour | Horde + Boss pack | High Tea | Queen Selene | Broadside from both decks |
+| 45 | Jupiter Works | No repairs + Rush | Night Ferry | Mr. Sunday | Shell shuts between punches |
+| 46 | Great Red Storm | Brood + Fury | Dead Letter | Sir Squall | Alternating gusts |
+| 47 | Ring Station | Boss pack + Bombs | Miss Cutoff | Last Call | Rear coach leads the relay |
+| 48 | False Sun | Elites + No repairs | Hard Cash | Old Noon | A decoy with a dummy bell |
+| 49 | The Long Express | Fast repair + Fury | Sir Squall | Roaring Forty | Fresh armour and a reversed relay |
 | 50 | High Noon | Plated + Fury | Last Call | Old Noon | The real alarm rings |
 
 ## Sixteen fights

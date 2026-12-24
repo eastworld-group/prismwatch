@@ -53,17 +53,40 @@ Sizes: 128 pixel frame for menus, 64 for battle, 32 for icons, each cleaned up f
 | Hive | radio sergeant, fleece collar, cartridge belts | olive steel, headphones, aerial | seven-barrel swarm launcher |
 | Isla | polar airship explorer, quilted coat | white and silver, ice-blue lenses | prism lantern |
 | Bram | foundry smith, apron, steam gauntlet | dark iron, welding plate, orange lenses | gear saw |
+| **Cosmo** (new, seventh set) | moon traveller as people of the 1920s dreamed him: padded silver-grey pressure suit, brass collar ring, air tanks, star charts on the belt | polished nickel with brass rim, mint-green lenses, small ball antenna | ray gun |
 
 Each piece (helmet, armour, glove, core, pack, weapon) must be known alone as an icon and again on him.
+
+## Fourteen weapons, no two alike (asked for by the player)
+Every weapon has its own outline, its own shot, its own colour, its own movement in the sky and its own sound. A player who sees one second of a battle names the weapon.
+
+| Weapon | What flies |
+|---|---|
+| Siege Rocket | one fat rocket with smoke, big round blast |
+| Boulder Thrower | tumbling rock in an arc, dust and splinters |
+| Lance Laser | one thin straight red line through everything |
+| Flame Jet | short broad tongue of fire |
+| Blade Thrower | spinning blades that curve back |
+| Void Caster | dark globe that pulls machines in |
+| Swarm Launcher | a cloud of small missiles, each on its own path |
+| Lightning Coil | jagged arc that jumps from machine to machine |
+| Prism Splitter | a fan of coloured rays |
+| Frost Lamp | wide pale cone, ice crystals on what it touches |
+| Great Saw | large gear that rolls through and bounces off the walls |
+| Wall Hammer | shock along the wall, the wall guns fire together |
+| **Ray Gun** (Cosmo) | glowing green rings, one after the other, that grow and pass through |
+| **Sonic Horn** (Cosmo) | broad curved sound waves that push machines back and shake armour loose |
+
+Special weapon of Cosmo: **Big Bang**, ray gun and horn in one.
 
 ## Tiers
 D tin and patches, C clean tin and leather, B iron and copper, **A golden Rusty**, S engraved gold, SS red-hot seams and steel, SSS dark enamel and prism glass. Each step improves two or three things the eye finds at once. Never a sudden new person.
 
-**Above SSS:**
-- **Legendary**: weapons with a name of their own and one power no other weapon has. Rare drops of the chapter bosses, never for sale.
-- **Stars**: only merging copies makes them stronger, one star at a time, up to five. Each star is visible on the weapon.
-- **Mythic**: a legendary weapon with five stars. It changes the look of the whole outfit in his own style, and is the rarest thing in the game.
-- Pity rule: a chapter boss without a legendary drop raises the chance next time, and the game shows it openly.
+**Nine tiers in all (decided by the player): D, C, B, A, S, SS, SSS, LEGENDARY, MYTHIC**, for every place.
+- **Chests are the gamble**: Legendary is a very rare pull, Mythic an extremely rare one. Odds and the count to the guaranteed one are on screen. Chests are earned by playing, never bought with money.
+- **Merging is the sure way**: three SSS of a place make a Legendary, three Legendary a Mythic.
+- **Every weapon has a Legendary form** with a name of its own, a wild new shape and one power that nothing else has. Mythic takes that power a step further.
+- Legendary look: dark enamel, gold and one strong colour of its set. Mythic look: prism glass, a second moving part, a silhouette nobody else has. Still Rusty.
 
 ## Bosses are real 16-bit sprites
 Sixteen characters, listed in `chapters/CHAPTERS.md`. The first boss sheets (`bosses/sheet*.png`, `bosses/dragon.png`, `boss.png`) are idea sketches: the characters stay, the look does not. The rules in the table above count twice here.
@@ -79,4 +102,9 @@ Not super big. On a 540 wide field: last boss of a stage 260 to 300 wide with ar
 **Helpers**: small, cute, floating robots. Never a second Rusty, no animal ears or tails.
 
 ## Worlds
-Five chapters. Each has one sky colour, one landmark and one kind of light. The middle of the picture stays dark and quiet, because missiles must read there. Pixel surfaces near, soft shapes far.
+The campaign climbs: **the City on Earth, the Skies, Orbit, the Moon, the Planets** (table in `chapters/CHAPTERS.md`). `worlds/chapter-2.png` and `worlds/chapter-3.png` are approved by the player and set the style for all five: **a soft, deep, lit world behind sharp pixel sprites.**
+- Sky: painted, wide, one mood of light, small pixel stars or dust.
+- Far and middle: buildings, cables, pipes, out of focus like a small model stage.
+- The platform where Rusty stands is sharp pixel art, and dark enough that he stands out.
+- Large out-of-focus pipes or masts frame the lower corners.
+- The middle of the sky stays calm: missiles must read there. The game darkens bright skies a little behind the action.
