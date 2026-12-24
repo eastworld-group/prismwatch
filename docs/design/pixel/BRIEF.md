@@ -1,4 +1,4 @@
-# Version 12: the design guide
+# Version 13: the design guide
 
 One guide, no old layers. When a picture or a plan disagrees with this page, the page wins. Everything is our own design: references teach quality, nothing is copied and no game, film, artist or character is named in prompts, files or commits.
 
@@ -9,7 +9,7 @@ One guide, no old layers. When a picture or a plan disagrees with this page, the
 4. Slow, visible growth over a long campaign: no strong tier early, always a next step in sight. Never pay to win, no daily chores.
 5. Calm screens, few things at once, readable on a phone at x2 and x4.
 
-**The concept is settled (decided by the player).** Version 12 changes the look, the bosses, the chapters and the items above SSS. The core loop, the cards, merging and the controls of version 11 stay.
+**The concept is settled (decided by the player).** Version 13 changes the look, the bosses, the chapters and the items above SSS. The core loop, the cards, merging and the controls of version 11 stay.
 
 ## The look
 **This style is final (decided by the player).** From here on it is only applied, never redesigned.
@@ -107,6 +107,7 @@ Not super big. On a 540 wide field: last boss of a stage 260 to 300 wide with ar
 
 ## Worlds
 Ten worlds, five stages each: **the Slums, the Town, the High City, Above the City, the Clouds, Orbit, the Moon, Deep Space, the Planets, the Black Hole** (table in `chapters/CHAPTERS.md`). `worlds/04-above.png` and `worlds/06-orbit.png` are approved by the player and set the style: **a soft, deep, lit world behind sharp pixel sprites.** The road from poor to splendid, and from Earth into the unknown, must be felt in every picture.
+- **Simple first (asked for by the player).** One landmark for each world, at the side or low, at most two quiet supporting shapes, and nothing else. The upper two thirds are almost empty sky: a soft gradient, few stars, no small objects. No pipes in the corners, few windows, no crowds of ships, wires or debris. What moves in battle must be the only thing that asks for attention.
 - Sky: painted, wide, one mood of light, small pixel stars or dust.
 - Far and middle: buildings, cables, pipes, out of focus like a small model stage.
 - The platform where Rusty stands is sharp pixel art, and dark enough that he stands out.

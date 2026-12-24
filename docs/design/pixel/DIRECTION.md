@@ -1,8 +1,8 @@
-# Version 12: what makes it better
+# Version 13: what makes it better
 
-The player left these decisions to the lead. They hold until version 12 is out.
+The player left these decisions to the lead. They hold until version 13 is out.
 
-1. **Scope is closed after `EXPANSION.md`.** Ten worlds with 50 stages, 50 bosses, seven sets, fourteen weapons, nine tiers. New ideas go to a list for version 13. A finished smaller thing beats a half-finished bigger one.
+1. **Scope is closed after `EXPANSION.md`.** Ten worlds with 50 stages, 50 bosses, seven sets, fourteen weapons, nine tiers. New ideas go to a list for version 14. A finished smaller thing beats a half-finished bigger one.
 2. **A strong first five minutes.** Poor Rusty, one tin gun, a first boss that is beaten or nearly beaten, a first real weapon. No explanation longer than one line.
 3. **One great moment in every sitting.** A new weapon, a new helmet, a boss for the first time, a chest that trembles. Never two at once.
 4. **A picture before a number.** Every upgrade must be seen on Rusty or in the shots. If a card or item only changes a number, it is said in the same few words everywhere.
