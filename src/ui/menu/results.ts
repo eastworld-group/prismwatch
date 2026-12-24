@@ -5,7 +5,7 @@ import { ICONS } from '../game/icons';
 import { damageRows } from '../game/logic';
 import { itemArt, living } from './art';
 import { COIN, CRATE_ART } from './icons';
-import { beatenBy, mustChoose, runTitle, stageLook, stageName, wantsColour, WAVES } from './logic';
+import { beatenBy, mustChoose, runHeading, stageLook, stageName, wantsColour } from './logic';
 import { amount, calm, counter, cratePic, goalBar, group, keyed, weaponPic, type Ctx } from './parts';
 import { betterFind, itemDef, pieceView } from './inventory';
 import { wearItem } from './moment';
@@ -95,7 +95,8 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       worn = meta.save.worn;
       refreshPrize = null;
       const { config } = result, { stage, endless } = config, opened = rewards.unlocks.find((u) => u.kind === 'stage');
-      heading.textContent = runTitle(result);
+      const { title, line } = runHeading({ ...result, bossLeft: result.bossLeft ?? rewards.boss?.left });
+      heading.textContent = title;
       const total = h('strong', 'pm-total-number'), count = counter(total, 0, 0.16);
       const parts = rewards.parts.map((p) => h('li', 'wait', h('span', '', p.label), h('strong', '', `+${amount(p.amount)}`)));
       // The crates of this run only. Older ones stay on their own tab.
@@ -127,7 +128,6 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       const damage = damageRows(result), fell = result.won ? null : beatenBy(result), lesson = result.won || endless || config.ascension ? 0 : lessonOf(meta.save.losses[stage]);
       robot = living(meta.info.outfit, result.won ? 'cheer' : 'slump');
       const progress = !result.won && !endless ? rewards.boss : null;
-      const line = result.won ? `All ${WAVES} waves held` : endless ? `${result.wavesCleared} waves held` : `The city held ${result.wavesCleared} of ${WAVES} waves`;
       // On short screens keep the breakdown available without pushing rewards below the fold, and say that there is news in it.
       const news = rows.length, closed = news ? `Run details, ${news} new` : 'Run details';
       const more = button('pw-plate pw-side pm-report-toggle', () => {
@@ -161,7 +161,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       el.className = `pm-results ${endless ? 'endless' : 'campaign'} ${result.won ? 'won' : 'lost'}`;
       const again = mustChoose(meta) ? keyed(button('pw-plate pw-main', choose, 'Choose your first weapon'), 'first-gun') : wantsColour(meta) ? button('pw-plate pw-main', leave(() => { onHome(); ctx.chooseColour(); }), 'Choose your colour') : opened ? button('pw-plate pw-main', leave(() => onPlay(Number(opened.id), false)), 'Next stage') : button('pw-plate pw-main', leave(() => onPlay(stage, endless)), 'Play again');
       el.replaceChildren(
-        h('header', 'pm-result-head', sky(stageLook(stage)), robot, h('div', '', h('p', 'pm-eyebrow', endless ? 'Endless' : `Stage ${stage}, ${stageName(stage)}`), heading, progress ? null : h('p', '', line), rewards.newBest && !progress ? h('span', 'pm-new', 'New best') : null)),
+        h('header', 'pm-result-head', sky(stageLook(stage)), robot, h('div', '', h('p', 'pm-eyebrow', endless ? 'Endless' : `Stage ${stage}, ${stageName(stage)}`), heading, h('p', '', line), rewards.newBest && !progress ? h('span', 'pm-new', 'New best') : null)),
         scroll, advice, h('div', 'pm-foot-row pm-ways', button('pw-plate pw-side', leave(onHome), 'Home'), again));
       advise();
       el.hidden = false;

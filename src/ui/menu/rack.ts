@@ -6,11 +6,11 @@ import { gunArt, itemArt } from './art';
 import { setDef, specialRecipe, tierName, tierOf } from './inventory';
 import { itemSheet, levelPanel } from './items';
 import { mustChoose, unseenGuns } from './logic';
-import { fuse } from './moment';
+import { fuse, mergeNotice } from './moment';
 import { keyed, type Ctx, type Sheet } from './parts';
 
 function source(g: GunInfo, special: boolean) {
-  if (g.found) return special ? 'Merged away. Make it again.' : 'Merged away. Find it in chests.';
+  if (g.found) return special ? 'Make it again.' : 'Find it again in chests.';
   if (special) return 'Merge both weapons in this set.';
   return g.stage ? `Boss of stage ${g.stage}` : 'From chests';
 }
@@ -49,7 +49,8 @@ export function weaponSheet(ctx: Ctx, preview?: GunId): Sheet {
     const make = tier ? keyed(button('pw-plate pw-main pm-fuse', () => {
       ctx.sound('tap');
       const name = setDef(s.set).builds[2].gun, swaps = worn && held?.set !== s.set && tierOf(worn) <= tier;
-      ctx.ask({ title: `Make ${name}?`, text: `Uses up both weapons at tier ${tierName(tier)}.${swaps ? ` Rusty will hold ${name}.` : ''}`, yes: 'Merge', no: 'Keep both', primary: true },
+      const text = [`Uses up both weapons at tier ${tierName(tier)}.`, swaps ? `Rusty will hold ${name}.` : '', mergeNotice(ctx)].filter(Boolean).join(' ');
+      ctx.ask({ title: `Make ${name}?`, text, yes: 'Merge', no: 'Keep both', primary: true },
         () => fuse(ctx, s), () => ctx.act({ kind: 'seen', id: keepsBoth(s.set, tier) }));
     }, 'Merge'), `fuse-${s.set}`) : null;
     const mismatch = !tier && s.have.every(t => t >= SPECIAL_FROM);

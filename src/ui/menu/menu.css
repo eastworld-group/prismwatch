@@ -27,7 +27,8 @@
 .pw-pic .t { fill: var(--t); } .pw-pic .tl { fill: none; stroke: var(--t); stroke-linejoin: bevel; } .coin-rim { fill: none; stroke: #8a6230; stroke-width: 2; }
 
 .pm-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5em; min-height: 48px; }
-.pm-coins { display: inline-flex; align-items: center; gap: .35em; font-size: 1.35em; color: #ffe1a6; } .pm-coins .pw-pic { font-size: 1.15em; }
+.pm-head > h1 { min-width: 0; overflow-wrap: anywhere; text-align: center; }
+.pm-coins { display: inline-flex; align-items: center; gap: .35em; font-size: min(1.35em, 4.9cqw); color: #ffe1a6; } .pm-coins .pw-pic { font-size: 1.15em; }
 .pm-side { justify-self: end; display: flex; }
 .pm-cog { width: 48px; display: grid; place-items: center; } .pm-cog .pw-pic { font-size: 1.7em; }
 .pm-mini { display: inline-flex; align-items: center; justify-content: center; gap: .4em; padding: 0 1.1em; font-size: 1.05em; }
@@ -46,6 +47,10 @@
 .pm-yours { display: inline-flex; align-items: center; gap: .3em; color: var(--lamp); }
 .pm-state { display: flex; align-items: center; justify-content: center; gap: .4em; min-height: 3em; color: var(--dim); text-align: center; }
 .pm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45em; } .pm-two > :only-child { grid-column: 1 / -1; }
+.pm-level-title { display: flex; gap: .35em; align-items: center; }
+.pm-ui .pm-refund { display: grid; place-items: center; flex: none; min-width: 44px; min-height: 44px; background: #20404a; }
+.pm-refund .pw-pic { font-size: 1.45em; }
+.pm-refund .pw-pic .b { fill: var(--lamp); }
 
 /* ---------- Tabs ---------- */
 .pm-tabs { display: grid; grid-template-columns: repeat(var(--tabs), minmax(0, 1fr)); margin: 0 -.3em; }

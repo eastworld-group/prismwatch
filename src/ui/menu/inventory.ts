@@ -1,5 +1,6 @@
 import { SLOTS, type ItemKey, type ItemSlot, type ItemTier, type MetaInfo, type Save, type SetId, type SpecialInfo } from '../../contracts';
-import { carried, fitted, gunId, huntOf, ITEMS, itemKey, MERGE, SET_DEFS, SLOT_DEFS, SPECIAL_FROM, TIER_NAMES } from '../../data';
+import { carried, fitsWith, fitted, gunId, huntOf, ITEMS, itemKey, MERGE, SET_DEFS, SLOT_DEFS, SPECIAL_FROM, TIER_NAMES } from '../../data';
+import { buildDef } from '../../meta/guns';
 import { mustChoose, type Known } from './logic';
 
 export const setDef = (id: SetId) => SET_DEFS.find(s => s.id === id)!;
@@ -16,10 +17,33 @@ export function pieceView(key: ItemKey, gun: ItemKey | null = null) {
   return {
     set, slot, name, tier, tierName: tierName(tier), bonus: slotDef(slot).tierText[tier - 1]!,
     type: build === null ? slotDef(slot).name : setDef(set).builds[build].name,
-    word: focus.word.toUpperCase(), text: focus.text[tier - 1]!,
+    word: focus.word.toUpperCase(), text: focus.text[tier - 1]!, focus, build,
     next: focus.text.at(tier) ? `At ${TIER_NAMES.at(tier)}: ${focus.text.at(tier)}` : null,
     perks: perks.map(p => ({ text: p.text, letter: tierName(p.tier), open: p.tier <= tier })),
   };
+}
+
+export function tierText(v: ReturnType<typeof pieceView>, tier: ItemTier) {
+  return v.build === null ? v.focus.text[tier - 1]! : buildDef(gunId(v.set, v.build)).steps[tier - 1]!.text;
+}
+
+export function fitHint({ gun }: MetaInfo, key: ItemKey) {
+  return gun && fitsWith(gun).includes(itemDef(key).kind) ? `Fits ${buildDef(gun).name}` : null;
+}
+
+/** Selling the last copy at this tier can also cost a special recipe. */
+export function saleView(info: MetaInfo, key: ItemKey, count: number) {
+  const row = info.bag.find(b => b.item === key);
+  if (!row || count < 1 || count > row.spare) return null;
+  const def = itemDef(key), gone = count === row.count;
+  const last = gone && def.slot === 'gun' && !info.bag.some(b => b.item !== key && itemDef(b.item) === def);
+  const tier = tierOf(key);
+  const pair = gone && def.build !== null && def.build !== 2 && tier >= SPECIAL_FROM &&
+    info.bag.some(b => b.item === itemKey(gunId(def.set, def.build === 0 ? 1 : 0), tier));
+  const have = info.mergeOf(key)?.have ?? 0;
+  const breaks = pair || (have >= MERGE && (gone || Math.floor((have - count) / MERGE) < Math.floor(have / MERGE)));
+  const warning = [last ? `This is your last ${def.name}.` : '', breaks ? 'You’ll lose a ready merge.' : ''].filter(Boolean).join(' ');
+  return { coins: row.price * count, warning };
 }
 
 /** A worn copy is on Rusty. Only its spares go in the grid. */

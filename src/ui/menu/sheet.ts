@@ -30,16 +30,17 @@ export function createSheet(onClose: () => void): SheetView {
       el.classList.toggle('pm-item-sheet', sheet.id.startsWith('item-'));
       el.classList.toggle('pm-weapon-sheet', sheet.id === 'weapons');
       el.classList.toggle('pm-map-sheet', sheet.id === 'map');
+      el.classList.toggle('pm-wall-sheet', sheet.id.startsWith('pad-'));
       body.replaceChildren();
       body.scrollTop = 0;
     },
     draw() {
       if (!now) return;
+      const top = heading.textContent === now.title ? body.scrollTop : 0;
       heading.textContent = now.title;
       const head = now.head?.();
       art.replaceChildren(...(head ? [head.art] : []));
       line.replaceChildren(...(head ? [head.line] : []));
-      const top = body.scrollTop;
       fill(body, now.draw().filter((n) => n !== null));
       body.scrollTop = top;
     },

@@ -2,7 +2,7 @@ import type { ItemKey, ItemSlot, ItemTier, Outfit, FormInfo, SetId, SpecialInfo 
 import { FORMS, MERGE } from '../../data';
 import { button, dialog, h } from '../game/dom';
 import { itemArt, living } from './art';
-import { bagGains, itemDef, pieceView, specialRecipe, tierOf } from './inventory';
+import { bagGains, itemDef, mergeView, pieceView, specialRecipe, tierName, tierOf } from './inventory';
 import { keyed, type Ctx } from './parts';
 
 export interface Moment {
@@ -32,9 +32,20 @@ export function wearItem(ctx: Ctx, slot: ItemSlot, item: ItemKey): boolean {
   return true;
 }
 
-/** Single merges and the whole bag share the reveal. Read both sides of the
- * transaction so even a different choice of spare pieces flies in correctly. */
+export const mergeNotice = (ctx: Ctx) => ctx.meta.save.counts.merges ? '' : 'Merging is permanent.';
+
 export function merge(ctx: Ctx, item?: ItemKey) {
+  const plan = item && mergeView(ctx.meta, item), notice = mergeNotice(ctx);
+  if (item && !plan?.canMerge) return;
+  if (!notice && !plan?.warning) { doMerge(ctx, item); return; }
+  const title = plan ? `Make tier ${tierName(tierOf(plan.output))} ${itemDef(plan.output).name}?` : 'Merge all?';
+  const use = plan?.warning ? `${plan.warning}.` : plan ? 'Three items become one.' : 'Rusty will merge items and wear better gear.';
+  ctx.sound('tap');
+  ctx.ask({ title, text: [use, notice].filter(Boolean).join(' '), yes: 'Merge', no: 'Keep items', primary: !plan?.warning }, () => doMerge(ctx, item));
+}
+
+/** Read both sides so only the pieces actually used fly into the reveal. */
+function doMerge(ctx: Ctx, item?: ItemKey) {
   const { bag: before, outfit, form } = ctx.meta.info;
   const plan = item && ctx.meta.info.mergeOf(item);
   if (!ctx.act(item ? { kind: 'merge', item } : { kind: 'merge-all' }, 'merge', true)) return;
