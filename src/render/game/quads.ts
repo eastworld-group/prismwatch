@@ -80,8 +80,11 @@ export class QuadLayer extends Phaser.GameObjects.Image implements Painter {
     const m = context.camera!.getViewMatrix(!context.useCanvas);
     const a = m.a, b = m.b, c = m.c, d = m.d, e = m.e, f = m.f;
     const { at, colour, mode, pics } = layer;
+    let sheet = '', on: typeof texture | null = texture;
     for (let i = 0; i < n; i++) {
-      const o = i * 8, q = i * 4;
+      const o = i * 8, q = i * 4, wanted = pics[i]!.sheet ?? '';
+      if (wanted !== sheet) { sheet = wanted; on = sheet ? layer.scene.textures.get(sheet).source[0]?.glTexture ?? null : texture; }
+      if (!on) continue;
       for (let k = 0; k < 8; k += 2) {
         const x = at[o + k]!, y = at[o + k + 1]!;
         corners[k] = a * x + c * y + e;
@@ -89,7 +92,7 @@ export class QuadLayer extends Phaser.GameObjects.Image implements Painter {
       }
       tints[0] = colour[q]!; tints[1] = colour[q + 1]!; tints[2] = colour[q + 2]!; tints[3] = colour[q + 3]!;
       tints[4] = tints[5] = tints[6] = tints[7] = mode[i]!;
-      batch.batchQuad(context, texture, corners, pics[i]!.uv, tints, options);
+      batch.batchQuad(context, on, corners, pics[i]!.uv, tints, options);
     }
   }
 }

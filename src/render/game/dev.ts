@@ -500,5 +500,5 @@ setViewSettings({ effects: num('effects', 1), flashes: !query.has('calm'), shake
 const read = document.querySelector<HTMLElement>('#read')!;
 if (!query.has('hide')) setInterval(() => { read.textContent = `${view.fps.toFixed(0)} fps, ${E.count} enemies, ${P.count} projectiles`; }, 500);
 const world = ['night', 'ice', 'toxic', 'void'][num('world', -1)];
-view.prepare(outfit, world ?? query.get('look') ?? 'night').then(() => { view.reset(); open = true; clock.reset(); document.documentElement.dataset['ready'] = 'true'; }, (e: unknown) => { read.textContent = String(e); });
+view.prepare(outfit, world ?? query.get('look') ?? 'night', num('stage', 1)).then(() => { view.reset(); open = true; clock.reset(); document.documentElement.dataset['ready'] = 'true'; }, (e: unknown) => { read.textContent = String(e); });
 Object.assign(window, { dev: { view, state, sim, clock, fire: (k: string) => { extra(k); queued = true; }, pause: (on: boolean) => { paused = on; }, phase: (p: SimState['phase']) => { state.phase = p; } } });

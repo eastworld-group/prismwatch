@@ -5,6 +5,8 @@ export interface Pic {
   readonly uv: { u0: number; v0: number; u1: number; v1: number };
   readonly w: number;
   readonly h: number;
+  /** The texture it lies on, when that is not the atlas: a sheet of pixel sprites. */
+  readonly sheet?: string;
 }
 
 /** How a tint is applied. The numbers are Phaser's tint modes. */

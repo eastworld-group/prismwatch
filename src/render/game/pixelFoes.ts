@@ -1,0 +1,178 @@
+import type Phaser from 'phaser';
+import { SPRITES } from '../../art/pixel/manifest';
+import type { PixelSprite } from '../../art/pixel/types';
+import type { Atlas } from './atlas';
+import { clamp, FILL, type Layers, noise, type Painter, type Pic, TINT, WHITE } from './paint';
+import { fine, grid, loadSheet, piece, snap, sprite, stamp } from './pixels';
+import type { Pose, Rig } from './rig';
+
+/** The coat the common machines wear on this part of the journey. */
+export const coatOf = (stage: number): string => stage <= 5 ? 'scrap' : stage <= 15 ? '' : stage <= 25 ? 'sky' : stage <= 40 ? 'space' : 'alien';
+
+const cut = (s: PixelSprite, flip = false): Pic => piece(s.sheet, s.box[0]!, s.box[1]!, s.box[2]!, s.box[3]!, flip);
+/** The same picture upside down. */
+const tipped = new Map<Pic, Pic>();
+function upended(pic: Pic): Pic {
+  let to = tipped.get(pic);
+  if (!to) tipped.set(pic, to = { ...pic, uv: { ...pic.uv, v0: pic.uv.v1, v1: pic.uv.v0 } });
+  return to;
+}
+
+/** One machine in its coat: a picture, or one for every slant when it flies nose first. */
+export interface Machine { readonly slants: readonly Pic[]; readonly mirrored: readonly Pic[]; readonly w: number; readonly h: number; readonly move?: Move }
+/** What turns or flaps on a machine: `spin` mirrors the rows above `at` like a propeller, `flap` lifts its sides. `at` is a share of its height. */
+interface Move { readonly kind: 'spin' | 'flap'; readonly at: number }
+const MOVES: Readonly<Record<string, Move>> = {
+  scout: { kind: 'spin', at: 0.22 }, swarmer: { kind: 'flap', at: 1 }, weaver: { kind: 'flap', at: 1 }, courier: { kind: 'flap', at: 1 },
+};
+const machines = new Map<string, Machine | null>();
+
+/** The picture of a machine, or null while there is none: then the older drawing is used. */
+export function machineOf(id: string, coat: string, elite: boolean): Machine | null {
+  const key = `${id} ${coat} ${elite}`, known = machines.get(key);
+  if (known !== undefined) return known;
+  const at = [`machine/${id}@${coat}`, `machine/${id}`].map((n) => n + (elite ? '!' : '')).find((n) => SPRITES[n]);
+  if (at && !sprite(at)) return null;
+  const all = at ? [0, 15, 30, 45].map((turn) => sprite(turn ? `${at}#${turn}` : at)).filter((s) => s !== null) : [], first = all[0];
+  const machine = first ? { slants: all.map((s) => cut(s)), mirrored: all.map((s) => cut(s, true)), w: first.box[2]!, h: first.box[3]!, move: MOVES[id] } : null;
+  machines.set(key, machine);
+  return machine;
+}
+/** The picture for the way it leans. `turn` is in radians, clockwise. */
+export function slanted(m: Machine, turn: number): Pic {
+  const n = Math.min(m.slants.length - 1, Math.round(Math.abs(turn) / (Math.PI / 12)));
+  return (turn > 0 ? m.mirrored : m.slants)[n]!;
+}
+/** The body in its pieces: a propeller that flips over, wings that beat, and a slight lean when it slides sideways. All in whole sprite pixels. */
+export function machineBody(on: Painter, m: Machine, pic: Pic, x: number, y: number, step: number, lean: number, tint: number, alpha: number, mode: number): void {
+  const { unit } = grid, { move } = m;
+  if (!move && !lean) { on.sprite(pic, x, y, unit, unit, 0, tint, alpha, mode); return; }
+  const left = x - (pic.w * unit) / 2, top = y - (pic.h * unit) / 2, { u0, v0, u1, v1 } = pic.uv;
+  const part = (px: number, py: number, w: number, h: number, dx: number, dy: number, flip = false) => {
+    const a = u0 + ((u1 - u0) * px) / pic.w, b = u0 + ((u1 - u0) * (px + w)) / pic.w, uv = { u0: flip ? b : a, u1: flip ? a : b, v0: v0 + ((v1 - v0) * py) / pic.h, v1: v0 + ((v1 - v0) * (py + h)) / pic.h };
+    on.sprite({ uv, w, h, sheet: pic.sheet }, left + (px + dx + w / 2) * unit, top + (py + dy + h / 2) * unit, unit, unit, 0, tint, alpha, mode);
+  };
+  if (move?.kind === 'flap') {
+    // Wings: the outer thirds beat, the body in the middle stays.
+    const side = Math.round(pic.w * 0.3), up = [0, -1, -2, -1][step & 3]!;
+    part(0, 0, side, pic.h, 0, up); part(pic.w - side, 0, side, pic.h, 0, up); part(side, 0, pic.w - side * 2, pic.h, 0, 0);
+    return;
+  }
+  const head = move ? Math.round(pic.h * move.at) : 0, mid = head + Math.round((pic.h - head) / 2);
+  if (head) {
+    // Seen from the side a propeller is wide, then narrow, then wide the other way round.
+    if (step & 1) { const w = Math.round(pic.w * 0.5), from = (pic.w - w) >> 1; part(from, 0, w, head, 0, 0); } else part(0, 0, pic.w, head, 0, 0, (step & 2) > 0);
+  }
+  part(0, head, pic.w, mid - head, lean, 0); part(0, mid, pic.w, pic.h - mid, 0, 0);
+}
+const AROUND = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
+/** A hard line round a sprite, one sprite pixel wide. */
+export function outline(on: Painter, pic: Pic, x: number, y: number, tint: number, alpha: number): void {
+  const { unit } = grid;
+  for (const [dx, dy] of AROUND) on.sprite(pic, x + dx * unit, y + dy * unit, unit, unit, 0, tint, alpha, FILL);
+}
+/** Holes and scorches on a machine that has lost health: dark sprite pixels at fixed places. */
+export function scorch(on: Painter, atlas: Atlas, x: number, y: number, w: number, h: number, id: number, count: number): void {
+  const { unit } = grid, k = unit / atlas.solid.w;
+  for (let i = 0; i < count; i++) {
+    const px = Math.round((noise(id * 7 + i) - 0.5) * w * 0.5), py = Math.round((noise(id * 11 + i) - 0.5) * h * 0.4);
+    on.sprite(atlas.solid, x + px * unit, y + py * unit, 3 * k, 2 * k, 0, 0x17121c, 0.9);
+    on.sprite(atlas.solid, x + (px + 1) * unit, y + (py + 1) * unit, 2 * k, 2 * k, 0, 0x17121c, 0.9);
+  }
+}
+
+const STEP = Math.PI / 12;
+const shots = new Map<string, readonly Pic[] | null>();
+/** A flying thing pointing where it flies: seven true drawings from up to right, and their mirror images. Null while there is no picture. */
+export function shotPic(name: string, turn: number): Pic | null {
+  let all = shots.get(name);
+  if (all === undefined) {
+    if (SPRITES[`shot/${name}`] && !sprite(`shot/${name}`)) return null;
+    const list = [0, 15, 30, 45, 60, 75, 90].map((t) => sprite(t ? `shot/${name}#${t}` : `shot/${name}`)).filter((s) => s !== null);
+    shots.set(name, all = list.length ? list.flatMap((s) => [cut(s), cut(s, true)]) : null);
+  }
+  if (!all) return null;
+  if (all.length < 14) return all[0]!;
+  const full = Math.PI * 2, t = turn - Math.round(turn / full) * full, side = t < 0 ? 1 : 0, n = Math.round(Math.abs(t) / STEP);
+  return n <= 6 ? all[n * 2 + side]! : upended(all[(12 - n) * 2 + side]!);
+}
+/** The size of a thing that grows, nearest to `across` field units: a name for `shotPic`. */
+export function sized(name: string, sizes: readonly number[], across: number): string {
+  const wanted = across / grid.unit;
+  return `${name}-${sizes.reduce((best, s) => Math.abs(s - wanted) < Math.abs(best - wanted) ? s : best)}`;
+}
+export const BLADES = [22, 34, 44, 58], BOULDERS = [22, 40, 56, 72];
+/** How long a sprite is, in field units. */
+export const long = (name: string): number => (sprite(`shot/${name}`)?.box[3] ?? 0) * grid.unit;
+
+/** The sprite of a boss for its size, or undefined when none was drawn. */
+const nameOf = (id: string, small: boolean, strike = false) => (strike ? [`boss/${id}!${small ? '@small' : ''}`] : []).concat(small ? `boss/${id}@small` : [], `boss/${id}`).find((n) => SPRITES[n]);
+
+export async function loadBossSheets(scene: Phaser.Scene, ids: readonly string[]): Promise<void> {
+  await Promise.all([...new Set(ids.flatMap((id) => [nameOf(id, false), nameOf(id, true)]).flatMap((n) => n ? [SPRITES[n]!.sheet] : []))].map((s) => loadSheet(scene, s)));
+}
+
+/** Pieces a boss breaks into, in sprite pixels. */
+const CHUNK = 13;
+/** Draws a boss as one sprite, in its first pose or, at the `strike`, in its second. False when it has none, so that the older drawing is used. */
+export function paintPixelBoss(id: string, r: Rig, p: Pose, calm: boolean, strike = false): boolean {
+  const small = r.scale < 0.8, name = nameOf(id, small, strike), s = name && sprite(name);
+  if (!s) return false;
+  const { bodies, foeLight } = r.layers, { solid, glow } = r.atlas, { unit } = grid;
+  const [bx, by, w, h] = s.box as [number, number, number, number], [px, py] = s.pivot as [number, number];
+  const flip = p.turn < 0, left = snap(r.x) - (flip ? w - px : px) * unit, top = snap(r.y) - py * unit;
+  if (r.apart > 0) { shatter(r, s, left, top); return true; }
+  // It lives in whole pixels: it breathes, rears up while it threatens and drops when it strikes.
+  const breath = calm ? 0 : Math.round(1 + Math.sin(p.t * 2.1) * 1.2), rear = Math.round(p.wind * (small ? 2 : 4)), lunge = Math.round(p.strike * (small ? 4 : 9)) - Math.round(p.sunk * 2);
+  const up = breath + rear, waist = Math.round(h * 0.56), shift = calm ? 0 : Math.round(Math.sin(p.t * 1.3) * 1.3), y = top + lunge * unit;
+  const part = (from: number, tall: number, dx: number, dy: number, tint: number, alpha: number, mode: number) => stamp(bodies, piece(s.sheet, bx, by + from, w, tall, flip), left + dx * unit, y + dy * unit, tint, alpha, mode);
+  const whole = (tint: number, alpha: number, mode: number) => {
+    part(waist, h - waist, 0, waist, tint, alpha, mode);
+    // The gap under the lifted half is filled with rows of its own.
+    if (up > 0) part(waist - up, up, shift, waist - up, tint, alpha, mode);
+    part(0, waist, shift, -up, tint, alpha, mode);
+  };
+  whole(r.shade, 1, TINT);
+  const spot = (x: number, yy: number, wide: number, tall: number, tint: number, alpha: number, on: Painter = bodies) => {
+    const high = yy < waist, sx = flip ? w - x - wide : x;
+    on.sprite(solid, left + (sx + (high ? shift : 0) + wide / 2) * unit, y + (yy - (high ? up : 0) + tall / 2) * unit, (wide * unit) / solid.w, (tall * unit) / solid.h, 0, tint, alpha);
+  };
+  const worn = Math.max(p.second > 0.5 ? 1 : 0, clamp((0.62 - p.health) * 3, 0, 1)), spots = s.soot ?? [];
+  for (let i = 0; i < Math.round(spots.length * worn); i++) {
+    const [x, yy, wide, tall] = spots[i] as [number, number, number, number];
+    spot(x, yy, wide, tall, 0x17121c, 0.82); spot(x + 1, yy + tall, Math.max(1, wide - 2), 1, 0x17121c, 0.82);
+    // Some of them still burn inside.
+    if (i % 3 === 0) spot(x + (wide >> 1), yy, 1, 1, Math.sin(p.t * 9 + i * 2) > 0 ? 0xff8a3a : 0xc0401e, 1);
+  }
+  if (r.flash > 0.02 || r.heat > 0.02) whole(r.heat > 0.1 ? 0xffe2b8 : WHITE, Math.max(r.flash * 0.6, r.heat), FILL);
+  if (s.lamp && p.stun < 0.5) {
+    const [lx, ly] = s.lamp as [number, number], flicker = worn > 0.5 && Math.sin(p.t * 23) + Math.sin(p.t * 7.3) > 1.1, on = flicker ? 0 : clamp(0.16 + p.wind * 1.1 + p.strike, 0, 1);
+    const cx = left + ((flip ? w - lx : lx) + shift + 0.5) * unit, cy = y + (ly - (ly < waist ? up : 0) + 0.5) * unit;
+    if (flicker) spot(lx - 2, ly - 2, 5, 5, 0x17121c, 0.7);
+    foeLight.sprite(glow, cx, cy, 0.7 + on * (small ? 0.8 : 1.9), 0.7 + on * (small ? 0.8 : 1.9), 0, 0xff7a3a, 0.75 * on);
+    if (p.wind > 0.05 && Math.sin(p.t * 20) > -0.3) { spot(lx - 3, ly - 1, 7, 3, 0xfff0c8, p.wind); spot(lx - 1, ly - 3, 3, 7, 0xfff0c8, p.wind); }
+  }
+  return true;
+}
+
+/** It bursts along its pixel grid: every block flies on its own, tumbling down in whole pixels. */
+function shatter(r: Rig, s: PixelSprite, left: number, top: number): void {
+  const { bodies } = r.layers, { unit } = grid, [bx, by, w, h] = s.box as [number, number, number, number], [px, py] = s.pivot as [number, number], t = r.apart;
+  const alpha = clamp((1.9 - t) * 1.6, 0, 1);
+  if (alpha <= 0) return;
+  let n = 0;
+  for (let y = 0; y < h; y += CHUNK) for (let x = 0; x < w; x += CHUNK) {
+    const i = n++, wide = Math.min(CHUNK, w - x), tall = Math.min(CHUNK, h - y), ox = x + wide / 2 - px, oy = y + tall / 2 - py, d = Math.hypot(ox, oy) || 1;
+    const v = 150 + noise(i) * 230, fly = t * v, dx = (ox / d) * fly + (noise(i + 40) - 0.5) * 70 * t, dy = (oy / d) * fly * 0.8 - 90 * t + 420 * t * t;
+    stamp(bodies, piece(s.sheet, bx + x, by + y, wide, tall), fine(left + x * unit + dx), fine(top + y * unit + dy), t < 0.12 ? 0xffe2b8 : WHITE, alpha, t < 0.12 ? FILL : TINT);
+  }
+}
+
+/** A hard shadow on the platform under something that stands or hovers low, in rows of whole pixels. */
+export function floorShadow(on: Layers['ground'], atlas: Atlas, x: number, y: number, wide: number, tint: number, alpha: number, lean: number): void {
+  const { unit } = grid, k = unit / atlas.solid.w, rows = 7;
+  for (let i = 0; i < rows; i++) {
+    const f = (i + 0.5) / rows * 2 - 1, across = Math.round(wide * Math.sqrt(1 - f * f));
+    if (across > 0) on.sprite(atlas.solid, snap(x) + Math.round(lean * (i - 1)) * unit, snap(y) + (i - 3) * unit, across * k, k, 0, tint, alpha);
+  }
+}

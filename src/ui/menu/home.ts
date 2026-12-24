@@ -1,3 +1,4 @@
+import { worldOf } from '../../art/pixel/looks';
 import { outfitKey } from '../../art/registry';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
@@ -76,7 +77,8 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
         buddy.setAttribute('aria-label', `${name}, Rusty’s helper`);
       }
       mate = beside;
-      if (look !== seen) { seen = look; door.replaceChildren(sky(look, 0.9)); }
+      const place = `${look}-${worldOf(stages.stage)?.image}`;
+      if (place !== seen) { seen = place; const back = sky(look, 0.9, stages.stage); door.replaceChildren(back); hero.classList.toggle('in-world', back.classList.contains('pm-world')); }
       robot.setAttribute('aria-label', 'See Rusty’s items');
       return { body: [hero, suggestion(), stages.line()], foot: playButtons() };
     },

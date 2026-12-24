@@ -1,5 +1,7 @@
 import type { FamilyId, Rewards, StageDef, StageId } from '../../contracts';
 import { CARDS, CHAPTERS, FAMILIES, huntOf, lessonOf, STAR_GOALS, starPay, STARTERS } from '../../data';
+import { worldFile } from '../../art/pixel/files';
+import { worldOf } from '../../art/pixel/looks';
 import { paintCity } from '../../render/game/city';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
@@ -21,9 +23,10 @@ function picture(look: StageDef['look'], ratio: number): string {
   return url;
 }
 
-export function sky(look: StageDef['look'], ratio = 0.7): HTMLElement {
-  const el = h('div', 'pm-sky');
-  el.style.backgroundImage = `url(${picture(look, ratio)})`;
+/** The world behind a stage, or without a picture of it the painted city. */
+export function sky(look: StageDef['look'], ratio: number, stage: StageId): HTMLElement {
+  const world = worldOf(stage), file = world && worldFile(world.image), el = h('div', file ? 'pm-sky pm-world' : 'pm-sky');
+  el.style.backgroundImage = `url(${file ?? picture(look, ratio)})`;
   el.setAttribute('aria-hidden', 'true');
   return el;
 }
@@ -115,7 +118,7 @@ export function createStages(ctx: Ctx): Stages {
       draw() {
         const { save, info } = meta;
         const row = (key: string, look: StageDef['look'] | null, on: boolean, title: string, text: string, tag: HTMLElement | null, press: () => void, ...extra: HTMLElement[]) => {
-          const el = keyed(button(`pm-place ${on ? 'on' : ''}`, press, look ? sky(look, 0.45) : null, h('span', 'pm-place-words', h('strong', '', title), text ? h('span', 'pm-dim', text) : null, ...extra), tag), key);
+          const el = keyed(button(`pm-place ${on ? 'on' : ''}`, press, look ? sky(look, 0.45, Number(key.slice(6)) as StageId) : null, h('span', 'pm-place-words', h('strong', '', title), text ? h('span', 'pm-dim', text) : null, ...extra), tag), key);
           if (on) el.setAttribute('aria-current', 'true');
           return el;
         };

@@ -6,6 +6,8 @@ import { PAINTED, RADIUS, SHAPES, type EnemyShape } from './drawEnemies';
 import type { Effects } from './effects';
 import { DOME, Folds, machineDeath } from './foeEffects';
 import { CLOSE, Fallers } from './fallers';
+import { grid, fine } from './pixels';
+import { machineBody, machineOf, outline, scorch, slanted, type Machine } from './pixelFoes';
 import { AMBER, clamp, extent, FILL, ICE, type Layers, type Pic, RED, TINT, WHITE } from './paint';
 import { TUNING } from '../../data/tuning';
 
@@ -61,6 +63,10 @@ export interface EnemyView {
   dead: boolean;
   seen: number;
   body: Pic;
+  /** Its pixel sprite, or null while the older drawing is used. */
+  pixel: Machine | null;
+  /** Which way it slides: -1, 0 or 1, for the lean of its picture. */
+  lean: number;
   /** Health it has lost. */
   missing: number;
 }
@@ -80,6 +86,10 @@ export class Enemies {
   private readonly halos: readonly Pic[];
   private readonly rims: readonly Pic[];
   private readonly locks: readonly Pic[];
+  /** Which coat the common machines wear: see `coatOf`. */
+  coat = '';
+  /** The colour of the sky, on what is still far up. */
+  haze = WHITE;
   /** Hears of every shield that has just been shot away. */
   onShieldBreak: ((view: EnemyView) => void) | null = null;
 
@@ -132,12 +142,13 @@ export class Enemies {
 
   die(v: EnemyView, fx: Effects): void {
     const scale = this.scaleOf(v);
+    if (v.pixel) { fx.death(v.x, v.y, v.size, v.elite, v.body, grid.unit, 0, BLOOD[v.shape] ?? AMBER); return; }
     if (machineDeath(v, scale, fx, this.atlas, this.layers, this.folds) && !v.elite) return;
     fx.death(v.x, v.y, v.size, v.elite, v.body, scale, v.turn, BLOOD[v.shape] ?? AMBER);
   }
 
   private meet(pool: EnemyPool, i: number, time: number, boss: boolean): EnemyView {
-    const v = this.spare.pop() ?? { id: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, falls: false, small: false, trailX: 0, trailY: 0, born: 0, fuse: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]!, missing: 0 };
+    const v = this.spare.pop() ?? { id: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, falls: false, small: false, trailX: 0, trailY: 0, born: 0, fuse: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]!, pixel: null, lean: 0, missing: 0 };
     const def = ENEMIES[pool.kind[i]!];
     v.seen = -1; v.id = pool.id[i]!; v.elite = pool.elite[i] === 1; v.boss = boss; v.size = (def?.radius ?? 15) * (v.elite ? ELITE.radius : 1);
     // Anything without a drawing borrows the closest one by size.
@@ -146,6 +157,7 @@ export class Enemies {
     v.falls = v.shape === WARHEAD || v.shape === DART; v.small = v.shape === DART;
     v.flash = v.lock = v.shield = 0; v.dead = false; v.fuse = v.shape === CARRIER ? -9 : time; v.trailX = v.trailY = 0;
     v.turn = v.falls ? Math.atan2(-pool.vx[i]!, ((def?.speed ?? 50) * FOES.fallFrom) / 60) : 0;
+    v.pixel = boss ? null : machineOf(def?.id ?? '', this.coat, v.elite);
     v.born = pool.y[i]! < 40 ? time : -9;
     this.views.set(v.id, v);
     return v;
@@ -180,6 +192,7 @@ export class Enemies {
         const travel = x - v.x;
         v.turn += Math.abs(travel) > 0.01 ? clamp(travel / v.size, -0.9, 0.9) : step * 2;
       }
+      v.lean = vx > 0.35 ? 1 : vx < -0.35 ? -1 : 0;
       v.seen = frame; v.x = x; v.y = y;
       const lit = pool.lit[i] === 1;
       if (v.boss) { v.flash = Math.max(0, v.flash - dt * 9); continue; }
@@ -195,8 +208,9 @@ export class Enemies {
       const share = v.falls ? clamp(y / TUNING.baseLine, 0, 1) : 0;
       if (v.falls) this.fallers.fly(v, share, vx, vy, time, frozen);
       else if (drop > 4) layers.under.line(atlas.soft, x, y - Math.min(190, drop * 0.9) - v.size, x, y, v.size * 0.3, v.size * 1.5, look[2], 0, 0.75);
+      if (v.pixel) this.stand(v, v.pixel, x, y, time, health, slow, wobble, share, flash, calm, crowded, pulse);
       if (s === PARASOL) layers.ground.sprite(atlas.canopy, x, y, DOME / 80, DOME / 80, time * 0.22, 0x74fff3, 0.42 + 0.12 * wobble);
-      if (v.elite) {
+      if (v.pixel) { /* Its light is part of `stand`. */ } else if (v.elite) {
         layers.under.sprite(this.halos[s]!, x, y, scale * 1.06, scale * 1.06, turn, cold ? ICE : 0xff7a3a, 0.65 + pulse * 0.35);
         layers.under.sprite(atlas.glow, x, y, v.size / 26, v.size / 26, 0, RED, 0.28 * pulse);
       } else if (!v.falls && (!crowded || s === HULK)) {
@@ -215,7 +229,13 @@ export class Enemies {
         }
       }
       let squash = 1, opacity = 1;
-      if (s === KEG) {
+      if (v.pixel) {
+        const { unit } = grid, { w, h } = v.pixel;
+        if (s === KEG) layers.foeLight.sprite(atlas.star, x + w * 0.2 * unit, y - h * 0.42 * unit, 0.8, 0.8, time * 3, frozen ? ICE : 0xffdb59, frozen ? 0.3 : 0.7 + 0.3 * Math.sin(time * 27 + id));
+        else if (s === CARRIER) layers.foeLight.sprite(atlas.glow, x, y + h * 0.2 * unit, 0.9, 0.7, 0, AMBER, clamp(1.4 - (time - v.fuse) * 1.4, 0, 1));
+        else if (s === LODESTONE && !frozen) layers.foeLight.sprite(atlas.poleArc, x, y + h * 0.5 * unit, 0.8, 0.8 + 0.3 * Math.sin(time * 23 + id), 0, WHITE, 0.9);
+        else if (s === BLINKER && !frozen && FOES.blinker.ticks - pool.timer[i]! < 33) layers.foeLight.sprite(atlas.ring, x, y, 0.3, 0.3, 0, 0xf0caff, 0.7);
+      } else if (s === KEG) {
         squash += 0.07 * wobble;
         const r = scale * RADIUS.keg * PAINTED, cos = Math.cos(turn), sin = Math.sin(turn);
         const wx = r * 0.75 / squash, wy = -r * 1.625 * squash;
@@ -243,12 +263,14 @@ export class Enemies {
         }
         if (open > 0) layers.foeLight.sprite(atlas.glow, x, y + down, k * 0.7, k * 0.7, 0, AMBER, open);
       }
+      if (!v.pixel) {
       const sx = scale / squash, sy = scale * squash;
       layers.bodies.sprite(body, x, y, sx, sy, turn, WHITE, opacity, TINT);
       if (cold) layers.bodies.sprite(body, x, y, sx, sy, turn, frozen ? 0xd6f4ff : 0x4fb4ff, frozen ? 0.66 : clamp(0.24 + (1 - slow) * 0.34, 0, 0.55), FILL);
       if (v.elite || cold) layers.bodies.sprite(this.rims[s]!, x, y, sx, sy, turn, v.elite ? 0xff9933 : ICE, v.elite ? opacity : 0.85);
       if (share > CLOSE && !cold) layers.bodies.sprite(body, x, y, sx, sy, turn, 0xff3a22, 0.2, FILL);
       if (v.flash > 0.02) layers.bodies.sprite(body, x, y, sx, sy, turn, WHITE, v.flash * flash, FILL);
+      }
 
       const shield = pool.shield[i]!;
       if (shield > 0) {
@@ -286,6 +308,25 @@ export class Enemies {
       views.delete(id);
       this.spare.push(v);
     }
+  }
+
+  /** One machine as a sprite of true pixels: upright, on the pixels of the screen, bobbing by whole sprite pixels. */
+  private stand(v: EnemyView, m: Machine, x: number, y: number, time: number, health: number, slow: number, wobble: number, share: number, flash: number, calm: boolean, crowded: boolean, pulse: number): void {
+    const { atlas, layers: { bodies, under } } = this, { unit } = grid, cold = slow < 0.98, frozen = slow <= 0.01, look = LOOKS[v.shape]!;
+    const pic = v.body = v.falls ? slanted(m, v.turn) : m.slants[0]!, bob = v.falls || frozen || calm ? 0 : Math.round(wobble * (v.shape === SKIPPER ? 2.4 : 1.2)) * unit, px = fine(x), py = fine(y) + bob;
+    const move = frozen || calm || v.falls ? undefined : m.move, step = move ? Math.floor(time * 12 + v.id) : 0;
+    const body = (tint: number, alpha: number, mode: number) => machineBody(bodies, m, pic, px, py, step, v.lean, tint, alpha, mode);
+    if (v.elite) { under.sprite(atlas.glow, x, y, v.size / 26, v.size / 26, 0, RED, 0.28 * pulse + 0.1); outline(bodies, pic, px, py, cold ? ICE : 0xffa033, 1); }
+    else if (cold) outline(bodies, pic, px, py, ICE, 0.9);
+    else if (!v.falls && !crowded) under.sprite(atlas.glow, x, y - v.size * 0.8, v.size / 58, v.size / 34, 0, look[2], 0.4 + wobble * 0.1);
+    // High up it still wears the colour of the sky.
+    const far = v.falls ? 0 : clamp(1 - (y + extent.sky - 40) / 170, 0, 1);
+    body(WHITE, 1, TINT);
+    if (far > 0.02) body(this.haze, far * 0.5, FILL);
+    if (health < 0.7 && !crowded) scorch(bodies, atlas, px, py, pic.w, pic.h, v.id, health < 0.34 ? 4 : 2);
+    if (cold) body(frozen ? 0xd6f4ff : 0x4fb4ff, frozen ? 0.62 : clamp(0.24 + (1 - slow) * 0.34, 0, 0.55), FILL);
+    else if (share > CLOSE) body(0xff3a22, 0.2, FILL);
+    if (v.flash > 0.02) body(WHITE, v.flash * flash * 1.5, FILL);
   }
 
   /** A pink line to the one it heals, with crosses running along it. The same choice as in the rules: the most health lost, within reach. */

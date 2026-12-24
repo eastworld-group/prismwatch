@@ -142,7 +142,7 @@ async function start(): Promise<void> {
     });
     if (test) Object.assign(window, { session, meta, menu });
     // An outfit that fails to decode gets another chance on Play.
-    if (!starting) await view.prepare(meta.info.outfit, 'night').catch(() => {});
+    if (!starting) await view.prepare(meta.info.outfit, 'night', 1).catch(() => {});
     return { view, session, controls, takeTurn };
   }
 
@@ -182,7 +182,7 @@ async function start(): Promise<void> {
       }
       where = { stage: next, endless };
       outfit = run?.outfit ?? meta.info.outfit;
-      await view.prepare(outfit, STAGES.find(s => s.id === next)?.look ?? 'night');
+      await view.prepare(outfit, STAGES.find(s => s.id === next)?.look ?? 'night', next);
       if (run) {
         if (!await session.resume(run)) { forget(); menu.showHome(); notice(INCOMPATIBLE); return; }
         live = true;

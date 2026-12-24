@@ -14,10 +14,10 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it('reuses partner textures across changes to Rusty and replaces them only on a new set or rank', async () => {
   vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
   const outfit = previewOutfit(new URLSearchParams('items=r3&partner=rook:2'));
-  const first: Costume = { art: getOutfitArt(outfit), key: outfitKey(outfit), look: 'night', partner: outfit.partner };
+  const first: Costume = { art: getOutfitArt(outfit), key: outfitKey(outfit), look: 'night', partner: outfit.partner, rusty: null, stage: null };
   const scene = new BattleScene(first, 1, { frame: () => null, ready: vi.fn(), failed: vi.fn() });
   const image = { setOrigin() { return this; }, setScale() { return this; }, setDepth() { return this; }, setBlendMode() { return this; }, setVisible() { return this; } };
-  Object.assign(scene, { textures: { create: () => ({ add: vi.fn() }) }, add: { image: () => image } });
+  Object.assign(scene, { textures: { exists: () => true, create: () => ({ add: vi.fn() }) }, add: { image: () => image } });
   const removed: string[] = [];
   const load = vi.spyOn(Robot, 'load').mockImplementation(async (_scene, _art, key) => ({ destroy: () => removed.push(key) }) as unknown as Robot);
   const helpers = vi.spyOn(Helper, 'load').mockImplementation(async (_scene, _art, key) => ({ destroy: () => removed.push(key) }) as unknown as Helper);

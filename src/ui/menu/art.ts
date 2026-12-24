@@ -1,12 +1,14 @@
 import { MOODS, type CharacterArt, type Mood } from '../../contracts/art';
 import type { GunId, HeroRank, ItemKey, ItemTier, Outfit, SetId } from '../../contracts';
 import { itemKey } from '../../data';
+import { lookOf } from '../../art/pixel/looks';
 import { getHeroArt, getItemArt, getOutfitArt } from '../../art/registry';
 import { getHelperArt } from '../../art/steam/helpers';
 import { sortedParts, svgDataUri, toSvg, wrapSvg } from '../../art/svg';
 import { h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { tierName, tierOf } from './inventory';
+import { pixelRusty } from './pixelRusty';
 
 let serial = 0;
 
@@ -44,7 +46,10 @@ export const portrait = (set: SetId, rank: HeroRank, silhouette = false) => stil
 export const helper = (set: SetId, rank: HeroRank, silhouette = false) => still(getHelperArt, 'pm-helper', set, rank, silhouette);
 
 /** Move each drawing around its own joints. A second Rusty can stand in front of the first. */
-export const living = (outfit: Outfit, className = '') => moving(getOutfitArt(outfit), className);
+export function living(outfit: Outfit, className = ''): HTMLElement {
+  const look = lookOf(outfit), older = () => moving(getOutfitArt(outfit), className);
+  return look ? pixelRusty(look, className, older) : older();
+}
 
 /** The helper in flight. Without a mood it looks about, blinks and smiles on its own. */
 export function flying(set: SetId, rank: HeroRank, mood?: Mood): HTMLElement {

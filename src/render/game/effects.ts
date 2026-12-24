@@ -108,6 +108,13 @@ export class Effects {
     for (let i = 0; i < count; i++) { const s = this.chunks[(from + i) % CHUNKS]!; s.pic = this.atlas.shard; s.tint = tint; s.layer = layer; }
   }
 
+  /** Square sparks that match the sprites. */
+  squares(x: number, y: number, count: number, speed: number, tint: number, layer: Painter = this.debris): void {
+    const from = this.nextChunk;
+    this.scrap(x, y, count, speed, 1);
+    for (let i = 0; i < count; i++) { const s = this.chunks[(from + i) % CHUNKS]!; s.pic = this.atlas.solid; s.tint = i % 3 ? tint : WHITE; s.layer = layer; s.turn = s.spin = 0; s.size = i % 2 ? 0.35 : 0.52; }
+  }
+
   scrap(x: number, y: number, count: number, speed: number, size: number): void {
     for (let i = 0; i < count; i++) {
       const s = this.chunks[this.nextChunk]!;
