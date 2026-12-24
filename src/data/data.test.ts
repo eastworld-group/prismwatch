@@ -23,6 +23,9 @@ describe('content', () => {
     }
     for (const { id } of SKY_BOSSES) expect(last.includes(id) || small.has(id), id).toBe(true);
     for (const id of NEVER_SMALL) expect(small.has(id), id).toBe(false);
+    // From the Moon on every last boss begins alone.
+    for (const w of finals.slice(30)) expect(w.enemies).toEqual({});
+    for (const boss of BOSSES) expect(movesOf(boss)).toBe(movesOf(boss));
     expect(BOSSES.map(b => b.id).filter(id => !last.includes(id))).toEqual(['limelight', 'lady-lumen']);
     finals.slice(0, 10).forEach((wave, i) => {
       const waves = STAGES[i]!.waves;

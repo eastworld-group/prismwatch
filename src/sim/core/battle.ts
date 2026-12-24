@@ -38,7 +38,7 @@ export interface Battle extends Run {
   growth: number;
   /** Health the city lost, by what took it. */
   hurtBy: { [K in HurtBy]?: number };
-  bossClock: { start: number; /** How often it has hit the wall itself. */ blows: number; next: number; rest: number; sway: number; jamSlot: number; jamUntil: number; traits?: TraitClock; taps: TapClock; /** Set while a boss leaps: the point of its sway where it lands. */ land?: number };
+  bossClock: { start: number; /** How often it has hit the wall itself. */ blows: number; next: number; rest: number; sway: number; jamSlot: number; jamUntil: number; traits?: TraitClock; taps: TapClock; /** Set while a boss leaps: the point of its sway where it lands. */ land?: number; /** Its health has once been low enough for the last moves. */ crossed?: boolean };
   bolts: number;
   moveShots: ReturnType<typeof moveShots>;
   nextId: number;

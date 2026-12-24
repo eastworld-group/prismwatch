@@ -7,7 +7,7 @@ import { burnCraters, fireTurrets } from '../combat/turrets';
 import { flyProjectiles } from '../combat/projectiles';
 import { advanceEnemies } from '../foes/fall';
 import { expireSlows } from '../combat/statuses';
-import { absorb, fireWeapons, hitGrowth, onBaseHit, onWaveStart, tickSkill, useSkill } from '../combat/weapons';
+import { absorb, fireWeapons, hitGrowth, onBaseHit, onWaveStart, openingSalvo, tickSkill, useSkill } from '../combat/weapons';
 import { drivePower, tickPower } from '../combat/power';
 import { driveSkill, familyClocks } from '../combat/families';
 import { flyThreats, planThreats, spawnThreats } from '../foes/threats';
@@ -144,6 +144,7 @@ export function step(run: Battle) {
   // Whoever turns the gun, these go by themselves.
   if (s.aim.auto || !run.quiet) { drivePower(run); driveSkill(run); }
   if (!s.waveTick) { onWaveStart(run); planThreats(run); }
+  openingSalvo(run);
   spawnThreats(run);
   periodicEffects(run);
   familyClocks(run);

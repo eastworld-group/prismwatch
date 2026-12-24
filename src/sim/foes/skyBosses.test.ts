@@ -4,7 +4,8 @@ import { BOSS, BOSSES, bossFor, movesOf, NEVER_SMALL, STAGES, TUNING } from '../
 import { SKY_BOSSES } from '../../data/skyBosses';
 import { createBattle, type Battle } from '../core/battle';
 import { config, FIGHTS, stub } from '../core/fixtures';
-import { step } from '../core/step';
+import { hash } from '../core/hash';
+import { send, step } from '../core/step';
 import { startBoss } from './boss';
 
 const sky = FIGHTS.filter(f => f.def.finale);
@@ -52,6 +53,61 @@ it('lets a warning end before the last moves begin, and starts them at once on a
   expect(announced(run, 2)).toEqual(['swinging-lure', 'mooring-lines']);
   expect(s.boss!.finale).toBe(true);
   expect(announced(meet(place, 1, { bossScar: 0.8 }), 1)).toEqual(['mooring-lines']);
+});
+
+it('keeps to the last moves once they are due, even if the boss mends itself in the warning before them', () => {
+  const run = meet(FIGHTS.find(f => f.stage === 50 && !f.endless)!, 0.4), s = run.state, e = s.enemies;
+  const now = () => s.boss!.attack?.id;
+  while (now() !== 'snooze') step(run);
+  e.hp[0] = 0.24 * e.maxHp[0]!;
+  while (now()) step(run);
+  expect(e.hp[0]! / e.maxHp[0]!).toBeCloseTo(0.29);
+  const before = run.events.length;
+  while (!now()) step(run);
+  expect(s.boss).toMatchObject({ finale: true, attack: { id: 'the-hands-cross' } });
+  expect(run.events.slice(before).some(event => event.kind === 'boss-trait')).toBe(false);
+});
+
+it('lets no countdown strike between the last ordinary warning and the first of the last moves', () => {
+  const run = meet(FIGHTS.find(f => f.stage === 43 && !f.endless)!), s = run.state, e = s.enemies;
+  const { ticks } = placeOf('high-tea').def.traits!.find(t => t.kind === 'countdown')!;
+  while (!s.boss!.attack) step(run);
+  e.hp[0] = 0.2 * e.maxHp[0]!;
+  // The bell would ring just after this warning.
+  run.bossClock.traits!.charge!.start = run.bossClock.traits!.elapsed + s.boss!.attack!.warnTicks + 20 - ticks;
+  const now = () => s.boss!.attack?.id;
+  while (now()) step(run);
+  const hurt = run.hurtBy.boss;
+  while (!now()) step(run);
+  expect(now()).toBe('three-cups');
+  expect(run.hurtBy.boss).toBe(hurt);
+});
+
+it('fills numbered marks one after the other when one ray crosses them all', () => {
+  const run = meet(placeOf('the-visitors'), 0.24), s = run.state;
+  announced(run, 1);
+  const { marks } = s.boss!.attack!;
+  for (let n = 0; n < 12; n++) {
+    send(run, { kind: 'aim', tick: s.tick, seq: n, x: Math.round(marks[0]!.x), y: Math.round(marks[0]!.y) });
+    step(run);
+  }
+  expect(marks[0]!.lit).toBeGreaterThan(5);
+  expect([marks[1]!.lit, marks[2]!.lit]).toEqual([0, 0]);
+});
+
+it('gives hands-free time for all three marks of every relay, wherever the gun points before', () => {
+  for (const place of sky) for (const [k, { id, marks }] of place.def.finale!.entries()) {
+    if (marks.length < 3) continue;
+    for (const x of [0, 270, 540]) {
+      const run = meet(place, 0.24), s = run.state;
+      announced(run, k + 1);
+      expect(s.boss!.attack!.id).toBe(id);
+      s.aim.auto = true;
+      s.aim.x = x;
+      while (s.boss!.attack) step(run);
+      expect(run.events.filter(event => event.kind === 'boss-attack').at(-1), `${id} from ${x}`).toMatchObject({ stopped: true });
+    }
+  }
 });
 
 it('keeps the last moves away from a small boss', () => {
@@ -123,15 +179,22 @@ it('brings the dragon back in armour, with its glasses the other way round', () 
 });
 
 it('hides only bosses in a nest that were seen before, never a giant nor the boss of this stage', () => {
-  for (const stage of [2, 30, 36, 42, 50]) {
-    const last = STAGES[stage - 1]!.waves.at(-1)!.boss!, before = new Set(STAGES.slice(0, stage - 1).flatMap(d => d.waves.flatMap(w => [w.boss, w.mini])));
+  for (const stage of [0, 2, 30, 36, 42, 50]) {
+    const endless = !stage;
+    const last = endless ? null : STAGES[stage - 1]!.waves.at(-1)!.boss!, before = new Set(STAGES.slice(0, endless ? STAGES.length : stage - 1).flatMap(d => d.waves.flatMap(w => [w.boss, w.mini])));
     const met = new Set<BossId>();
     for (let seed = 1; seed <= 150; seed++) {
-      const run = createBattle({ ...config, stage, seed }, stub);
+      const run = createBattle({ ...config, stage: stage || 50, endless, seed }, stub);
       run.empty = true;
       run.state.wave = 9;
       run.state.road = { id: 'nest', from: 9, until: 10 };
       startBoss(run);
+      if (seed === 1) {
+        expect(run.nested).toBe(true);
+        const nested = hash(run);
+        run.nested = false;
+        expect(hash(run)).not.toBe(nested);
+      }
       met.add(run.state.boss!.boss);
     }
     for (const id of met) {
@@ -139,7 +202,7 @@ it('hides only bosses in a nest that were seen before, never a giant nor the bos
       expect(id).not.toBe(last);
       expect(NEVER_SMALL).not.toContain(id);
     }
-    expect(met.size).toBeGreaterThan(stage > 2 ? 15 : 0);
+    expect(met.size).toBeGreaterThan(stage === 2 ? 0 : 15);
   }
 });
 

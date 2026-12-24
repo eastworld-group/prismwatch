@@ -217,5 +217,11 @@ const byId = new Map(BOSSES.map(b => [b.id, b]));
 const again = new Map(Object.entries(REMATCHES).map(([stage, change]) => [Number(stage), { ...byId.get(change.id)!, ...change }]));
 /** A boss as it fights on this stage. A few come back once and have changed. */
 export const bossFor = (stage: StageId, id: BossId): BossDef => again.get(stage)?.id === id ? again.get(stage)! : byId.get(id)!;
-/** Everything it can do: from the start, from half health, from a quarter. */
-export const movesOf = ({ attacks, second, finale = [] }: Pick<BossDef, 'attacks' | 'second' | 'finale'>): readonly BossAttackDef[] => [...attacks, ...second.attacks, ...finale];
+type Moves = Pick<BossDef, 'attacks' | 'second' | 'finale'>;
+const moves = new WeakMap<Moves, readonly BossAttackDef[]>();
+/** Everything it can do: from the start, from half health, from a quarter. The same list each time, because the battle asks on every tick. */
+export function movesOf(def: Moves): readonly BossAttackDef[] {
+  let list = moves.get(def);
+  if (!list) moves.set(def, list = [...def.attacks, ...def.second.attacks, ...def.finale ?? []]);
+  return list;
+}

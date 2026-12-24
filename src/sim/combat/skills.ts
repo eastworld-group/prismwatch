@@ -9,7 +9,7 @@ import { salvo } from './launch';
 import { atLeast, dropSkill } from './power';
 import { isBoss, statsOf } from './state';
 import { freeze } from './statuses';
-import { definitions } from './targeting';
+import { definitions, seekers, target } from './targeting';
 
 const pylon = definitions.get('shield-pylon')!;
 
@@ -97,12 +97,19 @@ export function onWaveStart(run: Battle) {
   const { state: s, combat: { progress } } = run;
   if (progress.wave === s.wave) return;
   progress.wave = s.wave;
-  const opening = run.build.hooks.get('opening-salvo');
-  if (opening) salvo(run, opening.params.missiles!, atLeast(run, opening.params.damage!));
+  progress.opening = run.build.hooks.has('opening-salvo');
   const guard = run.build.hooks.get('guard')?.params;
   if (guard) raiseBarrier(run, s.maxHp * guard.share!, s.maxHp * guard.share!);
   const wave = run.skill?.params.wave;
   if (wave) raiseBarrier(run, wave, wave);
+}
+
+/** Waits for the first machine that a missile can see. Some waves begin with silence. */
+export function openingSalvo(run: Battle) {
+  const { progress } = run.combat, opening = run.build.hooks.get('opening-salvo');
+  if (!progress.opening || !opening || target(run, seekers) < 0) return;
+  progress.opening = false;
+  salvo(run, opening.params.missiles!, atLeast(run, opening.params.damage!));
 }
 
 /** Everything hangs lighter for a moment and is lifted back up. */
