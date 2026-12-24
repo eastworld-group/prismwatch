@@ -37,7 +37,7 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
     el.dataset['tier'] = '';
     const left = queue.length - 1;
     el.replaceChildren(h('header', '', heading, h('p', 'pm-dim', left ? `${left} more after this` : `${CRATES[id].pieces} pieces inside`)),
-      h('div', 'pm-opening-stage', h('span', 'pm-rays'), cratePic(id)),
+      h('div', 'pm-opening-stage', h('span', 'pm-rays'), cratePic(id, '', true)),
       h('p', 'pm-tap', 'Tap to open'),
       h('div', 'pm-foot-row', left ? button('pw-plate pw-side', () => open(queue.length), `Open all ${queue.length}`) : null, button('pw-plate pw-main', () => open(1), 'Open')),
       button('pm-quiet', () => done(), 'Keep it for later'));

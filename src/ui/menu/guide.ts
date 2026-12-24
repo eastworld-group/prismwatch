@@ -3,10 +3,10 @@ import { button, h, pic } from '../game/dom';
 import { ICONS, shapeSvg } from '../game/icons';
 import { familySign } from '../game/pictures';
 import { itemArt } from './art';
-import { MERGE as MERGE_ICON, COIN } from './icons';
+import { MERGE as MERGE_ICON } from './icons';
 import { tierName } from './inventory';
 import { chapterOf, frontier, mark, stageBoss, stageName, turretDef, WAVES } from './logic';
-import { group, keyed, type Ctx, type Screen } from './parts';
+import { coinPic, group, keyed, type Ctx, type Screen } from './parts';
 import { turretPic } from './wall';
 
 export type Chapter = 'run' | 'items' | 'guns' | 'cards';
@@ -58,9 +58,9 @@ export function createGuide(ctx: Ctx): Guide {
       fact(itemArt(meta.save.worn.gun ?? 'rook-0:1'), 'Rusty grows with his weapon', 'Choose one after two runs. Wear a higher tier to grow for good.'),
       fact(pic(MERGE_ICON), `Merge ${MERGE} items`, 'Match the place and tier. The item you tap goes up one tier.'),
       fact(itemArt('rook-2:4'), 'Make a special weapon', `Merge both weapons of a set at the same tier, ${tierName(SPECIAL_FROM)} or higher.`),
-      fact(itemArt('rook-armour:3'), 'Each armour piece boosts one thing', 'Match two or four pieces for a set bonus.'),
+      fact(itemArt('rook-armour:3'), 'Each armour piece boosts one thing', 'It has a quirk too, from tier A on. Match two, four or all six pieces for a set bonus.'),
       fact(itemArt('rook-0:8'), 'Legendary and Mythic', 'Every such weapon has a power of its own. Find them in chests, or merge by hand.'),
-      fact(pic(COIN), 'Raise a place', 'Spend coins to level it up. Swap gear for free and keep the level.'))];
+      fact(coinPic(), 'Raise a place', 'Spend coins to level it up. Swap gear for free and keep the level.'))];
   }
 
   function guns(): HTMLElement[] {

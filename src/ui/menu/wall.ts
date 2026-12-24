@@ -1,12 +1,18 @@
 import type { TurretId } from '../../contracts';
-import { TURRET_LOOKS, turretSvg } from '../../art/turrets';
+import { TURRET_LOOKS, turretLook, turretSvg } from '../../art/turrets';
 import { TURRET_MAX, TURRETS } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
+import { still } from './sprite';
 import { mark, stageName, turretDef, unexplained } from './logic';
 import { buyButton, introLine, keyed, levelGate, levelTrack, refundButton, type Ctx, type Screen, type Sheet } from './parts';
 
-const art = (id: TurretId, level: number, className = '') => pic(turretSvg(id, level), `pm-turret ${className}`);
+/** The gun as in battle: one more lamp at its foot with every step of its look. */
+function art(id: TurretId, level: number, className = ''): HTMLElement {
+  const el = still(`wall/${id}`, `pm-turret ${className}`, () => pic(turretSvg(id, level), `pm-turret ${className}`));
+  el.style.setProperty('--lamps', String(turretLook(level)));
+  return el;
+}
 export const turretPic = (id: TurretId, level = 1) => art(id, level);
 
 /** Four places on the city wall, two on each side of the robot, as in battle. */

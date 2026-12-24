@@ -6,6 +6,7 @@ import './moments.css';
 import './living.css';
 import './items.css';
 import './rack.css';
+import './pixel.css';
 import type { Menu, MenuActions, Meta } from '../../contracts';
 import { button, dialog, h, pic, watchSafeArea } from '../game/dom';
 import { ICONS } from '../game/icons';
@@ -13,14 +14,15 @@ import { wirePresses } from '../game/presses';
 import { createChoices } from './choices';
 import { snapParts } from './snap';
 import { createCrates } from './crates';
-import { COIN, CRATE_ART } from './icons';
+import { CRATE_ART } from './icons';
 import { createGoals } from './goals';
 import { createGuide } from './guide';
 import { createHome } from './home';
 import { calls, groupOf, GROUPS, landing, mustChoose, openTabs, seenId, unexplained, waits, type Group, type Tab } from './logic';
 import { createMoment, firstSet } from './moment';
 import { createOpening } from './opening';
-import { FLOAT_MS, amount, counter, fill, keyed, replay, type Ctx, type Screen } from './parts';
+import { FLOAT_MS, amount, coinPic, counter, fill, keyed, replay, type Ctx, type Screen } from './parts';
+import { framePixels } from './sprite';
 import { createItems } from './items';
 import { weaponSheet } from './rack';
 import { createRobots } from './robots';
@@ -44,13 +46,14 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   let place: Place = 'home', before: Tab = 'home', bursts: string[] = [], toTop = false, inSheet = false;
   /** The page seen last in each group. */
   const last: Partial<Record<Group, Tab>> = {};
+  framePixels(document.documentElement);
   const sound = actions.sound.bind(actions);
   const buzz = (ms: number) => { if (meta.save.settings.vibration) navigator.vibrate?.(ms); };
 
   // ---------- Frame ----------
   const coinText = h('span'), title = h('h1'), side = h('span', 'pm-side');
   title.tabIndex = -1;
-  const coins = counter(coinText, meta.save.coins), purse = h('div', 'pm-coins', pic(COIN), coinText);
+  const coins = counter(coinText, meta.save.coins), purse = h('div', 'pm-coins', coinPic(), coinText);
   purse.setAttribute('role', 'img');
   const head = h('header', 'pm-head', purse, title, side);
   const body = h('div', 'pm-scroll'), foot = h('div', 'pm-foot-slot'), nav = h('nav', 'pm-tabs');

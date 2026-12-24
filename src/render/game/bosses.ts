@@ -14,6 +14,7 @@ import type { Enemies } from './enemies';
 import { AMBER, clamp, extent, type Layers, lerp, RED, settings, WHITE } from './paint';
 import { type Pose, Rig } from './rig';
 import { paintPixelBoss } from './pixelFoes';
+import { sprite } from './pixels';
 import { BOSS_TINT, ease, paintBoss } from './rigs';
 import { Traits } from './traits';
 import type { Lettering } from './text';
@@ -22,6 +23,8 @@ import { Shout, TapFeedback, Warnings } from './warnings';
 export const bossDefs: BossDef[] = [...BOSSES];
 const BRIGHT_RED = 0xff6a4a;
 /** The atlas is in field units. Keep small labels at 12 CSS px, or 14 with Large text. */
+/** How high a boss hangs while it rests. */
+const REST = 207;
 const labelScale = (base: number) => Math.max(base, 12 / (SMALL_FONT * extent.pixels)) * (settings.largeText ? 14 / 12 : 1);
 const words = (id: string) => id.replace(/-/g, ' ').toUpperCase();
 const attackOf = (boss: BossId, id: string): BossAttackDef | undefined => {
@@ -67,6 +70,7 @@ export class Bosses {
   /** A knock from a stopped attack, in units, and the tilt that comes with it. */
   private knock = 0;
   private roll = 0;
+  private under = 69;
   /** A short jolt away from the finger. */
   private jerk = 0;
   private jerkX = 1;
@@ -116,10 +120,17 @@ export class Bosses {
   /** True while a boss is dying, so nothing else steals the moment. */
   get ending(): boolean { return this.end >= 0 || this.escape >= 0; }
 
+  /** The lower edge of the HUD in screen units. It hangs lower on phones with a notch. */
+  private measure(): number {
+    const hud = typeof document === 'undefined' ? null : document.querySelector('.pw-console');
+    return hud?.getBoundingClientRect().bottom || 69;
+  }
+
   private meet(boss: BossId, id: EntityId, y: number, small: boolean): void {
     this.boss = boss; this.id = id; this.name = words(boss); this.end = -1; this.trail = 0; this.barIn = 0; this.knock = this.roll = this.caption = 0; this.sinceStop = 9; this.smoke = 0; this.attackId = null; this.faces = 0; this.side = 1;
     const def = bossDefs.find(d => d.id === boss);
     this.card = 9; this.escape = -1; this.move = def?.move; this.vx = this.vy = 0;
+    this.under = this.measure();
     this.taps.clear(); this.warnings.clear(); this.shout.clear();
     this.traits.reset(small ? undefined : def?.traits);
     this.size = small ? BOSS.miniSize : 1; this.radius = (def?.radius ?? 90) * this.size;
@@ -295,7 +306,7 @@ export class Bosses {
         this.layers.ground.sprite(this.atlas.solid, 270, (FIELD_H - extent.sky) / 2, 76, (FIELD_H + extent.sky + 48) / 8, 0, 0x9a110f, heat * 0.34);
         this.layers.foeLight.sprite(this.atlas.glow, rig.x, rig.y, 3.5, 3.1, 0, 0xff4818, heat);
       }
-      this.layers.under.sprite(this.atlas.glow, rig.x, rig.y, this.radius / 21, this.radius / 26, 0, pose.stun > 0.5 ? AMBER : tint, 0.4 + pose.second * 0.2 + pose.stun * 0.3);
+      this.layers.under.sprite(this.atlas.glow, rig.x, rig.y, this.radius / 21, this.radius / 26, 0, pose.stun > 0.5 ? AMBER : tint, (sprite(`boss/${now.boss}`) ? 0.1 : 0.4) + pose.second * 0.2 + pose.stun * 0.3);
       this.traits.draw(state, pose, this.radius, shield, dt, calm);
       rig.begin(); this.body(now.boss, calm);
       this.wounds(now.last ? 0 : share, time, dt);
@@ -439,15 +450,14 @@ export class Bosses {
     this.text.write(marks, this.name, x, y - 8 - 9 * size, size, 0xf4ead2, 1, true, 0.6);
   }
 
-  /** Its name and health, under the HUD on a short screen and in the open sky on a tall one. */
+  /** Its name and health in one bar right under the HUD, clear of its face. While it winds up, the move takes the place of the name and a red line under it runs out. */
   private bar(share: number, stunned: boolean, warned: boolean, time: number, dt: number, learned: BossState['trait']['learned'], calm: boolean, hot: boolean): void {
     const { warn } = this.layers, { solid } = this.atlas, width = 372;
     this.barIn = Math.min(1, this.barIn + dt * 1.4);
     this.trail = Math.max(share, this.trail - dt * 0.16);
-    // A short screen has no room between the HUD and the boss, so there the words lie on the bar.
-    const roomy = extent.sky > 120, size = labelScale(0.95), gap = 7 + 9 * size;
-    const y = roomy ? Math.max(31, 191 - extent.sky) : Math.max(121, 66 / extent.pixels + gap - extent.sky);
-    const high = roomy ? 8 : 15, a = this.barIn, fill = this.barIn * width;
+    const size = labelScale(0.95), high = 17, top = this.under / extent.pixels + 8 + high / 2 - extent.sky, reach = this.radius * 1.45;
+    // A short screen has no room above its head, so there the bar hangs below it.
+    const y = top + 24 > REST - reach ? REST + reach + 85 : top, a = this.barIn, fill = this.barIn * width;
     const tint = stunned ? 0xffd24a : this.pose.second > 0.5 ? 0xe8283c : 0xe8632a;
     warn.sprite(solid, 270, y, (width + 6) / 8, (high + 6) / 8, 0, 0x05070d, 0.92 * a); warn.sprite(solid, 270, y, width / 8, high / 8, 0, 0x3a2029, a);
     const strip = (part: number, colour: number, alpha: number) => { const w = fill * part; if (w > 0.5) warn.sprite(solid, 270 - width / 2 + w / 2, y, w / 8, high / 8, 0, colour, alpha); };
@@ -462,11 +472,13 @@ export class Bosses {
       }
     }
     if (learned) this.traits.badge(learned, y, a);
-    const note = warned ? this.attack : stunned ? 'STAGGERED' : '', colour = warned ? 0xffc08a : roomy ? 0xffe07a : WHITE;
-    if (roomy) {
-      this.text.write(warn, this.name, 270, y - gap, labelScale(1), 0xf4ead2, a, true, 1.2);
-      if (note) this.text.write(warn, note, 270, y + gap + 2, size, colour, a, true, 0.8);
-    } else this.text.write(warn, note || this.name, 270, y, size, note ? colour : 0xf4ead2, a, true, 1.2);
+    const note = warned ? this.attack : stunned ? 'STAGGERED' : '', colour = warned ? 0xffe3b8 : WHITE;
+    if (warned) {
+      const left = 1 - this.pose.wind, w = Math.round(((width + 6) * left) / 4) * 4, line = y + high / 2 + 8;
+      warn.sprite(solid, 270, line, (width + 6) / 8, 8 / 8, 0, 0x05070d, 0.92 * a);
+      if (w) warn.sprite(solid, 270, line, w / 8, 4 / 8, 0, left < 0.34 && Math.sin(time * 26) > 0 && !calm ? WHITE : 0xff3b3b, a);
+    }
+    this.text.write(warn, note || this.name, 270, y, size, note ? colour : 0xf4ead2, a, true, 1.2);
   }
 
   /** Its name on a strip of hazard tape. The fight goes on behind it. */

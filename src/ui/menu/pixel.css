@@ -1,0 +1,66 @@
+/* The menus in true pixels: pictures from the sheets, and frames whose corners keep their size. --px is one pixel of a frame. */
+.pm-sprite { display: inline-grid; place-items: center; place-content: center; width: 1em; height: 1em; }
+.pm-sprite > canvas { display: block; max-width: none; image-rendering: pixelated; }
+.pm-item > .pw-pic.pm-sprite { width: auto; height: auto; inset: 10%; filter: none; }
+.pm-slot .pm-item > .pw-pic.pm-sprite { inset: 8% 8% 20%; }
+
+.pm-ui .pm-item[data-tier] {
+  background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--t) 34%, #0c1a26), #0a141d 78%) border-box; background-clip: padding-box;
+  border: calc(4 * var(--px)) solid transparent; border-image: url(../../art/pixel/frames/d.png) 13 / calc(13 * var(--px)) stretch; image-rendering: pixelated;
+}
+.pm-ui .pm-item[data-tier="2"] { border-image-source: url(../../art/pixel/frames/c.png); }
+.pm-ui .pm-item[data-tier="3"] { border-image-source: url(../../art/pixel/frames/b.png); }
+.pm-ui .pm-item[data-tier="4"] { border-image-source: url(../../art/pixel/frames/a.png); }
+.pm-ui .pm-item[data-tier="5"] { border-image-source: url(../../art/pixel/frames/s.png); }
+.pm-ui .pm-item[data-tier="6"] { border-image-source: url(../../art/pixel/frames/ss.png); }
+.pm-ui .pm-item[data-tier="7"] { border-image-source: url(../../art/pixel/frames/sss.png); }
+.pm-ui .pm-item[data-tier="8"] { border-image-source: url(../../art/pixel/frames/legendary.png); }
+.pm-ui .pm-item[data-tier="9"] { border-image-source: url(../../art/pixel/frames/mythic.png); }
+.pm-item[data-tier] > .pm-letter { left: calc(-1 * var(--px)); top: calc(-1 * var(--px)); box-shadow: 0 0 0 var(--px) #0a0810; }
+
+/* Frames lie behind what they hold, in layers of their own, so no text or button gets less room. */
+.pw-plate:not(.pw-card) { clip-path: none; background: none; }
+.pw-plate:not(.pw-card)::before {
+  inset: 0; clip-path: none; background: none; border: calc(4 * var(--px)) solid transparent;
+  border-image: url(../../art/pixel/frames/button.png) 12 fill / calc(12 * var(--px)) stretch; image-rendering: pixelated;
+}
+.pw-plate:not(.pw-card).pressed::before { border-image-source: url(../../art/pixel/frames/button-pressed.png); }
+.pm-ui .pw-plate:disabled, .pm-ui [inert] .pw-plate { filter: grayscale(.85) brightness(.75); }
+/* The gold one stays the one to press. */
+.pw-plate.pw-main::after {
+  content: ""; position: absolute; z-index: -1; inset: calc(5 * var(--px)) calc(5 * var(--px)) calc(7 * var(--px));
+  background: linear-gradient(#ffe08a 0 calc(2 * var(--px)), #f0b84a 0 55%, #dd9a34 0);
+}
+.pw-plate.pw-main.pressed::after { background: #ffd979; }
+.pw-plate:not(.pw-card):focus-visible { box-shadow: 0 0 0 3px #fff1cf; }
+.pw-console.pw-plate:not(.pw-card)::before { border-image: url(../../art/pixel/frames/panel.png) 10 fill / calc(10 * var(--px)) stretch; opacity: .94; }
+.pw-console.low { box-shadow: 0 0 0 calc(2 * var(--px)) var(--red); }
+
+/* A sheet over the page: the gold line of the panel frame along its edge. */
+.pm-ui .pm-sheet { isolation: isolate; background: none; box-shadow: 0 -1.4em 2em rgb(4 14 17 / .8); }
+.pm-ui .pm-sheet::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 0 calc(-8 * var(--px)); border: calc(4 * var(--px)) solid transparent;
+  border-image: url(../../art/pixel/frames/panel.png) 10 fill / calc(10 * var(--px)) stretch; image-rendering: pixelated;
+}
+
+/* Chests rattle by swapping two pictures, never by turning. */
+.pm-crate-pic.pm-sprite, .pm-crate-pic .pm-sprite { place-content: end center; }
+.pm-chest-two { position: relative; display: inline-block; width: 1em; height: 1em; }
+.pm-chest-two > .pm-sprite { position: absolute; inset: 0; font-size: 1em; }
+.pm-chest-two > :last-child { visibility: hidden; }
+.pm-ui [data-state=shut] .pm-crate-pic, .pm-ui .pm-crate.have .pm-crate-pic { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-state=shut] .pm-chest-two > :first-child { animation: pm-still 1.5s .5s step-end infinite; }
+  [data-state=shut] .pm-chest-two > :last-child { animation: pm-shake 1.5s .5s step-end infinite; }
+  .pm-crate-pic.pm-sprite.open > canvas { animation: pm-chest-lit .5s steps(5); }
+  .pm-sprite-fly > canvas { animation: pm-bob 1.6s steps(1) infinite; }
+}
+@keyframes pm-still { 0%, 52%, 64%, 76%, 100% { visibility: visible; } 44%, 58%, 70% { visibility: hidden; } }
+@keyframes pm-shake { 0%, 52%, 64%, 76%, 100% { visibility: hidden; } 44%, 58%, 70% { visibility: visible; } }
+@keyframes pm-chest-lit { from { filter: brightness(3.5); } }
+@keyframes pm-bob { 0%, 100% { transform: none; } 25%, 75% { transform: translateY(calc(-2 * var(--px))); } 50% { transform: translateY(calc(-4 * var(--px))); } }
+.pm-living.pm-sprite-fly { display: grid; place-items: center; }
+.pm-sprite.pm-shadow > canvas { filter: brightness(0) opacity(.75); }
+/* One lamp for every step a wall gun has grown. */
+.pm-turret.pm-sprite { position: relative; }
+.pm-turret.pm-sprite::after { content: ""; position: absolute; bottom: 0; left: 50%; height: calc(3 * var(--px)); width: calc((var(--lamps, 0) * 6 - 2) * var(--px)); translate: -50% 0; background: repeating-linear-gradient(90deg, #ffc95e 0 calc(4 * var(--px)), #08060c 0 calc(6 * var(--px))); }

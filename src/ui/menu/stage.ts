@@ -7,10 +7,9 @@ import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { gunArt, portrait } from './art';
 import { setDef, tierOf } from './inventory';
-import { CRATE_ART } from './icons';
 import { familySign } from '../game/pictures';
 import { bossProgress, chapterOf, frontier, stageBoss, stageBossTraits, stageLook, stageName, stageTrophy, stageTwists, WAVES } from './logic';
-import { keyed, stepper, type Ctx, type Sheet } from './parts';
+import { chestMark, keyed, stepper, type Ctx, type Sheet } from './parts';
 import { stageStars, starGoals } from './stars';
 
 const pictures = new Map<string, string>();
@@ -36,7 +35,7 @@ export function waveLine(ctx: Ctx, stage: StageId, reached: number, from = reach
   const marks = ctx.meta.info.milestones(stage), at = (wave: number) => `${(wave / WAVES) * 100}%`;
   const next = marks.find((m) => !m.done);
   const line = h('div', 'pm-waves', h('span', 'pm-waves-bar', h('i')), ...marks.map((m) => {
-    const el = h('span', `pm-mile ${m.done ? 'done' : ''} ${m === next ? 'next' : ''}`, pic(CRATE_ART[m.crate]), h('em', '', m.done ? pic(ICONS.check) : String(m.wave)));
+    const el = h('span', `pm-mile ${m.done ? 'done' : ''} ${m === next ? 'next' : ''}`, chestMark(m.crate), h('em', '', m.done ? pic(ICONS.check) : String(m.wave)));
     el.style.left = at(m.wave);
     return el;
   }));
@@ -148,7 +147,7 @@ export function createStages(ctx: Ctx): Stages {
             const drop = gun ? `Boss has: ${gun.name}` : `Drops ${setDef(set).name} pieces`;
             const picture = gun ? gunArt(gun.gun, save.worn.gun ? tierOf(save.worn.gun) : 1) : portrait(set, 1);
             const tag = h('span', 'pm-place-tag', stageStars(s.stars),
-              !s.open ? pic(ICONS.padlock) : left ? h('span', 'pm-left', pic(CRATE_ART.salvage), `x${left}`) : null);
+              !s.open ? pic(ICONS.padlock) : left ? h('span', 'pm-left', chestMark('salvage'), `x${left}`) : null);
             const goals = starGoals(STAR_GOALS.map(({ text }, i) => ({ text, have: s.stars[i]!, fresh: false })));
             const choose = s.open ? keyed(button('pw-plate pw-main', () => pick(s.id, false), `Choose stage ${s.id}`), `choose-${s.id}`)
               : h('p', 'pm-dim', `Win stage ${s.id - 1} to open`);

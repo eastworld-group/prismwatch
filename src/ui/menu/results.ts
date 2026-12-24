@@ -4,9 +4,9 @@ import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { damageRows } from '../game/logic';
 import { itemArt, living } from './art';
-import { COIN, CRATE_ART } from './icons';
+import { CRATE_ART } from './icons';
 import { beatenBy, mustChoose, runHeading, stageLook, stageName, tierOpened, wantsColour } from './logic';
-import { amount, calm, counter, cratePic, goalBar, group, keyed, weaponPic, type Ctx } from './parts';
+import { amount, calm, coinPic, counter, cratePic, goalBar, group, keyed, weaponPic, type Ctx } from './parts';
 import { betterFind, itemDef, pieceView } from './inventory';
 import { wearItem } from './moment';
 import { turretPic } from './wall';
@@ -142,7 +142,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
         tier ? h('p', 'pm-prize new', pic(ICONS.check), h('strong', '', tier)) : null,
         gun && prizeKey ? prize(gun, prizeKey) : null,
         progress ? bossBar(stage, progress) : null,
-        h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),
+        h('section', 'pm-pay', h('div', 'pm-total', coinPic(), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),
         crateRow || items.length ? h('ul', 'pm-found-list', ...items, crateRow) : null,
         // A lost run says what broke through and what to try. The stars can wait for a win.
         fell ? h('section', 'pm-fell', h('span', '', h('span', 'pm-dim', 'What broke through'), h('strong', '', fell.name), h('span', 'pm-dim', `${fell.percent}% of the damage to the city`)), h('span', 'pm-helps', h('span', 'pm-dim', 'Try'), ...fell.helps.map(id => h('span', 'pm-help-family', sign(id), h('strong', '', FAMILIES.find(f => f.id === id)!.name)))))

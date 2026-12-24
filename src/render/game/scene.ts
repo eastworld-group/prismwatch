@@ -35,6 +35,7 @@ import { FAMILY as FAMILY_TINT, Power } from './power';
 import { makeMarks } from './pixelMarks';
 import { QuadLayer } from './quads';
 import { Helper } from './helper';
+import { PixelHelper } from './pixelHelper';
 import { Robot, STAND } from './robot';
 import { Scars } from './scars';
 import { BLADE, BOLT, BOULDER, CHARGE, DRONE, QUEEN, RING, ROCKET, Shots, SLUG, swarm, WAVE } from './shots';
@@ -100,7 +101,7 @@ export class BattleScene extends Phaser.Scene {
   private robot!: Robot | PixelRusty;
   private world: Phaser.GameObjects.Image | null = null;
   private place: World | null = null;
-  private partner: Helper | null = null;
+  private partner: Helper | PixelHelper | null = null;
   private partnerKey = '';
   private partnerSlot = -1;
   private partnerTarget = 0;
@@ -189,7 +190,7 @@ export class BattleScene extends Phaser.Scene {
     this.numbers = new DamageNumbers(atlas, layers.bodies);
     this.words = words;
     this.banner = new Banner(atlas, layers.marks);
-    this.turrets = new Turrets(this, this.ratio, atlas, layers, this.effects);
+    this.turrets = new Turrets(this, this.ratio, atlas, layers, this.effects, layer(80, 4.5, false));
     this.enemies.onShieldBreak = (v) => { this.effects.shatter(v.x, v.y + v.size * 0.6, 9, 330, 0.9, 0x9fd4ff); this.effects.pop(atlas.ring, v.x, v.y, v.size / 80, v.size / 38, 0.3, 0x86c6ff, 1, 0.2); };
     this.dress(this.first).then(() => {
       this.running = true;
@@ -226,7 +227,7 @@ export class BattleScene extends Phaser.Scene {
       if (this.robot instanceof PixelRusty) this.robot.shade = this.place ? lay(this.place.shade, 0.1) : WHITE;
       const hero = next.partner, key = hero ? `partner-${hero.set}-${hero.rank}` : '';
       if (key !== this.partnerKey) {
-        const partner = hero ? await Helper.load(this, getHelperArt(hero.set, hero.rank), key, this.ratio) : null;
+        const partner = hero ? await PixelHelper.load(this, hero.set, this.atlas, ATLAS) ?? await Helper.load(this, getHelperArt(hero.set, hero.rank), key, this.ratio) : null;
         this.partner?.destroy();
         this.partner = partner;
         this.partnerKey = key;
@@ -526,7 +527,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Every weapon has its own flash at the muzzle. What leaves the racks gets one in `launched`. */
-  private fire(weapon: string, robot: Robot | PixelRusty | Helper): void {
+  private fire(weapon: string, robot: Robot | PixelRusty | Helper | PixelHelper): void {
     const { effects, atlas } = this, { x, y } = robot.muzzle, back = robot.turn + Math.PI / 2, W = WORLD;
     switch (weapon) {
       case 'popgun':

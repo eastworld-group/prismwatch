@@ -2,6 +2,7 @@ import type { CrateId, Goal, GunId, MenuActions, Meta, MetaAction, UiSound, Weap
 import { bar, button, h, pic, type PressButton } from '../game/dom';
 import { ICONS, weaponIcon } from '../game/icons';
 import { COIN, CRATE_ART } from './icons';
+import { hasSprite, still } from './sprite';
 import { weaponDef, type Tab } from './logic';
 import type { Chapter } from './guide';
 import type { Moment } from './moment';
@@ -120,7 +121,7 @@ export function group(title: string, ...body: (HTMLElement | null)[]): HTMLEleme
 
 /** Coins with their mark, readable aloud. */
 export function price(n: number, plus = false): HTMLElement {
-  const el = h('span', 'pm-price', pic(COIN), h('span', '', `${plus ? '+' : ''}${amount(n)}`));
+  const el = h('span', 'pm-price', coinPic(), h('span', '', `${plus ? '+' : ''}${amount(n)}`));
   el.setAttribute('role', 'img');
   el.setAttribute('aria-label', `${amount(n)} coins`);
   return el;
@@ -174,4 +175,18 @@ export function weaponPic(id: WeaponId, className = ''): HTMLElement {
   return el;
 }
 
-export const cratePic = (id: CrateId, className = ''): HTMLElement => { const el = pic(CRATE_ART[id], `pm-crate-pic ${className}`); el.dataset['crate'] = id; return el; };
+export const coinPic = (): HTMLElement => still('small/coin', '', () => pic(COIN));
+
+/** All chests share the size of the largest picture, so that a rattling or open one keeps its pixels. */
+const CHEST: readonly [number, number] = [98, 92];
+/** `rattle`: a closed chest that shakes now and then. */
+export function cratePic(id: CrateId, className = '', rattle = false): HTMLElement {
+  const name = `chest/${id === 'salvage' ? 'common' : id}`, older = () => pic(CRATE_ART[id], `pm-crate-pic ${className}`);
+  const el = !hasSprite(`${name}-closed`) ? older() : rattle
+    ? h('span', `pm-crate-pic ${className}`, h('span', 'pm-chest-two', still(`${name}-closed`, '', older, CHEST), still(`${name}-shake`, '', older, CHEST)))
+    : still(`${name}-${className.includes('open') ? 'open' : 'closed'}`, `pm-crate-pic ${className}`, older, className.includes('open') ? CHEST : [85, 74]);
+  el.dataset['crate'] = id;
+  return el;
+}
+/** A chest in a line of text or on the wave line. */
+export const chestMark = (id: CrateId): HTMLElement => still(`chest/${id === 'salvage' ? 'common' : id}-closed`, 'pm-chest-mark', () => pic(CRATE_ART[id]));

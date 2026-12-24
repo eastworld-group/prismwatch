@@ -201,7 +201,7 @@ test('touching the red marks of a boss builds a combo', async ({ page, browserNa
   await page.waitForFunction(() => window.session.state.boss, null, { timeout: 20_000 });
   await page.evaluate(() => { const { boss, enemies } = window.session.state; for (let i = 0; i < enemies.count; i++) if (enemies.id[i] === boss!.id) enemies.hp[i]! *= 40; });
   const cdp = await page.context().newCDPSession(page);
-  const box = (await page.locator('canvas').first().boundingBox())!, k = box.width / 540;
+  const box = (await page.locator('#stage > canvas').boundingBox())!, k = box.width / 540;
   let best = 0;
   for (const end = Date.now() + 30_000; Date.now() < end && best < 3;) {
     const now = await page.evaluate(() => {
