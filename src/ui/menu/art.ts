@@ -5,6 +5,7 @@ import { getHeroArt, getItemArt, getOutfitArt } from '../../art/registry';
 import { getHelperArt } from '../../art/steam/helpers';
 import { sortedParts, svgDataUri, toSvg, wrapSvg } from '../../art/svg';
 import { h, pic } from '../game/dom';
+import { ICONS } from '../game/icons';
 import { tierName, tierOf } from './inventory';
 
 let serial = 0;
@@ -14,9 +15,10 @@ function itemPicture(key: ItemKey) {
   return pic(`<svg viewBox="0 0 100 100" focusable="false">${getItemArt(key, `item-${++serial}`)}</svg>`);
 }
 
-export function itemArt(key: ItemKey): HTMLElement {
+export function itemArt(key: ItemKey, sleeping = false): HTMLElement {
   const tier = tierOf(key);
-  const el = h('span', 'pm-item', itemPicture(key), h('strong', 'pm-letter', tierName(tier)));
+  const el = h('span', 'pm-item', itemPicture(key), h('strong', 'pm-letter', tierName(tier)),
+    sleeping ? h('span', 'pm-sleep-mark', pic(ICONS.padlock)) : null);
   el.dataset['tier'] = String(tier);
   return el;
 }

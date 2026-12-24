@@ -1,17 +1,21 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Save } from '../../contracts';
+import { STAGES } from '../../data';
 import { createMeta } from '../../meta';
 import { newSave, toText } from '../../meta/save';
 import { createCrates } from './crates';
 import { createItems, itemSheet } from './items';
 import { merge } from './moment';
 import type { Ctx } from './parts';
+import { weaponSheet } from './rack';
 import { createSettings } from './settings';
 import { wallSheet } from './wall';
 
 // Keep the real buttons and their handlers. Only the browser's element tree is missing.
 class ElementStub {
   className = '';
+  classList = { add: (name: string) => { this.className += ' ' + name; } };
+  disabled = false;
   dataset: Record<string, string> = {};
   attrs: Record<string, string> = {};
   children: (string | ElementStub)[] = [];
@@ -66,9 +70,87 @@ it('shows stages remaining for better odds and guards the new Open button', () =
   expect(guard).toHaveBeenCalled();
 });
 
+it('shows the next step for a sleeping weapon and the full unlock stage on tap', () => {
+  const gun = 'hive-0:6';
+  const { ctx } = menu({ stagesWon: [1, 2, 3], bag: { [gun]: 1 }, worn: { ...newSave().worn, gun } });
+  itemSheet(ctx, 'gun', gun).draw();
+  expect(byClass('pm-tier-lock')).toHaveLength(4);
+  expect(byKey('tier-SS')!.attrs['aria-current']).toBe('step');
+  expect(byKey('tier-SS')!.attrs['aria-label']).toContain('sleeping');
+  expect(byClass('pm-tier-note')[0]!.textContent).toBe('Sleeping: works like tier B until you win stage 6.');
+  const facts = byClass('pm-tier-facts')[0]!;
+  expect(facts.textContent).toContain('Now 4 missiles Next');
+  press('tier-A');
+  expect(facts.textContent).toContain('Opens after stage 6');
+  press('tier-SS');
+  expect(facts.textContent).toContain('Now 4 missiles Tier SS');
+  expect(facts.textContent).toContain('Opens after stage 17');
+  press('tier-SS');
+  expect(facts.textContent).not.toContain('Opens');
+});
+
+it('explains a sleeping weapon on equip instead of promising the locked bonus', () => {
+  const gun = 'hive-0:6';
+  const { ctx, meta } = menu({ bag: { 'rook-0:1': 1, [gun]: 1 }, worn: { ...newSave().worn, gun: 'rook-0:1' } });
+  const moment = vi.spyOn(ctx, 'moment');
+  itemSheet(ctx, 'gun', gun).draw();
+  press('wear');
+  expect(meta.save.worn.gun).toBe(gun);
+  expect(moment.mock.calls[0]![0].text).toBe('Sleeping: works like tier D until you win stage 1.');
+});
+
+it('marks sleeping copies on Rusty, in the bag and on the rack, with one dismissible tip', () => {
+  const gun = 'hive-0:6', core = 'rook-core:2';
+  const { ctx, meta } = menu({ bag: { [gun]: 2, [core]: 1 }, worn: { ...newSave().worn, gun, core } });
+  const items = createItems(ctx);
+  items.draw();
+  weaponSheet(ctx).draw();
+  expect(byClass('pm-sleep-mark')).toHaveLength(4);
+  for (const key of ['slot-gun', 'slot-core', 'item-' + gun, 'gun-hive-0']) expect(byKey(key)!.attrs['aria-label']).toContain('sleeping');
+  expect(byClass('pm-sleep-note')).toHaveLength(1);
+  expect(byClass('pm-sleep-note')[0]!.textContent).toContain('Your SS weapon is sleeping. It wakes up step by step as you win stages.');
+  press('dismiss-sleep');
+  nodes.length = 0;
+  items.draw();
+  expect(byClass('pm-sleep-note')).toHaveLength(0);
+  expect(meta.save.worn.gun).toBe(gun);
+  expect(meta.importText(toText({ ...meta.save, stagesWon: STAGES.slice(0, 17).map(s => s.id) }))).toBe(true);
+  items.draw();
+  expect(byKey('item-' + gun)!.attrs['aria-label']).not.toContain('sleeping');
+});
+
+it('keeps all three sockets full while the merge is locked, without a badge', () => {
+  const gun = 'hive-0:3';
+  const { ctx } = menu({ stagesWon: [1, 2, 3], bag: { [gun]: 3 }, worn: { ...newSave().worn, gun } });
+  createItems(ctx).draw();
+  itemSheet(ctx, 'gun', gun).draw();
+  expect(byClass('pm-recipe')[0]!.textContent).toContain('3 of 3');
+  expect(byClass('pm-can-merge')).toHaveLength(0);
+  expect(byKey('item-' + gun)!.attrs['aria-label']).not.toContain('merge');
+  expect(byKey('merge')).toMatchObject({ disabled: true, textContent: 'Opens after stage 6' });
+  expect(byKey('merge-all')).toBeUndefined();
+  expect(byKey('upgrade')).toBeUndefined();
+});
+
+it('distinguishes temporary limits from fully upgraded places and wall guns', () => {
+  const turret = 'missile-rack';
+  const draw = (core: number, wall: number) => {
+    const { ctx } = menu({ stagesWon: [1], levels: { ...newSave().levels, core }, turrets: { [turret]: wall }, pads: [turret, null, null, null] });
+    itemSheet(ctx, 'core', null).draw();
+    wallSheet(ctx, 0).draw();
+  };
+  draw(11, 5);
+  for (const key of ['level-core', 'upgrade']) expect(byKey(key)).toMatchObject({ disabled: true, textContent: 'Win stage 2 to go on' });
+  nodes.length = 0;
+  draw(60, 20);
+  expect(byKey('level-core')).toBeUndefined();
+  expect(byKey('upgrade')).toBeUndefined();
+  expect(byClass('pm-state')[0]!.textContent).toContain('Fully upgraded');
+});
+
 it('previews another tier without changing the current tier or the merge inputs', () => {
   const gun = 'hive-0:2';
-  const { ctx, meta } = menu({ bag: { [gun]: 1, 'rook-0:2': 1 }, worn: { ...newSave().worn, gun } });
+  const { ctx, meta } = menu({ stagesWon: STAGES.map(s => s.id), bag: { [gun]: 1, 'rook-0:2': 1 }, worn: { ...newSave().worn, gun } });
   itemSheet(ctx, 'gun', gun).draw();
   expect(byClass('pm-tier').map(el => el.textContent)).toEqual(['D', 'C', 'B', 'A', 'S', 'SS', 'SSS']);
   const facts = byClass('pm-tier-facts')[0]!;
@@ -86,7 +168,7 @@ it('previews another tier without changing the current tier or the merge inputs'
 });
 
 it('has no next step or sockets above SSS and confirms a last weapon sale', () => {
-  const { ctx, meta, ask, confirm, sheet } = menu({ bag: { 'rook-0:7': 1, 'hive-0:1': 1 }, worn: { ...newSave().worn, gun: 'hive-0:1' } });
+  const { ctx, meta, ask, confirm, sheet } = menu({ stagesWon: STAGES.map(s => s.id), bag: { 'rook-0:7': 1, 'hive-0:1': 1 }, worn: { ...newSave().worn, gun: 'hive-0:1' } });
   itemSheet(ctx, 'gun', 'rook-0:7').draw();
   expect(byClass('pm-tier-facts')[0]!.children).toHaveLength(1);
   expect(byClass('pm-recipe')).toHaveLength(0);
@@ -101,7 +183,7 @@ it('has no next step or sockets above SSS and confirms a last weapon sale', () =
 
 it('sells one safely, then asks before losing a ready merge and keeps the worn copy', () => {
   const core = 'rook-core:2';
-  const { ctx, meta, ask, confirm } = menu({ bag: { [core]: 4 }, worn: { ...newSave().worn, core } });
+  const { ctx, meta, ask, confirm } = menu({ stagesWon: [1, 2, 3], bag: { [core]: 4 }, worn: { ...newSave().worn, core } });
   const sheet = itemSheet(ctx, 'core', core);
   sheet.draw();
   expect(byKey('sell-one')!.textContent).toBe('Sell 1 · +15 coins');
@@ -119,7 +201,7 @@ it('sells one safely, then asks before losing a ready merge and keeps the worn c
 
 it('explains permanence on the first merge, including Merge all', () => {
   const core = 'rook-core:1';
-  const { ctx, meta, ask, confirm } = menu({ bag: { [core]: 6 } });
+  const { ctx, meta, ask, confirm } = menu({ stagesWon: [1], bag: { [core]: 6 } });
   itemSheet(ctx, 'core', core).draw();
   press('merge');
   expect(ask.mock.calls[0]![0].text).toContain('permanent');
@@ -128,7 +210,7 @@ it('explains permanence on the first merge, including Merge all', () => {
   merge(ctx);
   expect(ask).toHaveBeenCalledTimes(1);
   expect(meta.save.bag['rook-core:2']).toBe(2);
-  const fresh = menu({ bag: { [core]: 3 } });
+  const fresh = menu({ stagesWon: [1], bag: { [core]: 3 } });
   merge(fresh.ctx);
   expect(fresh.ask.mock.calls[0]![0].text).toContain('permanent');
 });

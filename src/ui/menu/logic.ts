@@ -93,6 +93,13 @@ export const chapterOf = (id: StageId): number => data.CHAPTERS.findIndex((c) =>
 /** The stage to play next: the newest one not won yet, or the last. */
 export const frontier = ({ info }: Known): StageId => (info.stages.find((s) => s.open && !s.won) ?? info.stages.filter((s) => s.open).at(-1))?.id ?? 1;
 
+/** The boss trophy is awarded only on the first win. */
+export function tierOpened({ save, info: { limits } }: Known, unlocks: Rewards['unlocks']) {
+  const won = save.stagesWon.length;
+  if (limits.opens[limits.tier - 1] !== won || !unlocks.some(u => u.kind === 'trophy' && u.id === String(won))) return null;
+  return `Tier ${data.TIER_NAMES[limits.tier - 1]} is open: merge again!`;
+}
+
 /** The last boss also counts on repeat wins and Ascension, where there is no scar. */
 export function runHeading({ won, wavesCleared, bossLeft, config }: Pick<RunResult, 'won' | 'wavesCleared' | 'bossLeft'> & { readonly config: Pick<RunResult['config'], 'endless' | 'stage'> }) {
   if (config.endless) return { title: `Wave ${wavesCleared + 1}`, line: `${wavesCleared} waves held` };

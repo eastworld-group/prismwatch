@@ -26,7 +26,8 @@ export function weaponSheet(ctx: Ctx, preview?: GunId): Sheet {
   function tile(g: GunInfo, special = false) {
     const inUse = lower ? `Using tier ${tierName(tierOf(worn))}` : 'In use';
     const note = g.best ? (g.held ? inUse : '') : source(g, special);
-    const art = g.best ? itemArt(g.best) : gunArt(g.gun, special ? SPECIAL_FROM : 1);
+    const sleeping = !!g.best && tierOf(g.best) > meta.info.limits.tier;
+    const art = g.best ? itemArt(g.best, sleeping) : gunArt(g.gun, special ? SPECIAL_FROM : 1);
     const el = keyed(button(`pm-gun-tile${g.best ? '' : ' missing'}${g.held ? ' held' : ''}`, () => {
       ctx.sound('tap');
       const back = backTo(g.gun);
@@ -41,7 +42,7 @@ export function weaponSheet(ctx: Ctx, preview?: GunId): Sheet {
     }, art, h('span', 'pm-gun-label', h('strong', '', g.type), h('em', '', g.word.toUpperCase())),
     note && (!special || g.found) ? h('span', 'pm-source', note) : null,
     g.held ? pic(ICONS.check) : null), `gun-${g.gun}`);
-    el.setAttribute('aria-label', [g.name, g.type, g.word, g.best ? `Tier ${tierName(tierOf(g.best))}` : '', note].filter(Boolean).join(', '));
+    el.setAttribute('aria-label', [g.name, g.type, g.word, g.best ? `Tier ${tierName(tierOf(g.best))}` : '', note, sleeping ? 'sleeping' : ''].filter(Boolean).join(', '));
     return el;
   }
   function recipe(s: SpecialInfo) {
@@ -80,7 +81,7 @@ export function weaponSheet(ctx: Ctx, preview?: GunId): Sheet {
         ctx.sound('tap');
         ctx.sheet(itemSheet(ctx, 'gun', worn, backTo(held.gun)));
         ctx.guard();
-      }, `In use · ${held.name} · Tier ${tierName(tierOf(worn))}`), 'held-copy') : null,
+      }, `In use · ${held.name} · Tier ${tierName(tierOf(worn))}${tierOf(worn) > meta.info.limits.tier ? ' · Sleeping' : ''}`), 'held-copy') : null,
       ...groups,
     ],
   };

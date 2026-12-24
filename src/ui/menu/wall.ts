@@ -4,7 +4,7 @@ import { TURRET_MAX, TURRETS } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { mark, stageName, turretDef, unexplained } from './logic';
-import { buyButton, introLine, keyed, levelTrack, refundButton, type Ctx, type Screen, type Sheet } from './parts';
+import { buyButton, introLine, keyed, levelGate, levelTrack, refundButton, type Ctx, type Screen, type Sheet } from './parts';
 
 const art = (id: TurretId, level: number, className = '') => pic(turretSvg(id, level), `pm-turret ${className}`);
 export const turretPic = (id: TurretId, level = 1) => art(id, level);
@@ -56,7 +56,8 @@ export function wallSheet(ctx: Ctx, pad: number): Sheet {
 
   function page(id: TurretId): (HTMLElement | null)[] {
     const t = meta.info.turrets.find((x) => x.id === id)!, def = turretDef(id), level = t.level ?? 0;
-    const upgrade = t.cost === null ? h('p', 'pm-state', pic(ICONS.check), 'Fully upgraded') : buyButton(ctx, level ? 'Upgrade' : 'Buy', level ? `Upgrade ${def.name}` : def.name, t.cost, () => buy(id, !level), 'upgrade');
+    const upgrade = t.cost !== null ? buyButton(ctx, level ? 'Upgrade' : 'Buy', level ? `Upgrade ${def.name}` : def.name, t.cost, () => buy(id, !level), 'upgrade')
+      : level === TURRET_MAX ? h('p', 'pm-state', pic(ICONS.check), 'Fully upgraded') : levelGate(ctx, 'upgrade');
     const put = level ? keyed(button('pw-plate pw-side', () => { ctx.burst(`pad-${pad}`); ctx.act({ kind: 'place', pad, turret: t.pad === pad ? null : id }, t.pad === pad ? 'back' : 'tap'); ctx.guard(); }, t.pad === pad ? 'Take off the wall' : 'Put it here'), 'put') : null;
     return [
       h('div', 'pm-wall-tools', keyed(button('pm-back', () => show(null), pic(ICONS.left), 'All wall guns'), 'back'),

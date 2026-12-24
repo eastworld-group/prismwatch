@@ -5,7 +5,7 @@ import { ICONS } from '../game/icons';
 import { damageRows } from '../game/logic';
 import { itemArt, living } from './art';
 import { COIN, CRATE_ART } from './icons';
-import { beatenBy, mustChoose, runHeading, stageLook, stageName, wantsColour } from './logic';
+import { beatenBy, mustChoose, runHeading, stageLook, stageName, tierOpened, wantsColour } from './logic';
 import { amount, calm, counter, cratePic, goalBar, group, keyed, weaponPic, type Ctx } from './parts';
 import { betterFind, itemDef, pieceView } from './inventory';
 import { wearItem } from './moment';
@@ -137,7 +137,9 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
         more.textContent = expanded ? 'Hide details' : closed;
       }, closed);
       more.setAttribute('aria-expanded', 'false');
+      const tier = result.won && !endless ? tierOpened(meta, rewards.unlocks) : null;
       const scroll = h('div', 'pm-scroll',
+        tier ? h('p', 'pm-prize new', pic(ICONS.check), h('strong', '', tier)) : null,
         gun && prizeKey ? prize(gun, prizeKey) : null,
         progress ? bossBar(stage, progress) : null,
         h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),

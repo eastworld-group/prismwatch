@@ -57,6 +57,14 @@ export interface Sheet {
 export const keyed = <T extends HTMLElement>(el: T, key: string): T => { el.dataset['key'] = key; return el; };
 export const amount = (n: number) => n.toLocaleString('en-US');
 
+export function stageButton(key: string, text: string) {
+  const el = keyed(button('pw-plate pw-side pm-locked', () => {}, text), key);
+  el.disabled = true;
+  return el;
+}
+
+export const levelGate = (ctx: Ctx, key: string) => stageButton(key, `Win stage ${ctx.meta.save.stagesWon.length + 1} to go on`);
+
 export function refundButton(ctx: Ctx, what: Extract<MetaAction, { kind: 'refund' }>['what'], name: string, refund: number) {
   if (refund <= 0) return null;
   const el = keyed(button('pm-refund', () => {

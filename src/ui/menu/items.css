@@ -28,6 +28,15 @@
 .pm-item[data-tier="7"] { background: radial-gradient(ellipse, #7086a0, #1d344a) padding-box, conic-gradient(#fff, #58ebf2, #d9f, #f86, #ffd971, #84ffa2, #fff) border-box; }
 .pm-item > .pw-pic { position: absolute; inset: 5%; filter: drop-shadow(0 2px 1px #051216aa); }
 .pm-item > .pw-pic svg { width: 100%; height: 100%; max-width: 100%; }
+.pm-ui .pm-item:has(> .pm-sleep-mark) { --t: #c4e4ef; --t-deep: #345567; }
+.pm-sleep-mark {
+  position: absolute; left: 0; bottom: 0; display: grid; padding: 1px;
+  background: var(--deep); --worn: #c4e4ef; font-size: max(15px, 1em);
+}
+.pm-slot .pm-sleep-mark { bottom: max(14px, .95em); }
+.pm-sleep-note { display: flex; align-items: center; padding-left: .65em; color: #c4e4ef; background: #142e39; line-height: 1.24; }
+.pm-sleep-note p { padding-block: .3em; font-size: max(13px, .93em); }
+.pm-ui .pm-dismiss { display: grid; place-items: center; min-width: 44px; min-height: 44px; --worn: #c4e4ef; }
 .pm-letter { position: absolute; left: 0; top: 0; padding: .09em .25em; font-size: max(12px, .8em); color: var(--ink); background: var(--t); line-height: 1; }
 .pm-slot { position: relative; min-width: 44px; min-height: 44px; display: block; }
 .pm-slot > .pm-item, .pm-vacant { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
@@ -83,12 +92,17 @@
 .pm-ladder { background: var(--deep); }
 .pm-tier-strip { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 3px; }
 .pm-ui .pm-tier {
+  display: grid; align-content: center; justify-items: center;
   min-width: 44px; min-height: 44px; color: var(--dim); background: #172e35;
   box-shadow: inset 0 0 0 1px #37535a;
   clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
 }
 .pm-ui .pm-tier.filled { background: linear-gradient(var(--t-deep), #172e35); color: #fff; box-shadow: inset 0 -3px var(--t); }
 .pm-ui .pm-tier[aria-current] { background: var(--t); color: var(--ink); box-shadow: inset 0 -4px #0005; }
+.pm-tier-lock { --worn: #c4e4ef; font-size: max(14px, .9em); }
+.pm-ui .pm-tier[aria-current]:has(.pm-tier-lock) { background: #345567; color: white; box-shadow: inset 0 0 0 2px #c4e4ef; }
+.pm-tier-note { color: #c4e4ef; line-height: 1.25; }
+.pm-ladder > .pm-tier-note { padding: .55em .6em 0; }
 .pm-ui .pm-tier[aria-pressed=true]:not([aria-current]) { color: #fff; box-shadow: inset 0 0 0 3px var(--lamp); }
 .pm-tier-facts { display: grid; gap: .32em; padding: .6em; line-height: 1.25; }
 .pm-tier-facts p { display: grid; grid-template-columns: 4.1em minmax(0, 1fr); gap: .4em; }
@@ -107,7 +121,12 @@
 .pm-perks .locked, .pm-perks .locked strong { color: #93a9ac; }
 .pm-slot-info { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .4em; padding: .6em; background: var(--deep); }
 .pm-slot-info > div { display: grid; grid-template-columns: minmax(0, 1fr); }
-.pm-slot-info:not(:has(.pm-buy)) > div { grid-column: 1 / -1; }
+.pm-slot-info:not(:has(.pm-buy, .pm-locked)) > div { grid-column: 1 / -1; }
+.pm-ui .pm-locked:disabled { padding: .35em .55em; color: #c4e4ef; font-size: 1em; text-wrap: balance; }
+.pm-slot-info .pm-locked { max-width: 7.5em; }
+@container (max-width: 354px) {
+  .pm-slot-info .pm-locked { grid-column: 1 / -1; max-width: none; }
+}
 .pm-slot-info p { grid-column: 1 / -1; }
 .pm-slot-info .pm-buy { flex-direction: column; gap: .1em; min-height: 3.35em; }
 .pm-recipe { display: grid; grid-template-columns: repeat(3, minmax(0, 3em)) auto minmax(0, 3.45em) auto; gap: .38em; align-items: center; justify-content: center; }
