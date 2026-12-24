@@ -46,6 +46,12 @@ export function familyDots(count: number, added = 0): HTMLElement {
   return el;
 }
 
+function unlockLine(name: string, detail: string, sign: HTMLElement | null = null): HTMLElement {
+  const line = h('span', 'pw-fam unlocks', sign, h('b', '', `Unlocks ${name}`), h('span', 'pw-hear', `. ${detail}`));
+  line.title = detail;
+  return line;
+}
+
 function familyLine(def: CardDef, state: Readonly<SimState>): HTMLElement | null {
   const family = FAMILIES.find((f) => f.id === def.family);
   if (!family) return null;
@@ -53,7 +59,7 @@ function familyLine(def: CardDef, state: Readonly<SimState>): HTMLElement | null
   if (!step) return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', `${family.name} is complete`));
   const { after, added } = familyProgress(count, state.draft?.worth ?? 1);
   const left = step.at - after, dots = familyDots(count, added);
-  if (left <= 0) return h('span', 'pw-fam unlocks', pic(familySign(family.id)), h('span', '', h('b', '', `Unlocks ${step.name}`), h('span', 'pw-hear', `, ${family.name} family.`), ` ${step.text}`));
+  if (left <= 0) return unlockLine(step.name, `${family.name} family. ${step.text}`, pic(familySign(family.id)));
   return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', family.name), dots, h('span', 'pw-fam-left', `${left} more: ${step.name}`));
 }
 
@@ -87,20 +93,23 @@ function cardButton(id: string, state: Readonly<SimState>, onPress: () => void):
   const level = rank ? state.weapons.find((w) => w.weapon === weapon)?.rank : 0;
   const marks = h('span', 'pw-marks', ...Array.from({ length: rarity.marks }, () => h('i')));
   marks.title = rarity.label;
-  const all = def && (worth > 1 || rank || def.effect.kind === 'weapon') ? changesOf(def, state) : [], changes = all.slice(0, 1).filter((c) => !extra || c.from !== '0');
+  const all = def && (worth > 1 || rank || def.effect.kind === 'weapon') ? changesOf(def, state) : [], changes = all.slice(0, 1);
   const text = rank ? moreText(view.text, all) : view.text;
   const mark = planMark(state.plan, def);
   const el = button('pw-card pw-plate', onPress,
     art(def), mark ? h('span', 'pw-plan-mark', mark) : null,
     h('span', 'pw-card-body',
-      h('span', 'pw-card-top', h('span', 'pw-target', owner ? pic(weaponIcon(owner)) : null, fresh ? 'New weapon' : def?.visitor ? view.name : def ? targetOf(def) : '', level ? h('span', 'pw-level', `, level ${level + copies}`) : null), marks),
-      h('strong', 'pw-word', fresh || !def ? view.name : def.id === 'scavenger' ? 'More energy' : def.word),
+      h('span', 'pw-card-heading',
+        h('span', 'pw-card-top',
+          h('span', 'pw-target', owner ? pic(weaponIcon(owner)) : null, fresh ? 'New weapon' : def?.visitor ? view.name : def ? targetOf(def) : '',
+            level ? h('span', 'pw-level', `, level ${level + copies}`) : null), marks),
+        h('strong', 'pw-word', fresh || !def ? view.name : def.id === 'scavenger' ? 'More energy' : def.word)),
       h('span', 'pw-text', copies > 1 && !rank ? h('b', '', `×${copies} `) : null, ...numbers(text)),
       // One line of numbers. What the text above says already ("1 more enemy") is not said again.
       extra || changes.length ? h('span', 'pw-changes', ...changes.map((c) => h('span', '', `${c.label} `, h('s', '', c.from), ' ', h('b', '', c.to), ' ')), extra ? h('b', 'pw-extra', extra) : null) : null,
       view.price ? h('span', 'pw-price', ...numbers(view.price)) : null,
       def ? familyLine(def, state) : null,
-      view.hint?.completes ? h('span', 'pw-fam unlocks', h('span', '', view.hint.text)) : null));
+      view.hint?.completes ? unlockLine(`${view.hint.recipe.name} fusion`, view.hint.recipe.text) : null));
   el.dataset['rarity'] = view.rarity;
   el.dataset['card'] = id;
   if (def?.family) el.dataset['family'] = def.family;
@@ -224,7 +233,8 @@ export function createPicker(actions: UiActions): Picker {
       if (visitor && !roads) portrait.replaceChildren(pic(PORTRAITS[visitor]));
       awake();
       drawCards(state);
-      // Four or five cards take a flatter form. See .pw-cards.many.
+      el.classList.toggle('drafting', !guest);
+      cards.style.setProperty('--offers', String(Math.max(offers.length, 1)));
       cards.classList.toggle('many', offers.length > 3);
       cards.scrollTop = 0;
       setBanning(false);

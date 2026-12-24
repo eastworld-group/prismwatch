@@ -207,6 +207,7 @@
 .pw-pixel-card img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .pw-art .pw-pic { font-size: 5.4em; }
 .pw-card-body { display: flex; flex-direction: column; justify-content: center; gap: .16em; padding: .5em .9em .5em .8em; min-width: 0; }
+.pw-card-heading { display: contents; }
 .pw-card-top { display: flex; align-items: center; justify-content: space-between; gap: .6em; padding-right: .4em; }
 .pw-marks { display: inline-flex; gap: .24em; } .pw-marks i { width: .4em; height: .4em; background: var(--ochre); transform: rotate(45deg); }
 .pw-target { display: inline-flex; align-items: center; gap: .35em; min-width: 0; font-size: max(12px, .92em); color: var(--dim); } .pw-target .pw-pic { font-size: 1.3em; }
@@ -215,7 +216,7 @@
 .pw-changes { font-size: .95em; color: var(--dim); } .pw-changes s { text-decoration: none; color: var(--bone); } .pw-changes s::after { content: " \2192"; color: var(--dim); } .pw-changes b { font-size: 1.15em; color: #8ff0a4; font-variant-numeric: tabular-nums; }
 .pw-price { color: #ff8e80; font-size: 1em; font-weight: 700; }
 .pw-fam { display: flex; align-items: center; gap: .4em; margin-top: .25em; font-size: .92em; line-height: 1.2; color: var(--f); } .pw-fam .pw-pic { font-size: 1.15em; } .pw-fam-left { color: var(--dim); }
-.pw-fam.unlocks { align-items: flex-start; padding: .3em .5em; background: var(--f); color: #10181a; } .pw-fam.unlocks b { font-weight: 800; } .pw-card .pw-fam.unlocks svg .f { fill: #10181a; } .pw-card .pw-fam.unlocks svg .fl { stroke: #10181a; }
+.pw-fam.unlocks { padding-inline: .25em; background: #10252d; color: var(--bone); }
 .pw-unlock { position: absolute; z-index: 1; left: 50%; top: 16%; width: min(90%, 24em); transform: translateX(-50%); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .1em .8em; padding: .7em 1em; background: rgb(7 20 25 / .93); box-shadow: inset 0 0 0 2px var(--f), 0 0 2.2em color-mix(in srgb, var(--f) 45%, transparent); animation: pw-unlock .45s cubic-bezier(.2, 1.5, .4, 1) backwards; }
 .pw-unlock .pw-pic { grid-row: span 2; font-size: 3.2em; } .pw-unlock strong { font-size: 1.7em; line-height: 1.05; color: var(--f); } .pw-unlock span:last-child { line-height: 1.25; }
 @keyframes pw-unlock { from { opacity: 0; transform: translateX(-50%) scale(.6); } }
@@ -237,10 +238,76 @@
 .many .pw-art .pw-pic { font-size: 3.6em; }
 .many .pw-card-body { position: relative; gap: .04em; padding: .32em .7em .32em .65em; } .many .pw-card-top { font-size: .92em; }
 .pw-picker:has(.many) .pw-plan li { padding: .2em .4em; gap: .25em; font-size: .84em; }
-.pw-picker:has(.pw-worth:not([hidden])) .many .pw-changes { display: block; font-size: max(12px, .88em); }
+.pw-picker:not(.drafting):has(.pw-worth:not([hidden])) .many .pw-changes { display: block; font-size: max(12px, .88em); }
 .pw-card .pw-word { overflow-wrap: anywhere; }
 .pw-fam .pw-dots { flex: none; }
 .many .pw-word { font-size: 1.45em; } .many .pw-text { font-size: .96em; line-height: 1.18; } .many .pw-changes { display: none; } .many .pw-fam { margin-top: .1em; font-size: .86em; }
+
+/* Only ordinary battle picks. Let a row grow (and the list scroll) if text
+   needs more room than its share, e.g. with enlarged system fonts. */
+.drafting .pw-cards {
+  container-type: size;
+  grid-auto-rows: minmax(min-content, 1fr);
+  gap: 4px;
+}
+.drafting .pw-cards.many { container-name: compact; }
+@container (max-height: 620px) {
+  .drafting .pw-cards { container-name: compact; }
+}
+.drafting .pw-card {
+  --row: calc((100cqh + 4px) / var(--offers) - 4px);
+  --art: min(31cqw, (var(--row) - 8px) * 2 / 3);
+  grid-template-columns: calc(max(44px, var(--art)) + var(--bw)) minmax(0, 1fr);
+  font-size: clamp(13px, var(--row) / 11, var(--size));
+}
+@supports (width: round(down, 3px, 2px)) {
+  .drafting .pw-card { grid-template-columns: calc(max(44px, round(down, var(--art), 2px)) + var(--bw)) minmax(0, 1fr); }
+}
+.drafting .pw-art { background: color-mix(in srgb, var(--f) 30%, #0a161b); }
+.drafting .pw-art img { height: auto; aspect-ratio: 2 / 3; margin-block: auto; object-fit: contain; }
+.drafting .pw-art .pw-pic { font-size: min(5em, 15cqw); }
+.drafting .pw-card-body {
+  gap: clamp(0px, (var(--row) - 124px) / 22, .16em);
+  padding: clamp(5px, var(--row) / 24, .5em) .65em;
+}
+.drafting .pw-word { font-size: clamp(17px, var(--row) / 6.5, 1.95em); }
+.drafting .pw-text { font-size: max(13px, 1em); line-height: 1.15; }
+.drafting :is(.pw-target, .pw-fam, .pw-plan-mark) { font-size: max(13px, .92em); }
+.drafting .pw-fam { margin-top: 0; gap: .3em; line-height: 1.1; }
+.drafting .pw-fam .pw-dots { font-size: .8em; }
+/* A wrapped bonus adds no height. The comparison itself can always grow. */
+.pw-picker.drafting .pw-cards .pw-changes {
+  display: flex; flex-wrap: wrap; column-gap: .5em;
+  font-size: max(13px, .95em); line-height: 1.15; overflow: hidden;
+}
+.drafting .pw-changes b { font-size: 1em; }
+.drafting .pw-changes > span { white-space: nowrap; }
+.drafting .pw-changes > span + .pw-extra { height: 0; white-space: nowrap; }
+.drafting .pw-plan-mark { padding: .1em; }
+@container (max-height: 680px) {
+  .pw-picker.drafting { gap: 4px; padding-top: 4px; }
+  .drafting .pw-act { min-height: 44px; }
+  .drafting .pw-plan { gap: 2px; padding: 0; }
+  .pw-picker.drafting .pw-plan li { flex: 1; flex-direction: column; gap: 2px; padding: 1px 0 4px; font-size: 9px; }
+  .drafting .pw-plan .pw-pic { font-size: 15px; }
+}
+@container (max-height: 580px) {
+  .pw-picker.drafting:has(.many) { gap: 2px; padding-top: 2px; }
+  .drafting:has(.many) h2 { font-size: 1.35em; }
+  .pw-picker.drafting:has(.many) .pw-plan li { flex-direction: row; justify-content: center; padding: 1px 0 3px; }
+  .drafting:has(.many) .pw-plan .pw-dots { display: grid; grid-template-columns: repeat(3, auto); }
+  .drafting:has(.many) .pw-plan .pw-dots i { margin: 0; }
+}
+/* Share the heading line when room is tight. Long weapon pairs wrap as a unit. */
+@container compact (max-height: 520px) {
+  .drafting .pw-card-body { padding: 4px 7px; gap: 0; }
+  .drafting :is(.pw-text, .pw-fam, .pw-target) { line-height: 1.05; }
+  .drafting .pw-fam .pw-pic { font-size: 1em; }
+  .drafting .pw-card-heading { display: flex; flex-wrap: wrap; align-items: center; column-gap: .45em; }
+  .drafting .pw-card-top { flex: 1 0 auto; max-width: 100%; gap: .25em; padding-right: 0; }
+  .drafting .pw-word { order: -1; font-size: clamp(15px, var(--row) / 7, 18px); }
+  .drafting .pw-target .pw-pic { display: none; }
+}
 
 /* ---------- Panels ---------- */
 .pw-panel { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; gap: .8em; pointer-events: auto; background: linear-gradient(rgb(7 20 25 / .95), rgb(7 20 25 / .98)); padding: calc(var(--st) + 1.1em) calc(var(--sr) + 1em) calc(var(--sb) + 1em) calc(var(--sl) + 1em); }

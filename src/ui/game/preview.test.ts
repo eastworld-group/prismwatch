@@ -57,9 +57,14 @@ describe('what a card says about itself', () => {
     expect(changesOf(card('laser-split'), state([], [['lance-laser', 2]]))[0]).toEqual({ label: 'Beams', from: '1', to: '2' });
   });
   it('counts fire rate in damage per second, and damage in burns', () => {
-    const at = (cards: string[], id: string, w: [WeaponId, number]) => changesOf(card(id), state(cards, [w])).find((c) => /per second/.test(c.label))!;
+    const at = (cards: string[], id: string, w: [WeaponId, number]) => changesOf(card(id), state(cards, [w])).find((c) => c.label.endsWith('/s'))!;
     const plain = at([], 'rank-cryo-beam', ['cryo-beam', 1]), fast = at(['fast-loader'], 'rank-cryo-beam', ['cryo-beam', 1]);
     expect(Number(fast.from)).toBeGreaterThan(Number(plain.from));
+  });
+  it('keeps the per-second units and both values in compact previews', () => {
+    const laser = state([], [['lance-laser', 1]]);
+    expect(changesOf(card('rank-lance-laser'), laser)[0]).toEqual({ label: 'Damage/s', from: '15', to: '18' });
+    expect(changesOf(card('afterimage'), laser)[0]).toEqual({ label: 'Burn/s', from: '0', to: '8' });
   });
   it('never shows two equal numbers, and never more than two rows', () => {
     const all = state([], config.loadout.map((w) => [w, 2]));
