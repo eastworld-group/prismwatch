@@ -8,8 +8,8 @@ Almost everything is data. Change a file in `src/data/`, then run `npm run check
 | A family power | `src/data/families.ts` | A hook, if it does something new |
 | A weapon pair | `src/data/pairs.ts` | Nothing |
 | A weapon trait | `src/data/traits.ts` | Nothing |
-| An item | `src/data/items.ts` (`SET_DEFS`, `OTHERS`) | A drawing in `src/art/steam/suits/`, which draws the piece on him and its icon |
-| A step on the road, a final build | `src/data/items.ts` (`FORMS`, `WAY_DEFS`, `builds`) | For a build: its shape in `src/art/builds.ts`. `node tools/outfits.mjs --check-finals` checks that all 24 differ |
+| An item | `src/data/items.ts` (`SET_DEFS`, `ARMOUR`) | A drawing in `src/art/steam/suits/`, which draws the piece on him and its icon |
+| A special weapon, a type of weapon | `src/data/items.ts` (`SET_DEFS` with `builds`, `GUN_FOCUS`, `EVEN`) | A drawing in `src/art/steam/suits/`. `node tools/outfits.mjs --check-finals` checks that all 18 differ. Measure its strength with `tools/bots/even.ts` |
 | A visitor's deal | `src/data/cards.ts` | Nothing |
 | A plan | `src/data/plans.ts` | Nothing. A family plan comes with its family |
 | A guest | `TUNING.guests` in `src/data/tuning.ts` | Its offers in `src/sim/draft/index.ts`, and a sign in `src/ui/game/icons.ts` |

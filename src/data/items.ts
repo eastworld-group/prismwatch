@@ -123,15 +123,15 @@ export const SET_DEFS: readonly SetDef[] = [
 ];
 /** Strength of the main gun by weapon and tier. Measured with simulated runs on the stages where each tier is worn, so that all twelve weapons are equally strong and the choice is a matter of taste. Special weapons are stronger on purpose, and start at tier A. */
 export const EVEN: Readonly<Record<SetId, readonly [Seven<number>, Seven<number>, Seven<number>]>> = {
-  rook: [[1.27, 1.66, 1.57, 1.8, 1.05, 1.13, 1.96], [0.89, 1.16, 1.18, 1.24, 1.64, 1.7, 3.16], [1, 1, 1, 1.08, 1.61, 1.11, 2.24]],
-  juno: [[0.89, 1.09, 1.3, 1.44, 1.67, 1.01, 1.24], [0.41, 0.47, 0.41, 0.63, 0.7, 0.65, 0.86], [1, 1, 1, 0.96, 1.1, 0.78, 1.16]],
-  nix: [[3.07, 3.4, 2.88, 3.79, 3.33, 4.23, 7.21], [4.38, 2.86, 1.87, 3.98, 5.5, 4.3, 5.32], [1, 1, 1, 3.73, 3.56, 3.54, 4.83]],
-  hive: [[0.67, 0.68, 1.4, 1.7, 1.14, 1.39, 3.67], [0.47, 0.49, 0.74, 0.83, 0.64, 1.16, 2.31], [1, 1, 1, 1.05, 1.79, 2.17, 4.03]],
-  isla: [[0.83, 1.13, 1.65, 1.61, 1.81, 2.03, 4.4], [0.52, 0.53, 0.41, 0.47, 1.01, 1.28, 2.13], [1, 1, 1, 0.94, 1.49, 1.68, 2.07]],
-  bram: [[1.26, 0.82, 0.64, 0.78, 1.54, 2.45, 5.85], [1.31, 0.88, 0.65, 0.87, 1.33, 3.44, 7.38], [1, 1, 1, 1.44, 1.68, 2.89, 3.91]],
+  rook: [[1.27, 1.66, 1.57, 1.75, 1.03, 0.76, 1.19], [0.89, 1.16, 1.18, 1.27, 1.75, 1.65, 2.92], [1, 1, 1, 1.32, 1.63, 1.19, 1.93]],
+  juno: [[0.89, 1.09, 1.3, 1.46, 1.7, 1.11, 1.95], [0.41, 0.47, 0.41, 0.71, 0.84, 0.73, 1.12], [1, 1, 1, 0.93, 1.12, 0.9, 1.11]],
+  nix: [[3.07, 3.4, 2.88, 3.77, 3.14, 5.47, 8.47], [4.38, 2.86, 1.87, 2.55, 3.33, 2.61, 3.23], [1, 1, 1, 3.12, 2.26, 2.22, 3]],
+  hive: [[0.67, 0.68, 1.4, 1.6, 1.13, 1.28, 3.74], [0.47, 0.49, 0.74, 0.85, 0.75, 0.99, 1.86], [1, 1, 1, 1.13, 1.68, 2.13, 3.82]],
+  isla: [[0.83, 1.13, 1.65, 1.56, 2.11, 2.1, 4.17], [0.52, 0.53, 0.41, 0.62, 0.9, 1.26, 2.32], [1, 1, 1, 1.09, 1.41, 1.86, 2.17]],
+  bram: [[1.26, 0.82, 0.64, 0.54, 1.11, 1.62, 6.76], [1.31, 0.88, 0.65, 0.53, 0.89, 2.26, 7.52], [1, 1, 1, 1.33, 1.48, 2.66, 4.21]],
 };
 /** Strength of the backpack's weapon, by set, and of the third weapon. Nix’s own weapons are light, and a full rail gun beside them would make them look like toys. */
-export const PACK_POWER: Readonly<Record<SetId, number>> = { rook: 1.03, juno: 0.94, nix: 1.4, hive: 1.24, isla: 0.72, bram: 0.75 };
+export const PACK_POWER: Readonly<Record<SetId, number>> = { rook: 0.82, juno: 0.95, nix: 1.13, hive: 1.12, isla: 1.02, bram: 0.72 };
 export const THIRD_POWER: Partial<Readonly<Record<SetId, number>>> = { nix: 0.35 };
 /** What a backpack brings if Rusty holds its weapon already. */
 export const SPARE_PACK: readonly WeaponId[] = ['seeker-missiles', 'rail-driver'];

@@ -5,13 +5,13 @@ He starts as a bare, rusty machine with a cork popgun. **Everything he becomes h
 ## The rules
 1. **Six places**: weapon, backpack, armour, core, helmet, glove.
 2. **Seven tiers**: D, C, B, A, S, SS, SSS. **Three of the same place and tier make one of the next.** The item that was tapped goes up and keeps its kind, the two others are used up: copies first, then what is not worn.
-3. **"Merge all" is safe.** It never uses up a weapon the player may still want: the best copy of one that is at most one tier below his own, or the other weapon of the same set. Those merges he does by hand, because they are a choice.
+3. **"Merge all" is safe.** It never uses up a weapon the player may still want: the best copy of one that is at most one tier below his own, the other weapon of the same set, a special weapon, a pair that is ready to become one, or armour that a helper is waiting for. After his own weapon it raises the other one of the set first. Those merges he does by hand, because they are a choice.
 4. **Every item is good at one thing.** One word says it, one number grows with every tier. Choosing which words to stack is the strategy.
 5. **Both weapons of a set, at the same tier from A on, make its special weapon.** It has both words, brings both guns at once and is about a third stronger. It then goes up like any other.
 6. **Rusty grows with his weapon.** The first time he holds one of a new tier he takes that form for good: Scrap, Tin, Iron, Steel, Golden, Blazing, Prism, each with a bonus (`FORMS`). From Steel on he flies. He is called after what he holds: "Golden Volcano Rusty".
 7. **Loot boxes** come from milestones, missions, bosses and coins, never from real money. The odds are on screen. A prime box always holds a weapon, and about one weapon in three is the kind he holds (`CHEST_GUN`).
 8. **Coins raise the place, not the item.** Levels 1 to 60, an ability at 5, 15, 25, 40 and 55. So nothing is lost when he changes a weapon.
-9. **Two and four pieces of armour of a set** pay a bonus. Four of them, with any weapon and backpack of tier B or better, build the small flying helper of that set. Nothing is used up.
+9. **Two and four pieces of armour of a set** pay a bonus. Four of them, with any weapon and backpack of tier B or better, build the small flying helper of that set. Nothing is used up. "Wear the best" gives up a set bonus only for a piece two tiers better.
 10. **Every stage hunts one set** (`huntOf`): half of the armour that drops there belongs to it. The first find of a run goes to the place that is furthest behind.
 
 ## The first hour
@@ -25,7 +25,7 @@ Run 1: popgun, one chest, a first piece of armour. After run 2: the first weapon
 | Juno | Laser | Lance Laser | **Heat** | The beam gets 5% hotter on one target | The beam gets 45% hotter on one target |
 | Juno | Fire | Flame Jet | **Burn** | Burning machines take 5% more damage | Burning machines take 34% more damage |
 | Nix | Blade | Blade Thrower | **Speed** | Weapons fire 4% faster | Weapons fire 35% faster |
-| Nix | Gravity | Void Caster | **Pull** | Black holes pull from 6% farther | Black holes pull from 55% farther |
+| Nix | Gravity | Void Caster | **Pull** | Black holes are 6% wider | Black holes are 55% wider |
 | Hive | Swarm | Swarm Launcher | **Power Shot** | Power Shots hit 10% harder | Power Shots hit 160% harder |
 | Hive | Lightning | Lightning Coil | **Chain** | Lightning jumps 6% farther | Lightning jumps 55% farther |
 | Isla | Prism | Prism Splitter | **Target** | The gun’s target takes 8% more damage | The gun’s target takes 70% more damage |
@@ -50,11 +50,11 @@ Run 1: popgun, one chest, a first piece of armour. After run 2: the first weapon
 | Juno | **Push**: city hits throw machines back, every 13 s → city hits throw machines back, every 4 s | **Opening**: every wave opens with 3 missiles → every wave opens with 24 missiles | **Rush**: golden shots speed up weapons 12% for 1.5 s → golden shots speed up weapons 100% for 3 s | **Luck**: 1 more reroll → 4 more rerolls, 1 more card to choose from, 2 more at the start |
 | Nix | **Rage**: below 20% city health, +20% damage → below 50% city health, +150% damage | **Energy**: every 40 kills give 5 energy → every 10 kills give 10 energy | **Critical**: every 20th shot hits 4 times as hard → every 6th shot hits 10 times as hard | **Finish**: finishes machines below 3% health → finishes machines below 25% health |
 | Hive | **Revenge**: city hits fire 4 missiles, every 8 s → city hits fire 28 missiles, every 3 s | **Drones**: every 25th kill sends out a drone → every 5th kill sends out a drone | **Fan**: power shots fire 2 more to the sides, at 8% → power shots fire 2 more to the sides, at 80% | **Repair**: the first hit of a wave repairs 2 → the first hit of a wave repairs 28 |
-| Isla | **Shield**: every wave starts with a shield of 3% → every wave starts with a shield of 22% | **Stun**: every 70 kills stun everything for 0.75 s → every 20 kills stun everything for 2 s | **Freeze**: power shots freeze what they hit for 0.3 s → power shots freeze what they hit for 2.5 s | **Shatter**: slowed machines take 5% more damage → slowed machines take 70% more damage |
+| Isla | **Shield**: every wave starts with a shield, 3% of city health → 22% of city health | **Stun**: every 70 kills stun everything for 0.75 s → every 20 kills stun everything for 2 s | **Freeze**: power shots freeze what they hit for 0.3 s → power shots freeze what they hit for 2.5 s | **Shatter**: slowed machines take 5% more damage → slowed machines take 70% more damage |
 | Bram | **Walls**: wall guns are 8% stronger → wall guns are 100% stronger | **Missiles**: 2 missiles at the gun’s target every 6 s → 14 missiles at the gun’s target every 3 s | **Pierce**: the gun’s target loses its armour and takes 2% more damage → the gun’s target loses its armour and takes 30% more damage | **Bombs**: every bomb shot down repairs 2 → every bomb shot down repairs 16 |
 
 ## Backpacks
-Each brings a second gun that grows with its tier: Rook a Siege Rocket, Juno a Scorch Jet, Nix a Gravity Charge, Hive an Arc Coil, Isla a Cryo Beam, Bram a Rail Driver. If Rusty holds that gun already, the backpack brings another one. From tier S on, a weapon brings a third gun.
+Each brings a second gun that grows with its tier: Rook a Siege Rocket, Juno a Scorch Jet, Nix a Gravity Charge, Hive an Arc Coil, Isla a Cryo Beam, Bram a Rail Driver. If Rusty holds that gun already, the backpack brings another one, and everything the backpack does is for that one. From tier S on, a weapon brings a third gun.
 
 ## How he looks
 - The set of the weapon decides the shape of everything he wears, the tier of each item how far that part has grown. So he always looks like one robot. With bare hands every piece keeps the style of its own set.

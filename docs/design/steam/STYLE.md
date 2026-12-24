@@ -5,8 +5,8 @@ The direction: a 2D steampunk game character with a thick outline, flat cel shad
 ## Rules from research
 | Rule | What we do | Source |
 |---|---|---|
-| Shape before detail | Filled in black he must still be Rusty, and you can name the path | [Unity: recognizable characters](https://unity.com/blog/design-recognizable-video-game-characters) |
-| Push one or two features far | Per path one huge thing. Subtle differences vanish at game size | same |
+| Shape before detail | Filled in black he must still be Rusty, and you can name his weapon | [Unity: recognizable characters](https://unity.com/blog/design-recognizable-video-game-characters) |
+| Push one or two features far | Per weapon one huge thing. Subtle differences vanish at game size | same |
 | Thick outer line, thinner inside | Outer 7, inner 4, details 2.5 (canvas 600 x 720) | [RocketBrush: character art styles](https://rocketbrush.com/blog/the-ultimate-character-art-style-guide-for-artists-and-developers) |
 | Every machine shows how it works | Gears mesh, pistons reach their joint, pipes lead somewhere | [Steampunk concept art notes](https://www.thepromptindex.com/skill/441-concept-art-steampunk) |
 | Cloth first, armour later | Early tiers rag and leather, late tiers plate and engine | [Unity](https://unity.com/blog/design-recognizable-video-game-characters), own rule |
@@ -20,18 +20,21 @@ The direction: a 2D steampunk game character with a thick outline, flat cel shad
 
 ## How it is drawn
 - Flat shapes, three tones for each material (light, base, shadow with a hard edge), one small sharp highlight, one light from the upper right, a cool rim light on the shadow side. No soft gradients except glow and flame. Outline very dark warm brown, not black.
-- Palette: brass, copper, dark iron, saddle leather, cream; red only for scarf and glove; one enamel colour for the path.
+- Palette: brass, copper, dark iron, saddle leather, cream; red only for scarf and glove; one enamel colour for the kind of weapon.
 - He is 100 pixels tall in battle. Six to nine large shapes tell the story, rivets come last.
 
-## Three paths, three outlines, one Rusty
-| Path | Role | The huge thing | Enamel |
+## Level zero
+He starts really bare: thin rods for arms and legs, a rusty barrel for a chest, one cracked goggle, a cork popgun and the scarf. No coat, no cap, no pack. Everything else he has to find, so every item he puts on is a clear step.
+
+## Three outlines, one Rusty
+| Main weapons | Role | The huge thing | Enamel |
 |---|---|---|---|
-| Missile | Heavy gunner: wide, planted | Drum-fed rocket launcher, broad shoulder guards, chimney stacks | orange |
-| Laser | Sharpshooter of the air: tall, light | Long lens rifle with glass coils, telescope eyepiece, long narrow machine wings | teal blue |
-| Blade | Engineer brawler: leaning in, big arms | Giant gear saw, piston gauntlet, saw-wheel wings | violet |
+| Rockets, boulders, swarms, lightning (Rook, Hive) | Heavy gunner: wide, planted | Drum-fed launcher, broad shoulder guards, chimney stacks | orange |
+| Lasers, fire, prism, frost (Juno, Isla) | Sharpshooter of the air: tall, light | Long lens rifle with glass coils, telescope eyepiece, long narrow machine wings | teal blue |
+| Blades, gravity, saws, hammers (Nix, Bram) | Engineer brawler: leaning in, big arms | Giant gear saw, piston gauntlet, saw-wheel wings | violet |
 
 ## Growing
-Scrap: cracked lens, patched cap, dented bottle on a rope, popgun. Then every tier adds one clear new thing and never takes away who he is: 2 clean copper, 3 enamel plates, 4 brass and folded wings, 5 open wings, 6 hot metal and steam, 7 white gold trim, everything running.
+Every tier adds one clear new thing and never takes away who he is: 2 clean copper, 3 enamel plates, 4 brass and folded wings, 5 open wings, 6 hot metal and steam, 7 white gold trim, everything running.
 Wings are machines with spar, hinge and piston. No feathers.
 
 ## Ours alone
@@ -62,7 +65,7 @@ Steam gives him brass, leather, rivets, pistons, chimneys. The space age of the 
 
 # Twelve build types
 
-The path gives the suit. From tier 5 the build turns it into one of twelve types. Each has its own giant, its own black outline and its own shot. This table wins over the table of round 2 for tiers 5 to 7; tiers 1 to 4 lead towards both.
+The weapon in his hands decides the type, from the first tier on. A special weapon joins the giants of both. Each has its own giant, its own black outline and its own shot. This table wins over the table of round 2 for tiers 5 to 7; tiers 1 to 4 lead towards both.
 
 | Suit, build | Type | The giant at tier 7 | Pack, wings | Colour of its glow |
 |---|---|---|---|---|
