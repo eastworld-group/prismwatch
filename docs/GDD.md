@@ -90,7 +90,7 @@ Weapon (damage), backpack (fire rate), armour (city health), core (energy and sk
 Three on every stage: win, win with 6 cards of one colour, which completes it, win with the city at full health. They can come from different runs. Each pays coins once, and all three a Prime crate. The second asks for a plan: a simulated player who does not plan for it has it in about half of the wins, one who does in nearly all.
 
 ## What opens when
-Items: at once. Chests: run 1. First weapon: after run 2. Missions: run 4. Helpers that fly beside Rusty: run 15. Wall guns: stage 2. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Your colour: stage 10. Ascension: stage 30. Whoever cleared an Ascension level when the campaign had ten stages keeps it.
+Items: at once. Chests: run 1. First weapon: after run 2. Missions: run 4. Helpers that fly beside Rusty: run 15. Wall guns: stage 2. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Your colour: stage 10. Ascension: stage 50. Whoever already had it in an older version keeps it.
 
 ## Balance goals (bots check them)
 | | Goal |

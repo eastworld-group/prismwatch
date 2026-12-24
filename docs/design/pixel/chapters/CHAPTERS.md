@@ -103,7 +103,7 @@ At zero the guns fall silent. One ridiculous ring. The moon drops, the blades op
 
 ## Engine work, smallest first
 
-1. Extend maps, trophies, health tables and tests to 50. Keep wins, Ascension at 30 and two twists.
+1. Extend maps, trophies, health tables and tests to 50. Keep wins, Ascension for whoever has it (new players get it after stage 50) and two twists.
 2. Give rematches distinct IDs in stage order. Exclude both dragon IDs from small bosses.
 3. Add four foe triggers. Clear links on retreat or death. Keep balance in data.
 4. Finish slide paths and ordered marks for touch and auto. Mirror paths with parts.
