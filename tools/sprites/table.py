@@ -11,6 +11,9 @@ MACHINE = 1.8       # sprite pixels per unit of the radius: the side of a square
 WORLD = (1080, 82)  # wide, JPEG quality: soft pictures, kept smooth
 
 # ---- Rusty -------------------------------------------------------------------------------------------------------
+# Battle only. The first picture can be a wind-up instead of a raised gun.
+AIM_POSES = {'^': ('-up', '-wind'), '^!': ('-up-fire',)}
+
 # look: file, body = (crown of the helmet, soles) so that he is always equally tall, muzzle, faces (which way the weapon points)
 RUSTY = {
     'd': dict(file='hero/tiers/d.png', body=(105, 1178), muzzle=(219, 790), faces='left'),

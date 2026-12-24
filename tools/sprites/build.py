@@ -39,6 +39,8 @@ def find(base, names, folder=''):
 
 def jobs(base):
     """(name, file or None, sheet, options) for everything in the table."""
+    marks = base / 'hero/aim-muzzles.json' if base else None
+    muzzles = json.loads(marks.read_text()) if marks and marks.is_file() else {}
     for look, row in table.RUSTY.items():
         path = find(base, row['file'])
         for name, tall, sheet in ((f'rusty/{look}', table.HERO, 'rusty'), (f'rusty/{look}@menu', table.HERO_MENU, 'menu')):
@@ -47,6 +49,23 @@ def jobs(base):
         fire = find(base, path.stem + '-fire', path.parent) if path else None
         alone = row.get('fire')
         yield f'rusty/{look}!', fire, 'rusty', dict(row, kind='rusty', tall=table.HERO, optional=True, **(alone or {'like': str(path) if path else None}))
+        for tag, endings in table.AIM_POSES.items():
+            pose = find(path.parent, [path.stem + end for end in endings]) if path else None
+            opts = dict(row, kind='rusty', tall=table.HERO, optional=True, like=str(path) if path else None)
+            if pose:
+                # Paths relative to hero/ keep plain, legendary and mythic names distinct.
+                key = pose.relative_to(base / 'hero')
+                keys = (str(key), f'hero/{key}', str(key.with_suffix('')), look + tag, f'rusty/{look}{tag}')
+                point = next((muzzles[k] for k in keys if k in muzzles), None)
+                if isinstance(point, dict):
+                    point = [point['x'], point['y']] if 'x' in point and 'y' in point else point.get('muzzle')
+                if point is not None:
+                    opts['muzzle'] = point
+                else:
+                    opts.pop('muzzle', None)  # Guess on this drawing, never use the old barrel.
+                if pose.stem.endswith('-wind'):
+                    opts['wind'] = True
+            yield f'rusty/{look}{tag}', pose, 'rusty', opts
     for at, (boss, row) in enumerate(table.BOSSES.items()):
         sheet, file = f'boss-{at // 8}', row.get('file', boss)
         path = find(base, file, 'bosses/16bit')
@@ -292,12 +311,23 @@ def make(job):
             low = np.where(first[int(sole - (sole - crown) * .07):int(sole)].any(0))[0]
             data['pivot'] = [at(((low[0] + low[-1]) / 2, 0))[0], min(sprite.height, at((0, sole))[1] + 1)]
         data['faces'] = -1 if o.get('faces', 'left') == 'left' else 1
+        if o.get('wind'):
+            data['wind'] = True
         # The waist, where the upper half slides over the lower one.
         data['belt'] = int(round(sprite.height - o['tall'] * .42))
         if 'lens' in o:
             data['lens'] = at(o['lens'])
         if 'muzzle' in o:
             data['muzzle'] = at(o['muzzle'])
+        elif '^' in name:
+            # While a mark is missing, look along the top of the raised weapon.
+            data['guess'] = True
+            rows, cols = np.where(a)
+            side = (cols - data['pivot'][0]) * data['faces'] > 5
+            if side.any():
+                rows, cols = rows[side], cols[side]
+            tip = rows <= rows.min() + 2
+            data['muzzle'] = [int(np.median(cols[tip])), int(np.median(rows[tip]))]
         else:
             data['guess'] = True
             column = 0 if data['faces'] < 0 else sprite.width - 1
@@ -492,7 +522,7 @@ def main():
         if name.startswith('rusty/') and 'lens' not in d:
             place = lens(done[name][1], d, table.HERO_MENU if name.endswith('@menu') else table.HERO)
             d = dict(d, **({'lens': place} if place else {}))
-        extra = ''.join(f", {k}: {json.dumps(d[k])}" for k in ('faces', 'belt', 'muzzle', 'lens', 'lamp', 'soot') if k in d)
+        extra = ''.join(f", {k}: {json.dumps(d[k])}" for k in ('faces', 'belt', 'muzzle', 'wind', 'lens', 'lamp', 'soot') if k in d)
         if 'scarf' in e:
             extra += f", scarf: {{ sheet: '{e['scarf']['sheet']}', box: {json.dumps(e['scarf']['box'])}, at: {json.dumps(d['scarf'][:2])}, side: {d['scarf'][2]} }}"
         lines.append(f"  '{name}': {{ sheet: '{e['sheet']}', box: {json.dumps(e['box'])}, pivot: {json.dumps(d['pivot'])}{extra} }},")

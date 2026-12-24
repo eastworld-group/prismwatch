@@ -1,16 +1,35 @@
 import type Phaser from 'phaser';
 import { expect, it, vi } from 'vitest';
 import { SPRITES } from '../../art/pixel/manifest';
+import type { PixelSprite } from '../../art/pixel/types';
+import type { PowerState } from '../../contracts/sim';
+import { TUNING } from '../../data/tuning';
+import { STAND } from './robot';
+import { BLADE, BOULDER, CHARGE, MISSILE, QUEEN, RING, ROCKET, SLUG, WAVE } from './shots';
 import type { Atlas } from './atlas';
-import { setSheet } from './pixels';
+import { grid, setSheet, snap } from './pixels';
 import { PixelRusty } from './pixelRusty';
 
-vi.mock('./quads', () => ({ QuadLayer: class { clear() {} destroy() {} sprite() {} line() {} quad() {} } }));
+const stamped: string[] = [];
+const lights: [number, number][] = [];
+vi.mock('./quads', () => ({ QuadLayer: class {
+  clear() { stamped.length = lights.length = 0; }
+  destroy() {}
+  sprite(pic: { sheet?: string }, x: number, y: number) {
+    if (pic.sheet) stamped.push(pic.sheet);
+    else lights.push([x, y]);
+  }
+} }));
 
 const atlas = new Proxy({}, { get: (_, name) => ({ name, uv: { u0: 0, v0: 0, u1: 1, v1: 1 }, w: 10, h: 10 }) }) as Atlas;
-const load = async (name: string) => {
-  for (const s of [SPRITES[name]!, SPRITES[`${name}!`]!]) { setSheet(s.sheet, 1000, 1000); if (s.scarf) setSheet(s.scarf.sheet, 1000, 1000); }
-  return (await PixelRusty.load({ textures: { exists: () => true } } as unknown as Phaser.Scene, name, atlas, 'atlas', () => false))!;
+const load = async (name: string, calm = false) => {
+  for (const suffix of ['', '!', '^', '^!']) {
+    const s = SPRITES[name + suffix];
+    if (!s) continue;
+    setSheet(s.sheet, 1000, 1000);
+    if (s.scarf) setSheet(s.scarf.sheet, 1000, 1000);
+  }
+  return (await PixelRusty.load({ textures: { exists: () => true } } as unknown as Phaser.Scene, name, atlas, 'atlas', () => calm))!;
 };
 /** Seconds with an empty hand while this runs, in steps of a sixtieth. */
 function bare(rusty: PixelRusty, seconds: number, each?: (frame: number) => void, heat = 0): number {
@@ -38,4 +57,139 @@ it('begins a new run with a full hand that can throw at once', async () => {
   rusty.clear();
   rusty.main();
   expect(bare(rusty, 0.1)).toBeGreaterThan(0);
+});
+
+/** Distinct sheets and muzzle marks make the actual drawn picture observable without a renderer. */
+async function poses(name: string, variants = ['!', '^', '^!'], calm = false) {
+  const sprites = SPRITES as Record<string, PixelSprite>, saved = new Map<string, PixelSprite | undefined>();
+  for (const [i, suffix] of ['', '!', '^', '^!'].entries()) {
+    const key = name + suffix;
+    saved.set(key, sprites[key]);
+    if (!suffix || variants.includes(suffix)) {
+      sprites[key] = { sheet: 'picture' + suffix, box: [0, 0, 60, 70], belt: 40, pivot: [30, 70], faces: -1, muzzle: [5 + i * 5, 20 - i * 5] };
+    } else delete sprites[key];
+  }
+  try { return await load(name, calm); }
+  finally {
+    for (const [key, s] of saved) { if (s) sprites[key] = s; else delete sprites[key]; }
+  }
+}
+
+function show(rusty: PixelRusty, degrees: number, dt: number, heat = 0): string {
+  rusty.draw(0, dt, degrees * Math.PI / 180, heat, 'combat', true);
+  expect(new Set(stamped).size).toBe(1);
+  return stamped[0]!.slice('px-picture'.length);
+}
+
+it('chooses by angle, keeping the last choice across the six-degree band and for at least 150 ms', async () => {
+  const rusty = await poses('rusty/rook');
+  expect(show(rusty, -27, 0)).toBe('^');
+  expect(show(rusty, -30, 0.2)).toBe('^');
+  expect(show(rusty, -32, 0.01)).toBe('');
+  expect(show(rusty, -10, 0.14)).toBe('');
+  expect(show(rusty, -26, 0.02)).toBe('');
+  expect(show(rusty, 24, 0.01)).toBe('^');
+  expect(rusty.facing).toBe(-1);
+  expect(show(rusty, -45, 0.14)).toBe('^');
+  expect(show(rusty, -45, 0.02)).toBe('');
+  expect(rusty.facing).toBe(1);
+  rusty.clear();
+  expect(show(rusty, 29, 0)).toBe('');
+});
+
+it('uses the firing barrel for the kick, flash and beam, on either side', async () => {
+  const rusty = await poses('rusty/rook');
+  for (const side of [1, -1]) {
+    rusty.clear();
+    rusty.shoot(1.6);
+    expect(show(rusty, side * 15, 0)).toBe('^!');
+    expect(rusty.muzzle.x).toBeCloseTo(snap(STAND.x) + side * 9.5 * grid.unit);
+    expect(rusty.muzzle.y).toBeCloseTo(snap(STAND.y) - 62.5 * grid.unit);
+    expect(lights.at(-1)).toEqual([snap(rusty.muzzle.x), snap(rusty.muzzle.y)]);
+    expect(rusty.lit).toBeGreaterThan(0);
+    expect(show(rusty, side * 15, 0.3, 1)).toBe('^!');
+    expect(show(rusty, side * 50, 0.01, 1)).toBe('!');
+    expect(rusty.muzzle.x).toBeCloseTo(snap(STAND.x) + side * 17.5 * grid.unit);
+    expect(rusty.muzzle.y).toBeCloseTo(snap(STAND.y) - 53.5 * grid.unit);
+  }
+});
+
+it('stays at the chosen angle with partial art, down to the master alone', async () => {
+  for (const [variants, rest, shot] of [[[], '', ''], [['!'], '', '!'], [['!', '^!'], '', '!'], [['!', '^'], '^', '^']] as const) {
+    const rusty = await poses('rusty/rook', [...variants]);
+    expect(show(rusty, 0, 0)).toBe(rest);
+    rusty.shoot();
+    expect(show(rusty, 0, 0.01)).toBe(shot);
+  }
+});
+
+it('winds up, releases, shows an empty hand and takes the next weapon', async () => {
+  for (const name of ['rusty/nix', 'rusty/plain-bram-saw', 'rusty/legendary-rook-boulder', 'rusty/bram-hammer']) {
+    const rusty = await poses(name);
+    for (let i = 0; i < 3; i++) { rusty.main(); rusty.shoot(); bare(rusty, i === 2 ? 0.85 : 1); }
+    expect(show(rusty, 45, 0)).toBe('^');
+    rusty.main(); rusty.shoot();
+    expect(show(rusty, 45, 0.01)).toBe('^!');
+    expect(show(rusty, 45, 0.18)).toBe(name.endsWith('hammer') ? '' : '!');
+    expect(show(rusty, 45, 0.1)).toBe('');
+  }
+});
+
+it('skips a fast wind-up and falls back to the old empty hand', async () => {
+  const rusty = await poses('rusty/nix', ['!', '^']);
+  for (let i = 0; i < 3; i++) { rusty.main(); rusty.shoot(); bare(rusty, 0.35); }
+  expect(show(rusty, 0, 0)).toBe('');
+  rusty.main(); rusty.shoot();
+  expect(show(rusty, 0, 0)).toBe('!');
+});
+
+it('keeps a still picture and muzzle with reduced motion', async () => {
+  const rusty = await poses('rusty/rook', undefined, true);
+  expect(show(rusty, 17, 0)).toBe('^');
+  const still = { ...rusty.muzzle };
+  rusty.main(); rusty.skill(); rusty.flinch(1);
+  expect(show(rusty, 17, 0.1, 1)).toBe('^');
+  expect(rusty.muzzle).toEqual(still);
+});
+
+it('starts hand shots at release and leaves them independent of the next pose and the live pool', async () => {
+  const rusty = await poses('rusty/rook');
+  show(rusty, -45, 0);
+  const kinds = [BLADE, BOULDER, CHARGE, MISSILE, QUEEN, RING, ROCKET, SLUG, WAVE, ROCKET, MISSILE];
+  const count = kinds.length, column = (n = 0) => new Float64Array(count).fill(n);
+  const pool = {
+    count, capacity: count, id: Uint32Array.from(kinds, (_, i) => i + 1), kind: Uint16Array.from(kinds),
+    x: column(TUNING.gun.x), prevX: column(TUNING.gun.x), y: column(TUNING.gun.y - 4), prevY: column(TUNING.gun.y),
+    source: new Uint16Array(count), secondary: new Uint8Array(count), size: column(1), vx: column(), vy: column(-4),
+    target: new Uint32Array(count), damage: column(),
+  };
+  pool.source[count - 2] = 1; pool.secondary[count - 1] = 1;
+  const release = rusty.launches.shots(pool), start = { ...rusty.muzzle };
+  for (let i = 0; i < count - 2; i++) {
+    expect(release.x[i]).toBeCloseTo(start.x);
+    expect(release.y[i]).toBeCloseTo(start.y);
+  }
+  expect(release.x.slice(-2)).toEqual(pool.x.slice(-2));
+  expect(pool.x).toEqual(column(TUNING.gun.x));
+  show(rusty, 45, 0.2);
+  expect(rusty.launches.shots(pool).x[0]).toBeCloseTo(start.x);
+  pool.y.fill(TUNING.gun.y - 250);
+  expect(rusty.launches.shots(pool).x).toEqual(pool.x);
+  pool.y.fill(TUNING.gun.y - 50);
+  expect(rusty.launches.shots(pool).x[kinds.indexOf(BLADE)]).toBe(TUNING.gun.x);
+});
+
+it('starts a Power Shot at the airborne muzzle and keeps the returning disc on its path', async () => {
+  const rusty = await poses('rusty/nix');
+  rusty.shoot(2.6);
+  show(rusty, 0, 0.05);
+  const { x, y } = TUNING.gun;
+  const flight = { id: 1, x, y: y - 6, prevX: x, prevY: y, vx: 0, vy: -6, radius: 20, damage: 1, perfect: false, age: 1, back: false, cut: [] };
+  const power: PowerState = { kind: 'disc', charge: 0, shots: 1, windup: 0, to: null, waited: 0, rush: 0, flights: [flight] };
+  const drawn = rusty.launches.power(power).flights[0]!;
+  expect(drawn.prevX).toBeCloseTo(rusty.muzzle.x);
+  expect(drawn.prevY).toBeCloseTo(rusty.muzzle.y);
+  expect(flight.prevX).toBe(x);
+  flight.back = true;
+  expect(rusty.launches.power(power).flights[0]).toBe(flight);
 });

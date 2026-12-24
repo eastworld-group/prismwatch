@@ -3,7 +3,6 @@ import Phaser from 'phaser';
 import { getHelperArt } from '../../art/steam/helpers';
 import { inTime, picture, worldFile } from '../../art/pixel/files';
 import { worldOf } from '../../art/pixel/looks';
-import { SPRITES } from '../../art/pixel/manifest';
 import type { World } from '../../art/pixel/types';
 import type { CharacterArt } from '../../contracts/art';
 import type { SimEvent } from '../../contracts/events';
@@ -31,7 +30,7 @@ import { Banner, DamageNumbers } from './numbers';
 import { AMBER, BLUE, clamp, extent, GREEN, ICE, type Layers, LIGHT, RED, settings, WHITE, WORLD } from './paint';
 import { floorShadow, loadBossSheets } from './pixelFoes';
 import { fine, grid, keepBosses, loadSheet, setGrid, snap } from './pixels';
-import { PixelRusty } from './pixelRusty';
+import { PixelRusty, sheetsOf } from './pixelRusty';
 import { FAMILY as FAMILY_TINT, Power } from './power';
 import { makeMarks } from './pixelMarks';
 import { QuadLayer } from './quads';
@@ -51,8 +50,7 @@ const HIT_STOP = 0.06;
 const HIT_STOP_GAP = 0.5;
 /** How long the battle waits for the picture of its world, in milliseconds. */
 const GRACE = 1200;
-/** The sheets a look of Rusty is cut from, with its scarf and its firing pose. */
-const sheetsOf = (look: string | null): string[] => look ? [...new Set([SPRITES[look], SPRITES[`${look}!`]].flatMap((s) => s ? [s.sheet, ...(s.scarf ? [s.scarf.sheet] : [])] : []))] : [];
+type GunEvent = Extract<SimEvent, { kind: 'fire' | 'arc' | 'power-fire' }>;
 const FIREWORKS = [RED, GREEN, 0x5ab8ff, AMBER];
 /** White with a little of a colour in it, to lay over sprites. */
 const lay = (tint: number, share: number) => [16, 8, 0].reduce((sum, at) => sum | (Math.round(255 - (255 - ((tint >> at) & 255)) * share) << at), 0);
@@ -136,6 +134,7 @@ export class BattleScene extends Phaser.Scene {
   private hold = 0;
   private sinceHold = 9;
   private waiting: SimEvent[] = [];
+  private readonly gunEvents: GunEvent[] = [];
   private eliteDied = false;
   private shake = 0;
   private alarm = 0;
@@ -390,6 +389,16 @@ export class BattleScene extends Phaser.Scene {
     for (const e of this.waiting) this.read(e, frame);
     this.waiting.length = 0;
     for (const e of frame.events) this.read(e, frame);
+    // Settle the whole volley (including any flinch) before reading the muzzle even once.
+    const { state } = frame, { robot } = this;
+    if (robot instanceof PixelRusty) {
+      robot.soon = !!state.skill && state.skill.cooldown > 0 && state.skill.cooldown < 60;
+      const beam = state.phase === 'combat' && state.weapons.some((w, i) => i !== this.partnerSlot &&
+        (w.end || (w.targets.length && (w.weapon === 'lance-laser' || w.weapon === 'cryo-beam' || w.weapon === 'scorch-jet'))));
+      robot.draw(this.clock, dt, angleTo(state.aim.x, state.aim.y), beam ? 1 : 0, state.phase, state.enemies.count > 0);
+    }
+    for (const e of this.gunEvents) this.emitShot(e);
+    this.gunEvents.length = 0;
     this.paint(frame, dt);
     if (this.eliteDied && this.pace < 1.5 && this.sinceHold > HIT_STOP_GAP && !this.calm) { this.hold = HIT_STOP; this.sinceHold = 0; }
     this.eliteDied = false;
@@ -488,27 +497,7 @@ export class BattleScene extends Phaser.Scene {
         effects.splash(e.x, e.y, e.radius, LIGHT[e.colour] ?? WHITE);
         if (e.radius > 90) this.jolt(0.12);
         break;
-      case 'arc': {
-        // The first segment immediately follows its fire event. Chain jumps keep their own origins.
-        const muzzle = this.partnerArc && this.partner ? this.partner.muzzle : robot.muzzle;
-        this.partnerArc = false;
-        if (e.rail) {
-          const tint = LIGHT[e.colour] ?? GREEN;
-          // Rail pierces along the sim ray. Only bend its first stretch out of the helper's gun.
-          const dx = e.to.x - e.from.x, dy = e.to.y - e.from.y;
-          const join = muzzle === robot.muzzle ? 1 : JOIN / Math.hypot(dx, dy);
-          if (join < 1) {
-            const x = e.from.x + dx * join, y = e.from.y + dy * join;
-            this.arcs.add(RAIL, muzzle.x, muzzle.y, x, y, tint);
-            this.arcs.add(RAIL, x, y, e.to.x, e.to.y, tint);
-          } else this.arcs.add(RAIL, muzzle.x, muzzle.y, e.to.x, e.to.y, tint);
-          this.jolt(0.16);
-        } else {
-          const own = e.from.x === TUNING.gun.x && e.from.y === TUNING.gun.y, from = own ? muzzle : this.turrets.muzzleAt(e.from.x, e.from.y) ?? e.from;
-          this.arcs.lightning(e.tick, from.x, from.y, e.to.x, e.to.y, LIGHT[e.colour] ?? WHITE, own || from !== e.from);
-        }
-        break;
-      }
+      case 'arc': this.gunEvents.push(e); break;
       case 'foe': foeEffect(e, this.enemies, effects, atlas); break;
       case 'death': {
         const v = this.enemies.find(e.id);
@@ -522,9 +511,9 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'fire':
-        this.partnerArc = e.slot === this.partnerSlot && (e.weapon === 'arc-coil' || e.weapon === 'rail-driver');
         if (e.slot === 0 && robot instanceof PixelRusty) robot.main();
-        this.fire(e.weapon, this.partner && e.slot === this.partnerSlot ? this.partner : robot);
+        this.kick(e.weapon, this.partner && e.slot === this.partnerSlot ? this.partner : robot);
+        this.gunEvents.push(e);
         break;
       case 'base-hit': {
         const force = clamp(e.amount / Math.max(1, state.maxHp) * 6, 0.15, 1);
@@ -545,7 +534,7 @@ export class BattleScene extends Phaser.Scene {
         this.skills.start(e.skill); robot.skill(); this.jolt(0.55);
         effects.splash(e.x, e.y, e.radius, SKILL_TINT[e.skill]); effects.pop(atlas.shock, e.x, e.y, 0.3, e.radius / 60, 0.5, SKILL_TINT[e.skill], 1, 0.2);
         break;
-      case 'power-fire': robot.shoot(e.perfect ? 3.4 : 2.6); this.power.fired(e, robot.muzzle); break;
+      case 'power-fire': robot.shoot(e.perfect ? 3.4 : 2.6); this.gunEvents.push(e); break;
       case 'power-hit': this.power.landed(e); break;
       case 'threat-pop': this.power.popped(e); break;
       case 'strike': this.power.struck(e); break;
@@ -595,32 +584,76 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  private emitShot(e: GunEvent): void {
+    const { robot } = this;
+    switch (e.kind) {
+      case 'fire':
+        this.partnerArc = e.slot === this.partnerSlot && (e.weapon === 'arc-coil' || e.weapon === 'rail-driver');
+        this.fire(e.weapon, this.partner && e.slot === this.partnerSlot ? this.partner : robot);
+        break;
+      case 'power-fire': this.power.fired(e, robot.muzzle); break;
+      case 'arc': {
+        // The first segment immediately follows its fire event. Chain jumps keep their own origins.
+        const muzzle = this.partnerArc && this.partner ? this.partner.muzzle : robot.muzzle;
+        this.partnerArc = false;
+        if (e.rail) {
+          const tint = LIGHT[e.colour] ?? GREEN;
+          // Rail pierces along the sim ray. Only bend its first stretch out of the helper's gun.
+          const dx = e.to.x - e.from.x, dy = e.to.y - e.from.y;
+          const join = muzzle === robot.muzzle ? 1 : JOIN / Math.hypot(dx, dy);
+          if (join < 1) {
+            const x = e.from.x + dx * join, y = e.from.y + dy * join;
+            this.arcs.add(RAIL, muzzle.x, muzzle.y, x, y, tint);
+            this.arcs.add(RAIL, x, y, e.to.x, e.to.y, tint);
+          } else this.arcs.add(RAIL, muzzle.x, muzzle.y, e.to.x, e.to.y, tint);
+          this.jolt(0.16);
+        } else {
+          const own = e.from.x === TUNING.gun.x && e.from.y === TUNING.gun.y, from = own ? muzzle : this.turrets.muzzleAt(e.from.x, e.from.y) ?? e.from;
+          this.arcs.lightning(e.tick, from.x, from.y, e.to.x, e.to.y, LIGHT[e.colour] ?? WHITE, own || from !== e.from);
+        }
+        break;
+      }
+    }
+  }
+
+  private kick(weapon: string, robot: Robot | PixelRusty | Helper | PixelHelper): void {
+    switch (weapon) {
+      case 'popgun': robot.shoot(1.5); break;
+      case 'lance-laser': case 'scorch-jet': robot.shoot(); break;
+      case 'cryo-beam': robot.shoot(0.5); break;
+      case 'rail-driver': robot.shoot(2.6); break;
+      case 'buzz-blade': robot.shoot(1.6); break;
+      case 'arc-coil': robot.shoot(0.6); break;
+      case 'gravity-charge': robot.shoot(1.3); break;
+      case 'ray-gun': robot.shoot(1.4); break;
+      case 'sonic-horn': robot.shoot(2); break;
+      case 'shield-pylon': break;
+      default: robot.launch(weapon === 'siege-rocket');
+    }
+  }
+
   /** Every weapon has its own flash at the muzzle. What leaves the racks gets one in `launched`. */
   private fire(weapon: string, robot: Robot | PixelRusty | Helper | PixelHelper): void {
     const { effects, atlas } = this, { x, y } = robot.muzzle, back = robot.turn + Math.PI / 2, W = WORLD;
     switch (weapon) {
       case 'popgun':
-        robot.shoot(1.5);
         effects.pop(atlas.star, x, y, 1.1 * W, 2 * W, 0.09, 0xfff0c0, 1, 0.4, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.5 * W, 1 * W, 0.13, AMBER, 1, 0.2);
         for (let i = 0; i < 2; i++) effects.pop(atlas.smoke, x + Math.sin(robot.turn) * (4 + i * 7), y - Math.cos(robot.turn) * (4 + i * 7), 0.16, 0.44 - i * 0.1, 0.42, 0xc3ccd2, 0.6, 0.05, this.layers.ground, i * 2);
         break;
-      case 'lance-laser': case 'scorch-jet': robot.shoot(); break;
-      case 'cryo-beam': robot.shoot(0.5); effects.pop(atlas.star, x, y, 0.6 * W, 1.8 * W, 0.2, ICE, 1, 0.2); break;
+      case 'cryo-beam': effects.pop(atlas.star, x, y, 0.6 * W, 1.8 * W, 0.2, ICE, 1, 0.2); break;
       case 'rail-driver':
-        robot.shoot(2.6);
         effects.pop(atlas.flare, x, y, 1.6 * W, 4.2 * W, 0.16, WHITE, 1, 0.3); effects.pop(atlas.glow, x, y, 1.4 * W, 2.8 * W, 0.22, GREEN, 1, 0.2); effects.pop(atlas.shock, x, y, 0.2 * W, W, 0.3, 0xc9ffd8, 1, 0.2);
         effects.jet(x, y, 12, 560 * W, 0.35, 5 * W, GREEN, back, 2.2); effects.pop(atlas.smoke, x, y, 0.5 * W, 1.7 * W, 0.7, 0x9fb4bb, 0.6, 0.1, this.layers.ground);
         break;
-      case 'buzz-blade': robot.shoot(1.6); effects.pop(atlas.star, x, y, 1.2 * W, 2.4 * W, 0.1, 0xe6f8ff, 1, 0.3, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.6 * W, 1.4 * W, 0.16, BLUE, 1, 0.2); break;
-      case 'arc-coil': robot.shoot(0.6); effects.pop(atlas.star, x, y, 1.4 * W, 2.6 * W, 0.12, 0xd6ffe0, 1, 0.3, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.6 * W, 1.2 * W, 0.16, GREEN, 1, 0.2); break;
-      case 'gravity-charge': robot.shoot(1.3); effects.pop(atlas.ring, x, y, 0.9 * W, 0.12 * W, 0.26, GREEN, 1, 0.4); effects.pop(atlas.glow, x, y, 0.6 * W, 1.3 * W, 0.2, GREEN, 1, 0.2); break;
-      case 'ray-gun': robot.shoot(1.4); effects.pop(atlas.ring, x, y, 0.1, 0.7 * W, 0.22, 0x7dffc4, 1, 0.3); effects.pop(atlas.glow, x, y, 0.8 * W, 1.7 * W, 0.18, GREEN, 1, 0.2); effects.pop(atlas.star, x, y, W, 2 * W, 0.1, 0xe9fff2, 1, 0.3, undefined, Math.random() * 3); break;
-      case 'sonic-horn': robot.shoot(2); effects.pop(atlas.shock, x, y, 0.2, 1.1 * W, 0.28, BLUE, 1, 0.2); effects.pop(atlas.glow, x, y, 0.7 * W, 1.8 * W, 0.2, BLUE, 1, 0.2); break;
+      case 'buzz-blade': effects.pop(atlas.star, x, y, 1.2 * W, 2.4 * W, 0.1, 0xe6f8ff, 1, 0.3, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.6 * W, 1.4 * W, 0.16, BLUE, 1, 0.2); break;
+      case 'arc-coil': effects.pop(atlas.star, x, y, 1.4 * W, 2.6 * W, 0.12, 0xd6ffe0, 1, 0.3, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.6 * W, 1.2 * W, 0.16, GREEN, 1, 0.2); break;
+      case 'gravity-charge': effects.pop(atlas.ring, x, y, 0.9 * W, 0.12 * W, 0.26, GREEN, 1, 0.4); effects.pop(atlas.glow, x, y, 0.6 * W, 1.3 * W, 0.2, GREEN, 1, 0.2); break;
+      case 'ray-gun': effects.pop(atlas.ring, x, y, 0.1, 0.7 * W, 0.22, 0x7dffc4, 1, 0.3); effects.pop(atlas.glow, x, y, 0.8 * W, 1.7 * W, 0.18, GREEN, 1, 0.2); effects.pop(atlas.star, x, y, W, 2 * W, 0.1, 0xe9fff2, 1, 0.3, undefined, Math.random() * 3); break;
+      case 'sonic-horn': effects.pop(atlas.shock, x, y, 0.2, 1.1 * W, 0.28, BLUE, 1, 0.2); effects.pop(atlas.glow, x, y, 0.7 * W, 1.8 * W, 0.2, BLUE, 1, 0.2); break;
       case 'shield-pylon':
         if (robot === this.partner) { robot.shoot(); effects.pop(atlas.shock, x, y, 0.3, 2.4, 0.5, BLUE, 0.7, 0.1); }
         else effects.pop(atlas.shock, STAND.x, STAND.y - 40, 0.3, 2.4, 0.5, BLUE, 0.7, 0.1);
         break;
-      default: robot.launch(weapon === 'siege-rocket');
     }
   }
 
@@ -658,7 +691,8 @@ export class BattleScene extends Phaser.Scene {
     this.enemies.draw(state.enemies, frame.alpha, field, quick, calm ? 0.08 : 0.32, boss, calm);
     // A restored run opens paused with shots already in flight.
     const launch = frame.paused ? undefined : this.partner?.muzzle;
-    this.shots.draw(state.projectiles, frame.alpha, quick, this.launched, robot.muzzle, this.partnerSlot, launch, state.weapons[this.partnerSlot]?.weapon);
+    const shots = robot instanceof PixelRusty ? robot.launches.shots(state.projectiles) : state.projectiles;
+    this.shots.draw(shots, frame.alpha, quick, this.launched, shots === state.projectiles ? robot.muzzle : undefined, this.partnerSlot, launch, state.weapons[this.partnerSlot]?.weapon);
     if (combat) {
       this.beams.draw(state.weapons, this.enemies, robot.muzzle, this.clock, dt, this.partnerSlot);
       if (this.partner) this.partnerBeams.draw(state.weapons, this.enemies, this.partner.muzzle, this.clock, dt, this.partnerSlot, true);
@@ -666,7 +700,8 @@ export class BattleScene extends Phaser.Scene {
     this.turrets.draw(state.turrets, state.config, this.enemies, state.phase, this.clock, quick);
     // While Rusty cheers over a small boss, the wave around him is only holding its breath.
     if (combat || frame.cheer) {
-      this.power.draw(state.power, state.threats, robot.muzzle, HEART, frame.alpha, field, quick);
+      const power = robot instanceof PixelRusty ? robot.launches.power(state.power) : state.power;
+      this.power.draw(power, state.threats, robot.muzzle, HEART, frame.alpha, field, quick);
       this.boost.draw(state.boost, this.clock, dt, calm);
     }
     this.marvels.draw(state.marvels, frame.alpha, field, calm);
@@ -686,8 +721,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (state.phase !== 'draft') robot.mounts.carry(state.weapons, 1, this.partnerSlot, this.calm);
-    if (robot instanceof PixelRusty) robot.soon = !!state.skill && state.skill.cooldown > 0 && state.skill.cooldown < 60;
-    robot.draw(this.clock, dt, angleTo(state.aim.x, state.aim.y), this.beams.heat, state.phase);
+    if (!(robot instanceof PixelRusty)) robot.draw(this.clock, dt, angleTo(state.aim.x, state.aim.y), this.beams.heat, state.phase);
 
     const mid = (FIELD_H - extent.sky) / 2, tall = FIELD_H + extent.sky, rim = (tint: number, alpha: number) => layers.screen.sprite(atlas.edge, FIELD_W / 2, mid, (FIELD_W + 30) / atlas.edge.w, (tall + 30) / atlas.edge.h, 0, tint, alpha);
     if (this.alarm > 0) {
@@ -763,7 +797,8 @@ export class BattleScene extends Phaser.Scene {
   private stage(): void {
     const { place, robot, layers: { ground, under } } = this;
     if (!place || !(robot instanceof PixelRusty)) return;
-    under.sprite(this.atlas.glow, STAND.x, STAND.y - 4, 2.1, 0.62, 0, place.light, (0.2 + robot.lit * 0.5) * (this.calm ? 0.7 : 1));
+    under.sprite(this.atlas.glow, STAND.x, STAND.y - 4, 2.1, 0.62, 0, place.light, this.calm ? 0.14 : 0.2);
+    if (robot.lit > 0.02 && !this.calm) under.sprite(this.atlas.glow, robot.muzzle.x, robot.muzzle.y, 1, 1, 0, place.light, robot.lit * 0.5);
     floorShadow(ground, this.atlas, STAND.x, STAND.y, 46, 0x05070f, 0.55, -(place.from[0] ?? 0));
   }
 
@@ -780,13 +815,13 @@ export class BattleScene extends Phaser.Scene {
   private readonly launched = (x: number, y: number, kind: number, partner = false): void => {
     if (kind === BOLT) { this.enemies.fired(x, y); this.effects.pop(this.atlas.glow, x, y, 1.6, 0.4, 0.25, 0xff5a2a, 1, 0.2); return; }
     // Only what leaves the robot. Small missiles are born in the sky. A slug's flash comes with its shot.
-    if ((!partner && y < TUNING.gun.y - 40) || kind === SLUG || kind === BLADE || kind === BOULDER || kind === RING || kind === WAVE) return;
-    const turret = partner ? null : this.turrets.muzzleAt(x, y);
+    const hand = !partner && this.robot instanceof PixelRusty && Math.abs(x - this.robot.muzzle.x) < 0.01 && Math.abs(y - this.robot.muzzle.y) < 0.01;
+    if ((!hand && !partner && y < TUNING.gun.y - 40) || kind === SLUG || kind === BLADE || kind === BOULDER || kind === RING || kind === WAVE) return;
+    const turret = partner || hand ? null : this.turrets.muzzleAt(x, y);
     if (turret) { x = turret.x; y = turret.y; }
     if (!turret && swarm(kind)) {
       const mouth = partner && this.partner ? this.partner.muzzle : Math.abs(x - TUNING.gun.x) < 40 ? this.robot.muzzle : TUNING.racks[0]!;
-      x = mouth.x + this.barrel * 9;
-      y = mouth.y;
+      if (!hand) { x = mouth.x + this.barrel * 9; y = mouth.y; }
       this.barrel *= -1;
       if (!this.calm) this.effects.pop(this.atlas.star, x, y, 1.1, 0.28, 0.12, 0xffe399, settings.effects, 0.15, this.layers.marks, 0.35);
     }
