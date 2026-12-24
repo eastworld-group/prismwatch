@@ -27,8 +27,8 @@ export interface Outfit {
   readonly robot: SetId | null;
   /** The path he took beside his own, from form 3 on. */
   readonly side: WayId | null;
-  /** Which of the two weapons of his suit he holds. Null only without one. His body shows it from form 5 on. */
-  readonly build: 0 | 1 | null;
+  /** Which weapon of the suit he holds: one of its two, or 2 for the special one that both were merged into. Null only without one. His body shows it from form 5 on. */
+  readonly build: 0 | 1 | 2 | null;
   readonly items: Readonly<Record<ItemSlot, { readonly set: SetId; readonly tier: ItemTier } | null>>;
   /** What he carries besides his main gun: the weapon in the backpack, the third, and the one of the side path. Null is an empty place. */
   readonly weapons: readonly (WeaponId | null)[];

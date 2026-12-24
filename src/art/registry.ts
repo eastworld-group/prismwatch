@@ -30,7 +30,7 @@ export function outfitKey({ items, weapons, form, robot, side, build }: Outfit):
     return key * (robot ? 8 : 43) + code;
   }, 0);
   const road = ((form * 7 + (robot ? SETS.indexOf(robot) + 1 : 0)) * 4 +
-    (side ? WAYS.indexOf(side) + 1 : 0)) * 3 + (build ?? 2);
+    (side ? WAYS.indexOf(side) + 1 : 0)) * 4 + (build ?? 3);
   const guns = weapons.map(w => (WEAPONS.findIndex(d => d.id === w) + 1).toString(36)).join('');
   return 'r' + road.toString(36).padStart(2, '0') + gear.toString(36) + '-' + guns;
 }
@@ -75,10 +75,10 @@ function texture(id: string, svg: string, tint?: string): string {
     svg.replaceAll('url(#amber)', 'url(#' + id + '-amber)') + '</g>';
 }
 
-const flare: Record<SetId, readonly [string, string]> = {
-  rook: ['#ff8c19', '#ff4220'], hive: ['#ffb42f', '#fff782'],
-  juno: ['#45efe2', '#ff5721'], isla: ['#eaffff', '#4eceff'],
-  nix: ['#bd73ff', '#8130d6'], bram: ['#5feb67', '#ffbd40'],
+const flare: Record<SetId, readonly [string, string, string]> = {
+  rook: ['#ff8c19', '#ff4220', '#ff6a1c'], hive: ['#ffb42f', '#fff782', '#ffe25a'],
+  juno: ['#45efe2', '#ff5721', '#ffd9b0'], isla: ['#eaffff', '#4eceff', '#a8f4ff'],
+  nix: ['#bd73ff', '#8130d6', '#e05cff'], bram: ['#5feb67', '#ffbd40', '#c8f050'],
 };
 
 /** Six places that stay visible on every suit and leave his face and chest free: round the pack, on the shoulders, along the belt. */

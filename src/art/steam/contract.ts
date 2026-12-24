@@ -4,7 +4,8 @@ import type { ItemSlot, SetId } from '../../contracts/ids';
 export type Ramp = readonly [shadow: string, field: string, light: string];
 /** 0 is his own scrap, worn while the slot is empty. */
 export type Tier = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
-export type Build = 0 | 1 | null;
+/** 2 is the special weapon of the set: both of its weapons merged into one, from tier 4 on. */
+export type Build = 0 | 1 | 2 | null;
 
 /** How he holds himself in a suit. Same bones, another attitude. Canvas 600 x 720, soles at y 684. */
 export interface Stance {
