@@ -45,7 +45,8 @@ def jobs(base):
             yield name, path, sheet, dict(row, kind='rusty', tall=tall)
         # The moment of the shot: the same picture box and the same place for his body.
         fire = find(base, path.stem + '-fire', path.parent) if path else None
-        yield f'rusty/{look}!', fire, 'rusty', dict(row, kind='rusty', tall=table.HERO, like=str(path) if path else None, optional=True)
+        alone = row.get('fire')
+        yield f'rusty/{look}!', fire, 'rusty', dict(row, kind='rusty', tall=table.HERO, optional=True, **(alone or {'like': str(path) if path else None}))
     for at, (boss, row) in enumerate(table.BOSSES.items()):
         sheet, file = f'boss-{at // 8}', row.get('file', boss)
         path = find(base, file, 'bosses/16bit')
@@ -78,7 +79,7 @@ def stamp(path, options):
     h.update(path.read_bytes())
     if options.get('like'):
         h.update(Path(options['like']).read_bytes())
-    h.update(json.dumps({k: v for k, v in options.items() if k not in ('like', 'file', 'optional')}, sort_keys=True).encode())
+    h.update(json.dumps({k: v for k, v in options.items() if k not in ('like', 'file', 'optional', 'fire')}, sort_keys=True).encode())
     return h.hexdigest()[:16]
 
 
@@ -138,7 +139,10 @@ def tail(sprite, faces):
         # What stays is the knot: low, under the helmet.
         astray = int((rest & (np.arange(h)[:, None] < h * .22)).sum()) + int((np.abs(cols - middle) > h * .2).sum())
         seam = int((pixel.grow(loose) & rest).sum())
-        cost = seam + astray * .5 - size * .02
+        # And not so deep that the knot goes along: it carries his head.
+        rows, cols = np.where(loose)
+        deep = int(((rows > h * .2) & (side * (cols - middle) < h * .06)).sum())
+        cost = seam + astray * .5 + deep * .6 - size * .02
         if best is None or cost < best[0]:
             best = (cost, loose, seam, astray)
     for step in range(int(h * .04), int(h * .24)):
@@ -162,7 +166,7 @@ def tail(sprite, faces):
     # Crumbs of its edge and bright tips that hang on nothing else go along.
     whole = pixel.islands(solid)[0][1]
     for size, piece in pixel.islands(whole & ~keep)[1:]:
-        if np.where(piece.any(1))[0][-1] < h * .5 and (around(piece) & keep).any():
+        if size < h * .7 and np.where(piece.any(1))[0][-1] < h * .5 and (around(piece) & keep).any():
             keep = keep | piece
     y0, y1, x0, x1 = pixel.box(keep)
     body = a.copy()
@@ -170,6 +174,16 @@ def tail(sprite, faces):
     out = np.zeros_like(a)
     out[keep] = a[keep]
     return Image.fromarray(body), Image.fromarray(out[y0:y1, x0:x1]), int(x0), int(y0), side
+
+
+def again(job):
+    """Puts the scarf back and cuts it off anew."""
+    name, sprite, data, scarf = job
+    whole = sprite.copy()
+    whole.alpha_composite(scarf, (data['scarf'][0], data['scarf'][1]))
+    whole, loose, x, y, side = tail(whole, data['faces'])
+    data = {k: v for k, v in data.items() if k != 'scarf'}
+    return name, whole, dict(data, scarf=[x, y, side]) if loose else data, loose
 
 
 def lantern(a):
@@ -260,6 +274,8 @@ def make(job):
         data['faces'] = -1 if o.get('faces', 'left') == 'left' else 1
         # The waist, where the upper half slides over the lower one.
         data['belt'] = int(round(sprite.height - o['tall'] * .42))
+        if 'lens' in o:
+            data['lens'] = at(o['lens'])
         if 'muzzle' in o:
             data['muzzle'] = at(o['muzzle'])
         else:
@@ -286,6 +302,26 @@ def make(job):
     if 'ramp' in o:
         sprite = ramp(sprite, o['ramp'])
     return name, sprite, data, None
+
+
+def lens(sprite, data, tall):
+    """The middle between his eyes: a little under the crown, in the middle of the helmet, which is found by its round top."""
+    solid = np.array(sprite)[..., 3] > 0
+    crown, k = data['pivot'][1] - tall, tall / 70
+    first = np.where(solid.any(0), solid.argmax(0), 999)
+    for reach in (4, 3, 2, 1):
+        # Columns that begin with the helmet, not with a barrel or a scarf above it.
+        near = (np.abs(first - crown) <= reach * k) & (np.abs(np.arange(sprite.width) - data['pivot'][0]) < 16 * k)
+        runs, start = [], None
+        for x in range(len(near) + 1):
+            if x < len(near) and near[x]:
+                start = x if start is None else start
+            elif start is not None:
+                runs.append((x - start, start + x - 1))
+                start = None
+        if runs and 4 * k <= max(runs)[0] <= 21 * k:
+            return [int(round(max(runs)[1] / 2)), int(round(crown + 9 * k))]
+    return None
 
 
 def pack(pictures):
@@ -378,6 +414,11 @@ def main():
             colours = len(np.unique(np.array(sprite)[np.array(sprite)[..., 3] > 0][:, :3], axis=0))
             print(f"  {name}: {sprite.width} x {sprite.height}, {colours} colours{', muzzle guessed: add it to the table' if data.pop('guess', False) else ''}")
             done[name] = (sheet, sprite, data, scarf, mark)
+    if '--scarves' in sys.argv:
+        # After a change of `tail`: nothing is cut out of the masters again.
+        with Pool(4) as pool:
+            for name, sprite, data, scarf in pool.imap(again, [(n, d[1], d[2], d[3]) for n, d in done.items() if d[3]], 8):
+                done[name] = (done[name][0], sprite, data, scarf, done[name][4])
     seen, lock, sheets = {}, {}, {}
     grounds = worlds(base, missing, old, seen)
     for name, (sheet, sprite, data, scarf, mark) in done.items():
@@ -416,7 +457,10 @@ def main():
         if e['sheet'] == 'frames':
             continue
         d = e['data']
-        extra = ''.join(f", {k}: {json.dumps(d[k])}" for k in ('faces', 'belt', 'muzzle', 'lamp', 'soot') if k in d)
+        if name.startswith('rusty/') and 'lens' not in d:
+            place = lens(done[name][1], d, table.HERO_MENU if name.endswith('@menu') else table.HERO)
+            d = dict(d, **({'lens': place} if place else {}))
+        extra = ''.join(f", {k}: {json.dumps(d[k])}" for k in ('faces', 'belt', 'muzzle', 'lens', 'lamp', 'soot') if k in d)
         if 'scarf' in e:
             extra += f", scarf: {{ sheet: '{e['scarf']['sheet']}', box: {json.dumps(e['scarf']['box'])}, at: {json.dumps(d['scarf'][:2])}, side: {d['scarf'][2]} }}"
         lines.append(f"  '{name}': {{ sheet: '{e['sheet']}', box: {json.dumps(e['box'])}, pivot: {json.dumps(d['pivot'])}{extra} }},")

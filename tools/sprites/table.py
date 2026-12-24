@@ -100,6 +100,21 @@ for _name, _body, _muzzle, _right in (
 ):
     RUSTY[_name].update(body=_body, muzzle=_muzzle, faces='right' if _right else 'left')
 
+# The middle between his eyes, where it is not found by the round top of his helmet.
+for _name, _lens in (('plain-bram-hammer', (530, 190)), ('rook-boulder', (530, 390)), ('legendary-rook-boulder', (535, 385)), ('legendary-isla-aurora', (740, 430))):
+    RUSTY[_name]['lens'] = _lens
+# Second poses that were drawn on their own, not over the first one: their body and muzzle. The feet are laid over each other.
+for _name, _body, _muzzle in (
+    ('mythic-rook', (110, 1155), (170, 215)),
+    ('mythic-juno', (154, 1302), (75, 90)),
+    ('mythic-nix', (310, 1236), (170, 610)),
+    ('mythic-hive', (59, 1143), (1040, 310)),
+    ('mythic-isla', (148, 1280), (180, 720)),
+    ('mythic-bram', (112, 1327), (100, 470)),
+    ('mythic-cosmo', (105, 1161), (240, 160)),
+):
+    RUSTY[_name]['fire'] = dict(body=_body, muzzle=_muzzle)
+
 # ---- Bosses ------------------------------------------------------------------------------------------------------
 # <id>.png, and <id>-hurt.png for the second half of the fight, on the same canvas. lamp: the light that comes on in a warning.
 BOSSES = {_id: {} for _id in (
