@@ -5,6 +5,7 @@
 .pm-ui [data-set=hive] { --accent: #ffe580; --flare: #ffb42f; }
 .pm-ui [data-set=isla] { --accent: #a8f4ff; --flare: #4eceff; }
 .pm-ui [data-set=bram] { --accent: #b6f398; --flare: #ffbd40; }
+.pm-ui [data-set=cosmo] { --accent: #c3ffe0; --flare: #5dff9e; }
 .pm-gun-art { width: 100%; border: none; background: none; }
 
 /* First weapon */

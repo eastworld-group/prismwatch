@@ -59,6 +59,7 @@ export function createGuide(ctx: Ctx): Guide {
       fact(pic(MERGE_ICON), `Merge ${MERGE} items`, 'Match the place and tier. The item you tap goes up one tier.'),
       fact(itemArt('rook-2:4'), 'Make a special weapon', `Merge both weapons of a set at the same tier, ${tierName(SPECIAL_FROM)} or higher.`),
       fact(itemArt('rook-armour:3'), 'Each armour piece boosts one thing', 'Match two or four pieces for a set bonus.'),
+      fact(itemArt('rook-0:8'), 'Legendary and Mythic', 'Every such weapon has a power of its own. Find them in chests, or merge by hand.'),
       fact(pic(COIN), 'Raise a place', 'Spend coins to level it up. Swap gear for free and keep the level.'))];
   }
 

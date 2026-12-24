@@ -5,6 +5,7 @@ import { gripOn } from '../foes/fall';
 import { directHit } from './fusions';
 import { aftermath } from './ground';
 import { launch } from './launch';
+import { blastOff, crown } from './legends';
 import { isBoss, type Stats } from './state';
 import { radiusOf } from './targeting';
 
@@ -31,8 +32,12 @@ export function sendFronts(run: Battle, slot: number, rank: number, sound: boole
   for (let j = 0; j < last; j++) {
     const before = p.count;
     launch(run, slot, sound ? 'wave' : 'ring', enemy, stats.damage! * (j < count ? 1 : stats.again!), rank, gun.x, gun.y, false, 1, dx, dy);
-    if (p.count > before) p.age[before] = j * (sound ? COMBAT.waveDelay : COMBAT.ringDelay);
+    if (p.count === before) break;
+    p.age[before] = j * (sound ? COMBAT.waveDelay : COMBAT.ringDelay);
+    // The last ring of a shot is marked, for the crown of a Legendary gun.
+    if (!sound && j === last - 1) run.combat.progress.blades[p.id[before]!]!.broken = 1;
   }
+  if (sound) blastOff(run);
 }
 
 const pushed: number[] = [];
@@ -62,7 +67,8 @@ export function flyFront(run: Battle, i: number, stats: Stats, sound: boolean) {
   // Only once every hit has burst, so all of them find their neighbours where they were.
   for (const j of pushed) if (e.hp[j]! > 0) lift(run, j, stats.push!);
   if (pushed.length) run.grid.rebuild();
-  if (y < -size || y > FIELD_H + size || x < -size || x > FIELD_W + size) {
+  if (flight.broken && flight.age && crown(run, x, y, size) ||
+    y < -size || y > FIELD_H + size || x < -size || x > FIELD_W + size) {
     delete blades[id];
     run.removeShot(i);
   }

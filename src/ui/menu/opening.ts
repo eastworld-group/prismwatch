@@ -1,7 +1,7 @@
 import type { CrateId, ItemKey } from '../../contracts';
 import { CRATES } from '../../data';
 import { button, dialog, h } from '../game/dom';
-import { itemDef, pieceView, tierOf } from './inventory';
+import { isWonder, itemDef, pieceView, powersAt, tierOf } from './inventory';
 import { itemArt } from './art';
 import { merge } from './moment';
 import { calm, cratePic, replay, type Ctx } from './parts';
@@ -9,6 +9,8 @@ import { calm, cratePic, replay, type Ctx } from './parts';
 /** From this tier on a piece stops the show for a moment. */
 const RARE = 3;
 const FIRST_MS = 520, STEP_MS = 340, RARE_MS = 950;
+/** Before a Legendary or Mythic: dark and silence, then light, name and power. The style sheet has the same times. */
+const HUSH_MS = 1100, LIGHT_MS = 2300;
 
 export interface Opening {
   readonly el: HTMLElement;
@@ -90,13 +92,42 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
       replay(el, 'glory');
       if (ctx.meta.save.settings.vibration) navigator.vibrate?.(30);
     };
-    finish = () => { stop(); for (const li of tiles) li.classList.remove('wait'); foot.classList.remove('wait'); foot.inert = false; ctx.guard(); show(tiles.at(-1)!); };
+    // They come last, each alone on the screen. A tap skips the wait, the next one goes on.
+    const wonders = pieces.flatMap((k, i) => isWonder(k) ? [i] : []);
+    const marvel = (n: number) => {
+      stop();
+      const i = wonders[n];
+      if (i === undefined) { foot.classList.remove('wait'); foot.inert = false; ctx.guard(); show(tiles.at(-1)!); return; }
+      const key = pieces[i]!, stage = wonderStage(key);
+      el.append(stage);
+      const lit = () => { ctx.sound('evolve'); if (ctx.meta.save.settings.vibration) navigator.vibrate?.([40, 60, 140]); };
+      const on = () => { stage.remove(); tiles[i]!.classList.remove('wait'); marvel(n + 1); };
+      const whole = () => { stop(); stage.classList.add('still'); ctx.guard(); finish = on; };
+      if (calm()) { lit(); whole(); return; }
+      finish = () => { lit(); whole(); };
+      later(HUSH_MS, () => { lit(); finish = whole; });
+      later(LIGHT_MS, whole);
+    };
+    finish = () => { stop(); tiles.forEach((li, i) => { if (!isWonder(pieces[i]!)) li.classList.remove('wait'); }); marvel(0); };
     if (calm()) { finish(); return; }
     // Many crates at once do not take many times as long.
     const rares = pieces.filter((k) => tierOf(k) >= RARE).length, step = Math.max(70, Math.min(STEP_MS, 2400 / pieces.length)), pause = Math.min(RARE_MS, (RARE_MS * 4) / Math.max(1, rares));
     let at = FIRST_MS;
-    pieces.forEach((key, i) => { const rare = tierOf(key) >= RARE; if (rare) at += pause * 0.25; later(at, () => reveal(i)); at += rare ? pause : step; });
+    pieces.forEach((key, i) => { if (isWonder(key)) return; const rare = tierOf(key) >= RARE; if (rare) at += pause * 0.25; later(at, () => reveal(i)); at += rare ? pause : step; });
     later(at + 120, () => finish?.());
+  }
+
+  /** The biggest moment of the game: the piece alone, its name and its power. */
+  function wonderStage(key: ItemKey): HTMLElement {
+    const v = pieceView(key), powers = powersAt(key), sleeping = v.tier > ctx.meta.info.limits.tier;
+    const stage = h('div', 'pm-wonder', h('span', 'pm-rays'), h('span', 'pm-wonder-flash'), h('div', 'pm-wonder-art', itemArt(key)),
+      h('div', 'pm-wonder-words', h('p', 'pm-wonder-tier', v.tierName), h('strong', 'pm-wonder-name', v.name),
+        ...(powers.length ? powers.map(p => h('p', 'pm-wonder-power', p.text)) : [h('p', 'pm-wonder-power', v.bonus)]),
+        sleeping ? h('p', 'pm-dim', powers.length ? 'Its strength wakes up as you win stages. Its power works now.' : 'Its strength wakes up as you win stages.') : null),
+      h('p', 'pm-tap', 'Tap to go on'));
+    stage.dataset['tier'] = String(v.tier);
+    stage.setAttribute('role', 'status');
+    return stage;
   }
 
   function buttons(): HTMLElement[] {

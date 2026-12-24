@@ -2,7 +2,7 @@ import type { ItemKey, ItemSlot, ItemTier, Outfit, FormInfo, MetaInfo, SetId, Sp
 import { FORMS, MERGE } from '../../data';
 import { button, dialog, h } from '../game/dom';
 import { itemArt, living } from './art';
-import { bagGains, itemDef, itemName, mergeView, pieceView, sleepText, specialRecipe, tierName, tierOf } from './inventory';
+import { bagGains, isWonder, itemDef, itemName, mergeView, pieceView, powerLine, sleepText, specialRecipe, tierName, tierOf } from './inventory';
 import { keyed, type Ctx } from './parts';
 
 export interface Moment {
@@ -39,7 +39,7 @@ export const mergeNotice = (ctx: Ctx) => ctx.meta.save.counts.merges ? '' : 'Mer
 export function merge(ctx: Ctx, item?: ItemKey) {
   const plan = item && mergeView(ctx.meta, item), notice = mergeNotice(ctx);
   if (item && !plan?.canMerge) return;
-  if (!notice && !plan?.warning) { doMerge(ctx, item); return; }
+  if (!notice && !plan?.warning && !(plan && isWonder(plan.output))) { doMerge(ctx, item); return; }
   const title = plan ? `Make tier ${tierName(tierOf(plan.output))} ${itemName(plan.output)}?` : 'Merge all?';
   const use = plan?.warning ? `${plan.warning}.` : plan ? 'Three items become one.' : 'Rusty will merge items and wear better gear.';
   ctx.sound('tap');
@@ -84,7 +84,7 @@ function doMerge(ctx: Ctx, item?: ItemKey) {
       text: growthText(info), art: h('div', 'pm-upgrade', row, compare), inputs, tier: v.tier, button: 'Continue' });
     return;
   }
-  ctx.moment({ size: 'merge', eyebrow: `Tier ${v.tierName}`, title: v.name, text: v.text,
+  ctx.moment({ size: 'merge', eyebrow: `Tier ${v.tierName}`, title: v.name, text: powerLine(best.item) || v.text,
     art: row, inputs, tier: v.tier, button: 'Continue' });
 }
 

@@ -33,6 +33,13 @@ export interface RunConfig {
 export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket', 'charge', 'drone', 'bolt', 'slug', 'blade', 'boulder', 'bounce', 'queen', 'ring', 'wave'] as const;
 export type ProjectileKind = (typeof PROJECTILE_KINDS)[number];
 
+/** Something a Legendary power has put on the field. `size` is its reach, `left` the ticks it still has, `n` how many blades, beams or wagons. (`dx`, `dy`) points along its first arm, or the way it flies. */
+export const MARVELS = ['geyser', 'star', 'bird', 'carousel', 'portal', 'finale', 'orb', 'mirror', 'palace', 'train', 'crown', 'dance'] as const;
+export interface Marvel {
+  readonly id: number; readonly kind: (typeof MARVELS)[number]; readonly x: number; readonly y: number; readonly dx: number; readonly dy: number;
+  readonly size: number; readonly n: number; readonly age: number; readonly left: number;
+}
+
 /** Pooled entities as parallel arrays. Slots 0..count-1 are alive. A dead slot is filled by the last one. */
 export interface Pool {
   count: number;
@@ -69,7 +76,7 @@ export interface ProjectilePool extends Pool {
   /** Enemy id it hunts, 0 for none. */
   readonly target: Uint32Array;
   readonly damage: Float64Array;
-  /** How far a ring or a sound wave reaches to each side now. 0 while it waits its turn, and for everything else. */
+  /** How far a ring or a sound wave reaches to each side now, 0 while it waits its turn. The width of a rock or a saw that a power has changed. 0 for everything else. */
   readonly size?: Float64Array;
 }
 
@@ -310,6 +317,8 @@ export interface SimState {
   skill: SkillState | null;
   /** Null until something raises one. */
   barrier: BarrierState | null;
+  /** What Legendary powers have put on the field. Missing without them. */
+  marvels?: readonly Marvel[];
   boss: BossState | null;
   turrets: TurretState[];
   power: PowerState;

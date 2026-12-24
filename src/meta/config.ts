@@ -1,5 +1,5 @@
 import { SLOTS, type CardEffect, type ItemTier, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
-import { carried, CHAPTERS, ECONOMY, EVEN, fitted, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, SPECIAL_WORTH, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
+import { carried, CHAPTERS, ECONOMY, EVEN, fitted, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, powersOf, SET_DEFS, SLOT_DEFS, SPECIAL_WORTH, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
 import { awake, openTier } from './awake';
 import { heldGun } from './guns';
 import { pieces, ranks, setOf, tierOf } from './items';
@@ -80,6 +80,8 @@ function build(save: Save, lesson = 0, rating = false) {
     const power = type === 2 ? even : THIRD_POWER[robot];
     if (third && power) effects.push({ kind: 'weapon', weapon: third, mul: { power } });
   }
+  // The strength of a tier that is not open yet sleeps. The power of a Legendary weapon never does.
+  if (robot && !rating) for (const { effect } of powersOf({ set: robot, slot: 'gun', build: type }, tierOf(s.worn.gun) as ItemTier)) effects.push(effect);
   if (rating && type === 2) effects.push({ kind: 'weapon', weapon: third!, mul: { power: SPECIAL_WORTH } });
   if (pack && !rating) effects.push({ kind: 'weapon', weapon: pack, mul: { power: PACK_POWER[look.items.pack!.set] } });
   let share = lesson + ranks(s) * HERO.share;

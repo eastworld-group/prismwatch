@@ -6,7 +6,7 @@ const setOf = (letter?: string): SetId | null => SET_DEFS.find(s => s.id[0] === 
 
 /** The same six slots and full-set shorthand as tools/outfits.mjs. `build=2`: which weapon of its set the gun is. */
 export function previewOutfit(query: URLSearchParams): Outfit {
-  const codes = query.get('items')?.match(/[rjnhib][1-7]|0/g) ?? [];
+  const codes = query.get('items')?.match(/[rjnhibc][1-9]|0/g) ?? [];
   const items = Object.fromEntries(SLOTS.map((slot, i) => {
     const code = codes[codes.length === 1 ? 0 : i], set = setOf(code?.[0]);
     return [slot, set && code ? { set, tier: Number(code[1]) as ItemTier } : null];
@@ -14,7 +14,7 @@ export function previewOutfit(query: URLSearchParams): Outfit {
   const robot = items.gun?.set ?? null, build = robot && (Number(query.get('build')) || 0) as GunBuild;
   const [name, level = '1'] = (query.get('partner') ?? '').split(':'), set = SET_DEFS.find(s => s.id === name)?.id;
   const partner = set && /^[1-5]$/.test(level) ? { set, rank: Number(level) as HeroRank } : null;
-  const form = Math.min(7, Math.max(1, Number(query.get('form')) || 1)) as Form;
+  const form = Math.min(9, Math.max(1, Number(query.get('form')) || 1)) as Form;
   return { form, robot, build, items, weapons: carried(items.gun && { ...items.gun, build: build! }, items.pack?.set ?? null), partner };
 }
 

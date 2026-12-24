@@ -2,6 +2,7 @@ import type { SimEvent } from '../../contracts';
 import { TUNING, WEAPONS } from '../../data';
 import type { Flight } from './blade';
 import type { Battle } from '../core/battle';
+import type { LiveMarvel } from './legends';
 import type { Rack } from './swarm';
 import { weaponStats } from '../build';
 
@@ -44,6 +45,8 @@ export function createCombat() {
       refunded: 0,
       /** What still waits in the launcher of each weapon. */
       racks: [] as Rack[],
+      /** What Legendary powers have put on the field, and the machines that a black hole has dropped at the top once. */
+      marvels: [] as LiveMarvel[], vanished: new Set<number>(),
       /** Damage saved up for the next bouncing shot of each weapon. */
       carom: [] as { saved: number; at: number }[],
     },

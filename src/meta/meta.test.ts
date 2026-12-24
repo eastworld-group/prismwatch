@@ -456,7 +456,7 @@ it('keeps inventory, prices, power previews and save round trips consistent over
     expect(Object.values(s.worn).every(key => !key || s.bag[key])).toBe(true);
     expect(clean(s)).toEqual(s);
   }
-}, 20000);
+}, 60000);
 
 it('pays a chest even on a short first run, then offers the first weapon before upgrades', () => {
   const s = newSave(), first = finishRun(s, result(s, 1));

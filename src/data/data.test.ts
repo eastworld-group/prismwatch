@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ITEM_TIERS, SETS, SLOTS } from '../contracts/ids';
 import { HOOKS, STATS, TWIST_IDS } from '../contracts/content';
 import { FIELD_W, TICKS_PER_SECOND } from '../contracts';
-import { ASCENSION, ascensionRules, BOSSES, CARDS, CHAPTERS, CRATES, dropOdds, ECONOMY, ENEMIES, FAMILIES, huntOf, ITEMS, MERGE, ROBOTS, SET_DEFS, FORMS, FIRST_GUNS, GUN_STAGES, gunId, SPECIAL_FROM, tiersOf, SLOT_DEFS, slotCost, stageRules, STAGES, STARTERS, TUNING, TWISTS, WEAPONS } from './index';
+import { ASCENSION, ascensionRules, BOSSES, CARDS, CHAPTERS, CRATES, dropOdds, ECONOMY, ENEMIES, FAMILIES, huntOf, ITEMS, MERGE, ROBOTS, SET_DEFS, FORMS, FIRST_GUNS, GUN_STAGES, gunId, setsAt, SPECIAL_FROM, tiersOf, SLOT_DEFS, slotCost, stageRules, STAGES, STARTERS, TUNING, TWISTS, WEAPONS } from './index';
 
 const points = Object.fromEntries(ENEMIES.map((e) => [e.id, e.points]));
 
@@ -150,7 +150,7 @@ describe('content', () => {
     }
     const shapes = SET_DEFS.map((s) => new Set(s.builds.slice(0, 2).map((b) => b.shape)).size);
     expect(shapes).toEqual(SETS.map(() => 2));
-    expect(new Set(SET_DEFS.flatMap((s) => s.builds.map((b) => b.name))).size).toBe(18);
+    expect(new Set(SET_DEFS.flatMap((s) => s.builds.map((b) => b.name))).size).toBe(3 * SETS.length);
     expect(new Set(Object.values(GUN_STAGES))).toEqual(new Set(SETS.flatMap((s) => [gunId(s, 0), gunId(s, 1)])));
     for (const gun of FIRST_GUNS) expect(ITEMS.map((i) => i.kind)).toContain(gun);
     expect(FORMS.map((f) => f.needs)).toEqual([...ITEM_TIERS]);
@@ -161,7 +161,12 @@ describe('content', () => {
     for (const c of Object.values(CRATES)) for (const odds of c.odds) expect(odds.reduce((a, b) => a + b)).toBe(100);
     const worth = STAGES.map(({ id }) => { const odds = dropOdds(id); expect(odds.reduce((a, b) => a + b)).toBe(100); return odds.reduceRight((sum, chance) => sum * MERGE + chance, 0); });
     expect(worth).toEqual([...worth].sort((a, b) => a - b));
-    expect(new Set(STAGES.slice(0, SETS.length).map((s) => huntOf(s.id)))).toEqual(new Set(SETS));
+    // Six sets on Earth, one after the other. The seventh begins in space, and from there all seven take turns.
+    const hunts = Array.from({ length: 40 }, (_, i) => huntOf(i + 1)), old = SETS.filter((s) => s !== 'cosmo');
+    expect(hunts.slice(0, 25)).toEqual(Array.from({ length: 25 }, (_, i) => old[i % 6]));
+    expect(hunts[25]).toBe('cosmo');
+    expect(new Set(hunts.slice(25, 32))).toEqual(new Set(SETS));
+    expect([setsAt(25), setsAt(26)]).toEqual([old, [...SETS]]);
   });
 
   it('pays enough for a first upgrade even when the very first run ends in wave 1', () => {
