@@ -1,0 +1,4 @@
+# Full-size artwork stays out of the public repo: the game uses the small sprites made from it.
+*.png
+*.mjs
+*.svg
