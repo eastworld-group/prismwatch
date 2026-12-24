@@ -74,9 +74,9 @@ const seconds = (v: number) => `${whole(v / TICKS_PER_SECOND)} s`;
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 /** In the order a player cares. Damage counts the weapon's own power and everything taken so far. */
 const NUMBERS: readonly [key: string, label: string, show: (v: number) => string][] = [
-  ['damage', 'Damage', whole], ['dps', 'Damage per second', whole], ['count', 'Shots', whole], ['beams', 'Beams', whole], ['cooldown', 'Reload', seconds], ['pierce', 'Goes through', whole],
+  ['damage', 'Damage', whole], ['dps', 'Damage/s', whole], ['count', 'Shots', whole], ['beams', 'Beams', whole], ['cooldown', 'Reload', seconds], ['pierce', 'Goes through', whole],
   ['jumps', 'Jumps', whole], ['minis', 'Small missiles', whole], ['mines', 'Mines', whole], ['splash', 'Blast size', whole], ['width', 'Blade width', whole], ['pull', 'Pull', whole],
-  ['slow', 'Slow', percent], ['slowTicks', 'Slow time', seconds], ['freezeTicks', 'Freeze time', seconds], ['burnDps', 'Burn per second', whole], ['turn', '', whole],
+  ['slow', 'Slow', percent], ['slowTicks', 'Slow time', seconds], ['freezeTicks', 'Freeze time', seconds], ['burnDps', 'Burn/s', whole], ['turn', '', whole],
 ];
 
 type PreviewState = Pick<SimState, 'config' | 'cards' | 'weapons'> & Partial<Pick<SimState, 'draft' | 'plan' | 'roadsPaid'>>;
