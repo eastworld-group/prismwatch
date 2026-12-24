@@ -16,18 +16,35 @@ interface Doll {
   readonly sheets: Map<string, CanvasImageSource>; readonly parts: Piece[];
   since: number; look: PixelSprite | null; size: number; cell: number; x: number; y: number;
 }
-const dolls = new Set<Doll>();
+/** Only those that can be seen: a hidden page and one that was replaced cost nothing. */
+const dolls = new Map<Element, Doll>(), all = new WeakMap<Element, Doll>();
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let running = false, last = 0;
+let last = 0, next = 0, watch: ResizeObserver | null = null;
+
+/** Hiding an element, or taking it out of the page, brings its size to nothing, and the browser tells. */
+function sized(entries: readonly ResizeObserverEntry[]): void {
+  for (const { target } of entries) {
+    const d = all.get(target);
+    if (!d) continue;
+    if (target.isConnected && target.clientWidth && target.clientHeight) { dolls.set(target, d); fit(d); }
+    else { dolls.delete(target); if (!target.isConnected) watch?.unobserve(target); }
+  }
+  if (dolls.size && !next) next = requestAnimationFrame(tick);
+  if (!dolls.size && next) { cancelAnimationFrame(next); next = 0; }
+}
+/** From the moment its pictures are there. */
+function wake(d: Doll): void {
+  all.set(d.el, d);
+  watch ??= new ResizeObserver(sized);
+  watch.observe(d.el);
+}
 
 function tick(now: number): void {
-  if (!dolls.size) { running = false; return; }
-  requestAnimationFrame(tick);
+  next = requestAnimationFrame(tick);
   if (now - last < 1000 / POSES - 4) return;
   last = now;
   const quiet = still();
-  for (const d of dolls) {
-    if (!d.el.isConnected) { if (d.since) dolls.delete(d); continue; }
+  for (const d of dolls.values()) {
     if (!d.since) d.since = now;
     if (!quiet) paint(d, (now - d.since) / 1000, false);
   }
@@ -97,10 +114,8 @@ export function pixelRusty(name: string, className: string, instead: () => HTMLE
   const doll: Doll = { el, canvas, name, shimmers, sheets: new Map(), parts: [], since: 0, look: null, size: 1, cell: 1, x: 0, y: 0 };
   const wanted = new Set([name, `${name}@menu`].flatMap((n) => { const s = SPRITES[n]; return s ? [s.sheet, ...(s.scarf ? [s.scarf.sheet] : [])] : []; }));
   Promise.all([...wanted].map(async (sheet) => { doll.sheets.set(sheet, await picture(sheetFile(sheet)!)); })).then(() => {
-    new ResizeObserver(() => fit(doll)).observe(el);
+    wake(doll);
     el.dataset['ready'] = 'true';
-    dolls.add(doll);
-    if (!running) { running = true; requestAnimationFrame(tick); }
   }).catch(() => { if (el.isConnected) el.replaceWith(instead()); });
   return el;
 }
