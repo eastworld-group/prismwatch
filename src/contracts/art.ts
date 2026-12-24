@@ -59,6 +59,10 @@ export interface Motion {
   readonly weight: number;
 }
 
+/** What a small helper's face can show. */
+export const MOODS = ['calm', 'blink', 'happy', 'worried'] as const;
+export type Mood = (typeof MOODS)[number];
+
 export interface CharacterArt {
   /** Unique, e.g. "rook-claude". Prefix every gradient id with it. */
   readonly id: string;
@@ -74,5 +78,7 @@ export interface CharacterArt {
   /** The middle of the fire in the chest. */
   readonly badge?: Mount;
   readonly motion?: Motion;
+  /** The `head` part once for each mood, in the same place. `calm` is the one in `parts`. */
+  readonly faces?: Readonly<Record<Mood, string>>;
   readonly sockets?: { readonly muzzle: Point; readonly racks: readonly [Point, ...Point[]] };
 }
