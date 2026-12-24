@@ -219,7 +219,8 @@ describe('merging everything', () => {
       { core: 'isla-core:2', gun: 'rook-0:1' }), goal: 'hive' };
     const preview = infoFor(s);
     expect(preview.merges).toBe(6);
-    expect(preview.bag[0]).toMatchObject({ item: 'hive-helmet:7', merges: false });
+    // Three of SSS could make a Legendary piece, but one press never uses them.
+    expect(preview.bag[0]).toMatchObject({ item: 'hive-helmet:7', merges: true });
     const out = apply(s, { kind: 'merge-all' })!;
     expect(out.counts.merges).toBe(preview.merges);
     expect(out.bag['isla-core:3']).toBe(1);

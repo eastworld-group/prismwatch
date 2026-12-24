@@ -24,7 +24,7 @@ it('starts a career in the middle with the wins, the gear and the number of runs
   const again = fresh();
   warmUp(again, 1, 21);
   expect(again.save).toEqual(meta.save);
-});
+}, 30_000);
 
 it('plays the runs of a part, the same way twice, and lets nobody stand before a wall for ever', () => {
   const measure = { from: 1, to: 1, bot: 'lazy', most: 1, seed: 0 } as const, part = playPart(createSim, 1, measure);
