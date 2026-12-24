@@ -5,6 +5,7 @@ Asked for by the player: weapons and armour with character, and a real reward fo
 **Rules**
 - One buff and one quirk for each piece, never more. A quirk is one line of at most twelve words and can be seen in battle.
 - Weapon quirks are awake from tier B, armour quirks from tier A. A quirk that sleeps is shown greyed out with the tier that wakes it. At LEGENDARY a quirk gets stronger (about twice the effect), at MYTHIC no further change.
+- Quirks add to the present shooting and never replace its paths, rhythm or effects.
 - Everything works without touching the screen. Quirks have no hidden drawbacks.
 - The same places keep their theme: helmet = Power Shot, armour = city hits, glove = repairs, core = weapon skill, pack = extra help.
 - Numbers live in data. All fourteen weapons stay equally strong with their quirk, full sets about 15% stronger than a well chosen mix, no more: mixing must stay a real choice.

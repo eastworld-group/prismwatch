@@ -62,6 +62,8 @@ Sizes: 128 pixel frame for menus, 64 for battle, 32 for icons, each cleaned up f
 Each piece (helmet, armour, glove, core, pack, weapon) must be known alone as an icon and again on him.
 
 ## Fourteen weapons, no two alike (asked for by the player)
+**The shooting keeps its feel (decided by the player):** paths, rhythm, trails, muzzle flash and explosions stay as in version 11. New sprites only replace the flying thing itself, and no shot is drawn bloated.
+
 Every weapon has its own outline, its own shot, its own colour, its own movement in the sky and its own sound. A player who sees one second of a battle names the weapon.
 
 | Weapon | What flies |
