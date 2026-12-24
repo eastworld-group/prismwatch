@@ -18,28 +18,62 @@ const FONT = '"SF Pro Rounded", ui-rounded, "Arial Rounded MT Bold", system-ui, 
 /** What boss names, warnings and shouts may be written with. */
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-!.';
 
-function rocketShape(c: Ctx, w: number, h: number, nose: string, band: string): void {
-  const t = -h / 2, b = h / 2, x = w / 2;
-  c.fillStyle = '#5c7178';
-  trace(c, [[-x, b], [-x, b - h * 0.12], [-x * 0.5, b - h * 0.38], [x * 0.5, b - h * 0.38], [x, b - h * 0.12], [x, b], [x * 0.5, b - h * 0.07], [-x * 0.5, b - h * 0.07]], 1); c.fill();
-  const body = c.createLinearGradient(-x * 0.6, 0, x * 0.6, 0);
-  body.addColorStop(0, '#fffaf0'); body.addColorStop(0.55, '#e6dcc4'); body.addColorStop(1, '#94886f');
-  c.fillStyle = body;
-  c.beginPath(); c.moveTo(-x * 0.6, b - h * 0.1); c.lineTo(-x * 0.6, t + h * 0.3); c.quadraticCurveTo(-x * 0.5, t + h * 0.08, 0, t); c.quadraticCurveTo(x * 0.5, t + h * 0.08, x * 0.6, t + h * 0.3); c.lineTo(x * 0.6, b - h * 0.1); c.closePath(); c.fill();
-  c.save(); c.clip();
-  c.fillStyle = nose; c.fillRect(-x, t, w, h * 0.3);
-  c.fillStyle = band; c.fillRect(-x, t + h * 0.5, w, h * 0.1);
-  c.restore();
+// Squat enamel nose, cream casing, brass fins and a dark nozzle.
+function rocketShape(c: Ctx, nose: string, trim: string): void {
+  const hull = whole([[0, -14], [-4, -12], [-7, -7], [-7, 5], [-10, 10], [-10, 13], [-5, 11], [-4, 14], [0, 14]]);
+  c.lineJoin = 'round'; trace(c, hull); c.lineWidth = 2.6; c.strokeStyle = '#211219'; c.stroke();
+  c.fillStyle = '#5e3722'; c.fill(); c.clip();
+  for (const side of [-1, 1]) poly(c, [[5 * side, 2], [10 * side, 9], [10 * side, 13], [5 * side, 10]], 1, '#f4ad43');
+  box(c, -7, -8, 14, 16, '#c8a570'); box(c, -4, -8, 11, 16, '#fff1cd');
+  box(c, -7, -14, 14, 9, trim); box(c, -4, -14, 11, 9, nose);
+  box(c, -7, -6, 14, 2, '#8d4e21'); box(c, -3, -6, 10, 1.5, '#ffcf5b');
+  box(c, -7, 5, 14, 4, '#9e5a25'); box(c, -4, 5, 10, 2, '#ffc550');
+  box(c, -4, 11, 8, 2, '#ffe28c'); box(c, 2, -3, 3, 7, '#fffef4');
+  stroke(c, [[1, -12], [3.5, -9]], 2, '#fff9dc');
 }
 
 export type PicName =
   | 'solid' | 'soft' | 'glow' | 'flare' | 'spark' | 'ring' | 'shock' | 'chunk' | 'smoke' | 'edge' | 'word'
-  | 'missile' | 'mini-missile' | 'rocket' | 'charge' | 'drone' | 'bolt' | 'slug' | 'blade' | 'boulder' | 'scar' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
+  | 'capsule' | 'saw' | 'cutter' | 'armouredRock' | 'missile' | 'mini-missile' | 'rocket' | 'charge' | 'drone' | 'bolt' | 'slug' | 'blade' | 'boulder' | 'scar' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
   | 'flame' | 'swirl' | 'disc' | 'cell' | 'shard' | 'crystal' | 'mine' | 'frost' | 'corona' | 'shield' | 'star' | 'tick' | 'core' | 'plus' | 'bomb' | 'courier' | 'beacon'
   | EnemyPic | BossPic | `n${number}` | `b${number}` | `big:${string}` | `small:${string}`;
 export type Atlas = Readonly<Record<PicName, Pic>>;
 /** Distance from an enemy's centre to its lock bracket, for lock0 to lock3. */
 export const LOCK_SIZE = [18, 24, 36, 53] as const;
+
+// The tooth tips, including the outline, are 48 across.
+function saw(c: Ctx, count: number): void {
+  const root = 11 + count * 0.37;
+  const teeth: Pts = Array.from({ length: count }, (_, i) => { const a = i * Math.PI * 2 / count; return [[Math.cos(a) * 23, Math.sin(a) * 23], [Math.cos(a + 0.55 / count) * root, Math.sin(a + 0.55 / count) * root]] as const; }).flat();
+  c.lineJoin = 'round'; trace(c, teeth); c.lineWidth = 2; c.strokeStyle = '#061426'; c.stroke(); c.fillStyle = '#f2fdff'; c.fill();
+  disc(c, 0, 0, 13, '#4f7da6');
+  // Two bright quarters, so the spin can be seen.
+  for (const a of [0, Math.PI]) { c.fillStyle = '#a9d3ea'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 13, a, a + 1.3); c.closePath(); c.fill(); }
+  c.beginPath(); c.arc(0, 0, 13, 0, 7); c.lineWidth = 1.6; c.strokeStyle = '#8fc4e6'; c.stroke();
+  disc(c, 0, 0, 6.5, '#061426'); disc(c, 0, 0, 4.4, '#5ab8ff'); disc(c, 0, 0, 2.2, '#ffffff');
+  if (count > 8) for (let i = 0; i < 6; i++) {
+    c.rotate(Math.PI / 3);
+    disc(c, 10, 0, 1.8, '#18304a'); disc(c, 10.4, 0.4, 1, '#ffd471');
+  }
+}
+
+function boulder(c: Ctx, armoured: boolean): void {
+  const rock: Pts = [[-20, -43], [9, -47], [33, -34], [47, -9], [42, 20], [24, 41], [-6, 47], [-32, 36], [-47, 11], [-41, -20]];
+  c.lineJoin = 'round'; trace(c, rock); c.lineWidth = 2; c.strokeStyle = '#160e14'; c.stroke(); c.fillStyle = '#8a7468'; c.fill();
+  poly(c, [[-20, -43], [9, -47], [16, -22], [-12, -14], [-41, -20]], 1, '#c9ae93'); poly(c, [[9, -47], [33, -34], [47, -9], [16, -22]], 1, '#a78d79');
+  poly(c, [[-41, -20], [-12, -14], [-22, 17], [-47, 11]], 1, '#a78d79'); poly(c, [[24, 41], [-6, 47], [-32, 36], [-22, 17], [14, 20]], 1, '#5b4a4c'); poly(c, [[47, -9], [42, 20], [24, 41], [14, 20]], 1, '#6b5753');
+  for (const [w, tint] of [[15, '#160e14'], [9, '#4d5564'], [3, '#93a0ae']] as const) { stroke(c, [[-34, -31], [-4, 2], [30, 37]], w, tint); stroke(c, [[37, -28], [2, 4], [-34, 32]], w, tint); }
+  for (const [x, y] of [[-23, -19], [21, 28], [26, -18], [-22, 21]] as const) { disc(c, x, y, 5, '#160e14'); disc(c, x, y, 3, '#ffcf65'); }
+  disc(c, 0, 3, 13, '#160e14'); disc(c, 0, 3, 9.5, '#e69a38'); disc(c, -2, 1, 4, '#fff0b8');
+  if (!armoured) return;
+  for (let i = 0; i < 4; i++) {
+    c.rotate(Math.PI / 2);
+    stroke(c, [[-13, -37], [-6, -31], [6, -31], [13, -37]], 6, '#31232a');
+    stroke(c, [[-13, -38], [-6, -32], [6, -32], [13, -38]], 3, '#f0b54a');
+    stroke(c, [[0, -30], [3, -25], [-2, -21]], 2, '#402628');
+  }
+  gear(c, 16, 10, '#de9137', '#39202a', '#fff4bb');
+}
 
 function shotShapes(): Spec<PicName>[] {
   return [
@@ -85,25 +119,20 @@ function shotShapes(): Spec<PicName>[] {
       c.beginPath(); c.roundRect(-5, -8.5, 10, 17, [5, 5, 2, 2]); c.lineWidth = 3; c.strokeStyle = '#120c04'; c.stroke(); c.fillStyle = '#ffd36a'; c.fill();
       c.fillStyle = '#fff6d0'; c.beginPath(); c.roundRect(-3, -6.5, 4, 11, 2); c.fill(); box(c, -5, 5, 10, 3.2, '#c8782a');
     } },
-    // A saw 48 across. Its teeth lean the way it spins. The dark edge holds it on a bright sky, the white rim on a dark one.
-    { name: 'blade', w: 56, h: 56, draw: (c) => {
-      const teeth: Pts = Array.from({ length: 9 }, (_, i) => { const a = i * 0.6981; return [[Math.cos(a) * 24.5, Math.sin(a) * 24.5], [Math.cos(a + 0.06) * 14, Math.sin(a + 0.06) * 14]] as const; }).flat();
-      c.lineJoin = 'round'; trace(c, teeth); c.lineWidth = 4; c.strokeStyle = '#061426'; c.stroke(); c.fillStyle = '#f2fdff'; c.fill();
-      disc(c, 0, 0, 13, '#4f7da6');
-      // Two bright quarters, so the spin can be seen.
-      for (const a of [0, Math.PI]) { c.fillStyle = '#a9d3ea'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 13, a, a + 1.3); c.closePath(); c.fill(); }
-      c.beginPath(); c.arc(0, 0, 13, 0, 7); c.lineWidth = 1.6; c.strokeStyle = '#8fc4e6'; c.stroke();
-      disc(c, 0, 0, 6.5, '#061426'); disc(c, 0, 0, 4.4, '#5ab8ff'); disc(c, 0, 0, 2.2, '#ffffff');
-    } },
-    // A rock 96 across in two iron bands. Its facets are lit from the upper left before it turns, so it reads as stone.
-    { name: 'boulder', w: 104, h: 104, draw: (c) => {
-      const rock: Pts = [[-20, -43], [9, -47], [33, -34], [47, -9], [42, 20], [24, 41], [-6, 47], [-32, 36], [-47, 11], [-41, -20]];
-      c.lineJoin = 'round'; trace(c, rock); c.lineWidth = 7; c.strokeStyle = '#160e14'; c.stroke(); c.fillStyle = '#8a7468'; c.fill();
-      poly(c, [[-20, -43], [9, -47], [16, -22], [-12, -14], [-41, -20]], 1, '#c9ae93'); poly(c, [[9, -47], [33, -34], [47, -9], [16, -22]], 1, '#a78d79');
-      poly(c, [[-41, -20], [-12, -14], [-22, 17], [-47, 11]], 1, '#a78d79'); poly(c, [[24, 41], [-6, 47], [-32, 36], [-22, 17], [14, 20]], 1, '#5b4a4c'); poly(c, [[47, -9], [42, 20], [24, 41], [14, 20]], 1, '#6b5753');
-      for (const [w, tint] of [[15, '#160e14'], [9, '#4d5564'], [3, '#93a0ae']] as const) { stroke(c, [[-34, -31], [-4, 2], [30, 37]], w, tint); stroke(c, [[37, -28], [2, 4], [-34, 32]], w, tint); }
-      for (const [x, y] of [[-23, -19], [21, 28], [26, -18], [-22, 21]] as const) { disc(c, x, y, 5, '#160e14'); disc(c, x, y, 3, '#ffcf65'); }
-      disc(c, 0, 3, 13, '#160e14'); disc(c, 0, 3, 9.5, '#e69a38'); disc(c, -2, 1, 4, '#fff0b8');
+    { name: 'blade', w: 52, h: 52, draw: c => saw(c, 8) },
+    { name: 'cutter', w: 52, h: 52, draw: c => saw(c, 12) },
+    { name: 'saw', w: 52, h: 52, draw: c => saw(c, 18) },
+    { name: 'boulder', w: 104, h: 104, draw: c => boulder(c, false) },
+    { name: 'armouredRock', w: 104, h: 104, draw: c => boulder(c, true) },
+    { name: 'capsule', w: 36, h: 48, draw: c => {
+      c.beginPath(); c.roundRect(-14, -21, 28, 42, 12);
+      c.lineWidth = 4; c.strokeStyle = '#20141b'; c.stroke(); c.fillStyle = '#fff'; c.fill(); c.clip();
+      for (const y of [-21, 12]) {
+        box(c, -14, y, 28, 9, '#734826'); box(c, -8, y, 19, 9, '#f3b34d'); box(c, 4, y, 4, 9, '#fff2b8');
+      }
+      box(c, -14, -13, 28, 26, '#12212b');
+      poly(c, [[1, -11], [-8, 2], [-1, 2], [-3, 11], [8, -3], [2, -3]], 1, '#fff');
+      box(c, 10, -8, 2, 14, '#c4deed');
     } },
     // A bite out of the roofs: ragged, black, with bent girders sticking out.
     { name: 'scar', w: 84, h: 56, draw: (c) => {
@@ -226,9 +255,9 @@ function specs(measure: (font: string, text: string) => number, city: readonly S
       const at = c.getTransform();
       c.putImageData(image, at.e - 67.5, at.f - 120);
     } },
-    { name: 'missile', w: 12, h: 25, draw: (c) => rocketShape(c, 10, 24, '#57c977', '#57c977') },
-    { name: 'mini-missile', w: 8, h: 14, draw: (c) => rocketShape(c, 6.5, 13, '#a9f0b8', '#57c977') },
-    { name: 'rocket', w: 20, h: 40, draw: (c) => rocketShape(c, 17, 38, '#ff5a47', '#ae7945') },
+    { name: 'missile', w: 24, h: 32, draw: c => rocketShape(c, '#4af28e', '#128369') },
+    { name: 'mini-missile', w: 24, h: 32, draw: c => rocketShape(c, '#afffa0', '#41b369') },
+    { name: 'rocket', w: 24, h: 32, draw: c => rocketShape(c, '#ff5632', '#b02227') },
   ];
   list.push(...shotShapes(), ...lightShapes(), ...enemySpecs(), ...machineParts(), ...city.filter(s => s.name === 'ghost'), ...lettering(measure));
   LOCK_SIZE.forEach((r, i) => list.push({ name: `lock${i as 0 | 1 | 2 | 3}`, w: r * 2 + 8, h: r * 2 + 8, draw: (c) => {

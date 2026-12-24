@@ -14,10 +14,23 @@ export class Arcs {
   private next = 0;
   private live = 0;
   private seed = 0;
+  private lastTick = -1;
+  private endX = 0;
+  private endY = 0;
+  private jump = 0;
+  calm = false;
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers) {}
 
-  clear(): void { for (const s of this.slots) s.life = 0; }
+  clear(): void { this.lastTick = -1; for (const s of this.slots) s.life = 0; }
+
+  /** A new bolt starts at a muzzle. Each jump starts where the last one ended. */
+  lightning(tick: number, x: number, y: number, toX: number, toY: number, tint: number, muzzle: boolean): void {
+    const follows = !muzzle && tick === this.lastTick && x === this.endX && y === this.endY;
+    this.jump = follows ? this.jump + 1 : muzzle ? 0 : 1;
+    this.endX = toX; this.endY = toY; this.lastTick = tick;
+    this.add(LIGHTNING, x, y, toX, toY, tint, WORLD * (0.4 + 1.55 / (1 + 0.55 * this.jump)));
+  }
 
   add(kind: number, x0: number, y0: number, x1: number, y1: number, tint: number, width = WORLD): void {
     const s = this.slots[this.next]!;
@@ -48,8 +61,8 @@ export class Arcs {
   private bolt(s: Arc, f: number, busy: boolean): void {
     const { fx, foeLight } = this.layers, { soft, glow, flare } = this.atlas, on = s.kind === STATIC ? foeLight : fx;
     const dx = s.x1 - s.x0, dy = s.y1 - s.y0, d = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / d, ny = dx / d;
-    const parts = clamp(Math.round(d / (busy ? 34 : 19)), 2, 16), wide = clamp(d * 0.17, 5, 26), shape = (Math.floor(s.age * 28) % 2) * 50 + s.seed;
-    const alpha = (f < 0.55 ? 1 : 1 - (f - 0.55) / 0.45) * (Math.floor(s.age * 56) % 3 === 2 ? 0.55 : 1), w = s.width * (1 - f * 0.4);
+    const parts = clamp(Math.round(d / (busy ? 34 : 19)), 2, 16), wide = clamp(d * 0.17, 5, 26), shape = this.calm ? s.seed : (Math.floor(s.age * 28) % 2) * 50 + s.seed;
+    const alpha = (f < 0.55 ? 1 : 1 - (f - 0.55) / 0.45) * (this.calm ? 0.7 : Math.floor(s.age * 56) % 3 === 2 ? 0.55 : 1), w = s.width * (1 - f * 0.4);
     let px = s.x0, py = s.y0;
     const fork = parts > 4 ? 1 + Math.floor(noise(shape) * (parts - 2)) : -1;
     for (let i = 1; i <= parts; i++) {
@@ -66,7 +79,7 @@ export class Arcs {
       px = qx; py = qy;
     }
     on.sprite(glow, s.x1, s.y1, 0.5 * w, 0.5 * w, 0, s.tint, alpha);
-    if (f < 0.4) on.sprite(flare, s.x1, s.y1, 0.75 * w, 0.75 * w, shape, WHITE, alpha);
+    if (!this.calm && f < 0.4) on.sprite(flare, s.x1, s.y1, 0.75 * w, 0.75 * w, shape, WHITE, alpha);
   }
 
   /** A white slash the length of the sky, then a green scar with two threads that unwind from it. */

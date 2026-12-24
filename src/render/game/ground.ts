@@ -16,7 +16,7 @@ export class Ground {
       const fade = clamp((left - 5) / 36, 0, 1) * strength * 0.72;
       if (kind === FIRE) this.fire(x, y, r * scale, seed, time, fade, busy);
       else if (kind === FROST) this.frost(x, y, r * scale, seed, time, fade);
-      else if (kind === PULL) this.pull(x, y, r * scale, time, fade);
+      else if (kind === PULL) this.pull(x, y, r, time, fade);
       else this.mine(x, y, r * scale, seed, time, fade);
     }
   }

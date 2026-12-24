@@ -5,6 +5,7 @@ import { POWER } from '../../data/power';
 import { LIGHTNING, type Arcs } from './arcs';
 import type { Atlas } from './atlas';
 import type { Effects } from './effects';
+import { bladePic, rocketScale } from './shots';
 import { AMBER, arc, clamp, extent, FILL, ICE, type Layers, lerp, WHITE } from './paint';
 
 const GOLD = 0xffd34d, SHOT = { ball: 0xffb45a, rocket: 0xff6a4a, beam: 0xff5a47, disc: 0x74c8ff } as const;
@@ -96,13 +97,17 @@ export class Power {
   }
 
   private flight(p: PowerState, f: PowerFlight, alpha: number, time: number): void {
-    const { shots, trails, fx } = this.layers, { soft, glow, rocket, blade, disc } = this.atlas;
+    const { shots, trails, fx } = this.layers, { soft, glow, rocket, disc } = this.atlas;
     const x = lerp(f.prevX, f.x, alpha), y = lerp(f.prevY, f.y, alpha), tint = f.perfect ? GOLD : SHOT[p.kind], turn = Math.atan2(f.vx, -f.vy);
     trails.line(soft, x - f.vx * 6, y - f.vy * 6, x, y, 4, 30, tint, 0, 0.9);
     fx.sprite(glow, x, y, 0.95, 0.95, 0, tint, 0.9);
-    if (p.kind === 'rocket') shots.sprite(rocket, x, y, 1.7, 1.7, turn, WHITE, 1);
-    else if (p.kind === 'disc') shots.sprite(blade, x, y, f.radius / 25, f.radius / 25, time * 22, WHITE, 1);
-    else { shots.sprite(disc, x, y, 30 / disc.w, 30 / disc.w, 0, tint, 1, FILL); fx.sprite(glow, x, y, 0.45, 0.45, 0, WHITE, 1); }
+    if (p.kind === 'rocket') {
+      const k = rocketScale(f.radius);
+      shots.sprite(rocket, x, y, k, k, turn, WHITE, 1);
+    } else if (p.kind === 'disc') {
+      const k = f.radius / 24;
+      shots.sprite(bladePic(this.atlas, f.radius * 2), x, y, k, k, time * 22, WHITE, 1);
+    } else { shots.sprite(disc, x, y, 30 / disc.w, 30 / disc.w, 0, tint, 1, FILL); fx.sprite(glow, x, y, 0.45, 0.45, 0, WHITE, 1); }
   }
 
   private threat(t: ThreatState, alpha: number, time: number): void {
