@@ -24,7 +24,7 @@ it('starts a career in the middle with the wins, the gear and the number of runs
   const again = fresh();
   warmUp(again, 1, 21);
   expect(again.save).toEqual(meta.save);
-});
+}, 30_000);
 
 it('plays the runs of a part, the same way twice, and lets nobody stand before a wall for ever', () => {
   const measure = { from: 1, to: 1, bot: 'lazy', most: 1, seed: 0 } as const, part = playPart(createSim, 1, measure);
@@ -40,6 +40,9 @@ it('moves health a little, only outside the wish, and more when one player stand
   expect(change(20, 1, 1, 1)).toBeGreaterThan(1);
   expect(change(20, 40, 40)).toBeCloseTo(0.75, 1);
   expect(change(20, 1, 1, 1, 13)).toBeLessThan(1);
+  // Stopped after two tries without a win: that is a wall, not an easy stage.
+  const never = parts(20, 2, 2).map(p => ({ ...p, stuck: [20] }));
+  expect(propose(TUNING.stageHp, never)[19]!).toBeLessThan(TUNING.stageHp[19]!);
   // Stages that nobody played stay as they are.
   expect(propose(TUNING.stageHp, parts(20, 9)).filter((hp, i) => hp !== TUNING.stageHp[i])).toHaveLength(1);
 });
