@@ -1,5 +1,5 @@
 import { ITEM_TIERS, SLOTS, type ItemKey, type ItemSlot, type ItemTier } from '../../contracts';
-import { quirkText } from '../../data/quirks';
+import { oddSocks, quirkText } from '../../data/quirks';
 import { MERGE, seenItem, SPECIAL_FROM } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
@@ -119,7 +119,7 @@ export function createItems(ctx: Ctx): Screen {
         info.form.needs ? h('p', 'pm-dim', `Grows at weapon tier ${tierName(info.form.needs)}`) : null);
       const display = h('div', 'pm-rack', h('div', 'pm-stand', name, living(info.outfit)), ...SLOTS.map(place));
       const sets = setBonuses(info);
-      const odd = SLOTS.every(slot => info.outfit.items[slot]) && new Set(SLOTS.map(slot => info.outfit.items[slot]?.set)).size === SLOTS.length;
+      const odd = oddSocks(info.outfit);
       const power = h('div', 'pm-power', h('span', '', symbol('energy', ICONS.energy), h('strong', '', `Power ${amount(info.power)}`)),
         odd ? h('span', '', 'Odd Socks · Quirks 25% more often') : sets.length ? keyed(button('pm-set-chip', () => { ctx.sound('tap'); ctx.sheet(setSheet(ctx)); }, 'Set bonus', ...sets.map(s => h('strong', '', s.label)), pic(ICONS.right)), 'sets') : null);
       const note = sleepNote(ctx);

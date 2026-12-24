@@ -99,7 +99,7 @@ export function baseHits(run: Battle) {
   while (state.hp > 0) {
     let first = -1;
     for (let i = 0; i < e.count; i++) {
-      if (e.y[i]! >= TUNING.baseLine && (first < 0 || e.id[i]! < e.id[first]!)) first = i;
+      if (e.hp[i]! > 0 && e.y[i]! >= TUNING.baseLine && (first < 0 || e.id[i]! < e.id[first]!)) first = i;
     }
     if (first < 0) break;
     const def = ENEMIES[e.kind[first]!]!;
@@ -112,6 +112,8 @@ export function baseHits(run: Battle) {
     if (!amount) { run.draft.gainEnergy(run, points); continue; }
     hurt(run, amount, def.id);
     onBaseHit(run);
+    // Thin Ice can drop an icicle on the next machine in line. Settle its slot first.
+    resolveDeaths(run);
     run.emit({ tick: state.tick, kind: 'base-hit', enemy: def.id, x, amount, hp: state.hp });
   }
 }

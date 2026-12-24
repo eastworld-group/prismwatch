@@ -74,8 +74,8 @@ export function drawIn(run: Battle, source: number, x: number, y: number, radius
 // Only original explosions enter here. Echoes, fire and mines use plain splash.
 export function blast(run: Battle, source: number, x: number, y: number, radius: number, amount: number,
   colour: Colour | FusionColour, exclude = -1, echo = 0, plain = false) {
-  const payback = run.combat.progress.clocks.wideLeft;
-  const wide = blastSize(run, x, y, radius, exclude), from = run.deaths.count;
+  const payback = !plain && run.combat.progress.clocks.wideLeft;
+  const wide = plain ? radius : blastSize(run, x, y, radius, exclude), from = run.deaths.count;
   splash(run, source, x, y, wide, amount, colour, exclude, false, plain, radius, payback ? wide / Q.double : wide);
   if (wide > radius) widerKills(run, from, x, y, radius);
   // What follows is a weapon's work again and gets its strength later.
