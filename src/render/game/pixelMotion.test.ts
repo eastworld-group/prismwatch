@@ -119,7 +119,7 @@ describe('the picture of a small machine', () => {
   });
 
   /** As if these had been drawn, each on a sheet of its own. */
-  const drawn = (...names: string[]) => { for (const n of names) { (SPRITES as Record<string, PixelSprite>)[n] = { sheet: n, box: [0, 0, 30, 30], pivot: [15, 15] }; setSheet(n, 64, 64); } };
+  const drawn = (...names: string[]) => { for (const n of names) delete (SPRITES as Record<string, PixelSprite>)[`${n}+`]; for (const n of names) { (SPRITES as Record<string, PixelSprite>)[n] = { sheet: n, box: [0, 0, 30, 30], pivot: [15, 15] }; setSheet(n, 64, 64); } };
   const alone = (id: string) => {
     const on = () => ({ sprite: vi.fn<Painter['sprite']>(), line() {}, quad() {} }), bodies = on(), foes = on(), other = on();
     const enemies = new Enemies(atlas, new Proxy({}, { get: (_, name) => name === 'bodies' ? bodies : name === 'foes' ? foes : other }) as Layers), pool = enemyPool();
@@ -140,6 +140,7 @@ describe('the picture of a small machine', () => {
   });
   it('gives a Crawler a head, an egg its shells and a fed rag picker its size, and falls back on the first picture', () => {
     drawn('machine/crawler', 'machine/crawler-head', 'machine/nest-egg', 'machine/nest-egg-mid', 'machine/ragpicker');
+    for (const missing of ['machine/nest-egg-small', 'machine/ragpicker-full']) delete (SPRITES as Record<string, PixelSprite>)[missing];
     const link = alone('crawler');
     link.pool.link[0] = 3;
     expect(link.sheets()).toEqual(['px-machine/crawler']);

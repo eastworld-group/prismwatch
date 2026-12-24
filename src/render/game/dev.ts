@@ -2,7 +2,7 @@
 // ?scene=NAME &speed=1|2|4 &hide=1 &freeze=SECONDS (holds the picture there) &items=r3 &partner=rook:2 &look=night|dusk|ice|furnace|void &effects=0.3
 // &aim=DEGREES from straight up &main=popgun|lance-laser|rail-driver|seeker-missiles
 // NAME: play fall landing burst volley beam elite crowd stress fusion won lost kinds foes tethers
-//       weapon&w=scorch-jet|rail-driver|arc-coil|gravity-charge|shield-pylon|siege-rocket  ground drones bolts wild core arrive
+//       foes&kinds=drummer,shutter  weapon&w=scorch-jet|rail-driver|arc-coil|gravity-charge|shield-pylon|siege-rocket  ground drones bolts wild core arrive
 //       boss&boss=rivetmaw&attack=clamp&half=1|2&hp=0.8&wind=0.6&lit=0.5&real=0&mini   strike|stopped (&boss &attack &half)  enter second death stun
 //       boss&spots=1&combo=7&last=1&gesture=slide|hold|order   lost&boss=rivetmaw   leave
 //       boss&trait=shell|plates|countdown|adapt|blink|descend|helpers|brood|engine|orbit (&main=weapon for adapt)
@@ -422,7 +422,7 @@ const start = () => {
         if (id === 'warden') E.shield[slot] = 1;
       }
     });
-  } else if (scene === 'foes') grid((['warden', 'splitter', 'mender', 'weaver', 'bomber'] as const).map(kindOf));
+  } else if (scene === 'foes') grid((query.get('kinds')?.split(',') as EnemyId[] | undefined ?? (['warden', 'splitter', 'mender', 'weaver', 'bomber'] as const)).map(kindOf));
   if (scene === 'tethers') { enemy(kindOf('mender'), 150, 300, 40); enemy(H, 260, 360, 60, false, 0.5); enemy(kindOf('mender'), 420, 240, 40); enemy(S, 340, 190, 40, false, 0.4); enemy(kindOf('bomber'), 120, 180, 40); enemy(kindOf('bomber'), 400, 460, 40); enemy(kindOf('weaver'), 260, 520, 30); E.shield[enemy(kindOf('warden'), 130, 520, 60)] = 1; enemy(kindOf('splitter'), 470, 340, 60); }
   if (scene === 'lost' && query.has('boss')) raise(num('hp', 0.17));
   if (scene === 'won' || scene === 'lost') { state.phase = scene; if (scene === 'lost') state.hp = 0; }
