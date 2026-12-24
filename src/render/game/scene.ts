@@ -294,7 +294,7 @@ export class BattleScene extends Phaser.Scene {
         else this.partnerTarget = 0;
       }
     }
-    partner.draw(this.clock, dt, aim, this.partnerBeams.heat, state.phase, this.entrance);
+    partner.draw(this.clock, dt, aim, this.partnerBeams.heat, state.phase, this.entrance, this.calm);
   }
 
   private met = 0;

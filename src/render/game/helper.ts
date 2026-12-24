@@ -48,11 +48,13 @@ export class Helper {
   flinch(force: number): void { this.hurt = Math.max(this.hurt, force); }
 
   angleTo(x: number, y: number): number {
-    return clamp(Math.atan2(x - PERCH.x - this.gun.x, PERCH.y + this.gun.y - y), -AIM_LIMIT, AIM_LIMIT);
+    // From where the gun is now: it moves while the helper hovers, tilts and flies in.
+    const { puppet, gun } = this, c = Math.cos(puppet.rotation), s = Math.sin(puppet.rotation);
+    return clamp(Math.atan2(x - puppet.x - gun.x * c + gun.y * s, puppet.y + gun.x * s + gun.y * c - y), -AIM_LIMIT, AIM_LIMIT);
   }
 
-  /** `entrance` runs from 1 to 0 while it flies in from the side. */
-  draw(time: number, dt: number, aim: number, heat: number, phase: Phase, entrance = 0): void {
+  /** `entrance` runs from 1 to 0 while it flies in from the side. `calm` leaves only the aiming and the poses. */
+  draw(time: number, dt: number, aim: number, heat: number, phase: Phase, entrance = 0, calm = false): void {
     const { puppet, gun } = this, prop = puppet.parts.get('prop')!, glow = puppet.parts.get('glow');
     this.turn = aim;
     this.lean += (aim - this.lean) * (1 - Math.exp(-6 * dt));
@@ -60,15 +62,15 @@ export class Helper {
     this.slump += ((phase === 'lost' ? 1 : 0) - this.slump) * (1 - Math.exp(-3.2 * dt));
     this.kick *= Math.exp(-12 * dt);
     this.hurt *= Math.exp(-6 * dt);
-    const { lean, kick, hurt, cheer, slump } = this, alive = 1 - slump;
+    const { lean, kick, hurt, cheer, slump } = this, alive = 1 - slump, play = calm ? 0 : 1;
     // Its own rhythm, so that it never moves in step with Rusty.
-    const x = PERCH.x - entrance * 150 + (Math.sin(time * 1.3) * 3 + lean * 5) * alive + hurt * Math.sin(time * 40) * 3;
-    const y = PERCH.y - entrance * 30 + Math.sin(time * 2.4) * 3.5 * alive - cheer * Math.abs(Math.sin(time * 5)) * 16 + slump * 34;
-    const tilt = clamp(lean * 0.22, -0.2, 0.2) * alive + entrance * 0.3 + cheer * Math.sin(time * 5) * 0.16 + slump * 0.35;
+    const x = PERCH.x - entrance * 150 + (Math.sin(time * 1.3) * 3 * play + lean * 5) * alive + hurt * Math.sin(time * 40) * 3 * play;
+    const y = PERCH.y - entrance * 30 + Math.sin(time * 2.4) * 3.5 * alive * play - cheer * (calm ? 8 : Math.abs(Math.sin(time * 5)) * 16) + slump * 34;
+    const tilt = clamp(lean * 0.22, -0.2, 0.2) * alive + entrance * 0.3 + cheer * Math.sin(time * 5) * 0.16 * play + slump * 0.35;
     puppet.setPosition(x, y);
     puppet.rotation = tilt;
     const wings = puppet.parts.get('wings');
-    if (wings) wings.rotation = Math.sin(time * 9) * 0.05 * alive;
+    if (wings) wings.rotation = Math.sin(time * 9) * 0.05 * alive * play;
     // The gun keeps its line while the body tilts.
     const turn = aim - tilt, dx = Math.sin(turn), dy = -Math.cos(turn), back = kick * 3;
     for (const part of [prop, glow]) if (part) { part.setPosition(gun.x - dx * back, gun.y - dy * back); part.rotation = turn; }

@@ -610,5 +610,13 @@ describe('robot motion', () => {
     expect(helper.muzzle.y).toBeGreaterThan(idle.y);
     helper.draw(0, 0.02, aim, 0, 'combat');
     expect(helper.muzzle.x).toBeGreaterThan(idle.x);
+    // Tilted and out of place, its gun still points at the target.
+    helper.draw(0.7, 0, helper.turn, 0, 'combat');
+    const line = helper.angleTo(300, 200);
+    helper.draw(0.7, 0, line, 0, 'combat');
+    expect(Math.atan2(300 - helper.muzzle.x, helper.muzzle.y - 200)).toBeCloseTo(line, 2);
+    // Without motion it holds still.
+    const at = (time: number) => { helper.draw(time, 0, 0, 0, 'combat', 0, true); return { ...helper.muzzle }; };
+    expect(at(1)).toEqual(at(2.3));
   });
 });

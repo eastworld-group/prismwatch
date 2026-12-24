@@ -73,7 +73,7 @@ export const FEATURE_UNLOCK: Readonly<Record<Feature, { readonly runs?: number; 
   crates: { runs: 1, title: 'Chests', text: 'Open them for items. Three alike make one better' },
   gun: { runs: 2, title: 'A real weapon', text: 'No more popgun. Choose how Rusty fights' },
   orders: { runs: 4, title: 'Missions', text: 'Three small goals that pay coins. A new one arrives when you finish one' },
-  heroes: { runs: 15, title: 'Build a helper', text: 'All six pieces of a set build a small robot that flies and fights beside Rusty' },
+  heroes: { runs: 15, title: 'Build a helper', text: 'Four matching pieces of gear, any weapon and any backpack build a small robot that fights beside Rusty' },
   turrets: { stage: 2, title: 'Wall guns', text: 'Buy guns for the city wall. They fire on their own' },
   patrol: { stage: 1, title: 'Patrol', text: 'Rusty gathers coins while you are away' },
   endless: { stage: 3, title: 'Endless', text: 'No final wave. How far can you get?' },

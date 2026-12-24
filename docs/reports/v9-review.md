@@ -49,3 +49,13 @@ Three audits looked for problems in version 8 (rules, screens and speed, game st
 | The list of old runs did not make room for the run in progress | Fixed |
 | "Delete all progress" stopped halfway with blocked storage | Fixed |
 | The weapon rack lost the focus and stayed silent for screen readers | Fixed |
+
+## Small helpers instead of a second Rusty
+Codex drew them, the lead wired them in and Codex reviewed the wiring.
+
+| Finding | Result |
+|---|---|
+| The gun aimed from its resting place, not from where it was | Fixed, with a test |
+| Hovering went on with reduced motion | Fixed, with a test |
+| The unlock text asked for more pieces than the rules do | Fixed |
+| The helper's button lies over the box of Rusty's button | Rejected: only over the empty corner beside his legs, where the player sees the helper |
