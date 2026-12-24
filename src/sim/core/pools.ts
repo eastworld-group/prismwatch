@@ -32,6 +32,8 @@ export function projectilePool() {
     target: new Uint32Array(n), targetSlot: new Uint16Array(n),
     aimX: new Float64Array(n), aimY: new Float64Array(n),
     source: new Uint16Array(n), rank: new Uint8Array(n), secondary: new Uint8Array(n),
+    /** How many ticks in all a helper shot has had nothing to hunt. */
+    idle: new Uint16Array(n),
   };
 }
 

@@ -74,6 +74,27 @@ function coast(run: Battle, i: number) {
   if (x < 0 || x > FIELD_W || y < 0 || y > FIELD_H) run.removeShot(i);
 }
 
+/** With nothing left to hunt, a helper shot circles above the city for a while, then leaves at the top. Each keeps its own distance, so they do not fly in one heap. */
+function circle(run: Battle, i: number, speed: number) {
+  const p = run.state.projectiles, { ticks, x, y, near, step, rings, turn } = COMBAT.waiting;
+  const leaving = ++p.idle[i]! > ticks;
+  const dx = p.x[i]! - x, dy = p.y[i]! - y, distance = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+  const radius = near + p.id[i]! % rings * step, pull = Math.max(-1, Math.min(1, (radius - distance) / radius));
+  const scale = speed / distance / Math.sqrt(1 + pull * pull);
+  const toX = leaving ? 0 : (dx * pull - dy) * scale, toY = leaving ? -speed : (dy * pull + dx) * scale;
+  let vx = p.vx[i]! + (toX - p.vx[i]!) * turn, vy = p.vy[i]! + (toY - p.vy[i]!) * turn;
+  const now = Math.sqrt(vx * vx + vy * vy);
+  // It has no direction yet when it starts under an empty sky.
+  if (now < 0.01) { vx = 0; vy = -speed; } else { vx *= speed / now; vy *= speed / now; }
+  p.vx[i] = vx;
+  p.vy[i] = vy;
+  if (leaving) return coast(run, i);
+  p.prevX[i] = p.x[i]!;
+  p.prevY[i] = p.y[i]!;
+  p.x[i]! += vx;
+  p.y[i]! += vy;
+}
+
 function slug(run: Battle, i: number, stats: Stats) {
   const { projectiles: p, enemies: e } = run.state;
   const wall = p.source[i]! >= WALL;
@@ -178,7 +199,8 @@ export function flyProjectiles(run: Battle) {
     const enemy = trackedEnemy(run, i, !lob && (source >= WALL || searching || wait || rank >= 2), aimed);
     if (enemy < 0 && !lob) {
       if (searching || source >= WALL) coast(run, i);
-      else if (!wait) run.removeShot(i);
+      else if (wait) circle(run, i, drone ? COMBAT.droneSpeed : stats.speed!);
+      else run.removeShot(i);
       continue;
     }
     const dx = p.aimX[i]! - p.x[i]!, dy = p.aimY[i]! - p.y[i]!;

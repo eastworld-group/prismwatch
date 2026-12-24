@@ -38,6 +38,7 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
   p.source[i] = source;
   p.secondary[i] = Number(secondary);
   p.rank[i] = rank;
+  p.idle[i] = 0;
   run.combat.lives[i] = lives;
   p.damage[i] = amount;
   p.x[i] = p.prevX[i] = x;

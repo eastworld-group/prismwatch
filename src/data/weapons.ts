@@ -125,6 +125,8 @@ export const COMBAT = {
   mineTicks: 60, mineRadius: 85, pullRadius: 110, jumpRange: 130, jumpShare: 0.5,
   freezeTicks: 45, slowTicks: 60, burnTicks: 90,
   bladeSpread: 0.055, boulderSpread: 0.3, boulderClimb: 0.7, rocketSpread: 0.4,
+  /** Where helper shots circle while nothing is in reach, and for how many ticks in all before they fly off. */
+  waiting: { ticks: 180, x: 270, y: 330, near: 90, step: 28, rings: 5, turn: 0.12 },
   droneSpeed: 9, droneTurn: 0.25,
   /** One shot can hit hundreds. Only this many of its hits also burst, or a crowd would cost its own size squared. */
   burstsPerShot: 12,

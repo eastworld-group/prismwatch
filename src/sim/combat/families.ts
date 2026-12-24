@@ -11,6 +11,7 @@ import { worth } from './power';
 import { isBoss } from './state';
 import { useSkill } from './skills';
 import { freeze } from './statuses';
+import { seekers, target } from './targeting';
 
 /** Counts the card just picked. The third and the sixth of a family change the whole run. */
 export function joinFamily(run: Run, card: CardDef) {
@@ -53,7 +54,8 @@ export function familyClocks(run: Battle) {
   if (!e.count) return;
   for (const id of ['escort', 'wingmen'] as const) {
     const p = due(id);
-    if (p) { clocks[id] = 0; salvo(run, p.count!, worth(run, p.seconds!)); }
+    // Helpers hold their fire until there is something to hit.
+    if (p && target(run, seekers) >= 0) { clocks[id] = 0; salvo(run, p.count!, worth(run, p.seconds!)); }
   }
   const frost = due('frost');
   if (frost) for (const i of lowest(run, frost.count!, false)) {
