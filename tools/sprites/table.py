@@ -162,18 +162,6 @@ NOSE_FIRST = dict(warhead=-17, dart=0)
 SLANTS = (0, 15, 30, 45)
 BIG = 1.6            # elites: as much larger as in the rules, in the same pixels
 
-# ---- Shots -------------------------------------------------------------------------------------------------------
-# hero/shots/<file>.png, already at true size (24 x 24), so they are taken over pixel by pixel. They point up.
-# part: (left, top, right, bottom) when only one piece of the picture is wanted. turns: drawn in every direction.
-# wide: as wide as this, for what grows with its rule. The game takes the size that fits best.
-SHOTS = {
-    'missile': dict(file='swarm', part=(7, 0, 17, 13), turns=True), 'charge': dict(file='void'), 'saw': dict(file='saw'),
-    'rocket-1': dict(file=['rocket-1', 'rocket'], turns=True), 'rocket-2': dict(file=['rocket-2', 'rocket'], turns=True),
-    'rocket-3': dict(file=['rocket-3', 'rocket'], turns=True), 'rocket-4': dict(file=['rocket-4', 'rocket'], turns=True),
-}
-SHOTS.update({f'blade-{_w}': dict(file='blade', wide=_w) for _w in (22, 34, 44, 58)})
-SHOTS.update({f'boulder-{_w}': dict(file='boulder', wide=_w) for _w in (22, 40, 56, 72)})
-
 # ---- Things ------------------------------------------------------------------------------------------------------
 # (sheet, prefix, folder, name of the file, how large its longer side is in sprite pixels). With a pair for the size the
 # whole picture counts, so that pictures of one thing keep the same scale: its width there, and its width in sprite pixels.

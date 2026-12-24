@@ -150,30 +150,6 @@ export function scorch(on: Painter, atlas: Atlas, x: number, y: number, w: numbe
   }
 }
 
-const STEP = Math.PI / 12;
-const shots = new Map<string, readonly Pic[] | null>();
-/** A flying thing pointing where it flies: seven true drawings from up to right, and their mirror images. Null while there is no picture. */
-export function shotPic(name: string, turn: number): Pic | null {
-  let all = shots.get(name);
-  if (all === undefined) {
-    if (SPRITES[`shot/${name}`] && !sprite(`shot/${name}`)) return null;
-    const list = [0, 15, 30, 45, 60, 75, 90].map((t) => sprite(t ? `shot/${name}#${t}` : `shot/${name}`)).filter((s) => s !== null);
-    shots.set(name, all = list.length ? list.flatMap((s) => [cut(s), cut(s, true)]) : null);
-  }
-  if (!all) return null;
-  if (all.length < 14) return all[0]!;
-  const full = Math.PI * 2, t = turn - Math.round(turn / full) * full, side = t < 0 ? 1 : 0, n = Math.round(Math.abs(t) / STEP);
-  return n <= 6 ? all[n * 2 + side]! : upended(all[(12 - n) * 2 + side]!);
-}
-/** The size of a thing that grows, nearest to `across` field units: a name for `shotPic`. */
-export function sized(name: string, sizes: readonly number[], across: number): string {
-  const wanted = across / grid.unit;
-  return `${name}-${sizes.reduce((best, s) => Math.abs(s - wanted) < Math.abs(best - wanted) ? s : best)}`;
-}
-export const BLADES = [22, 34, 44, 58], BOULDERS = [22, 40, 56, 72];
-/** How long a sprite is, in field units. */
-export const long = (name: string): number => (sprite(`shot/${name}`)?.box[3] ?? 0) * grid.unit;
-
 /** The sprite of a boss for its size, or undefined when none was drawn. */
 const MARK: Readonly<Record<BossPicture, string>> = { stand: '', move: '+', strike: '!' };
 const nameOf = (id: string, small: boolean, picture: BossPicture = 'stand') => [`boss/${id}${MARK[picture]}${small ? '@small' : ''}`].concat(small ? `boss/${id}@small` : [], `boss/${id}`).find((n) => SPRITES[n]);

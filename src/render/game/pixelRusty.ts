@@ -17,15 +17,6 @@ import { BLADE, BOULDER, CHARGE, MISSILE, QUEEN, RING, ROCKET, SLUG, WAVE } from
 const TURN = 0.16;
 /** Switch at 28 degrees, with a six-degree band in which the last choice wins. */
 const RADIANS = Math.PI / 180, AIM = 28, BAND = 3, MIN_HOLD = 0.15;
-/** Seconds between two flashes that a steady beam draws at the muzzle. */
-const FLICKER = 0.06;
-/** The flash of a shot, in sprite pixels: a core and a cross that grows and breaks up. */
-const FLASH: readonly (readonly (readonly [number, number, number, number])[])[] = [
-  [[-2, -2, 4, 4], [-5, -1, 10, 2], [-1, -5, 2, 10]],
-  [[-3, -3, 6, 6], [-7, -1, 14, 2], [-1, -7, 2, 14], [-4, -4, 2, 2], [2, -4, 2, 2], [-4, 2, 2, 2], [2, 2, 2, 2]],
-  [[-8, -1, 3, 2], [5, -1, 3, 2], [-1, -8, 2, 3], [-1, 5, 2, 3], [-5, -5, 2, 2], [3, -5, 2, 2], [-5, 3, 2, 2], [3, 3, 2, 2]],
-];
-const FLASH_LIFE = 0.11;
 /** How long the pose of a shot holds. */
 const SHOT = 2 / POSES;
 /** Shots closer together than this make him rattle, and before slower ones than `CALM` he gets ready for `WIND` seconds. */
@@ -144,8 +135,6 @@ export class PixelRusty {
   private beat = 9;
   private gap = 9;
   private before = 0;
-  private flash = 9;
-  private beam = 0;
   private blink = 9;
   private x0 = 0;
   private y0 = 0;
@@ -180,8 +169,8 @@ export class PixelRusty {
   clear(): void {
     this.launches.clear();
     const { move } = this;
-    move.cheer = move.slump = move.hurt = move.force = this.turn = this.beam = this.lit = this.empty = 0;
-    move.since = move.leap = this.flash = this.full = this.beat = this.gap = this.blink = 9;
+    move.cheer = move.slump = move.hurt = move.force = this.turn = this.lit = this.empty = 0;
+    move.since = move.leap = this.full = this.beat = this.gap = this.blink = 9;
     this.before = 0;
     move.rapid = move.up = false;
     this.raised = null;
@@ -197,7 +186,7 @@ export class PixelRusty {
     const { move } = this;
     // A second weapon does not make a strong kick smaller.
     if (move.since > 0.05 || force > move.force) move.force = force;
-    move.since = this.flash = 0;
+    move.since = 0;
     this.lit = 1;
     if (force > 2.4) move.leap = 0;
   }
@@ -245,7 +234,7 @@ export class PixelRusty {
     move.alert = alert;
     move.time = time;
     move.calm = this.calm();
-    move.since += dt; move.leap += dt; this.beat += dt; this.flash += dt; this.blink += dt;
+    move.since += dt; move.leap += dt; this.beat += dt; this.blink += dt;
     if (this.empty > 0) this.empty -= dt; else this.full += dt;
     if (this.beat > RAPID * 1.5) move.rapid = false;
     move.beam = heat > 0.1;
@@ -257,7 +246,6 @@ export class PixelRusty {
     const look = this.picture(aim, dt, phase), faces = look.faces ?? -1;
     this.turn = aim;
     if (Math.abs(aim) > TURN && !lost) this.facing = Math.sign(aim) === faces ? 1 : -1;
-    if (move.beam && (this.beam += dt) > FLICKER * 2) { this.beam = 0; this.flash = Math.min(this.flash, FLASH_LIFE / 3); }
     const { unit } = grid, { facing } = this, x0 = this.x0 = snap(STAND.x), y0 = this.y0 = snap(STAND.y);
     pieces(look, move, 1, parts);
     layer.clear();
@@ -271,8 +259,6 @@ export class PixelRusty {
     mouth(look, move, this.at);
     this.muzzle.x = x0 + this.at.x * facing * unit;
     this.muzzle.y = y0 + this.at.y * unit;
-    const step = Math.floor((this.flash / FLASH_LIFE) * FLASH.length);
-    if (step < FLASH.length && !lost) this.star(step);
   }
 
   private cut(p: Piece, y: number, h: number): Pic {
@@ -293,12 +279,4 @@ export class PixelRusty {
     const { unit } = grid, { solid } = this.atlas, left = Math.round(this.facing > 0 ? x : -x - w), top = Math.round(y);
     this.layer.sprite(solid, this.x0 + (left + w / 2) * unit, this.y0 + (top + h / 2) * unit, (w * unit) / solid.w, (h * unit) / solid.h, 0, tint, 1, FILL);
   };
-
-  private star(step: number): void {
-    const { unit } = grid, { layer, atlas: { solid } } = this, mx = snap(this.muzzle.x), my = snap(this.muzzle.y);
-    FLASH[step]!.forEach(([x, y, w, h], i) => {
-      const tint = step === 2 ? 0xffb347 : i === 0 ? 0xfffbe0 : 0xffd45e;
-      layer.sprite(solid, mx + (x + w / 2) * unit, my + (y + h / 2) * unit, (w * unit) / solid.w, (h * unit) / solid.h, 0, tint, 1, FILL);
-    });
-  }
 }

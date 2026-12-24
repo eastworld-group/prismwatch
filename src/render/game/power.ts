@@ -6,9 +6,8 @@ import { POWER } from '../../data/power';
 import { LIGHTNING, type Arcs } from './arcs';
 import type { Atlas } from './atlas';
 import type { Effects } from './effects';
-import { BLADES, shotPic, sized } from './pixelFoes';
-import { drawBit, fine, grid, snap } from './pixels';
-import { bladePic, rocketScale, turned } from './shots';
+import { drawBit, grid, snap } from './pixels';
+import { bladePic, rocketScale } from './shots';
 import { AMBER, clamp, extent, FILL, ICE, type Layers, lerp, WHITE } from './paint';
 
 const GOLD = 0xffd34d, SHOT = { ball: 0xffb45a, rocket: 0xff6a4a, beam: 0xff5a47, disc: 0x74c8ff } as const;
@@ -113,12 +112,11 @@ export class Power {
     trails.line(soft, x - f.vx * 6, y - f.vy * 6, x, y, 4, 30, tint, 0, 0.9);
     fx.sprite(glow, x, y, 0.95, 0.95, 0, tint, 0.9);
     if (p.kind === 'rocket') {
-      // One size longer than his ordinary rocket, never wider than the city can see past.
-      const pixel = shotPic(`rocket-${f.perfect ? 4 : 3}`, turn), k = rocketScale(f.radius);
-      if (pixel) shots.sprite(pixel, fine(x), fine(y), grid.unit, grid.unit, 0, WHITE, 1); else shots.sprite(rocket, x, y, k, k, turn, WHITE, 1);
+      const k = rocketScale(f.radius);
+      shots.sprite(rocket, x, y, k, k, turn, WHITE, 1);
     } else if (p.kind === 'disc') {
-      const k = f.radius / 24, pixel = shotPic(sized('blade', BLADES, f.radius * 2), 0);
-      if (pixel) shots.sprite(pixel, x, y, grid.unit, grid.unit, turned(time * 22), WHITE, 1); else shots.sprite(bladePic(this.atlas, f.radius * 2), x, y, k, k, time * 22, WHITE, 1);
+      const k = f.radius / 24;
+      shots.sprite(bladePic(this.atlas, f.radius * 2), x, y, k, k, time * 22, WHITE, 1);
     } else { shots.sprite(disc, x, y, 30 / disc.w, 30 / disc.w, 0, tint, 1, FILL); fx.sprite(glow, x, y, 0.45, 0.45, 0, WHITE, 1); }
   }
 

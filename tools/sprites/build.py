@@ -57,7 +57,10 @@ def jobs(base):
                 key = pose.relative_to(base / 'hero')
                 keys = (str(key), f'hero/{key}', str(key.with_suffix('')), look + tag, f'rusty/{look}{tag}')
                 point = next((muzzles[k] for k in keys if k in muzzles), None)
+                opts.pop('lens', None)
                 if isinstance(point, dict):
+                    if 'lens' in point:
+                        opts['lens'] = point['lens']
                     point = [point['x'], point['y']] if 'x' in point and 'y' in point else point.get('muzzle')
                 if point is not None:
                     opts['muzzle'] = point
@@ -103,9 +106,6 @@ def jobs(base):
         yield f'bit/{bit}', path, 'battle', dict(kind='bit', wide=wide)
         if path:
             yield f'bit/{bit}+', find(base, bit + '-move', 'bits'), 'battle', dict(kind='bit', wide=wide, like=str(path), optional=True)
-    for shot, row in table.SHOTS.items():
-        for turn in range(0, 91, 15) if row.get('turns') else (0,):
-            yield f'shot/{shot}' + (f'#{turn}' if turn else ''), find(base, row['file'], 'hero/shots'), 'battle', dict(row, kind='shot', turn=turn, optional=turn > 0)
     for sheet, prefix, folder, name, side in table.THINGS:
         size = dict(whole=side) if isinstance(side, tuple) else dict(longest=side)
         yield f'{prefix}/{name}', find(base, name, folder), sheet, dict(size, kind='thing', optional=prefix in ('icon-plain', 'icon-grand'))
@@ -250,38 +250,9 @@ def ramp(sprite, colours):
     return Image.fromarray(a)
 
 
-def grown(sprite, wide):
-    """A small picture made larger in the same pixels: doubled with its slopes kept clean, then brought down to size."""
-    a = np.array(sprite)
-    while a.shape[1] < wide:
-        code = np.unique(a.reshape(-1, 4), axis=0, return_inverse=True)[1].reshape(a.shape[:2])
-        p = np.pad(code, 1, mode='edge')
-        up, down, left, right = p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]
-        big = np.repeat(np.repeat(a, 2, 0), 2, 1)
-        up_a, down_a = np.roll(a, 1, 0), np.roll(a, -1, 0)
-        for at, source, m in (((0, 0), up_a, (left == up) & (left != down) & (up != right)), ((0, 1), up_a, (up == right) & (up != left) & (right != down)),
-                              ((1, 0), down_a, (down == left) & (down != right) & (left != up)), ((1, 1), down_a, (right == down) & (right != up) & (down != left))):
-            corner = big[at[0]::2, at[1]::2]
-            corner[m] = source[m]
-        a = big
-    h, w = a.shape[:2]
-    tall = round(h * wide / w)
-    return Image.fromarray(a[((np.arange(tall) + .5) * h // tall).astype(int)][:, ((np.arange(wide) + .5) * w // wide).astype(int)])
-
-
 def make(job):
     name, path, sheet, o = job
     image = opened(path)
-    if o['kind'] == 'shot':
-        if max(image.size) <= 64:
-            sprite = pixel.plain(image.crop(o['part']) if 'part' in o else image)
-            if 'wide' in o:
-                sprite = grown(sprite, o['wide'])
-        else:
-            y0, y1, _, _ = bounds(image)
-            sprite = pixel.cut(image, (y1 - y0) / 24)[0]
-        sprite = pixel.turned(sprite, o['turn'])
-        return name, sprite, {'pivot': [sprite.width // 2, sprite.height // 2]}, None
     if o['kind'] == 'machine':
         whole = pixel.straight(image, -o['lean']) if o['lean'] else image
         y0, y1, x0, x1 = bounds(o.get('like') or whole)
@@ -519,7 +490,8 @@ def main():
         if e['sheet'] == 'frames':
             continue
         d = e['data']
-        if name.startswith('rusty/') and 'lens' not in d:
+        # In the raised pictures his helmet is anywhere, so only a marked place counts.
+        if name.startswith('rusty/') and 'lens' not in d and '^' not in name:
             place = lens(done[name][1], d, table.HERO_MENU if name.endswith('@menu') else table.HERO)
             d = dict(d, **({'lens': place} if place else {}))
         extra = ''.join(f", {k}: {json.dumps(d[k])}" for k in ('faces', 'belt', 'muzzle', 'wind', 'lens', 'lamp', 'soot') if k in d)

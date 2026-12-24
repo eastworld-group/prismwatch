@@ -105,7 +105,6 @@ it('uses the firing barrel for the kick, flash and beam, on either side', async 
     expect(show(rusty, side * 15, 0)).toBe('^!');
     expect(rusty.muzzle.x).toBeCloseTo(snap(STAND.x) + side * 9.5 * grid.unit);
     expect(rusty.muzzle.y).toBeCloseTo(snap(STAND.y) - 62.5 * grid.unit);
-    expect(lights.at(-1)).toEqual([snap(rusty.muzzle.x), snap(rusty.muzzle.y)]);
     expect(rusty.lit).toBeGreaterThan(0);
     expect(show(rusty, side * 15, 0.3, 1)).toBe('^!');
     expect(show(rusty, side * 50, 0.01, 1)).toBe('!');

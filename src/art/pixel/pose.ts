@@ -119,6 +119,8 @@ export function posture(sprite: PixelSprite, move: Move, size = 1, out: Pose = P
       lean = -faces * hit; hip = hit > 3 ? -faces * 2 : 0; down = hit > 3 ? 1 : 2; gust = 3;
     }
   }
+  // He is drawn coiled for the swing, with his weapon low behind him: that picture holds as it is.
+  if (sprite.wind) down = lean = hip = 0;
   out.down = down * size; out.head = out.down; out.lean = lean * size; out.hip = hip * size; out.hop = hop * size; out.landed = landed; out.gust = gust * size;
   return out;
 }
