@@ -2,15 +2,15 @@ import { expect, test, vi } from 'vitest';
 import { TRACKS, type RenderFrame, type Track } from '../contracts';
 import { ENEMIES, TUNING, SET_DEFS, gunWeapon } from '../data';
 import { player } from './index';
-import { mixer } from './mixer';
+import { mixer, spacing } from './mixer';
 import { perform, rate, write, type Scene } from './music';
 import { effects, sound } from './synth';
 
 function fake() {
   function node() {
     return {
-      disconnected: false,
-      connect(other: unknown) { return other; },
+      disconnected: false, to: undefined as unknown,
+      connect(other: unknown) { this.to = other; return other; },
       disconnect() { this.disconnected = true; },
     };
   }
@@ -290,4 +290,50 @@ test('Cosmo fire ids pass through, with wall-clock limits across 4x bursts', () 
     expect(sources.length).toBe(weapon === 'big-bang' ? 2 : weapon === 'ray-gun' ? 4 : 3);
     expect(sources[0]!.buffer.duration).toBeCloseTo(sound(weapon).length/rate);
   }
+});
+
+test('an alert dips the shooting but not the prize of the same tap, and a held whistle leaves the music alone', () => {
+  const {mix,sources} = fake();
+  const bus = () => (sources.at(-1)!.to as {to: {gain: {value: number}}}).to;
+  mix.play('siege-rocket');
+  const shooting = bus();
+  mix.play('hit');
+  expect(bus()).toBe(shooting);
+  mix.play('boss-mark');
+  const whole = bus();
+  expect(whole).not.toBe(shooting);
+  for (const k of ['power-gold','boss-death','coins','breach'] as const) {
+    mix.play(k);
+    expect(bus(), k).toBe(whole);
+  }
+  const held = fake(), dips = vi.fn();
+  held.mix.schedule('battle','march');
+  held.ctx.currentTime = 1;
+  held.mix.schedule('battle','march');
+  // Gain, music, echo, wet, dip.
+  type Link = {to: Link; gain: {cancelScheduledValues: () => void}};
+  (held.sources[0]!.to as Link).to.to.to.to.gain.cancelScheduledValues = dips;
+  held.mix.play('whistle',1,true);
+  expect(dips).not.toHaveBeenCalled();
+  held.mix.play('threat');
+  expect(dips).toHaveBeenCalled();
+});
+
+test('the last phase of a boss roars and leaves the attack warning free', () => {
+  const {ctx,mix,sources} = fake();
+  const frame = (kind: string) => mix.frame({state:{config:{},weapons:[],phase:'combat',cards:[],wave:15,hp:5,maxHp:5},
+    events:[{kind}]} as unknown as RenderFrame);
+  frame('boss-last');
+  ctx.currentTime = .1;
+  frame('boss-warning');
+  expect(sources.map(s => s.buffer.duration)).toEqual((['boss-start','boss-warning'] as const).map(k => sound(k).length/rate));
+});
+
+test('shooting keeps its pace at x2 with the voices that split off a shared weapon', () => {
+  for (const [own, shared] of [['boulder-thrower','siege-rocket'],['great-saw','buzz-blade'],['wall-hammer','buzz-blade'],
+    ['prism-splitter','lance-laser']] as const) expect(spacing[own], own).toBe(spacing[shared]);
+  const {mix,sources} = fake();
+  mix.frame({state:{config:{},weapons:[],phase:'combat',cards:[],wave:1,hp:5,maxHp:5},
+    events:Array(4).fill({kind:'fire',slot:0,weapon:'siege-rocket'})} as unknown as RenderFrame);
+  expect((sources[0]!.to as {gain: {value: number}}).gain.value).toBeCloseTo(1.24);
 });

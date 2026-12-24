@@ -76,8 +76,8 @@ function compare(rows: ReturnType<typeof measure>[]) {
   }));
 }
 
-// Dry, full-slider stress estimate. Repeat at each real-time cooldown,
-// even if the simulation sends hundreds of events per frame. Include
+// Dry, full-slider stress estimate. Repeat as fast as the cooldown and the
+// two voices of a sound allow, at the gain of a crowded frame. Include
 // attack/release of the two ducking buses but omit room and pitch jitter.
 function stress(key: 'boss-mark'|'boss-warning'|'threat') {
   const bar = perform(write('neon','boss',0,1,11));
@@ -85,8 +85,9 @@ function stress(key: 'boss-mark'|'boss-warning'|'threat') {
   const music = bar.channels[0], combat = new Float32Array(music.length);
   for (const k of ['arc-coil','seeker-missiles','siege-rocket','small','medium','large','hit','death','power-hit'] as const) {
     const data = sound(k);
-    for (let t = 0; t < combat.length; t += Math.round(spacing[k]!*rate)) {
-      for (let j = 0; j < data.length && t+j < combat.length; j++) combat[t+j]! += data[j]!;
+    const step = Math.ceil(Math.max((spacing[k] ?? .055)*rate, data.length/2));
+    for (let t = 0; t < combat.length; t += step) {
+      for (let j = 0; j < data.length && t+j < combat.length; j++) combat[t+j]! += 1.48*data[j]!;
     }
   }
   const signal = sound(key), start = Math.round(.5*rate);

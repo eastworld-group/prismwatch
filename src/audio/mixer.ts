@@ -1,7 +1,7 @@
 import type { CardEffect, RunConfig, RenderFrame, SimEvent, Track } from '../contracts';
 import { ENEMIES, TUNING } from '../data';
 import { perform, rate, room, write, type Scene } from './music';
-import { weapons as weaponKeys, loops, sound, type Effect } from './synth';
+import { loops, sound, type Effect } from './synth';
 
 const warhead = ENEMIES.findIndex(e => e.id === 'warhead');
 const whistleLine = TUNING.baseLine * 2 / 3;
@@ -32,7 +32,8 @@ function cue(e: SimEvent, counting: boolean, main?: Effect): Effect | undefined 
       return e.elite ? 'elite' : 'death';
     case 'boss-attack': return e.stopped ? 'stopped' : 'breach';
     case 'boss-second': return 'boss-half';
-    case 'boss-last': return 'boss-warning';
+    // Not the attack warning: it would cry wolf, and its cooldown could swallow a real one.
+    case 'boss-last': return 'boss-start';
     case 'boss-tap': return 'boss-mark';
     case 'boss-combo': return 'power-gold';
     case 'boss-leave': return 'courier';
@@ -77,7 +78,6 @@ const quiet = new Set<Effect>(['hit', 'small', 'death', 'count', 'tap']);
 const alerts = new Set<Effect>(['boss-warning','boss-mark','threat','whistle']);
 const duck = new Set<Effect>([...alerts, 'fusion', 'boss-start','boss-half','boss-death',
   'chest-legendary','chest-mythic','world-reached']);
-const weapons = new Set<Effect>(weaponKeys);
 const rewards = new Set<Effect>(['coins', 'win', 'loss', 'chest-legendary', 'chest-mythic', 'world-reached']);
 const protectedCues = new Set<Effect>([
   ...duck, 'item-look', 'chest-prime', 'chest-tremble', 'courier', 'stopped', 'breach', 'power-ready',
@@ -88,13 +88,13 @@ export const spacing: Partial<Record<Effect, number>> = {
   popgun: .115, 'seeker-missiles': .16, 'siege-rocket': .26, 'buzz-blade': .18,
   'rail-driver': .2, 'arc-coil': .145, 'gravity-charge': .3, barrier: .2,
   'lance-laser': .085, 'cryo-beam': .1, 'scorch-jet': .12,
-  'boulder-thrower': .32, 'great-saw': .29, 'wall-hammer': .34, 'prism-splitter': .13,
-  'ray-gun': .31, 'sonic-horn': .38, 'big-bang': .82, 'boss-mark': .105, 'boss-warning': .22,
-  'power-hit': .22, 'power-shot': .24, 'power-gold': .3, bomb: .36, threat: .24,
+  // As fast as the weapon each of these shares its simulation id with.
+  'boulder-thrower': .26, 'great-saw': .18, 'wall-hammer': .18, 'prism-splitter': .085,
+  'ray-gun': .31, 'sonic-horn': .38, 'big-bang': .82, 'boss-mark': .105, 'boss-warning': .22, threat: .24,
   whistle: 0, crack: .09, thud: .15, hit: .15, death: .076, small: .085, medium: .12, large: .17,
 };
 
-export const alertMix = { combat: .14, music: .18, attack: .003 };
+export const alertMix = { combat: .1, music: .18, attack: .003 };
 export const limit = (x: number) => .96*Math.tanh(Math.max(-1,Math.min(1,x))*1024/850);
 
 export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
@@ -139,9 +139,11 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
       fade(oldest, .012);
       active.delete(oldest);
     }
+    // An alert dips the shooting. Prizes, boss cues and rewards that land on the same tap stay whole.
+    const bus = key === 'music' ? music : priority >= 3 ? fx : combat;
     const src = ctx.createBufferSource(), gain = ctx.createGain();
     src.buffer = data;
-    src.connect(gain).connect(key === 'music' ? music : alerts.has(key) ? fx : combat);
+    src.connect(gain).connect(bus);
     const v: Voice = { key, src, gain, priority, clean() {
       src.onended = null;
       src.disconnect();
@@ -169,7 +171,8 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
     for (const v of active) if (v.key === key && ++occupied >= 2) return;
     let data = buffers.get(key);
     if (!data) buffers.set(key, data = buffer(sound(key)));
-    const special = duck.has(key);
+    // A held whistle starts for every warhead, and would keep the music pumping.
+    const special = !loop && duck.has(key);
     const priority = alerts.has(key) ? 5 : rewards.has(key) ? 4 : protectedCues.has(key) ? 3
       : loop ? 2 : quiet.has(key) ? 0 : 1;
     const v = voice(key, data, priority);
@@ -190,7 +193,7 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
     v.src.loop = loop;
     v.src.playbackRate.value = special || loop ? 1 : .977 + Math.random()*.046;
     if (key === 'whistle' && !loop) v.src.playbackRate.setTargetAtTime(.5, now, .7);
-    v.gain.gain.value = loop ? 0 : weapons.has(key) || special ? 1 : 1 - Math.min(.2, (count-1)*.04);
+    v.gain.gain.value = loop ? 0 : special ? 1 : 1 + Math.min(.48, (count-1)*.08);
     if (loop) v.gain.gain.setTargetAtTime(1, now, .014);
     v.src.start();
     return v;
@@ -254,7 +257,7 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
       for (const v of active) if (v.key === k && v.src.loop && v.priority >= 0) current = v;
       if (live && (w || batch.has(k))) {
         current ??= play(k, 1, true);
-        if (current && k === 'lance-laser')
+        if (current && (k === 'lance-laser' || k === 'prism-splitter'))
           current.src.playbackRate.setTargetAtTime(1 + .86*(w?.ramp ?? 0), ctx.currentTime, .036);
       } else if (current) fade(current, .075);
     }
