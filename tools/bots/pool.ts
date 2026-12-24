@@ -4,7 +4,7 @@ import type { Career } from './career';
 import type { Job } from './worker';
 
 export async function playCareers(players: number, options: Omit<Job, 'players'>): Promise<Career[]> {
-  const count = Math.min(players, options.fromStage ? 4 : 8, Math.max(1, availableParallelism() - 2));
+  const count = Math.min(players, Number(process.env.BOT_WORKERS) || (options.fromStage ? 4 : 8), Math.max(1, availableParallelism() - 2));
   return (await Promise.all(Array.from({ length: count }, (_, i) => new Promise<Career[]>((resolve, reject) => {
     const job: Job = { players: Array.from({ length: players }, (_, p) => p + 1).filter(p => p % count === i), ...options };
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { workerData: job, execArgv: ['--import', 'tsx'] });

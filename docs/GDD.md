@@ -91,14 +91,14 @@ Items: at once. Chests: run 1. First weapon: after run 2. Missions: run 4. Helpe
 | First run, sensible player | Reaches wave 4 to 7, then falls |
 | After every run in the first 10 | At least one upgrade can be bought |
 | First weapon chosen | After run 2 |
-| Stage 1 won | Run 2 to 5, with the first real weapon |
+| Stage 1 won | Run 3 to 5, with the first real weapon |
 | First growth (Tin) | Run 3 to 6 |
-| First special weapon | Run 12 to 40 |
-| Golden (weapon of tier S) | Run 20 to 45 |
+| First special weapon | Run 5 to 40 for most |
+| Golden (weapon of tier S) | Run 11 to 77 |
 | The twelve weapons | Equally strong at every tier, within about a quarter |
 | A plan against random picks | At least three times the wins |
 | The seven families | Each wins about as often as the others, with no family that is a trap and none that is always best |
-| Campaign beaten | Run 160 to 330: 13 hours or more at x2, 9 or more at x4 |
+| Campaign beaten | Run 128 to 240, middle 177. Then ten Ascension levels |
 | Longest streak of losses with no new best wave | About 10 for the middle player, and never a wall: a try that got past wave 3 and lost gives more damage on that stage until it is won: 5% after one, 45% after five, 140% after ten, at most 480% after twenty |
 
 ## Rules that do not bend
