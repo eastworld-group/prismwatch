@@ -92,8 +92,8 @@ export function propose(health: readonly number[], parts: readonly Part[], damp 
   return health.map((old, i) => {
     const stage = i + 1, tries = triesOn(parts, stage);
     if (!tries.length) return old;
-    const [low, high] = wished(stage), many = mean(tries), wall = Math.max(...tries) > WALL;
-    // Within the wish nothing moves, unless one player stands before a wall.
+    const [low, high] = wished(stage), many = mean(tries), wall = Math.max(...tries) > WALL || parts.some(p => p.stuck.includes(stage));
+    // Within the wish nothing moves, unless one player stands before a wall. Who never won did not need few tries, however early he had to stop.
     const off = many > high || wall ? Math.max(many - middle(stage), wall ? 1.5 : 0) : many < low ? many - middle(stage) : 0;
     return off ? round(old * Math.max(0.75, Math.min(1.25, 1 - damp * off))) : old;
   });
