@@ -1,8 +1,8 @@
 {
 "boss/assembler-nine": {
 "box": [
-403,
-340,
+0,
+494,
 215,
 146
 ],
@@ -119,8 +119,8 @@
 },
 "boss/assembler-nine!": {
 "box": [
-219,
-488,
+172,
+641,
 175,
 141
 ],
@@ -237,8 +237,8 @@
 },
 "boss/assembler-nine!@small": {
 "box": [
-236,
-722,
+0,
+981,
 103,
 83
 ],
@@ -353,10 +353,42 @@
 "sheet": "boss-3",
 "stamp": "c4f0549370e47547"
 },
+"boss/assembler-nine+": {
+"box": [
+348,
+641,
+182,
+141
+],
+"data": {
+"pivot": [
+90,
+72
+]
+},
+"sheet": "boss-3",
+"stamp": "735152c219056f6d"
+},
+"boss/assembler-nine+@small": {
+"box": [
+576,
+981,
+107,
+82
+],
+"data": {
+"pivot": [
+53,
+41
+]
+},
+"sheet": "boss-3",
+"stamp": "2afa5b4312aeed75"
+},
 "boss/assembler-nine@small": {
 "box": [
-787,
-631,
+615,
+891,
 125,
 86
 ],
@@ -473,7 +505,7 @@
 },
 "boss/belt-hydra": {
 "box": [
-0,
+233,
 184,
 227,
 155
@@ -591,7 +623,7 @@
 },
 "boss/belt-hydra!": {
 "box": [
-365,
+566,
 0,
 229,
 157
@@ -709,8 +741,8 @@
 },
 "boss/belt-hydra!@small": {
 "box": [
-134,
-631,
+650,
+784,
 131,
 89
 ],
@@ -825,10 +857,42 @@
 "sheet": "boss-3",
 "stamp": "afebf24dcfef6b10"
 },
+"boss/belt-hydra+": {
+"box": [
+216,
+494,
+202,
+146
+],
+"data": {
+"pivot": [
+99,
+39
+]
+},
+"sheet": "boss-3",
+"stamp": "8714e1abcce5ee91"
+},
+"boss/belt-hydra+@small": {
+"box": [
+104,
+981,
+116,
+83
+],
+"data": {
+"pivot": [
+57,
+21
+]
+},
+"sheet": "boss-3",
+"stamp": "cd310e0ac784b1f9"
+},
 "boss/belt-hydra@small": {
 "box": [
-266,
-631,
+782,
+784,
 130,
 89
 ],
@@ -945,8 +1009,8 @@
 },
 "boss/captain-kipper": {
 "box": [
-604,
-227,
+0,
+414,
 202,
 183
 ],
@@ -1063,8 +1127,8 @@
 },
 "boss/captain-kipper!": {
 "box": [
-411,
-413,
+202,
+598,
 164,
 182
 ],
@@ -1181,8 +1245,8 @@
 },
 "boss/captain-kipper!@small": {
 "box": [
-0,
-730,
+791,
+939,
 94,
 106
 ],
@@ -1297,10 +1361,42 @@
 "sheet": "boss-4",
 "stamp": "cfe9ca3ab1a736f6"
 },
+"boss/captain-kipper+": {
+"box": [
+203,
+414,
+173,
+183
+],
+"data": {
+"pivot": [
+100,
+91
+]
+},
+"sheet": "boss-4",
+"stamp": "4052d582d709d098"
+},
+"boss/captain-kipper+@small": {
+"box": [
+886,
+939,
+99,
+106
+],
+"data": {
+"pivot": [
+58,
+53
+]
+},
+"sheet": "boss-4",
+"stamp": "0284cfc86983a4a2"
+},
 "boss/captain-kipper@small": {
 "box": [
-95,
-730,
+0,
+1071,
 116,
 106
 ],
@@ -1417,8 +1513,8 @@
 },
 "boss/cinderbell": {
 "box": [
-671,
-0,
+355,
+217,
 200,
 180
 ],
@@ -1535,8 +1631,8 @@
 },
 "boss/cinderbell!": {
 "box": [
-517,
-0,
+201,
+217,
 153,
 181
 ],
@@ -1653,8 +1749,8 @@
 },
 "boss/cinderbell!@small": {
 "box": [
-704,
-532,
+653,
+847,
 89,
 104
 ],
@@ -1769,10 +1865,42 @@
 "sheet": "boss-1",
 "stamp": "df3dcc901f4a85ab"
 },
+"boss/cinderbell+": {
+"box": [
+0,
+217,
+200,
+182
+],
+"data": {
+"pivot": [
+100,
+92
+]
+},
+"sheet": "boss-1",
+"stamp": "d6ef3c0e391f3d6f"
+},
+"boss/cinderbell+@small": {
+"box": [
+536,
+847,
+116,
+106
+],
+"data": {
+"pivot": [
+57,
+54
+]
+},
+"sheet": "boss-1",
+"stamp": "c2cd72e57202dede"
+},
 "boss/cinderbell@small": {
 "box": [
-794,
-532,
+743,
+847,
 116,
 104
 ],
@@ -2125,8 +2253,8 @@
 },
 "boss/coil-serpent!@small": {
 "box": [
-402,
-475,
+805,
+633,
 116,
 103
 ],
@@ -2241,10 +2369,42 @@
 "sheet": "boss-2",
 "stamp": "7a449132529fed5c"
 },
+"boss/coil-serpent+": {
+"box": [
+402,
+0,
+200,
+173
+],
+"data": {
+"pivot": [
+100,
+88
+]
+},
+"sheet": "boss-2",
+"stamp": "6cf6c34a7750ba8a"
+},
+"boss/coil-serpent+@small": {
+"box": [
+117,
+765,
+116,
+100
+],
+"data": {
+"pivot": [
+58,
+51
+]
+},
+"sheet": "boss-2",
+"stamp": "66fa1fdbb04ce138"
+},
 "boss/coil-serpent@small": {
 "box": [
-519,
-475,
+0,
+765,
 116,
 103
 ],
@@ -2361,8 +2521,8 @@
 },
 "boss/core-keeper": {
 "box": [
-619,
-340,
+419,
+494,
 215,
 142
 ],
@@ -2479,8 +2639,8 @@
 },
 "boss/core-keeper!": {
 "box": [
-0,
-488,
+635,
+494,
 218,
 142
 ],
@@ -2597,8 +2757,8 @@
 },
 "boss/core-keeper!@small": {
 "box": [
-340,
-722,
+221,
+981,
 127,
 83
 ],
@@ -2713,10 +2873,42 @@
 "sheet": "boss-3",
 "stamp": "d698437410a04216"
 },
+"boss/core-keeper+": {
+"box": [
+0,
+641,
+171,
+142
+],
+"data": {
+"pivot": [
+86,
+70
+]
+},
+"sheet": "boss-3",
+"stamp": "e457a0e58c2f965f"
+},
+"boss/core-keeper+@small": {
+"box": [
+349,
+981,
+100,
+83
+],
+"data": {
+"pivot": [
+51,
+41
+]
+},
+"sheet": "boss-3",
+"stamp": "4a217513bcbe1c51"
+},
 "boss/core-keeper@small": {
 "box": [
-468,
-722,
+450,
+981,
 125,
 83
 ],
@@ -3069,8 +3261,8 @@
 },
 "boss/crater-jack!@small": {
 "box": [
-623,
-468,
+824,
+631,
 116,
 107
 ],
@@ -3185,10 +3377,42 @@
 "sheet": "boss-5",
 "stamp": "a77a0535e72d241a"
 },
+"boss/crater-jack+": {
+"box": [
+402,
+0,
+201,
+182
+],
+"data": {
+"pivot": [
+122,
+106
+]
+},
+"sheet": "boss-5",
+"stamp": "07475662b11baf1b"
+},
+"boss/crater-jack+@small": {
+"box": [
+117,
+749,
+117,
+106
+],
+"data": {
+"pivot": [
+71,
+61
+]
+},
+"sheet": "boss-5",
+"stamp": "157a47b4e38bc933"
+},
 "boss/crater-jack@small": {
 "box": [
-740,
-468,
+0,
+749,
 116,
 107
 ],
@@ -3305,7 +3529,7 @@
 },
 "boss/dead-channel": {
 "box": [
-316,
+517,
 0,
 200,
 190
@@ -3423,7 +3647,7 @@
 },
 "boss/dead-channel!": {
 "box": [
-0,
+556,
 217,
 198,
 163
@@ -3541,8 +3765,8 @@
 },
 "boss/dead-channel!@small": {
 "box": [
-0,
-666,
+860,
+847,
 115,
 95
 ],
@@ -3657,10 +3881,42 @@
 "sheet": "boss-1",
 "stamp": "5bdb711efc198bd3"
 },
+"boss/dead-channel+": {
+"box": [
+718,
+0,
+201,
+188
+],
+"data": {
+"pivot": [
+100,
+94
+]
+},
+"sheet": "boss-1",
+"stamp": "c01da5fc3a1e4b20"
+},
+"boss/dead-channel+@small": {
+"box": [
+419,
+847,
+116,
+109
+],
+"data": {
+"pivot": [
+57,
+54
+]
+},
+"sheet": "boss-1",
+"stamp": "05e9116a66ad8cc0"
+},
 "boss/dead-channel@small": {
 "box": [
-586,
-532,
+301,
+847,
 117,
 110
 ],
@@ -3777,8 +4033,8 @@
 },
 "boss/dead-letter": {
 "box": [
-725,
 0,
+228,
 200,
 185
 ],
@@ -3895,8 +4151,8 @@
 },
 "boss/dead-letter!": {
 "box": [
-807,
-227,
+377,
+414,
 202,
 183
 ],
@@ -4013,8 +4269,8 @@
 },
 "boss/dead-letter!@small": {
 "box": [
-212,
-730,
+117,
+1071,
 116,
 106
 ],
@@ -4129,10 +4385,42 @@
 "sheet": "boss-4",
 "stamp": "daf886be5546bb72"
 },
+"boss/dead-letter+": {
+"box": [
+367,
+598,
+198,
+181
+],
+"data": {
+"pivot": [
+99,
+92
+]
+},
+"sheet": "boss-4",
+"stamp": "f65c8f5873bf6fe2"
+},
+"boss/dead-letter+@small": {
+"box": [
+707,
+1071,
+115,
+104
+],
+"data": {
+"pivot": [
+56,
+52
+]
+},
+"sheet": "boss-4",
+"stamp": "cde44afc6cb954c5"
+},
 "boss/dead-letter@small": {
 "box": [
-329,
-730,
+234,
+1071,
 116,
 106
 ],
@@ -4250,7 +4538,7 @@
 "boss/dredger": {
 "box": [
 613,
-381,
+561,
 200,
 134
 ],
@@ -4368,7 +4656,7 @@
 "boss/dredger!": {
 "box": [
 227,
-381,
+561,
 200,
 135
 ],
@@ -4485,8 +4773,8 @@
 },
 "boss/dredger!@small": {
 "box": [
-765,
-666,
+0,
+1068,
 117,
 79
 ],
@@ -4601,10 +4889,42 @@
 "sheet": "boss-1",
 "stamp": "7d4c5926c7f0014b"
 },
+"boss/dredger+": {
+"box": [
+199,
+712,
+200,
+133
+],
+"data": {
+"pivot": [
+100,
+66
+]
+},
+"sheet": "boss-1",
+"stamp": "5bd47f637c301f18"
+},
+"boss/dredger+@small": {
+"box": [
+236,
+1068,
+117,
+78
+],
+"data": {
+"pivot": [
+58,
+40
+]
+},
+"sheet": "boss-1",
+"stamp": "596b2d41c3a593c8"
+},
 "boss/dredger@small": {
 "box": [
-883,
-666,
+118,
+1068,
 117,
 79
 ],
@@ -4721,8 +5041,8 @@
 },
 "boss/first-machine": {
 "box": [
-595,
 0,
+184,
 232,
 156
 ],
@@ -4839,7 +5159,7 @@
 },
 "boss/first-machine!": {
 "box": [
-228,
+461,
 184,
 232,
 153
@@ -4957,8 +5277,8 @@
 },
 "boss/first-machine!@small": {
 "box": [
-522,
-631,
+222,
+891,
 133,
 88
 ],
@@ -5073,10 +5393,42 @@
 "sheet": "boss-3",
 "stamp": "709134622e8cfc29"
 },
+"boss/first-machine+": {
+"box": [
+694,
+184,
+222,
+153
+],
+"data": {
+"pivot": [
+111,
+78
+]
+},
+"sheet": "boss-3",
+"stamp": "7ea201f8af709972"
+},
+"boss/first-machine+@small": {
+"box": [
+356,
+891,
+127,
+88
+],
+"data": {
+"pivot": [
+63,
+45
+]
+},
+"sheet": "boss-3",
+"stamp": "41dd82deab7674cd"
+},
 "boss/first-machine@small": {
 "box": [
-0,
-631,
+516,
+784,
 133,
 90
 ],
@@ -5193,8 +5545,8 @@
 },
 "boss/frostvault": {
 "box": [
-0,
-336,
+618,
+351,
 200,
 138
 ],
@@ -5311,8 +5663,8 @@
 },
 "boss/frostvault!": {
 "box": [
-636,
-179,
+417,
+351,
 200,
 139
 ],
@@ -5429,8 +5781,8 @@
 },
 "boss/frostvault!@small": {
 "box": [
-371,
-595,
+375,
+869,
 116,
 80
 ],
@@ -5545,10 +5897,42 @@
 "sheet": "boss-2",
 "stamp": "239ec3a9a5ca1fec"
 },
+"boss/frostvault+": {
+"box": [
+819,
+351,
+174,
+138
+],
+"data": {
+"pivot": [
+89,
+68
+]
+},
+"sheet": "boss-2",
+"stamp": "37091397290b43cc"
+},
+"boss/frostvault+@small": {
+"box": [
+492,
+869,
+100,
+80
+],
+"data": {
+"pivot": [
+50,
+40
+]
+},
+"sheet": "boss-2",
+"stamp": "3c42746afa63cbfd"
+},
 "boss/frostvault@small": {
 "box": [
-488,
-595,
+593,
+869,
 116,
 80
 ],
@@ -5665,8 +6049,8 @@
 },
 "boss/gravel-gert": {
 "box": [
-198,
-333,
+0,
+497,
 200,
 133
 ],
@@ -5783,8 +6167,8 @@
 },
 "boss/gravel-gert!": {
 "box": [
-399,
-333,
+201,
+497,
 200,
 133
 ],
@@ -5901,8 +6285,8 @@
 },
 "boss/gravel-gert!@small": {
 "box": [
-742,
-586,
+469,
+857,
 118,
 77
 ],
@@ -6017,10 +6401,42 @@
 "sheet": "boss-5",
 "stamp": "513bf91f09d378f3"
 },
+"boss/gravel-gert+": {
+"box": [
+402,
+497,
+198,
+133
+],
+"data": {
+"pivot": [
+99,
+66
+]
+},
+"sheet": "boss-5",
+"stamp": "54282659511c1b1f"
+},
+"boss/gravel-gert+@small": {
+"box": [
+588,
+857,
+116,
+77
+],
+"data": {
+"pivot": [
+59,
+38
+]
+},
+"sheet": "boss-5",
+"stamp": "02013c1d42a6761e"
+},
 "boss/gravel-gert@small": {
 "box": [
-861,
-586,
+705,
+857,
 117,
 77
 ],
@@ -6137,7 +6553,7 @@
 },
 "boss/hail-cabinet": {
 "box": [
-606,
+807,
 0,
 200,
 184
@@ -6255,8 +6671,8 @@
 },
 "boss/hail-cabinet!": {
 "box": [
-246,
-192,
+201,
+377,
 200,
 150
 ],
@@ -6373,8 +6789,8 @@
 },
 "boss/hail-cabinet!@small": {
 "box": [
-131,
-614,
+573,
+918,
 116,
 85
 ],
@@ -6489,10 +6905,42 @@
 "sheet": "boss-0",
 "stamp": "185fba9560988127"
 },
+"boss/hail-cabinet+": {
+"box": [
+0,
+377,
+200,
+152
+],
+"data": {
+"pivot": [
+100,
+92
+]
+},
+"sheet": "boss-0",
+"stamp": "6c0452750157fab1"
+},
+"boss/hail-cabinet+@small": {
+"box": [
+0,
+918,
+116,
+88
+],
+"data": {
+"pivot": [
+58,
+53
+]
+},
+"sheet": "boss-0",
+"stamp": "5034e63e2b60ea22"
+},
 "boss/hail-cabinet@small": {
 "box": [
-236,
-502,
+0,
+810,
 116,
 107
 ],
@@ -6609,8 +7057,8 @@
 },
 "boss/hard-cash": {
 "box": [
-0,
-227,
+201,
+228,
 200,
 185
 ],
@@ -6727,8 +7175,8 @@
 },
 "boss/hard-cash!": {
 "box": [
-201,
-227,
+402,
+228,
 201,
 185
 ],
@@ -6845,8 +7293,8 @@
 },
 "boss/hard-cash!@small": {
 "box": [
-614,
-597,
+323,
+939,
 116,
 108
 ],
@@ -6961,10 +7409,42 @@
 "sheet": "boss-4",
 "stamp": "cac7085f9c29dec5"
 },
+"boss/hard-cash+": {
+"box": [
+604,
+228,
+200,
+185
+],
+"data": {
+"pivot": [
+100,
+92
+]
+},
+"sheet": "boss-4",
+"stamp": "00ccebfcd63ea0b4"
+},
+"boss/hard-cash+@small": {
+"box": [
+440,
+939,
+116,
+108
+],
+"data": {
+"pivot": [
+58,
+53
+]
+},
+"sheet": "boss-4",
+"stamp": "725d2677909ba1a9"
+},
 "boss/hard-cash@small": {
 "box": [
-731,
-597,
+557,
+939,
 116,
 108
 ],
@@ -7081,8 +7561,8 @@
 },
 "boss/high-tea": {
 "box": [
-246,
-185,
+0,
+358,
 200,
 138
 ],
@@ -7199,8 +7679,8 @@
 },
 "boss/high-tea!": {
 "box": [
-447,
-185,
+402,
+358,
 200,
 136
 ],
@@ -7317,8 +7797,8 @@
 },
 "boss/high-tea!@small": {
 "box": [
-507,
-586,
+234,
+857,
 116,
 80
 ],
@@ -7433,10 +7913,42 @@
 "sheet": "boss-5",
 "stamp": "04e3e6bbad1f8f37"
 },
+"boss/high-tea+": {
+"box": [
+201,
+358,
+200,
+138
+],
+"data": {
+"pivot": [
+100,
+68
+]
+},
+"sheet": "boss-5",
+"stamp": "7bae1e4a888fb182"
+},
+"boss/high-tea+@small": {
+"box": [
+0,
+857,
+116,
+81
+],
+"data": {
+"pivot": [
+58,
+40
+]
+},
+"sheet": "boss-5",
+"stamp": "eda8ee6b6b8521ee"
+},
 "boss/high-tea@small": {
 "box": [
-390,
-586,
+117,
+857,
 116,
 81
 ],
@@ -7553,8 +8065,8 @@
 },
 "boss/hollow-crown": {
 "box": [
-444,
-217,
+245,
+400,
 240,
 159
 ],
@@ -7671,8 +8183,8 @@
 },
 "boss/hollow-crown!": {
 "box": [
-199,
-217,
+0,
+400,
 244,
 160
 ],
@@ -7789,8 +8301,8 @@
 },
 "boss/hollow-crown!@small": {
 "box": [
-116,
-666,
+135,
+973,
 142,
 93
 ],
@@ -7905,10 +8417,42 @@
 "sheet": "boss-1",
 "stamp": "fbcbfdc94d77c8e5"
 },
+"boss/hollow-crown+": {
+"box": [
+755,
+217,
+233,
+162
+],
+"data": {
+"pivot": [
+117,
+82
+]
+},
+"sheet": "boss-1",
+"stamp": "870fa42465ab77cc"
+},
+"boss/hollow-crown+@small": {
+"box": [
+0,
+973,
+134,
+94
+],
+"data": {
+"pivot": [
+67,
+48
+]
+},
+"sheet": "boss-1",
+"stamp": "a5ab1be361ba2f2f"
+},
 "boss/hollow-crown@small": {
 "box": [
-259,
-666,
+278,
+973,
 139,
 92
 ],
@@ -8025,8 +8569,8 @@
 },
 "boss/inkwell": {
 "box": [
-648,
-185,
+603,
+358,
 200,
 135
 ],
@@ -8143,8 +8687,8 @@
 },
 "boss/inkwell!": {
 "box": [
-0,
-333,
+804,
+358,
 197,
 134
 ],
@@ -8261,8 +8805,8 @@
 },
 "boss/inkwell!@small": {
 "box": [
-0,
-686,
+823,
+857,
 115,
 77
 ],
@@ -8377,10 +8921,42 @@
 "sheet": "boss-5",
 "stamp": "581d96a30631647d"
 },
+"boss/inkwell+": {
+"box": [
+601,
+497,
+193,
+132
+],
+"data": {
+"pivot": [
+96,
+67
+]
+},
+"sheet": "boss-5",
+"stamp": "df96845ed5805d46"
+},
+"boss/inkwell+@small": {
+"box": [
+0,
+939,
+112,
+76
+],
+"data": {
+"pivot": [
+56,
+38
+]
+},
+"sheet": "boss-5",
+"stamp": "c5c591099ed7bf2d"
+},
 "boss/inkwell@small": {
 "box": [
-624,
-586,
+351,
+857,
 117,
 79
 ],
@@ -8497,7 +9073,7 @@
 },
 "boss/iron-regent": {
 "box": [
-402,
+603,
 0,
 202,
 172
@@ -8615,8 +9191,8 @@
 },
 "boss/iron-regent!": {
 "box": [
-605,
 0,
+179,
 202,
 171
 ],
@@ -8733,8 +9309,8 @@
 },
 "boss/iron-regent!@small": {
 "box": [
-636,
-475,
+234,
+765,
 116,
 99
 ],
@@ -8849,10 +9425,42 @@
 "sheet": "boss-2",
 "stamp": "e6f65dca2aec242e"
 },
+"boss/iron-regent+": {
+"box": [
+806,
+0,
+194,
+172
+],
+"data": {
+"pivot": [
+98,
+85
+]
+},
+"sheet": "boss-2",
+"stamp": "d3433372e6c51833"
+},
+"boss/iron-regent+@small": {
+"box": [
+351,
+765,
+111,
+99
+],
+"data": {
+"pivot": [
+57,
+50
+]
+},
+"sheet": "boss-2",
+"stamp": "2791f0affcaeed57"
+},
 "boss/iron-regent@small": {
 "box": [
-753,
-475,
+463,
+765,
 116,
 99
 ],
@@ -8969,8 +9577,8 @@
 },
 "boss/kilnback": {
 "box": [
-759,
-359,
+0,
+678,
 202,
 131
 ],
@@ -9087,8 +9695,8 @@
 },
 "boss/kilnback!": {
 "box": [
-427,
-359,
+671,
+530,
 183,
 132
 ],
@@ -9205,8 +9813,8 @@
 },
 "boss/kilnback!@small": {
 "box": [
-839,
-614,
+449,
+1007,
 106,
 77
 ],
@@ -9321,10 +9929,42 @@
 "sheet": "boss-0",
 "stamp": "5f058e82e0f07860"
 },
+"boss/kilnback+": {
+"box": [
+404,
+678,
+196,
+120
+],
+"data": {
+"pivot": [
+100,
+65
+]
+},
+"sheet": "boss-0",
+"stamp": "0a859f4795ae78d9"
+},
+"boss/kilnback+@small": {
+"box": [
+877,
+1007,
+113,
+70
+],
+"data": {
+"pivot": [
+58,
+38
+]
+},
+"sheet": "boss-0",
+"stamp": "81878d36f3e6cdc9"
+},
 "boss/kilnback@small": {
 "box": [
-87,
-703,
+643,
+1007,
 116,
 76
 ],
@@ -9677,8 +10317,8 @@
 },
 "boss/ladlejack!@small": {
 "box": [
-0,
-502,
+601,
+678,
 118,
 111
 ],
@@ -9793,10 +10433,42 @@
 "sheet": "boss-0",
 "stamp": "424d03a02737e98e"
 },
+"boss/ladlejack+": {
+"box": [
+405,
+0,
+200,
+190
+],
+"data": {
+"pivot": [
+100,
+94
+]
+},
+"sheet": "boss-0",
+"stamp": "f8d36ceb8838dbe1"
+},
+"boss/ladlejack+@small": {
+"box": [
+720,
+678,
+116,
+111
+],
+"data": {
+"pivot": [
+58,
+56
+]
+},
+"sheet": "boss-0",
+"stamp": "c12352cbd98b6b35"
+},
 "boss/ladlejack@small": {
 "box": [
-119,
-502,
+837,
+678,
 116,
 111
 ],
@@ -10149,8 +10821,8 @@
 },
 "boss/lady-lumen!@small": {
 "box": [
-361,
-217,
+909,
+0,
 114,
 127
 ],
@@ -10265,10 +10937,42 @@
 "sheet": "boss-6",
 "stamp": "3fec787ff9e18aba"
 },
+"boss/lady-lumen+": {
+"box": [
+372,
+0,
+175,
+216
+],
+"data": {
+"pivot": [
+87,
+108
+]
+},
+"sheet": "boss-6",
+"stamp": "c63e14a00e463b5b"
+},
+"boss/lady-lumen+@small": {
+"box": [
+103,
+217,
+102,
+126
+],
+"data": {
+"pivot": [
+50,
+62
+]
+},
+"sheet": "boss-6",
+"stamp": "6adc23f72fce80b6"
+},
 "boss/lady-lumen@small": {
 "box": [
 0,
-351,
+217,
 102,
 127
 ],
@@ -10385,7 +11089,7 @@
 },
 "boss/last-call": {
 "box": [
-0,
+171,
 0,
 170,
 226
@@ -10503,7 +11207,7 @@
 },
 "boss/last-call!": {
 "box": [
-171,
+342,
 0,
 170,
 225
@@ -10621,8 +11325,8 @@
 },
 "boss/last-call!@small": {
 "box": [
-291,
-597,
+0,
+939,
 99,
 131
 ],
@@ -10737,10 +11441,42 @@
 "sheet": "boss-4",
 "stamp": "018246ccebf9c31c"
 },
-"boss/last-call@small": {
+"boss/last-call+": {
 "box": [
 0,
+0,
+170,
+227
+],
+"data": {
+"pivot": [
+84,
+138
+]
+},
+"sheet": "boss-4",
+"stamp": "a434ed2917a26a91"
+},
+"boss/last-call+@small": {
+"box": [
 597,
+782,
+99,
+132
+],
+"data": {
+"pivot": [
+49,
+80
+]
+},
+"sheet": "boss-4",
+"stamp": "67997760abf7550e"
+},
+"boss/last-call@small": {
+"box": [
+697,
+782,
 99,
 132
 ],
@@ -10857,8 +11593,8 @@
 },
 "boss/limelight": {
 "box": [
-403,
-227,
+805,
+228,
 200,
 184
 ],
@@ -10975,8 +11711,8 @@
 },
 "boss/limelight!": {
 "box": [
-0,
-413,
+580,
+414,
 209,
 183
 ],
@@ -11093,8 +11829,8 @@
 },
 "boss/limelight!@small": {
 "box": [
-446,
-730,
+351,
+1071,
 121,
 106
 ],
@@ -11209,10 +11945,42 @@
 "sheet": "boss-4",
 "stamp": "71d58156cf39ad57"
 },
+"boss/limelight+": {
+"box": [
+746,
+598,
+204,
+172
+],
+"data": {
+"pivot": [
+102,
+92
+]
+},
+"sheet": "boss-4",
+"stamp": "56ecc5f40aac6417"
+},
+"boss/limelight+@small": {
+"box": [
+0,
+1178,
+118,
+100
+],
+"data": {
+"pivot": [
+59,
+53
+]
+},
+"sheet": "boss-4",
+"stamp": "8d1f3c3fc5472d32"
+},
 "boss/limelight@small": {
 "box": [
-848,
-597,
+674,
+939,
 116,
 107
 ],
@@ -11329,7 +12097,7 @@
 },
 "boss/madame-encore": {
 "box": [
-342,
+513,
 0,
 200,
 195
@@ -11447,7 +12215,7 @@
 },
 "boss/madame-encore!": {
 "box": [
-543,
+714,
 0,
 181,
 195
@@ -11565,8 +12333,8 @@
 },
 "boss/madame-encore!@small": {
 "box": [
-391,
-597,
+100,
+939,
 105,
 113
 ],
@@ -11681,10 +12449,42 @@
 "sheet": "boss-4",
 "stamp": "1a3dfeec22cd21bb"
 },
+"boss/madame-encore+": {
+"box": [
+566,
+598,
+179,
+179
+],
+"data": {
+"pivot": [
+97,
+81
+]
+},
+"sheet": "boss-4",
+"stamp": "abf2ceb979a17111"
+},
+"boss/madame-encore+@small": {
+"box": [
+823,
+1071,
+104,
+104
+],
+"data": {
+"pivot": [
+56,
+47
+]
+},
+"sheet": "boss-4",
+"stamp": "c4bebdb5a9180e10"
+},
 "boss/madame-encore@small": {
 "box": [
-497,
-597,
+206,
+939,
 116,
 113
 ],
@@ -11801,8 +12601,8 @@
 },
 "boss/miss-cutoff": {
 "box": [
-777,
-413,
+201,
+782,
 200,
 133
 ],
@@ -11919,8 +12719,8 @@
 },
 "boss/miss-cutoff!": {
 "box": [
-100,
-597,
+797,
+782,
 190,
 132
 ],
@@ -12037,8 +12837,8 @@
 },
 "boss/miss-cutoff!@small": {
 "box": [
-802,
-730,
+236,
+1178,
 111,
 77
 ],
@@ -12153,10 +12953,42 @@
 "sheet": "boss-4",
 "stamp": "7914ae8c7d9d1ab0"
 },
+"boss/miss-cutoff+": {
+"box": [
+402,
+782,
+194,
+133
+],
+"data": {
+"pivot": [
+96,
+66
+]
+},
+"sheet": "boss-4",
+"stamp": "d29a7b635a281e55"
+},
+"boss/miss-cutoff+@small": {
+"box": [
+348,
+1178,
+113,
+77
+],
+"data": {
+"pivot": [
+54,
+38
+]
+},
+"sheet": "boss-4",
+"stamp": "f0acaaf5a8532b5c"
+},
 "boss/miss-cutoff@small": {
 "box": [
-0,
-837,
+462,
+1178,
 117,
 77
 ],
@@ -12273,8 +13105,8 @@
 },
 "boss/mr-sunday": {
 "box": [
-210,
-413,
+790,
+414,
 200,
 183
 ],
@@ -12391,8 +13223,8 @@
 },
 "boss/mr-sunday!": {
 "box": [
-576,
-413,
+0,
+782,
 200,
 156
 ],
@@ -12509,8 +13341,8 @@
 },
 "boss/mr-sunday!@small": {
 "box": [
-685,
-730,
+119,
+1178,
 116,
 91
 ],
@@ -12625,10 +13457,42 @@
 "sheet": "boss-4",
 "stamp": "b248495ab0ae6745"
 },
+"boss/mr-sunday+": {
+"box": [
+0,
+598,
+201,
+183
+],
+"data": {
+"pivot": [
+101,
+92
+]
+},
+"sheet": "boss-4",
+"stamp": "16a46298f20bc24b"
+},
+"boss/mr-sunday+@small": {
+"box": [
+473,
+1071,
+116,
+106
+],
+"data": {
+"pivot": [
+58,
+52
+]
+},
+"sheet": "boss-4",
+"stamp": "4925d6b3d27b45ba"
+},
 "boss/mr-sunday@small": {
 "box": [
-568,
-730,
+590,
+1071,
 116,
 106
 ],
@@ -12745,8 +13609,8 @@
 },
 "boss/night-ferry": {
 "box": [
-793,
-488,
+117,
+784,
 200,
 104
 ],
@@ -12863,8 +13727,8 @@
 },
 "boss/night-ferry!": {
 "box": [
-395,
-488,
+531,
+641,
 185,
 106
 ],
@@ -12981,8 +13845,8 @@
 },
 "boss/night-ferry!@small": {
 "box": [
-594,
-722,
+684,
+981,
 108,
 61
 ],
@@ -13097,10 +13961,42 @@
 "sheet": "boss-3",
 "stamp": "9c9f684cfba0afe7"
 },
+"boss/night-ferry+": {
+"box": [
+318,
+784,
+197,
+103
+],
+"data": {
+"pivot": [
+100,
+52
+]
+},
+"sheet": "boss-3",
+"stamp": "df0d4b5406842fbd"
+},
+"boss/night-ferry+@small": {
+"box": [
+910,
+981,
+114,
+60
+],
+"data": {
+"pivot": [
+58,
+30
+]
+},
+"sheet": "boss-3",
+"stamp": "bf26b566c35799b7"
+},
 "boss/night-ferry@small": {
 "box": [
-703,
-722,
+793,
+981,
 116,
 61
 ],
@@ -13217,7 +14113,7 @@
 },
 "boss/old-noon": {
 "box": [
-402,
+798,
 0,
 201,
 174
@@ -13335,8 +14231,8 @@
 },
 "boss/old-noon!": {
 "box": [
-604,
 0,
+185,
 174,
 172
 ],
@@ -13453,8 +14349,8 @@
 },
 "boss/old-noon!@small": {
 "box": [
-0,
-586,
+467,
+749,
 100,
 99
 ],
@@ -13569,10 +14465,42 @@
 "sheet": "boss-5",
 "stamp": "d399a4057edb3ce9"
 },
+"boss/old-noon+": {
+"box": [
+604,
+0,
+193,
+175
+],
+"data": {
+"pivot": [
+100,
+88
+]
+},
+"sheet": "boss-5",
+"stamp": "eab044fb3e7f1089"
+},
+"boss/old-noon+@small": {
+"box": [
+235,
+749,
+112,
+100
+],
+"data": {
+"pivot": [
+58,
+51
+]
+},
+"sheet": "boss-5",
+"stamp": "1b19a6ac33f3b015"
+},
 "boss/old-noon@small": {
 "box": [
-857,
-468,
+348,
+749,
 118,
 100
 ],
@@ -13689,8 +14617,8 @@
 },
 "boss/podmother": {
 "box": [
-201,
-532,
+601,
+712,
 200,
 132
 ],
@@ -13808,7 +14736,7 @@
 "boss/podmother!": {
 "box": [
 814,
-381,
+561,
 194,
 134
 ],
@@ -13925,8 +14853,8 @@
 },
 "boss/podmother!@small": {
 "box": [
-118,
-762,
+588,
+1068,
 113,
 77
 ],
@@ -14041,10 +14969,42 @@
 "sheet": "boss-1",
 "stamp": "b61c3b5fad9d7e55"
 },
+"boss/podmother+": {
+"box": [
+0,
+712,
+198,
+134
+],
+"data": {
+"pivot": [
+99,
+68
+]
+},
+"sheet": "boss-1",
+"stamp": "99eb9fca8994db65"
+},
+"boss/podmother+@small": {
+"box": [
+354,
+1068,
+115,
+78
+],
+"data": {
+"pivot": [
+56,
+39
+]
+},
+"sheet": "boss-1",
+"stamp": "206e84685377863f"
+},
 "boss/podmother@small": {
 "box": [
-232,
-762,
+702,
+1068,
 117,
 77
 ],
@@ -14162,7 +15122,7 @@
 "boss/prism-idol": {
 "box": [
 0,
-381,
+561,
 226,
 150
 ],
@@ -14279,8 +15239,8 @@
 },
 "boss/prism-idol!": {
 "box": [
-685,
-217,
+486,
+400,
 219,
 151
 ],
@@ -14393,8 +15353,8 @@
 },
 "boss/prism-idol!@small": {
 "box": [
-399,
-666,
+418,
+973,
 125,
 87
 ],
@@ -14505,10 +15465,42 @@
 "sheet": "boss-1",
 "stamp": "1d99164aab5f8b67"
 },
+"boss/prism-idol+": {
+"box": [
+706,
+400,
+226,
+151
+],
+"data": {
+"pivot": [
+113,
+75
+]
+},
+"sheet": "boss-1",
+"stamp": "b16c79b562deb435"
+},
+"boss/prism-idol+@small": {
+"box": [
+544,
+973,
+129,
+87
+],
+"data": {
+"pivot": [
+65,
+43
+]
+},
+"sheet": "boss-1",
+"stamp": "b86b8f991742ab82"
+},
 "boss/prism-idol@small": {
 "box": [
-525,
-666,
+674,
+973,
 131,
 87
 ],
@@ -14622,7 +15614,7 @@
 "boss/queen-selene": {
 "box": [
 221,
-468,
+631,
 200,
 109
 ],
@@ -14740,7 +15732,7 @@
 "boss/queen-selene!": {
 "box": [
 422,
-468,
+631,
 200,
 109
 ],
@@ -14857,8 +15849,8 @@
 },
 "boss/queen-selene!@small": {
 "box": [
-377,
-686,
+374,
+939,
 118,
 64
 ],
@@ -14973,10 +15965,42 @@
 "sheet": "boss-5",
 "stamp": "13cdf19a0cc4fa5d"
 },
+"boss/queen-selene+": {
+"box": [
+623,
+631,
+200,
+108
+],
+"data": {
+"pivot": [
+100,
+53
+]
+},
+"sheet": "boss-5",
+"stamp": "0b2571a6d59f8c9d"
+},
+"boss/queen-selene+@small": {
+"box": [
+493,
+939,
+117,
+64
+],
+"data": {
+"pivot": [
+58,
+32
+]
+},
+"sheet": "boss-5",
+"stamp": "9849a634b73fcb97"
+},
 "boss/queen-selene@small": {
 "box": [
-496,
-686,
+611,
+939,
 118,
 64
 ],
@@ -15093,8 +16117,8 @@
 },
 "boss/red-crucible": {
 "box": [
-677,
-184,
+382,
+341,
 225,
 151
 ],
@@ -15211,8 +16235,8 @@
 },
 "boss/red-crucible!": {
 "box": [
-461,
-184,
+0,
+341,
 215,
 152
 ],
@@ -15329,8 +16353,8 @@
 },
 "boss/red-crucible!@small": {
 "box": [
-397,
-631,
+0,
+891,
 124,
 89
 ],
@@ -15445,10 +16469,42 @@
 "sheet": "boss-3",
 "stamp": "613b6866415f02b8"
 },
+"boss/red-crucible+": {
+"box": [
+216,
+341,
+165,
+152
+],
+"data": {
+"pivot": [
+82,
+75
+]
+},
+"sheet": "boss-3",
+"stamp": "78182a55a3f9b2f3"
+},
+"boss/red-crucible+@small": {
+"box": [
+125,
+891,
+96,
+89
+],
+"data": {
+"pivot": [
+48,
+44
+]
+},
+"sheet": "boss-3",
+"stamp": "185ab4d5a140a766"
+},
 "boss/red-crucible@small": {
 "box": [
-656,
-631,
+484,
+891,
 130,
 88
 ],
@@ -15565,7 +16621,7 @@
 },
 "boss/rivetmaw": {
 "box": [
-0,
+402,
 192,
 245,
 166
@@ -15683,8 +16739,8 @@
 },
 "boss/rivetmaw!": {
 "box": [
-673,
-192,
+0,
+530,
 243,
 147
 ],
@@ -15801,8 +16857,8 @@
 },
 "boss/rivetmaw!@small": {
 "box": [
-248,
-614,
+690,
+918,
 141,
 85
 ],
@@ -15917,10 +16973,42 @@
 "sheet": "boss-0",
 "stamp": "c90263e876ca9224"
 },
+"boss/rivetmaw+": {
+"box": [
+648,
+192,
+246,
+156
+],
+"data": {
+"pivot": [
+123,
+78
+]
+},
+"sheet": "boss-0",
+"stamp": "5097a8822839bb99"
+},
+"boss/rivetmaw+@small": {
+"box": [
+812,
+810,
+142,
+90
+],
+"data": {
+"pivot": [
+70,
+45
+]
+},
+"sheet": "boss-0",
+"stamp": "7d1a7ec2f0313ba5"
+},
 "boss/rivetmaw@small": {
 "box": [
-788,
-502,
+669,
+810,
 142,
 97
 ],
@@ -16038,7 +17126,7 @@
 "boss/roaring-forty": {
 "box": [
 0,
-468,
+631,
 220,
 117
 ],
@@ -16155,8 +17243,8 @@
 },
 "boss/roaring-forty!": {
 "box": [
-600,
-333,
+795,
+497,
 221,
 118
 ],
@@ -16273,8 +17361,8 @@
 },
 "boss/roaring-forty!@small": {
 "box": [
-116,
-686,
+113,
+939,
 130,
 70
 ],
@@ -16391,8 +17479,8 @@
 },
 "boss/roaring-forty@small": {
 "box": [
-247,
-686,
+244,
+939,
 129,
 69
 ],
@@ -16509,8 +17597,8 @@
 },
 "boss/salt-strider": {
 "box": [
-0,
-532,
+400,
+712,
 200,
 133
 ],
@@ -16628,7 +17716,7 @@
 "boss/salt-strider!": {
 "box": [
 428,
-381,
+561,
 184,
 135
 ],
@@ -16745,8 +17833,8 @@
 },
 "boss/salt-strider!@small": {
 "box": [
-657,
-666,
+806,
+973,
 107,
 80
 ],
@@ -16861,10 +17949,42 @@
 "sheet": "boss-1",
 "stamp": "e2959a7bf14557c6"
 },
+"boss/salt-strider+": {
+"box": [
+802,
+712,
+194,
+130
+],
+"data": {
+"pivot": [
+100,
+68
+]
+},
+"sheet": "boss-1",
+"stamp": "2ff24d8ff4f667f3"
+},
+"boss/salt-strider+@small": {
+"box": [
+820,
+1068,
+114,
+77
+],
+"data": {
+"pivot": [
+59,
+40
+]
+},
+"sheet": "boss-1",
+"stamp": "f4c2a9502b7e3d5a"
+},
 "boss/salt-strider@small": {
 "box": [
-0,
-762,
+470,
+1068,
 117,
 78
 ],
@@ -16963,8 +18083,8 @@
 },
 "boss/scrap-surgeon": {
 "box": [
-808,
-0,
+203,
+179,
 202,
 162
 ],
@@ -17081,7 +18201,7 @@
 },
 "boss/scrap-surgeon!": {
 "box": [
-0,
+606,
 179,
 183,
 156
@@ -17199,8 +18319,8 @@
 },
 "boss/scrap-surgeon!@small": {
 "box": [
-0,
-595,
+697,
+765,
 106,
 90
 ],
@@ -17315,10 +18435,42 @@
 "sheet": "boss-2",
 "stamp": "692eeb6c7f11ed05"
 },
+"boss/scrap-surgeon+": {
+"box": [
+406,
+179,
+199,
+157
+],
+"data": {
+"pivot": [
+98,
+80
+]
+},
+"sheet": "boss-2",
+"stamp": "aeabeab7f575d055"
+},
+"boss/scrap-surgeon+@small": {
+"box": [
+804,
+765,
+115,
+90
+],
+"data": {
+"pivot": [
+58,
+46
+]
+},
+"sheet": "boss-2",
+"stamp": "009994578ce3cdf4"
+},
 "boss/scrap-surgeon@small": {
 "box": [
-870,
-475,
+580,
+765,
 116,
 93
 ],
@@ -17435,8 +18587,8 @@
 },
 "boss/shuttlewight": {
 "box": [
-587,
-502,
+468,
+810,
 200,
 98
 ],
@@ -17553,8 +18705,8 @@
 },
 "boss/shuttlewight!": {
 "box": [
-390,
-614,
+0,
+1007,
 200,
 84
 ],
@@ -17671,8 +18823,8 @@
 },
 "boss/shuttlewight!@small": {
 "box": [
-320,
-703,
+231,
+1092,
 116,
 49
 ],
@@ -17775,10 +18927,42 @@
 "sheet": "boss-0",
 "stamp": "05b10ae06cbbaadd"
 },
+"boss/shuttlewight+": {
+"box": [
+117,
+918,
+200,
+88
+],
+"data": {
+"pivot": [
+100,
+31
+]
+},
+"sheet": "boss-0",
+"stamp": "c503e77b2c636cee"
+},
+"boss/shuttlewight+@small": {
+"box": [
+116,
+1092,
+114,
+51
+],
+"data": {
+"pivot": [
+57,
+19
+]
+},
+"sheet": "boss-0",
+"stamp": "a11a1e149f282f64"
+},
 "boss/shuttlewight@small": {
 "box": [
-204,
-703,
+0,
+1092,
 115,
 56
 ],
@@ -17865,8 +19049,8 @@
 },
 "boss/siege-parliament": {
 "box": [
-447,
-192,
+402,
+377,
 225,
 150
 ],
@@ -17983,8 +19167,8 @@
 },
 "boss/siege-parliament!": {
 "box": [
-0,
-359,
+244,
+530,
 225,
 142
 ],
@@ -18101,8 +19285,8 @@
 },
 "boss/siege-parliament!@small": {
 "box": [
-591,
-614,
+201,
+1007,
 130,
 82
 ],
@@ -18217,10 +19401,42 @@
 "sheet": "boss-0",
 "stamp": "b430e1f39b7f10d9"
 },
+"boss/siege-parliament+": {
+"box": [
+628,
+377,
+213,
+150
+],
+"data": {
+"pivot": [
+106,
+68
+]
+},
+"sheet": "boss-0",
+"stamp": "ae43bb1cac21ad44"
+},
+"boss/siege-parliament+@small": {
+"box": [
+449,
+918,
+123,
+87
+],
+"data": {
+"pivot": [
+61,
+41
+]
+},
+"sheet": "boss-0",
+"stamp": "09fa6993760db570"
+},
 "boss/siege-parliament@small": {
 "box": [
-0,
-614,
+318,
+918,
 130,
 88
 ],
@@ -18337,8 +19553,8 @@
 },
 "boss/sir-squall": {
 "box": [
-0,
-340,
+608,
+341,
 200,
 147
 ],
@@ -18455,8 +19671,8 @@
 },
 "boss/sir-squall!": {
 "box": [
-201,
-340,
+809,
+341,
 201,
 147
 ],
@@ -18573,8 +19789,8 @@
 },
 "boss/sir-squall!@small": {
 "box": [
-0,
-722,
+741,
+891,
 118,
 86
 ],
@@ -18691,8 +19907,8 @@
 },
 "boss/sir-squall@small": {
 "box": [
-119,
-722,
+860,
+891,
 116,
 86
 ],
@@ -18809,8 +20025,8 @@
 },
 "boss/slag-barge": {
 "box": [
-201,
-336,
+0,
+500,
 201,
 132
 ],
@@ -18927,8 +20143,8 @@
 },
 "boss/slag-barge!": {
 "box": [
-403,
-336,
+202,
+500,
 201,
 132
 ],
@@ -19045,8 +20261,8 @@
 },
 "boss/slag-barge!@small": {
 "box": [
-841,
-595,
+225,
+956,
 117,
 76
 ],
@@ -19161,10 +20377,42 @@
 "sheet": "boss-2",
 "stamp": "41e0418b3723a9f1"
 },
+"boss/slag-barge+": {
+"box": [
+0,
+633,
+201,
+131
+],
+"data": {
+"pivot": [
+100,
+65
+]
+},
+"sheet": "boss-2",
+"stamp": "f0d1fa317a4aa3c8"
+},
+"boss/slag-barge+@small": {
+"box": [
+710,
+869,
+117,
+78
+],
+"data": {
+"pivot": [
+58,
+38
+]
+},
+"sheet": "boss-2",
+"stamp": "826c321f1fdb6318"
+},
 "boss/slag-barge@small": {
 "box": [
-605,
-595,
+828,
+869,
 117,
 77
 ],
@@ -19281,8 +20529,8 @@
 },
 "boss/spindle-nest": {
 "box": [
-807,
 0,
+192,
 200,
 184
 ],
@@ -19399,7 +20647,7 @@
 },
 "boss/spindle-nest!": {
 "box": [
-405,
+606,
 0,
 200,
 185
@@ -19517,8 +20765,8 @@
 },
 "boss/spindle-nest!@small": {
 "box": [
-353,
-502,
+234,
+810,
 116,
 105
 ],
@@ -19633,10 +20881,42 @@
 "sheet": "boss-0",
 "stamp": "20baf5195303a975"
 },
+"boss/spindle-nest+": {
+"box": [
+201,
+192,
+200,
+184
+],
+"data": {
+"pivot": [
+100,
+78
+]
+},
+"sheet": "boss-0",
+"stamp": "c65ea236b4e9b6ea"
+},
+"boss/spindle-nest+@small": {
+"box": [
+117,
+810,
+116,
+106
+],
+"data": {
+"pivot": [
+58,
+45
+]
+},
+"sheet": "boss-0",
+"stamp": "ecf87e3342b0905a"
+},
 "boss/spindle-nest@small": {
 "box": [
-470,
-502,
+351,
+810,
 116,
 105
 ],
@@ -19753,8 +21033,8 @@
 },
 "boss/splitjaw": {
 "box": [
-226,
-359,
+470,
+530,
 200,
 133
 ],
@@ -19871,8 +21151,8 @@
 },
 "boss/splitjaw!": {
 "box": [
-611,
-359,
+855,
+530,
 147,
 132
 ],
@@ -19989,8 +21269,8 @@
 },
 "boss/splitjaw!@small": {
 "box": [
-0,
-703,
+556,
+1007,
 86,
 77
 ],
@@ -20105,10 +21385,42 @@
 "sheet": "boss-0",
 "stamp": "77c11a545bc02f8b"
 },
+"boss/splitjaw+": {
+"box": [
+203,
+678,
+200,
+121
+],
+"data": {
+"pivot": [
+100,
+51
+]
+},
+"sheet": "boss-0",
+"stamp": "6d601f9f8350d4cc"
+},
+"boss/splitjaw+@small": {
+"box": [
+760,
+1007,
+116,
+71
+],
+"data": {
+"pivot": [
+58,
+29
+]
+},
+"sheet": "boss-0",
+"stamp": "cc183b4e22603654"
+},
 "boss/splitjaw@small": {
 "box": [
-722,
-614,
+332,
+1007,
 116,
 79
 ],
@@ -20225,8 +21537,8 @@
 },
 "boss/storm-organ": {
 "box": [
-605,
-336,
+404,
+500,
 200,
 132
 ],
@@ -20343,8 +21655,8 @@
 },
 "boss/storm-organ!": {
 "box": [
-806,
-336,
+605,
+500,
 189,
 132
 ],
@@ -20461,8 +21773,8 @@
 },
 "boss/storm-organ!@small": {
 "box": [
-0,
-686,
+343,
+956,
 109,
 76
 ],
@@ -20577,10 +21889,42 @@
 "sheet": "boss-2",
 "stamp": "951d565ebe376a58"
 },
+"boss/storm-organ+": {
+"box": [
+795,
+500,
+184,
+132
+],
+"data": {
+"pivot": [
+89,
+66
+]
+},
+"sheet": "boss-2",
+"stamp": "c27918030b634e49"
+},
+"boss/storm-organ+@small": {
+"box": [
+0,
+956,
+106,
+77
+],
+"data": {
+"pivot": [
+51,
+38
+]
+},
+"sheet": "boss-2",
+"stamp": "5d973456f81cbd1c"
+},
 "boss/storm-organ@small": {
 "box": [
-723,
-595,
+107,
+956,
 117,
 77
 ],
@@ -20697,8 +22041,8 @@
 },
 "boss/the-landlord": {
 "box": [
+548,
 0,
-217,
 202,
 133
 ],
@@ -20815,8 +22159,8 @@
 },
 "boss/the-landlord!": {
 "box": [
-203,
-217,
+751,
+0,
 157,
 132
 ],
@@ -20933,8 +22277,8 @@
 },
 "boss/the-landlord!@small": {
 "box": [
-103,
-351,
+206,
+217,
 91,
 76
 ],
@@ -21051,8 +22395,8 @@
 },
 "boss/the-landlord@small": {
 "box": [
-195,
-351,
+298,
+217,
 117,
 76
 ],
@@ -21169,7 +22513,7 @@
 },
 "boss/the-press": {
 "box": [
-184,
+790,
 179,
 225,
 148
@@ -21287,8 +22631,8 @@
 },
 "boss/the-press!": {
 "box": [
-410,
-179,
+0,
+351,
 225,
 148
 ],
@@ -21405,8 +22749,8 @@
 },
 "boss/the-press!@small": {
 "box": [
-107,
-595,
+0,
+869,
 131,
 86
 ],
@@ -21521,10 +22865,42 @@
 "sheet": "boss-2",
 "stamp": "07d9720ada6d1942"
 },
+"boss/the-press+": {
+"box": [
+226,
+351,
+190,
+148
+],
+"data": {
+"pivot": [
+94,
+74
+]
+},
+"sheet": "boss-2",
+"stamp": "888b106df30201cf"
+},
+"boss/the-press+@small": {
+"box": [
+132,
+869,
+110,
+86
+],
+"data": {
+"pivot": [
+54,
+42
+]
+},
+"sheet": "boss-2",
+"stamp": "db5d70cb6f9955e1"
+},
 "boss/the-press@small": {
 "box": [
-239,
-595,
+243,
+869,
 131,
 86
 ],
@@ -21641,15 +23017,15 @@
 },
 "boss/the-visitors": {
 "box": [
-0,
+666,
 185,
 245,
 147
 ],
 "data": {
 "lamp": [
-64,
-56
+122,
+123
 ],
 "pivot": [
 122,
@@ -21755,12 +23131,12 @@
 ]
 },
 "sheet": "boss-5",
-"stamp": "1271b31eefe16442"
+"stamp": "0134beb9ba71db84"
 },
 "boss/the-visitors!": {
 "box": [
-779,
-0,
+420,
+185,
 245,
 152
 ],
@@ -21873,12 +23249,12 @@
 ]
 },
 "sheet": "boss-5",
-"stamp": "cdcf7a6e7cee4202"
+"stamp": "6dd510af679d2acc"
 },
 "boss/the-visitors!@small": {
 "box": [
-101,
-586,
+568,
+749,
 144,
 89
 ],
@@ -21991,19 +23367,51 @@
 ]
 },
 "sheet": "boss-5",
-"stamp": "18ac706d3f7705b6"
+"stamp": "c43e4fa0811b1264"
+},
+"boss/the-visitors+": {
+"box": [
+175,
+185,
+244,
+153
+],
+"data": {
+"pivot": [
+121,
+80
+]
+},
+"sheet": "boss-5",
+"stamp": "5d9d2da8b2d05512"
+},
+"boss/the-visitors+@small": {
+"box": [
+713,
+749,
+144,
+89
+],
+"data": {
+"pivot": [
+71,
+46
+]
+},
+"sheet": "boss-5",
+"stamp": "c712a57f59986caa"
 },
 "boss/the-visitors@small": {
 "box": [
-246,
-586,
+858,
+749,
 143,
 86
 ],
 "data": {
 "lamp": [
-36,
-33
+70,
+72
 ],
 "pivot": [
 70,
@@ -22109,12 +23517,12 @@
 ]
 },
 "sheet": "boss-5",
-"stamp": "6af6fb5639a08cd8"
+"stamp": "8c24b75ed963d508"
 },
 "boss/thousand-eyes": {
 "box": [
-201,
-475,
+403,
+633,
 200,
 118
 ],
@@ -22231,8 +23639,8 @@
 },
 "boss/thousand-eyes!": {
 "box": [
-0,
-475,
+202,
+633,
 200,
 119
 ],
@@ -22349,8 +23757,8 @@
 },
 "boss/thousand-eyes!@small": {
 "box": [
-110,
-686,
+453,
+956,
 116,
 68
 ],
@@ -22465,10 +23873,42 @@
 "sheet": "boss-2",
 "stamp": "e8d8c14466f22845"
 },
+"boss/thousand-eyes+": {
+"box": [
+604,
+633,
+200,
+118
+],
+"data": {
+"pivot": [
+100,
+58
+]
+},
+"sheet": "boss-2",
+"stamp": "69b878c6e282ae66"
+},
+"boss/thousand-eyes+@small": {
+"box": [
+570,
+956,
+116,
+68
+],
+"data": {
+"pivot": [
+58,
+34
+]
+},
+"sheet": "boss-2",
+"stamp": "838bfa133fff692b"
+},
 "boss/thousand-eyes@small": {
 "box": [
-227,
-686,
+687,
+956,
 117,
 68
 ],
@@ -22821,8 +24261,8 @@
 },
 "boss/twinpane!@small": {
 "box": [
-402,
-532,
+0,
+847,
 66,
 125
 ],
@@ -22937,10 +24377,42 @@
 "sheet": "boss-1",
 "stamp": "a50fe9ec9d8319f7"
 },
+"boss/twinpane+": {
+"box": [
+316,
+0,
+200,
+216
+],
+"data": {
+"pivot": [
+100,
+108
+]
+},
+"sheet": "boss-1",
+"stamp": "bd5c3073339fdf5f"
+},
+"boss/twinpane+@small": {
+"box": [
+67,
+847,
+116,
+125
+],
+"data": {
+"pivot": [
+58,
+62
+]
+},
+"sheet": "boss-1",
+"stamp": "26e1f816dcc0e1e0"
+},
 "boss/twinpane@small": {
 "box": [
-469,
-532,
+184,
+847,
 116,
 125
 ],
@@ -23293,8 +24765,8 @@
 },
 "boss/white-engine!@small": {
 "box": [
-581,
-488,
+717,
+641,
 94,
 106
 ],
@@ -23409,10 +24881,42 @@
 "sheet": "boss-3",
 "stamp": "bdd5e3a1b90491d6"
 },
+"boss/white-engine+": {
+"box": [
+365,
+0,
+200,
+183
+],
+"data": {
+"pivot": [
+100,
+91
+]
+},
+"sheet": "boss-3",
+"stamp": "90a2da4b04abc64f"
+},
+"boss/white-engine+@small": {
+"box": [
+812,
+641,
+116,
+106
+],
+"data": {
+"pivot": [
+58,
+52
+]
+},
+"sheet": "boss-3",
+"stamp": "833a58434e0c4339"
+},
 "boss/white-engine@small": {
 "box": [
-676,
-488,
+0,
+784,
 116,
 106
 ],
@@ -24025,8 +25529,8 @@
 },
 "helper/bram": {
 "box": [
-0,
-245,
+348,
+351,
 39,
 35
 ],
@@ -24041,8 +25545,8 @@
 },
 "helper/cosmo": {
 "box": [
-249,
-205,
+944,
+269,
 39,
 38
 ],
@@ -24057,8 +25561,8 @@
 },
 "helper/hive": {
 "box": [
-289,
-205,
+984,
+269,
 39,
 38
 ],
@@ -24073,8 +25577,8 @@
 },
 "helper/isla": {
 "box": [
-845,
-160,
+506,
+269,
 38,
 39
 ],
@@ -24089,8 +25593,8 @@
 },
 "helper/juno": {
 "box": [
-884,
-160,
+545,
+269,
 33,
 39
 ],
@@ -24105,8 +25609,8 @@
 },
 "helper/nix": {
 "box": [
-918,
-160,
+579,
+269,
 39,
 39
 ],
@@ -24121,8 +25625,8 @@
 },
 "helper/rook": {
 "box": [
-631,
-160,
+270,
+269,
 36,
 40
 ],
@@ -26729,8 +28233,8 @@
 },
 "machine/blinker": {
 "box": [
-465,
-245,
+34,
+389,
 20,
 32
 ],
@@ -26745,8 +28249,8 @@
 },
 "machine/blinker!": {
 "box": [
-448,
-100,
+655,
+162,
 29,
 49
 ],
@@ -26759,10 +28263,42 @@
 "sheet": "battle",
 "stamp": "f84e8d43a9285b5d"
 },
+"machine/blinker!+": {
+"box": [
+0,
+222,
+29,
+46
+],
+"data": {
+"pivot": [
+14,
+24
+]
+},
+"sheet": "battle",
+"stamp": "03dfb254a42fed50"
+},
+"machine/blinker+": {
+"box": [
+265,
+389,
+20,
+30
+],
+"data": {
+"pivot": [
+10,
+16
+]
+},
+"sheet": "battle",
+"stamp": "4ee5cd3474712383"
+},
 "machine/bomber": {
 "box": [
-625,
-245,
+286,
+389,
 42,
 30
 ],
@@ -26777,8 +28313,8 @@
 },
 "machine/bomber!": {
 "box": [
-596,
-100,
+846,
+162,
 66,
 48
 ],
@@ -26791,10 +28327,42 @@
 "sheet": "battle",
 "stamp": "743adeab49a46f11"
 },
+"machine/bomber!+": {
+"box": [
+913,
+162,
+66,
+48
+],
+"data": {
+"pivot": [
+33,
+24
+]
+},
+"sheet": "battle",
+"stamp": "467e7e0556b99f31"
+},
+"machine/bomber+": {
+"box": [
+329,
+389,
+42,
+30
+],
+"data": {
+"pivot": [
+21,
+15
+]
+},
+"sheet": "battle",
+"stamp": "de32fdab2f91ab54"
+},
 "machine/brake-star": {
 "box": [
-486,
-245,
+55,
+389,
 29,
 32
 ],
@@ -26809,8 +28377,8 @@
 },
 "machine/brake-star!": {
 "box": [
-478,
-100,
+685,
+162,
 45,
 49
 ],
@@ -26823,10 +28391,42 @@
 "sheet": "battle",
 "stamp": "3e66c166ed044517"
 },
+"machine/brake-star!+": {
+"box": [
+181,
+222,
+33,
+45
+],
+"data": {
+"pivot": [
+16,
+24
+]
+},
+"sheet": "battle",
+"stamp": "fddc54710e126181"
+},
+"machine/brake-star+": {
+"box": [
+372,
+389,
+23,
+30
+],
+"data": {
+"pivot": [
+11,
+16
+]
+},
+"sheet": "battle",
+"stamp": "62a222ae43fe385f"
+},
 "machine/carrier": {
 "box": [
-407,
-100,
+614,
+162,
 40,
 50
 ],
@@ -26841,7 +28441,7 @@
 },
 "machine/carrier!": {
 "box": [
-73,
+140,
 0,
 66,
 81
@@ -26855,10 +28455,42 @@
 "sheet": "battle",
 "stamp": "bb4a11d8b6fa9d74"
 },
+"machine/carrier!+": {
+"box": [
+73,
+0,
+66,
+82
+],
+"data": {
+"pivot": [
+33,
+41
+]
+},
+"sheet": "battle",
+"stamp": "091c22c5c8c24e21"
+},
+"machine/carrier+": {
+"box": [
+573,
+162,
+40,
+51
+],
+"data": {
+"pivot": [
+20,
+26
+]
+},
+"sheet": "battle",
+"stamp": "cc7e2bd408445811"
+},
 "machine/courier": {
 "box": [
-157,
-311,
+280,
+452,
 33,
 22
 ],
@@ -26873,8 +28505,8 @@
 },
 "machine/courier!": {
 "box": [
-190,
-245,
+562,
+351,
 51,
 34
 ],
@@ -26887,10 +28519,42 @@
 "sheet": "battle",
 "stamp": "799602fcafa8b123"
 },
+"machine/courier!+": {
+"box": [
+614,
+351,
+48,
+34
+],
+"data": {
+"pivot": [
+23,
+17
+]
+},
+"sheet": "battle",
+"stamp": "de6c39467f006e0a"
+},
+"machine/courier+": {
+"box": [
+314,
+452,
+31,
+22
+],
+"data": {
+"pivot": [
+15,
+11
+]
+},
+"sheet": "battle",
+"stamp": "9caabb6d6d6222c7"
+},
 "machine/dart": {
 "box": [
-572,
-281,
+601,
+423,
 11,
 25
 ],
@@ -26905,8 +28569,8 @@
 },
 "machine/dart!": {
 "box": [
-958,
-160,
+619,
+269,
 16,
 39
 ],
@@ -26921,8 +28585,8 @@
 },
 "machine/dart!#15": {
 "box": [
-329,
-205,
+0,
+312,
 19,
 38
 ],
@@ -26937,8 +28601,8 @@
 },
 "machine/dart!#30": {
 "box": [
-242,
-245,
+663,
+351,
 25,
 34
 ],
@@ -26953,8 +28617,8 @@
 },
 "machine/dart!#45": {
 "box": [
-767,
-245,
+613,
+389,
 29,
 29
 ],
@@ -26969,8 +28633,8 @@
 },
 "machine/dart#15": {
 "box": [
-910,
-281,
+975,
+423,
 12,
 24
 ],
@@ -26985,8 +28649,8 @@
 },
 "machine/dart#30": {
 "box": [
-191,
-311,
+346,
+452,
 17,
 22
 ],
@@ -27001,8 +28665,8 @@
 },
 "machine/dart#45": {
 "box": [
-418,
-311,
+658,
+452,
 20,
 20
 ],
@@ -27017,8 +28681,8 @@
 },
 "machine/dart@alien": {
 "box": [
-584,
-281,
+613,
+423,
 11,
 25
 ],
@@ -27033,8 +28697,8 @@
 },
 "machine/dart@alien!": {
 "box": [
-568,
-205,
+410,
+312,
 16,
 37
 ],
@@ -27049,8 +28713,8 @@
 },
 "machine/dart@alien!#15": {
 "box": [
-585,
-205,
+427,
+312,
 16,
 37
 ],
@@ -27065,8 +28729,8 @@
 },
 "machine/dart@alien!#30": {
 "box": [
-341,
-245,
+831,
+351,
 23,
 33
 ],
@@ -27081,8 +28745,8 @@
 },
 "machine/dart@alien!#45": {
 "box": [
-797,
-245,
+643,
+389,
 29,
 29
 ],
@@ -27097,8 +28761,8 @@
 },
 "machine/dart@alien#15": {
 "box": [
-923,
-281,
+988,
+423,
 12,
 24
 ],
@@ -27113,8 +28777,8 @@
 },
 "machine/dart@alien#30": {
 "box": [
-209,
-311,
+364,
+452,
 15,
 22
 ],
@@ -27129,8 +28793,8 @@
 },
 "machine/dart@alien#45": {
 "box": [
-511,
-311,
+809,
+452,
 18,
 18
 ],
@@ -27145,8 +28809,8 @@
 },
 "machine/dart@scrap": {
 "box": [
-596,
-281,
+625,
+423,
 11,
 25
 ],
@@ -27161,8 +28825,8 @@
 },
 "machine/dart@scrap!": {
 "box": [
-975,
-160,
+636,
+269,
 14,
 39
 ],
@@ -27177,8 +28841,8 @@
 },
 "machine/dart@scrap!#15": {
 "box": [
-602,
-205,
+444,
+312,
 17,
 37
 ],
@@ -27193,8 +28857,8 @@
 },
 "machine/dart@scrap!#30": {
 "box": [
-268,
-245,
+689,
+351,
 23,
 34
 ],
@@ -27209,8 +28873,8 @@
 },
 "machine/dart@scrap!#45": {
 "box": [
-827,
-245,
+673,
+389,
 29,
 29
 ],
@@ -27225,8 +28889,8 @@
 },
 "machine/dart@scrap#15": {
 "box": [
-936,
-281,
+1001,
+423,
 11,
 24
 ],
@@ -27241,8 +28905,8 @@
 },
 "machine/dart@scrap#30": {
 "box": [
-335,
-311,
+548,
+452,
 16,
 21
 ],
@@ -27257,8 +28921,8 @@
 },
 "machine/dart@scrap#45": {
 "box": [
-530,
-311,
+828,
+452,
 18,
 18
 ],
@@ -27273,8 +28937,8 @@
 },
 "machine/dart@sky": {
 "box": [
-948,
-281,
+1013,
+423,
 11,
 24
 ],
@@ -27289,8 +28953,8 @@
 },
 "machine/dart@sky!": {
 "box": [
-620,
-205,
+462,
+312,
 14,
 37
 ],
@@ -27305,8 +28969,8 @@
 },
 "machine/dart@sky!#15": {
 "box": [
-816,
-205,
+66,
+351,
 16,
 36
 ],
@@ -27321,8 +28985,8 @@
 },
 "machine/dart@sky!#30": {
 "box": [
-365,
-245,
+855,
+351,
 23,
 33
 ],
@@ -27337,8 +29001,8 @@
 },
 "machine/dart@sky!#45": {
 "box": [
-857,
-245,
+703,
+389,
 29,
 29
 ],
@@ -27353,8 +29017,8 @@
 },
 "machine/dart@sky#15": {
 "box": [
-54,
-311,
+148,
+452,
 11,
 23
 ],
@@ -27369,8 +29033,8 @@
 },
 "machine/dart@sky#30": {
 "box": [
-352,
-311,
+565,
+452,
 15,
 21
 ],
@@ -27385,8 +29049,8 @@
 },
 "machine/dart@sky#45": {
 "box": [
-549,
-311,
+847,
+452,
 18,
 18
 ],
@@ -27401,8 +29065,8 @@
 },
 "machine/dart@space": {
 "box": [
-608,
-281,
+637,
+423,
 11,
 25
 ],
@@ -27417,8 +29081,8 @@
 },
 "machine/dart@space!": {
 "box": [
-990,
-160,
+651,
+269,
 15,
 39
 ],
@@ -27433,8 +29097,8 @@
 },
 "machine/dart@space!#15": {
 "box": [
-349,
-205,
+20,
+312,
 16,
 38
 ],
@@ -27449,8 +29113,8 @@
 },
 "machine/dart@space!#30": {
 "box": [
-292,
-245,
+713,
+351,
 24,
 34
 ],
@@ -27465,8 +29129,8 @@
 },
 "machine/dart@space!#45": {
 "box": [
-887,
-245,
+733,
+389,
 29,
 29
 ],
@@ -27481,8 +29145,8 @@
 },
 "machine/dart@space#15": {
 "box": [
-960,
-281,
+0,
+452,
 12,
 24
 ],
@@ -27497,8 +29161,8 @@
 },
 "machine/dart@space#30": {
 "box": [
-225,
-311,
+380,
+452,
 16,
 22
 ],
@@ -27513,8 +29177,8 @@
 },
 "machine/dart@space#45": {
 "box": [
-568,
-311,
+866,
+452,
 18,
 18
 ],
@@ -27529,8 +29193,8 @@
 },
 "machine/echo": {
 "box": [
-917,
-245,
+763,
+389,
 29,
 29
 ],
@@ -27545,8 +29209,8 @@
 },
 "machine/echo!": {
 "box": [
-663,
-100,
+30,
+222,
 44,
 46
 ],
@@ -27559,10 +29223,42 @@
 "sheet": "battle",
 "stamp": "48514edac104bd87"
 },
+"machine/echo!+": {
+"box": [
+215,
+222,
+37,
+45
+],
+"data": {
+"pivot": [
+18,
+22
+]
+},
+"sheet": "battle",
+"stamp": "6b235d44d651e3ee"
+},
+"machine/echo+": {
+"box": [
+904,
+389,
+24,
+28
+],
+"data": {
+"pivot": [
+12,
+14
+]
+},
+"sheet": "battle",
+"stamp": "ecefb1b543380c0c"
+},
 "machine/flashbulb": {
 "box": [
-947,
-245,
+793,
+389,
 25,
 29
 ],
@@ -27577,8 +29273,8 @@
 },
 "machine/flashbulb!": {
 "box": [
-775,
-100,
+253,
+222,
 40,
 45
 ],
@@ -27591,10 +29287,42 @@
 "sheet": "battle",
 "stamp": "4e207127a0ee1f81"
 },
+"machine/flashbulb!+": {
+"box": [
+294,
+222,
+39,
+45
+],
+"data": {
+"pivot": [
+19,
+22
+]
+},
+"sheet": "battle",
+"stamp": "9f712f6ea3ab7400"
+},
+"machine/flashbulb+": {
+"box": [
+819,
+389,
+25,
+29
+],
+"data": {
+"pivot": [
+12,
+14
+]
+},
+"sheet": "battle",
+"stamp": "385928b5c0eb46ba"
+},
 "machine/hatch-pod": {
 "box": [
-816,
-100,
+406,
+222,
 29,
 44
 ],
@@ -27609,7 +29337,7 @@
 },
 "machine/hatch-pod!": {
 "box": [
-242,
+355,
 0,
 43,
 69
@@ -27623,10 +29351,42 @@
 "sheet": "battle",
 "stamp": "762cf50ac750d256"
 },
+"machine/hatch-pod!+": {
+"box": [
+399,
+0,
+43,
+69
+],
+"data": {
+"pivot": [
+21,
+34
+]
+},
+"sheet": "battle",
+"stamp": "8bc58c1d2c53be0c"
+},
+"machine/hatch-pod+": {
+"box": [
+436,
+222,
+29,
+44
+],
+"data": {
+"pivot": [
+14,
+22
+]
+},
+"sheet": "battle",
+"stamp": "d631a087b74413a8"
+},
 "machine/hulk": {
 "box": [
-199,
-160,
+836,
+222,
 48,
 42
 ],
@@ -27641,7 +29401,7 @@
 },
 "machine/hulk!": {
 "box": [
-517,
+674,
 0,
 76,
 66
@@ -27655,10 +29415,42 @@
 "sheet": "battle",
 "stamp": "050acf5c94411478"
 },
+"machine/hulk!+": {
+"box": [
+777,
+100,
+74,
+59
+],
+"data": {
+"pivot": [
+37,
+33
+]
+},
+"sheet": "battle",
+"stamp": "91e9c6875c63ed2b"
+},
+"machine/hulk+": {
+"box": [
+477,
+312,
+48,
+37
+],
+"data": {
+"pivot": [
+24,
+20
+]
+},
+"sheet": "battle",
+"stamp": "5a98ff4a0bf0638f"
+},
 "machine/hulk@alien": {
 "box": [
-668,
-160,
+307,
+269,
 46,
 40
 ],
@@ -27673,7 +29465,7 @@
 },
 "machine/hulk@alien!": {
 "box": [
-286,
+443,
 0,
 76,
 67
@@ -27687,10 +29479,42 @@
 "sheet": "battle",
 "stamp": "75696e69d25c75b4"
 },
+"machine/hulk@alien!+": {
+"box": [
+828,
+0,
+79,
+61
+],
+"data": {
+"pivot": [
+40,
+33
+]
+},
+"sheet": "battle",
+"stamp": "0911c68d56c6ab5c"
+},
+"machine/hulk@alien+": {
+"box": [
+526,
+312,
+48,
+37
+],
+"data": {
+"pivot": [
+24,
+20
+]
+},
+"sheet": "battle",
+"stamp": "848dee39138e6a85"
+},
 "machine/hulk@scrap": {
 "box": [
-418,
-160,
+30,
+269,
 46,
 41
 ],
@@ -27705,7 +29529,7 @@
 },
 "machine/hulk@scrap!": {
 "box": [
-363,
+520,
 0,
 76,
 67
@@ -27719,10 +29543,42 @@
 "sheet": "battle",
 "stamp": "226b6c09df39b6b3"
 },
+"machine/hulk@scrap!+": {
+"box": [
+908,
+0,
+73,
+61
+],
+"data": {
+"pivot": [
+36,
+33
+]
+},
+"sheet": "battle",
+"stamp": "7f31aee1bc3f655c"
+},
+"machine/hulk@scrap+": {
+"box": [
+575,
+312,
+45,
+37
+],
+"data": {
+"pivot": [
+22,
+20
+]
+},
+"sheet": "battle",
+"stamp": "842dcb9d45e4a6ac"
+},
 "machine/hulk@sky": {
 "box": [
-715,
-160,
+354,
+269,
 46,
 40
 ],
@@ -27737,7 +29593,7 @@
 },
 "machine/hulk@sky!": {
 "box": [
-440,
+597,
 0,
 76,
 67
@@ -27751,10 +29607,42 @@
 "sheet": "battle",
 "stamp": "559fd7439933d0b3"
 },
+"machine/hulk@sky!+": {
+"box": [
+0,
+100,
+76,
+61
+],
+"data": {
+"pivot": [
+38,
+33
+]
+},
+"sheet": "battle",
+"stamp": "9d44b4f92193f539"
+},
+"machine/hulk@sky+": {
+"box": [
+621,
+312,
+46,
+37
+],
+"data": {
+"pivot": [
+23,
+20
+]
+},
+"sheet": "battle",
+"stamp": "a2d9d3b015a71529"
+},
 "machine/hulk@space": {
 "box": [
-762,
-160,
+401,
+269,
 46,
 40
 ],
@@ -27769,7 +29657,7 @@
 },
 "machine/hulk@space!": {
 "box": [
-594,
+751,
 0,
 76,
 66
@@ -27783,10 +29671,42 @@
 "sheet": "battle",
 "stamp": "6bdd5023b1e6eb74"
 },
+"machine/hulk@space!+": {
+"box": [
+77,
+100,
+76,
+61
+],
+"data": {
+"pivot": [
+38,
+33
+]
+},
+"sheet": "battle",
+"stamp": "8101717ed8005104"
+},
+"machine/hulk@space+": {
+"box": [
+37,
+312,
+46,
+38
+],
+"data": {
+"pivot": [
+23,
+20
+]
+},
+"sheet": "battle",
+"stamp": "d6887c53f838700b"
+},
 "machine/jumper-plug": {
 "box": [
-833,
-205,
+83,
+351,
 23,
 36
 ],
@@ -27801,8 +29721,8 @@
 },
 "machine/jumper-plug!": {
 "box": [
-234,
-100,
+363,
+162,
 34,
 57
 ],
@@ -27815,10 +29735,42 @@
 "sheet": "battle",
 "stamp": "790c30e621b2cb10"
 },
+"machine/jumper-plug!+": {
+"box": [
+75,
+222,
+38,
+46
+],
+"data": {
+"pivot": [
+19,
+24
+]
+},
+"sheet": "battle",
+"stamp": "fc97c7071c7746d7"
+},
+"machine/jumper-plug+": {
+"box": [
+396,
+389,
+25,
+30
+],
+"data": {
+"pivot": [
+12,
+16
+]
+},
+"sheet": "battle",
+"stamp": "cbf6a38867447ec3"
+},
 "machine/keg": {
 "box": [
-40,
-245,
+388,
+351,
 24,
 35
 ],
@@ -27833,8 +29785,8 @@
 },
 "machine/keg!": {
 "box": [
-369,
-100,
+498,
+162,
 37,
 54
 ],
@@ -27847,10 +29799,42 @@
 "sheet": "battle",
 "stamp": "ab9563f9f9764065"
 },
+"machine/keg!+": {
+"box": [
+536,
+162,
+36,
+54
+],
+"data": {
+"pivot": [
+18,
+26
+]
+},
+"sheet": "battle",
+"stamp": "209a81344a474f98"
+},
+"machine/keg+": {
+"box": [
+413,
+351,
+23,
+35
+],
+"data": {
+"pivot": [
+12,
+17
+]
+},
+"sheet": "battle",
+"stamp": "2dae11739300d1ed"
+},
 "machine/lodestone": {
 "box": [
-366,
-205,
+84,
+312,
 34,
 38
 ],
@@ -27865,7 +29849,7 @@
 },
 "machine/lodestone!": {
 "box": [
-0,
+852,
 100,
 52,
 59
@@ -27879,10 +29863,42 @@
 "sheet": "battle",
 "stamp": "5490acc3137d7a6d"
 },
+"machine/lodestone!+": {
+"box": [
+211,
+100,
+52,
+60
+],
+"data": {
+"pivot": [
+26,
+29
+]
+},
+"sheet": "battle",
+"stamp": "7d45e66071c44c54"
+},
+"machine/lodestone+": {
+"box": [
+119,
+312,
+34,
+38
+],
+"data": {
+"pivot": [
+17,
+19
+]
+},
+"sheet": "battle",
+"stamp": "7a9594c976959ce6"
+},
 "machine/mender": {
 "box": [
-516,
-245,
+85,
+389,
 27,
 32
 ],
@@ -27897,8 +29913,8 @@
 },
 "machine/mender!": {
 "box": [
-524,
-100,
+731,
+162,
 42,
 49
 ],
@@ -27911,10 +29927,42 @@
 "sheet": "battle",
 "stamp": "f9f9441ad8e8d1d1"
 },
+"machine/mender!+": {
+"box": [
+774,
+162,
+42,
+49
+],
+"data": {
+"pivot": [
+21,
+24
+]
+},
+"sheet": "battle",
+"stamp": "c9e42dcecf3e519f"
+},
+"machine/mender+": {
+"box": [
+113,
+389,
+27,
+32
+],
+"data": {
+"pivot": [
+13,
+16
+]
+},
+"sheet": "battle",
+"stamp": "d7f0ff21a72cc5c2"
+},
 "machine/parasol": {
 "box": [
-0,
-205,
+667,
+269,
 36,
 39
 ],
@@ -27929,8 +29977,8 @@
 },
 "machine/parasol!": {
 "box": [
-671,
-0,
+154,
+100,
 56,
 61
 ],
@@ -27943,10 +29991,42 @@
 "sheet": "battle",
 "stamp": "854f017212c9fbf4"
 },
+"machine/parasol!+": {
+"box": [
+264,
+100,
+30,
+60
+],
+"data": {
+"pivot": [
+14,
+30
+]
+},
+"sheet": "battle",
+"stamp": "f59128ad07b7493e"
+},
+"machine/parasol+": {
+"box": [
+448,
+269,
+21,
+40
+],
+"data": {
+"pivot": [
+11,
+20
+]
+},
+"sheet": "battle",
+"stamp": "3ca5d124b8ba76fb"
+},
 "machine/pip": {
 "box": [
-368,
-311,
+581,
+452,
 26,
 21
 ],
@@ -27961,8 +30041,8 @@
 },
 "machine/pip!": {
 "box": [
-389,
-245,
+879,
+351,
 41,
 33
 ],
@@ -27975,10 +30055,42 @@
 "sheet": "battle",
 "stamp": "0298a64cf0048833"
 },
+"machine/pip!+": {
+"box": [
+921,
+351,
+41,
+33
+],
+"data": {
+"pivot": [
+20,
+16
+]
+},
+"sheet": "battle",
+"stamp": "d0cd16c29c19bff2"
+},
+"machine/pip+": {
+"box": [
+608,
+452,
+26,
+21
+],
+"data": {
+"pivot": [
+13,
+10
+]
+},
+"sheet": "battle",
+"stamp": "50a77689f0503c12"
+},
 "machine/sandbag": {
 "box": [
-567,
-100,
+817,
+162,
 28,
 49
 ],
@@ -27993,7 +30105,7 @@
 },
 "machine/sandbag!": {
 "box": [
-140,
+207,
 0,
 44,
 77
@@ -28007,10 +30119,42 @@
 "sheet": "battle",
 "stamp": "909018cd38e9109f"
 },
+"machine/sandbag!+": {
+"box": [
+309,
+0,
+45,
+75
+],
+"data": {
+"pivot": [
+22,
+37
+]
+},
+"sheet": "battle",
+"stamp": "341978f19acdacac"
+},
+"machine/sandbag+": {
+"box": [
+980,
+162,
+29,
+48
+],
+"data": {
+"pivot": [
+14,
+24
+]
+},
+"sheet": "battle",
+"stamp": "316643685f82c6d3"
+},
 "machine/scout": {
 "box": [
-66,
-311,
+160,
+452,
 28,
 23
 ],
@@ -28025,8 +30169,8 @@
 },
 "machine/scout!": {
 "box": [
-857,
-205,
+107,
+351,
 43,
 36
 ],
@@ -28039,10 +30183,42 @@
 "sheet": "battle",
 "stamp": "d5508ae893ef84b4"
 },
+"machine/scout!+": {
+"box": [
+668,
+312,
+26,
+37
+],
+"data": {
+"pivot": [
+13,
+19
+]
+},
+"sheet": "battle",
+"stamp": "4eeed07bee3844bd"
+},
+"machine/scout+": {
+"box": [
+13,
+452,
+17,
+24
+],
+"data": {
+"pivot": [
+8,
+12
+]
+},
+"sheet": "battle",
+"stamp": "42e93e34bb50acd1"
+},
 "machine/scout@alien": {
 "box": [
-973,
-281,
+31,
+452,
 27,
 24
 ],
@@ -28057,8 +30233,8 @@
 },
 "machine/scout@alien!": {
 "box": [
-65,
-245,
+437,
+351,
 41,
 35
 ],
@@ -28071,10 +30247,42 @@
 "sheet": "battle",
 "stamp": "ccfadd3d2858ed84"
 },
+"machine/scout@alien!+": {
+"box": [
+151,
+351,
+25,
+36
+],
+"data": {
+"pivot": [
+12,
+18
+]
+},
+"sheet": "battle",
+"stamp": "f4f90e9dbbc0e986"
+},
+"machine/scout@alien+": {
+"box": [
+649,
+423,
+17,
+25
+],
+"data": {
+"pivot": [
+8,
+13
+]
+},
+"sheet": "battle",
+"stamp": "f43f6a3c0ac96b07"
+},
 "machine/scout@scrap": {
 "box": [
-0,
-311,
+59,
+452,
 27,
 24
 ],
@@ -28089,8 +30297,8 @@
 },
 "machine/scout@scrap!": {
 "box": [
-107,
-245,
+479,
+351,
 41,
 35
 ],
@@ -28103,10 +30311,42 @@
 "sheet": "battle",
 "stamp": "d1544c9cb2a9db49"
 },
+"machine/scout@scrap!+": {
+"box": [
+738,
+351,
+24,
+34
+],
+"data": {
+"pivot": [
+12,
+16
+]
+},
+"sheet": "battle",
+"stamp": "b67bd1408c2bf5e2"
+},
+"machine/scout@scrap+": {
+"box": [
+87,
+452,
+17,
+24
+],
+"data": {
+"pivot": [
+8,
+12
+]
+},
+"sheet": "battle",
+"stamp": "cd625089786ab5e9"
+},
 "machine/scout@sky": {
 "box": [
-95,
-311,
+189,
+452,
 26,
 23
 ],
@@ -28121,8 +30361,8 @@
 },
 "machine/scout@sky!": {
 "box": [
-149,
-245,
+521,
+351,
 40,
 35
 ],
@@ -28135,10 +30375,42 @@
 "sheet": "battle",
 "stamp": "9d5640d22e24f5df"
 },
+"machine/scout@sky!+": {
+"box": [
+154,
+312,
+25,
+38
+],
+"data": {
+"pivot": [
+13,
+20
+]
+},
+"sheet": "battle",
+"stamp": "ead966284f9d0744"
+},
+"machine/scout@sky+": {
+"box": [
+667,
+423,
+17,
+25
+],
+"data": {
+"pivot": [
+9,
+12
+]
+},
+"sheet": "battle",
+"stamp": "0356bf37357b9b08"
+},
 "machine/scout@space": {
 "box": [
-28,
-311,
+105,
+452,
 25,
 24
 ],
@@ -28153,8 +30425,8 @@
 },
 "machine/scout@space!": {
 "box": [
-901,
-205,
+177,
+351,
 40,
 36
 ],
@@ -28167,10 +30439,42 @@
 "sheet": "battle",
 "stamp": "37460b6788ec5868"
 },
+"machine/scout@space!+": {
+"box": [
+218,
+351,
+26,
+36
+],
+"data": {
+"pivot": [
+13,
+18
+]
+},
+"sheet": "battle",
+"stamp": "14ee7f90102b1da2"
+},
+"machine/scout@space+": {
+"box": [
+131,
+452,
+16,
+24
+],
+"data": {
+"pivot": [
+8,
+12
+]
+},
+"sheet": "battle",
+"stamp": "d31632ecce17747e"
+},
 "machine/skipper": {
 "box": [
-579,
-245,
+176,
+389,
 18,
 31
 ],
@@ -28185,8 +30489,8 @@
 },
 "machine/skipper!": {
 "box": [
-708,
-100,
+114,
+222,
 26,
 46
 ],
@@ -28199,10 +30503,42 @@
 "sheet": "battle",
 "stamp": "4f190c07a0c79aec"
 },
+"machine/skipper!+": {
+"box": [
+77,
+269,
+26,
+41
+],
+"data": {
+"pivot": [
+13,
+23
+]
+},
+"sheet": "battle",
+"stamp": "80fddc84c8cdb946"
+},
+"machine/skipper+": {
+"box": [
+929,
+389,
+18,
+28
+],
+"data": {
+"pivot": [
+9,
+15
+]
+},
+"sheet": "battle",
+"stamp": "a56c81b0cfcb1b28"
+},
 "machine/splitter": {
 "box": [
-37,
-205,
+704,
+269,
 27,
 39
 ],
@@ -28217,8 +30553,8 @@
 },
 "machine/splitter!": {
 "box": [
-728,
-0,
+295,
+100,
 41,
 60
 ],
@@ -28231,10 +30567,42 @@
 "sheet": "battle",
 "stamp": "c0758e1dff10c002"
 },
+"machine/splitter!+": {
+"box": [
+905,
+100,
+42,
+59
+],
+"data": {
+"pivot": [
+20,
+29
+]
+},
+"sheet": "battle",
+"stamp": "f436ddf6b6310fbf"
+},
+"machine/splitter+": {
+"box": [
+732,
+269,
+27,
+39
+],
+"data": {
+"pivot": [
+13,
+19
+]
+},
+"sheet": "battle",
+"stamp": "c1019b3652d7c070"
+},
 "machine/splitter@alien": {
 "box": [
-635,
-205,
+695,
+312,
 26,
 37
 ],
@@ -28249,7 +30617,7 @@
 },
 "machine/splitter@alien!": {
 "box": [
-53,
+948,
 100,
 43,
 59
@@ -28263,10 +30631,42 @@
 "sheet": "battle",
 "stamp": "a710fa94f3ac7c93"
 },
+"machine/splitter@alien!+": {
+"box": [
+0,
+162,
+43,
+59
+],
+"data": {
+"pivot": [
+21,
+29
+]
+},
+"sheet": "battle",
+"stamp": "3483b9e1d9d3850e"
+},
+"machine/splitter@alien+": {
+"box": [
+722,
+312,
+26,
+37
+],
+"data": {
+"pivot": [
+13,
+18
+]
+},
+"sheet": "battle",
+"stamp": "32b303540af97b06"
+},
 "machine/splitter@scrap": {
 "box": [
-662,
-205,
+749,
+312,
 27,
 37
 ],
@@ -28281,8 +30681,8 @@
 },
 "machine/splitter@scrap!": {
 "box": [
-97,
-100,
+44,
+162,
 42,
 59
 ],
@@ -28295,10 +30695,42 @@
 "sheet": "battle",
 "stamp": "7b895817f72a9414"
 },
+"machine/splitter@scrap!+": {
+"box": [
+337,
+100,
+42,
+60
+],
+"data": {
+"pivot": [
+21,
+30
+]
+},
+"sheet": "battle",
+"stamp": "1f954c3f082903ed"
+},
+"machine/splitter@scrap+": {
+"box": [
+777,
+312,
+28,
+37
+],
+"data": {
+"pivot": [
+14,
+18
+]
+},
+"sheet": "battle",
+"stamp": "5cf3b6180b3c4750"
+},
 "machine/splitter@sky": {
 "box": [
-690,
-205,
+806,
+312,
 26,
 37
 ],
@@ -28313,8 +30745,8 @@
 },
 "machine/splitter@sky!": {
 "box": [
-770,
-0,
+380,
+100,
 41,
 60
 ],
@@ -28327,10 +30759,42 @@
 "sheet": "battle",
 "stamp": "c50dfe5983a60fbe"
 },
+"machine/splitter@sky!+": {
+"box": [
+87,
+162,
+41,
+59
+],
+"data": {
+"pivot": [
+20,
+29
+]
+},
+"sheet": "battle",
+"stamp": "1a2e193a30cba0de"
+},
+"machine/splitter@sky+": {
+"box": [
+833,
+312,
+26,
+37
+],
+"data": {
+"pivot": [
+13,
+18
+]
+},
+"sheet": "battle",
+"stamp": "eeb8149db47f4804"
+},
 "machine/splitter@space": {
 "box": [
-942,
-205,
+245,
+351,
 27,
 36
 ],
@@ -28345,8 +30809,8 @@
 },
 "machine/splitter@space!": {
 "box": [
-140,
-100,
+129,
+162,
 41,
 59
 ],
@@ -28359,10 +30823,42 @@
 "sheet": "battle",
 "stamp": "d817ec6642c97602"
 },
+"machine/splitter@space!+": {
+"box": [
+321,
+162,
+41,
+58
+],
+"data": {
+"pivot": [
+20,
+28
+]
+},
+"sheet": "battle",
+"stamp": "ec2bd56518573583"
+},
+"machine/splitter@space+": {
+"box": [
+860,
+312,
+27,
+37
+],
+"data": {
+"pivot": [
+13,
+19
+]
+},
+"sheet": "battle",
+"stamp": "d6baf029829a1d27"
+},
 "machine/swarmer": {
 "box": [
-742,
-311,
+104,
+477,
 18,
 16
 ],
@@ -28377,8 +30873,8 @@
 },
 "machine/swarmer!": {
 "box": [
-339,
-281,
+342,
+423,
 28,
 26
 ],
@@ -28391,10 +30887,42 @@
 "sheet": "battle",
 "stamp": "d2af74c7d042f064"
 },
+"machine/swarmer!+": {
+"box": [
+371,
+423,
+25,
+26
+],
+"data": {
+"pivot": [
+12,
+13
+]
+},
+"sheet": "battle",
+"stamp": "84e2fc66fe86e892"
+},
+"machine/swarmer+": {
+"box": [
+984,
+452,
+16,
+17
+],
+"data": {
+"pivot": [
+8,
+8
+]
+},
+"sheet": "battle",
+"stamp": "6ea788162a213ff2"
+},
 "machine/swarmer@alien": {
 "box": [
-619,
-311,
+1001,
+452,
 18,
 17
 ],
@@ -28409,8 +30937,8 @@
 },
 "machine/swarmer@alien!": {
 "box": [
-368,
-281,
+397,
+423,
 27,
 26
 ],
@@ -28423,10 +30951,42 @@
 "sheet": "battle",
 "stamp": "2119f21c89349bd6"
 },
+"machine/swarmer@alien!+": {
+"box": [
+32,
+423,
+23,
+27
+],
+"data": {
+"pivot": [
+10,
+13
+]
+},
+"sheet": "battle",
+"stamp": "f87a5ece15fa88e7"
+},
+"machine/swarmer@alien+": {
+"box": [
+885,
+452,
+16,
+18
+],
+"data": {
+"pivot": [
+8,
+8
+]
+},
+"sheet": "battle",
+"stamp": "eb45249b59d690ca"
+},
 "machine/swarmer@scrap": {
 "box": [
-761,
-311,
+123,
+477,
 18,
 16
 ],
@@ -28441,8 +31001,8 @@
 },
 "machine/swarmer@scrap!": {
 "box": [
-103,
-281,
+56,
+423,
 28,
 27
 ],
@@ -28455,10 +31015,42 @@
 "sheet": "battle",
 "stamp": "9059826d816f601e"
 },
+"machine/swarmer@scrap!+": {
+"box": [
+948,
+389,
+24,
+28
+],
+"data": {
+"pivot": [
+12,
+13
+]
+},
+"sheet": "battle",
+"stamp": "6288078d578c6009"
+},
+"machine/swarmer@scrap+": {
+"box": [
+902,
+452,
+16,
+18
+],
+"data": {
+"pivot": [
+8,
+8
+]
+},
+"sheet": "battle",
+"stamp": "941d6296b5505d06"
+},
 "machine/swarmer@sky": {
 "box": [
-780,
-311,
+142,
+477,
 18,
 16
 ],
@@ -28473,8 +31065,8 @@
 },
 "machine/swarmer@sky!": {
 "box": [
-132,
-281,
+85,
+423,
 27,
 27
 ],
@@ -28487,10 +31079,42 @@
 "sheet": "battle",
 "stamp": "f3ffdc2037850d08"
 },
+"machine/swarmer@sky!+": {
+"box": [
+113,
+423,
+25,
+27
+],
+"data": {
+"pivot": [
+12,
+13
+]
+},
+"sheet": "battle",
+"stamp": "253dddea4e4992fc"
+},
+"machine/swarmer@sky+": {
+"box": [
+919,
+452,
+16,
+18
+],
+"data": {
+"pivot": [
+8,
+8
+]
+},
+"sheet": "battle",
+"stamp": "2cf4b6e2174ad2c5"
+},
 "machine/swarmer@space": {
 "box": [
-799,
-311,
+161,
+477,
 18,
 16
 ],
@@ -28505,8 +31129,8 @@
 },
 "machine/swarmer@space!": {
 "box": [
-396,
-281,
+425,
+423,
 28,
 26
 ],
@@ -28519,10 +31143,42 @@
 "sheet": "battle",
 "stamp": "637604fe65fb569b"
 },
+"machine/swarmer@space!+": {
+"box": [
+139,
+423,
+23,
+27
+],
+"data": {
+"pivot": [
+12,
+13
+]
+},
+"sheet": "battle",
+"stamp": "1022b444195b6e95"
+},
+"machine/swarmer@space+": {
+"box": [
+936,
+452,
+15,
+18
+],
+"data": {
+"pivot": [
+7,
+8
+]
+},
+"sheet": "battle",
+"stamp": "ee474da0c8a07fc4"
+},
 "machine/triplets": {
 "box": [
-425,
-281,
+454,
+423,
 45,
 26
 ],
@@ -28537,8 +31193,8 @@
 },
 "machine/triplets!": {
 "box": [
-401,
-205,
+180,
+312,
 72,
 38
 ],
@@ -28551,10 +31207,42 @@
 "sheet": "battle",
 "stamp": "664341a1d3a3637d"
 },
+"machine/triplets!+": {
+"box": [
+334,
+222,
+71,
+45
+],
+"data": {
+"pivot": [
+35,
+25
+]
+},
+"sheet": "battle",
+"stamp": "f166d94c300825c3"
+},
+"machine/triplets+": {
+"box": [
+422,
+389,
+46,
+30
+],
+"data": {
+"pivot": [
+22,
+17
+]
+},
+"sheet": "battle",
+"stamp": "330d3c33bbd820c7"
+},
 "machine/warden": {
 "box": [
-474,
-205,
+253,
+312,
 33,
 38
 ],
@@ -28569,8 +31257,8 @@
 },
 "machine/warden!": {
 "box": [
-182,
-100,
+171,
+162,
 51,
 59
 ],
@@ -28583,10 +31271,42 @@
 "sheet": "battle",
 "stamp": "48bed5723f6af02e"
 },
+"machine/warden!+": {
+"box": [
+223,
+162,
+45,
+59
+],
+"data": {
+"pivot": [
+22,
+29
+]
+},
+"sheet": "battle",
+"stamp": "ad9aed6f52a1044f"
+},
+"machine/warden+": {
+"box": [
+287,
+312,
+30,
+38
+],
+"data": {
+"pivot": [
+15,
+19
+]
+},
+"sheet": "battle",
+"stamp": "ba412939cee70578"
+},
 "machine/warden@alien": {
 "box": [
-508,
-205,
+318,
+312,
 31,
 38
 ],
@@ -28601,8 +31321,8 @@
 },
 "machine/warden@alien!": {
 "box": [
-812,
-0,
+422,
+100,
 50,
 60
 ],
@@ -28615,10 +31335,42 @@
 "sheet": "battle",
 "stamp": "3164bccc326e9f03"
 },
+"machine/warden@alien!+": {
+"box": [
+473,
+100,
+48,
+60
+],
+"data": {
+"pivot": [
+24,
+30
+]
+},
+"sheet": "battle",
+"stamp": "c5ae028f3fade16d"
+},
+"machine/warden@alien+": {
+"box": [
+350,
+312,
+31,
+38
+],
+"data": {
+"pivot": [
+15,
+19
+]
+},
+"sheet": "battle",
+"stamp": "ae1aac0c044c4ca7"
+},
 "machine/warden@scrap": {
 "box": [
-717,
-205,
+888,
+312,
 32,
 37
 ],
@@ -28633,8 +31385,8 @@
 },
 "machine/warden@scrap!": {
 "box": [
-863,
-0,
+522,
+100,
 52,
 60
 ],
@@ -28647,10 +31399,42 @@
 "sheet": "battle",
 "stamp": "ff839d81dc419050"
 },
+"machine/warden@scrap!+": {
+"box": [
+575,
+100,
+48,
+60
+],
+"data": {
+"pivot": [
+24,
+30
+]
+},
+"sheet": "battle",
+"stamp": "04c86801798cab08"
+},
+"machine/warden@scrap+": {
+"box": [
+921,
+312,
+29,
+37
+],
+"data": {
+"pivot": [
+15,
+18
+]
+},
+"sheet": "battle",
+"stamp": "083be9c9fde7dec4"
+},
 "machine/warden@sky": {
 "box": [
-750,
-205,
+951,
+312,
 32,
 37
 ],
@@ -28665,8 +31449,8 @@
 },
 "machine/warden@sky!": {
 "box": [
-916,
-0,
+624,
+100,
 51,
 60
 ],
@@ -28679,10 +31463,42 @@
 "sheet": "battle",
 "stamp": "6e3774dae76b1731"
 },
+"machine/warden@sky!+": {
+"box": [
+676,
+100,
+47,
+60
+],
+"data": {
+"pivot": [
+23,
+30
+]
+},
+"sheet": "battle",
+"stamp": "100c361dc8504439"
+},
+"machine/warden@sky+": {
+"box": [
+984,
+312,
+29,
+37
+],
+"data": {
+"pivot": [
+15,
+18
+]
+},
+"sheet": "battle",
+"stamp": "f00ede1b79e508f0"
+},
 "machine/warden@space": {
 "box": [
-783,
-205,
+0,
+351,
 32,
 37
 ],
@@ -28697,8 +31513,8 @@
 },
 "machine/warden@space!": {
 "box": [
-968,
-0,
+724,
+100,
 52,
 60
 ],
@@ -28711,10 +31527,42 @@
 "sheet": "battle",
 "stamp": "f2676ee2eec64fa3"
 },
+"machine/warden@space!+": {
+"box": [
+269,
+162,
+51,
+59
+],
+"data": {
+"pivot": [
+26,
+29
+]
+},
+"sheet": "battle",
+"stamp": "172df316f89eef5f"
+},
+"machine/warden@space+": {
+"box": [
+33,
+351,
+32,
+37
+],
+"data": {
+"pivot": [
+16,
+18
+]
+},
+"sheet": "battle",
+"stamp": "ce0f0689536b4d02"
+},
 "machine/warhead": {
 "box": [
-973,
-245,
+845,
+389,
 16,
 29
 ],
@@ -28729,8 +31577,8 @@
 },
 "machine/warhead!": {
 "box": [
-846,
-100,
+466,
+222,
 23,
 44
 ],
@@ -28745,8 +31593,8 @@
 },
 "machine/warhead!#15": {
 "box": [
-870,
-100,
+490,
+222,
 24,
 44
 ],
@@ -28761,8 +31609,8 @@
 },
 "machine/warhead!#30": {
 "box": [
-106,
-160,
+743,
+222,
 30,
 43
 ],
@@ -28777,8 +31625,8 @@
 },
 "machine/warhead!#45": {
 "box": [
-65,
-205,
+760,
+269,
 35,
 39
 ],
@@ -28793,8 +31641,8 @@
 },
 "machine/warhead#15": {
 "box": [
-21,
-281,
+973,
+389,
 17,
 28
 ],
@@ -28809,8 +31657,8 @@
 },
 "machine/warhead#30": {
 "box": [
-990,
-245,
+862,
+389,
 20,
 29
 ],
@@ -28825,8 +31673,8 @@
 },
 "machine/warhead#45": {
 "box": [
-620,
-281,
+685,
+423,
 24,
 25
 ],
@@ -28841,8 +31689,8 @@
 },
 "machine/warhead@alien": {
 "box": [
-39,
-281,
+991,
+389,
 15,
 28
 ],
@@ -28857,8 +31705,8 @@
 },
 "machine/warhead@alien!": {
 "box": [
-895,
-100,
+515,
+222,
 23,
 44
 ],
@@ -28873,8 +31721,8 @@
 },
 "machine/warhead@alien!#15": {
 "box": [
-919,
-100,
+539,
+222,
 24,
 44
 ],
@@ -28889,8 +31737,8 @@
 },
 "machine/warhead@alien!#30": {
 "box": [
-137,
-160,
+774,
+222,
 30,
 43
 ],
@@ -28905,8 +31753,8 @@
 },
 "machine/warhead@alien!#45": {
 "box": [
-101,
-205,
+796,
+269,
 35,
 39
 ],
@@ -28921,8 +31769,8 @@
 },
 "machine/warhead@alien#15": {
 "box": [
-160,
-281,
+163,
+423,
 15,
 27
 ],
@@ -28937,8 +31785,8 @@
 },
 "machine/warhead@alien#30": {
 "box": [
-176,
-281,
+179,
+423,
 18,
 27
 ],
@@ -28953,8 +31801,8 @@
 },
 "machine/warhead@alien#45": {
 "box": [
-645,
-281,
+710,
+423,
 22,
 25
 ],
@@ -28969,8 +31817,8 @@
 },
 "machine/warhead@scrap": {
 "box": [
-55,
-281,
+1007,
+389,
 15,
 28
 ],
@@ -28985,8 +31833,8 @@
 },
 "machine/warhead@scrap!": {
 "box": [
-944,
-100,
+564,
+222,
 23,
 44
 ],
@@ -29001,8 +31849,8 @@
 },
 "machine/warhead@scrap!#15": {
 "box": [
-968,
-100,
+588,
+222,
 24,
 44
 ],
@@ -29017,8 +31865,8 @@
 },
 "machine/warhead@scrap!#30": {
 "box": [
-248,
-160,
+885,
+222,
 30,
 42
 ],
@@ -29033,8 +31881,8 @@
 },
 "machine/warhead@scrap!#45": {
 "box": [
-137,
-205,
+832,
+269,
 35,
 39
 ],
@@ -29049,8 +31897,8 @@
 },
 "machine/warhead@scrap#15": {
 "box": [
-195,
-281,
+198,
+423,
 15,
 27
 ],
@@ -29065,8 +31913,8 @@
 },
 "machine/warhead@scrap#30": {
 "box": [
-211,
-281,
+214,
+423,
 19,
 27
 ],
@@ -29081,8 +31929,8 @@
 },
 "machine/warhead@scrap#45": {
 "box": [
-668,
-281,
+733,
+423,
 22,
 25
 ],
@@ -29097,8 +31945,8 @@
 },
 "machine/warhead@sky": {
 "box": [
-231,
-281,
+234,
+423,
 14,
 27
 ],
@@ -29113,8 +31961,8 @@
 },
 "machine/warhead@sky!": {
 "box": [
-993,
-100,
+613,
+222,
 23,
 44
 ],
@@ -29129,8 +31977,8 @@
 },
 "machine/warhead@sky!#15": {
 "box": [
-0,
-160,
+637,
+222,
 24,
 44
 ],
@@ -29145,8 +31993,8 @@
 },
 "machine/warhead@sky!#30": {
 "box": [
-279,
-160,
+916,
+222,
 29,
 42
 ],
@@ -29161,8 +32009,8 @@
 },
 "machine/warhead@sky!#45": {
 "box": [
-173,
-205,
+868,
+269,
 35,
 39
 ],
@@ -29177,8 +32025,8 @@
 },
 "machine/warhead@sky#15": {
 "box": [
-246,
-281,
+249,
+423,
 15,
 27
 ],
@@ -29193,8 +32041,8 @@
 },
 "machine/warhead@sky#30": {
 "box": [
-262,
-281,
+265,
+423,
 18,
 27
 ],
@@ -29209,8 +32057,8 @@
 },
 "machine/warhead@sky#45": {
 "box": [
-691,
-281,
+756,
+423,
 22,
 25
 ],
@@ -29225,8 +32073,8 @@
 },
 "machine/warhead@space": {
 "box": [
-71,
-281,
+0,
+423,
 14,
 28
 ],
@@ -29241,8 +32089,8 @@
 },
 "machine/warhead@space!": {
 "box": [
-25,
-160,
+662,
+222,
 23,
 44
 ],
@@ -29257,8 +32105,8 @@
 },
 "machine/warhead@space!#15": {
 "box": [
-49,
-160,
+686,
+222,
 25,
 44
 ],
@@ -29273,8 +32121,8 @@
 },
 "machine/warhead@space!#30": {
 "box": [
-168,
-160,
+805,
+222,
 30,
 43
 ],
@@ -29289,8 +32137,8 @@
 },
 "machine/warhead@space!#45": {
 "box": [
-809,
-160,
+470,
+269,
 35,
 40
 ],
@@ -29305,8 +32153,8 @@
 },
 "machine/warhead@space#15": {
 "box": [
-86,
-281,
+15,
+423,
 16,
 28
 ],
@@ -29321,8 +32169,8 @@
 },
 "machine/warhead@space#30": {
 "box": [
-281,
-281,
+284,
+423,
 18,
 27
 ],
@@ -29337,8 +32185,8 @@
 },
 "machine/warhead@space#45": {
 "box": [
-714,
-281,
+779,
+423,
 22,
 25
 ],
@@ -29353,8 +32201,8 @@
 },
 "machine/weaver": {
 "box": [
-638,
-311,
+0,
+477,
 33,
 17
 ],
@@ -29369,8 +32217,8 @@
 },
 "machine/weaver!": {
 "box": [
-471,
-281,
+500,
+423,
 51,
 26
 ],
@@ -29383,10 +32231,42 @@
 "sheet": "battle",
 "stamp": "ecc328b970e4a216"
 },
+"machine/weaver!+": {
+"box": [
+469,
+389,
+44,
+30
+],
+"data": {
+"pivot": [
+21,
+13
+]
+},
+"sheet": "battle",
+"stamp": "246e1b3b909c3dbb"
+},
+"machine/weaver+": {
+"box": [
+738,
+452,
+28,
+19
+],
+"data": {
+"pivot": [
+13,
+8
+]
+},
+"sheet": "battle",
+"stamp": "c144de178b22f369"
+},
 "machine/weaver@alien": {
 "box": [
-818,
-311,
+180,
+477,
 32,
 16
 ],
@@ -29401,8 +32281,8 @@
 },
 "machine/weaver@alien!": {
 "box": [
-737,
-281,
+802,
+423,
 49,
 25
 ],
@@ -29415,10 +32295,42 @@
 "sheet": "battle",
 "stamp": "4227f638815fad9f"
 },
+"machine/weaver@alien!+": {
+"box": [
+763,
+351,
+43,
+34
+],
+"data": {
+"pivot": [
+22,
+12
+]
+},
+"sheet": "battle",
+"stamp": "e870423ed1d3943e"
+},
+"machine/weaver@alien+": {
+"box": [
+397,
+452,
+29,
+22
+],
+"data": {
+"pivot": [
+14,
+8
+]
+},
+"sheet": "battle",
+"stamp": "bb74a88cd4e09672"
+},
 "machine/weaver@scrap": {
 "box": [
-972,
-311,
+334,
+477,
 32,
 14
 ],
@@ -29433,8 +32345,8 @@
 },
 "machine/weaver@scrap!": {
 "box": [
-787,
-281,
+852,
+423,
 48,
 25
 ],
@@ -29447,10 +32359,42 @@
 "sheet": "battle",
 "stamp": "f999269eea625adc"
 },
+"machine/weaver@scrap!+": {
+"box": [
+195,
+389,
+42,
+31
+],
+"data": {
+"pivot": [
+21,
+12
+]
+},
+"sheet": "battle",
+"stamp": "2d6f0f6836e0cb0d"
+},
+"machine/weaver@scrap+": {
+"box": [
+679,
+452,
+28,
+20
+],
+"data": {
+"pivot": [
+14,
+9
+]
+},
+"sheet": "battle",
+"stamp": "0bf896b855b671ec"
+},
 "machine/weaver@sky": {
 "box": [
-672,
-311,
+34,
+477,
 32,
 17
 ],
@@ -29465,8 +32409,8 @@
 },
 "machine/weaver@sky!": {
 "box": [
-523,
-281,
+552,
+423,
 48,
 26
 ],
@@ -29479,10 +32423,42 @@
 "sheet": "battle",
 "stamp": "d4869619e4427eed"
 },
+"machine/weaver@sky!+": {
+"box": [
+273,
+351,
+43,
+36
+],
+"data": {
+"pivot": [
+22,
+12
+]
+},
+"sheet": "battle",
+"stamp": "dd4280600f50b5b2"
+},
+"machine/weaver@sky+": {
+"box": [
+216,
+452,
+28,
+23
+],
+"data": {
+"pivot": [
+13,
+8
+]
+},
+"sheet": "battle",
+"stamp": "14a83674fa66afbb"
+},
 "machine/weaver@space": {
 "box": [
-587,
-311,
+952,
+452,
 31,
 18
 ],
@@ -29497,8 +32473,8 @@
 },
 "machine/weaver@space!": {
 "box": [
-836,
-281,
+901,
+423,
 47,
 25
 ],
@@ -29510,6 +32486,38 @@
 },
 "sheet": "battle",
 "stamp": "852c4e3db63163c7"
+},
+"machine/weaver@space!+": {
+"box": [
+963,
+351,
+40,
+33
+],
+"data": {
+"pivot": [
+20,
+12
+]
+},
+"sheet": "battle",
+"stamp": "3e2f7c9f190934ca"
+},
+"machine/weaver@space+": {
+"box": [
+427,
+452,
+27,
+22
+],
+"data": {
+"pivot": [
+13,
+9
+]
+},
+"sheet": "battle",
+"stamp": "aae509ea19b39e9e"
 },
 "medal/world-01-slums": {
 "box": [
@@ -33627,8 +36635,8 @@
 },
 "shot/blade-22": {
 "box": [
-395,
-311,
+635,
+452,
 22,
 21
 ],
@@ -33643,8 +36651,8 @@
 },
 "shot/blade-34": {
 "box": [
-544,
-245,
+141,
+389,
 34,
 32
 ],
@@ -33659,8 +36667,8 @@
 },
 "shot/blade-44": {
 "box": [
-309,
-160,
+946,
+222,
 44,
 42
 ],
@@ -33675,8 +36683,8 @@
 },
 "shot/blade-58": {
 "box": [
-269,
-100,
+398,
+162,
 58,
 55
 ],
@@ -33691,8 +36699,8 @@
 },
 "shot/boulder-22": {
 "box": [
-668,
-245,
+514,
+389,
 22,
 30
 ],
@@ -33707,8 +36715,8 @@
 },
 "shot/boulder-40": {
 "box": [
-328,
-100,
+457,
+162,
 40,
 55
 ],
@@ -33723,7 +36731,7 @@
 },
 "shot/boulder-56": {
 "box": [
-185,
+252,
 0,
 56,
 77
@@ -33755,8 +36763,8 @@
 },
 "shot/charge": {
 "box": [
-242,
-311,
+455,
+452,
 22,
 22
 ],
@@ -33771,8 +36779,8 @@
 },
 "shot/missile": {
 "box": [
-38,
-336,
+417,
+477,
 10,
 12
 ],
@@ -33787,8 +36795,8 @@
 },
 "shot/missile#15": {
 "box": [
-49,
-336,
+428,
+477,
 10,
 12
 ],
@@ -33803,8 +36811,8 @@
 },
 "shot/missile#30": {
 "box": [
-1005,
-311,
+367,
+477,
 11,
 13
 ],
@@ -33819,8 +36827,8 @@
 },
 "shot/missile#45": {
 "box": [
-60,
-336,
+439,
+477,
 13,
 12
 ],
@@ -33835,8 +36843,8 @@
 },
 "shot/missile#60": {
 "box": [
-135,
-336,
+514,
+477,
 13,
 9
 ],
@@ -33851,8 +36859,8 @@
 },
 "shot/missile#75": {
 "box": [
-74,
-336,
+453,
+477,
 13,
 10
 ],
@@ -33867,8 +36875,8 @@
 },
 "shot/missile#90": {
 "box": [
-88,
-336,
+467,
+477,
 13,
 10
 ],
@@ -33883,8 +36891,8 @@
 },
 "shot/rocket-1": {
 "box": [
-598,
-245,
+238,
+389,
 10,
 31
 ],
@@ -33899,8 +36907,8 @@
 },
 "shot/rocket-1#15": {
 "box": [
-609,
-245,
+249,
+389,
 15,
 31
 ],
@@ -33915,8 +36923,8 @@
 },
 "shot/rocket-1#30": {
 "box": [
-0,
-281,
+883,
+389,
 20,
 29
 ],
@@ -33931,8 +36939,8 @@
 },
 "shot/rocket-1#45": {
 "box": [
-884,
-281,
+949,
+423,
 25,
 25
 ],
@@ -33947,8 +36955,8 @@
 },
 "shot/rocket-1#60": {
 "box": [
-439,
-311,
+708,
+452,
 29,
 20
 ],
@@ -33963,8 +36971,8 @@
 },
 "shot/rocket-1#75": {
 "box": [
-898,
-311,
+260,
+477,
 31,
 15
 ],
@@ -33979,8 +36987,8 @@
 },
 "shot/rocket-1#90": {
 "box": [
-102,
-336,
+481,
+477,
 32,
 10
 ],
@@ -33995,8 +37003,8 @@
 },
 "shot/rocket-2": {
 "box": [
-970,
-205,
+317,
+351,
 12,
 36
 ],
@@ -34011,8 +37019,8 @@
 },
 "shot/rocket-2#15": {
 "box": [
-983,
-205,
+330,
+351,
 17,
 36
 ],
@@ -34027,8 +37035,8 @@
 },
 "shot/rocket-2#30": {
 "box": [
-317,
-245,
+807,
+351,
 23,
 34
 ],
@@ -34043,8 +37051,8 @@
 },
 "shot/rocket-2#45": {
 "box": [
-691,
-245,
+537,
+389,
 30,
 30
 ],
@@ -34059,8 +37067,8 @@
 },
 "shot/rocket-2#60": {
 "box": [
-122,
-311,
+245,
+452,
 34,
 23
 ],
@@ -34075,8 +37083,8 @@
 },
 "shot/rocket-2#75": {
 "box": [
-705,
-311,
+67,
+477,
 36,
 17
 ],
@@ -34091,8 +37099,8 @@
 },
 "shot/rocket-2#90": {
 "box": [
-0,
-336,
+379,
+477,
 37,
 13
 ],
@@ -34107,8 +37115,8 @@
 },
 "shot/rocket-3": {
 "box": [
-465,
-160,
+104,
+269,
 14,
 41
 ],
@@ -34123,8 +37131,8 @@
 },
 "shot/rocket-3#15": {
 "box": [
-480,
-160,
+119,
+269,
 19,
 41
 ],
@@ -34139,8 +37147,8 @@
 },
 "shot/rocket-3#30": {
 "box": [
-540,
-205,
+382,
+312,
 27,
 38
 ],
@@ -34155,8 +37163,8 @@
 },
 "shot/rocket-3#45": {
 "box": [
-431,
-245,
+0,
+389,
 33,
 33
 ],
@@ -34171,8 +37179,8 @@
 },
 "shot/rocket-3#60": {
 "box": [
-300,
-281,
+303,
+423,
 38,
 27
 ],
@@ -34187,8 +37195,8 @@
 },
 "shot/rocket-3#75": {
 "box": [
-469,
-311,
+767,
+452,
 41,
 19
 ],
@@ -34203,8 +37211,8 @@
 },
 "shot/rocket-3#90": {
 "box": [
-930,
-311,
+292,
+477,
 41,
 15
 ],
@@ -34219,8 +37227,8 @@
 },
 "shot/rocket-4": {
 "box": [
-735,
-100,
+141,
+222,
 16,
 46
 ],
@@ -34235,8 +37243,8 @@
 },
 "shot/rocket-4#15": {
 "box": [
-752,
-100,
+158,
+222,
 22,
 46
 ],
@@ -34251,8 +37259,8 @@
 },
 "shot/rocket-4#30": {
 "box": [
-75,
-160,
+712,
+222,
 30,
 44
 ],
@@ -34267,8 +37275,8 @@
 },
 "shot/rocket-4#45": {
 "box": [
-209,
-205,
+904,
+269,
 39,
 39
 ],
@@ -34283,8 +37291,8 @@
 },
 "shot/rocket-4#60": {
 "box": [
-722,
-245,
+568,
+389,
 44,
 30
 ],
@@ -34299,8 +37307,8 @@
 },
 "shot/rocket-4#75": {
 "box": [
-265,
-311,
+478,
+452,
 46,
 22
 ],
@@ -34315,8 +37323,8 @@
 },
 "shot/rocket-4#90": {
 "box": [
-851,
-311,
+213,
+477,
 46,
 16
 ],
@@ -34331,8 +37339,8 @@
 },
 "shot/saw": {
 "box": [
-312,
-311,
+525,
+452,
 22,
 22
 ],
@@ -34667,8 +37675,8 @@
 },
 "wall/chatter-gun": {
 "box": [
-354,
-160,
+991,
+222,
 33,
 42
 ],
@@ -34683,8 +37691,8 @@
 },
 "wall/cold-lamp": {
 "box": [
-500,
-160,
+139,
+269,
 29,
 41
 ],
@@ -34699,8 +37707,8 @@
 },
 "wall/missile-rack": {
 "box": [
-530,
-160,
+169,
+269,
 29,
 41
 ],
@@ -34715,8 +37723,8 @@
 },
 "wall/repair-crane": {
 "box": [
-560,
-160,
+199,
+269,
 35,
 41
 ],
@@ -34731,8 +37739,8 @@
 },
 "wall/scrap-mortar": {
 "box": [
-596,
-160,
+235,
+269,
 34,
 41
 ],
@@ -34747,8 +37755,8 @@
 },
 "wall/spark-pole": {
 "box": [
-388,
-160,
+0,
+269,
 29,
 42
 ],

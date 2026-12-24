@@ -10,6 +10,33 @@ import type { Pose, Rig } from './rig';
 /** The coat the common machines wear on this part of the journey. */
 export const coatOf = (stage: number): string => stage <= 5 ? 'scrap' : stage <= 15 ? '' : stage <= 25 ? 'sky' : stage <= 40 ? 'space' : 'alien';
 
+/** Figures move as they did on sixteen bits: whole sprite pixels, in steps, so many a second. */
+export const BEAT = 12;
+/** The time of the last step. The hair more keeps a step that rounding would miss. */
+export const ticked = (t: number): number => Math.floor(t * BEAT + 1e-6) / BEAT;
+
+/** Which of its two pictures a machine shows: about six changes a second, each machine from a moment of its own. */
+export const machinePicture = (t: number, id: number, still: boolean): 0 | 1 => still ? 0 : (Math.floor(t * 6 + noise(id) * 2) & 1) as 0 | 1;
+
+export type BossPicture = 'stand' | 'move' | 'strike';
+export interface BossMood {
+  /** Real seconds. */
+  t: number; heavy: boolean; second: boolean; warned: boolean;
+  /** A mark still waits for the finger. It was placed on the standing picture. */
+  waits: boolean;
+  strikes: boolean; stun: number;
+  /** Reduced motion. */
+  still: boolean;
+}
+/** Which picture a boss shows. Heavy ones hold each longer, all of them are quicker when hurt or about to strike. */
+export function bossPicture(m: BossMood): BossPicture {
+  if (m.strikes) return 'strike';
+  if (m.still || m.waits || m.stun > 0.5) return 'stand';
+  // Shorter than this nobody can read it.
+  const hold = Math.max(0.2, (m.heavy ? 0.5 : 0.25) * (m.second ? 0.7 : 1) * (m.warned ? 0.7 : 1));
+  return Math.floor(m.t / hold + 1e-6) & 1 ? 'move' : 'stand';
+}
+
 const cut = (s: PixelSprite, flip = false): Pic => piece(s.sheet, s.box[0]!, s.box[1]!, s.box[2]!, s.box[3]!, flip);
 /** The same picture upside down. */
 const tipped = new Map<Pic, Pic>();
@@ -20,7 +47,7 @@ function upended(pic: Pic): Pic {
 }
 
 /** One machine in its coat: a picture, or one for every slant when it flies nose first. */
-export interface Machine { readonly slants: readonly Pic[]; readonly mirrored: readonly Pic[]; readonly w: number; readonly h: number; readonly move?: Move }
+export interface Machine { readonly slants: readonly Pic[]; readonly mirrored: readonly Pic[]; readonly w: number; readonly h: number; readonly move?: Move; /** Its second picture, and how far the middle of that lies from the middle of the first, in sprite pixels. */ readonly moved: Pic | null; readonly ox: number; readonly oy: number }
 /** What turns or flaps on a machine: `spin` mirrors the rows above `at` like a propeller, `flap` lifts its sides. `at` is a share of its height. */
 interface Move { readonly kind: 'spin' | 'flap'; readonly at: number }
 const MOVES: Readonly<Record<string, Move>> = {
@@ -34,8 +61,10 @@ export function machineOf(id: string, coat: string, elite: boolean): Machine | n
   if (known !== undefined) return known;
   const at = [`machine/${id}@${coat}`, `machine/${id}`].map((n) => n + (elite ? '!' : '')).find((n) => SPRITES[n]);
   if (at && !sprite(at)) return null;
-  const all = at ? [0, 15, 30, 45].map((turn) => sprite(turn ? `${at}#${turn}` : at)).filter((s) => s !== null) : [], first = all[0];
-  const machine = first ? { slants: all.map((s) => cut(s)), mirrored: all.map((s) => cut(s, true)), w: first.box[2]!, h: first.box[3]!, move: MOVES[id] } : null;
+  const all = at ? [0, 15, 30, 45].map((turn) => sprite(turn ? `${at}#${turn}` : at)).filter((s) => s !== null) : [], first = all[0], second = at ? sprite(`${at}+`) : null;
+  // Both stand on the same point.
+  const off = (i: 0 | 1) => first && second ? (second.box[i + 2]! - first.box[i + 2]!) / 2 + first.pivot[i]! - second.pivot[i]! : 0;
+  const machine = first ? { slants: all.map((s) => cut(s)), mirrored: all.map((s) => cut(s, true)), w: first.box[2]!, h: first.box[3]!, move: MOVES[id], moved: second && cut(second), ox: off(0), oy: off(1) } : null;
   machines.set(key, machine);
   return machine;
 }
@@ -114,48 +143,64 @@ export const BLADES = [22, 34, 44, 58], BOULDERS = [22, 40, 56, 72];
 export const long = (name: string): number => (sprite(`shot/${name}`)?.box[3] ?? 0) * grid.unit;
 
 /** The sprite of a boss for its size, or undefined when none was drawn. */
-const nameOf = (id: string, small: boolean, strike = false) => (strike ? [`boss/${id}!${small ? '@small' : ''}`] : []).concat(small ? `boss/${id}@small` : [], `boss/${id}`).find((n) => SPRITES[n]);
+const MARK: Readonly<Record<BossPicture, string>> = { stand: '', move: '+', strike: '!' };
+const nameOf = (id: string, small: boolean, picture: BossPicture = 'stand') => [`boss/${id}${MARK[picture]}${small ? '@small' : ''}`].concat(small ? `boss/${id}@small` : [], `boss/${id}`).find((n) => SPRITES[n]);
 
 export async function loadBossSheets(scene: Phaser.Scene, ids: readonly string[]): Promise<void> {
-  await Promise.all([...new Set(ids.flatMap((id) => [nameOf(id, false), nameOf(id, true), nameOf(id, false, true), nameOf(id, true, true)]).flatMap((n) => n ? [SPRITES[n]!.sheet] : []))].map((s) => loadSheet(scene, s)));
+  await Promise.all([...new Set(ids.flatMap((id) => (['stand', 'move', 'strike'] as const).flatMap((picture) => [nameOf(id, false, picture), nameOf(id, true, picture)])).flatMap((n) => n ? [SPRITES[n]!.sheet] : []))].map((s) => loadSheet(scene, s)));
 }
 
 /** Pieces a boss breaks into, in sprite pixels. */
 const CHUNK = 13;
-/** Draws a boss as one sprite, in its first pose or, at the `strike`, in its second. False when it has none, so that the older drawing is used. */
-export function paintPixelBoss(id: string, r: Rig, p: Pose, calm: boolean, strike = false): boolean {
-  const small = r.scale < 0.8, name = nameOf(id, small, strike), first = nameOf(id, small), s = (name && sprite(name)) ?? (first && sprite(first));
+/**
+ * The body in rows, from its crown to what hangs under it: where each begins, as a share of its height, and how far it goes along.
+ * The upper half sways with the head, the middle stays where it is, and what hangs down follows a step later.
+ */
+const ROWS = [0, 0.2, 0.4, 0.56, 0.72, 0.86] as const, SWAY = [1, 0.67, 0.34, 0, 0, 0] as const, TAIL = [0, 0, 0, 0, 0.5, 1] as const, WAIST = 3;
+const shifts = [0, 0, 0, 0, 0, 0], ends = [0, 0, 0, 0, 0, 0, 0];
+/** Draws a boss as one sprite in one of its pictures. False when it has none, so that the older drawing is used. */
+export function paintPixelBoss(id: string, r: Rig, p: Pose, calm: boolean, picture: BossPicture = 'stand'): boolean {
+  const small = r.scale < 0.8, name = nameOf(id, small, picture), stands = nameOf(id, small), first = stands ? sprite(stands) : null, s = (name && sprite(name)) ?? first;
   if (!s) return false;
   const { bodies, foeLight } = r.layers, { solid, glow } = r.atlas, { unit } = grid;
   const [bx, by, w, h] = s.box as [number, number, number, number], [px, py] = s.pivot as [number, number];
   const flip = p.turn < 0, left = snap(r.x) - (flip ? w - px : px) * unit, top = snap(r.y) - py * unit;
   if (r.apart > 0) { shatter(r, s, left, top, flip); return true; }
-  // It lives in whole pixels: it breathes, rears up while it threatens and drops when it strikes.
-  const breath = calm ? 0 : Math.round(1 + Math.sin(p.t * 2.1) * 1.2), rear = Math.round(p.wind * (small ? 2 : 4)), lunge = Math.round(p.strike * (small ? 4 : 9)) - Math.round(p.sunk * 2);
-  const up = breath + rear, waist = Math.round(h * 0.56), shift = calm ? 0 : Math.round(Math.sin(p.t * 1.3) * 1.3), y = top + lunge * unit;
+  // It lives in whole pixels and in steps: it breathes, rears up while it threatens and drops when it strikes.
+  const t = ticked(p.beat), pace = (p.heavy ? 1.7 : 2.3) * (p.second > 0.5 ? 1.4 : 1), sway = calm ? 0 : small ? 2 : 3;
+  const breath = calm ? 0 : Math.round((small ? 1 : 2) * (1 + Math.sin(t * pace))), rear = Math.round(p.wind * (small ? 2 : 4)), lunge = Math.round(p.strike * 3) * (small ? 1 : 3) - Math.round(p.sunk * 2);
+  const up = breath + rear, y = top + lunge * unit, swing = Math.sin(t * pace * 0.6) * sway + p.lean, trail = Math.sin(t * pace * 0.6 - 0.7) * Math.min(2, sway);
+  // Every picture is divided at the places of the standing one, so that nothing moves when they change.
+  const body = first ?? s, rise = py - body.pivot[1]!;
+  for (let i = 0; i < 6; i++) { shifts[i] = Math.round(swing * SWAY[i]! + trail * TAIL[i]!); ends[i] = i ? clamp(Math.round(body.box[3]! * ROWS[i]!) + rise, 0, h) : 0; }
+  ends[6] = h;
+  const waist = ends[WAIST]!;
   const part = (from: number, tall: number, dx: number, dy: number, tint: number, alpha: number, mode: number) => stamp(bodies, piece(s.sheet, bx, by + from, w, tall, flip), left + dx * unit, y + dy * unit, tint, alpha, mode);
   const whole = (tint: number, alpha: number, mode: number) => {
-    part(waist, h - waist, 0, waist, tint, alpha, mode);
+    const rows = (i: number, lifted: number) => { const from = ends[i]!, tall = ends[i + 1]! - from; if (tall > 0) part(from, tall, shifts[i]!, from - lifted, tint, alpha, mode); };
+    for (let i = 5; i >= WAIST; i--) rows(i, 0);
     // The gap under the lifted half is filled with rows of its own.
-    if (up > 0) part(waist - up, up, shift, waist - up, tint, alpha, mode);
-    part(0, waist, shift, -up, tint, alpha, mode);
+    if (up > 0) part(waist - up, up, shifts[WAIST - 1]!, waist - up, tint, alpha, mode);
+    for (let i = WAIST - 1; i >= 0; i--) rows(i, up);
   };
   whole(r.shade, 1, TINT);
+  const shiftAt = (row: number) => { let i = 5; while (i > 0 && row < ends[i]!) i--; return shifts[i]!; };
   const spot = (x: number, yy: number, wide: number, tall: number, tint: number, alpha: number, on: Painter = bodies) => {
-    const high = yy < waist, sx = flip ? w - x - wide : x;
-    on.sprite(solid, left + (sx + (high ? shift : 0) + wide / 2) * unit, y + (yy - (high ? up : 0) + tall / 2) * unit, (wide * unit) / solid.w, (tall * unit) / solid.h, 0, tint, alpha);
+    const sx = flip ? w - x - wide : x;
+    on.sprite(solid, left + (sx + shiftAt(yy) + wide / 2) * unit, y + (yy - (yy < waist ? up : 0) + tall / 2) * unit, (wide * unit) / solid.w, (tall * unit) / solid.h, 0, tint, alpha);
   };
-  const worn = Math.max(p.second > 0.5 ? 1 : 0, clamp((0.62 - p.health) * 3, 0, 1)), spots = s.soot ?? [];
+  const worn = Math.max(p.second > 0.5 ? 1 : 0, clamp((0.62 - p.health) * 3, 0, 1)), marked = s.soot ? s : body, spots = marked.soot ?? [], mx = marked === s ? 0 : px - body.pivot[0]!, my = marked === s ? 0 : rise;
   for (let i = 0; i < Math.round(spots.length * worn); i++) {
-    const [x, yy, wide, tall] = spots[i] as [number, number, number, number];
+    const [sx, sy, wide, tall] = spots[i] as [number, number, number, number], x = sx + mx, yy = sy + my;
     spot(x, yy, wide, tall, 0x17121c, 0.82); spot(x + 1, yy + tall, Math.max(1, wide - 2), 1, 0x17121c, 0.82);
     // Some of them still burn inside.
     if (i % 3 === 0) spot(x + (wide >> 1), yy, 1, 1, Math.sin(p.t * 9 + i * 2) > 0 ? 0xff8a3a : 0xc0401e, 1);
   }
   if (r.flash > 0.02 || r.heat > 0.02) whole(r.heat > 0.1 ? 0xffe2b8 : WHITE, Math.max(r.flash * 0.6, r.heat), FILL);
-  if (s.lamp && p.stun < 0.5) {
-    const [lx, ly] = s.lamp as [number, number], flicker = worn > 0.5 && Math.sin(p.t * 23) + Math.sin(p.t * 7.3) > 1.1, on = flicker ? 0 : clamp(0.16 + p.wind * 1.1 + p.strike, 0, 1);
-    const cx = left + ((flip ? w - lx : lx) + shift + 0.5) * unit, cy = y + (ly - (ly < waist ? up : 0) + 0.5) * unit;
+  const lamp = marked.lamp;
+  if (lamp && p.stun < 0.5) {
+    const lx = lamp[0]! + mx, ly = lamp[1]! + my, flicker = worn > 0.5 && Math.sin(p.t * 23) + Math.sin(p.t * 7.3) > 1.1, on = flicker ? 0 : clamp(0.16 + p.wind * 1.1 + p.strike, 0, 1);
+    const cx = left + ((flip ? w - lx : lx) + shiftAt(ly) + 0.5) * unit, cy = y + (ly - (ly < waist ? up : 0) + 0.5) * unit;
     if (flicker) spot(lx - 2, ly - 2, 5, 5, 0x17121c, 0.7);
     foeLight.sprite(glow, cx, cy, 0.7 + on * (small ? 0.8 : 1.9), 0.7 + on * (small ? 0.8 : 1.9), 0, 0xff7a3a, 0.75 * on);
     if (p.wind > 0.05 && Math.sin(p.t * 20) > -0.3) { spot(lx - 3, ly - 1, 7, 3, 0xfff0c8, p.wind); spot(lx - 1, ly - 3, 3, 7, 0xfff0c8, p.wind); }

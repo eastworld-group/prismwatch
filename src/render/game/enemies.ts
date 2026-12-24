@@ -7,7 +7,7 @@ import type { Effects } from './effects';
 import { DOME, Folds, machineDeath } from './foeEffects';
 import { CLOSE, Fallers } from './fallers';
 import { grid, fine } from './pixels';
-import { machineBody, machineOf, outline, scorch, slanted, type Machine } from './pixelFoes';
+import { machineBody, machineOf, machinePicture, outline, scorch, slanted, ticked, type Machine } from './pixelFoes';
 import { AMBER, clamp, extent, FILL, ICE, type Layers, type Pic, RED, TINT, WHITE } from './paint';
 import { STAND_IN_FOE } from './standIns';
 import { TUNING } from '../../data/tuning';
@@ -79,6 +79,8 @@ export class Enemies {
   private readonly hurt: EnemyView[] = [];
   private frame = 0;
   private now = 0;
+  /** Runs with the pictures, not with the rules: a battle at four times the speed does not flap four times as fast. */
+  private clock = 0;
   /** How many were locked in the last frame. */
   private litCount = 0;
   private readonly folds = new Folds();
@@ -174,7 +176,8 @@ export class Enemies {
     const step = clamp(time - this.now, 0, 0.2);
     this.fallers.draw(step);
     this.folds.draw(dt, atlas, layers);
-    this.litCount = 0; this.now = time;
+    this.litCount = 0; this.now = time; this.clock += dt;
+    const beat = ticked(this.clock);
     menders.length = hurt.length = 0;
     for (let i = 0; i < pool.count; i++) {
       const id = pool.id[i]!, px = pool.prevX[i]!, py = pool.prevY[i]!;
@@ -199,7 +202,7 @@ export class Enemies {
       if (v.boss) { v.flash = Math.max(0, v.flash - dt * 9); continue; }
 
       const s = v.shape, look = LOOKS[s]!, slow = pool.slow[i]!, frozen = slow <= 0.01, cold = slow < 0.98, health = pool.hp[i]! / (pool.maxHp[i]! || 1);
-      const wobble = frozen ? 0 : Math.sin(time * look[0] + id * 1.7);
+      const wobble = frozen ? 0 : Math.sin((v.pixel ? beat : time) * look[0] + id * 1.7);
       if (v.falls) { if (v.trailX === 0) { v.trailX = x; v.trailY = y; } }
       else if (s === WEAVER) v.turn += (clamp((pool.x[i]! - px) * -0.42, -0.75, 0.75) - v.turn) * Math.min(1, dt * 9);
       else if (s !== SKIPPER) v.turn = s === MENDER ? (frozen ? v.turn : time * 0.8 + id) : wobble * look[1];
@@ -207,9 +210,9 @@ export class Enemies {
       const turn = v.turn, body = v.body = this.bodies[s]![health < 0.34 ? 2 : health < 0.7 ? 1 : 0]!;
 
       const share = v.falls ? clamp(y / TUNING.baseLine, 0, 1) : 0;
-      if (v.falls) this.fallers.fly(v, share, vx, vy, time, frozen);
+      if (v.falls) this.fallers.fly(v, share, vx, vy, time, frozen, calm ? 0 : this.clock);
       else if (drop > 4) layers.under.line(atlas.soft, x, y - Math.min(190, drop * 0.9) - v.size, x, y, v.size * 0.3, v.size * 1.5, look[2], 0, 0.75);
-      if (v.pixel) this.stand(v, v.pixel, x, y, time, health, slow, wobble, share, flash, calm, crowded, pulse);
+      if (v.pixel) this.stand(v, v.pixel, x, y, health, slow, wobble, share, flash, calm, crowded, pulse);
       if (s === PARASOL) layers.ground.sprite(atlas.canopy, x, y, DOME / 80, DOME / 80, time * 0.22, 0x74fff3, 0.42 + 0.12 * wobble);
       if (v.pixel) { /* Its light is part of `stand`. */ } else if (v.elite) {
         layers.under.sprite(this.halos[s]!, x, y, scale * 1.06, scale * 1.06, turn, cold ? ICE : 0xff7a3a, 0.65 + pulse * 0.35);
@@ -312,19 +315,20 @@ export class Enemies {
   }
 
   /** One machine as a sprite of true pixels: upright, on the pixels of the screen, bobbing by whole sprite pixels. */
-  private stand(v: EnemyView, m: Machine, x: number, y: number, time: number, health: number, slow: number, wobble: number, share: number, flash: number, calm: boolean, crowded: boolean, pulse: number): void {
+  private stand(v: EnemyView, m: Machine, x: number, y: number, health: number, slow: number, wobble: number, share: number, flash: number, calm: boolean, crowded: boolean, pulse: number): void {
     const { atlas, layers: { bodies, under } } = this, { unit } = grid, cold = slow < 0.98, frozen = slow <= 0.01, look = LOOKS[v.shape]!;
-    const pic = v.body = v.falls ? slanted(m, v.turn) : m.slants[0]!, bob = v.falls || frozen || calm ? 0 : Math.round(wobble * (v.shape === SKIPPER ? 2.4 : 1.2)) * unit, px = fine(x), py = fine(y) + bob;
-    const move = frozen || calm || v.falls ? undefined : m.move, step = move ? Math.floor(time * 12 + v.id) : 0;
-    const body = (tint: number, alpha: number, mode: number) => machineBody(bodies, m, pic, px, py, step, v.lean, tint, alpha, mode);
-    if (v.elite) { under.sprite(atlas.glow, x, y, v.size / 26, v.size / 26, 0, RED, 0.28 * pulse + 0.1); outline(bodies, pic, px, py, cold ? ICE : 0xffa033, 1); }
-    else if (cold) outline(bodies, pic, px, py, ICE, 0.9);
+    // The second picture stands on the same point as the first. What has none moves by its parts.
+    const still = frozen || calm, second = !v.falls && m.moved && machinePicture(this.clock, v.id, still) ? m.moved : null, first = v.body = v.falls ? slanted(m, v.turn) : m.slants[0]!, pic = second ?? first, bob = v.falls || still ? 0 : Math.round(wobble * (v.shape === SKIPPER ? 2.4 : 1.2)) * unit, px = fine(x), py = fine(y) + bob;
+    const move = still || v.falls || m.moved ? undefined : m.move, step = move ? Math.floor(this.clock * 6 + v.id) : 0, bx = second ? px + m.ox * unit : px, by = second ? py + m.oy * unit : py;
+    const body = (tint: number, alpha: number, mode: number) => machineBody(bodies, m, pic, bx, by, step, v.lean, tint, alpha, mode);
+    if (v.elite) { under.sprite(atlas.glow, x, y, v.size / 26, v.size / 26, 0, RED, 0.28 * pulse + 0.1); outline(bodies, pic, bx, by, cold ? ICE : 0xffa033, 1); }
+    else if (cold) outline(bodies, pic, bx, by, ICE, 0.9);
     else if (!v.falls && !crowded) under.sprite(atlas.glow, x, y - v.size * 0.8, v.size / 58, v.size / 34, 0, look[2], 0.4 + wobble * 0.1);
     // High up it still wears the colour of the sky.
     const far = v.falls ? 0 : clamp(1 - (y + extent.sky - 40) / 170, 0, 1);
     body(WHITE, 1, TINT);
     if (far > 0.02) body(this.haze, far * 0.5, FILL);
-    if (health < 0.7 && !crowded) scorch(bodies, atlas, px, py, pic.w, pic.h, v.id, health < 0.34 ? 4 : 2);
+    if (health < 0.7 && !crowded) scorch(bodies, atlas, px, py, first.w, first.h, v.id, health < 0.34 ? 4 : 2);
     if (cold) body(frozen ? 0xd6f4ff : 0x4fb4ff, frozen ? 0.62 : clamp(0.24 + (1 - slow) * 0.34, 0, 0.55), FILL);
     else if (share > CLOSE) body(0xff3a22, 0.2, FILL);
     if (v.flash > 0.02) body(WHITE, v.flash * flash * 1.5, FILL);
