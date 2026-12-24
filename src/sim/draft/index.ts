@@ -1,5 +1,5 @@
 import type { CardDef, CardEffect, CardId, Colour, DealEffect, FamilyId, PlanId, SimState, Visitor } from '../../contracts';
-import { PLAN_FAMILY, PLANS, WEAPON_FAMILY, CARDS, DRAFT, ENEMIES, familyCounts, PAIRS, stageRules, STAGES, TUNING, kindOf, WEAPONS } from '../../data';
+import { FAMILIES, PLAN_FAMILY, PLANS, WEAPON_FAMILY, CARDS, DRAFT, ENEMIES, familyCounts, PAIRS, stageRules, STAGES, TUNING, kindOf, WEAPONS } from '../../data';
 import { joinFamily } from '../combat/families';
 import { BEST, applyEffect, createBuild, weaponStats } from '../build';
 import type { Draft, Run } from '../run';
@@ -21,6 +21,9 @@ const pairs = new Set(PAIRS.map(c => c.id));
 const fusions = CARDS.filter(c => c.effect.kind === 'fusion');
 const plans = new Map(PLANS.map(p => [p.id, p]));
 const planFamily = (s: SimState): FamilyId | null => s.plan && plans.get(s.plan)!.family;
+const LAST_STEP = new Map(FAMILIES.map(f => [f.id, f.steps[f.steps.length - 1]!.at]));
+/** Families with nothing left to unlock. Their cards make room for the others. */
+const complete = (s: SimState) => { const held = familyCounts(s.cards); return new Set(FAMILIES.filter(f => held[f.id] >= LAST_STEP.get(f.id)!).map(f => f.id)); };
 const growth = (c: CardDef) => c.effect.kind === 'build' || c.effect.kind === 'rank';
 const personal = (c: CardDef) => !growth(c) && !!c.needs?.weapons?.length;
 const fits = (c: CardDef) => c.effect.kind === 'fusion' || personal(c);
@@ -57,10 +60,11 @@ function eligible({ state: s, build }: Run) {
   }
   const copies = new Map<CardId, number>();
   for (const id of s.cards) copies.set(id, (copies.get(id) ?? 0) + 1);
-  const final = !s.config.endless && s.wave >= TUNING.waves - 1;
+  const final = !s.config.endless && s.wave >= TUNING.waves - 1, done = complete(s);
 
-  const pool = CARDS.filter(({ id, effect, needs, maxCopies, rarity, visitor, spare }) => {
+  const pool = CARDS.filter(({ id, effect, needs, maxCopies, rarity, visitor, spare, family }) => {
     if (visitor || spare || (s.config.robot === 'rusty' && (rarity === 'epic' || rarity === 'legendary'))) return false;
+    if (family && done.has(family)) return false;
     if (core && rarity === 'common') return false;
     if (banned.has(id) || (copies.get(id) ?? 0) >= maxCopies) return false;
     if (s.level < (needs?.minLevel ?? 0) || needs?.cards?.some(c => !copies.has(c))) return false;
@@ -258,8 +262,8 @@ const ONCE = ['every', 'everyMul', 'freezeEvery', 'freezeTicks', 'cone'];
 const repeats = (e: CardEffect): boolean => (e.kind === 'stat' && e.amount > 0) || (e.kind === 'weapon' && !e.mul && !Object.keys(e.add ?? {}).some(k => ONCE.includes(k) || k.endsWith('Damage'))) || (e.kind === 'all' && e.effects.every(repeats));
 /** Up to three cards of this run that are worth having again, the best ones first. */
 function copies(run: Run): CardId[] {
-  const { state: s, draftRng: rng } = run, { banned } = record(s), held = [...new Set(s.cards)].map(id => cards.get(id)!)
-    .filter(c => !banned.has(c.id) && !c.spare && !c.visitor && !pairs.has(c.id) && (c.effect.kind === 'rank' ? canRank(s, c.effect.weapon) : repeats(c.effect) || (c.effect.kind === 'behaviour' && c.maxCopies > 1)));
+  const { state: s, draftRng: rng } = run, { banned } = record(s), done = complete(s), held = [...new Set(s.cards)].map(id => cards.get(id)!)
+    .filter(c => !banned.has(c.id) && !(c.family && done.has(c.family)) && !c.spare && !c.visitor && !pairs.has(c.id) && (c.effect.kind === 'rank' ? canRank(s, c.effect.weapon) : repeats(c.effect) || (c.effect.kind === 'behaviour' && c.maxCopies > 1)));
   const order = held.map(c => ({ c, by: RARITY.indexOf(c.rarity) + rng.float() * 2 })).sort((a, b) => b.by - a.by);
   return order.slice(0, TUNING.offers).map(({ c }) => c.id);
 }

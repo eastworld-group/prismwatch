@@ -5,8 +5,8 @@ import type { RunResult } from '../contracts/sim';
 import { familyCounts } from './families';
 import { TIER_NAMES } from './items';
 
-/** Cards of one colour that the second star asks for. More than a power needs, so it takes a plan. */
-export const STAR_FAMILY = 8;
+/** Cards of one colour that the second star asks for: all of them. A complete colour is not offered any more. */
+export const STAR_FAMILY = 6;
 
 /** Their positions are the goal numbers stored in a save. */
 export const STAR_GOALS = [
