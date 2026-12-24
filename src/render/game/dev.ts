@@ -212,7 +212,7 @@ function raise(share: number): void {
 function warn(wind: number, lit: number): void {
   const x = E.x[0]!, y = E.y[0]!, n = attack.marks.length, to = (from: number, end: number | undefined) => from + ((end ?? from) - from) * wind;
   state.boss!.attack = { id: attack.id, warnTicks: attack.warnTicks, tick: Math.round(wind * attack.warnTicks), rule: attack.rule ?? 'all', real: num('real', 0), marks: attack.marks.map((m, i) => ({
-    x: x + to(m.x, m.to?.x) * flip * size, y: y + to(m.y, m.to?.y) * size, radius: m.radius * size, need: m.need, lit: Math.round(Math.max(0, Math.min(1, lit * n - i)) * m.need), open: !m.open || (wind >= m.open[0] && wind < m.open[1]),
+    x: x + to(m.x, m.to?.x) * flip * size, y: y + to(m.y, m.to?.y) * size, radius: m.radius * size, need: m.need, lit: Math.round(Math.max(0, Math.min(1, lit * n - i)) * m.need), gesture: m.gesture ?? 'tap', path: m.path ? [{ x: 0, y: 0 }, ...m.path].map(p => ({ x: x + (m.x + p.x) * flip * size, y: y + (m.y + p.y) * size })) : null, open: !m.open || (wind >= m.open[0] && wind < m.open[1]),
   })) };
 }
 function bossTick(t: number): void {

@@ -37,7 +37,7 @@ function validCommand(c: Command) {
     case 'aim': return Number.isSafeInteger(c.x) && Number.isSafeInteger(c.y);
     case 'speed': return c.speed === 1 || c.speed === 2 || c.speed === 4;
     case 'auto-aim': return typeof c.enabled === 'boolean';
-    case 'tap': return Number.isSafeInteger(c.x) && Number.isSafeInteger(c.y);
+    case 'tap': return Number.isSafeInteger(c.x) && Number.isSafeInteger(c.y) && (c.drag === undefined || c.drag === true);
     case 'pick': case 'ban': return typeof c.card === 'string';
     case 'skill': return (c.x === undefined && c.y === undefined) || (Number.isSafeInteger(c.x) && Number.isSafeInteger(c.y));
     case 'reroll': case 'skip': return true;

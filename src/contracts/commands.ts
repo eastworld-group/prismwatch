@@ -12,8 +12,8 @@ export type CommandBody =
   | { readonly kind: 'aim'; readonly x: number; readonly y: number }
   /** Hands off: the robot aims by itself. Power Shots and the skill always go by themselves. */
   | { readonly kind: 'auto-aim'; readonly enabled: boolean }
-  /** A finger on the boss: on a mark of its attack, or on a weak spot. Never needed to win. Whole world units. */
-  | { readonly kind: 'tap'; readonly x: number; readonly y: number }
+  /** A finger on the boss: on a mark of its attack, or on a weak spot. Never needed to win. Whole world units. `drag` while the same finger stays down or moves, sent at most every 3 ticks: that is what fills a `slide` and a `hold`. */
+  | { readonly kind: 'tap'; readonly x: number; readonly y: number; readonly drag?: true }
   /** The skill lands on this point, in whole world units. Without one it lands in the middle of the field. */
   | { readonly kind: 'skill'; readonly x?: number; readonly y?: number }
   | { readonly kind: 'pick'; readonly card: CardId }

@@ -46,7 +46,7 @@ type Attack = NonNullable<BossState['attack']>;
 type AttackMark = Attack['marks'][number];
 
 describe('boss warnings', () => {
-  const spot = (x: number, more: Partial<AttackMark> = {}): AttackMark => ({ x, y: 260, radius: 36, need: 30, lit: 0, open: true, ...more });
+  const spot = (x: number, more: Partial<AttackMark> = {}): AttackMark => ({ x, y: 260, radius: 36, need: 30, lit: 0, gesture: 'tap', path: null, open: true, ...more });
   const warned = (marks: AttackMark[], more: Partial<Attack> = {}): BossState => ({ boss: 'rivetmaw', id: 1, second: false, stunned: 0, mini: false, ...restingBoss(), trait: restingTrait(), attack: { id: 'cannon', warnTicks: 120, tick: 60, rule: 'all', real: 0, marks, ...more } });
   const setup = () => { const it = board(), effects = new Effects(atlas, it.layers.fx, it.layers.bodies); return { ...it, warnings: new Warnings(atlas, it.layers, effects) }; };
   const ahead = { x: TUNING.gun.x, y: 0 };
@@ -240,7 +240,7 @@ describe('bosses', () => {
   it('all draw every attack, large and small, and one that nobody has drawn yet', () => {
     for (const def of BOSSES) for (const mini of [false, true]) for (const attack of [...def.attacks, ...def.second.attacks, { ...def.attacks[0]!, id: 'something-new' }]) for (const second of mini ? [false] : [false, true]) {
       const { seen, enemies, bosses } = setup(), size = mini ? BOSS.miniSize : 1;
-      const state = field({ boss: def.id, id: 1, second, stunned: 0, mini, ...restingBoss(), trait: restingTrait(), attack: { id: attack.id, warnTicks: 100, tick: 0, rule: attack.rule ?? 'all', real: 0, marks: attack.marks.map((m) => ({ x: 270 + m.x * size, y: def.y + m.y * size, radius: m.radius * size, need: m.need, lit: 3, open: true })) } }, def.y);
+      const state = field({ boss: def.id, id: 1, second, stunned: 0, mini, ...restingBoss(), trait: restingTrait(), attack: { id: attack.id, warnTicks: 100, tick: 0, rule: attack.rule ?? 'all', real: 0, marks: attack.marks.map((m) => ({ x: 270 + m.x * size, y: def.y + m.y * size, radius: m.radius * size, need: m.need, lit: 3, gesture: 'tap', path: null, open: true })) } }, def.y);
       for (let i = 0; i < 100; i += 9) { state.boss!.attack!.tick = i; enemies.draw(state.enemies, 1, i / 60, 0.05, 1, 1); bosses.draw(state, enemies, i / 60, 0.05); }
       expect(seen['bodies']!.length, `${def.id} ${attack.id}`).toBeGreaterThan(30);
       for (const list of Object.values(seen)) expect(list.every((q) => Number.isFinite(q.x) && Number.isFinite(q.y)), `${def.id} ${attack.id}`).toBe(true);

@@ -114,6 +114,10 @@ export interface TurretState {
 /** From Shield Pylon and Bulwark. It takes hits before the base does. */
 export interface BarrierState { hp: number; maxHp: number }
 
+/** What a finger does with a mark. `tap`: tap it. `slide`: follow a line. `hold`: keep the finger on it. `order`: circles with numbers, the first unfinished one of the attack comes next. The gun fills all of them by itself, only slower. */
+export const GESTURES = ['tap', 'slide', 'hold', 'order'] as const;
+export type Gesture = (typeof GESTURES)[number];
+
 export interface BossState {
   readonly boss: BossId;
   /** Its entity in the enemy pool. */
@@ -133,7 +137,7 @@ export interface BossState {
     tick: number;
     readonly warnTicks: number;
     /** Absolute field positions now. `lit` counts up to `need`. */
-    readonly marks: { x: number; y: number; readonly radius: number; readonly need: number; lit: number; /** False while it cannot be filled. */ open: boolean }[];
+    readonly marks: { x: number; y: number; readonly radius: number; readonly need: number; lit: number; /** False while it cannot be filled. */ open: boolean; readonly gesture: Gesture; /** The line of a `slide`, from its start to its end, in absolute field positions now. The finger has to be near the point that `lit / need` has reached. */ readonly path: { x: number; y: number }[] | null }[];
     readonly rule: 'all' | 'mirror' | 'part' | 'true-one';
     /** Which mark is the real one, for `true-one`. The renderer shows it twice at the start. */
     readonly real: number;

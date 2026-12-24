@@ -1,4 +1,5 @@
 import type { BossId, CardId, Colour, EnemyId, FusionColour, GunBuild, ItemKind, ItemSlot, ItemTier, PlanId, RoadId, RobotId, SetId, SkillId, StageId, TurretId, WeaponId } from './ids';
+import type { Gesture } from './sim';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type Shape = 'triangle' | 'square' | 'circle';
@@ -283,7 +284,11 @@ export interface BossAttackDef {
     /** It travels to this offset over the whole warning. */
     readonly to?: { readonly x: number; readonly y: number };
     /** Only fills in this part of the warning, 0 to 1. Outside it the mark is shown closed. */
-    readonly open?: readonly [number, number] }[];
+    readonly open?: readonly [number, number];
+    /** What a finger does with it, `tap` if missing. */
+    readonly gesture?: Gesture;
+    /** The line of a `slide`, as offsets from the mark, without its start. */
+    readonly path?: readonly { readonly x: number; readonly y: number }[] }[];
   /**
    * How the marks are filled. `all` (default): point at each one. `mirror`: the boss copies the gun the other way round, and the copy has to reach the mark.
    * `part`: a half filled mark halves the harm. `true-one`: only `real` counts, the others are copies.

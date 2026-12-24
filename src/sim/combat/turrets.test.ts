@@ -177,7 +177,7 @@ it.each([1, 5, 10, 15, 20])('mortar level %i seeks a crowd and leaves fire from 
 it('hits bosses without filling marks and pauses for drafts', () => {
   const run = arena('cold-lamp');
   addEnemy(run, 80, 500);
-  const mark = { x: 80, y: 500, radius: 15, need: 10, lit: 0, open: true };
+  const mark = { x: 80, y: 500, radius: 15, need: 10, lit: 0, gesture: 'tap' as const, path: null, open: true };
   run.state.boss = { id: 1, boss: 'rivetmaw', second: false, stunned: 0, mini: false, ...restingBoss(), trait: restingTrait(),
     attack: { id: 'test', tick: 0, warnTicks: 120, marks: [mark], rule: 'all', real: 0 } };
   run.state.phase = 'draft';

@@ -185,7 +185,7 @@ export function tickBoss(run: Battle, hitBase: HitBase) {
       real: attack.real ?? (attack.rule === 'true-one' ? run.combatRng.int(attack.marks.length) : 0),
       marks: attack.marks.map(m => ({
         x: e.x[i]! + (boss.second ? -m.x : m.x) * size, y: e.y[i]! + m.y * size,
-        radius: m.radius * size, need: m.need, lit: 0, open: isOpen(m, 0),
+        radius: m.radius * size, need: m.need, lit: 0, open: isOpen(m, 0), gesture: m.gesture ?? 'tap', path: null,
       })),
     };
     run.emit({ tick, kind: 'boss-warning', attack: attack.id, ticks: warnTicks });
