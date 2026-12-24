@@ -44,8 +44,8 @@ export function startBoss(run: Battle) {
   const final = s.wave % TUNING.waves === 0, nest = !final && !wave?.mini && hasNest(run, s.wave);
   // A nest holds a boss the campaign has shown already. The two giants never come small, and nobody meets the last boss of the stage early.
   const { stage } = s.config, last = STAGES[stage - 1]!.waves.at(-1)!.boss;
-  const known = s.config.endless ? BOSSES : stage === 1 ? BOSSES.slice(0, 1)
-    : BOSSES.filter(b => firstSeen.get(b.id)! < stage && b.id !== last && !NEVER_SMALL.includes(b.id));
+  const known = stage === 1 && !s.config.endless ? BOSSES.slice(0, 1)
+    : BOSSES.filter(b => !NEVER_SMALL.includes(b.id) && (s.config.endless || (firstSeen.get(b.id)! < stage && b.id !== last)));
   const mini = !!wave?.mini || nest;
   const bossId = nest ? known[run.combatRng.int(known.length)]!.id : wave?.mini ?? wave?.boss;
   const def = s.config.endless && final ? BOSSES[(s.wave / TUNING.waves - 1) % BOSSES.length] : bossId && definitions.get(bossId);
@@ -73,6 +73,7 @@ export function startBoss(run: Battle) {
   clock.traits = undefined;
   clock.taps = tapClock();
   clock.land = undefined;
+  clock.crossed = false;
   clock.rest = clock.sway = clock.next = clock.blows = 0;
   run.emit({ tick: s.tick, kind: 'boss-start', boss: def.id, id });
 }
@@ -242,6 +243,9 @@ export function tickBoss(run: Battle, hitBase: HitBase) {
     boss.last = true;
     run.emit({ tick, kind: 'boss-last' });
   }
+  // What it mends afterwards does not call the last moves off. The warning that runs now ends first, but nothing else may hit in between.
+  if (!boss.mini && def.finale && e.hp[i]! < BOSS.finaleAt * e.maxHp[i]!) clock.crossed = true;
+  if (clock.crossed && !boss.attack) boss.finale = true;
   // The boss cannot be displaced or frozen. Only its drift responds to slows.
   e.frozenUntil[i] = 0;
   const cryo = tick < e.cryoUntil[i]! ? 1 - e.cryoSlow[i]! : 0;
@@ -270,8 +274,6 @@ export function tickBoss(run: Battle, hitBase: HitBase) {
   if (boss.stunned) boss.stunned--;
   tickTaps(run, i, def.radius * size);
   if (clock.rest > 0 && --clock.rest > 0) return;
-  // The warning that ran when its health fell this low is over by now.
-  if (!warning && !boss.mini && def.finale && e.hp[i]! < BOSS.finaleAt * e.maxHp[i]!) boss.finale = true;
   if (!warning && boss.finale) clock.next = Math.max(clock.next, finaleFrom(def));
   const attack = movesOf(def)[clock.next]!;
   if (!warning) {

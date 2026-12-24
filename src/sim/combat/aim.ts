@@ -172,7 +172,13 @@ export function updateAim(run: Battle) {
   }
   const marks = boss?.attack?.marks;
   if (!marks) return;
+  let numbered = false;
   for (let i = 0; i < marks.length; i++) {
+    // One number after the other: a ray that crosses them all fills only the first that is not done.
+    if (marks[i]!.gesture === 'order' && marks[i]!.lit < marks[i]!.need) {
+      if (numbered) continue;
+      numbered = true;
+    }
     const target = markTargetX(run, i);
     if (target === null) continue;
     const mark = marks[i]!, dx = target - gun.x, dy = mark.y - gun.y;

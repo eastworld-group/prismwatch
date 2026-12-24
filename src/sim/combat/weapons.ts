@@ -15,7 +15,7 @@ import { boosted, tickBoost } from './boosts';
 import { swarm } from './swarm';
 
 const { gun } = TUNING;
-export { absorb, hitGrowth, onBaseHit, onWaveStart, tickSkill, useSkill } from './skills';
+export { absorb, hitGrowth, onBaseHit, onWaveStart, openingSalvo, tickSkill, useSkill } from './skills';
 
 function strike(run: Battle, slot: number, i: number, amount: number, stats: Stats, bursts = true, alignedHits = 0) {
   const e = run.state.enemies;

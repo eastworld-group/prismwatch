@@ -96,10 +96,10 @@ function wired(run: Battle, id: number) {
   return false;
 }
 
-/** Whoever leaves the field, shot down or not, hangs on no wire any more. The other two Triplets stay together. */
+/** Whoever leaves the field, shot down or not, hangs on no wire any more. The other two Triplets stay together, and a plug that held it holds nothing. */
 export function unplug(run: Battle, i: number) {
   const { enemies: e } = run.state, id = e.id[i]!, next = e.kind[i] === triplets ? e.link[i]! : 0;
-  for (let k = 0; k < e.count; k++) if (e.link[k] === id) e.link[k] = next === e.id[k] ? 0 : next;
+  for (let k = 0; k < e.count; k++) if (e.link[k] === id) e.link[k] = e.kind[k] !== triplets || next === e.id[k] ? 0 : next;
 }
 
 /** Three in place of one, and a wire that runs round. Together they have the health and the points of one. The first is the elite. */

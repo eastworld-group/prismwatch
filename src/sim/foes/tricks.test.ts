@@ -435,6 +435,21 @@ describe('triplets', () => {
     expect(e.hp[0]).toBe(hp - 1);
   });
 
+  it('leave no plug on another of the three, so a plug never takes a shield it did not give', () => {
+    const run = three(), { enemies: e } = run.state;
+    const plug = put(run, 'jumper-plug', 270, 330);
+    wire(run, plug);
+    const held = Array.from({ length: 3 }, (_, i) => i).find(i => e.id[i] === e.link[plug])!;
+    damage(run, 0, held, 1e6, false);
+    resolveDeaths(run);
+    const at = kinds.get('jumper-plug')!, i = e.kind.indexOf(at);
+    expect(e.link[i]).toBe(0);
+    for (let k = 0; k < e.count; k++) if (k !== i) e.shield[k] = 50;
+    damage(run, 0, i, 1e6, false);
+    resolveDeaths(run);
+    expect(Array.from(e.shield.subarray(0, e.count))).toEqual([50, 50]);
+  });
+
   it('can all fall to one hit, and each counts once', () => {
     const run = three(), { enemies: e } = run.state;
     e.hp[1] = e.hp[2] = 1000 * FOES.triplets.share;
