@@ -1,11 +1,11 @@
 import type { BossAttackDef, BossDef, BossTrait, BossTraitKind } from '../contracts';
 
 type Mark = BossAttackDef['marks'][number];
-const at = (x: number, y: number, need = 24, radius = 34): Mark => ({ x, y, need, radius });
-const move = (x: number, y: number, tx: number, ty: number, need = 30, radius = 34): Mark => ({ x, y, need, radius, to: { x: tx, y: ty } });
-const pair = (x: number, y: number, need = 22): Mark[] => [at(-x, y, need), at(x, y, need)];
-const three = (x: number, y: number, need = 15): Mark[] => [at(-x, y, need), at(0, y + 24, need), at(x, y, need)];
-const turns = (x: number, y: number): Mark[] => [-x, 0, x].map((dx, i) => ({ ...at(dx, y, 15), open: [i / 3, (i + 1) / 3] as const }));
+export const at = (x: number, y: number, need = 24, radius = 34): Mark => ({ x, y, need, radius });
+export const move = (x: number, y: number, tx: number, ty: number, need = 30, radius = 34): Mark => ({ x, y, need, radius, to: { x: tx, y: ty } });
+export const pair = (x: number, y: number, need = 22): Mark[] => [at(-x, y, need), at(x, y, need)];
+export const three = (x: number, y: number, need = 15): Mark[] => [at(-x, y, need), at(0, y + 24, need), at(x, y, need)];
+export const turns = (x: number, y: number): Mark[] => [-x, 0, x].map((dx, i) => ({ ...at(dx, y, 15), open: [i / 3, (i + 1) / 3] as const }));
 
 type Step = readonly [x: number, y: number];
 /** A line to follow, as offsets from the mark. */
@@ -19,7 +19,7 @@ const hands = (x: number, y: number, head: number, need = 15): Mark[] => order([
 /** Once round, starting at the left end. */
 export const wheel = (r: number): Step[] => [[0.3 * r, -0.7 * r], [r, -r], [1.7 * r, -0.7 * r], [2 * r, 0], [1.7 * r, 0.7 * r], [r, r], [0.3 * r, 0.7 * r], [0, 0]];
 
-const attack = (id: string, name: string, warnTicks: number, restTicks: number, marks: Mark[], hit: BossAttackDef['hit'], rule?: BossAttackDef['rule']): BossAttackDef =>
+export const attack = (id: string, name: string, warnTicks: number, restTicks: number, marks: Mark[], hit: BossAttackDef['hit'], rule?: BossAttackDef['rule']): BossAttackDef =>
   ({ id, name, warnTicks, restTicks, marks, hit, rule });
 
 /** What a trait is called, and what it asks of a build. Shown on the map and when the boss arrives. */
@@ -34,15 +34,16 @@ export const BOSS_TRAITS: Readonly<Record<BossTraitKind, { readonly name: string
   orbit: { name: 'Orbit', text: 'Never stands still' },
   adapt: { name: 'Learning', text: 'Gets used to your strongest weapon' },
   countdown: { name: 'Countdown', text: 'Enough damage stops the bell' },
+  burners: { name: 'Burners', text: 'Every stopped attack puts out two of its lights' },
 };
 
-const plates = (share = 0.1, every = 720): BossTrait => ({ kind: 'plates', share, every });
-const shell = (block = 0.6, open = 360, shut = 150): BossTrait => ({ kind: 'shell', block, open, shut });
-const descend = (damage = 22, ticks = 900): BossTrait => ({ kind: 'descend', damage, ticks, depth: 330, rise: 150 });
-const orbit = (ticks = 420, depth = 70): BossTrait => ({ kind: 'orbit', ticks, depth });
-const adapt = (block = 0.4, every = 480): BossTrait => ({ kind: 'adapt', block, every });
-const blink = (every = 300, reach = 90): BossTrait => ({ kind: 'blink', every, reach });
-const countdown = (share = 0.09, damage = 26, ticks = 600): BossTrait => ({ kind: 'countdown', share, damage, ticks });
+export const plates = (share = 0.1, every = 720): BossTrait => ({ kind: 'plates', share, every });
+export const shell = (block = 0.6, open = 360, shut = 150): BossTrait => ({ kind: 'shell', block, open, shut });
+export const descend = (damage = 22, ticks = 900): BossTrait => ({ kind: 'descend', damage, ticks, depth: 330, rise: 150 });
+export const orbit = (ticks = 420, depth = 70): BossTrait => ({ kind: 'orbit', ticks, depth });
+export const adapt = (block = 0.4, every = 480): BossTrait => ({ kind: 'adapt', block, every });
+export const blink = (every = 300, reach = 90): BossTrait => ({ kind: 'blink', every, reach });
+export const countdown = (share = 0.09, damage = 26, ticks = 600): BossTrait => ({ kind: 'countdown', share, damage, ticks });
 
 export const LATE_BOSSES: readonly BossDef[] = [
   {

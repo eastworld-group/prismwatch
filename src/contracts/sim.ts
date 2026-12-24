@@ -55,11 +55,13 @@ export interface EnemyPool extends Pool {
   readonly slow: Float64Array;
   /** Sideways speed in units a tick, for enemies that fall at a slant. 0 for the rest. */
   readonly vx: Float64Array;
-  /** What a machine counts for itself, such as the ticks since a Blinker's last jump. */
+  /** What a machine counts for itself, such as the ticks since a Blinker's last jump. 1 once a Sandbag has dropped its ballast, a Brake Star has opened its sail or a Jumper Plug has used its wire, and on the shadow of an Echo. A Pip counts its hops, and half of one while it is on its way. */
   readonly timer: Float64Array;
   /** 1 while Locked: inside the narrow cone the gun points along. */
   readonly lit: Uint8Array;
   readonly elite: Uint8Array;
+  /** The machine a Jumper Plug is wired to, or the next one of Triplets on their wire. 0 for none. */
+  readonly link: Uint32Array;
 }
 
 /** `kind` is an index into PROJECTILE_KINDS. */
@@ -127,6 +129,8 @@ export interface BossState {
   second: boolean;
   /** Below a fifth of its health: it overheats, rests less and its marks wander. Never on a small boss. */
   last: boolean;
+  /** Its last moves have begun, below a quarter of its health. Only a boss with a `finale`. */
+  finale?: boolean;
   /** Taps in a row that hit something. `left` counts down, and at 0 the row is over. `best` is the longest of this fight. */
   readonly combo: { count: number; left: number; best: number };
   /** Weak spots that show while it is stunned. A tap breaks one. Absolute field positions now. */
@@ -154,6 +158,8 @@ export interface BossState {
     sunk: number;
     /** The countdown, 0 to 1, and how much of the damage that stops it is done. */
     count: number; stopped: number;
+    /** Pairs of burners that are out. */
+    out: number;
     /** What it has learned to take. */
     learned: WeaponId | null;
     /** Tick of the last blink, or -1. */

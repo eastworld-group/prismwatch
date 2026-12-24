@@ -1,5 +1,5 @@
 import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type SetId, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CHAPTERS, CHEST_GUN, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, GUN_STAGES, LESSON, LOOT, SURE, dropOdds, gunId, huntOf, itemKey, MERGE, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION, SCAR } from '../data';
+import { BIG_STAGE, CHEST_GUN, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, GUN_STAGES, LESSON, LOOT, SURE, dropOdds, gunId, huntOf, itemKey, MERGE, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION, SCAR } from '../data';
 import { countRun, fillOrders, orderById, orderPay, payAchievements, waveReached } from './counts';
 import { Rng } from '../sim/rng';
 import { openTier } from './awake';
@@ -149,7 +149,7 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
       unlocks.push({ kind: 'trophy', id: String(stage), title: 'Boss trophy', text: `${trophy.text}, for good` });
       const next = STAGES.find(d => d.id === stage + 1);
       if (next) unlocks.push({ kind: 'stage', id: String(next.id), title: next.name, text: `Stage ${next.id} is open` });
-      if (CHAPTERS.some(c => c.last === stage)) award('prime', 'Chapter finished');
+      if (stage % BIG_STAGE === 0) award('prime', `Stage ${stage} won`);
     }
     if (r.won && stage === STAGES.at(-1)!.id) s.ascensionBest = Math.max(s.ascensionBest, ascension);
   }

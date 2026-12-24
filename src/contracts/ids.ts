@@ -21,18 +21,23 @@ export type WeaponId =
   | 'cryo-beam' | 'gravity-charge' | 'shield-pylon'
   | 'buzz-blade';
 export type BossId = 'rivetmaw' | 'spindle-nest' | 'kilnback' | 'splitjaw' | 'hail-cabinet' | 'siege-parliament'
-  | 'shuttlewight' | 'ladlejack' | 'twinpane' | 'hollow-crown' | WastesBossId | FoundryBossId;
-/** The second chapter: each bends one rule. */
+  | 'shuttlewight' | 'ladlejack' | 'twinpane' | 'hollow-crown' | WastesBossId | FoundryBossId | SkyBossId;
+/** Stages 11 to 20: each bends one rule. */
 export type WastesBossId = 'salt-strider' | 'podmother' | 'dredger' | 'prism-idol' | 'dead-channel' | 'cinderbell' | 'frostvault' | 'storm-organ' | 'scrap-surgeon' | 'iron-regent';
-/** The third chapter: each bends two. */
+/** Stages 21 to 30: each bends two. */
 export type FoundryBossId = 'slag-barge' | 'the-press' | 'coil-serpent' | 'thousand-eyes' | 'white-engine' | 'assembler-nine' | 'red-crucible' | 'belt-hydra' | 'core-keeper' | 'first-machine';
+/** From stage 31 on, from the Moon to the Black Hole. Some come back once with a new trick, see `REMATCHES` in src/data/skyBosses.ts. */
+export type SkyBossId = 'night-ferry' | 'gravel-gert' | 'sir-squall' | 'hard-cash' | 'miss-cutoff' | 'last-call' | 'captain-kipper' | 'mr-sunday' | 'madame-encore' | 'roaring-forty' | 'limelight' | 'dead-letter' | 'old-noon' | 'high-tea' | 'queen-selene' | 'crater-jack'
+  | 'inkwell' | 'the-visitors' | 'lady-lumen' | 'the-landlord';
 /** What a run is about, chosen after its first wave. The first seven are families, see src/data/plans.ts. */
 export type PlanId = 'fire' | 'ice' | 'shock' | 'blast' | 'swarm' | 'force' | 'city' | 'glass' | 'fortress' | 'big-gun' | 'collector' | 'boss-hunter' | 'treasure';
 export type RoadId = 'quiet' | 'short-cut' | 'supply' | 'storm' | 'nest' | 'patrol' | 'minefield' | 'racetrack';
 /** Bosses live in the enemy pool too, so weapons need no special case. */
 /** `warhead` and `dart` are falling missiles: they come down at a slant, speed up, and blow up on the city. */
 export type EnemyId = 'warhead' | 'dart' | 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber'
-  | 'keg' | 'blinker' | 'carrier' | 'parasol' | 'skipper' | 'lodestone' | BossId;
+  | 'keg' | 'blinker' | 'carrier' | 'parasol' | 'skipper' | 'lodestone'
+  | 'sandbag' | 'jumper-plug' | 'brake-star' | 'flashbulb'
+  | 'pip' | 'hatch-pod' | 'triplets' | 'echo' | BossId;
 /** Six sets of items. Each has two weapons, a special one that both can be merged into, a backpack and four pieces of armour. */
 export const SETS = ['rook', 'juno', 'nix', 'hive', 'isla', 'bram'] as const;
 export type SetId = (typeof SETS)[number];

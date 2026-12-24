@@ -81,7 +81,7 @@ export const FEATURE_UNLOCK: Readonly<Record<Feature, { readonly runs?: number; 
   patrol: { stage: 1, title: 'Patrol', text: 'Rusty gathers coins while you are away' },
   endless: { stage: 3, title: 'Endless', text: 'No final wave. How far can you get?' },
   colour: { stage: 10, title: 'Your colour', text: 'Choose a colour. Every run now starts with a card of it' },
-  ascension: { stage: 30, title: 'Ascension', text: 'Ten harder versions of the whole campaign, with better pay' },
+  ascension: { stage: 50, title: 'Ascension', text: 'Ten harder versions of the whole campaign, with better pay' },
 };
 
 export interface OrderDef {
@@ -132,7 +132,7 @@ const steps = (id: string, count: string, text: (n: string) => string, list: rea
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
   ...steps('kills', 'kills', (n) => `Destroy ${n} machines`, [['First shift', 100, 20], ['Clean skies', 1000, 40], ['Wrecking yard', 5000, 80], ['Nothing gets through', 20000, 150], ['A sky without end', 100000, 800]]),
   ...steps('bosses', 'bosses', (n) => (n === '1' ? 'Destroy a boss' : `Destroy ${n} bosses`), [['Bigger they are', 1, 40], ['Giant hunter', 10, 80], ['Boss of bosses', 40, 150], ['Trophy hall', 150, 600]]),
-  ...steps('stages', 'stages', (n) => (n === '1' ? 'Win a stage' : `Win ${n} stages`), [['City holds', 1, 30], ['On the map', 3, 50], ['Halfway home', 5, 80], ['Last one standing', 10, 200], ['Beyond the wall', 20, 600], ['The machine stops', 30, 1500]]),
+  ...steps('stages', 'stages', (n) => (n === '1' ? 'Win a stage' : `Win ${n} stages`), [['City holds', 1, 30], ['On the map', 3, 50], ['Halfway home', 5, 80], ['Last one standing', 10, 200], ['Beyond the wall', 20, 600], ['The machine stops', 30, 1500], ['Past the dragon', 40, 2500], ['Alarm off', 50, 4000]]),
   ...steps('blocked', 'blocked', (n) => `Stop ${n} boss attacks`, [['Not today', 5, 30], ['Steady hands', 40, 80], ['Untouchable', 150, 150]]),
   ...steps('fusions', 'fusions', (n) => (n === '1' ? 'Make a fusion' : `Make ${n} fusions`), [['Mixed signals', 1, 20], ['Full spectrum', 25, 60], ['Pure light', 100, 120]]),
   ...steps('elites', 'elites', (n) => `Destroy ${n} elites`, [['Core collector', 10, 30], ['Core hoarder', 80, 100]]),

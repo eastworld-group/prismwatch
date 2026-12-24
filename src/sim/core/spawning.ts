@@ -1,7 +1,7 @@
 import { FIELD_W, type EnemyId, type StageDef } from '../../contracts';
-import { CHAPTERS, ELITE, ENEMIES, FOES, STAGES, TUNING, WAVE, waveBudget } from '../../data';
+import { ELITE, ENEMIES, FOES, STAGES, TUNING, WAVE, waveBudget } from '../../data';
 import { fallVelocity } from '../foes/fall';
-import { shelter } from '../foes/tricks';
+import { shelter, trio } from '../foes/tricks';
 import type { Rng } from '../rng';
 import type { Battle } from './battle';
 
@@ -20,7 +20,7 @@ export const kinds = new Map(ENEMIES.map((def, i) => [def.id, i]));
 const regular = ENEMIES.filter(def => def.points > 0);
 
 /** How much tougher enemies get from this wave to the next. */
-export const waveGrowth = (stage: number, wave: number) => wave < TUNING.hpGrowth.lateFrom ? TUNING.hpGrowth.early : TUNING.hpGrowth.late[CHAPTERS.findIndex(c => stage <= c.last)]!;
+export const waveGrowth = (stage: number, wave: number) => wave < TUNING.hpGrowth.lateFrom ? TUNING.hpGrowth.early : TUNING.hpGrowth.late[Math.floor((stage - 1) / TUNING.hpGrowth.stages)]!;
 
 type Crowd = Pick<Battle['rules'], 'horde' | 'hordeHp' | 'elites'>;
 function appendWave(plan: Spawn[], rng: Rng, wave: Wave, start: number, growth: number, crowd?: Crowd) {
@@ -114,7 +114,7 @@ export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, poi
     // The side it goes to first.
     e.landingX[i] = run.combatRng.int(2) * FIELD_W;
   }
-  e.lit[i] = e.cryoUntil[i] = e.frozenUntil[i] = e.cyanUntil[i] = e.timer[i] = e.held[i] = e.sheltered[i] = 0;
+  e.lit[i] = e.cryoUntil[i] = e.frozenUntil[i] = e.cyanUntil[i] = e.timer[i] = e.held[i] = e.sheltered[i] = e.link[i] = 0;
   run.emit({ kind: 'spawn', tick, id: e.id[i]!, enemy: def.id });
   return i;
 }
@@ -125,7 +125,8 @@ export function spawnDue(run: Battle) {
     const entry = run.plan[run.cursor]!;
     if (entry.tick > tick) break;
     run.cursor++;
-    spawnEnemy(run, entry.kind, entry.hp, entry.x, entry.points, entry.elite, entry.y);
+    if (ENEMIES[entry.kind]!.id === 'triplets') trio(run, entry);
+    else spawnEnemy(run, entry.kind, entry.hp, entry.x, entry.points, entry.elite, entry.y);
   }
   shelter(run);
 }

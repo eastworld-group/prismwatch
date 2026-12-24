@@ -12,7 +12,7 @@ export function createFakeSim(config: RunConfig): Sim {
   const f = (n: number) => new Float64Array(n);
   const pool = (n: number) => ({ count: 0, capacity: n, id: new Uint32Array(n), kind: new Uint16Array(n), x: f(n), y: f(n), prevX: f(n), prevY: f(n) });
   const E = TUNING.maxEnemies, P = TUNING.maxProjectiles;
-  const enemies: EnemyPool = { ...pool(E), hp: f(E), maxHp: f(E), shield: f(E), slow: f(E).fill(1), timer: f(E), vx: f(E), lit: new Uint8Array(E), elite: new Uint8Array(E) };
+  const enemies: EnemyPool = { ...pool(E), hp: f(E), maxHp: f(E), shield: f(E), slow: f(E).fill(1), timer: f(E), vx: f(E), lit: new Uint8Array(E), elite: new Uint8Array(E), link: new Uint32Array(E) };
   const shots: ProjectilePool = { ...pool(P), vx: f(P), vy: f(P), target: new Uint32Array(P), damage: f(P) };
   const ground: GroundPool = { count: 0, capacity: 64, kind: new Uint16Array(64), x: f(64), y: f(64), radius: f(64), remaining: new Uint16Array(64) };
   const blades: Record<number, Flight> = {};

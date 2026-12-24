@@ -64,7 +64,7 @@ export const stageName = (id: StageId): string => stageDef(id)?.name ?? `Stage $
 export const stageLook = (id: StageId): StageDef['look'] => stageDef(id)?.look ?? 'night';
 function finalBoss(id: StageId) {
   const boss = [...(stageDef(id)?.waves ?? [])].reverse().find((w) => w.boss)?.boss;
-  return data.BOSSES.find((b) => b.id === boss);
+  return boss && data.bossFor(id, boss);
 }
 
 export function stageBoss(id: StageId): string | null {

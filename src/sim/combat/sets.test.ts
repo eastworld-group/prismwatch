@@ -129,10 +129,10 @@ it('a card that makes the swarm bigger takes no giant from the volley that is le
 });
 
 it('Fire reaches every boss with the smallest flame, but goes for machines nearby first', () => {
-  for (const [i, boss] of BOSSES.entries()) {
-    const run = createBattle({ ...config, stage: i + 1 as StageId, loadout: ['scorch-jet'], effects: [set('juno').builds[1].steps[0]!.effect] }, stub), s = run.state;
+  for (const [i, { def: boss, stage, endless, wave }] of FIGHTS.entries()) {
+    const run = createBattle({ ...config, stage, endless, loadout: ['scorch-jet'], effects: [set('juno').builds[1].steps[0]!.effect] }, stub), s = run.state;
     run.empty = run.quiet = true;
-    s.wave = TUNING.waves;
+    s.wave = wave;
     startBoss(run);
     for (let t = 0; t < 400; t++) step(run);
     expect(run.events.some(e => e.kind === 'hit' && e.target === s.enemies.id[0]), boss.id).toBe(true);

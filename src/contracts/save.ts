@@ -77,10 +77,12 @@ export interface SaveV5 {
   readonly achievements: readonly string[];
   /** Lifetime counts that achievements read. */
   readonly counts: Readonly<Record<string, number>>;
-  /** The family every run starts with, once the first chapter is won. Missing in older saves. */
+  /** The family every run starts with, once stage 10 is won. Missing in older saves. */
   readonly colour: FamilyId | null;
   readonly ascension: number;
   readonly ascensionBest: number;
+  /** He had Ascension when it still opened after stage 30, and keeps it. Missing in older saves, where the wins decide. */
+  readonly ascensionKept?: boolean;
   /** Hints and unlock notices already shown. */
   /** Numbers of the last runs that were paid, newest first. */
   readonly paid: readonly number[];

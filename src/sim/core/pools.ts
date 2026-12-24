@@ -23,6 +23,8 @@ export function enemyPool() {
     held: new Float64Array(n),
     /** 1 while a Parasol shelters it. Set at the start of each tick. */
     sheltered: new Uint8Array(n),
+    /** The machine a Jumper Plug is wired to. */
+    link: new Uint32Array(n),
   };
 }
 
