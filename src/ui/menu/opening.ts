@@ -101,7 +101,7 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
       if (i === undefined) { foot.classList.remove('wait'); foot.inert = false; ctx.guard(); show(tiles.at(-1)!); heading.focus({ preventScroll: true }); return; }
       const { stage, onward } = wonderStage(pieces[i]!);
       el.append(stage);
-      const lit = () => { ctx.sound(tierOf(key) > WONDER_TIER ? 'chest-mythic' : 'chest-legendary'); if (ctx.meta.save.settings.vibration) buzz([40, 60, 140]); };
+      const lit = () => { ctx.sound(tierOf(pieces[i]!) > WONDER_TIER ? 'chest-mythic' : 'chest-legendary'); if (ctx.meta.save.settings.vibration) buzz([40, 60, 140]); };
       const on = () => { stage.remove(); tiles[i]!.classList.remove('wait'); marvel(n + 1); };
       const whole = () => { stop(); stage.classList.add('still'); ctx.guard(); finish = on; onward.inert = false; onward.focus({ preventScroll: true }); };
       if (calm()) { lit(); whole(); return; }
