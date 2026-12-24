@@ -258,6 +258,9 @@ export interface TwistDef {
   readonly helps: readonly [FamilyId, FamilyId];
 }
 
+/** The rhythm in which the machines of a wave come in. It changes neither their number nor their points. */
+export type WaveShape = 'steady' | 'rain' | 'wall' | 'convoy' | 'pincer' | 'silence';
+
 export interface StageDef {
   readonly id: StageId;
   readonly name: string;
@@ -268,7 +271,7 @@ export interface StageDef {
   /** Won with the first win, and kept for good. */
   readonly trophy: { readonly text: string; readonly effect: CardEffect };
   /** A boss wave has a boss, and only the escort listed. Its health comes from the boss, not the wave budget. */
-  readonly waves: readonly { readonly enemies: Readonly<Partial<Record<EnemyId, number>>>; readonly elite?: { readonly enemy: EnemyId; readonly points: number }; readonly boss?: BossId; /** A smaller, weaker boss with one attack, in the middle of a stage. The wave goes on around it. */ readonly mini?: BossId }[];
+  readonly waves: readonly { readonly enemies: Readonly<Partial<Record<EnemyId, number>>>; readonly elite?: { readonly enemy: EnemyId; readonly points: number }; readonly boss?: BossId; /** A smaller, weaker boss with one attack, in the middle of a stage. The wave goes on around it. */ readonly mini?: BossId; /** `steady` if missing. */ readonly shape?: WaveShape }[];
 }
 
 /** One warned attack. The player stops it by holding Target Lock on its marks. */

@@ -1,5 +1,5 @@
-import { FIELD_W, type EnemyId, type StageDef } from '../../contracts';
-import { ELITE, ENEMIES, FOES, STAGES, TUNING, WAVE, waveBudget } from '../../data';
+import { FIELD_W, type EnemyId, type StageDef, type WaveShape } from '../../contracts';
+import { ELITE, ENDLESS_RHYTHM, ENEMIES, FOES, RHYTHM, STAGES, TUNING, WAVE, waveBudget } from '../../data';
 import { fallVelocity } from '../foes/fall';
 import { shelter, trio } from '../foes/tricks';
 import type { Rng } from '../rng';
@@ -22,9 +22,56 @@ const regular = ENEMIES.filter(def => def.points > 0);
 /** How much tougher enemies get from this wave to the next. */
 export const waveGrowth = (stage: number, wave: number) => wave < TUNING.hpGrowth.lateFrom ? TUNING.hpGrowth.early : TUNING.hpGrowth.late[Math.floor((stage - 1) / TUNING.hpGrowth.stages)]!;
 
+interface Group { kind: number; size: number; points: number; elite: boolean }
+type Entry = Group & { tick: number; x: number };
+/** Gives every group its moment, counted from the start of the wave, and its place. */
+function arrange(shape: WaveShape, groups: readonly Group[], rng: Rng): Entry[] {
+  const { margin } = FOES, { spawnTicks: time } = TUNING, count = groups.length;
+  const room = (g: Group) => FIELD_W - 2 * margin - (g.size - 1) * 2 * ENEMIES[g.kind]!.radius;
+  const anywhere = (g: Group) => margin + rng.int(room(g) + 1);
+  const inside = (g: Group, x: number) => Math.max(margin, Math.min(margin + room(g), x));
+  const pace = (j: number, of = count) => Math.floor(j * time / of);
+  switch (shape) {
+    case 'steady': return groups.map((g, j) => ({ ...g, tick: pace(j), x: anywhere(g) }));
+    case 'rain': {
+      const { light, showers, lasts } = RHYTHM.rain, small = groups.filter(g => g.points <= light), rest = groups.filter(g => g.points > light);
+      return [...rest.map((g, j) => ({ ...g, tick: pace(j, rest.length), x: anywhere(g) })), ...small.map((g, j) => {
+        const at = j * showers / small.length, shower = Math.floor(at);
+        return { ...g, tick: pace(shower, showers) + Math.floor((at - shower) * lasts), x: anywhere(g) };
+      })];
+    }
+    case 'wall': {
+      const { row } = RHYTHM.wall, rows = Math.ceil(count / row);
+      return groups.map((g, j) => {
+        const r = Math.floor(j / row), wide = (FIELD_W - 2 * margin) / Math.min(row, count - r * row);
+        return { ...g, tick: pace(r, rows), x: inside(g, Math.round(margin + (j % row + 0.25 + rng.float() / 2) * wide)) };
+      });
+    }
+    case 'convoy': {
+      const { size, spread, delay } = RHYTHM.convoy, convoys = Math.ceil(count / size), centre: number[] = [];
+      return [...groups].sort((a, b) => b.points - a.points).map((g, j) => {
+        const k = j % convoys, place = Math.floor(j / convoys);
+        const x = place ? inside(g, centre[k]! + rng.int(2 * spread + 1) - spread) : centre[k] = anywhere(g);
+        return { ...g, tick: Math.floor(k * (time - size * delay) / convoys) + place * delay, x };
+      });
+    }
+    case 'pincer': {
+      const { edge, turn } = RHYTHM.pincer;
+      return groups.map((g, j) => {
+        const from = rng.int(edge + 1);
+        return { ...g, tick: pace(j), x: Math.floor(j / turn) % 2 ? margin + room(g) - from : margin + from };
+      });
+    }
+    case 'silence': {
+      const { wait, lasts } = RHYTHM.silence;
+      return groups.map((g, j) => ({ ...g, tick: wait + Math.floor(j * lasts / count), x: anywhere(g) }));
+    }
+  }
+}
+
 type Crowd = Pick<Battle['rules'], 'horde' | 'hordeHp' | 'elites'>;
 function appendWave(plan: Spawn[], rng: Rng, wave: Wave, start: number, growth: number, crowd?: Crowd) {
-  const groups = [];
+  const groups: Group[] = [];
   for (const [kind, enemy] of ENEMIES.entries()) {
     let remaining = Math.ceil((wave.enemies[enemy.id] ?? 0) * (crowd?.horde ?? 1));
     while (remaining > 0) {
@@ -41,12 +88,11 @@ function appendWave(plan: Spawn[], rng: Rng, wave: Wave, start: number, growth: 
     const other = rng.int(i + 1);
     [groups[i], groups[other]] = [groups[other]!, groups[i]!];
   }
-  groups.forEach(({ kind, size, points, elite }, j) => {
-    const tick = start + Math.floor(j * TUNING.spawnTicks / groups.length);
+  // The sort keeps the order of those that come together.
+  arrange(wave.shape ?? 'steady', groups, rng).sort((a, b) => a.tick - b.tick).forEach(({ kind, size, points, elite, tick, x }) => {
     const spacing = 2 * ENEMIES[kind]!.radius;
-    const x = FOES.margin + rng.int(FIELD_W - 2 * FOES.margin - (size - 1) * spacing + 1);
     const hp = points * TUNING.hpPerPoint * growth * (wave.elite ? TUNING.eliteWaveHp : 1) * (crowd?.hordeHp ?? 1);
-    for (let k = 0; k < size; k++) plan.push({ tick, kind, points, elite, x: x + k * spacing, hp });
+    for (let k = 0; k < size; k++) plan.push({ tick: start + tick, kind, points, elite, x: x + k * spacing, hp });
   });
 }
 
@@ -83,7 +129,7 @@ export function scheduleEndless(run: Battle) {
     enemies[def.id] = (enemies[def.id] ?? 0) + count;
     budget -= count * def.points;
   }
-  appendWave(plan, rng, { enemies, elite }, s.tick, run.growth * run.rules.hp, run.rules);
+  appendWave(plan, rng, { enemies, elite, shape: ENDLESS_RHYTHM[(s.wave - 1) % ENDLESS_RHYTHM.length] }, s.tick, run.growth * run.rules.hp, run.rules);
 }
 
 export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, points = 0, elite = false,
