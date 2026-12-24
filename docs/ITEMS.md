@@ -1,59 +1,67 @@
-# Paths, items and evolution: how Rusty grows
+# Weapons, armour and merging: how Rusty grows
 
-The goal: one brass steam robot with a rope-tied rocket who grows into one of **24 final forms**. The player picks the way, merges items to walk it, and sees every step coming. Few things on a screen.
+He starts as a bare, rusty machine with a cork popgun. **Everything he becomes hangs on the weapon in his hands and the items he wears.** There are no paths to choose and no questions to answer: find, merge, wear.
 
-## The road: 1, 3, 6, 12, 24
-| Step | When | Choice | Forms so far |
-|---|---|---|---:|
-| Scrap | start | none. A popgun and a cracked helmet | 1 |
-| Path | after run 2 | **Missile, Laser or Blade**, with the first real weapon | 3 |
-| Tin | all six items at C | **The suit**: Rook or Hive, Juno or Isla, Nix or Bram | 6 |
-| Iron | all at B | **A side path**: a small weapon of one of the two other paths | 12 |
-| Steel | all at A | none, a bonus and a grander look | 12 |
-| Golden | all at S | **The final build**: two for each suit. The form gets its own name | **24** |
-| Blazing, Prism | all at SS, SSS | none, the greatest looks and bonuses | 24 |
+## The rules
+1. **Six places**: weapon, backpack, armour, core, helmet, glove.
+2. **Seven tiers**: D, C, B, A, S, SS, SSS. **Three of the same place and tier make one of the next.** The item that was tapped goes up and keeps its kind, the two others are used up: copies first, then what is not worn.
+3. **"Merge all" is safe.** It never uses up a weapon the player may still want: the best copy of one that is at most one tier below his own, or the other weapon of the same set. Those merges he does by hand, because they are a choice.
+4. **Every item is good at one thing.** One word says it, one number grows with every tier. Choosing which words to stack is the strategy.
+5. **Both weapons of a set, at the same tier from A on, make its special weapon.** It has both words, brings both guns at once and is about a third stronger. It then goes up like any other.
+6. **Rusty grows with his weapon.** The first time he holds one of a new tier he takes that form for good: Scrap, Tin, Iron, Steel, Golden, Blazing, Prism, each with a bonus (`FORMS`). From Steel on he flies. He is called after what he holds: "Golden Volcano Rusty".
+7. **Loot boxes** come from milestones, missions, bosses and coins, never from real money. The odds are on screen. A prime box always holds a weapon, and about one weapon in three is the kind he holds (`CHEST_GUN`).
+8. **Coins raise the place, not the item.** Levels 1 to 60, an ability at 5, 15, 25, 40 and 55. So nothing is lost when he changes a weapon.
+9. **Two and four pieces of armour of a set** pay a bonus. Four of them, with any weapon and backpack of tier B or better, build the small flying helper of that set. Nothing is used up.
+10. **Every stage hunts one set** (`huntOf`): half of the armour that drops there belongs to it. The first find of a run goes to the place that is furthest behind.
 
-- Always one question, always two answers (three at the start), each with a picture and one line. Every answer changes how he fights **and** how he looks.
-- **Never by surprise**: a bar shows how many of the six items are ready, the player presses the button, and the next forms are visible from the first day as dark outlines.
-- **No regrets**: weapons are swapped for nothing, at any time (see the rack below). Only the side path costs coins to change (`changeCost`). Items, levels and form stay.
-- Every step of the road pays a bonus for good (`FORMS`).
+## The first hour
+Run 1: popgun, one chest, a first piece of armour. After run 2: the first weapon, one of three (`FIRST_GUNS`). Boss after boss then gives up his own weapon, in the tier of the one Rusty holds, until all twelve are found by stage 15 (`GUN_STAGES`).
 
-## Twelve weapons, twelve types
-**The weapon item decides how Rusty fights.** There are twelve. The first comes with the path. The first win on a stage of `GUN_STAGES` brings the weapon of its boss, the last one on stage 15. The rack shows all twelve, where the missing ones are, and what each does. A swap is free, keeps the tier and every level, and brings path, suit and backpack along. So a player can take the right weapon for a stage without starting over.
+## Twelve weapons
+| Set | Type | Weapon | Good at | Tier D | Tier SSS |
+| --- | --- | --- | --- | --- | --- |
+| Rook | Rocket | Siege Rocket | **Blast** | Blasts are 5% wider | Blasts are 45% wider |
+| Rook | Boulder | Boulder Thrower | **Bosses** | +10% damage to bosses | +110% damage to bosses |
+| Juno | Laser | Lance Laser | **Heat** | The beam gets 5% hotter on one target | The beam gets 45% hotter on one target |
+| Juno | Fire | Flame Jet | **Burn** | Burning machines take 5% more damage | Burning machines take 34% more damage |
+| Nix | Blade | Blade Thrower | **Speed** | Weapons fire 4% faster | Weapons fire 35% faster |
+| Nix | Gravity | Void Caster | **Pull** | Black holes pull from 6% farther | Black holes pull from 55% farther |
+| Hive | Swarm | Swarm Launcher | **Power Shot** | Power Shots hit 10% harder | Power Shots hit 160% harder |
+| Hive | Lightning | Lightning Coil | **Chain** | Lightning jumps 6% farther | Lightning jumps 55% farther |
+| Isla | Prism | Prism Splitter | **Target** | The gun’s target takes 8% more damage | The gun’s target takes 70% more damage |
+| Isla | Frost | Frost Lamp | **Slow** | Slows last 10% longer | Slows last 80% longer |
+| Bram | Saw | Great Saw | **Width** | The saw is 5% wider | The saw is 45% wider |
+| Bram | Fortress | Wall Hammer | **Walls** | Wall guns are 8% stronger | Wall guns are 75% stronger |
 
-The weapon also decides the type. Six types bring the weapon of the backpack to the front: it becomes the main gun, and the old gun goes on his back.
+## Six special weapons
+| Special weapon | From | Good at |
+| --- | --- | --- |
+| **Volcano** | Rocket + Boulder | Blast + Bosses |
+| **Comet** | Laser + Fire | Heat + Burn |
+| **Doomcaller** | Blade + Gravity | Speed + Pull |
+| **Stormcaller** | Swarm + Lightning | Power Shot + Chain |
+| **Aurora** | Prism + Frost | Target + Slow |
+| **Stronghold** | Saw + Fortress | Width + Walls |
 
-| Suit | Type | Main gun | How it fights |
-|---|---|---|---|
-| Rook | **Rocket** | Siege Rocket | One giant rocket with a wide blast |
-| | **Boulder** | Siege Rocket, rolling | A rock rolls through everything, throws machines back, bounces off the sides and breaks on bosses |
-| Hive | **Swarm** | Seeker Missiles | Twice the missiles |
-| | **Lightning** | Arc Coil | Jumps to 3 more machines |
-| Juno | **Laser** | Lance Laser | One beam through several machines, hot at once |
-| | **Fire** | Scorch Jet | A flame that reaches twice as far |
-| Isla | **Prism** | Lance Laser | Three weaker beams |
-| | **Frost** | Cryo Beam | Slows, and slowed machines break |
-| Nix | **Blade** | Buzz Blade | One more disc |
-| | **Gravity** | Gravity Charge | Black holes that swallow crowds |
-| Bram | **Saw** | Buzz Blade | One huge, slow saw |
-| | **Fortress** | Buzz Blade | Wall guns twice as strong, a tougher city |
+## Armour
+| Set | Armour | Core | Helmet | Glove |
+| --- | --- | --- | --- | --- |
+| Rook | **Second life**: survive one deadly hit a run with 10 health → survive one deadly hit a run with 140 health | **Pulse**: a pulse hits everything every 10 s → a pulse hits everything every 5 s | **Size**: power shots are 10% wider → power shots are 100% wider | **Bosses**: +10% damage to bosses → +150% damage to bosses |
+| Juno | **Push**: city hits throw machines back, every 13 s → city hits throw machines back, every 4 s | **Opening**: every wave opens with 3 missiles → every wave opens with 24 missiles | **Rush**: golden shots speed up weapons 12% for 1.5 s → golden shots speed up weapons 100% for 3 s | **Luck**: 1 more reroll → 4 more rerolls, 1 more card to choose from, 2 more at the start |
+| Nix | **Rage**: below 20% city health, +20% damage → below 50% city health, +150% damage | **Energy**: every 40 kills give 5 energy → every 10 kills give 10 energy | **Critical**: every 20th shot hits 4 times as hard → every 6th shot hits 10 times as hard | **Finish**: finishes machines below 3% health → finishes machines below 25% health |
+| Hive | **Revenge**: city hits fire 4 missiles, every 8 s → city hits fire 28 missiles, every 3 s | **Drones**: every 25th kill sends out a drone → every 5th kill sends out a drone | **Fan**: power shots fire 2 more to the sides, at 8% → power shots fire 2 more to the sides, at 80% | **Repair**: the first hit of a wave repairs 2 → the first hit of a wave repairs 28 |
+| Isla | **Shield**: every wave starts with a shield of 3% → every wave starts with a shield of 22% | **Stun**: every 70 kills stun everything for 0.75 s → every 20 kills stun everything for 2 s | **Freeze**: power shots freeze what they hit for 0.3 s → power shots freeze what they hit for 2.5 s | **Shatter**: slowed machines take 5% more damage → slowed machines take 70% more damage |
+| Bram | **Walls**: wall guns are 8% stronger → wall guns are 100% stronger | **Missiles**: 2 missiles at the gun’s target every 6 s → 14 missiles at the gun’s target every 3 s | **Pierce**: the gun’s target loses its armour and takes 2% more damage → the gun’s target loses its armour and takes 30% more damage | **Bombs**: every bomb shot down repairs 2 → every bomb shot down repairs 16 |
 
-`EVEN` in `src/data/items.ts` holds the strength of each type, measured with simulated runs.
+## Backpacks
+Each brings a second gun that grows with its tier: Rook a Siege Rocket, Juno a Scorch Jet, Nix a Gravity Charge, Hive an Arc Coil, Isla a Cryo Beam, Bram a Rail Driver. If Rusty holds that gun already, the backpack brings another one. From tier S on, a weapon brings a third gun.
 
-## The items
-1. **Six places, six body parts**: weapon (the arm that shoots), backpack, armour (body and legs), core (the light in the chest), helmet (head), glove (the other arm).
-2. **Three alike make one better**: D, C, B, A, S, SS, SSS. One button merges everything.
-3. **The road decides the shape, the tier decides how far a part has grown.** D and C are bolted onto small Rusty. From **B on, an item replaces the whole part** with that of his big robot, and gets grander with every tier. So he always looks like one robot, and every merge shows.
-4. **Weapon and backpack always belong to his suit.** They are his main gun and his second weapon.
-5. **Armour, core, helmet and glove come in six sets**, each with its own ability. 2 and 4 pieces of a set pay a bonus.
-6. **Coins raise the place, not the item.** Levels 1 to 60, an ability at 5, 15, 25, 40 and 55.
-7. **Four pieces of gear of another suit build the helper of that set** (with any weapon and backpack, tier B or better): a small flying robot, never a second Rusty. It fires its own weapon beside him. Nothing is used up. Merging makes gear of the robot that the player collects: at first the other one of the path.
-8. **Every stage hunts one set** (`huntOf`): half of the gear that drops there belongs to it. The first find of a run always goes to the place that is furthest behind.
-9. **He stays Rusty**: the same brass robot with the same glowing goggles and red scarf, his red glove on every body, his fire in every core. Only the gear changes.
+## How he looks
+- The set of the weapon decides the shape of everything he wears, the tier of each item how far that part has grown. So he always looks like one robot. With bare hands every piece keeps the style of its own set.
+- D and C are bolted onto the small machine. From B on, an item replaces the whole part.
+- He stays Rusty: the same goggles, the red scarf, his red glove, his fire in every core.
 
-**The first hour.** Run 1: popgun, one chest. After run 2: the path. Then merge, raise, and evolve for the first time (Tin). Then one part after the other becomes real, until he is Iron.
+## Equal strength
+`EVEN` and `PACK_POWER` in `src/data/items.ts` hold the strength of every weapon and backpack, measured with `tools/bots/even.ts` on the stages where each tier is worn. The choice is about taste and about what fits together, not about the one right weapon.
 
-## Why like this
-Studied before building it: class trees that split every few milestones, towers where one path goes deep and a second only shallow, evolution trees that show the next form as a dark outline with its needs, and advice on skill trees: two clear answers at a time, no filler steps, each branch its own way to play, and a cheap way back.
-
-Where: types in `src/contracts/{ids,content,save,meta,view}.ts`, numbers in `src/data/items.ts` and `economy.ts`. Rules belong to `src/meta` (`road.ts`, `items.ts`), drawings to `src/art`, screens to `src/ui/menu`.
+Where: types in `src/contracts/{ids,content,save,meta,view}.ts`, numbers in `src/data/items.ts` and `economy.ts`, rules in `src/meta` (`items.ts`, `guns.ts`), drawings in `src/art`, screens in `src/ui/menu`.

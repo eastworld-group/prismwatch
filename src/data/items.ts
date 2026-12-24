@@ -259,7 +259,7 @@ const ARMOUR: Readonly<Record<SetId, Readonly<Record<Armour, readonly [string, F
     glove: ['Worker Bee', focus('Repair', [2, 3, 5, 9, 14, 20, 28], n => `The first hit of a wave repairs ${n}`, n => hook('emergency-weld', { heal: n }))],
   },
   isla: {
-    armour: ['Frost Mantle', focus('Shield', [0.03, 0.045, 0.06, 0.09, 0.13, 0.17, 0.22], n => `Every wave starts with a shield of ${Math.round(n * 1000) / 10}%`, n => hook('guard', { share: n }))],
+    armour: ['Frost Mantle', focus('Shield', [0.03, 0.045, 0.06, 0.09, 0.13, 0.17, 0.22], n => `Every wave starts with a shield, ${Math.round(n * 1000) / 10}% of city health`, n => hook('guard', { share: n }))],
     core: ['Ice Core', focus('Stun', [[70, 45], [55, 60], [45, 60], [36, 75], [30, 90], [25, 105], [20, 120]] as Seven<Pair>, ([k, t]) => `Every ${k} kills stun everything for ${t / 60} s`, ([every, ticks]) => hook('blackout', { every, ticks }))],
     helmet: ['Ice Crown', focus('Freeze', [18, 30, 42, 66, 90, 120, 150], t => `Power Shots freeze what they hit for ${t / 60} s`, ticks => hook('power-freeze', { ticks }))],
     glove: ['Ice Mitten', focus('Shatter', [0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7], n => `Slowed machines take ${share(n)} more damage`, n => hook('shatter', { bonus: n }))],
