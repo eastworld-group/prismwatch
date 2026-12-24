@@ -12,6 +12,8 @@ One guide, no old layers. When a picture or a plan disagrees with this page, the
 **The concept is settled (decided by the player).** Version 12 changes the look, the bosses, the chapters and the items above SSS. The core loop, the cards, merging and the controls of version 11 stay.
 
 ## The look
+**This style is final (decided by the player).** From here on it is only applied, never redesigned.
+
 **16-bit sprites on a small stage with depth.** Sprites are real pixel art. Only the stage around them is modern: planes at different distances, soft far background, warm lamp light, a little steam. The stage never covers or softens a sprite.
 
 `hero/BAR.png` is the bar, called perfect by the player: beginner, golden Rusty and full rocket outfit. Every new sprite is laid beside it and must look as if the same hand made it on the same day.
@@ -27,6 +29,8 @@ One guide, no old layers. When a picture or a plan disagrees with this page, the
 | Never | glow, blur, bloom, soft gradient, haze or particles inside the sprite; vector look; tiny gears everywhere |
 
 The game adds light, steam and sparks itself, sparingly.
+
+**Seating sharp sprites in a soft world:** a hard pixel shadow on the platform, the world's light as a thin rim and a slight tint, flashes that light the surroundings for a moment, slow mist, dust and a mild vignette behind or in front of the action, and a small shift between near and far. Never finer pixels: more resolution turns a sprite into an illustration.
 
 ## The age
 **1920s steampunk.** Barnstorming flyers, mail pilots, polar airships, circus acts, foundries, early radio, ocean liners, locomotives, jazz halls. Riveted boilers, gauges, valves, copper pipe, wood, leather, headlamps. Early Art Deco steps and sunbursts, mostly on high tiers. Tobacco brown, oxblood, bottle green, navy, cream, brass, copper, gunmetal, scarf red.
@@ -102,7 +106,7 @@ Not super big. On a 540 wide field: last boss of a stage 260 to 300 wide with ar
 **Helpers**: small, cute, floating robots. Never a second Rusty, no animal ears or tails.
 
 ## Worlds
-The campaign climbs: **the City on Earth, the Skies, Orbit, the Moon, the Planets** (table in `chapters/CHAPTERS.md`). `worlds/chapter-2.png` and `worlds/chapter-3.png` are approved by the player and set the style for all five: **a soft, deep, lit world behind sharp pixel sprites.**
+Ten worlds, five stages each: **the Slums, the Town, the High City, Above the City, the Clouds, Orbit, the Moon, Deep Space, the Planets, the Black Hole** (table in `chapters/CHAPTERS.md`). `worlds/04-above.png` and `worlds/06-orbit.png` are approved by the player and set the style: **a soft, deep, lit world behind sharp pixel sprites.** The road from poor to splendid, and from Earth into the unknown, must be felt in every picture.
 - Sky: painted, wide, one mood of light, small pixel stars or dust.
 - Far and middle: buildings, cables, pipes, out of focus like a small model stage.
 - The platform where Rusty stands is sharp pixel art, and dark enough that he stands out.
