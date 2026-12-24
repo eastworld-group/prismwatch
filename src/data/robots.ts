@@ -34,11 +34,11 @@ export const ROBOTS: readonly RobotDef[] = [
     id: 'bram', name: 'Bram',
     passive: { name: 'Strong Back', text: 'Wall guns are 40% stronger, and +50 city health', effect: { kind: 'all', effects: [{ kind: 'stat', stat: 'turret-power', amount: 0.4 }, { kind: 'flat', flat: 'base-hp', amount: 50 }] } },
     skill: {
-      id: 'bulwark', name: 'Bulwark', text: 'A barrier takes the hits for the city', cooldownTicks: 2100, params: { hp: 70, ticks: 720, burst: 0, wave: 0 },
+      id: 'bulwark', name: 'Bulwark', text: 'A shield takes the hits for the city', cooldownTicks: 2100, params: { hp: 70, ticks: 720, burst: 0, wave: 0 },
       upgrades: [
-        { tier: 2, text: 'A tougher barrier', params: { hp: 110 } },
+        { tier: 2, text: 'A tougher shield', params: { hp: 110 } },
         { tier: 3, text: 'It blasts nearby enemies when it ends', params: { burst: 70 } },
-        { tier: 4, text: 'Every wave starts with a small barrier', params: { wave: 25 } },
+        { tier: 4, text: 'Every wave starts with a small shield', params: { wave: 25 } },
       ],
     },
   },

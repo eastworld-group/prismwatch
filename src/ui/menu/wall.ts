@@ -21,7 +21,7 @@ export function createWall(ctx: Ctx): Screen {
   return {
     title: 'Wall guns',
     enter() { intro = unexplained(ctx.meta, 'wall'); },
-    draw: () => ({ body: [introLine(intro), h('p', 'pm-dim', 'Tap a place to buy or change its gun. They fire on their own.'), wallPads(ctx)] }),
+    draw: () => ({ body: [introLine(intro), h('p', 'pm-dim', 'Tap a place to buy or change its gun.'), wallPads(ctx)] }),
   };
 }
 

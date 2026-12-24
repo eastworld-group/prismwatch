@@ -174,7 +174,7 @@ describe('fusion hint', () => {
     expect(hint('build-seeker-missiles', build({ 'cryo-beam': 1, 'lance-laser': 2 }))?.recipe.colour).toBe('yellow');
   });
   it('says so when the card is the last step', () => {
-    expect(hint('rank-seeker-missiles', build({ 'seeker-missiles': 1, 'cryo-beam': 2 }))).toMatchObject({ text: 'Unlocks Cyan: Direct hits slow and pierce for 60% damage', completes: true });
+    expect(hint('rank-seeker-missiles', build({ 'seeker-missiles': 1, 'cryo-beam': 2 }))).toMatchObject({ text: 'Unlocks Cyan: Shots slow enemies and go through, for 60%', completes: true });
   });
   it('stays quiet when the card brings no fusion closer', () => {
     expect(hint('rank-seeker-missiles', build({ 'seeker-missiles': 3 }))).toBeNull();

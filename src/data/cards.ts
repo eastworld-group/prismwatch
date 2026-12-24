@@ -44,15 +44,15 @@ const all: readonly CardDef[] = [
   ...RAW_PAIRS,
 
   // Offered as soon as two colours reach the fusion rank. Never left to luck.
-  { id: 'fusion-yellow', name: 'Yellow fusion', text: 'Direct kills explode for 40% of enemy max health', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'yellow' }, needs: { colours: ['red', 'green'] } },
-  { id: 'fusion-cyan', name: 'Cyan fusion', text: 'Direct hits slow and pierce for 60% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'cyan' }, needs: { colours: ['green', 'blue'] } },
-  { id: 'fusion-magenta', name: 'Magenta fusion', text: 'Direct hits jump twice for 50% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'magenta' }, needs: { colours: ['red', 'blue'] } },
+  { id: 'fusion-yellow', name: 'Yellow fusion', text: 'What your shots destroy explodes, for 40%', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'yellow' }, needs: { colours: ['red', 'green'] } },
+  { id: 'fusion-cyan', name: 'Cyan fusion', text: 'Shots slow enemies and go through, for 60%', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'cyan' }, needs: { colours: ['green', 'blue'] } },
+  { id: 'fusion-magenta', name: 'Magenta fusion', text: 'Shots jump twice, for 50% damage', rarity: 'legendary', weight: 0, maxCopies: 1, effect: { kind: 'fusion', colour: 'magenta' }, needs: { colours: ['red', 'blue'] } },
 
   // Every plain number is a trade or a big step, so taking one changes how the next wave goes.
   { id: 'power', name: 'Heavy rounds', text: '+60% damage, but weapons fire 15% slower', rarity: 'common', weight: 7, maxCopies: 2, effect: both(stat('damage', 0.6), stat('fire-rate', -0.15)) },
   { id: 'fast-loader', name: 'Overclock', text: '+45% fire rate, but hits are 12% weaker', rarity: 'common', weight: 7, maxCopies: 2, effect: both(stat('fire-rate', 0.45), stat('damage', -0.12)) },
   { id: 'sharp-lock', name: 'Dead aim', text: 'What the gun points at takes 25% more damage', rarity: 'common', weight: 6, maxCopies: 2, effect: stat('lock-bonus', 1) },
-  { id: 'wide-lock', name: 'Wide eye', text: 'The gun covers a 70% wider cone', rarity: 'common', weight: 4, maxCopies: 1, effect: stat('lock-width', 0.7) },
+  { id: 'wide-lock', name: 'Wide eye', text: 'The gun covers 70% more to the sides', rarity: 'common', weight: 4, maxCopies: 1, effect: stat('lock-width', 0.7) },
   { id: 'scavenger', name: 'Scavenger', text: 'Kills give 30% more energy, so more cards', rarity: 'common', weight: 5, maxCopies: 1, effect: stat('energy', 0.3) },
   { id: 'wide-blast', name: 'Wide blast', text: 'Weapon explosions are 40% wider', rarity: 'common', weight: 5, maxCopies: 2, effect: stat('splash-radius', 0.4), needs: { blasts: true } },
 
@@ -80,9 +80,9 @@ const all: readonly CardDef[] = [
   hook('bomb-wide', 'Bigger boom', 'Bombs shot down explode 60% wider', 'rare', { wide: 1.6 }),
   hook('bomb-heal', 'Bomb squad', 'Every bomb shot down repairs 6', 'rare', { heal: 6 }),
 
-  { id: 'extra-missiles', name: 'Extra launchers', text: '2 more Seekers in every volley', rarity: 'rare', weight: 7, maxCopies: 3, effect: { kind: 'behaviour', hook: 'extra-missiles', params: { count: 2 } }, needs: { weapons: seeker } },
-  { id: 'cluster', name: 'Cluster warheads', text: 'Seekers splash nearby enemies for 60% damage', rarity: 'epic', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'cluster-warheads', params: { radius: 46, share: 0.6 } }, needs: { weapons: seeker } },
-  { id: 'free-missile', name: 'Chain launch', text: 'Direct kills fire a missile at another enemy', rarity: 'legendary', weight: 2, maxCopies: 1, effect: { kind: 'behaviour', hook: 'free-missile', params: { damage: 12 } }, needs: { weapons: seeker, minLevel: 6 } },
+  { id: 'extra-missiles', name: 'Extra launchers', text: '2 more missiles in every volley', rarity: 'rare', weight: 7, maxCopies: 3, effect: { kind: 'behaviour', hook: 'extra-missiles', params: { count: 2 } }, needs: { weapons: seeker } },
+  { id: 'cluster', name: 'Cluster warheads', text: 'Missiles also hurt what is close, for 60%', rarity: 'epic', weight: 5, maxCopies: 1, effect: { kind: 'behaviour', hook: 'cluster-warheads', params: { radius: 46, share: 0.6 } }, needs: { weapons: seeker } },
+  { id: 'free-missile', name: 'Chain launch', text: 'Each kill by a shot fires a missile at the next', rarity: 'legendary', weight: 2, maxCopies: 1, effect: { kind: 'behaviour', hook: 'free-missile', params: { damage: 12 } }, needs: { weapons: seeker, minLevel: 6 } },
   { id: 'laser-split', name: 'Splitter lens', text: 'The laser hits one more target', rarity: 'epic', weight: 5, maxCopies: 2, effect: { kind: 'behaviour', hook: 'laser-split', params: { beams: 1 } }, needs: { weapons: laser } },
   { id: 'shatter', name: 'Shatter', text: 'Slowed enemies take 35% more damage', rarity: 'rare', weight: 6, maxCopies: 2, effect: { kind: 'behaviour', hook: 'shatter', params: { bonus: 0.35 } }, needs: { slowing: true } },
   { id: 'tenth-shot', name: 'Tenth shot', text: 'Every 10th weapon shot deals 8× damage', rarity: 'epic', weight: 4, maxCopies: 1, effect: { kind: 'behaviour', hook: 'tenth-shot', params: { every: 10, multiplier: 8 } } },
@@ -104,24 +104,24 @@ const all: readonly CardDef[] = [
   hook('pressure-valve', 'Pressure valve', 'Every 5 s a pulse hits every machine at once', 'legendary', { every: 300, damage: 60 }),
   hook('salvage', 'Salvage rain', 'Gain 8 Energy every 20 kills', 'rare', { every: 20, energy: 8 }),
   hook('blackout', 'Blackout', 'Every 30 kills freeze non-bosses for 1 s', 'epic', { every: 30, ticks: 60 }),
-  hook('undertow', 'Undertow', 'Weapon impacts pull nearby enemies in by 35', 'rare', { pull: 35 }, { weapons: seeker }),
-  hook('ice-shards', 'Splinter storm', 'Direct kills on frozen enemies fire 8 shards', 'epic', { count: 8, damage: 6 }, { weapons: cryo }),
+  hook('undertow', 'Undertow', 'Your hits pull enemies nearby closer', 'rare', { pull: 35 }, { weapons: seeker }),
+  hook('ice-shards', 'Splinter storm', 'Frozen enemies your shots kill burst into 8 shards', 'epic', { count: 8, damage: 6 }, { weapons: cryo }),
   hook('thermal-debt', 'Thermal debt', 'Machines take a heavy hit when they thaw', 'rare', { damage: 40 }, { weapons: cryo }),
   hook('deep-crater', 'Deep crater', 'Blasts repeat at 60% power after 0.75 s', 'epic', { share: 0.6 }, { weapons: rocket }),
   hook('hot-swap', 'Hot swap', 'Laser kills keep the beam hot for 2 s', 'rare', { ticks: 120 }, { weapons: laser }),
   hook('hunter', 'Hunter tax', 'Every 12th kill launches a hunter drone', 'rare', { every: 12, damage: 40 }),
   hook('opening-salvo', 'Opening salvo', 'Start each wave with 10 missiles', 'epic', { missiles: 10, damage: 18 }),
 
-  mod('popgun', 'rubber-slugs', 'Rubber slugs', 'Slugs bounce to 1 more enemy', { jumps: 1, jumpShare: 0.7 }),
-  mod('popgun', 'hollow-points', 'Hollow points', 'Slugs burst on impact', { splash: 34 }),
-  mod('popgun', 'big-nails', 'Big nails', 'Slugs go through 1 more enemy', { pierce: 1 }),
-  mod('popgun', 'lucky-shot', 'Lucky shot', 'Every 5th slug hits 4 times as hard', { every: 5, everyMul: 4 }),
-  mod('popgun', 'third-barrel', 'Third barrel', 'Fires 1 more slug. The tape holds', { count: 1 }),
+  mod('popgun', 'rubber-slugs', 'Rubber slugs', 'Popgun shots bounce to 1 more enemy', { jumps: 1, jumpShare: 0.7 }),
+  mod('popgun', 'hollow-points', 'Hollow points', 'Popgun shots burst when they hit', { splash: 34 }),
+  mod('popgun', 'big-nails', 'Big nails', 'Popgun shots go through 1 more enemy', { pierce: 1 }),
+  mod('popgun', 'lucky-shot', 'Lucky shot', 'Every 5th popgun shot hits 4 times as hard', { every: 5, everyMul: 4 }),
+  mod('popgun', 'third-barrel', 'Third barrel', 'The popgun fires 1 more shot', { count: 1 }),
 
-  mod('seeker-missiles', 'backfill', 'Backfill', 'Every 4th Seeker deals triple damage', { every: 4, everyMul: 3 }),
-  mod('seeker-missiles', 'buckshot', 'Buckshot', 'Each Seeker releases 2 extra small missiles', { minis: 2, miniDamage: 2 }, 'epic'),
-  mod('seeker-missiles', 'needle', 'Needle tips', 'Seekers pierce 2 more enemies', { pierce: 2 }),
-  mod('seeker-missiles', 'static', 'Static trail', 'Seekers jump to one more target', { jumps: 1 }),
+  mod('seeker-missiles', 'backfill', 'Backfill', 'Every 4th missile deals triple damage', { every: 4, everyMul: 3 }),
+  mod('seeker-missiles', 'buckshot', 'Buckshot', 'Each missile releases 2 small ones', { minis: 2, miniDamage: 2 }, 'epic'),
+  mod('seeker-missiles', 'needle', 'Needle tips', 'Missiles go through 2 more enemies', { pierce: 2 }),
+  mod('seeker-missiles', 'static', 'Static trail', 'Missile hits jump to 1 more enemy', { jumps: 1 }),
 
   mod('buzz-blade', 'saw-teeth', 'Saw teeth', 'Blades cut a wider path', { width: 20 }),
   mod('buzz-blade', 'heavy-disc', 'Heavy disc', 'Every third blade deals triple damage', { every: 3, everyMul: 3 }),
@@ -129,21 +129,21 @@ const all: readonly CardDef[] = [
   mod('buzz-blade', 'spare-disc', 'Spare disc', 'Throw one more blade', { count: 1 }, 'epic'),
 
   mod('lance-laser', 'afterimage', 'Afterimage', 'Laser burns targets for +8 damage per second', { burnDps: 8, burnTicks: 120 }),
-  mod('lance-laser', 'prism-scar', 'Prism scar', 'Laser hits pierce 2 more enemies', { pierce: 2 }),
-  mod('lance-laser', 'flare-tip', 'Flare tip', 'Every 10th laser pulse deals 5× damage', { every: 10, everyMul: 5 }),
-  mod('lance-laser', 'wide-aperture', 'Wide aperture', 'Laser sweeps a narrow cone', { cone: 0.995 }, 'epic'),
+  mod('lance-laser', 'prism-scar', 'Prism scar', 'The laser goes through 2 more enemies', { pierce: 2 }),
+  mod('lance-laser', 'flare-tip', 'Flare tip', 'Every 10th laser hit deals 5× damage', { every: 10, everyMul: 5 }),
+  mod('lance-laser', 'wide-aperture', 'Wide aperture', 'The laser sweeps from side to side', { cone: 0.995 }, 'epic'),
 
   mod('siege-rocket', 'sidewind', 'Sidewind', 'Fire 1 more rocket per volley', { count: 1 }, 'epic'),
   mod('siege-rocket', 'furnace-rain', 'Furnace rain', 'Rockets scatter 5 more small missiles', { minis: 5, miniDamage: 4 }),
-  mod('siege-rocket', 'vacuum-shell', 'Vacuum shell', 'Rockets pull enemies 100 units closer', { pull: 100 }),
+  mod('siege-rocket', 'vacuum-shell', 'Vacuum shell', 'Rockets pull enemies together', { pull: 100 }),
   mod('siege-rocket', 'delayed-fuse', 'Delayed fuse', 'Rocket blasts leave 2 more timed mines', { mines: 2, mineDamage: 12 }),
 
   mod('cryo-beam', 'cold-wake', 'Cold wake', 'Cryo hits spread cold in a wider area', { splash: 60 }),
-  mod('cryo-beam', 'ice-coffin', 'Ice coffin', 'Cryo gains bursts of freezing cold', { freezeEvery: 120, freezeTicks: 45 }, 'epic', { freezeEvery: 0.5 }),
+  mod('cryo-beam', 'ice-coffin', 'Ice coffin', 'Cryo freezes enemies solid in bursts', { freezeEvery: 120, freezeTicks: 45 }, 'epic', { freezeEvery: 0.5 }),
   mod('cryo-beam', 'winter-circuit', 'Winter circuit', 'Cryo jumps to 2 more enemies', { jumps: 2 }),
   mod('cryo-beam', 'ice-fan', 'Ice fan', 'Cryo gains 1 beam and 20% longer slows', { beams: 1 }, 'epic', { slowTicks: 1.2 }),
 
-  mod('scorch-jet', 'firebreak', 'Firebreak', 'Scorch fires 1 more cone', { beams: 1 }, 'epic'),
+  mod('scorch-jet', 'firebreak', 'Firebreak', 'Scorch fires 1 more flame', { beams: 1 }, 'epic'),
   mod('scorch-jet', 'firestorm', 'Firestorm', 'Scorch hits jump to 2 more targets', { jumps: 2 }),
   mod('scorch-jet', 'updraft', 'Updraft', 'Scorch pulls enemies into its flames', { pull: 10 }),
   mod('scorch-jet', 'ember', 'Flying embers', 'Each flame hit fires 1 more small missile', { minis: 1, miniDamage: 1 }),
@@ -155,7 +155,7 @@ const all: readonly CardDef[] = [
 
   mod('arc-coil', 'twin-poles', 'Twin poles', 'Arc Coil fires 1 more bolt', { count: 1 }, 'epic'),
   mod('arc-coil', 'arc-fork', 'Forked path', 'Arc Coil jumps 3 more times', { jumps: 3 }),
-  mod('arc-coil', 'spark-gap', 'Spark gap', 'Arc Coil pierces 2 more enemies', { pierce: 2 }),
+  mod('arc-coil', 'spark-gap', 'Spark gap', 'Arc Coil goes through 2 more enemies', { pierce: 2 }),
   mod('arc-coil', 'surge', 'Power surge', 'Every 3rd bolt hits 4 times as hard', { every: 3, everyMul: 4 }),
 
   mod('gravity-charge', 'satellites', 'Satellites', 'Gravity blasts fire 4 more small missiles', { minis: 4, miniDamage: 4 }),
@@ -175,7 +175,7 @@ const all: readonly CardDef[] = [
 
   mod('sonic-horn', 'brass-section', 'Brass section', 'Sonic Horn sends 1 more wave', { count: 1 }, 'epic'),
   mod('sonic-horn', 'big-bell', 'Big bell', 'Sound waves are wider', { width: 24 }),
-  mod('sonic-horn', 'megaphone', 'Megaphone', 'Waves push machines 12 farther', { push: 12 }),
+  mod('sonic-horn', 'megaphone', 'Megaphone', 'Waves push machines farther back', { push: 12 }),
   mod('sonic-horn', 'loose-screws', 'Loose screws', 'Waves shake off more armour', { shake: 0.25 }),
 
   // After wave 5. A friend, so nothing here has a price.

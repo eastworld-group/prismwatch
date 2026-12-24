@@ -48,9 +48,9 @@ export const TURRETS: readonly TurretDef[] = [
     stats: { heal: 0.6, cooldown: 480, barrier: 0 },
     steps: [
       { level: 5, text: 'Repairs every 6 seconds', stats: { cooldown: 360 } },
-      { level: 10, text: 'Every wave starts with a small barrier', stats: { barrier: 12 } },
+      { level: 10, text: 'Every wave starts with a small shield', stats: { barrier: 12 } },
       { level: 15, text: 'Repairs twice as much', stats: { heal: 1.2 } },
-      { level: 20, text: 'A barrier twice as strong', stats: { barrier: 24 } },
+      { level: 20, text: 'A shield twice as strong', stats: { barrier: 24 } },
     ],
   },
   {

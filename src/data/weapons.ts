@@ -9,10 +9,10 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: 'popgun', name: 'Popgun', colour: 'green', role: 'damage', range: 1100,
     job: 'One barrel. It mostly works',
     ranks: [
-      { text: 'Fires single slugs at the nearest machine', stats: { power: 1, cooldown: 34, count: 1, damage: 12, speed: 13 } },
-      { text: 'A second barrel, and heavier slugs', behaviour: 'double', stats: { power: 1, cooldown: 34, count: 2, damage: 14, speed: 13 } },
-      { text: 'Heavier slugs, fired faster', stats: { power: 1, cooldown: 29, count: 2, damage: 16, speed: 14 } },
-      { text: 'Slugs go through 2 enemies', behaviour: 'pierce', stats: { power: 1, cooldown: 27, count: 2, damage: 18, speed: 15, pierce: 2 } },
+      { text: 'Fires single shots at the nearest machine', stats: { power: 1, cooldown: 34, count: 1, damage: 12, speed: 13 } },
+      { text: 'A second barrel, and heavier shots', behaviour: 'double', stats: { power: 1, cooldown: 34, count: 2, damage: 14, speed: 13 } },
+      { text: 'Heavier shots, fired faster', stats: { power: 1, cooldown: 29, count: 2, damage: 16, speed: 14 } },
+      { text: 'Shots go through 2 enemies', behaviour: 'pierce', stats: { power: 1, cooldown: 27, count: 2, damage: 18, speed: 15, pierce: 2 } },
     ],
   },
   {
@@ -39,8 +39,8 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: 'lance-laser', name: 'Lance Laser', colour: 'red', role: 'damage', range: 820,
     job: 'Beam that grows on one target',
     ranks: [
-      { text: 'A constant beam that ramps up', stats: { power: 1, dps: 14.5, rampMax: 2.4, rampTicks: 150, beams: 1, keep: 0 } },
-      { text: 'Keeps half its ramp when it changes target', behaviour: 'keep-ramp', stats: { power: 1, dps: 17.5, rampMax: 2.6, rampTicks: 140, beams: 1, keep: 0.5 } },
+      { text: 'A beam that gets stronger the longer it hits', stats: { power: 1, dps: 14.5, rampMax: 2.4, rampTicks: 150, beams: 1, keep: 0 } },
+      { text: 'Keeps half its strength when it changes target', behaviour: 'keep-ramp', stats: { power: 1, dps: 17.5, rampMax: 2.6, rampTicks: 140, beams: 1, keep: 0.5 } },
       { text: 'Burns hotter', stats: { power: 1, dps: 24, rampMax: 2.8, rampTicks: 130, beams: 1, keep: 0.5 } },
       { text: 'Splits off 1 more beam', behaviour: 'split', stats: { power: 1, dps: 25.5, rampMax: 3, rampTicks: 120, beams: 2, keep: 0.6 } },
     ],
@@ -67,7 +67,7 @@ export const WEAPONS: readonly WeaponDef[] = [
   },
   {
     id: 'scorch-jet', name: 'Scorch Jet', colour: 'red', role: 'damage', range: 330,
-    job: 'Burns a cone at close range',
+    job: 'Burns everything close by',
     ranks: [
       { text: 'Scorches nearby enemies and sets them on fire', stats: { power: 1, beams: 1, dps: 36, cone: 0.94, burnDps: 20, burnTicks: 90 } },
       { text: 'A wider flame slows enemies', behaviour: 'smoke', stats: { power: 1, beams: 1, dps: 48, cone: 0.9, burnDps: 28, burnTicks: 100, slow: 0.2, slowTicks: 45 } },
@@ -107,11 +107,11 @@ export const WEAPONS: readonly WeaponDef[] = [
   },
   {
     id: 'shield-pylon', name: 'Shield Pylon', colour: 'blue', role: 'defence', range: 220,
-    job: 'Builds a barrier that bursts when broken',
+    job: 'Builds a shield that bursts when broken',
     ranks: [
-      { text: 'Adds 5 barrier up to 15. Bursts when broken', stats: { power: 1, cooldown: 240, barrier: 5, barrierMax: 15, burst: 16 } },
+      { text: 'A shield for the city, up to 15. Bursts when broken', stats: { power: 1, cooldown: 240, barrier: 5, barrierMax: 15, burst: 16 } },
       { text: 'The burst slows nearby enemies', behaviour: 'brake', stats: { power: 1, cooldown: 225, barrier: 7, barrierMax: 21, burst: 22, slow: 0.4, slowTicks: 90 } },
-      { text: 'Builds a stronger barrier faster', stats: { power: 1, cooldown: 210, barrier: 9, barrierMax: 30, burst: 30, slow: 0.5, slowTicks: 100 } },
+      { text: 'Builds a stronger shield faster', stats: { power: 1, cooldown: 210, barrier: 9, barrierMax: 30, burst: 30, slow: 0.5, slowTicks: 100 } },
       { text: 'The burst leaves three mines', behaviour: 'minefield', stats: { power: 1, cooldown: 180, barrier: 12, barrierMax: 40, burst: 38, slow: 0.6, slowTicks: 120, mines: 3, mineDamage: 15 } },
     ],
   },
