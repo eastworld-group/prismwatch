@@ -40,14 +40,13 @@ function area(r: Battle, x: number, y: number, radius: number, amount: number) {
   pulse(r, x, y, 'yellow', Math.min(radius, Q.maxFlash));
   splash(r, 0, x, y, radius, amount, 'yellow', -1, true);
 }
-function line(r: Battle, x: number, y: number, tx: number, ty: number, amount: number, width: number = Q.line, curtain = false) {
+function line(r: Battle, x: number, y: number, tx: number, ty: number, amount: number) {
   const e = r.state.enemies, dx = tx - x, dy = ty - y, length = dx * dx + dy * dy;
-  // A curtain has several parallel lanes. Draw only the tips, then individual hit sparks.
-  arc(r, x, y, tx, curtain ? Q.tip : ty);
+  arc(r, x, y, tx, ty);
   for (let i = 0; i < e.count; i++) {
     if (e.hp[i]! <= 0 || e.y[i]! < 0) continue;
     const ox = e.x[i]! - x, oy = e.y[i]! - y, t = Math.max(0, Math.min(1, (ox * dx + oy * dy) / (length || 1)));
-    const a = ox - t * dx, b = oy - t * dy, radius = width + radiusOf(e, i);
+    const a = ox - t * dx, b = oy - t * dy, radius = Q.line + radiusOf(e, i);
     if (a * a + b * b <= radius * radius) extra(r, i, amount);
   }
 }
@@ -110,7 +109,12 @@ function curtain(r: Battle) {
   c.nextPass = r.state.tick + Q.gap;
   for (let j = 0; j < Q.curtain; j++) {
     const at = FIELD_W * (j + 0.5) / Q.curtain;
-    line(r, at, 0, at, baseLine, worth(r, Q.finale), FIELD_W / (2 * Q.curtain), true);
+    arc(r, at, 0, at, Q.tip);
+  }
+  // A machine spanning two lanes still takes just one hit per pass.
+  const e = r.state.enemies, amount = worth(r, Q.finale);
+  for (let i = 0; i < e.count; i++) {
+    if (e.hp[i]! > 0 && e.y[i]! >= 0 && e.y[i]! <= baseLine && e.x[i]! >= 0 && e.x[i]! <= FIELD_W) extra(r, i, amount);
   }
   r.deaths.secondary.fill(CURTAIN, before, r.deaths.count);
 }
@@ -230,14 +234,15 @@ export function dive(r: Battle, i: number, old: number) {
   }
   return n && p.last[i] ? Q.dive : 1;
 }
-export function front(r: Battle, i: number, sound: boolean, push: number) {
+export function front(r: Battle, i: number, sound: boolean, push: number, width = 0, grow = 0) {
   const q = traits(r), { enemies: e, projectiles: p } = r.state;
   if (!q || p.source[i]) return false;
   if (sound && q.domino && push) r.combat.beforeY.set(e.y);
   if (sound || !q.encore || p.age[i]) return false;
   const id = p.id[i]!, flight = r.combat.progress.blades[id]!;
   if (!p.last[i]) {
-    const reach = p.size[i]!;
+    // Match flyFront's growth before checking the edge, including on the first tick.
+    const reach = (p.size[i] || width) + grow;
     if (p.y[i]! + p.vy[i]! >= -reach && p.x[i]! + p.vx[i]! >= -reach && p.x[i]! + p.vx[i]! <= FIELD_W + reach) return false;
     p.last[i] = id;
     p.prevX[i] = p.x[i] = Math.max(0, Math.min(FIELD_W, p.x[i]!));
@@ -245,7 +250,7 @@ export function front(r: Battle, i: number, sound: boolean, push: number) {
     p.vy[i] = Math.sqrt(p.vx[i]! * p.vx[i]! + p.vy[i]! * p.vy[i]!);
     p.vx[i] = 0;
     p.damage[i]! *= Q.encore * q.encore * due(r, 'encore');
-    for (let j = 0; j < e.count; j++) flight.hit[e.id[j]!] = false;
+    for (let j = 0; j < e.count; j++) if (flight.hit[e.id[j]!]) flight.hit[e.id[j]!] = false;
     pulse(r, p.x[i], 0);
   }
   p.prevY[i] = p.y[i]!;
@@ -473,13 +478,7 @@ export function tickQuirks(r: Battle) {
         if (e.frozenUntil[i]! <= tick) extra(r, i, worth(r, Q.frostHit));
         freeze(r, 0, i, Q.zero - waveTick);
       }
-      if (tick < c.slowEnd!) {
-        if (e.cryoUntil[i]! <= tick || e.cryoSlow[i]! > 1 - Q.chill) {
-          e.cryoSlow[i] = 1 - Q.chill;
-          e.cryoUntil[i] = tick + 1;
-          refreshSlow(r, i);
-        }
-      }
+      if (tick < c.slowEnd!) refreshSlow(r, i);
       if (e.y[i]! < baseLine - Q.low) continue;
       if (q.hot && !alight(r, i)) burn(r, i, worth(r, Q.hot * q.hot * due(r, 'hot')));
       if (puff) lift(r, i, Q.lift * q.puff!);

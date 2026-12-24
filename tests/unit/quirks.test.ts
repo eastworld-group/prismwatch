@@ -18,7 +18,7 @@ import { flyProjectiles } from '../../src/sim/combat/projectiles';
 import { appetite, beamHit, bladeHit, collisions, dive, finishSkill, front, killed, markHit, openingRate, opposite, powerQuirk, rock, skillQuirk, skillRate, spin, tickQuirks, traits, wallRate } from '../../src/sim/combat/quirks';
 import { absorb, mend, onBaseHit } from '../../src/sim/combat/skills';
 import { alight, statsOf } from '../../src/sim/combat/state';
-import { freeze, setAlight } from '../../src/sim/combat/statuses';
+import { chill, expireSlows, freeze, setAlight } from '../../src/sim/combat/statuses';
 import { fireTurrets } from '../../src/sim/combat/turrets';
 
 const options = { stage: 1, seed: 88, endless: false };
@@ -93,7 +93,7 @@ it('Big Talk caps at ten, Payback doubles, both are spent once, Brickwork counts
   r.grid.rebuild();
   const hp = r.state.hp;
   for (let i = 0; i < 2; i++) blast(r, 0, 302, 620, 10, 1, 'red');
-  expect(r.events.flatMap(e => e.kind === "splash" && e.colour === "red" ? [e.radius] : [])).toEqual([Math.min(Q.maxFlash, 20 * (1 + 10 * Q.talk)), 10]);
+  expect(r.events.flatMap(e => e.kind === 'splash' && e.colour === 'red' ? [e.radius] : [])).toEqual([Math.min(Q.maxFlash, 20 * (1 + 10 * Q.talk)), 10]);
   expect(r.state.hp).toBe(hp + 1);
 });
 it('Snowball grows, Appetite counts the crowd, Second Wind boosts a lost target once', () => {
@@ -161,6 +161,10 @@ it('Grudge doubles the final jump and Icicles strike below', () => {
 it('Encore returns once, Dominoes hurts both after a push', () => {
   const r = arena(['encore', 'domino'], 'ray-gun');
   launch(r, 0, 'ring', 0, 10, 1, 302, 1, false, 1, 0, -1);
+  flyProjectiles(r);
+  // Its centre has crossed the edge, but the growing rim is still in play.
+  expect(r.state.projectiles.y[0]).toBeLessThan(0);
+  expect(r.state.projectiles.vy[0]).toBeLessThan(0);
   for (let j = 0; j < 180; j++) flyProjectiles(r);
   expect(r.state.projectiles.count).toBe(0);
   expect(r.state.enemies.hp[0]).toBeCloseTo(10000 - Q.encore * 10);
@@ -254,6 +258,17 @@ it('skill leaves a pull and only one final blast, hardens the city and slows mac
   expect(r.state.enemies.hp[0]).toBe(hp);
   r.state.tick = Q.steel;
   expect(absorb(r, 10, 200)).toBe(10);
+});
+it('Deep Cold leaves the rest of a longer weapon slow intact', () => {
+  const r = arena(['slow']);
+  chill(r, 0, 0, { slow: 0.1, slowTicks: Q.slow + 60 });
+  skillQuirk(r, 302, 610);
+  tickQuirks(r);
+  expect(r.state.enemies.slow[0]).toBeCloseTo(1 - Q.chill);
+  r.state.tick = Q.slow;
+  expireSlows(r);
+  expect(r.state.enemies.slow[0]).toBeCloseTo(0.9);
+  expect(r.state.enemies.slow[1]).toBe(1);
 });
 it('skill loading speeds up with a held target and during a boss', () => {
   const r = arena(['hold', 'boss']);

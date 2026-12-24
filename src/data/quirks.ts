@@ -15,7 +15,7 @@ const entries = {
   },
   juno: {
     guns: [['glow', 'Afterglow', 'The beam leaves a briefly burning line.'],
-      ['pop', 'Popcorn', 'Burning machines pop on death and ignite their neighbours.']],
+      ['pop', 'Popcorn', 'Burning machines pop when destroyed and set others on fire.']],
     helmet: ['trail', 'Sunbeam', 'Power Shots leave a burning line.'],
     armour: ['hot', 'Firebreak', 'Machines near the city catch fire.'],
     glove: ['ash', 'Warm Hands', 'Every 25th burning kill repairs 2.'],
@@ -29,7 +29,7 @@ const entries = {
     armour: ['trick', 'Illusion', 'Ignore one city hit each wave.'],
     glove: ['hat', 'Hat Trick', 'Every 40th kill gives extra energy.'],
     core: ['hole', 'Trapdoor', 'The skill leaves a small black hole.'],
-    pack: ['mirror', 'Double Take', 'Every second shot also fires across the aim line.'],
+    pack: ['mirror', 'Double Take', 'Every other shot also fires the other way.'],
   },
   hive: {
     guns: [['wind', 'Second Wind', 'Missiles dive faster when they lose their target.'],
@@ -37,7 +37,7 @@ const entries = {
     helmet: ['wing', 'Wingmates', 'Power Shots call four missiles.'],
     armour: ['sting', 'Sting', 'City hits send out three missiles.'],
     glove: ['nurse', 'Nurse Bee', 'A drone brings 1 repair every 20 seconds.'],
-    core: ['worker', 'Worker', 'Each skill adds a drone until the wave ends.'],
+    core: ['worker', 'Worker', 'Each skill adds a drone for this wave.'],
     pack: ['giant', 'Queen Bee', 'Every tenth missile is a giant.'],
   },
   isla: {
@@ -53,7 +53,7 @@ const entries = {
     guns: [['saw', 'Overtime', 'The saw spins faster with each bounce off the sides.'],
       ['drum', 'Drum Roll', 'Every fourth strike lands twice.']],
     helmet: ['signal', 'Signal', 'Power Shots make the wall guns fire too.'],
-    armour: ['plate', 'Rivets', 'Every 20 wall gun kills shield the city.'],
+    armour: ['plate', 'Rivets', 'Wall guns shield the city every 20 kills.'],
     glove: ['oil', 'Oil Can', 'Repairs speed up wall guns for 5 seconds.'],
     core: ['steel', 'Tempered', 'The skill hardens the city for 3 seconds.'],
     pack: ['box', 'Toolbox', 'A toolbox hits the strongest machine every 15 seconds.'],
@@ -61,7 +61,7 @@ const entries = {
   cosmo: {
     guns: [['encore', 'Encore', 'Rings come back down from the top of the sky.'],
       ['domino', 'Dominoes', 'Machines pushed into each other both take damage.']],
-    helmet: ['bounce', 'Bank Shot', 'Power Shots bounce once off the edge of the sky.'],
+    helmet: ['bounce', 'Bank Shot', 'Power Shots bounce once off the sky’s edge.'],
     armour: ['float', 'Weightless', 'Low machines float for 1 second every 12 seconds.'],
     glove: ['mark', 'Bullseye', 'Each completed boss mark repairs 2.'],
     core: ['boss', 'Showdown', 'The skill loads 25% faster against bosses.'],

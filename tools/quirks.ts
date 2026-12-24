@@ -1,4 +1,4 @@
-// node --import tsx tools/quirks.ts
+// node --import tsx tools/quirks.ts [name pattern] [seed count, 1–5] [--packs]
 // Paired stage runs: identical wave schedule, stats and rank, varying only the trait.
 // Leave the draft closed so a lucky card cannot stand in for a quirk.
 import { SLOTS, type CardEffect, type SetId, type Save, type RunConfig } from '../src/contracts';
@@ -37,19 +37,22 @@ function play(cfg: RunConfig, waves = 10) {
   if (s.tick !== TUNING.waveTicks * waves) throw Error('Short run ' + cfg.robot + ' ' + s.phase);
   const damage = [...Object.values(r.damage), ...Object.values(r.turretDamage)].reduce((n, v) => n + v, r.powerDamage);
   if (!Number.isFinite(damage + s.hp)) throw Error('Invalid ' + cfg.robot);
-  return { damage, hp: s.hp, kills: s.kills, energy: s.light, level: s.level };
+  return { damage, hp: s.hp, kills: s.kills, level: s.level };
 }
 
-const filter = process.argv[2] ?? '';
-const seeds = [871, 872, 873, 874, 875].slice(0, Number(process.argv[3] ?? 5));
+const args = process.argv.slice(2).filter(arg => arg !== '--packs');
+const filter = new RegExp(args[0] ?? '', 'i');
+const count = Number(args[1] ?? 5);
+if (!Number.isInteger(count) || count < 1 || count > 5) throw Error('Choose 1 to 5 seeds.');
+const seeds = [871, 872, 873, 874, 875].slice(0, count);
 const controls = new Map<string, ReturnType<typeof play>>();
 console.log('Stage 2 · damage change and HP remaining difference · awake | Legendary · control kills and HP');
 function measure(name: string, set: SetId, build: 0 | 1, changes: CardEffect[], wall = false) {
-  if (!new RegExp(filter, 'i').test(name)) return;
+  if (!filter.test(name)) return;
   const mean = (effects: CardEffect[]) => {
     const results = seeds.map(seed => fight(set, build, effects, wall, seed));
     const avg = (k: keyof typeof results[number]) => results.reduce((n, r) => n + r[k], 0) / seeds.length;
-    return { damage: avg('damage'), hp: avg('hp'), kills: avg('kills'), energy: avg('energy'), level: avg('level') };
+    return { damage: avg('damage'), hp: avg('hp'), kills: avg('kills'), level: avg('level') };
   };
   const key = set + build + wall;
   const a = controls.get(key) ?? mean([]);
@@ -82,7 +85,7 @@ function equipped(set: SetId, pack: SetId, event: boolean, seed: number) {
 }
 for (const { id } of SET_DEFS) {
   const name = full[id][1];
-  if (!new RegExp(filter, 'i').test(name)) continue;
+  if (!filter.test(name)) continue;
   const sum = (pack: SetId, event = true) => seeds.map(seed => equipped(id, pack, event, seed))
     .reduce((a, b) => ({ damage: a.damage + b.damage, hp: a.hp + b.hp }), { damage: 0, hp: 0 });
   const all = sum(id);
@@ -95,7 +98,7 @@ for (const { id } of SET_DEFS) {
   console.log(name.padEnd(24), delta(sum(id, false)), '| vs ' + mixed[id] + ' pack', delta(sum(mixed[id])));
 }
 
-if (new RegExp(filter, 'i').test('Odd Socks')) {
+if (filter.test('Odd Socks')) {
   const worn = Object.fromEntries(SLOTS.map((slot, i) => [slot, itemKey(`${SET_DEFS[i]!.id}-${slot === 'gun' ? 0 : slot}`, 4)])) as Save['worn'];
   let damage = 0, control = 0, hp = 0;
   for (const seed of seeds) {

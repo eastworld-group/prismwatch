@@ -1,6 +1,7 @@
 import { icicle, POP } from './quirks';
 import { TICKS_PER_SECOND } from '../../contracts';
 import { COMBAT, TUNING } from '../../data';
+import { Q } from '../../data/quirks';
 import type { Battle } from '../core/battle';
 import { damage } from './damage';
 import { isBoss, type Stats } from './state';
@@ -13,7 +14,9 @@ export function refreshSlow(run: Battle, i: number) {
   const { tick, enemies: e } = run.state;
   const cryo = tick < e.cryoUntil[i]! ? e.cryoSlow[i]! : 1;
   const cyan = tick < e.cyanUntil[i]! ? cyanSlow : 1;
-  const speed = Math.max(0, Math.min(cryo, cyan));
+  // Deep Cold ends on its own clock. A longer weapon slow must survive it.
+  const skill = tick < run.combat.progress.clocks.slowEnd! ? 1 - Q.chill : 1;
+  const speed = Math.max(0, Math.min(cryo, cyan, skill));
   e.slow[i] = isBoss(run, i) ? (1 + speed) / 2 : tick < e.frozenUntil[i]! ? 0 : speed;
 }
 
@@ -61,7 +64,7 @@ export function expireSlows(run: Battle) {
       if (n < run.deaths.count && run.combat.marks.ember[i] === e.id[i]) run.deaths.secondary[n] = POP;
     }
     if (e.slow[i] === 1) continue;
-    if (e.cryoUntil[i] === tick || e.frozenUntil[i] === tick || e.cyanUntil[i] === tick) refreshSlow(run, i);
+    if (e.cryoUntil[i] === tick || e.frozenUntil[i] === tick || e.cyanUntil[i] === tick || run.combat.progress.clocks.slowEnd === tick) refreshSlow(run, i);
     if (tick && e.frozenUntil[i] === tick) {
       const debt = run.build.hooks.get('thermal-debt');
       if (debt) damage(run, b.thawSource[i]!, i, atLeast(run, debt.params.damage!, b.thawSource[i]!) * debt.copies, true);

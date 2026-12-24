@@ -168,8 +168,9 @@ function ladder(ctx: Ctx, key: ItemKey, v: ReturnType<typeof pieceView>) {
   function preview(selected: ItemTier | null) {
     buttons.forEach((el, i) => el.setAttribute('aria-pressed', String(ITEM_TIERS[i] === selected)));
     const tier = selected ?? v.works;
-    const q = v.build === 2 && tier < SPECIAL_FROM ? itemDef(`${v.set}-0:${tier}`).quirk : itemDef(key).quirk;
-    facts.replaceChildren(h('p', '', h('strong', '', v.focus.word), h('span', '', v.focus.text[tier - 1]!)));
+    const fallback = v.build === 2 && tier < SPECIAL_FROM ? itemDef(`${v.set}-0:${tier}`) : null;
+    const q = (fallback ?? itemDef(key)).quirk, focus = fallback?.focus ?? v.focus;
+    facts.replaceChildren(h('p', '', h('strong', '', focus.word), h('span', '', focus.text[tier - 1]!)));
     if (q) {
       const sleeping = tier < q.from;
       facts.append(h('div', sleeping ? 'pm-trait asleep' : 'pm-trait', h('strong', '', q.name),

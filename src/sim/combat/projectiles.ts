@@ -211,7 +211,7 @@ export function flyProjectiles(run: Battle) {
     }
     if (kind === 'ring' || kind === 'wave') {
       const sound = kind === 'wave', amount = p.damage[i]!;
-      if (front(run, i, sound, stats.push ?? 0)) continue;
+      if (front(run, i, sound, stats.push ?? 0, stats.width, stats.grow)) continue;
       flyFront(run, i, stats, sound);
       if (sound && !source) collisions(run, stats.push ?? 0, amount);
       continue;
