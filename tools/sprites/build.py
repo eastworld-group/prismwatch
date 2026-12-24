@@ -389,9 +389,18 @@ def compare(done, fresh):
             data['pivot'] = [data['pivot'][0] - dx, data['pivot'][1] - dy]
 
 
+def digest(path):
+    return hashlib.sha1(path.read_bytes()).hexdigest()
+
+
 def main():
     base, force = masters(), '--force' in sys.argv
     old = json.loads(LOCK.read_text()) if LOCK.is_file() else {}
+    # Sheets and lists of two versions do not fit together after a merge: what is taken over would be scraps of other pictures.
+    mixed = [p.stem for p in sorted((OUT / 'sheets').glob('*.png')) if old.get(f'sheet/{p.stem}') != digest(p)]
+    if mixed and not force:
+        print(f"Not the sheets this list was written for: {', '.join(mixed)}. Everything is cut again.")
+        force = True
     held = {}
     def before(entry):
         if entry['sheet'] == 'frames':
@@ -453,6 +462,7 @@ def main():
                 else:
                     lock[name].update(place)
             canvas.save(OUT / 'sheets' / f'{title}.png', optimize=True)
+            seen[f'sheet/{title}'] = digest(OUT / 'sheets' / f'{title}.png')
             sheets[sheet] = pictures
     for stale in (OUT / 'sheets').glob('*.png'):
         if stale.stem not in wanted:
