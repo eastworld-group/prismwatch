@@ -29,3 +29,22 @@ Version 11 changed how weapons grow, the swarm, ricochets, power-ups, the machin
 | The last weapon could be sold | Fixed, with a test |
 | With full storage, a run from long ago could be offered again | Fixed |
 | "Emergency weld" says "Repair 8" in stages where repairs are weaker | **Not changed:** the stage page and the bar say that repairs are weaker there, and the number on a card stays the same everywhere |
+
+## A Claude subagent on the battle screen, the session and the menus
+| Finding | Result |
+|---|---|
+| A boss met on the Nest road was invisible, or wore another boss's pictures, after leaving and going on | Fixed: the pictures are loaded again |
+| "Aim" chosen in the menu was ignored by a waiting run, and then set back | Fixed: a run goes on with what was chosen meanwhile, and a battle saves only what is changed in it. With a test |
+| The hum while holding a mark was probably silent on an iPhone | Fixed as far as can be told without one: the sound is opened when a finger is lifted. **Not tested on a phone** |
+| After "Auto" the gun still pointed at the last touch for up to two and a half seconds | Fixed, with a test. The text for "By hand" now says what happens |
+| Bombs, couriers and power-ups vanished for two seconds when a small boss died | Fixed: they stay in the picture while Rusty cheers |
+| A finger resting on a mark that is tapped filled the stored run with commands | Fixed, with a test |
+| If a robot could not be loaded, the battle went on behind the menu | Fixed |
+| The aim label can flip back for one frame | **Not changed:** one frame, and the button does what it says |
+| Many missiles at once can use up the smoke | Fixed: there is half as much room again |
+
+## Found while measuring
+| Finding | Result |
+|---|---|
+| Black holes lifted machines back up without end, so gravity won at any strength | Fixed: machines get used to it as they do to cold. With a test. Its strength was measured again |
+| "Repulse" counted its full push even when machines no longer moved | Fixed |
