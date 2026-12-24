@@ -1,3 +1,4 @@
+import { markHit } from './quirks';
 import type { AimState, Command } from '../../contracts';
 import { BOSS, ENEMIES, FOES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
@@ -178,6 +179,7 @@ export function updateAim(run: Battle) {
     const mark = marks[i]!, dx = target - gun.x, dy = mark.y - gun.y;
     if (dx * ax + dy * ay > 0 && Math.abs(dx * ay - dy * ax) <= mark.radius * length) {
       mark.lit = Math.min(mark.need, mark.lit + (auto ? BOSS.autoFill : 1));
+      if (mark.lit === mark.need) markHit(run);
     }
   }
 }

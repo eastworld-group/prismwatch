@@ -50,7 +50,7 @@ export const HOOKS = ['extra-missiles', 'cluster-warheads', 'laser-split', 'tent
   // Shots that bounce from machine to machine.
   'ricochet', 'pinball',
   // Only on armour of the seventh set.
-  'low-gravity'] as const;
+  'low-gravity', 'quirk'] as const;
 export type HookId = (typeof HOOKS)[number];
 
 export interface DealEffect { readonly kind: 'deal'; readonly heal?: number; readonly hurt?: number; readonly max?: number; readonly coins?: number; readonly picks?: number; readonly rare?: number }

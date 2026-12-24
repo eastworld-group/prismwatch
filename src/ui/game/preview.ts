@@ -19,7 +19,7 @@ const HOOK_GOALS: Readonly<Record<HookId, GoalId>> = {
   'deep-crater': 'more', 'hot-swap': 'harder', hunter: 'more', 'opening-salvo': 'more',
   'power-fan': 'more', 'power-freeze': 'slow', 'power-burn': 'harder', 'power-pull': 'more', 'power-echo': 'harder', 'power-rush': 'faster', 'power-chain': 'faster', 'bomb-wide': 'more', 'bomb-heal': 'city',
   'burn-rounds': 'harder', 'ice-rounds': 'slow', 'shock-rounds': 'more', 'blast-rounds': 'more', kindling: 'harder', 'fire-line': 'city', escort: 'more',
-  ricochet: 'more', pinball: 'more', wildfire: 'more', frost: 'slow', thunder: 'harder', airstrike: 'more', wingmen: 'more', ambush: 'harder', guard: 'city', 'low-gravity': 'slow',
+  ricochet: 'more', pinball: 'more', wildfire: 'more', frost: 'slow', thunder: 'harder', airstrike: 'more', wingmen: 'more', ambush: 'harder', guard: 'city', 'low-gravity': 'slow', quirk: 'more',
 };
 const STAT_GOALS: Readonly<Record<StatId, GoalId>> = {
   damage: 'harder', 'damage-red': 'harder', 'damage-green': 'harder', 'damage-blue': 'harder', 'fire-rate': 'faster', 'lock-bonus': 'harder', 'lock-width': 'aim', energy: 'energy',

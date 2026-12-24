@@ -1,3 +1,4 @@
+import { missile, opposite } from './quirks';
 import { FIELD_W, PROJECTILE_KINDS, type ProjectileKind } from '../../contracts';
 import { COMBAT, SWARM, TUNING } from '../../data';
 import { weaponStats } from '../build';
@@ -21,7 +22,7 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
   const { projectiles: p, enemies: e, tick, weapons } = run.state;
   if (kind === 'drone' || kind === 'mini-missile') secondary = true;
   const wall = source >= WALL;
-  const stats = wall ? run.turretStats[source - WALL]! : secondary ? weaponStats(run.build, 'seeker-missiles', 1) : statsOf(run, source, rank);
+  const stats = wall ? run.turretStats[source - WALL]! : secondary ? weaponStats(run.build, kind === 'blade' ? 'buzz-blade' : 'seeker-missiles', 1) : statsOf(run, source, rank);
   if (!wall && !secondary) amount = shotDamage(run, source, stats, amount);
   if (!wall && kind !== 'bounce') run.emit({ tick, kind: 'fire', slot: source, weapon: weapons[source]!.weapon, target: e.id[enemy] ?? 0 });
   if (p.count === p.capacity) {
@@ -58,6 +59,8 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
   p.vx[i] = dx * scale;
   p.vy[i] = dy * scale;
   if (kind === 'boulder' || kind === 'ring' || kind === 'wave') run.combat.progress.blades[p.id[i]!] = { age: 0, turn: 0, dx: 0, dy: 0, hit: {} };
+  missile(run, i, kind);
+  if (!source && !secondary && kind !== 'bounce') opposite(run, amount, dx, dy);
   if (kind === 'blade') run.combat.progress.blades[p.id[i]!] = throwBlade(p.vx[i]!, p.vy[i]!, stats);
 }
 

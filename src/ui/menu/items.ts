@@ -1,5 +1,6 @@
 import { ITEM_TIERS, SLOTS, type ItemKey, type ItemSlot, type ItemTier } from '../../contracts';
-import { MERGE, seenItem } from '../../data';
+import { quirkText } from '../../data/quirks';
+import { MERGE, seenItem, SPECIAL_FROM } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { itemArt, living } from './art';
@@ -117,8 +118,9 @@ export function createItems(ctx: Ctx): Screen {
         info.form.needs ? h('p', 'pm-dim', `Grows at weapon tier ${tierName(info.form.needs)}`) : null);
       const display = h('div', 'pm-rack', h('div', 'pm-stand', name, living(info.outfit)), ...SLOTS.map(place));
       const sets = setBonuses(info);
+      const odd = SLOTS.every(slot => info.outfit.items[slot]) && new Set(SLOTS.map(slot => info.outfit.items[slot]?.set)).size === SLOTS.length;
       const power = h('div', 'pm-power', h('span', '', pic(ICONS.energy), h('strong', '', `Power ${amount(info.power)}`)),
-        sets.length ? keyed(button('pm-set-chip', () => { ctx.sound('tap'); ctx.sheet(setSheet(ctx)); }, 'Set bonus', ...sets.map(s => h('strong', '', s.label)), pic(ICONS.right)), 'sets') : null);
+        odd ? h('span', '', 'Odd Socks · Quirks 25% more often') : sets.length ? keyed(button('pm-set-chip', () => { ctx.sound('tap'); ctx.sheet(setSheet(ctx)); }, 'Set bonus', ...sets.map(s => h('strong', '', s.label)), pic(ICONS.right)), 'sets') : null);
       const note = sleepNote(ctx);
       return { body: [display, note ? h('div', '', note, power) : power, bestButton(ctx), h('h2', 'pm-bag-title', 'Bag', fits ? fitBadge(fits) : null), bag] };
     },
@@ -128,12 +130,25 @@ export function createItems(ctx: Ctx): Screen {
 function setSheet(ctx: Ctx): Sheet {
   return {
     id: 'sets', title: 'Set bonus',
-    draw: () => [h('p', 'pm-dim', 'Match armour, core, helmet or glove from one set.'), ...setBonuses(ctx.meta.info).map(s => h('section', 'pm-set-info',
+    draw: () => [h('p', 'pm-dim', 'Match armour, core, helmet or glove. Add the weapon and pack for all six.'), ...setBonuses(ctx.meta.info).map(s => h('section', 'pm-set-info',
       h('h3', '', s.name), h('ul', 'pm-perks', ...s.bonuses.map(b => h('li', b.on ? '' : 'locked', h('strong', '', String(b.pieces)), h('span', '', b.text))))))],
   };
 }
 
-function ladder(ctx: Ctx, v: ReturnType<typeof pieceView>) {
+function setLine(ctx: Ctx, key: ItemKey) {
+  const { set } = itemDef(key), { bonuses, name } = setDef(set);
+  const worn = ctx.meta.info.outfit.items;
+  const count = SLOTS.filter(slot => worn[slot]?.set === set).length;
+  const active = ctx.meta.info.sets.find(row => row.set === set)?.pieces ?? 0;
+  const next = bonuses.find(b => b.pieces > active) ?? bonuses[bonuses.length - 1]!;
+  const lamps = h('span', 'pm-lamps', ...SLOTS.map((_, i) => h('i', i < count ? 'on' : '')));
+  lamps.setAttribute('role', 'img');
+  lamps.setAttribute('aria-label', count + ' of 6 worn');
+  const target = next.pieces === 6 ? (active === 6 ? 'Full set' : 'All six') : next.pieces + ' armour pieces';
+  return h('div', 'pm-set-step', h('strong', '', name, lamps), h('span', '', target + ' · ' + next.text));
+}
+
+function ladder(ctx: Ctx, key: ItemKey, v: ReturnType<typeof pieceView>) {
   const { limits } = ctx.meta.info;
   const opens = (tier: ItemTier) => `Opens after stage ${limits.opens[tier - 1]}`;
   const line = (label: string, tier: ItemTier) => h('p', '', h('strong', '', label), h('span', '', tierText(v, tier)));
@@ -152,10 +167,16 @@ function ladder(ctx: Ctx, v: ReturnType<typeof pieceView>) {
   });
   function preview(selected: ItemTier | null) {
     buttons.forEach((el, i) => el.setAttribute('aria-pressed', String(ITEM_TIERS[i] === selected)));
-    const next = ITEM_TIERS.at(v.works);
-    facts.replaceChildren(line('Now', v.works));
-    if (selected) facts.append(line(`Tier ${tierName(selected)}`, selected));
-    else if (next) facts.append(line('Next', next));
+    const tier = selected ?? v.works;
+    const q = v.build === 2 && tier < SPECIAL_FROM ? itemDef(`${v.set}-0:${tier}`).quirk : itemDef(key).quirk;
+    facts.replaceChildren(h('p', '', h('strong', '', v.focus.word), h('span', '', v.focus.text[tier - 1]!)));
+    if (q) {
+      const sleeping = tier < q.from;
+      facts.append(h('div', sleeping ? 'pm-trait asleep' : 'pm-trait', h('strong', '', q.name),
+        h('span', '', quirkText(q, tier), sleeping ? h('small', '', 'wakes at tier ' + tierName(q.from)) : null)));
+    }
+    facts.append(setLine(ctx, key));
+    if (selected && v.build !== null) facts.append(line('Tier ' + tierName(selected), selected));
     if (selected && selected > limits.tier) facts.append(h('div', 'pm-tier-note', opens(selected)));
   }
   preview(null);
@@ -220,7 +241,7 @@ function sellButtons(ctx: Ctx, item: ItemKey) {
 
 export function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null, back?: HTMLElement): Sheet {
   const { meta } = ctx, def = slotDef(slot), v = key && pieceView(key, meta.save.worn.gun, meta.info.limits);
-  const tiers = v && ladder(ctx, v), hint = key && fitHint(meta.info, key);
+  const tiers = v && key && ladder(ctx, key, v), hint = key && fitHint(meta.info, key);
   const list = v?.perks.length ? perks(v) : null;
   let expanded = false;
   return {

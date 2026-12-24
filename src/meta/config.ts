@@ -1,3 +1,4 @@
+import { awakeEffect, trait } from '../data/quirks';
 import { SLOTS, type CardEffect, type ItemTier, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
 import { carried, CHAPTERS, ECONOMY, EVEN, fitted, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, SPECIAL_WORTH, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
 import { awake, openTier } from './awake';
@@ -8,8 +9,10 @@ import { armed } from './turrets';
 
 const sets = new Map(SET_DEFS.map(d => [d.id, d]));
 export function wornSets(s: Save) {
-  const worn = SLOTS.filter(slot => slot !== 'gun' && slot !== 'pack').map(slot => setOf(s.worn[slot]));
-  return SET_DEFS.map(({ id: set }) => ({ set, pieces: worn.filter(id => id === set).length }))
+  // A weapon or pack can complete six, but never substitute for armour at two or four.
+  const armour = SLOTS.filter(slot => slot !== 'gun' && slot !== 'pack').map(slot => setOf(s.worn[slot]));
+  const full = SLOTS.every(slot => setOf(s.worn[slot]) === setOf(s.worn.gun)) ? setOf(s.worn.gun) : null;
+  return SET_DEFS.map(({ id: set }) => ({ set, pieces: full === set ? 6 : armour.filter(id => id === set).length }))
     .filter(d => d.pieces).sort((a, b) => b.pieces - a.pieces);
 }
 
@@ -94,6 +97,8 @@ function build(save: Save, lesson = 0, rating = false) {
     for (const mark of def.marks) if (level >= mark.level) effects.push(mark.effect);
     if (!key) continue;
     const { tier: made, ...item } = pieces.get(key)!, tier = Math.min(made, most), { focus, perks } = fitted(item, pack ?? null);
+    const active = item.quirk && awakeEffect(item.quirk, tier);
+    if (active && !rating) effects.push(active);
     effects.push(def.perTier[tier - 1]!);
     if (rating) abilities += tier; else effects.push(focus.effect[tier - 1]!);
     for (const perk of perks) {
@@ -103,6 +108,8 @@ function build(save: Save, lesson = 0, rating = false) {
       share += perk.share ?? 0;
     }
   }
+  if (!rating && SLOTS.every(slot => s.worn[slot]) && new Set(SLOTS.map(slot => setOf(s.worn[slot]))).size === SLOTS.length
+    && effects.some(e => e.kind === 'behaviour' && e.hook === 'quirk')) effects.push(trait('odd'));
   for (const { set, pieces } of wornSets(s)) {
     for (const bonus of sets.get(set)!.bonuses) if (pieces >= bonus.pieces) {
       if (rating) { abilities++; continue; }

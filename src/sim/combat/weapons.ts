@@ -1,3 +1,4 @@
+import { beamHit, openingRate, opposite } from './quirks';
 import { TICKS_PER_SECOND, type WeaponDef, type WeaponState } from '../../contracts';
 import { BOOST, COMBAT, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
@@ -27,6 +28,7 @@ function strike(run: Battle, slot: number, i: number, amount: number, stats: Sta
 function instant(run: Battle, slot: number, i: number, stats: Stats, def: WeaponDef, dx: number, dy: number) {
   const { tick, enemies: e } = run.state;
   const amount = shotDamage(run, slot, stats, stats.damage!);
+  if (!slot) opposite(run, amount, dx, dy);
   run.emit({ tick, kind: 'fire', slot, weapon: def.id, target: e.id[i] ?? 0 });
   if (def.id === 'arc-coil') {
     run.emit({ tick, kind: 'arc', from: gun, to: { x: e.x[i]!, y: e.y[i]! }, colour: def.colour, rail: false });
@@ -182,6 +184,10 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
       for (let n = 0; n < due; n++) amount += shotDamage(run, slot, stats, pulse);
     }
     beamTarget(run, slot, i, stats, fire, amount, hits);
+    if (fire) {
+      beamHit(run, slot, i, amount);
+      if (!slot) opposite(run, amount, e.x[i]! - gun.x, e.y[i]! - gun.y);
+    }
     for (let k = 1; k < hits && k <= (stats.pierce ?? 0); k++) {
       const other = run.combat.line[k]!;
       run.selected[other] = 1;
@@ -196,6 +202,7 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
       const dot = ax * dx + ay * dy, distance = dx * dx + dy * dy;
       if (distance > range * range || dot <= 0 || dot * dot < threshold * distance) continue;
       beamTarget(run, slot, k, stats, fire, amount);
+      if (fire) beamHit(run, slot, k, amount);
     }
   }
   if (!w.targets.length && !aimed) cool();
@@ -204,7 +211,7 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
 export function fireWeapons(run: Battle) {
   tickBoost(run);
   const { weapons, skill } = run.state;
-  const rate = run.build.stats['fire-rate'] * (skill?.id === 'overdrive' && skill.active ? run.skill!.params.rate! : 1)
+  const rate = openingRate(run) * run.build.stats['fire-rate'] * (skill?.id === 'overdrive' && skill.active ? run.skill!.params.rate! : 1)
     * (boosted(run, 'overdrive') ? BOOST.rate : 1)
     * (run.state.power.rush ? run.build.hooks.get('power-rush')?.params.rate ?? 1 : 1);
   for (let slot = 0; slot < weapons.length; slot++) {

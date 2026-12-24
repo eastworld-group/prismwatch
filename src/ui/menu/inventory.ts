@@ -63,7 +63,7 @@ export const bagRows = (info: MetaInfo) => info.bag.filter(b => b.spare > 0).sor
 export function setBonuses(info: MetaInfo) {
   return info.sets.flatMap(({ set, pieces }) => {
     const { name, bonuses } = setDef(set);
-    return bonuses.some(b => b.pieces <= pieces) ? [{ set, name, pieces, label: `${name} ×${pieces}`, bonuses: bonuses.map(b => ({ ...b, on: b.pieces <= pieces })) }] : [];
+    return bonuses.some(b => b.pieces <= pieces) ? [{ set, name, pieces, label: `${name} ×${pieces}`, bonuses: bonuses.filter(b => b.pieces !== 6 || pieces === 6).map(b => ({ ...b, on: b.pieces <= pieces })) }] : [];
   }).sort((a, b) => b.pieces - a.pieces);
 }
 

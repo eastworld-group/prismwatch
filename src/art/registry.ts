@@ -6,7 +6,7 @@ import { WEAPONS } from '../data/weapons';
 import { SOCKETS } from './kit';
 import { armour, glove, helmet, layers, type OutfitArt, type Tiers } from './steam/base';
 import type { Suit, Tier } from './steam/contract';
-import { at, glowPaint, disc, g, hub, m, ml, on, rim, round, tube } from './steam/kit';
+import { at, glowPaint, disc, g, hub, line, m, ml, on, rim, round, tube } from './steam/kit';
 import { juno } from './steam/suits/juno';
 import { isla } from './steam/suits/isla';
 import { rook } from './steam/suits/rook';
@@ -20,6 +20,8 @@ export { getMountArt };
 
 const suits: Readonly<Record<SetId, Suit>> = { rook, hive, juno, isla, nix, bram, cosmo: recoloured(isla, 'cosmo') };
 
+const complete = (items: Outfit['items']) => !!items.gun && SLOTS.every(slot => items[slot]?.set === items.gun!.set);
+
 // Short namespaces matter here: every paint reference repeats the key.
 export function outfitKey({ items, weapons, form, robot, build }: Outfit): string {
   // Mixed radix: an unbound slot is empty or one of all sets x tiers.
@@ -31,7 +33,7 @@ export function outfitKey({ items, weapons, form, robot, build }: Outfit): strin
   }, 0);
   const look = (form * (SETS.length + 1) + (robot ? SETS.indexOf(robot) + 1 : 0)) * 4 + (build ?? 3);
   const guns = weapons.map(w => (WEAPONS.findIndex(d => d.id === w) + 1).toString(36)).join('');
-  return 'r' + look.toString(36).padStart(2, '0') + gear.toString(36) + '-' + guns;
+  return 'r' + look.toString(36).padStart(2, '0') + gear.toString(36) + '-' + guns + (complete(items) ? '-full' : '');
 }
 /** Stand-in until Legendary and Mythic have pictures of their own: they look like SSS. */
 const drawn = (tier: number) => Math.min(7, tier) as Tier;
@@ -128,12 +130,15 @@ function draw(outfit: Outfit, id: string, mate: boolean): CharacterArt {
     head: tiers.helmet >= 5 ? 4 : 0,
     prop: tiers.gun >= 5 ? 10 : 0,
   };
+  const light = robot && !mate && complete(outfit.items) ? flare[robot][0] : null;
+  const trim = light ? at(chest, lean, line('M-198 -93Q-146 -109 -107 -67L-79 -44', light, 6)
+    + disc(-90, -54, 11, light, 2) + disc(-90, -54, 5, '#fffbe0', 0)) : '';
   const parts: ArtPart[] = layers600.map(({ name, pivot, svg }, z) => {
     const bleed = margins[name];
     const device = name === 'back' ? carried : '';
     return {
       name, z, pivot: third(pivot), ...(bleed ? { bleed } : {}),
-      svg: texture(id + '-' + z, g('scale(.333333333)', svg + (name === 'back' ? rail : '')) + device),
+      svg: texture(id + '-' + z, g('scale(.333333333)', svg + (name === 'back' ? rail : name === 'head' ? trim : '')) + device),
     };
   });
   const { x, y } = SOCKETS.muzzle;
