@@ -1,14 +1,28 @@
-import type { RenderFrame, SimEvent, Track } from '../contracts';
+import type { CardEffect, RunConfig, RenderFrame, SimEvent, Track } from '../contracts';
 import { ENEMIES, TUNING } from '../data';
 import { perform, rate, room, write, type Scene } from './music';
-import { loops, sound, type Effect } from './synth';
+import { weapons as weaponKeys, loops, sound, type Effect } from './synth';
 
 const warhead = ENEMIES.findIndex(e => e.id === 'warhead');
 const whistleLine = TUNING.baseLine * 2 / 3;
 
-function cue(e: SimEvent, counting: boolean): Effect | undefined {
+// The main build is encoded in permanent effects. Inspect once per run,
+// keeping secondary weapons on their ordinary voices.
+function mainVoice(config: RunConfig): Effect | undefined {
+  const has = (test: (effect: CardEffect) => boolean) => {
+    const matches = (e: CardEffect): boolean => e.kind === 'all' ? e.effects.some(matches) : test(e);
+    return config.effects?.some(matches);
+  };
+  switch (config.robot) {
+    case 'rook': return has(e => e.kind === 'weapon' && e.weapon === 'siege-rocket' && !!e.add?.roll) ? 'boulder-thrower' : undefined;
+    case 'isla': return config.loadout[0] === 'lance-laser' ? 'prism-splitter' : undefined;
+    case 'bram': return has(e => e.kind === 'weapon' && e.weapon === 'buzz-blade' && !!e.mul?.width) ? 'great-saw' : 'wall-hammer';
+  }
+}
+
+function cue(e: SimEvent, counting: boolean, main?: Effect): Effect | undefined {
   switch (e.kind) {
-    case 'fire': return e.weapon === 'shield-pylon' ? undefined : e.weapon;
+    case 'fire': return e.slot === 0 && main ? main : e.weapon === 'shield-pylon' ? undefined : e.weapon;
     case 'arc': return e.rail ? 'rail-driver' : 'arc-coil';
     case 'barrier': return e.broke ? 'break' : 'barrier';
     case 'splash': return e.radius < 55 ? 'small' : e.radius < 90 ? 'medium' : 'large';
@@ -17,8 +31,9 @@ function cue(e: SimEvent, counting: boolean): Effect | undefined {
       if (e.enemy === 'warhead' && e.y < whistleLine) return 'crack';
       return e.elite ? 'elite' : 'death';
     case 'boss-attack': return e.stopped ? 'stopped' : 'breach';
-    case 'boss-second': case 'boss-last': return 'boss-start';
-    case 'boss-tap': return 'power-hit';
+    case 'boss-second': return 'boss-half';
+    case 'boss-last': return 'boss-warning';
+    case 'boss-tap': return 'boss-mark';
     case 'boss-combo': return 'power-gold';
     case 'boss-leave': return 'courier';
     case 'boost': return e.on ? 'power-gold' : 'courier';
@@ -59,18 +74,28 @@ interface Voice {
 /** Time a call may spend on the next bar. The whole bar takes several. */
 const SLICE_MS = 4;
 const quiet = new Set<Effect>(['hit', 'small', 'death', 'count', 'tap']);
-const duck = new Set<Effect>(['fusion', 'boss-warning', 'boss-death']);
+const alerts = new Set<Effect>(['boss-warning','boss-mark','threat','whistle']);
+const duck = new Set<Effect>([...alerts, 'fusion', 'boss-start','boss-half','boss-death',
+  'chest-legendary','chest-mythic','world-reached']);
+const weapons = new Set<Effect>(weaponKeys);
+const rewards = new Set<Effect>(['coins', 'win', 'loss', 'chest-legendary', 'chest-mythic', 'world-reached']);
 const protectedCues = new Set<Effect>([
-  ...duck, 'win', 'loss', 'threat', 'courier', 'boss-start', 'stopped', 'breach', 'power-ready',
-  'draft-open', 'power-gold', 'beacon', 'pick', 'coins', 'gold', 'core', 'elite', 'buy', 'level-up', 'unlock', 'merge', 'crate', 'evolve',
+  ...duck, 'item-look', 'chest-prime', 'chest-tremble', 'courier', 'stopped', 'breach', 'power-ready',
+  'draft-open', 'power-gold', 'beacon', 'pick', 'gold', 'core', 'elite', 'buy', 'level-up', 'unlock', 'merge', 'crate', 'evolve',
 ]);
 const held = new Set<Effect>(loops);
-const spacing: Partial<Record<Effect, number>> = {
+export const spacing: Partial<Record<Effect, number>> = {
   popgun: .115, 'seeker-missiles': .16, 'siege-rocket': .26, 'buzz-blade': .18,
   'rail-driver': .2, 'arc-coil': .145, 'gravity-charge': .3, barrier: .2,
   'lance-laser': .085, 'cryo-beam': .1, 'scorch-jet': .12,
+  'boulder-thrower': .32, 'great-saw': .29, 'wall-hammer': .34, 'prism-splitter': .13,
+  'ray-gun': .31, 'sonic-horn': .38, 'big-bang': .82, 'boss-mark': .105, 'boss-warning': .22,
+  'power-hit': .22, 'power-shot': .24, 'power-gold': .3, bomb: .36, threat: .24,
   whistle: 0, crack: .09, thud: .15, hit: .15, death: .076, small: .085, medium: .12, large: .17,
 };
+
+export const alertMix = { combat: .14, music: .18, attack: .003 };
+export const limit = (x: number) => .96*Math.tanh(Math.max(-1,Math.min(1,x))*1024/850);
 
 export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
   const active = new Set<Voice>();
@@ -81,14 +106,21 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
   fx.gain.value = sfxLevel;
   music.gain.value = musicLevel;
   const limiter = ctx.createWaveShaper();
-  limiter.curve = Float32Array.from({length: 2049}, (_, i) => .96*Math.tanh((i-1024)/850));
+  limiter.curve = Float32Array.from({length: 2049}, (_, i) => limit((i-1024)/1024));
+  const combat = ctx.createGain();
+  combat.connect(fx);
   fx.connect(limiter);
   music.connect(dip).connect(limiter);
   const echo = ctx.createConvolver(), wet = ctx.createGain();
   wet.gain.value = .34;
-  dip.connect(echo).connect(wet).connect(limiter);
+  // Duck the room tail as well as the dry signal.
+  music.connect(echo).connect(wet).connect(dip);
   limiter.connect(ctx.destination);
   let next = 0, due = 0, index = 0, stage = 1, danger = 0, cards = 0, recover = 0;
+  // Returning from a miniboss or a trip to the workshop continues the
+  // previous score. Restarting the opening bars makes short runs repetitive.
+  const cursors: Record<Scene, number> = { menu: 0, battle: 0, boss: 0 };
+  let config: RunConfig | undefined, main: Effect | undefined, combatRecover = 0;
   let scene: Scene | undefined, track: Track | undefined, bar: ReturnType<typeof perform> | undefined;
 
   function buffer(data: Float32Array) {
@@ -109,7 +141,7 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
     }
     const src = ctx.createBufferSource(), gain = ctx.createGain();
     src.buffer = data;
-    src.connect(gain).connect(key === 'music' ? music : fx);
+    src.connect(gain).connect(key === 'music' ? music : alerts.has(key) ? fx : combat);
     const v: Voice = { key, src, gain, priority, clean() {
       src.onended = null;
       src.disconnect();
@@ -138,19 +170,27 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
     let data = buffers.get(key);
     if (!data) buffers.set(key, data = buffer(sound(key)));
     const special = duck.has(key);
-    const v = voice(key, data, protectedCues.has(key) ? 3 : loop ? 2 : quiet.has(key) ? 0 : 1);
+    const priority = alerts.has(key) ? 5 : rewards.has(key) ? 4 : protectedCues.has(key) ? 3
+      : loop ? 2 : quiet.has(key) ? 0 : 1;
+    const v = voice(key, data, priority);
     if (!v) return;
     last.set(key, now);
+    if (alerts.has(key) && !loop) {
+      combatRecover = Math.max(combatRecover, now + data.duration*.86);
+      combat.gain.cancelScheduledValues(now);
+      combat.gain.setTargetAtTime(alertMix.combat, now, alertMix.attack);
+      combat.gain.setTargetAtTime(1, combatRecover, .095);
+    }
     if (special) {
       recover = Math.max(recover, now + data.duration*.75);
       dip.gain.cancelScheduledValues(now);
-      dip.gain.setTargetAtTime(.24, now, .025);
+      dip.gain.setTargetAtTime(alertMix.music, now, .012);
       dip.gain.setTargetAtTime(1, recover, .17);
     }
     v.src.loop = loop;
     v.src.playbackRate.value = special || loop ? 1 : .977 + Math.random()*.046;
     if (key === 'whistle' && !loop) v.src.playbackRate.setTargetAtTime(.5, now, .7);
-    v.gain.gain.value = loop ? 0 : 1 + Math.min(.48, (count-1)*.08);
+    v.gain.gain.value = loop ? 0 : weapons.has(key) || special ? 1 : 1 - Math.min(.2, (count-1)*.04);
     if (loop) v.gain.gain.setTargetAtTime(1, now, .014);
     v.src.start();
     return v;
@@ -186,12 +226,21 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
   }
 
   function frame({state: s, events, paused}: RenderFrame) {
-    ({ stage } = s.config);
+    if (config !== s.config) {
+      config = s.config;
+      main = mainVoice(config);
+    }
+    if (s.config.stage && s.config.stage !== stage) {
+      stage = s.config.stage;
+      cursors.menu = cursors.battle = cursors.boss = 0;
+      bar = undefined;
+      track = undefined;
+    }
     danger = Math.min(1, (s.wave-1)/Math.max(1, TUNING.waves-1) + .72*(1-s.hp/s.maxHp));
     if (!sfxLevel) { cards = s.cards.length; return; }
     batch.clear();
     for (const event of events) {
-      const k = cue(event, (s.boss?.trait.count ?? 0) > 0);
+      const k = cue(event, (s.boss?.trait.count ?? 0) > 0, main);
       if (k) batch.set(k, (batch.get(k) ?? 0)+1);
     }
     // A second draft can open immediately without a draft-close event.
@@ -200,7 +249,7 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
     const live = !paused && s.phase === 'combat';
     whistles(live ? s.enemies : undefined);
     for (const k of loops) {
-      const w = s.weapons.find(w => w.weapon === k && (w.targets.length || w.end));
+      const w = s.weapons.find((w,i) => (i === 0 && main ? main : w.weapon) === k && (w.targets.length || w.end));
       let current: Voice | undefined;
       for (const v of active) if (v.key === k && v.src.loop && v.priority >= 0) current = v;
       if (live && (w || batch.has(k))) {
@@ -230,7 +279,7 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
       }
       scene = name;
       track = wanted;
-      index = 0;
+      index = cursors[name];
       bar = undefined;
       next = now + .05;
       due = now + .9;
@@ -240,12 +289,12 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
     bar ??= perform(write(wanted, name, index, danger, stage));
     const until = performance.now() + SLICE_MS;
     if (!bar.work(() => now >= due || performance.now() < until) || next > now + .8) return;
-    const v = voice('music', stereo(bar.channels, rate), 3);
+    const v = voice('music', stereo(bar.channels, rate), 4);
     next = Math.max(next, now + .03);
     v?.src.start(next);
     next += bar.seconds;
     due = next - .3;
-    index++;
+    cursors[name] = ++index;
     bar = undefined;
   }
 
