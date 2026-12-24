@@ -7,7 +7,7 @@ import { keyed, type Ctx } from './parts';
 const pitch: Partial<Record<GunId, string>> = {
   'rook-0': 'Blast a whole crowd.',
   'juno-0': 'Burn through a line.',
-  'nix-0': 'Throw blades in pairs.',
+  'nix-0': 'Cut on the way out and back.',
 };
 
 export function createChoices(ctx: Ctx, closed: () => void) {

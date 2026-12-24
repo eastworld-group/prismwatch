@@ -20,7 +20,8 @@
 
 ## Last full test (2026-12-24)
 - `npm run check`: types, lint, build and all unit tests, and the speed test on its own
-- Playwright: 122 browser tests passed in Chromium and WebKit, 4 skipped where an engine cannot do them
+- Playwright: 123 browser tests passed in Chromium and WebKit, 5 skipped where an engine cannot do them
+- Half a million simulated shots: none hangs in the air. Endings filmed: a beaten boss blows up, a winning one stays in the picture
 - Simulated careers from an empty save: `docs/reports/career-human.md`
 - Reviews: `docs/reports/v11-review.md`
 
@@ -30,7 +31,7 @@
 - A real person's difficulty. Simulated players buy a good upgrade every time and do not get tired
 
 ## Known limits, best next steps
-- Tier SSS is rare: simulated players get their first SSS item between run 103 and 188, some only in Ascension
+- Tier SSS is rare: simulated players get their first SSS item between run 95 and 190, some only in Ascension
 - Weapons are equally strong only within about a tenth of a stage. Simulated players have one favourite and seldom swap, a person can
 - The first start of this version ends a run that was left waiting in version 10. Everything else carries over
 
