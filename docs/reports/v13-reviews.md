@@ -45,3 +45,20 @@ Nineteen findings.
 | 17 | Ring width on the sheet too small | fix |
 | 18 | The rack names the wrong weapon | fix |
 | 19 | Long tier name in a small socket | fix |
+
+## Quirks and full sets (written by Codex, read by Claude)
+Twelve findings, eight of them reproduced.
+
+| # | Finding | Decision |
+|---|---|---|
+| 1 | Two full sets fire on the last tick of a wave, often at nobody | fix: wait until somebody is there, start in the middle |
+| 2, 3 | Queen's Order and Second Wind multiply to 55 times damage, and every missile counts as the last one | fix: a mark of its own, only Rusty's missiles |
+| 4 | A destroyed machine still hits the city | fix |
+| 5 | Tiny blasts use up Big Talk and Payback, Brickwork repairs without end | fix: only real blasts, one repair a tick |
+| 6 | A snowball grows without limit | fix: ten steps |
+| 7 | A second Trapdoor swallows the first | fix |
+| 8 | Steady Aim does not need a steady aim | fix: the same target for half a second |
+| 9 | Three texts leave out the main effect | fix |
+| 10 | Odd Socks shows before a quirk is awake | fix |
+| 11 | Dominoes reaches above the screen | fix |
+| 12 | Walking Castle and Toolbox are strong against one target | fix: shells spread, then balance |
