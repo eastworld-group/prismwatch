@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { EnemyId } from '../../contracts/ids';
 import { BOSSES } from '../../data/bosses';
 import { ENEMIES, FOES } from '../../data/enemies';
 import { STAGES } from '../../data/stages';
@@ -6,7 +7,7 @@ import { enemyPool } from '../../sim/core/pools';
 import { loadBosses, loadEnemies, makeAtlas, type Atlas } from './atlas';
 import type { Ctx } from './canvas';
 import { bossSpecs } from './drawBosses';
-import { enemySpecs, SHAPES, type EnemyShape } from './drawEnemies';
+import { enemySpecs, SHAPES } from './drawEnemies';
 import { MACHINES } from './drawMachines';
 import { Effects } from './effects';
 import { Enemies } from './enemies';
@@ -70,7 +71,7 @@ describe('machine atlas', () => {
   });
 });
 
-function board(kinds: readonly EnemyShape[]) {
+function board(kinds: readonly EnemyId[]) {
   const atlas = new Proxy({}, { get: (_, name) => name }) as Atlas;
   const sprites = vi.fn<Painter['sprite']>();
   const painter: Painter = { sprite: sprites, line() {}, quad() {} };
@@ -86,7 +87,7 @@ function board(kinds: readonly EnemyShape[]) {
     sprites.mockClear(); enemies.draw(pool, 1, time, 0.1, 0.3); fx.draw(0.1);
   };
   const seen = (name: string) => sprites.mock.calls.filter(([pic]) => String(pic) === name);
-  const event = (foe: EnemyShape, tick = 60) => foeEffect({ kind: 'foe', foe, tick, x: 100, y: 240, toX: 200, toY: 340, radius: 90 }, enemies, fx, atlas);
+  const event = (foe: EnemyId, tick = 60, toX = 200, toY = 340) => foeEffect({ kind: 'foe', foe, tick, x: 100, y: 240, toX, toY, radius: 90 }, enemies, fx, atlas);
   return { draw, seen, pool, enemies, fx, event };
 }
 
@@ -144,5 +145,60 @@ describe('new machines', () => {
     expect(later[2]).toBeGreaterThan(first[2]);
     expect(later[3]).toBeLessThan(first[3]);
     enemies.clear(); draw(1.2); expect(seen('parasol1')).toHaveLength(0);
+  });
+
+  it('rings a drum as far as it reaches, and marks whoever it drives on', () => {
+    const { draw, seen, pool } = board(['drummer', 'scout']);
+    pool.drummed[1] = 1;
+    draw(0);
+    const at = seen('ring').map(q => q[3] * 80);
+    pool.timer[0] = FOES.drummer.beat - 1;
+    draw(0.1);
+    const later = seen('ring').map(q => q[3] * 80);
+    expect([at.length, later.length]).toEqual([1, 1]);
+    expect(later[0]).toBeGreaterThan(at[0]!);
+    expect(later[0]).toBeLessThanOrEqual(FOES.drummer.radius);
+  });
+
+  it('puts a ring round a wrapped machine, and one that opens when the bubble bursts', () => {
+    const { draw, seen, pool, event } = board(['scout']);
+    draw(0);
+    expect(seen('ring')).toHaveLength(0);
+    pool.wrap[0] = 9;
+    draw(0.1);
+    expect(seen('ring')).toHaveLength(1);
+    pool.wrap[0] = 0;
+    event('soap-blower', 60, 100, 240);
+    draw(0.2);
+    expect(seen('ring').map(q => q.slice(1, 3))).toEqual([[100, 240]]);
+    for (let n = 0; n < 6; n++) draw(0.3);
+    event('soap-blower');
+    draw(0.7);
+    expect(seen('ring').map(q => q.slice(1, 3))).toEqual([[200, 340]]);
+  });
+
+  it('gives an egg and a rag picker the size they have now', () => {
+    const { draw, pool, enemies } = board(['nest-egg', 'ragpicker']);
+    draw(0);
+    const [egg, picker] = [1, 2].map(id => enemies.find(id)!.size);
+    pool.timer[0] = 2; pool.timer[1] = FOES.ragpicker.most;
+    draw(0.1);
+    expect(enemies.find(1)!.size).toBeCloseTo(egg! * FOES.nestEgg.size[2]);
+    expect(enemies.find(2)!.size).toBeCloseTo(picker! * (1 + FOES.ragpicker.grow * FOES.ragpicker.most));
+  });
+
+  it('gives every machine a body and every effect of the newest eight something to show, and none too much', () => {
+    for (const { id, points } of ENEMIES) {
+      if (!points) continue;
+      const { draw, enemies } = board([id]);
+      draw(0);
+      expect(enemies.find(1), id).toBeDefined();
+    }
+    for (const id of ['nest-egg', 'spring-box', 'ragpicker', 'pinwheel', 'soap-blower'] as const) {
+      const { draw, seen, event, enemies } = board([]);
+      enemies.clear(); event(id); draw(0.02); if (id === 'ragpicker') { draw(0.1); draw(0.2); }
+      expect(seen('ring').length + seen('swirl').length, id).toBeGreaterThan(0);
+      expect(seen('ring').length + seen('swirl').length, id).toBeLessThan(3);
+    }
   });
 });

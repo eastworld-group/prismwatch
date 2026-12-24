@@ -142,6 +142,11 @@ BOSSES['gravel-gert'].update(file=['gravel-gert', 'crocodile-source'], mirror=Tr
 MACHINES = dict(warhead=11, dart=8, scout=13, swarmer=9, hulk=24, warden=19, splitter=17, mender=15, weaver=12, bomber=19,
                 keg=15, skipper=12, blinker=13, parasol=20, lodestone=19, carrier=25)
 MACHINES.update({'courier': 14, 'sandbag': 20, 'jumper-plug': 15, 'brake-star': 16, 'flashbulb': 14, 'pip': 12, 'hatch-pod': 19, 'triplets': 18, 'echo': 15})
+MACHINES.update({'drummer': 17, 'nest-egg': 19, 'shutter': 16, 'spring-box': 15, 'ragpicker': 17, 'pinwheel': 14, 'crawler': 12, 'crawler-head': 13, 'soap-blower': 16})
+# The same drawing again in another size: the eggs inside the egg, a fed rag picker, and bubbles for small and large machines (each also 1.6 times
+# as large, like the elites). shutter-move.png is no movement: it is the closed shutter.
+MACHINES.update({'nest-egg-mid': 14, 'nest-egg-small': 10.5, 'ragpicker-full': 20.5, 'bubble': 21, 'bubble-small': 16, 'bubble-big': 30})
+DRAWN_AS = {'nest-egg-mid': 'nest-egg', 'nest-egg-small': 'nest-egg', 'ragpicker-full': 'ragpicker', 'bubble-small': 'bubble', 'bubble-big': 'bubble'}
 COATS = ('scrap', 'sky', 'space', 'alien')
 # What flies nose first is drawn once for every slant. The number is how far the master itself leans, in degrees to the right.
 NOSE_FIRST = dict(warhead=-17, dart=0)

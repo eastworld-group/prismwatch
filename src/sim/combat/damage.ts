@@ -4,8 +4,8 @@ import { ELITE, ENEMIES, FOES, THREATS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { airborne, hitScale } from '../foes/boss';
 import { recordBossHit } from '../foes/bossTraits';
-import { flinch } from '../foes/tricks';
-import { definitions } from './targeting';
+import { flinch, pop } from '../foes/tricks';
+import { definitions, shut } from './targeting';
 import { alight, isBoss, statsOf, type Hit } from './state';
 
 const colourStat = { red: 'damage-red', green: 'damage-green', blue: 'damage-blue' } as const;
@@ -33,7 +33,7 @@ export function strength(run: Battle, source: number): number {
 export function damage(run: Battle, source: number, i: number, base: number, secondary: boolean, colour?: FusionColour, plain = false, shared = false) {
   const { state, build, deaths } = run;
   const e = state.enemies;
-  if (e.hp[i]! <= 0) return;
+  if (e.hp[i]! <= 0 || (e.wrap[i] && pop(run, i))) return;
   const weapon = state.weapons[source]!.weapon;
   const primary = definitions.get(weapon)!.colour;
   const { stats, hooks } = build;
@@ -51,7 +51,7 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
     raw *= 1 + TUNING.lock.bonus * stats['lock-bonus'];
   }
   if (!run.piercing && !boss && state.threats.some(t => t.kind === 'beacon')) raw *= THREATS.beaconShield;
-  const shelter = e.sheltered[i] ? FOES.parasol.share : 1;
+  const closed = shut(e, i), shelter = (e.sheltered[i] ? FOES.parasol.share : 1) * (closed ? FOES.shutter.share : 1);
   raw *= shelter;
   const kindling = hooks.get('kindling');
   if (!plain && kindling && alight(run, i)) raw *= 1 + kindling.params.bonus!;
@@ -79,7 +79,7 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   if (boss && run.bossClock.traits) recordBossHit(run, weapon, amount, absorbed);
   if (run.piercing) run.powerDamage += amount;
   else run.damage[weapon] = (run.damage[weapon] ?? 0) + amount;
-  report(run, i, amount, colour ?? primary, focused, hit < raw * 0.5);
+  report(run, i, amount, colour ?? primary, focused, closed || hit < raw * 0.5);
   if (!e.hp[i]) {
     const j = deaths.count++;
     deaths.enemy[j] = i;

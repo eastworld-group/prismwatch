@@ -38,7 +38,8 @@ export type RoadId = 'quiet' | 'short-cut' | 'supply' | 'storm' | 'nest' | 'patr
 export type EnemyId = 'warhead' | 'dart' | 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber'
   | 'keg' | 'blinker' | 'carrier' | 'parasol' | 'skipper' | 'lodestone'
   | 'sandbag' | 'jumper-plug' | 'brake-star' | 'flashbulb'
-  | 'pip' | 'hatch-pod' | 'triplets' | 'echo' | BossId;
+  | 'pip' | 'hatch-pod' | 'triplets' | 'echo'
+  | 'drummer' | 'nest-egg' | 'shutter' | 'spring-box' | 'ragpicker' | 'pinwheel' | 'crawler' | 'soap-blower' | BossId;
 /** Seven sets of items. Cosmo is only found from space on, see `COSMO_FROM`. Each has two weapons, a special one that both can be merged into, a backpack and four pieces of armour. */
 export const SETS = ['rook', 'juno', 'nix', 'hive', 'isla', 'bram', 'cosmo'] as const;
 export type SetId = (typeof SETS)[number];

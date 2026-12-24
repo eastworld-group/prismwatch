@@ -1,5 +1,6 @@
 import { TICKS_PER_SECOND } from '../../contracts';
 import { ELITE, ENEMIES, FOES, TUNING } from '../../data';
+import { radiusOf } from '../combat/targeting';
 import type { Battle } from '../core/battle';
 
 const speedPerTick = ENEMIES.map(enemy => enemy.speed / TICKS_PER_SECOND);
@@ -10,21 +11,48 @@ export function gripOn(run: Battle, i: number) {
   return Math.max(0, Math.min(1, (gone - run.state.enemies.held[i]!) / (gone - from)));
 }
 
+/** What cold leaves of any movement of its own. */
+const pace = (run: Battle, i: number) => 1 - (1 - run.state.enemies.slow[i]!) * gripOn(run, i);
+
+/** The winding path of a Crawler. It hangs in the sky, so every link takes the same turns. `landingX` is its middle. */
+export function pathX(middle: number, y: number) {
+  const { wide, period } = FOES.crawler, t = ((y / period) % 1 + 1) % 1, side = 1 - 4 * Math.abs((t + 0.25) % 1 - 0.5);
+  return middle + wide * side * (1.5 - 0.5 * side * side);
+}
+
+/** A link hurries after the one in front, or waits for it. It never stops, whatever happens to that one. */
+function follow(run: Battle, i: number) {
+  const { enemies: e } = run.state, { hurry, wait } = FOES.crawler, k = e.link[i] ? e.id.indexOf(e.link[i]!) : -1;
+  return k < 0 || k >= e.count ? 1 : Math.max(wait, Math.min(hurry, (e.y[k]! - e.y[i]!) / (radiusOf(e, k) + radiusOf(e, i))));
+}
+
+/** Thrown up, slower and slower: what this tick of the `ticks` is worth. Cold slows it too. Never above the edge of the field. */
+function climb(run: Battle, i: number, up: number, ticks: number) {
+  const { enemies: e } = run.state, left = e.timer[i]!, part = Math.min(left, pace(run, i));
+  e.timer[i] = left - part;
+  e.vx[i] = part ? (e.landingX[i]! - e.x[i]!) * part / left : 0;
+  return Math.min(0, Math.max(-2 * up * (left - part / 2) * part / (ticks * ticks), radiusOf(e, i) - e.y[i]!));
+}
+
 /** Speed as it falls now, or with `free` as if nothing held it. */
 export function fallSpeed(run: Battle, i: number, free = false) {
   const e = run.state.enemies;
   const kind = e.kind[i]!, id = ENEMIES[kind]!.id;
-  let dy = speedPerTick[kind]! * run.rules.speed * (free ? 1 : 1 - (1 - e.slow[i]!) * gripOn(run, i)) * (e.elite[i] ? ELITE.speed * run.rules.eliteSpeed : 1);
+  let dy = speedPerTick[kind]! * run.rules.speed * (free ? 1 : pace(run, i)) * (e.elite[i] ? ELITE.speed * run.rules.eliteSpeed : 1) * (e.drummed[i] ? FOES.drummer.faster : 1);
   if (id === 'warhead' || id === 'dart') {
     const y = e.y[i]!;
     dy *= FOES.fallFrom + (FOES.fallTo - FOES.fallFrom) * Math.max(0, y / TUNING.baseLine);
   } else if (id === 'sandbag' && e.timer[i]) dy *= FOES.sandbag.faster;
   else if (id === 'brake-star' && e.timer[i]) dy *= FOES.brakeStar.slower;
+  else if (id === 'nest-egg') dy *= FOES.nestEgg.speed[e.timer[i]!]!;
+  else if (id === 'crawler') dy *= follow(run, i);
   return dy;
 }
 
 export function fallVelocity(run: Battle, i: number) {
   const e = run.state.enemies, id = ENEMIES[e.kind[i]!]!.id;
+  // Thrown by a Pinwheel, and only then a dart like any other.
+  if (id === 'dart' && e.timer[i]!) return climb(run, i, FOES.pinwheel.up, FOES.pinwheel.ticks);
   const dy = fallSpeed(run, i);
   if (id === 'warhead' || id === 'dart') {
     const remaining = TUNING.baseLine - e.y[i]!;
@@ -38,6 +66,16 @@ export function fallVelocity(run: Battle, i: number) {
     const step = e.timer[i]! % 1 ? FOES.pip.speed * e.slow[i]! : 0, left = e.landingX[i]! - e.x[i]!;
     e.vx[i] = Math.max(-step, Math.min(step, left));
     if (step && Math.abs(left) < 0.5) e.timer[i]! += 0.5;
+  } else if (id === 'spring-box') {
+    if (e.timer[i]! > 0) {
+      const up = climb(run, i, FOES.springBox.up, FOES.springBox.ticks);
+      if (!e.timer[i]) e.timer[i] = -1;
+      return up;
+    }
+    e.vx[i] = 0;
+  } else if (id === 'crawler') {
+    const turn = FOES.crawler.turn * pace(run, i);
+    e.vx[i] = Math.max(-turn, Math.min(turn, pathX(e.landingX[i]!, e.y[i]! + dy) - e.x[i]!));
   }
   return dy;
 }

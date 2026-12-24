@@ -1,6 +1,6 @@
 import { killed } from './quirks';
 import type { HurtBy } from '../../contracts';
-import { ELITE, ENEMIES, TUNING } from '../../data';
+import { ELITE, ENEMIES, FOES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { fallen } from '../foes/tricks';
 import { fused } from './fusions';
@@ -103,7 +103,7 @@ export function baseHits(run: Battle) {
     }
     if (first < 0) break;
     const def = ENEMIES[e.kind[first]!]!;
-    const contact = def.contactDamage * (e.elite[first] ? ELITE.contactDamage : 1);
+    const contact = def.contactDamage * (e.elite[first] ? ELITE.contactDamage : 1) * (def.id === 'nest-egg' ? FOES.nestEgg.bite[e.timer[first]!]! : 1);
     const x = e.x[first]!, points = e.points[first]!;
     run.removeEnemy(first);
     const amount = absorb(run, contact * hitGrowth(run), x);

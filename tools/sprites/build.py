@@ -61,7 +61,7 @@ def jobs(base):
             yield f'boss/{boss}-hurt{tag}', hurt, sheet, dict(row, kind='boss', wide=size, like=str(path) if path else None, optional=True)
     for machine, radius in table.MACHINES.items():
         for coat in ('', *table.COATS):
-            path = find(base, machine, f'machines/{coat}'.rstrip('/'))
+            path = find(base, table.DRAWN_AS.get(machine, machine), f'machines/{coat}'.rstrip('/'))
             for big in (1, table.BIG):
                 for slant in table.SLANTS if machine in table.NOSE_FIRST else (0,):
                     name = f'machine/{machine}' + (f'@{coat}' if coat else '') + ('!' if big > 1 else '') + (f'#{slant}' if slant else '')

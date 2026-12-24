@@ -39,7 +39,16 @@ function cue(e: SimEvent, counting: boolean, main?: Effect): Effect | undefined 
     case 'boss-leave': return 'courier';
     case 'boost': return e.on ? 'power-gold' : 'courier';
     case 'bounce': return 'hit';
-    case 'foe': return e.foe === 'keg' ? 'medium' : e.foe === 'parasol' ? 'break' : undefined;
+    case 'foe':
+      switch (e.foe) {
+        case 'keg': return 'medium';
+        case 'parasol': case 'nest-egg': return 'break';
+        case 'spring-box': return 'small';
+        case 'pinwheel': return 'crack';
+        // Only when a bubble bursts, not when one is blown.
+        case 'soap-blower': return e.x === e.toX && e.y === e.toY ? 'hit' : undefined;
+        default: return undefined;
+      }
     case 'run-end': return e.won ? 'win' : 'loss';
     case 'skill': return e.skill === 'moonrise' ? 'eclipse' : e.skill;
     case 'power-fire': return e.perfect ? 'power-gold' : 'power-shot';

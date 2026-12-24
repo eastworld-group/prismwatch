@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { SPRITES } from '../../art/pixel/manifest';
 import type { PixelSprite } from '../../art/pixel/types';
 import { FIELD_H, FIELD_W } from '../../contracts/ids';
+import { FOES } from '../../data/enemies';
 import type { Atlas } from './atlas';
 import { clamp, extent, FILL, type Layers, noise, type Painter, type Pic, TINT, WHITE } from './paint';
 import { fine, grid, loadSheet, piece, snap, sprite, stamp } from './pixels';
@@ -68,10 +69,27 @@ export function machineOf(id: string, coat: string, elite: boolean): Machine | n
   machines.set(key, machine);
   return machine;
 }
-/** The picture for the way it leans. `turn` is in radians, clockwise. */
+/** The picture for the way it leans. `turn` is in radians, clockwise. What is thrown up stands on its head. */
 export function slanted(m: Machine, turn: number): Pic {
-  const n = Math.min(m.slants.length - 1, Math.round(Math.abs(turn) / (Math.PI / 12)));
-  return (turn > 0 ? m.mirrored : m.slants)[n]!;
+  const up = Math.abs(turn) > Math.PI / 2, n = Math.min(m.slants.length - 1, Math.round((up ? Math.PI - Math.abs(turn) : Math.abs(turn)) / (Math.PI / 12)));
+  const pic = (turn > 0 ? m.mirrored : m.slants)[n]!;
+  return up ? upended(pic) : pic;
+}
+
+const EGGS = ['nest-egg', 'nest-egg-mid', 'nest-egg-small'] as const;
+/** Three machines change their picture while they live: by the shells an egg has lost, by the meals a picker had, and by what is in front of a link. */
+export const pictureOf = (id: string, timer: number, link: number): string =>
+  id === 'nest-egg' ? EGGS[timer] ?? id : id === 'ragpicker' && timer * 2 > FOES.ragpicker.most ? 'ragpicker-full' : id === 'crawler' && !link ? 'crawler-head' : id;
+
+const BUBBLES = [['bubble-small', false], ['bubble', false], ['bubble-big', false], ['bubble-small', true], ['bubble', true], ['bubble-big', true]] as const;
+/** The drawn bubble that fits best round something this large, in field units from its middle. Null while there is none. */
+export function bubbleOf(radius: number): Machine | null {
+  let best: Machine | null = null, off = Infinity;
+  for (const [name, big] of BUBBLES) {
+    const m = machineOf(name, '', big), d = m ? Math.abs(m.w * grid.unit / 2 - radius) : Infinity;
+    if (d < off) { best = m; off = d; }
+  }
+  return best;
 }
 /** The pieces of a body, cut once for every picture. */
 const cuts = new WeakMap<Pic, (Pic | undefined)[]>();

@@ -219,7 +219,10 @@ export function fireWeapons(run: Battle) {
     const w = weapons[slot]!;
     const def = definitions.get(w.weapon)!;
     const stats = statsOf(run, slot);
-    if (stats.dps) beam(run, slot, w, def, stats, rate);
-    else volley(run, slot, w, def, stats, rate);
+    if (stats.dps) {
+      run.combat.steady = true;
+      beam(run, slot, w, def, stats, rate);
+      run.combat.steady = false;
+    } else volley(run, slot, w, def, stats, rate);
   }
 }

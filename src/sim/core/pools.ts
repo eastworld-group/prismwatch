@@ -23,8 +23,12 @@ export function enemyPool() {
     held: new Float64Array(n),
     /** 1 while a Parasol shelters it. Set at the start of each tick. */
     sheltered: new Uint8Array(n),
-    /** The machine a Jumper Plug is wired to, or the next one of Triplets. */
+    /** The machine a Jumper Plug is wired to, the next one of Triplets, or the one in front in a Crawler. */
     link: new Uint32Array(n),
+    /** The Soap Blower whose bubble is around it, and since when flames or a beam eat at that bubble, counted from 1. */
+    wrap: new Uint32Array(n), soaked: new Uint32Array(n),
+    /** 1 while a Drummer is near. Set at the start of each tick. */
+    drummed: new Uint8Array(n),
     /** Share of its armour that sound has shaken loose. */
     shaken: new Float64Array(n),
   };

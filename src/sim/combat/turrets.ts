@@ -183,8 +183,10 @@ export function burnCraters(run: Battle) {
   for (let i = 0; i < f.count; i++) {
     if (run.combat.patches.rank[i] || f.nextHit[i]! > s.tick) continue;
     const duration = Math.min(BEAM_PERIOD, f.remaining[i]!);
+    run.combat.steady = true;
     attack(run, mortar, 'siege-rocket', wall => splash(wall, 0, f.x[i]!, f.y[i]!, f.radius[i]!,
       f.dps[i]! * duration / TICKS_PER_SECOND, 'red', -1, true));
+    run.combat.steady = false;
     f.nextHit[i]! += duration;
   }
 }

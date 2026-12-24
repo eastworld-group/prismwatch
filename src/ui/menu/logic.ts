@@ -118,6 +118,6 @@ export function beatenBy({ hurtBy = {} }: Pick<RunResult, 'hurtBy'>) {
   for (const [by, n] of all) { const key = by in data.ANSWERS ? by : 'boss'; sums.set(key, (sums.get(key) ?? 0) + n); }
   const [key, most] = [...sums].reduce((a, b) => b[1] > a[1] ? b : a);
   const foe = data.ENEMIES.find((e) => e.id === key);
-  const name = foe ? `${foe.name}s` : { bolt: 'Bomber shots', bomb: 'Bombs', boss: 'Boss attacks' }[key]!;
+  const name = foe ? foe.name + (/s$/.test(foe.name) ? '' : /x$/.test(foe.name) ? 'es' : 's') : { bolt: 'Bomber shots', bomb: 'Bombs', boss: 'Boss attacks' }[key]!;
   return { name, percent: Math.round(100 * most / total), helps: data.ANSWERS[key as keyof typeof data.ANSWERS] };
 }

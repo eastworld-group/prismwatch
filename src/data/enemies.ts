@@ -30,6 +30,15 @@ export const ENEMIES: readonly EnemyDef[] = [
   { id: 'hatch-pod', name: 'Hatch Pod', points: 4, speed: 38, radius: 18, armour: 0, shieldShare: 0, contactDamage: 12, question: 'Break it before it opens halfway down' },
   { id: 'triplets', name: 'Triplets', points: 5, speed: 42, radius: 13, armour: 0, shieldShare: 0, contactDamage: 5, question: 'Three on one wire. A hit on one hurts all' },
   { id: 'echo', name: 'Echo', points: 3, speed: 46, radius: 14, armour: 0, shieldShare: 0, contactDamage: 8, question: 'It comes back once, as a pale shadow' },
+  // Each breaks a habit, spread over the whole journey: see `stages.ts`.
+  { id: 'spring-box', name: 'Spring Box', points: 4, speed: 50, radius: 15, armour: 0, shieldShare: 0, contactDamage: 10, question: 'Half broken it jumps back up, once' },
+  { id: 'pinwheel', name: 'Pinwheel', points: 4, speed: 44, radius: 14, armour: 0, shieldShare: 0, contactDamage: 8, question: 'Shot down, it throws three darts' },
+  { id: 'nest-egg', name: 'Nest Egg', points: 5, speed: 38, radius: 19, armour: 0, shieldShare: 0, contactDamage: 12, question: 'There is a smaller one inside, and one more in that' },
+  { id: 'drummer', name: 'Drummer', points: 4, speed: 36, radius: 17, armour: 0, shieldShare: 0, contactDamage: 8, question: 'Machines near its drum fall faster' },
+  { id: 'shutter', name: 'Shutter', points: 4, speed: 42, radius: 16, armour: 0, shieldShare: 0, contactDamage: 10, question: 'It opens and closes. Can you hit it while it is open?' },
+  { id: 'crawler', name: 'Crawler', points: 6, speed: 46, radius: 12, armour: 0, shieldShare: 0, contactDamage: 4, question: 'Four links on one winding path' },
+  { id: 'ragpicker', name: 'Rag Picker', points: 5, speed: 34, radius: 17, armour: 0, shieldShare: 0, contactDamage: 12, question: 'It eats what falls near it, and grows' },
+  { id: 'soap-blower', name: 'Soap Blower', points: 5, speed: 34, radius: 16, armour: 0, shieldShare: 0, contactDamage: 9, question: 'Its bubbles swallow one hit each, however big' },
   ...BOSSES.map(({ id, name, radius, armour, text }) => ({
     id, name, radius, armour, question: text, points: 0, speed: 0, shieldShare: 0, contactDamage: 0,
   })),
@@ -75,8 +84,33 @@ export const FOES = {
   triplets: { apart: 40, share: 0.25 },
   /** The health of the shadow. */
   echo: { share: 1 / 3 },
+  /** Machines this close to a Drummer fall this many times as fast. Two of them do not add up. `beat` is for the drawing. */
+  drummer: { radius: 150, faster: 1.35, beat: 60 },
+  /** The shells of a Nest Egg from the outside in: their shares of its whole health, their sizes, speeds and what each does to the city. The shares make one. */
+  nestEgg: { share: [0.5, 0.3, 0.2], size: [1, 0.74, 0.55], speed: [1, 1.2, 1.9], bite: [1, 0.6, 0.35] },
+  /** Ticks a Shutter is open, then closed, and what is left of a hit on a closed one. */
+  shutter: { open: 120, closed: 90, share: 0.15 },
+  /** At this share of its health a Spring Box jumps this far up and to the side in so many ticks. */
+  springBox: { below: 0.5, up: 200, aside: 60, ticks: 30 },
+  /** What falls this close to a Rag Picker feeds it: more health, as a share of what it came with, and size. At most `most` times. */
+  ragpicker: { reach: 120, share: 0.12, grow: 0.05, most: 5 },
+  /** The darts of a Pinwheel, each with a share of its health: how far up they are thrown, in how many ticks, and how far to the side they land. */
+  pinwheel: { count: 3, share: 0.15, up: 90, ticks: 26, side: 130 },
+  /** One Crawler of the wave plan is a line of this many links that share its health. The path goes `wide` to both sides and is the same again after `period` units down.
+   * Whoever is too far behind falls up to `hurry` times as fast, whoever is too close down to `wait`. `turn` is the most a link goes sideways in a tick. */
+  crawler: { links: 4, wide: 70, period: 240, hurry: 1.8, wait: 0.35, turn: 4 },
+  /** Every `ticks` a bubble for the nearest machine without one, `most` in all. A bubble swallows one hit. Flames and beams need `soak` ticks to eat through it. */
+  soapBlower: { ticks: 150, most: 5, soak: 30 },
   boltTicks: 180, boltSpeed: 5, boltDamage: 5,
 } as const;
+
+const egg = ENEMIES.findIndex(def => def.id === 'nest-egg'), picker = ENEMIES.findIndex(def => def.id === 'ragpicker');
+/** How large a machine is now, as a share of its usual size. Only two kinds ever change. */
+export const bodyShare = (kind: number, timer: number): number =>
+  kind === egg ? FOES.nestEgg.size[timer]! : kind === picker ? 1 + FOES.ragpicker.grow * timer : 1;
+
+/** A Shutter that many ticks old. */
+export const isShut = (timer: number): boolean => timer % (FOES.shutter.open + FOES.shutter.closed) >= FOES.shutter.open;
 
 /** Elites are bigger and slower. Their HP comes from the points listed in the wave. */
 export const ELITE = { radius: 1.6, speed: 0.75, armour: 1.5, contactDamage: 2.5 } as const;

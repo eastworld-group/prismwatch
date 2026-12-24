@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SPRITES } from '../../art/pixel/manifest';
 import type { PixelSprite } from '../../art/pixel/types';
-import { ENEMIES } from '../../data/enemies';
+import { ENEMIES, FOES } from '../../data/enemies';
 import { enemyPool } from '../../sim/core/pools';
 import type { Atlas } from './atlas';
 import { Enemies } from './enemies';
 import type { Layers, Painter, Pic } from './paint';
-import { BEAT, type BossMood, bossPicture, machineOf, machinePicture, paintPixelBoss, ticked } from './pixelFoes';
+import { BEAT, type BossMood, bossPicture, machineOf, machinePicture, paintPixelBoss, slanted, ticked } from './pixelFoes';
 import { grid, setSheet } from './pixels';
 import { type Pose, Rig } from './rig';
 
@@ -116,5 +116,50 @@ describe('the picture of a small machine', () => {
     pool.slow[0] = 0;
     expect([...seen(false).all.keys()]).toEqual(['px-battle']);
     expect(machineOf('bomber', '', false)!.moved).not.toBeNull(); expect(machineOf('warhead', '', false)?.moved ?? null).toBeNull();
+  });
+
+  /** As if these had been drawn, each on a sheet of its own. */
+  const drawn = (...names: string[]) => { for (const n of names) { (SPRITES as Record<string, PixelSprite>)[n] = { sheet: n, box: [0, 0, 30, 30], pivot: [15, 15] }; setSheet(n, 64, 64); } };
+  const alone = (id: string) => {
+    const on = () => ({ sprite: vi.fn<Painter['sprite']>(), line() {}, quad() {} }), bodies = on(), foes = on(), other = on();
+    const enemies = new Enemies(atlas, new Proxy({}, { get: (_, name) => name === 'bodies' ? bodies : name === 'foes' ? foes : other }) as Layers), pool = enemyPool();
+    pool.count = 1; pool.id[0] = 7; pool.kind[0] = ENEMIES.findIndex((e) => e.id === id); pool.x[0] = pool.prevX[0] = 200; pool.y[0] = pool.prevY[0] = 400; pool.hp[0] = pool.maxHp[0] = 9;
+    let time = 0;
+    const sheets = (layer = bodies, calm = false) => { const all = new Set<string>(); for (let i = 0; i < 40; i++) { layer.sprite.mockClear(); enemies.draw(pool, 1, time += 1 / 60, 1 / 60, 0.3, 0, calm); for (const [pic] of layer.sprite.mock.calls) if (pic.sheet) all.add(pic.sheet); } return [...all]; };
+    return { pool, sheets, foes };
+  };
+  it('shows the state of a Shutter and never flickers, not even with reduced motion', () => {
+    drawn('machine/shutter', 'machine/shutter+');
+    const { pool, sheets } = alone('shutter');
+    for (const calm of [false, true]) {
+      pool.timer[0] = 0;
+      expect(sheets(undefined, calm)).toEqual(['px-machine/shutter']);
+      pool.timer[0] = FOES.shutter.open;
+      expect(sheets(undefined, calm)).toEqual(['px-machine/shutter+']);
+    }
+  });
+  it('gives a Crawler a head, an egg its shells and a fed rag picker its size, and falls back on the first picture', () => {
+    drawn('machine/crawler', 'machine/crawler-head', 'machine/nest-egg', 'machine/nest-egg-mid', 'machine/ragpicker');
+    const link = alone('crawler');
+    link.pool.link[0] = 3;
+    expect(link.sheets()).toEqual(['px-machine/crawler']);
+    link.pool.link[0] = 0;
+    expect(link.sheets()).toEqual(['px-machine/crawler-head']);
+    const egg = alone('nest-egg');
+    expect([0, 1, 2].map((shell) => { egg.pool.timer[0] = shell; return egg.sheets()[0]; })).toEqual(['px-machine/nest-egg', 'px-machine/nest-egg-mid', 'px-machine/nest-egg']);
+    const picker = alone('ragpicker');
+    picker.pool.timer[0] = FOES.ragpicker.most;
+    expect(picker.sheets()).toEqual(['px-machine/ragpicker']);
+  });
+  it('lays the drawn bubble over the machine', () => {
+    drawn('machine/bubble');
+    const { pool, sheets, foes } = alone('scout');
+    expect(sheets(foes)).toEqual([]);
+    pool.wrap[0] = 3;
+    expect(sheets(foes)).toEqual(['px-machine/bubble']);
+  });
+  it('turns a dart that is thrown up on its head', () => {
+    const dart = machineOf('dart', '', false)!, down = slanted(dart, 0.1), up = slanted(dart, Math.PI - 0.1);
+    expect([up.uv.v0, up.uv.v1]).toEqual([down.uv.v1, down.uv.v0]);
   });
 });
