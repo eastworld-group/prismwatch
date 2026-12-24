@@ -1,4 +1,4 @@
-import type { GameAudio, Track } from '../contracts';
+import type { GameAudio, StageId, Track } from '../contracts';
 import { mixer } from './mixer';
 import type { Scene } from './music';
 import type { Effect } from './synth';
@@ -10,6 +10,7 @@ export function createAudio(): GameAudio {
 export function player(): GameAudio & { preview(key: Effect): void; readonly voices: number } {
   let ctx: AudioContext | undefined, mix: ReturnType<typeof mixer> | undefined;
   let scene: Scene = 'menu', track: Track = 'march', sound = .8, music = .6, suspended = false;
+  let stage: StageId = 1;
   let timer: number | undefined, touched = false, interrupted = false;
 
   const wanted = () => !suspended && !document.hidden && (sound > 0 || music > 0);
@@ -34,7 +35,7 @@ export function player(): GameAudio & { preview(key: Effect): void; readonly voi
       void ctx.resume().catch(() => {});
       return;
     }
-    mix ??= mixer(ctx, sound, music);
+    if (!mix) { mix = mixer(ctx, sound, music); mix.move(stage); }
     mix.volumes(sound, music);
     // The last frame before sleep may have been a beam or a whistle.
     if (interrupted) { mix.stopLoops(); interrupted = false; }
@@ -74,6 +75,7 @@ export function player(): GameAudio & { preview(key: Effect): void; readonly voi
       scene = name;
       if (running()) mix?.schedule(scene, track);
     },
+    setStage(value) { stage = value; mix?.move(stage); },
     setTrack(name) {
       if (name === track) return;
       track = name;

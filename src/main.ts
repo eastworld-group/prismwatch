@@ -60,6 +60,9 @@ async function start(): Promise<void> {
     setViewSettings?.({ shake: s.shake, flashes: s.flashes, effects: s.effects, largeText: s.textSize === 'large' });
   };
 
+  /** The menus play the music of the world he has reached. */
+  const newest = () => audio.setStage(meta.info.stages.filter(s => s.open).at(-1)?.id ?? 1);
+  const quiet = () => { newest(); audio.setScene('menu'); };
   const menu = createMenu(stage, meta, {
     play: (id, endless) => { void enter(id, endless); },
     resume: () => { if (waiting) void enter(waiting.config.stage, waiting.config.endless, waiting); },
@@ -67,7 +70,8 @@ async function start(): Promise<void> {
     sound: (name: UiSound) => audio.ui(name),
   });
   meta.onChange = () => { settings(); status(); };
-  meta.onReplaced = forget;
+  meta.onReplaced = () => { forget(); newest(); };
+  newest();
   settings();
   status();
   if (!test) menu.showHome();
@@ -118,12 +122,12 @@ async function start(): Promise<void> {
         const rewards = meta.finish(result, test ? undefined : result.config.seed);
         remaining = result.won ? WIN_SECONDS : 2.7;
         reveal = () => {
-          view.hide(); audio.setScene('menu');
+          view.hide(); quiet();
           if (rewards) menu.showResult(result, rewards);
           else { menu.showHome(); notice('That run has already ended.'); }
         };
       },
-      onLeave: () => { live = false; view.hide(); audio.setScene('menu'); menu.showHome(); },
+      onLeave: () => { live = false; view.hide(); quiet(); menu.showHome(); },
     });
     const takeTurn = turns(() => {
       if (!live) return;
@@ -198,7 +202,7 @@ async function start(): Promise<void> {
     } catch {
       live = false;
       (await battle)?.view.hide();
-      audio.setScene('menu');
+      quiet();
       if (!menu.visible) menu.showHome();
       notice('That robot could not be loaded. Try again.');
     } finally {

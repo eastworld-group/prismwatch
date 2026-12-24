@@ -228,17 +228,21 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
     v.src.playbackRate.setTargetAtTime(1.35 - .88 * fall, ctx.currentTime, .04);
   }
 
+  /** Another stage starts its music from the first bar. */
+  function move(to: number) {
+    if (to === stage) return;
+    stage = to;
+    cursors.menu = cursors.battle = cursors.boss = 0;
+    bar = undefined;
+    track = undefined;
+  }
+
   function frame({state: s, events, paused}: RenderFrame) {
     if (config !== s.config) {
       config = s.config;
       main = mainVoice(config);
     }
-    if (s.config.stage && s.config.stage !== stage) {
-      stage = s.config.stage;
-      cursors.menu = cursors.battle = cursors.boss = 0;
-      bar = undefined;
-      track = undefined;
-    }
+    if (s.config.stage) move(s.config.stage);
     danger = Math.min(1, (s.wave-1)/Math.max(1, TUNING.waves-1) + .72*(1-s.hp/s.maxHp));
     if (!sfxLevel) { cards = s.cards.length; return; }
     batch.clear();
@@ -302,7 +306,7 @@ export function mixer(ctx: BaseAudioContext, sfxLevel = 1, musicLevel = 1) {
   }
 
   return {
-    play, frame, schedule,
+    play, frame, schedule, move,
     stopLoops() {
       for (const v of active) if (v.src.loop && v.priority >= 0) fade(v, .045);
     },

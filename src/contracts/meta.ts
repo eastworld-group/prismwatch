@@ -239,7 +239,8 @@ export interface MenuActions {
   /** A small sound for buttons, purchases and rewards. */
   sound(name: UiSound): void;
 }
-export type UiSound = 'tap' | 'back' | 'buy' | 'refuse' | 'level-up' | 'unlock' | 'count' | 'merge' | 'crate' | 'evolve';
+export type UiSound = 'tap' | 'back' | 'buy' | 'refuse' | 'level-up' | 'unlock' | 'count' | 'merge' | 'crate' | 'evolve'
+  | 'chest-tremble' | 'chest-prime' | 'chest-legendary' | 'chest-mythic' | 'item-look' | 'world-reached';
 
 /** Owned by src/ui/menu. Everything outside the battle. */
 export interface Menu {
@@ -261,6 +262,8 @@ export interface GameAudio {
   /** Which soundtrack plays. A change is heard at once. */
   setTrack(track: import('./save').Track): void;
   setScene(scene: 'menu' | 'battle' | 'boss'): void;
+  /** Whose world is heard in the menus. In a battle its own stage decides. */
+  setStage(stage: StageId): void;
   /** When the page is hidden or shown. */
   setSuspended(suspended: boolean): void;
 }

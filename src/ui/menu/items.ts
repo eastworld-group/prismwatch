@@ -72,7 +72,7 @@ export function createItems(ctx: Ctx): Screen {
   bag.setAttribute('aria-label', 'Bag');
   bag.setAttribute('role', 'region');
   const inspect = (slot: ItemSlot, key: ItemKey | null) => {
-    ctx.sound('tap');
+    ctx.sound(key ? 'item-look' : 'tap');
     if (key && unseen(meta.save, key)) ctx.act({ kind: 'seen', id: seenItem(itemDef(key).kind) }, undefined, true);
     ctx.sheet(itemSheet(ctx, slot, key));
     ctx.guard();

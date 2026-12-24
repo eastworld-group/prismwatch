@@ -175,6 +175,8 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       advice.inert = true;
       advice.classList.add('wait');
       finish = () => { stop(); scroll.classList.add('revealed'); count.to(rewards.coins, true); for (const row of [...parts, crateRow, ...items, ...rows, advice]) if (row) reveal(row); };
+      // Five stages share a world.
+      if (opened && Number(opened.id) % 5 === 1) ctx.sound('world-reached');
       if (calm()) { finish(); return; }
       let sum = 0, at = 450;
       parts.forEach((row, i) => { later(at, () => { row.classList.remove('wait'); ctx.sound('count'); sum += rewards.parts[i]!.amount; count.to(sum); }); at += PART_MS; });

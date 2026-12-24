@@ -1,5 +1,5 @@
 import type { CrateId, ItemKey } from '../../contracts';
-import { CRATES } from '../../data';
+import { CRATES, WONDER_TIER } from '../../data';
 import { button, dialog, h } from '../game/dom';
 import { isWonder, itemDef, pieceView, powersAt, tierOf } from './inventory';
 import { itemArt } from './art';
@@ -50,7 +50,7 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
     tell?.(count);
     if (!pieces.length) { done(); return; }
     opened = true;
-    ctx.sound('crate');
+    ctx.sound(last === 'prime' ? 'chest-prime' : 'crate');
     // The best comes last.
     const weapon = (key: ItemKey) => itemDef(key).slot === 'gun';
     pieces.sort((a, b) => tierOf(a) - tierOf(b) || Number(weapon(a)) - Number(weapon(b)));
@@ -100,10 +100,11 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
       if (i === undefined) { foot.classList.remove('wait'); foot.inert = false; ctx.guard(); show(tiles.at(-1)!); return; }
       const key = pieces[i]!, stage = wonderStage(key);
       el.append(stage);
-      const lit = () => { ctx.sound('evolve'); if (ctx.meta.save.settings.vibration) navigator.vibrate?.([40, 60, 140]); };
+      const lit = () => { ctx.sound(tierOf(key) > WONDER_TIER ? 'chest-mythic' : 'chest-legendary'); if (ctx.meta.save.settings.vibration) navigator.vibrate?.([40, 60, 140]); };
       const on = () => { stage.remove(); tiles[i]!.classList.remove('wait'); marvel(n + 1); };
       const whole = () => { stop(); stage.classList.add('still'); ctx.guard(); finish = on; };
       if (calm()) { lit(); whole(); return; }
+      ctx.sound('chest-tremble');
       finish = () => { lit(); whole(); };
       later(HUSH_MS, () => { lit(); finish = whole; });
       later(LIGHT_MS, whole);
