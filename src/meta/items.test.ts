@@ -1,23 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { SETS, SLOTS, WAYS, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId } from '../contracts';
-import { CRATES, FORMS, GUN_STAGES, HERO, itemKey, lessonOf, PAIRS, SET_DEFS, SIDE_POWER, STAGES, SURE, WAY_DEFS } from '../data';
-import { outfit, power } from './config';
-import { tierOf } from './items';
+import { SETS, SLOTS, type GunId, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type Save, type SetId } from '../contracts';
+import { CHEST_GUN, CRATES, EVEN, FIRST_GUNS, FORMS, GUN_STAGES, gunParts, gunWeapon, HERO, itemKey, lessonOf, PAIRS, SET_DEFS, SPECIAL_FROM, STAGES, SURE } from '../data';
+import { power } from './config';
+import { gunTier, heldGun, isSpecial, RACK } from './guns';
+import { kindOf, mergeOf, tierOf } from './items';
 import { apply, finishRun, runConfig } from './index';
 import { infoFor } from './info';
-import { RACK } from './road';
 import { bySlot } from './progression';
 import { openCrate } from './rewards';
 import { clean, newSave } from './save';
 
 const options = { stage: 1, endless: false, seed: 1 };
+const isGun = (key: string) => /-[012]:/.test(key), PLAIN = RACK.filter(gun => !isSpecial(gun));
 function bag(bag: Save['bag'], worn: Partial<Save['worn']> = {}): Save {
   const s = newSave();
-  return { ...s, runs: 15, way: 'missile', bag, worn: { ...s.worn, ...worn } };
+  return { ...s, runs: 15, guns: ['rook-0'], bag, worn: { ...s.worn, ...worn } };
 }
-function full(set: SetId, tier: ItemTier) {
-  return Object.fromEntries(SLOTS.map(slot => [itemKey(set, slot, tier), 1]));
+const place = (set: SetId, slot: ItemSlot): ItemKind => slot === 'gun' ? `${set}-0` : `${set}-${slot}`;
+function full(set: SetId, tier: ItemTier): Save['bag'] {
+  return Object.fromEntries(SLOTS.map(slot => [itemKey(place(set, slot), tier), 1]));
 }
+/** Holds one weapon, and nothing else. */
+const armed = (gun: GunId, tier: ItemTier = 1, extra: Partial<Save> = {}): Save => {
+  const key = itemKey(gun, tier), s = bag({ [key]: 1 }, { gun: key });
+  return { ...s, guns: [gun], form: tier, ...extra };
+};
 
 describe('crates', () => {
   it.each([0, 1, 2, 3, 4, 5].flatMap(level => (['prime', 'salvage'] as const).map(crate => [crate, level] as const)))('matches %s odds at chest level %i over 20,000 openings before pity', (crate, level) => {
@@ -52,90 +59,182 @@ describe('crates', () => {
     expect(forced).toBeGreaterThan(0);
     expect(openCrate(s, 'salvage')!.save.sinceEpic).toBe(s.sinceEpic);
   });
+
+  it('puts a weapon into every prime chest, often his own, never a special one', () => {
+    const s = { ...armed('isla-1'), crates: { prime: 1, salvage: 1 } }, counts = new Map<string, number>();
+    let all = 0;
+    for (let opened = 0; opened < 6000; opened++) {
+      const guns = openCrate({ ...s, opened }, 'prime')!.drops.filter(isGun);
+      expect(guns.length).toBeGreaterThan(0);
+      for (const key of guns) { all++; counts.set(kindOf(key), (counts.get(kindOf(key)) ?? 0) + 1); }
+    }
+    expect([...counts.keys()].sort()).toEqual([...PLAIN].sort());
+    expect(100 * counts.get('isla-1')! / all).toBeCloseTo(CHEST_GUN.held + (100 - CHEST_GUN.held) / 12, -1);
+    // With a special weapon in his hands he still finds only plain ones.
+    const special = { ...armed('isla-2', 5), crates: { prime: 1, salvage: 1 } };
+    for (let opened = 0; opened < 300; opened++) expect(openCrate({ ...special, opened }, 'prime')!.drops.some(key => /-2:/.test(key))).toBe(false);
+  });
 });
 
-it('offers the three paths once after two runs and keeps guns out of early chests', () => {
-  const action = { kind: 'choose-way', way: 'laser' } as const;
-  const s: Save = { ...newSave(), runs: 2, crates: { prime: 1, salvage: 1 }, bag: { 'bram-pack:1': 2, 'bram-core:1': 1 }, worn: { ...newSave().worn, pack: 'bram-pack:1' } };
-  expect(apply(newSave(), action)).toBeNull();
-  expect(apply(s, { ...action, way: 'ghost' as 'laser' })).toBeNull();
-  expect(infoFor(s).road).toMatchObject({ way: null, set: null, name: 'Scrap Rusty' });
-  for (let opened = 0; opened < 100; opened++) {
-    const chest = openCrate({ ...s, opened }, 'prime')!;
-    expect(chest.drops.every(k => !k.includes('-gun:'))).toBe(true);
-  }
-  const armed = apply(s, action)!;
-  expect(armed).toMatchObject({ goal: 'isla', way: 'laser', worn: { gun: 'juno-gun:1', pack: 'juno-pack:1' }, bag: { 'juno-gun:1': 1, 'juno-pack:1': 2, 'bram-core:1': 1 } });
-  expect(infoFor(armed).road).toMatchObject({ way: 'laser', set: 'juno', name: 'Laser Rusty' });
-  expect(apply(armed, action)).toBeNull();
+it('offers three weapons once after two runs, and finds neither weapon nor backpack before', () => {
+  const s: Save = { ...newSave(), runs: 2, crates: { prime: 1, salvage: 1 }, bag: { 'bram-core:1': 1 } }, empty = { ...s, crates: { prime: 0, salvage: 0 } };
+  expect(apply(newSave(), { kind: 'first-gun', gun: 'juno-0' })).toBeNull();
+  expect(apply(s, { kind: 'first-gun', gun: 'hive-0' })).toBeNull();
+  expect(infoFor(empty)).toMatchObject({ gun: null, form: { form: 1, name: 'Scrap Rusty' }, next: { text: 'Choose your first weapon' } });
+  expect(runConfig(s, options)).toMatchObject({ robot: 'rusty', gunTier: 0, loadout: ['popgun'], ready: [] });
   for (let opened = 0; opened < 100; opened++)
-    for (const key of openCrate({ ...armed, opened }, 'prime')!.drops) if (/-(gun|pack):/.test(key)) expect(key).toMatch(/^juno/);
-  expect(apply(armed, { kind: 'wear', item: 'juno-gun:1', slot: 'core' })).toBeNull();
-  expect(apply(armed, { kind: 'wear', item: 'juno-core:1', slot: 'core' })).toBeNull();
-  const empty = apply(armed, { kind: 'wear', item: null, slot: 'gun' })!;
-  expect(runConfig(empty, options)).toMatchObject({ robot: 'rusty', gunTier: 0, loadout: ['popgun', 'scorch-jet'] });
+    expect(openCrate({ ...s, opened }, 'prime')!.drops.every(k => !isGun(k) && !k.includes('-pack:'))).toBe(true);
+  for (const gun of FIRST_GUNS) {
+    const own = apply(s, { kind: 'first-gun', gun })!;
+    expect(own).toMatchObject({ guns: [gun], worn: { gun: `${gun}:1`, pack: null }, bag: { [`${gun}:1`]: 1, 'bram-core:1': 1 } });
+    expect(infoFor(own).gun).toBe(gun);
+    expect(apply(own, { kind: 'first-gun', gun })).toBeNull();
+    // From now on he always holds a real weapon.
+    expect(apply(own, { kind: 'wear', slot: 'gun', item: null })).toBeNull();
+    expect(apply(own, { kind: 'wear', item: `${gun}:1`, slot: 'core' })).toBeNull();
+    expect(apply(own, { kind: 'wear', item: 'juno-core:1', slot: 'core' })).toBeNull();
+    const chests = Array.from({ length: 60 }, (_, opened) => openCrate({ ...own, opened }, 'prime')!.drops).flat();
+    expect(chests.some(k => k.includes('-pack:'))).toBe(true);
+  }
 });
 
-describe('merging', () => {
-  it('makes the set being collected, uses spares first, and wears the result when a worn item was needed', () => {
+describe('merging by hand', () => {
+  it('raises the item he picked, with copies first, then spare ones, and the worn one last', () => {
     const a = 'juno-helmet:2', b = 'bram-helmet:2', c = 'nix-helmet:2';
     const s = bag({ [a]: 1, [b]: 3, [c]: 1 }, { helmet: c });
+    expect(infoFor(s).mergeOf(a)).toEqual({ item: a, result: 'juno-helmet:3', uses: [b, b], have: 5 });
     const out = apply(s, { kind: 'merge', item: a })!;
-    expect(out.bag).toEqual({ [b]: 1, [c]: 1, 'hive-helmet:3': 1 });
+    expect(out.bag).toEqual({ [b]: 1, [c]: 1, 'juno-helmet:3': 1 });
     expect(out.worn.helmet).toBe(c);
-    expect(infoFor(out).slots.helmet.better).toBe('hive-helmet:3');
+    expect(infoFor(out).slots.helmet.better).toBe('juno-helmet:3');
     expect(apply(out, { kind: 'merge', item: a })).toBeNull();
+    expect(mergeOf(out, b)).toMatchObject({ uses: [c], have: 2 });
     const small = bag({ [a]: 1, [b]: 1, [c]: 1 }, { helmet: c });
-    expect(apply(small, { kind: 'merge', item: a })).toMatchObject({ bag: { 'nix-helmet:3': 1 }, worn: { helmet: 'nix-helmet:3' } });
+    expect(apply(small, { kind: 'merge', item: a })).toMatchObject({ bag: { 'juno-helmet:3': 1 }, worn: { helmet: 'juno-helmet:3' } });
+    expect(mergeOf(bag({ 'nix-helmet:7': 5 }), 'nix-helmet:7')).toBeNull();
+    expect(mergeOf(s, 'rook-core:1')).toBeNull();
   });
 
-  it('merges everything in one press, up to SSS, and wears what is better', () => {
-    const s = bag({ 'rook-core:2': 2, 'isla-core:2': 1, 'bram-core:2': 1, 'rook-gun:1': 3, 'juno-glove:5': 9, 'hive-helmet:7': 3 },
-      { core: 'isla-core:2', gun: 'rook-gun:1' });
+  it('keeps the kind of a weapon, makes Rusty grow, and takes weapons he will miss only when nothing else is left', () => {
+    const s = armed('juno-0', 2, { bag: { 'juno-0:2': 1, 'hive-0:2': 1, 'nix-1:2': 3, 'juno-1:2': 1 } });
+    expect(mergeOf(s, 'juno-0:2')!.uses).toEqual(['nix-1:2', 'nix-1:2']);
+    const out = apply(s, { kind: 'merge', item: 'juno-0:2' })!;
+    expect(out).toMatchObject({ form: 3, worn: { gun: 'juno-0:3' }, bag: { 'juno-0:3': 1, 'hive-0:2': 1, 'nix-1:2': 1, 'juno-1:2': 1 } });
+    expect(infoFor(out).form.name).toBe('Iron Laser Rusty');
+    expect(power(out)).toBeGreaterThan(power(s));
+    expect(apply(s, { kind: 'merge', item: 'nix-1:2' })).toMatchObject({ form: 2, worn: { gun: 'juno-0:2' }, bag: { 'nix-1:3': 1, 'juno-0:2': 1, 'hive-0:2': 1 } });
+  });
+
+  it('puts the result into his hands when his own weapon was used up', () => {
+    const s = armed('juno-0', 2, { bag: { 'juno-0:2': 1, 'hive-0:2': 2 } });
+    expect(apply(s, { kind: 'merge', item: 'hive-0:2' })).toMatchObject({ form: 3, worn: { gun: 'hive-0:3' }, bag: { 'hive-0:3': 1 } });
+  });
+});
+
+describe('merging everything', () => {
+  it('goes up to SSS in one press, makes the set being collected, and wears what is better', () => {
+    const s: Save = { ...bag({ 'rook-core:2': 2, 'isla-core:2': 1, 'bram-core:2': 1, 'rook-0:1': 3, 'juno-glove:5': 7, 'hive-glove:5': 2, 'hive-helmet:7': 3 },
+      { core: 'isla-core:2', gun: 'rook-0:1' }), goal: 'hive' };
     const preview = infoFor(s);
     expect(preview.merges).toBe(6);
     expect(preview.bag[0]).toMatchObject({ item: 'hive-helmet:7', merges: false });
     const out = apply(s, { kind: 'merge-all' })!;
     expect(out.counts.merges).toBe(preview.merges);
-    // The worn piece went into it, so it stays in its set.
     expect(out.bag['isla-core:3']).toBe(1);
     expect(Object.entries(out.bag).filter(([key]) => key.includes('core')).reduce((n, [, count]) => n + count, 0)).toBe(2);
-    expect(out.bag).toMatchObject({ 'rook-gun:2': 1, 'hive-glove:7': 1, 'hive-helmet:7': 3 });
-    expect(out.worn).toMatchObject({ core: 'isla-core:3', gun: 'rook-gun:2', glove: 'hive-glove:7' });
+    expect(out.bag).toMatchObject({ 'rook-0:2': 1, 'hive-helmet:7': 3 });
+    expect(out.worn).toMatchObject({ core: 'isla-core:3', gun: 'rook-0:2' });
+    expect(tierOf(out.worn.glove)).toBe(7);
+    expect(out.form).toBe(2);
     expect(infoFor(out).merges).toBe(0);
     expect(apply(out, { kind: 'merge-all' })).toBeNull();
   });
 
-  it('never costs a set bonus, whatever is merged', () => {
+  it('never uses up a weapon that he could still want', () => {
+    // One of each at his tier: every one may be the next favourite, so only he can decide.
+    const each = armed('rook-0', 3, { bag: { 'rook-0:3': 1, 'juno-0:3': 1, 'hive-0:3': 1, 'nix-0:2': 1, 'bram-0:2': 1, 'isla-0:2': 1 } });
+    expect(infoFor(each).merges).toBe(0);
+    expect(infoFor(each).mergeOf('rook-0:3')!.uses).toHaveLength(2);
+    // Old iron goes, but not the other half of his special weapon.
+    const old = armed('rook-0', 5, { bag: { 'rook-0:5': 1, 'rook-1:2': 1, 'juno-0:2': 1, 'hive-0:2': 1, 'nix-0:2': 1 } });
+    const out = apply(old, { kind: 'merge-all' })!;
+    expect(out.bag['rook-1:2'] ?? out.bag['rook-1:3']).toBe(1);
+    expect(out.worn.gun).toBe('rook-0:5');
+    // Copies are always free.
+    const copies = armed('rook-0', 3, { bag: { 'rook-0:3': 1, 'juno-0:3': 3 } });
+    expect(apply(copies, { kind: 'merge-all' })).toMatchObject({ worn: { gun: 'rook-0:4' }, bag: { 'rook-0:4': 1, 'juno-0:3': 1 } });
+  });
+
+  it('never costs a set bonus', () => {
     const rook = Object.fromEntries((['helmet', 'armour', 'core', 'glove'] as const).map(k => [`rook-${k}:4`, k === 'glove' ? 3 : 1]));
     const s = { ...bag(rook as Save['bag'], { helmet: 'rook-helmet:4', armour: 'rook-armour:4', core: 'rook-core:4', glove: 'rook-glove:4' }), goal: 'hive' } as Save;
     const out = apply(s, { kind: 'merge-all' })!;
     expect(out.worn.glove).toBe('rook-glove:5');
     expect(infoFor(out).power).toBeGreaterThan(infoFor(s).power);
+    const equal = { ...bag({ 'nix-core:2': 1, 'isla-core:2': 1, 'nix-glove:1': 3 }, { core: 'nix-core:2' }), goal: 'isla' } as Save;
+    expect(apply(equal, { kind: 'merge-all' })!.worn.core).toBe('nix-core:2');
+    expect(apply(equal, { kind: 'wear-best' })?.worn.core ?? equal.worn.core).toBe('nix-core:2');
   });
 
-  it('never swaps equal tiers, so a set bonus stays', () => {
-    const s = { ...bag({ 'nix-core:2': 1, 'isla-core:2': 1, 'nix-glove:1': 3 }, { core: 'nix-core:2' }), goal: 'isla' } as Save;
-    expect(apply(s, { kind: 'merge-all' })!.worn.core).toBe('nix-core:2');
-    expect(apply(s, { kind: 'wear-best' })?.worn.core ?? s.worn.core).toBe('nix-core:2');
+  it('leaves the choice of the weapon to him, but takes a better one of the same kind', () => {
+    const s = armed('nix-0', 2, { bag: { 'nix-0:2': 1, 'nix-0:3': 1, 'hive-1:5': 1, 'rook-core:1': 1 } });
+    expect(infoFor(s).slots.gun.better).toBe('nix-0:3');
+    expect(apply(s, { kind: 'wear-best' })).toMatchObject({ form: 3, worn: { gun: 'nix-0:3', core: 'rook-core:1' } });
+    const swapped = apply(s, { kind: 'wear', slot: 'gun', item: 'hive-1:5' })!;
+    expect(swapped).toMatchObject({ form: 5, coins: s.coins, bag: s.bag });
+    expect(infoFor(swapped)).toMatchObject({ gun: 'hive-1', outfit: { robot: 'hive', build: 1, form: 5 } });
+    // Growing is for good.
+    expect(apply(swapped, { kind: 'wear', slot: 'gun', item: 'nix-0:2' })!.form).toBe(5);
   });
 });
 
-describe('robots and runs', () => {
-  it('builds from owned gear with any weapon and backpack, up to the weakest slot, and keeps everything', () => {
+describe('special weapons', () => {
+  it.each(SETS)('%s: both weapons at the same tier, A or better, become one that is stronger', set => {
+    const [a, b] = [`${set}-0`, `${set}-1`] as const;
+    for (const tier of [1, 2, 3, 4, 5, 6, 7] as const) {
+      const s = armed(a, tier, { bag: { [`${a}:${tier}`]: 1, [`${b}:${tier}`]: 1 } }), special = infoFor(s).specials.find(x => x.set === set)!;
+      expect(special).toEqual({ set, gun: `${set}-2`, have: [tier, tier], ready: tier >= SPECIAL_FROM ? tier : null });
+      const out = apply(s, { kind: 'fuse', set, tier });
+      if (tier < SPECIAL_FROM) { expect(out).toBeNull(); continue; }
+      expect(out).toMatchObject({ bag: { [`${set}-2:${tier}`]: 1 }, worn: { gun: `${set}-2:${tier}` }, guns: [a, `${set}-2`], form: tier });
+      expect(Object.keys(out!.bag)).toHaveLength(1);
+      expect(power(out!)).toBeGreaterThan(power(s));
+      expect(infoFor(s).powerAfter({ kind: 'fuse', set, tier })).toBe(power(out!));
+      // It brings both halves at once.
+      const run = runConfig(out!, options);
+      expect(run.loadout).toHaveLength(2);
+      expect(new Set(run.loadout).size).toBe(2);
+      expect(run.loadout[0]).toBe(gunWeapon(set, 2));
+      expect(run.effects).toContainEqual({ kind: 'weapon', weapon: run.loadout[1], mul: { power: EVEN[set][2][tier - 1] } });
+    }
+  });
+  it('needs the same tier, grows like any weapon, and never replaces a better one in his hands', () => {
+    const uneven = armed('nix-0', 5, { bag: { 'nix-0:5': 1, 'nix-1:4': 1 } });
+    expect(infoFor(uneven).specials.find(x => x.set === 'nix')).toMatchObject({ have: [5, 4], ready: null });
+    for (const tier of [4, 5] as const) expect(apply(uneven, { kind: 'fuse', set: 'nix', tier })).toBeNull();
+    expect(apply(uneven, { kind: 'fuse', set: 'ghost' as SetId, tier: 5 })).toBeNull();
+    const s = armed('nix-2', 4, { bag: { 'nix-2:4': 1, 'rook-0:4': 2 } });
+    expect(apply(s, { kind: 'merge', item: 'nix-2:4' })).toMatchObject({ form: 5, worn: { gun: 'nix-2:5' }, bag: { 'nix-2:5': 1 } });
+    const better = armed('hive-0', 6, { bag: { 'hive-0:6': 1, 'nix-0:4': 1, 'nix-1:4': 1 } });
+    expect(apply(better, { kind: 'fuse', set: 'nix', tier: 4 })).toMatchObject({ worn: { gun: 'hive-0:6' }, bag: { 'nix-2:4': 1 } });
+  });
+});
+
+describe('helpers and runs', () => {
+  it('builds from owned armour with any weapon and backpack, up to the weakest place, and keeps everything', () => {
     const build = { kind: 'build-hero', set: 'hive' } as const;
     const gear = (set: SetId, tier: ItemTier) => ({ ...full('rook', tier), ...full(set, tier) });
     const partial = bag({ ...gear('hive', 5), 'hive-helmet:5': 0, 'hive-helmet:2': 1 });
     expect(apply(partial, build)).toBeNull();
-    const s = bag({ ...full('rook', 5), ...gear('hive', 5), ...full('isla', 3) });
-    // Rusty is Rook already.
-    expect(infoFor(s).heroes[0]).toMatchObject({ set: 'rook', done: 6, ready: false });
-    expect(apply(s, { kind: 'build-hero', set: 'rook' })).toBeNull();
+    const s: Save = { ...bag({ ...full('rook', 5), ...gear('hive', 5), ...full('isla', 3) }), goal: 'hive' };
     const out = apply(s, build)!;
     expect(out.bag).toEqual(s.bag);
-    expect(out).toMatchObject({ heroes: { hive: 3 }, partner: 'hive', goal: 'juno' });
-    expect(infoFor(out).heroes[3]).toMatchObject({ needs: 6, done: 0, ready: false });
+    expect(out).toMatchObject({ heroes: { hive: 3 }, partner: 'hive' });
+    const hero = (save: Save, set: SetId) => infoFor(save).heroes.find(x => x.set === set);
+    expect(hero(out, 'hive')).toMatchObject({ needs: 6, done: 0, ready: false });
     expect(apply(out, build)).toBeNull();
+    // Any set may fly along, also the one of his weapon.
+    expect(apply(apply(out, { ...build, set: 'rook' })!, { kind: 'partner', set: 'rook' })!.partner).toBe('rook');
     const another = apply(out, { ...build, set: 'isla' })!;
     expect(another).toMatchObject({ partner: 'hive', heroes: { hive: 3, isla: 1 } });
     expect(infoFor(another).heroBonus).toBe('+16%');
@@ -144,175 +243,78 @@ describe('robots and runs', () => {
     const ready = { ...alone, bag: gear('hive', 7) };
     const raised = apply(ready, build)!;
     expect(raised.partner).toBeNull();
-    expect(infoFor(raised).heroes[3]).toMatchObject({ rank: 5, needs: null, ready: false });
+    expect(hero(raised, 'hive')).toMatchObject({ rank: 5, needs: null, ready: false });
     expect(power(raised)).toBeGreaterThan(power(alone));
   });
 
-  it('never offers a robot before robots are open', () => {
-    const early: Save = { ...bag(full('hive', 3)), robot: 0, runs: 3, stagesWon: [] };
+  it('never offers a helper before helpers are open', () => {
+    const early: Save = { ...bag(full('hive', 3)), runs: 3, stagesWon: [] };
     const offered = infoFor(early).heroes.some(h => h.ready);
     expect(offered && !apply(early, { kind: 'build-hero', set: 'hive' })).toBe(false);
   });
 
-  it('keeps the side weapon while no main weapon is worn', () => {
-    const s: Save = { ...bag({ 'rook-pack:3': 1 }, { pack: 'rook-pack:3' }), form: 3, robot: 0, side: 0 };
-    expect(runConfig(s, options).loadout).toEqual(['popgun', 'siege-rocket', 'lance-laser']);
-  });
-
   it('refuses old text without any progress in it', () => {
-    for (const v of [{ version: 3, gear: {} }, { version: 2, paths: {} }, { version: 3, parts: { barrel: {} } }, { version: 4, levels: { core: null } }]) expect(clean(v)).toBeNull();
+    for (const v of [{ version: 3, gear: {} }, { version: 2, paths: {} }, { version: 3, parts: { barrel: {} } }, { version: 4, levels: { core: null } }, { version: 5, levels: { core: null } }]) expect(clean(v)).toBeNull();
   });
 
-  it('carries five different weapons on each of the 24 roads, with their ranks and strengths', () => {
-    const s: Save = { ...bag({ 'rook-gun:7': 1, 'rook-pack:6': 1 }, { gun: 'rook-gun:7', pack: 'rook-pack:6' }),
-      form: 5, robot: 0, side: 1, build: 0, heroes: { hive: 2 }, partner: 'hive' };
-    const run = runConfig(s, options);
-    expect(run.loadout).toEqual(['siege-rocket', 'seeker-missiles', 'arc-coil', 'buzz-blade', 'gravity-charge']);
-    expect(runConfig({ ...s, build: null }, options).loadout.slice(0, 2)).toEqual(['seeker-missiles', 'siege-rocket']);
-    expect(run.ready).toEqual([{ weapon: 'seeker-missiles', rank: 1 }, { weapon: 'arc-coil', rank: 2 }, { weapon: 'buzz-blade', rank: 1 }, { weapon: 'gravity-charge', rank: 1 }]);
-    expect(run.effects).toContainEqual({ kind: 'weapon', weapon: 'gravity-charge', mul: { power: HERO.power[1] } });
-    expect(run.effects).toContainEqual({ kind: 'weapon', weapon: 'buzz-blade', mul: { power: SIDE_POWER } });
-    expect(run.effects).toContainEqual(SET_DEFS[0]!.builds[0].effect);
-    expect(infoFor(s).outfit).toMatchObject({ robot: 'rook', side: 'blade', build: 0, partner: { set: 'hive', rank: 2 } });
-    const names = new Set<string>();
-    for (const way of WAYS) for (const robot of [0, 1] as const) for (const side of [0, 1] as const) for (const build of [0, 1] as const) {
-      const road = clean({ ...s, way, robot, side, build, partner: null })!, own = infoFor(road).road;
-      names.add(own.name);
-      for (const partner of SETS) if (partner !== own.set)
-        expect(new Set(runConfig({ ...road, heroes: { [partner]: 1 }, partner }, options).loadout).size).toBe(5);
+  it('never carries a weapon twice, whatever he combines', () => {
+    for (const gun of RACK) for (const pack of [null, ...SETS]) for (const partner of [null, ...SETS]) for (const tier of isSpecial(gun) ? [4, 7] as const : [1, 5, 7] as const) {
+      const own = armed(gun, tier), key = pack && itemKey(`${pack}-pack`, 3);
+      const s: Save = { ...own, bag: { ...own.bag, ...(key && { [key]: 1 }) }, worn: { ...own.worn, pack: key }, heroes: partner ? { [partner]: 1 } : {}, partner };
+      const { loadout, ready } = runConfig(s, options), third = tier >= 5 || isSpecial(gun);
+      expect(new Set(loadout).size).toBe(loadout.length);
+      expect(loadout.length, `${gun} ${pack} ${partner} ${tier}`).toBeGreaterThanOrEqual(1 + Number(!!pack) + Number(third));
+      expect(ready!.map(r => r.weapon)).toEqual(loadout.slice(1));
+      expect(loadout[0]).toBe(gunWeapon(...gunParts(gun)));
     }
-    expect(names.size).toBe(24);
   });
 
-  it('can bring together the two weapons of every pair on some road', () => {
-    const loadouts = SETS.flatMap(set => ([0, 1] as const).flatMap(side => ([0, 1] as const).flatMap(build => [null, ...SETS.filter(p => p !== set)].map(partner => {
-      const way = WAYS.find(id => WAY_DEFS.find(d => d.id === id)!.sets.includes(set))!, robot = WAY_DEFS.find(d => d.id === way)!.sets.indexOf(set) as 0 | 1;
-      const s: Save = { ...bag({ [`${set}-gun:7`]: 1, [`${set}-pack:7`]: 1 }, { gun: `${set}-gun:7`, pack: `${set}-pack:7` }), form: 7, way, robot, side, build, heroes: partner ? { [partner]: 1 } : {}, partner };
-      return runConfig(s, options).loadout;
-    }))));
+  it('can bring together the two weapons of every pair with some weapon, backpack and helper', () => {
+    const loadouts = RACK.flatMap(gun => SETS.flatMap(pack => [null, ...SETS].map(partner => {
+      const s = armed(gun, 7), key = itemKey(`${pack}-pack`, 7);
+      return runConfig({ ...s, bag: { ...s.bag, [key]: 1 }, worn: { ...s.worn, pack: key }, heroes: partner ? { [partner]: 1 } : {}, partner }, options).loadout;
+    })));
     for (const { id, needs } of PAIRS) expect(loadouts.some(l => needs!.weapons!.every(w => l.includes(w))), id).toBe(true);
   });
-  it('lets a mission for the Rail Driver go on with the weapon that Nix carries now', () => {
-    const nix: Save = { ...bag({ 'nix-gun:3': 1, 'nix-pack:3': 1 }, { gun: 'nix-gun:3', pack: 'nix-pack:3' }), way: 'blade', robot: 0, form: 3, side: 0, build: null, runs: 40 };
-    expect(clean({ ...nix, orders: [{ id: 'rail-damage', progress: 3000 }] })!.orders).toContainEqual({ id: 'gravity-damage', progress: 1500 });
-  });
 
-  it('replaces earlier perks and adds every damage share once on top of bought damage', () => {
-    const s = apply(bag(full('rook', 7)), { kind: 'wear-best' })!;
-    const run = runConfig({ ...s, losses: { 1: 2 }, heroes: { hive: 2, bram: 1 } }, options);
+  it('adds what each item is good at in its tier, and every damage share once on top of bought damage', () => {
+    const s = apply({ ...bag(full('rook', 7)), worn: { ...newSave().worn, gun: 'rook-0:7' } }, { kind: 'wear-best' })!;
+    const run = runConfig({ ...s, form: 7, losses: { 1: 2 }, heroes: { hive: 2, bram: 1 } }, options);
     const stats = (id: string) => run.effects.flatMap(e => e.kind === 'stat' && e.stat === id ? e.amount : []);
     expect(stats('power-size')).toEqual([1]);
-    expect(stats('splash-radius')).toEqual([0.25]);
+    expect(stats('splash-radius').sort()).toEqual([0.25, 0.45]);
     expect(stats('damage')).toHaveLength(2);
-    expect(stats('damage')[1]).toBeCloseTo(6 * (0.25 + 0.25 + 3 * HERO.share + lessonOf(2)));
     expect(infoFor(s).sets).toEqual([{ set: 'rook', pieces: 4 }]);
+    const shares = FORMS.reduce((sum, f) => sum + f.share, 0) + 0.25 + 0.25 + 3 * HERO.share + lessonOf(2);
+    expect(stats('damage')[1]! / shares).toBeCloseTo(1 + stats('damage')[0]!, 5);
   });
 
   it('raises power even when a higher tier breaks a set', () => {
     for (const slot of SLOTS) {
-      const item: ItemKey = itemKey('nix', slot, 4);
-      const s = bag({ ...full('juno', 3), [item]: 1 }, bySlot(k => itemKey('juno', k, 3)));
+      const item: ItemKey = itemKey(place('nix', slot), 4);
+      const s = bag({ ...full('juno', 3), [item]: 1 }, bySlot(k => itemKey(place('juno', k), 3)));
       expect(infoFor(s).powerAfter({ kind: 'wear', slot, item }), slot).toBeGreaterThan(power(s));
     }
   });
 });
 
-describe('evolution', () => {
-  const at = (tier: ItemTier, odd: ItemTier = tier): Save => {
-    const worn = Object.fromEntries(SLOTS.map((slot, i) => [slot, itemKey(slot === 'gun' || slot === 'pack' ? 'rook' : SETS[i]!, slot, slot === 'glove' ? odd : tier)])) as Record<ItemSlot, ItemKey>;
-    return { ...newSave(), way: 'missile', robot: 0, build: 0, guns: ['rook-0'], goal: 'hive', coins: 10000, worn: { ...newSave().worn, ...worn }, bag: Object.fromEntries(Object.values(worn).map(key => [key, 1])) };
-  };
-  it('needs all six places at the next tier, from any mix of sets', () => {
-    expect(infoFor(at(2, 1)).form).toMatchObject({ form: 1, needs: 2, asks: 'robot', done: 5, ready: false });
-    expect(apply(at(2, 1), { kind: 'evolve' })).toBeNull();
-    const next = apply(at(2), { kind: 'evolve', choice: 0 })!;
-    expect(next.form).toBe(2);
-    expect(infoFor(next).form).toMatchObject({ needs: 3, asks: 'side' });
-    expect(apply(next, { kind: 'evolve', choice: 0 })).toBeNull();
-    // Better items than needed: a second tap must not answer the next question.
-    const twice = apply(at(5), { kind: 'evolve', choice: 0, from: 1 })!;
-    expect(twice).toMatchObject({ form: 2, robot: 0, side: null });
-    expect(apply(twice, { kind: 'evolve', choice: 0, from: 1 })).toBeNull();
-    expect(apply(twice, { kind: 'evolve', choice: 0, from: 2 })).toMatchObject({ form: 3, side: 0 });
-  });
-  it('asks for a robot, a side path and a build on the way, uses nothing up, and always pays', () => {
-    let s = at(7);
-    const names = [infoFor(s).road.name];
-    for (let form = 2; form <= FORMS.length; form++) {
-      const { asks } = infoFor(s).form;
-      if (asks) expect(apply(s, { kind: 'evolve' })).toBeNull();
-      const next = apply(s, { kind: 'evolve', ...(asks && { choice: 1 }) })!;
-      expect(next.form).toBe(form);
-      expect(power(next)).toBeGreaterThan(power(s));
-      expect(outfit(next).form).toBe(form);
-      expect(SLOTS.map(slot => tierOf(next.worn[slot]))).toEqual(SLOTS.map(() => 7));
-      names.push(infoFor(next).road.name);
-      expect(clean(next)).toEqual(next);
-      s = next;
-    }
-    expect(names).toEqual(['Rocket Rusty', 'Little Hive', 'Blade Hive', 'Steel Blade Hive', 'Stormcaller', 'Blazing Stormcaller', 'Prism Stormcaller']);
-    expect(s).toMatchObject({ robot: 1, side: 1, build: 1, goal: 'rook', worn: { gun: 'hive-gun:7', pack: 'hive-pack:7', core: at(7).worn.core } });
-    expect(infoFor(s).form).toMatchObject({ needs: null, asks: null, ready: false });
-    const bare = { ...s, worn: newSave().worn };
-    expect(clean(bare)!.form).toBe(7);
-    expect(clean({ ...bare, form: 99 })!.form).toBe(7);
-    expect(clean({ ...bare, form: undefined })).toMatchObject({ form: 1, robot: 1, side: null, build: 1 });
-    expect(clean({ ...bare, way: 'ghost' })).toMatchObject({ form: 1, way: null, robot: null });
-  });
-  it('changes the side path for coins, and nothing else', () => {
-    const s: Save = { ...at(5), form: 4, robot: 0, side: 0, build: 0 }, { price } = infoFor(s).road;
-    expect(apply({ ...s, coins: price - 1 }, { kind: 'change', ask: 'side', to: 1 })).toBeNull();
-    expect(apply(s, { kind: 'change', ask: 'side', to: 0 })).toBeNull();
-    expect(apply(s, { kind: 'change', ask: 'side', to: 1 })).toEqual({ ...s, side: 1, coins: s.coins - price });
-  });
-});
-
-describe('twelve weapons', () => {
-  const own: Save = { ...newSave(), runs: 40, form: 4, way: 'missile', robot: 0, side: 0, build: 0, guns: ['rook-0', 'isla-1'], goal: 'hive', heroes: { isla: 2, bram: 1 }, partner: 'isla',
-    worn: { ...newSave().worn, gun: 'rook-gun:5', pack: 'rook-pack:4' }, bag: { 'rook-gun:5': 1, 'rook-gun:2': 2, 'rook-pack:4': 1 } };
-  it('swaps for free, keeps the tier, and path, suit and backpack follow', () => {
-    const s = apply(own, { kind: 'arm', gun: 'isla-1' })!;
-    expect(s).toMatchObject({ way: 'laser', robot: 1, build: 1, side: 0, form: 4, coins: own.coins, partner: 'bram', levels: own.levels, worn: { gun: 'isla-gun:5', pack: 'isla-pack:4' }, bag: { 'isla-gun:5': 1, 'isla-gun:2': 2, 'isla-pack:4': 1 } });
-    expect(clean(s)).toEqual(s);
-    expect(runConfig(s, options).robot).toBe('isla');
-    expect(runConfig(s, options).loadout.slice(0, 2)).toEqual(['cryo-beam', 'lance-laser']);
-    expect(apply(s, { kind: 'arm', gun: 'rook-0' })).toMatchObject({ way: own.way, robot: 0, build: 0, bag: own.bag, worn: own.worn, guns: own.guns });
-  });
-  it('puts the best gun he owns into empty hands', () => {
-    const empty: Save = { ...own, worn: { ...own.worn, gun: null } };
-    expect(infoFor(empty).guns.some(g => g.held)).toBe(false);
-    expect(apply(empty, { kind: 'arm', gun: 'rook-0' })!.worn.gun).toBe('rook-gun:5');
-    expect(apply(empty, { kind: 'arm', gun: 'isla-1' })!.worn.gun).toBe('isla-gun:5');
-  });
-  it('leaves the strength of a helper alone when it brings one of the suit\'s own weapons', () => {
-    const nix: Save = { ...own, way: 'blade', robot: 0, build: 0, side: 0, guns: ['nix-0'], heroes: { bram: 1 }, partner: 'bram', worn: { ...newSave().worn, gun: 'nix-gun:7' }, bag: { 'nix-gun:7': 1 } };
-    const { loadout, effects } = runConfig(nix, options), last = loadout.at(-1);
-    expect(loadout).toContain('buzz-blade');
-    expect(effects.filter(e => e.kind === 'weapon' && e.weapon === last && e.mul?.power)).toHaveLength(1);
-  });
-  it('keeps a mission that has begun through every swap', () => {
-    const s: Save = { ...own, stagesWon: [1, 2, 3, 4, 5], partner: null, side: null, worn: { ...own.worn, pack: null }, orders: [{ id: 'fusion-2', progress: 1 }] };
-    expect(apply(s, { kind: 'arm', gun: 'isla-1' })!.orders).toContainEqual({ id: 'fusion-2', progress: 1 });
-  });
-  it('refuses a weapon that is not found, or that he holds', () => {
-    expect(apply(own, { kind: 'arm', gun: 'nix-0' })).toBeNull();
-    expect(apply(own, { kind: 'arm', gun: 'rook-0' })).toBeNull();
-    expect(apply(newSave(), { kind: 'arm', gun: 'rook-0' })).toBeNull();
-  });
-  it('gives every weapon the same power, its own main gun and its own words from the first tier', () => {
-    const seen = new Set<string>(), rack = RACK.map(gun => {
-      const s = apply({ ...own, heroes: {}, partner: null, way: 'missile', robot: 0, build: gun === 'rook-0' ? 1 : 0, guns: RACK, form: 1, side: null }, { kind: 'arm', gun })!, { loadout, effects } = runConfig(s, options);
+describe('the rack', () => {
+  it('gives every weapon the same power, its own name and its own words from the first tier', () => {
+    const seen = new Set<string>(), values = PLAIN.map(gun => {
+      const s = armed(gun), { loadout, effects } = runConfig(s, options);
       seen.add(JSON.stringify([loadout[0], effects]));
       return power(s);
     });
-    expect(new Set(rack).size).toBe(1);
+    expect(new Set(values).size).toBe(1);
     expect(seen.size).toBe(12);
-    expect(new Set(infoFor(own).guns.map(g => g.name)).size).toBe(12);
-    expect(infoFor(own).guns.filter(g => g.found).map(g => g.gun)).toEqual(['rook-0', 'isla-1']);
+    const { guns } = infoFor(armed('rook-0', 3, { guns: ['rook-0', 'isla-1'] }));
+    expect(new Set(guns.map(g => g.name)).size).toBe(18);
+    expect(guns.filter(g => g.found).map(g => [g.gun, g.best])).toEqual([['rook-0', 'rook-0:3'], ['isla-1', null]]);
+    expect(guns.filter(g => g.stage === null).map(g => g.gun)).toEqual(RACK.filter(isSpecial));
   });
-  it('is handed over by the boss once, and a chest replaces one he has already', () => {
-    expect(new Set(Object.values(GUN_STAGES)).size).toBe(12);
-    const fresh = { ...newSave(), runs: 4, way: 'laser', robot: 0, build: 0, guns: ['juno-0'], worn: { ...newSave().worn, gun: 'juno-gun:1' }, bag: { 'juno-gun:1': 1 } } as Save;
+
+  it('gets a weapon from the boss once, in the tier of his own, and a chest if he has had it', () => {
+    const fresh = armed('juno-0', 3, { runs: 4 });
     const beat = (s: Save, stage: number, won = true) => finishRun(s, {
       config: runConfig(s, { ...options, stage }), won, wavesCleared: 15, ticks: 1, level: 1, kills: 0, hp: 0, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0,
       maxHp: 85, bombs: { popped: 0, landed: 0 }, perfects: 0, powerDamage: 0, damageByWeapon: {}, damageByTurret: {}, coins: 0,
@@ -321,17 +323,54 @@ describe('twelve weapons', () => {
     expect(beat(fresh, 1, false).rewards.gun).toBeNull();
     const first = beat(fresh, 1);
     expect(first.rewards.gun).toBe('hive-0');
-    expect(first.save.guns).toEqual(['juno-0', 'hive-0']);
-    expect(first.save.way).toBe('laser');
+    expect(first.rewards.items.at(-1)).toBe('hive-0:3');
+    expect(first.save.guns).toContain('hive-0');
+    expect(gunTier(first.save, 'hive-0')).toBe(3);
+    expect(heldGun(first.save)).toBe('juno-0');
     expect(infoFor(first.save).stages[0]!.gun).toBeNull();
     expect(beat(first.save, 1).rewards.gun).toBeNull();
     const again = beat({ ...first.save, stagesWon: [1, 2, 3, 4, 5, 6] }, 7).rewards;
     expect(again.gun).toBeNull();
     expect(again.crates).toContainEqual({ crate: 'prime', why: 'You have the boss’s weapon' });
   });
-  it('gives older saves the weapon they hold and those of every boss they beat', () => {
-    const old = { ...own, stagesWon: [1, 2, 3], guns: undefined };
-    expect(clean(old)!.guns).toEqual(['hive-0', 'nix-0', 'juno-1', 'rook-0']);
-    expect(clean({ ...own, guns: ['ghost', 'isla-1', 'isla-1'] })!.guns).toEqual(['isla-1', 'rook-0']);
+});
+
+describe('the save before weapons were items', () => {
+  const v4 = { ...newSave(), version: 4, runs: 40, coins: 77, form: 4, way: 'missile', robot: 0, side: 1, build: 0, guns: ['rook-0', 'isla-1', 'nix-0'], goal: 'hive', heroes: { isla: 2 }, partner: 'isla',
+    worn: { ...newSave().worn, gun: 'rook-gun:5', pack: 'rook-pack:4', core: 'juno-core:3' }, bag: { 'rook-gun:5': 1, 'rook-gun:2': 2, 'rook-pack:4': 1, 'juno-core:3': 2, 'ghost-gun:2': 4 } };
+  it('keeps the weapon in his hands, gives the others in the same tier, and loses nothing', () => {
+    const s = clean(v4)!;
+    expect(s).toMatchObject({ version: 5, coins: 77, form: 5, guns: ['rook-0', 'isla-1', 'nix-0'], heroes: { isla: 2 }, partner: 'isla', worn: { gun: 'rook-0:5', pack: 'rook-pack:4', core: 'juno-core:3' } });
+    expect(s.bag).toEqual({ 'rook-0:5': 1, 'rook-0:2': 2, 'isla-1:5': 1, 'nix-0:5': 1, 'rook-pack:4': 1, 'juno-core:3': 2 });
+    expect(clean(s)).toEqual(s);
+    expect(s).not.toHaveProperty('way');
   });
+  it('knows every road, and never lets him become smaller', () => {
+    (['missile', 'laser', 'blade'] as const).forEach((way, w) => {
+      for (const robot of [0, 1] as const) for (const build of [0, 1, null] as const) {
+        const set = [['rook', 'hive'], ['juno', 'isla'], ['nix', 'bram']][w]![robot]!, key = `${set}-gun:3`;
+        const s = clean({ ...v4, way, robot, build, form: 7, guns: [`${set}-${build ?? 0}`], worn: { gun: key }, bag: { [key]: 1 } })!;
+        expect(s).toMatchObject({ form: 7, worn: { gun: `${set}-${build ?? 0}:3` } });
+      }
+    });
+  });
+  it('finds the weapons of beaten bosses if the rack was not saved yet, and takes the best gun into empty hands', () => {
+    const s = clean({ ...v4, stagesWon: [1, 2, 3], guns: undefined, worn: { ...v4.worn, gun: null } })!;
+    expect([...s.guns].sort()).toEqual(['hive-0', 'juno-1', 'nix-0', 'rook-0']);
+    expect(s.worn.gun).toBe('rook-0:5');
+  });
+  it('leaves an unarmed player unarmed', () => {
+    const s = clean({ ...v4, runs: 1, form: 1, way: null, robot: null, build: null, guns: [], worn: {}, bag: { 'isla-core:1': 1 }, heroes: {}, partner: null })!;
+    expect(s).toMatchObject({ form: 1, guns: [], worn: { gun: null }, bag: { 'isla-core:1': 1 } });
+  });
+  it('repairs a save that names weapons it does not own', () => {
+    const s = clean({ ...newSave(), runs: 9, guns: ['ghost', 'isla-1', 'isla-1'], worn: { gun: 'nix-0:4' }, form: 99 })!;
+    expect(s).toMatchObject({ guns: ['isla-1'], worn: { gun: 'isla-1:1' }, bag: { 'isla-1:1': 1 }, form: 7 });
+  });
+});
+
+it('hands out all twelve weapons in the first half of the campaign', () => {
+  expect(new Set(Object.values(GUN_STAGES))).toEqual(new Set(PLAIN));
+  expect(Math.max(...Object.keys(GUN_STAGES).map(Number))).toBeLessThanOrEqual(STAGES.length / 2);
+  expect(SET_DEFS.every(d => d.builds.length === 3)).toBe(true);
 });

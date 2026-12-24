@@ -105,9 +105,51 @@ function sling(i: Tier) {
     (i >= 3 ? tube('M-33 8L-44 -44L-8 -43V-25', c, 9) + hub(-42, -45, 11, 11, t) : '') +
     xy(d, 0, scale(.61 + .087 * i, rock + cup));
 }
+// Volcano. The two hoops stop short of the fuse, leaving the fault exposed.
+function magma(i: Tier) {
+  const fault = 'M-33 -88L-14 -49L-24 -23L10 -4L-12 23L3 47L-22 90M10 -4L45 -17L59 -47L85 -37M-12 23L-51 19L-82 43';
+  return p('M-96 -11L-81 -54L-41 -89L6 -98L56 -84L90 -45L99 8L75 63L29 94L-26 96L-70 68L-94 28Z', '#674454', 9) +
+    f('M-91 -12L-64 -45L-48 7L-12 41L40 40L87 8L69 59L27 89L-25 91L-66 64L-89 26Z', '#362636') +
+    f('M-75 -52L-40 -84L7 -92L50 -79L24 -55L-22 -60L-42 -43Z M50 -9L83 -34L92 5L68 21Z', '#d68b5c') +
+    line(fault, '#b72221', i >= 6 ? 29 : 18) + line(fault, i >= 6 ? hot : ember, i >= 6 ? 19 : 11) +
+    line(fault, i === 7 ? wl : sun, i >= 6 ? 8 : 4) +
+    (i >= 6 ? disc(6, 0, 49, 'url(#amber)', 0) : '') +
+    facet('M-80 -57Q-34 4 -74 65L-51 81Q-7 9 -60 -76Z', m,
+      'M-48 4L-35 12L-51 78L-72 63Z', 'M-72 -56L-60 -68L-44 -35L-56 -31Z', '', 5) +
+    facet('M-91 30Q-7 87 96 9L84 48Q-7 112 -77 60Z', m,
+      'M-85 38L-11 64L-19 80L-76 58Z', 'M27 53L71 31L63 52L30 70Z', '', 5) +
+    hub(-54, 59, 16, 16, trim(i)) + stud(-54, 59, m, 7) + stud(48, 52, ml, 6) + stud(-47, -17, ml, 6);
+}
+
+function volcano(i: Tier) {
+  const metal = trim(i), open = i === 7, size = i === 4 ? .79 : i === 5 ? .87 : i === 6 ? .94 : 1;
+  const jaw = facet('M-274 26L-216 48L-165 88L-94 93L-61 71L-73 106L-153 124L-239 102Z', metal,
+    'M-258 46L-210 84L-149 110L-75 96L-76 104L-154 121L-236 100Z', 'M-183 79L-143 95L-91 96L-137 103Z') +
+    p('M-224 67L-172 93L-192 103L-233 91Z', orange, 4) +
+    (i >= 6 ? line('M-167 109L-139 112L-88 101', sun, 6) : '');
+  const fin = facet('M-156 73Q-241 93 -328 178L-301 80L-244 28Z', metal,
+    'M-321 163L-298 82L-252 45L-276 100Z', 'M-282 103L-231 61L-182 73Z') +
+    p('M-305 141L-286 87L-214 63Z', orange, 5) + f('M-293 124L-279 92L-244 81Z', bl);
+  const shell = p('M0 0Q-27 -61 -108 -84Q-69 0 -108 84Q-34 63 0 0Z', orange, 8) +
+    f('M-8 5Q-43 64 -101 78L-90 39Z', '#ae321d') + f('M-97 -77Q-55 -61 -31 -36L-85 -49Z', bl) +
+    p('M-38 -47Q-17 -32 0 0Q-13 28 -38 46Q-20 0 -38 -47Z', metal, 5) +
+    line('M-81 -64L-60 -54', wl, 6) + line('M-101 -78Q-62 0 -101 78', metal, 10);
+  return scale(size,
+    box(-317, -46, 168, 92, 16, m, 8) + band(-311, -56, 24, 112, metal, 6) +
+    (i >= 5 ? fin + g('scale(1 -.81)', fin) : '') +
+    e(-208, 0, 47, 94, m, 8) + e(-200, 0, 36, 84, ember) +
+    xy(-142, 0, magma(i), 54) + shell +
+    repeat([1, -1], sign => g('scale(1 ' + sign + ')', xy(-227, 75, xy(227, -75, jaw), open ? (sign > 0 ? 9 : 3) : 0) +
+      tube('M-282 26L-227 75', m, 21) + line('M-275 32L-234 68', i >= 6 ? hot : ml, 8) +
+      hub(-227, 75, 19, 19, metal, 6) + stud(-227, 75, m, 8))) +
+    xy(-257, 0, tank(i, true)) +
+    (open ? xy(-295, 78, mark(0, 0, wl, 1.1), 69) : ''));
+}
+
 function gun(i: Tier, build: Build) {
   const d=reach(i), t=trim(i);
   const grip=box(-15,-48,30,88,7,ls,7)+band(0,28,38,13,t);
+  if (i >= 4 && build === 2) return grip + xy(d, -39, volcano(i));
   if(i>=5) return grip+xy(d,-39,scale(i===5?.85:i===6?.93:1,build===1?catapult(i):rocket(i)));
   return grip + xy(0, -39, build === 1 ? sling(i) : launcher(i));
 }
@@ -118,7 +160,8 @@ function pack(i: Tier, build: Build, flying: boolean) {
   const pipe=(x:number,y:number)=>xy(x,y,
     tube('M0 135V3Q0 -19 -30 -26L-50 -31',c,29)+line('M8 116V2Q8 -22 -31 -33',cl,5)+
     band(0,13,40,16,t)+xy(-47,-31,band(0,-9,51,20,t,5)+e(0,-10,26,8,is),-68));
-  const glow=stone?ember:hot;
+  const special = build === 2 && i >= 5;
+  const glow=stone || special ? ember:hot;
   return (flying||i>=6?p('M-29 94L-22 156L-13 143L0 194L23 132L28 95Z',glow,4)+
     f('M-19 108L-9 130L-1 160L16 108Z',wl):'')+
     (i>=2?pipe(18,i>=5?-169:-140)+pipe(-35,i>=4?-128:-88):'')+
@@ -128,6 +171,7 @@ function pack(i: Tier, build: Build, flying: boolean) {
     band(0,-47,115,23,t)+band(0,46,116,22,t,6)+
     (i>=3?band(0,-23,107,69,metal(i),5)+
       repeat([-36,-18,0],x=>line('M'+x+' -9v41',is,12)+line('M'+x+' -7v36',i>=6?glow:cs,6)):'')+
+    (special ? xy(-25, 9, scale(.49, magma(i))) + band(-25, 45, 80, 16, t, 6) : '') +
     (i>=7?line('M-42 104H39',sun,5)+stud(-39,57):'');
 }
 function wings(i: Tier, build: Build) {
@@ -135,6 +179,22 @@ function wings(i: Tier, build: Build) {
   const t=trim(i), open=i===4?.55:i===5?.76:i===6?.91:1;
   const arm=tube('M0 32L-80 -76L-153 -58',m,27)+tube('M0 32L-143 -55',t,12)+
     hub(-80,-76,18,18,t)+stud(-80,-76);
+  if (build === 2 && i >= 5) {
+    // The loading piston swings a live round out by the collar.
+    const round = p('M-35 15L-71 96L0 68L71 96L34 12Z', t) +
+      f('M-59 81L-34 33L-26 62Z M59 81L34 33L26 62Z', orange) +
+      band(0, 37, 68, 44, m, 6) + band(0, 72, 77, 14, t) +
+      scale(.57, magma(i)) + p('M-47 -30Q-31 -84 0 -116Q33 -80 47 -30Q0 -53 -47 -30Z', orange) +
+      f('M4 -100L29 -52L11 -59Z', bl) + line('M-41 -36Q0 -55 41 -36', t, 9);
+    const loader = tube('M0 32L-94 -114L-194 -87', m, 29) + tube('M-14 20L-166 -83', t, 13) +
+      tube('M-14 20L-90 -31', c, 22) + line('M-23 17L-86 -26', bl, 5) + hub(-94, -114, 20, 20, t, 6) + stud(-94, -114, m, 9) +
+      xy(-201, -32, round, -16) + hub(-181, -86, 17, 17, m) + stud(-181, -86, t, 8);
+    // Drop the far elbow below the tail fin as the rail deploys.
+    const drop = i === 5 ? 218 : 191;
+    return scale(open, tube('M0 32L296 83L436 ' + (drop + 21), m, 27) + loader +
+      xy(433, drop, g('scale(-.68 .68)', loader), -8) +
+      hub(436, drop + 21, 16, 16, t, 6) + stud(436, drop + 21, m, 7));
+  }
   if(build===1&&i>=5) {
     const crane=arm+band(-151,-75,32,90,c)+xy(-154,39,scale(.62,boulder(i)))+
       p('M-195 55L-209 -9L-160 -40L-108 -6L-108 23L-130 1L-157 -10L-183 4Z',t,6)+hub(-156,-25,17,17,m)+stud(-156,-25);
@@ -224,7 +284,9 @@ function helmet(i: Tier, build: Build) {
     'M-64 -19L-68 -44L-38 -59L7 -42L48 -41Z','M-30 -68L15 -73L48 -58L23 -60Z')+
     (i===1?xy(-24,-49,box(-17,-11,34,22,3,ls)+line('M-9 -12V-5M3 -12V-5M3 6V13',w,3),-18):'')+
     (i>=3?line('M-50 -46L1 -54L51 -49',orange,10):'');
-  return (i>=5?g('scale(.76 1)',stack):cap)+
+  const furnace = i >= 5 && build === 2 ? p('M-46 -87L-74 -65L-39 -56H38L61 -80L40 -84Z', orange, 5) +
+    xy(-9, -70, scale(.24, magma(i))) + line('M-38 -48H29', t, 6) : '';
+  return (i>=5?g('scale(.76 1)',stack):cap)+ furnace +
     p('M-75 -20Q-17 -44 57 -43L91 -30L73 -20Q14 -33 -60 -7Z',i>=2?t:ls,5)+
     (i>=4?tube('M-61 9L-68 -44L-50 -51',b,10)+hub(-45,-52,13,11,t)+disc(-41,-54,6,hot,2):'');
 }

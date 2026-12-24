@@ -14,7 +14,7 @@ function memory() {
 
 const run: HistoryRun = {
   stage: 1, endless: false, wave: 15, won: true, left: false, bossLeft: 0, seconds: 162, speed: 2,
-  robot: 'rook', build: 0, side: 'laser', form: 5, power: 1234, main: 'siege-rocket',
+  robot: 'rook', build: 0, form: 5, power: 1234, main: 'siege-rocket',
   taken: ['power', 'power', 'plan-fire'], passed: ['repair', 'power'], hurtBy: { bolt: 3 }, damageByWeapon: { 'siege-rocket': 101.2 },
 };
 
@@ -57,7 +57,7 @@ it('ignores denied reads and full writes, and makes room for progress first', ()
   expect(meta.exportText()).toBe(before);
   const write = box.setItem;
   box.setItem = (k, v) => {
-    if (k.startsWith('prismwatch.v3') && box.getItem('prismwatch.history')) denied();
+    if (k.startsWith('prismwatch.v5') && box.getItem('prismwatch.history')) denied();
     write(k, v);
   };
   meta.act({ kind: 'settings', settings: { speed: 4 } });

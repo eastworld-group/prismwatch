@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SETS, SLOTS, type CardEffect, type CardId, type MetaAction, type RunResult, type Save } from '../contracts';
+import { ITEM_TIERS, SETS, SLOTS, type CardEffect, type CardId, type MetaAction, type RunResult, type Save } from '../contracts';
 import { LESSON, lessonOf, ECONOMY, PLANS_FROM, SCAR, LOOT, slotCost, STAGES, starPay, STAR_FAMILY, STAR_GOALS, MILESTONES, SLOT_MAX, SLOT_DEFS, turretCost, TURRET_MAX, TURRETS } from '../data';
 import { Rng } from '../sim/rng';
 import { power } from './config';
@@ -130,7 +130,8 @@ describe('a career', () => {
     const win = result(s, 15, { won: true, coins: 81, elites: 3, kills: 180, bosses: ['rivetmaw'] });
     const out = finishRun(s, win);
     expect(pack(s)).toBe(original);
-    expect(out.rewards.items).toHaveLength(Math.floor(15 / LOOT.wavesPerPiece) + Math.min(win.elites, LOOT.fromElites) + 1);
+    expect(out.rewards.items).toHaveLength(Math.floor(15 / LOOT.wavesPerPiece) + Math.min(win.elites, LOOT.fromElites) + 2);
+    expect(out.rewards.items.at(-1)).toBe('hive-0:1');
     expect(out.rewards.parts.reduce((n, p) => n + p.amount, 0)).toBe(out.rewards.coins);
     expect(out.save.coins - s.coins).toBe(out.rewards.coins);
     expect(out.rewards.parts).toContainEqual({ label: 'Found in battle', amount: 81 });
@@ -230,7 +231,7 @@ describe('storage', () => {
     box.data.set('prismwatch.save.a', original);
     box.data.set('prismwatch.save.b', pack(asSave({ ...legacy, revision: 8, settings: {} })));
     const m = createMeta(box);
-    expect(m.save).toMatchObject({ way: null, coins: 0, runs: 0, settings: { speed: 2, shake: false } });
+    expect(m.save).toMatchObject({ guns: [], coins: 0, runs: 0, settings: { speed: 2, shake: false } });
     expect(m.importText(toText(legacy))).toBe(false);
     m.act(speed);
     expect(box.data.get('prismwatch.save.a')).toBe(original);
@@ -238,10 +239,11 @@ describe('storage', () => {
   });
 
   it('takes over the save of the version before the weapons, and an older tab cannot undo it', () => {
-    const box = memory(), before = Object.fromEntries(Object.entries(rich({ revision: 70, coins: 321, stagesWon: [1, 2] })).filter(([k]) => k !== 'guns' && k !== 'paid')), old = pack(before as unknown as Save);
+    const box = memory(), base = Object.fromEntries(Object.entries(rich({ revision: 70, coins: 321, stagesWon: [1, 2] })).filter(([k]) => k !== 'guns' && k !== 'paid')),
+      before = { ...base, version: 4, way: 'laser', robot: 0, build: null, worn: { gun: 'juno-gun:2' }, bag: { 'juno-gun:2': 1 } }, old = pack(before as unknown as Save);
     box.data.set('prismwatch.v2.a', old);
     const m = createMeta(box);
-    expect(m.save).toMatchObject({ coins: 321, guns: ['hive-0', 'nix-0'] });
+    expect(m.save).toMatchObject({ coins: 321, guns: ['juno-0', 'hive-0', 'nix-0'], worn: { gun: 'juno-0:2' } });
     m.finish(result(m.save, 5), 9);
     expect(box.data.get('prismwatch.v2.a')).toBe(old);
     box.data.set('prismwatch.v2.b', pack({ ...before, revision: 99, coins: 0 } as unknown as Save));
@@ -252,14 +254,14 @@ describe('storage', () => {
     const box = memory(), m = createMeta(box);
     m.act({ kind: 'seen', id: '⚙ é' });
     m.act(speed);
-    box.data.set('prismwatch.v3.a', box.data.get('prismwatch.v3.a')!.slice(0, -2));
+    box.data.set('prismwatch.v5.a', box.data.get('prismwatch.v5.a')!.slice(0, -2));
     expect(loadSave(box)).toMatchObject({ revision: 1, seen: ['⚙ é'] });
     const other = createMeta(memory());
     expect(other.importText(m.exportText())).toBe(true);
     expect(other.save).toEqual({ ...m.save, revision: 1 });
     const before = other.save;
     for (const text of ['', 'unknown', m.exportText().slice(3), toText(asSave({ version: 2 })),
-      toText(asSave({ ...m.save, version: 5 })), toText(asSave({ ...m.save, levels: {} }))]) {
+      toText(asSave({ ...m.save, version: 6 })), toText(asSave({ ...m.save, levels: {} }))]) {
       expect(other.importText(text)).toBe(false);
       expect(other.save).toBe(before);
     }
@@ -363,12 +365,12 @@ describe('save upgrades', () => {
         for (const fork of [0, 1]) {
           const set = fork && level >= 11 ? second : first;
           const s = clean({ ...old, path, paths: { [path]: level }, forks: { [path]: [fork] } })!;
-          expect(s).toMatchObject({ version: 4, revision: 4, coins: 120, way: path, robot: Number(set === second), goal: set === first ? second : first, achievements: ['slotMax-5'],
+          expect(s).toMatchObject({ version: 5, revision: 4, coins: 120, form: tier, achievements: ['slotMax-5'],
             levels: { gun: 9, pack: 11, armour: 12, core: 13, helmet: 14, glove: 15 },
-            worn: { gun: `${set}-gun:${tier}`, pack: level >= 8 ? `${set}-pack:${tier - 1}` : `${set}-pack:3`,
+            worn: { gun: `${set}-0:${tier}`, pack: level >= 8 ? `${set}-pack:${tier - 1}` : 'hive-pack:3',
               armour: 'rook-armour:1', core: 'isla-core:4', helmet: 'bram-helmet:5', glove: 'juno-glove:2' } });
-          expect(s.bag[`${set}-gun:2`]).toBe(tier === 2 ? 7 : 6);
-          expect(s.bag[`${set}-pack:3`]).toBe(tier === 4 ? 2 : 1);
+          expect(s.bag[`${set}-0:2`]).toBe(tier === 2 ? 7 : 6);
+          expect(s.bag[`${set}-pack:3`] ?? 0).toBe(Number(tier === 4) + Number(set === 'hive'));
           expect(s.orders).toContainEqual({ id: 'kills-150', progress: 10 });
           expect(s.turrets['cold-lamp']).toBe(4);
           expect(clean(s)).toEqual(s);
@@ -378,29 +380,28 @@ describe('save upgrades', () => {
 
   it('keeps inactive paths as weapons of the active one and refunds shared weapons just once', () => {
     const s = clean({ ...old, paths: { missile: 8, laser: 20, blade: 16 }, path: 'laser', forks: { blade: [1] } })!;
-    expect(s.bag).toMatchObject({ 'juno-gun:2': 7, 'juno-pack:1': 1, 'juno-gun:6': 1, 'juno-pack:5': 1, 'juno-gun:5': 1, 'juno-pack:4': 1 });
+    expect(s.bag).toMatchObject({ 'juno-0:2': 7, 'juno-0:6': 1, 'juno-pack:5': 1, 'juno-0:5': 1, 'bram-pack:4': 1 });
     expect(s.coins).toBe(120);
-    expect(s.worn.gun).toBe('juno-gun:6');
+    expect(s.worn.gun).toBe('juno-0:6');
   });
 
-  it('lets an unarmed player choose after two runs and upgrades an old Storm pilot through version 3', () => {
+  it('gives a player without a path the weapon he owns and upgrades an old Storm pilot through version 3', () => {
     const s = clean({ ...old, runs: 2 })!;
-    expect(s.worn.gun).toBeNull();
-    expect(s.bag['hive-gun:2'] ?? s.bag['rook-gun:2']).toBe(6);
-    expect(act(s, { kind: 'choose-way', way: 'blade' }).worn.gun).toBe('nix-gun:1');
+    expect(s).toMatchObject({ guns: ['rook-0'], worn: { gun: 'rook-0:2' } });
+    expect(s.bag['hive-0:2'] ?? s.bag['rook-0:2']).toBe(6);
     const v2 = clean({ ...old, version: 2, paths: { storm: 1, missile: 10 }, robot: 'bram' })!;
-    expect(v2.worn.gun).toBe('bram-gun:4');
-    expect(v2.bag['bram-gun:4']).toBe(2);
+    expect(v2.worn.gun).toBe('bram-0:4');
+    expect(v2.bag['bram-0:4']).toBe(2);
     expect(clean(v2)).toEqual(v2);
   });
 
   it('repairs damaged inventories, partners, pads and settings without dropping valid progress', () => {
     const s = clean({ ...rich(), goal: 'ghost', levels: { core: 900, gun: -3 }, bag: { 'rook-core:2': 1.9, 'ghost-core:1': 9, 'juno-pack:1': -3 },
-      worn: { core: 'rook-core:2', helmet: 'rook-core:2', gun: 'rook-gun:3' }, heroes: { nix: 999, ghost: 1 }, partner: 'rook',
+      worn: { core: 'rook-core:2', helmet: 'rook-core:2', gun: 'rook-0:3' }, heroes: { nix: 999, ghost: 1 }, partner: 'rook',
       settings: { sound: 999, effects: -1 }, stagesWon: [1, 1, 77], turrets: { 'cold-lamp': 100, 'chatter-gun': -3, ghost: 5 },
       pads: ['cold-lamp', 'ghost', 'cold-lamp', 'chatter-gun', 'extra'] })!;
     expect(s).toMatchObject({ coins: 100000, levels: { core: SLOT_MAX, gun: 1 }, worn: { core: 'rook-core:2', helmet: null, gun: null },
-      goal: 'hive', partner: null, settings: { sound: 1, effects: 0.3 }, stagesWon: [1], pads: ['cold-lamp', null, null, null] });
+      goal: 'rook', partner: null, settings: { sound: 1, effects: 0.3 }, stagesWon: [1], pads: ['cold-lamp', null, null, null] });
     expect(s.bag).toEqual({ 'rook-core:2': 1 });
     expect(s.heroes).toEqual({ nix: 5 });
     expect(s.turrets).toEqual({ 'cold-lamp': TURRET_MAX });
@@ -411,16 +412,16 @@ describe('save upgrades', () => {
 it('keeps inventory, prices, power previews and save round trips consistent over 3000 random turns', () => {
   const rng = new Rng(984), pick = <T>(values: readonly T[]) => values[rng.int(values.length)]!;
   let s = clean(rich({ stagesWon: [1, 2, 3], crates: { prime: 300, salvage: 200 } }))!;
-  s = act(s, { kind: 'choose-way', way: 'laser' });
+  s = act(s, { kind: 'first-gun', gun: 'juno-0' });
   for (let i = 0; i < 3000; i++) {
     const info = infoFor(s), slot = pick(SLOTS), set = pick(SETS), turret = pick(TURRETS).id;
-    const item = pick(info.bag)?.item ?? 'juno-gun:1';
+    const item = pick(info.bag)?.item ?? 'juno-0:1';
     const action = pick<MetaAction>([
       { kind: 'level-slot', slot }, { kind: 'buy-turret', turret }, { kind: 'level-turret', turret },
       { kind: 'refund', what: { slot } }, { kind: 'refund', what: { turret } }, { kind: 'place', turret, pad: rng.int(4) },
       { kind: 'wear', item: rng.int(2) ? info.slots[slot].better : null, slot }, { kind: 'wear-best' },
       { kind: 'merge', item }, { kind: 'merge-all' }, { kind: 'buy-crate', crate: 'salvage' },
-      { kind: 'goal', set }, { kind: 'evolve', choice: 0 }, { kind: 'arm', gun: pick(info.guns).gun }, { kind: 'change', ask: 'side', to: rng.int(2) as 0 }, { kind: 'build-hero', set }, { kind: 'partner', set },
+      { kind: 'goal', set }, { kind: 'wear', slot: 'gun', item: pick(info.guns).best }, { kind: 'fuse', set, tier: pick(ITEM_TIERS) }, { kind: 'build-hero', set }, { kind: 'partner', set },
     ]);
     if (i % 10 === 0) s = finishRun(s, result(s, rng.int(15), { config: runConfig(s, { ...options, seed: i }) })).save;
     else if (i % 4 === 0) s = openCrate(s, pick(['salvage', 'prime'] as const))?.save ?? s;
@@ -428,7 +429,7 @@ it('keeps inventory, prices, power previews and save round trips consistent over
       const out = apply(s, action);
       expect(info.powerAfter(action)).toBe(out && power(out));
       if (action.kind === 'merge-all') expect((out?.counts.merges ?? s.counts.merges ?? 0) - (s.counts.merges ?? 0)).toBe(info.merges);
-      const better = action.kind === 'wear' && action.item !== null || action.kind === 'wear-best' && SLOTS.some(k => info.slots[k].better);
+      const better = action.kind === 'wear' && action.slot !== 'gun' && action.item !== null || action.kind === 'wear-best' && SLOTS.some(k => info.slots[k].better);
       if (out && (better || ['level-slot', 'level-turret', 'buy-turret', 'buy-crate', 'build-hero', 'merge', 'merge-all'].includes(action.kind)))
         expect(power(out), JSON.stringify(action)).toBeGreaterThan(info.power);
       s = out ?? s;
@@ -444,29 +445,29 @@ it('pays a chest even on a short first run, then offers the first weapon before 
   const s = newSave(), first = finishRun(s, result(s, 1));
   expect(first.save.crates.salvage).toBe(1);
   const next = finishRun(first.save, result(first.save, 6));
-  expect(next.rewards.items.some(k => /-(gun|pack):/.test(k))).toBe(false);
-  for (let opened = 0; opened < 60; opened++) expect(openCrate({ ...first.save, opened }, 'salvage')!.drops.some(k => /-(gun|pack):/.test(k))).toBe(false);
+  expect(next.rewards.items.some(k => /-([012]|pack):/.test(k))).toBe(false);
+  for (let opened = 0; opened < 60; opened++) expect(openCrate({ ...first.save, opened }, 'salvage')!.drops.some(k => /-([012]|pack):/.test(k))).toBe(false);
   expect(next.rewards.next.text).toMatch(/Open/);
-  const armed = act({ ...next.save, crates: s.crates }, { kind: 'choose-way', way: 'missile' });
+  const armed = act({ ...next.save, crates: s.crates }, { kind: 'first-gun', gun: 'rook-0' });
   expect(infoFor({ ...next.save, crates: s.crates }).next.text).toMatch(/Choose/);
   expect(infoFor(armed).next.text).toMatch(/wave 7/);
 });
 
 it('hunts the stage set on half the drops, always from the boss, and never in Endless', () => {
-  const s = act(rich({ stagesWon: [1, 26] }), { kind: 'choose-way', way: 'blade' });
+  const s = act(rich({ stagesWon: [1, 26] }), { kind: 'first-gun', gun: 'nix-0' });
   const win = result(s, 15, { won: true, elites: 12 });
   const loose = Math.floor(15 / LOOT.wavesPerPiece) + LOOT.fromElites;
   const sample = (endless: boolean) => {
     const counts = { all: 0, total: 0, rook: 0, juno: 0, d: 0 };
     for (let seed = 0; seed < 450; seed++) {
       const { rewards, save } = finishRun(s, { ...win, won: !endless, config: { ...win.config, seed, endless } });
-      expect(save.worn.gun).toBe('nix-gun:1');
+      expect(save.worn.gun).toBe('nix-0:1');
       expect(rewards.items).toHaveLength(endless ? loose : loose + 1);
-      if (!endless) expect(rewards.items.at(-1)).toMatch(/^(rook-\w+|nix-(gun|pack)):[23]$/);
+      if (!endless) expect(rewards.items.at(-1)).toMatch(/^(rook-(\w+)|nix-0):[23]$/);
       for (const key of rewards.items.slice(0, loose)) {
         if (key.endsWith(':1')) counts.d++;
         counts.all++;
-        if (/-(gun|pack):/.test(key)) { expect(key).toMatch(/^nix/); continue; }
+        if (/-[012]:/.test(key)) continue;
         counts.total++;
         if (key.startsWith('rook-')) counts.rook++;
         if (key.startsWith('juno-')) counts.juno++;
@@ -483,13 +484,13 @@ it('hunts the stage set on half the drops, always from the boss, and never in En
 });
 
 it('suggests the next affordable step before a distant milestone and counts pieces still needed', () => {
-  const start = act(rich({ milestones: ['1:3'] }), { kind: 'choose-way', way: 'missile' });
-  const s = { ...start, bag: { ...start.bag, 'hive-core:3': 1, 'hive-armour:3': 1, 'hive-pack:1': 3 } };
+  const start = act(rich({ milestones: ['1:3'] }), { kind: 'first-gun', gun: 'rook-0' });
+  const s = { ...start, bag: { ...start.bag, 'hive-core:3': 1, 'hive-armour:3': 1, 'hive-pack:1': 3 }, goal: 'hive' as const };
   expect(infoFor(s).next.text).toMatch(/Merge/);
   const merged = act(s, { kind: 'merge-all' });
   expect(infoFor(merged).next.text).toMatch(/Raise Weapon/);
   expect(infoFor({ ...merged, coins: 0 }).next).toEqual({ text: 'Hive: 2 of 6 pieces', have: 2, need: 6 });
-  const better = { ...merged, bag: { ...merged.bag, 'rook-gun:2': 1 } };
+  const better = { ...merged, bag: { ...merged.bag, 'rook-0:2': 1 } };
   expect(infoFor(better).next.text).toMatch(/Wear/);
 });
 
@@ -498,7 +499,7 @@ it('retains a damaged old save through storage and refunds weapon levels only on
   box.data.set('prismwatch.v2.b', pack({ version: 3, revision: 3, coins: 17, paths: { blade: 11 }, parts: { loader: null },
     weapons: { 'buzz-blade': { level: 3 } }, gear: { 'recycler:1': 2 }, settings: null, crates: false } as unknown as Save));
   const meta = createMeta(box);
-  expect(meta.save).toMatchObject({ version: 4, coins: 67, worn: { gun: 'nix-gun:3' }, bag: { 'nix-core:1': 2 } });
+  expect(meta.save).toMatchObject({ version: 5, coins: 67, worn: { gun: 'nix-0:3' }, bag: { 'nix-core:1': 2 } });
   meta.act({ kind: 'seen', id: 'saved' });
   expect(loadSave(box)).toEqual(meta.save);
 });
@@ -546,9 +547,9 @@ describe('a boss that remembers', () => {
     expect(copy({ scars: null, bossLeft: 4 })).toMatchObject({ scars: {}, bossLeft: {} });
   });
 
-  it('offers plans once a path is chosen and the first runs are over', () => {
-    expect(runConfig(rich({ way: 'missile', runs: PLANS_FROM }), options).plans).toBe(true);
-    expect(runConfig(rich({ way: 'missile', runs: PLANS_FROM - 1 }), options).plans).toBe(false);
+  it('offers plans once a weapon is chosen and the first runs are over', () => {
+    expect(runConfig(rich({ guns: ['rook-0'], runs: PLANS_FROM }), options).plans).toBe(true);
+    expect(runConfig(rich({ guns: ['rook-0'], runs: PLANS_FROM - 1 }), options).plans).toBe(false);
     expect(runConfig(rich({ runs: 20 }), options).plans).toBe(false);
   });
 });

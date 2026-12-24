@@ -1,5 +1,5 @@
 import { SETS, SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
-import { carried, CHAPTERS, ECONOMY, EVEN, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
+import { carried, CHAPTERS, ECONOMY, EVEN, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, SPECIAL_WORTH, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
 import { heldGun } from './guns';
 import { pieces, ranks, setOf, tierOf } from './items';
 import { bySlot } from './progression';
@@ -66,7 +66,7 @@ export function bonus(def: SlotDef, level: number, tier: number) {
 const damageIn = (e: CardEffect): number => e.kind === 'all' ? e.effects.reduce((sum, x) => sum + damageIn(x), 0) : e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0;
 
 function build(s: Save, lesson = 0, rating = false) {
-  // The rating looks at tiers and levels, not at which weapon he took: all are equally strong.
+  // The rating looks at tiers and levels, not at which weapon he took: all are equally strong. Only special ones count more.
   const look = outfit(rating ? { ...s, partner: s.partner ?? SETS.find(set => s.heroes[set]) ?? null } : s), guns = arsenal(look), effects: CardEffect[] = [];
   const { robot, build: type, weapons: [pack, third] } = look;
   if (robot && !rating) {
@@ -77,6 +77,7 @@ function build(s: Save, lesson = 0, rating = false) {
     const power = type === 2 ? even : THIRD_POWER[robot];
     if (third && power) effects.push({ kind: 'weapon', weapon: third, mul: { power } });
   }
+  if (rating && type === 2) effects.push({ kind: 'weapon', weapon: third!, mul: { power: SPECIAL_WORTH } });
   if (pack && !rating) effects.push({ kind: 'weapon', weapon: pack, mul: { power: PACK_POWER[look.items.pack!.set] } });
   let share = lesson + ranks(s) * HERO.share;
   // What an item is good at and set bonuses differ by kind. In the

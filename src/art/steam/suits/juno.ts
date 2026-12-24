@@ -101,9 +101,65 @@ function torch(i: Tier) {
       xy(x + 27, -86, line('M-5 5L7 -5', ink, 4)) : '');
 }
 
+// Comet. The same blue flame runs through the sight, fuel cell and burners.
+function plume() {
+  return p('M-7 -18Q22 -34 43 -19L32 -14L75 -9L51 5L61 11Q23 28 -7 16Z', ember, 5) +
+    f('M-4 -13L26 -16L16 -8L55 -6L29 6L42 8L-4 13Z', sun) +
+    f('M-4 -8L30 -2L-4 8Z', wl);
+}
+
+function comet(i: Tier) {
+  const metal = trim(i), end = butt(i), n = reach(i), open = i === 7;
+  // A tapered glass stock with a flame wrapped round the central light guide.
+  const cell = g('scale(' + ((end - 54) / 320) + ' ' + (i === 4 ? .69 : 1) + ')',
+    facet('M0 -26L72 -53H261L320 -22V22L260 53H72L0 26Z', t,
+      'M4 4L89 30H276L316 15L257 51H72L3 24Z', 'M17 -30L74 -50H253L214 -37H85Z') +
+    box(57, -37, 216, 74, 34, ts, 7) + box(63, -31, 203, 62, 30, ember, 0) +
+    f('M68 -6L133 -26L115 -14L181 -22L166 -11L245 -19L257 7L184 22L197 11L109 20L128 10Z', sun) +
+    f('M85 0L208 -12Q260 -27 254 0Q251 25 209 13Z', glass) +
+    line('M137 0H243M85 -22H122', wl, 6) +
+    repeat([64, 259], x => ring(x, 15, 100, metal, 0)) +
+    (i >= 6 ? tube('M77 37L108 68H250L278 38', c, 15) + line('M114 68H238', hot, 7) : ''));
+  const stock = xy(-end, -39, ring(0, end + 15, 46, m, 0) + xy(6, 0, cell) +
+    (i >= 5 ? repeat([-1, 1], sign => g('scale(1 ' + sign + ')',
+      facet('M105 37L53 67L1 89L22 22L56 19Z', t, 'M7 83L26 27L44 24L33 55Z', 'M33 32L54 24L94 38Z') +
+      line('M17 72L70 45', metal, 8))) : '') + ring(0, 19, 75, metal, 0));
+
+  // The outer pair of jets rides on the lens collar. At full power the
+  // horns swing apart, exposing a second, concentric burner.
+  const horn = facet('M-151 25Q-92 29 -62 79L-81 93Q-112 57 -158 53Z', c,
+    'M-144 40L-95 60L-79 88Q-109 57 -151 51Z', 'M-129 33Q-89 41 -73 76L-103 51Z') +
+    xy(-78, 79, p('M-29 -11L6 -24L19 26L-19 13Z', t, 6) +
+      xy(14, 0, g('scale(' + (open ? 1.13 : i >= 6 ? .95 : .56) + ' .94)', plume())) +
+      ring(3, 14, 53, metal, 0) + line('M17 -17V17', hot, 6), open ? -15 : -5);
+  const head = xy(n, -39, g('scale(' + (i === 4 ? .72 : i === 5 ? .85 : i === 6 ? .93 : 1) + ')',
+    (i >= 5 ? repeat([1, -.91], sign => g('scale(1 ' + sign + ')', xy(-144, 33, xy(144, -33, horn), open ? 5 : -6))) : '') +
+    ring(-176, 161, 53, ts, 0) + box(-167, -19, 150, 38, 15, glass, 0) +
+    line('M-155 -8H-25', wl, 10) +
+    repeat(i === 4 ? [-121, -80] : [-143, -109, -75], (x, k) => {
+      const h = 38 + k * 9;
+      return xy(x, 0, e(0, 0, 14, h, bs, 7) + e(3, 0, 10, h - 3, ember, 0) +
+        line('M5 ' + (8 - h) + 'Q-5 0 5 ' + (h - 8), i >= 6 ? sun : hot, 8) +
+        (i >= 6 ? line('M4 -24Q0 0 4 24', wl, 4) : ''), -6);
+    }) +
+    facet('M-66 -24L-34 -53V53L-66 24Z', t, 'M-63 3L-36 19V45L-63 20Z', 'M-62 -23L-37 -46V-29Z') +
+    ring(-43, 25, 114, metal, 0) + e(-19, 0, 27, 58, is, 7) +
+    e(-15, 0, 23, 51, ember, 0) + e(-12, 0, 20, 44, sun, 0) +
+    e(-5, 0, 21, 41, ts, 5) + e(-2, 0, 16, 35, glass, 0) + e(2, -2, 7, 23, wl, 0) +
+    (open ? repeat([-1, 1], sign => xy(-43, 45 * sign, g('scale(.64 .42)', plume()), -sign * 9)) : '')));
+  return stock + ring(-8, n - 30, 38, m) + ring(38, 70, 48, ts) +
+    box(40, -56, 65, 34, 9, glass, 0) + line('M50 -48H98', wl, 7) + head +
+    tube('M18 -22Q47 34 83 -19', metal, 10) +
+    facet('M-63 -55L-37 -79H39L69 -53L41 -12H-36Z', t,
+      'M-57 -53L-34 -33H50L39 -15H-34Z', 'M-42 -65L-34 -76H37L57 -56L17 -64Z') +
+    line('M-39 -55H40', glass, 7) + hub(0, -46, 29, 29, metal, 6) + disc(0, -46, 19, ts) +
+    mark(0, -46, wl, 1.23);
+}
+
 function gun(i: Tier, build: Build) {
   const fire = build === 1;
   const grip = box(-14, -55, 28, 92, 7, l, outer) + band(0, 26, 35, 15, trim(i));
+  if (i >= 4 && build === 2) return grip + comet(i);
   if (i < 5) return grip +
     (fire ? torch(i) : ray(i)) +
     facet('M-34 -62L-22 -73H31L49 -47L33 -17H-28Z', shell(i),
@@ -119,6 +175,17 @@ function gun(i: Tier, build: Build) {
 }
 function pack(i: Tier, build: Build, flying: boolean) {
   const fire = i >= 5 && build === 1, metal = trim(i), paint = shell(i), h = 58 + i * 9;
+  if (i >= 5 && build === 2) {
+    return tube('M-12 -85Q-61 -89 -61 -46V49Q-61 87 -15 87', c, 17) +
+      box(-43, -119, 89, 224, 44, t, outer) + band(0, -109, 65, 28, metal) +
+      box(-39, -75, 69, 150, 31, ts, 7) + box(-34, -70, 59, 140, 29, ember, 0) +
+      f('M-25 58L-28 -13L-15 9L-4 -61L6 -9L16 -21L18 44Z', sun) +
+      tube('M-8 -40V67', glass, 15) + line('M-10 -27V50', wl, 5) +
+      repeat([-81, 64], y => band(0, y, 98, 21, metal, 6)) +
+      (flying ? xy(0, 111, g('scale(1.7 1.5)', plume()), 90) + f('M-16 119L0 191L15 119Z', glass) : '') +
+      p('M-25 85H25L47 127H-47Z', m) + band(0, 109, 97, 17, metal, 6) +
+      (i >= 6 ? line('M-37 118H37', glass, 6) : '');
+  }
   const jet = (x: number, y: number, scale: number) => xy(x, y, g('scale(' + scale + ')',
     (flying ? p('M-21 5L-14 76L-8 62L1 122L18 52L22 62L20 3Z', fire ? ember : tl, inner) +
       f('M-12 8L0 92L13 8Z', fire ? sun : wl) : '') +
@@ -141,6 +208,22 @@ function pack(i: Tier, build: Build, flying: boolean) {
 }
 function wings(i: Tier, build: Build) {
   const fire = build === 1, metal = trim(i);
+  if (i >= 5 && build === 2) {
+    const fin = facet('M0 19L-168 13L-296 -56L-195 -65L-106 -42L-8 -27Z', t,
+      'M-7 15L-166 10L-276 -49L-151 -21L-109 -3Z', 'M-278 -55L-196 -62L-133 -45L-198 -49Z') +
+      line('M-257 -47L-163 -2L-63 4', metal, 10) + tube('M-208 -39L-89 -17', glass, 9) +
+      tube('M-10 28L-131 -9', m, 19) + tube('M-66 11L-131 -9', metal, 10) +
+      hub(-131, -9, 19, 19, metal, 6) + stud(-131, -9, m, 9) +
+      (i === 7 ? mark(-208, -40, wl, 1.18) : '');
+    const jet = xy(-162, 19, xy(-25, 0, g('scale(1.15 1)', plume()), 180) + ring(-26, 90, 46, m, 0) +
+      ring(-33, 19, 61, metal, 0) + line('M-6 0H49', hot, 14) + line('M-4 -2H41', sun, 5) +
+      ring(39, 15, 51, metal, 0) + hub(63, 0, 23, 23, t, 6) + disc(63, 0, 12, glass), -14);
+    return g('scale(' + (i === 7 ? 1 : i === 6 ? .9 : .8) + ')', xy(0, 0, fin, 21) +
+      xy(0, 14, g('scale(.82 -1)', fin), -43) +
+      tube('M-119 -55L-100 4L-73 93', m, 23) + tube('M-119 -55L-100 4L-73 93', metal, 9) +
+      stud(-119, -55, m, 9) + stud(-73, 93, m, 8) +
+      tube('M0 0L-162 20', m, 24) + jet);
+  }
   const blade = (turn: number, len: number) => xy(0, 0,
     facet(`M-19 13L-35 -${len - 79}Q-32 -${len - 37} 12 -${len}L24 -${len - 40}L18 -12Z`, fire ? c : t,
       `M-17 4L-32 -${len - 68}L-10 -${len - 105}L7 -13Z`,
@@ -182,9 +265,13 @@ function helmet(i: Tier, build: Build) {
     (i >= 4 ? hub(-42, -32, 15, 15, metal) + mark(-42, -32, wl, .75) : '') +
     (i >= 5 ? line('M15 -60L40 -44M32 -58L46 -47', metal, 4) : '') +
     (i >= 6 ? band(-55, 4, 38, 22, metal) + stud(-62, 14, lens) : '') +
+    (i >= 5 && build === 2 ? xy(57, 8, ring(0, 32, 30, t, 0) +
+      ring(2, 15, 40, ember, 0) + line('M10 -13v22', sun, 5) +
+      ring(15, 14, 53, metal, 0) + e(29, 0, 12, 25, ember) + e(32, 0, 10, 18, glass) +
+      e(34, -3, 4, 10, wl, 0), -9) :
     xy(57, 8, ring(0, length, 31, i >= 3 ? t : m, 0) + ring(length - 9, 16, 41, metal, 0) +
       e(length + 7, 0, 9, 19, is) + e(length + 9, 0, 6, 14, lens, 0) + line(`M${length + 10} -9v6`, wl, 3) +
-      (i === 7 ? ring(12, 6, 38, w, 0) + ring(23, 6, 38, w, 0) : ''), -9);
+      (i === 7 ? ring(12, 6, 38, w, 0) + ring(23, 6, 38, w, 0) : ''), -9));
 }
 function shoulder(i: Tier, near: boolean) {
   const size = near ? .95 + i * .045 : .85;

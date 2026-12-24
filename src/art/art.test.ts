@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterArt } from '../contracts/art';
-import { ITEM_TIERS, SETS, SLOTS, type ItemTier, type SetId } from '../contracts/ids';
+import { ITEM_TIERS, SETS, SLOTS, type GunBuild, type ItemTier, type SetId } from '../contracts/ids';
 import type { Outfit } from '../contracts/view';
-import { GUN_AT, ITEMS, itemKey, SET_DEFS, WAY_DEFS } from '../data/items';
+import { carried, gunId, ITEMS, itemKey, SET_DEFS, tiersOf } from '../data/items';
 import { WEAPONS } from '../data/weapons';
 import { figure, helmet, layers, skeleton } from './steam/base';
 import { at, dist, on, outer, r } from './steam/kit';
 import { SOCKETS } from './kit';
 import { device } from './steam/mounts';
-import { enamel, fitting, getHeroArt, getItemArt, getMountArt, getOutfitArt, outfitKey } from './registry';
+import { fitting, getHeroArt, getItemArt, getMountArt, getOutfitArt, outfitKey } from './registry';
 import { toSvg } from './svg';
 import { MAX_BYTES, MAX_ITEM_BYTES, validateArt } from './validate';
 
@@ -75,12 +75,9 @@ function checkPiece(svg: string, id: string) {
   expect(validateArt(single, MAX_ITEM_BYTES).filter(p => !p.startsWith('missing part'))).toEqual([]);
 }
 const empty: Outfit['items'] = { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null };
-function outfit(items: Outfit['items']): Outfit {
-  const weapons = (set: SetId) => SET_DEFS.find((s) => s.id === set)!.weapons;
-  const left = items.pack && weapons(items.pack.set)[1];
-  const gun = items.gun && items.gun.tier >= GUN_AT.third && weapons(items.gun.set);
+function outfit(items: Outfit['items'], build: GunBuild = 0): Outfit {
   const robot = Object.values(items).find(item => item !== null)?.set ?? null;
-  return { form: 1, robot, side: null, build: null, items, weapons: [left, gun ? gun[gun[2] === left ? 3 : 2] : null], partner: null };
+  return { form: 1, robot, build: null, items, weapons: carried(items.gun && { ...items.gun, build }, items.pack?.set ?? null), partner: null };
 }
 
 function suit(set: SetId, tier: ItemTier): Outfit {
@@ -213,26 +210,23 @@ describe('Rusty', () => {
     }
   });
 
-  it.each(ITEMS)('$set $slot has seven different drawings, each valid alone and on Rusty', ({ set, slot }) => {
-    const icons = new Set<string>(), worn = new Set<string>();
-    for (const tier of ITEM_TIERS) {
-      const icon = getItemArt(itemKey(set, slot, tier), 't');
+  it.each(ITEMS)('$kind has a different drawing for each tier, each valid alone and on Rusty', item => {
+    const { set, slot, build, kind } = item, tiers = tiersOf(item), icons = new Set<string>(), worn = new Set<string>();
+    for (const tier of tiers) {
+      const icon = getItemArt(itemKey(kind, tier), 't');
       checkPiece(icon, 't');
-      const art = check(outfit({ ...empty, [slot]: { set, tier } }));
+      const art = check({ ...outfit({ ...empty, [slot]: { set, tier } }), build });
       icons.add(outline(icon).replace(/<g transform="translate\(50 50\)[^>]+>/, ''));
       worn.add(outline(drawing(art)));
-      if (slot === 'pack') {
-        const weapon = SET_DEFS.find(s => s.id === set)!.weapons[1];
-        expect(part(art, 'back')).toContain(device(weapon, art.mounts!.left));
-      }
+      if (slot === 'pack') expect(part(art, 'back')).toContain(device(SET_DEFS.find(s => s.id === set)!.pack, art.mounts!.left));
     }
-    expect(icons.size).toBe(7);
-    expect(worn.size).toBe(7);
+    expect(icons.size).toBe(tiers.length);
+    expect(worn.size).toBe(tiers.length);
   });
 
-  it('unfolds twelve different machines over four steps', () => {
+  it('unfolds eighteen different machines over four steps', () => {
     const finals = new Set<string>();
-    for (const robot of SETS) for (const build of [0, 1] as const) {
+    for (const robot of SETS) for (const build of [0, 1, 2] as const) {
       const steps = [4, 5, 6, 7].map(t => {
         const form = t as ItemTier;
         const art = check({ ...suit(robot, 7), form, build: form === 4 ? null : build });
@@ -241,10 +235,10 @@ describe('Rusty', () => {
       expect(new Set(steps).size).toBe(4);
       finals.add(steps[3]!);
     }
-    expect(finals.size).toBe(12);
+    expect(finals.size).toBe(18);
   });
 
-  it('uses the donor of each piece until the road is chosen', () => {
+  it('keeps the style of each piece while his hands are empty', () => {
     const items = Object.fromEntries(SLOTS.map((slot, i) => [slot, { set: SETS[i], tier: 6 }])) as Outfit['items'];
     const mixed = { ...outfit(items), items, robot: null };
     const art = check(mixed);
@@ -258,12 +252,10 @@ describe('Rusty', () => {
     }
   });
 
-  it('uses the road for every part, including D and C, once a robot is chosen', () => {
+  it('gives every part the style of the weapon, including D and C', () => {
     for (const robot of SETS) for (const tier of ITEM_TIERS) {
       const base = suit(robot, tier);
-      const way = WAY_DEFS.find(w => !w.sets.includes(robot))!;
-      const own = { ...base, form: tier, side: tier >= 3 ? way.id : null, build: tier >= 5 ? 0 as const : null,
-        weapons: [...base.weapons, tier >= 3 ? way.side.weapon : null] };
+      const own = { ...base, form: tier, build: tier >= 5 ? 0 as const : null };
       const parts = getOutfitArt(own).parts;
       for (const other of SETS) {
         const changed = { ...own, items: suit(other, tier).items };
@@ -285,40 +277,21 @@ describe('Rusty', () => {
           return [slot, mask & (1 << i) ? { set: robot, tier } : small ? { set: robot, tier: small } : null];
         })) as Outfit['items'];
         const base = outfit(items);
-        if (tier < 5) check({ ...base, robot, form: 2 });
-        else {
-          const way = WAY_DEFS.find(w => !w.sets.includes(robot))!;
-          check({ ...base, robot, side: way.id, form: tier, build: mask % 2 ? 1 : 0,
-            weapons: [...base.weapons, items.gun ? way.side.weapon : null] });
-        }
+        check(tier < 5 ? { ...base, robot, form: 2 } : { ...base, robot, form: tier, build: (mask % 3) as GunBuild });
       }
     }
   });
 
-  it('holsters the side weapon only when it is given, because in a run it is bolted on with its rank', () => {
-    const base = { ...suit('rook', 6), form: 6 as const, side: 'laser' as const, weapons: [] };
-    const bare = check(base), armed = check({ ...base, weapons: [null, null, 'shield-pylon' as const] });
-    expect(part(bare, 'body')).not.toContain(getMountArt('lance-laser', 1).svg);
-    expect(part(armed, 'body')).toContain(device('shield-pylon', armed.mounts!.hipLeft));
-    expect(armed.id).not.toBe(bare.id);
-  });
-
-  it.each(ITEM_TIERS)('shows twelve different guns in tiles and in hand at tier %i', tier => {
-    const tiles = new Set<string>(), props = new Set<string>();
-    for (const set of SETS) {
-      const key = itemKey(set, 'gun', tier);
-      const base = { ...suit(set, tier), form: tier };
-      expect(getItemArt(key, 'i')).toBe(getItemArt(key, 'i', 0));
-      expect(drawing(getOutfitArt(base))).toBe(drawing(getOutfitArt({ ...base, build: 0 })));
-      for (const build of [0, 1] as const) {
-        const tile = getItemArt(key, 'i', build);
-        checkPiece(tile, 'i');
-        tiles.add(outline(tile));
-        props.add(outline(part(check({ ...base, build }), 'prop')));
-      }
+  it.each(ITEM_TIERS)('shows a different gun for every weapon in tiles and in hand at tier %i', tier => {
+    const tiles = new Set<string>(), props = new Set<string>(), builds = tier >= 4 ? [0, 1, 2] as const : [0, 1] as const;
+    for (const set of SETS) for (const build of builds) {
+      const tile = getItemArt(itemKey(gunId(set, build), tier), 'i');
+      checkPiece(tile, 'i');
+      tiles.add(outline(tile));
+      props.add(outline(part(check({ ...suit(set, tier), form: tier, build }), 'prop')));
     }
-    expect(tiles.size).toBe(12);
-    expect(props.size).toBe(12);
+    expect(tiles.size).toBe(SETS.length * builds.length);
+    expect(props.size).toBe(SETS.length * builds.length);
   });
 
   it('switches only the weapon and muzzle light before form 5, even with advanced gear', () => {
@@ -335,42 +308,31 @@ describe('Rusty', () => {
     }
   });
 
-  it('gives all 24 finals distinct art and changes the outline with each build', () => {
+  it('gives all 18 finals their own drawing, and each weapon its own outline', () => {
     const keys = new Set<string>(), drawings = new Set<string>();
-    for (const robot of SETS) {
-      for (const { id: side, side: { weapon } } of WAY_DEFS.filter(w => !w.sets.includes(robot))) {
-        const pair: CharacterArt[] = [];
-        for (const build of [0, 1] as const) {
-          for (const form of [3, 4, 5, 6, 7] as const) {
-            const base = suit(robot, form);
-            const o = { ...base, side, form, build: form >= 5 ? build : null, weapons: [...base.weapons, weapon] };
-            const art = check(o);
-            for (const name of ['head', 'legs', 'armBack'] as const) expect(part(art, name)).toContain(enamel[side]);
-            expect(part(art, 'body')).toContain(device(weapon, art.mounts!.hipLeft));
-            if (o.weapons[1]) expect(part(art, 'back')).toContain(device(o.weapons[1], art.mounts!.right));
-            if (form !== 7) continue;
-            keys.add(art.id);
-            drawings.add(drawing(art));
-            pair.push(art);
-          }
-        }
-        for (const name of ['prop', 'wings'] as const) {
-          expect(outline(part(pair[0]!, name))).not.toBe(outline(part(pair[1]!, name)));
-        }
-      }
+    for (const robot of SETS) for (const name of ['prop', 'wings'] as const) {
+      const outlines = ([0, 1, 2] as const).map(build => {
+        const items = suit(robot, 7).items, art = check({ ...outfit(items, build), form: 7, build });
+        keys.add(art.id);
+        drawings.add(drawing(art));
+        return outline(part(art, name));
+      });
+      expect(new Set(outlines).size, robot).toBe(3);
     }
-    expect(keys.size).toBe(24);
-    expect(drawings.size).toBe(24);
+    expect(keys.size).toBe(18);
+    expect(drawings.size).toBe(18);
   });
 
   it('keys every slot, set, tier and mount independently of object order or partner', () => {
     const keys = new Set([bare.id]);
-    for (const { set, slot } of ITEMS) for (const tier of ITEM_TIERS) {
-      keys.add(outfitKey(outfit({ ...empty, [slot]: { set, tier } })));
+    let looks = 1;
+    for (const item of ITEMS) for (const tier of tiersOf(item)) {
+      looks++;
+      keys.add(outfitKey({ ...outfit({ ...empty, [item.slot]: { set: item.set, tier } }), build: item.build }));
     }
-    expect(keys.size).toBe(1 + ITEMS.length * ITEM_TIERS.length);
+    expect(keys.size).toBe(looks);
     const o = suit('rook', 5);
-    expect(new Set([o, { ...o, robot: 'hive' as const }, { ...o, side: 'laser' as const },
+    expect(new Set([o, { ...o, robot: 'hive' as const }, { ...o, build: 2 as const },
       { ...o, build: 0 as const }, { ...o, build: 1 as const }].map(outfitKey)).size).toBe(5);
     const reversed = Object.fromEntries(Object.entries(o.items).reverse()) as Outfit['items'];
     const other: Outfit = { ...o, items: reversed, partner: { set: 'isla', rank: 2 } };

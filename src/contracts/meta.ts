@@ -16,7 +16,7 @@ export type MetaAction =
   | { readonly kind: 'merge'; readonly item: ItemKey }
   /** Every merge that costs nothing dear: worn items first, and never the only copy of a weapon. Wears what is better. */
   | { readonly kind: 'merge-all' }
-  /** Merges the two weapons of a set, both of this tier, into its special weapon of the same tier. He holds it at once. */
+  /** Merges the two weapons of a set, both of this tier, into its special weapon of the same tier. He holds it at once, unless he has a better one in his hands. */
   | { readonly kind: 'fuse'; readonly set: SetId; readonly tier: ItemTier }
   /** Wears the best armour and backpack. Changes the weapon only for a better one of the same kind. */
   | { readonly kind: 'wear-best' }

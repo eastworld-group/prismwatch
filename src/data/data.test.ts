@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ITEM_TIERS, SETS, WAYS, SLOTS } from '../contracts/ids';
+import { ITEM_TIERS, SETS, SLOTS } from '../contracts/ids';
 import { HOOKS, STATS, TWIST_IDS } from '../contracts/content';
 import { FIELD_W, TICKS_PER_SECOND } from '../contracts';
-import { ASCENSION, ascensionRules, BOSSES, CARDS, CHAPTERS, CRATES, dropOdds, ECONOMY, ENEMIES, FAMILIES, huntOf, ITEMS, MERGE, ROBOTS, SET_DEFS, WAY_DEFS, FORMS, SLOT_DEFS, slotCost, stageRules, STAGES, STARTERS, TUNING, TWISTS, WEAPONS } from './index';
+import { ASCENSION, ascensionRules, BOSSES, CARDS, CHAPTERS, CRATES, dropOdds, ECONOMY, ENEMIES, FAMILIES, huntOf, ITEMS, MERGE, ROBOTS, SET_DEFS, FORMS, FIRST_GUNS, GUN_STAGES, gunId, SPECIAL_FROM, tiersOf, SLOT_DEFS, slotCost, stageRules, STAGES, STARTERS, TUNING, TWISTS, WEAPONS } from './index';
 
 const points = Object.fromEntries(ENEMIES.map((e) => [e.id, e.points]));
 
@@ -111,35 +111,37 @@ describe('content', () => {
     ]);
   });
 
-  it('has one item for each set and place, and every tier but the first brings something new to some of them', () => {
-    expect(ITEMS).toHaveLength(SETS.length * SLOTS.length);
-    expect(new Set(ITEMS.map((i) => i.name)).size).toBe(ITEMS.length);
-    for (const { slot, name, perks } of ITEMS) {
-      const tiers = perks.map((p) => p.tier);
+  it('has eight kinds of items a set, each with its own name and one focus that grows with every tier', () => {
+    expect(ITEMS).toHaveLength(SETS.length * 8);
+    for (const list of [ITEMS.map((i) => i.name), ITEMS.map((i) => i.kind)]) expect(new Set(list).size).toBe(ITEMS.length);
+    for (const item of ITEMS) {
+      const { slot, name, perks, focus, build } = item, tiers = perks.map((p) => p.tier);
+      expect(focus.word, name).toMatch(/^[A-Z]/);
+      expect(focus.text, name).toHaveLength(ITEM_TIERS.length);
+      expect(new Set(focus.effect.map((e) => JSON.stringify(e))).size, name).toBe(ITEM_TIERS.length);
+      expect(focus.text.join(), name).not.toMatch(/NaN|undefined|Infinity/);
       expect(tiers, name).toEqual([...tiers].sort());
-      expect(new Set(tiers), name).toEqual(new Set(slot === 'gun' || slot === 'pack' ? ITEM_TIERS : [3, 5, 7]));
-      for (const p of perks) if (p.effect?.kind === 'behaviour') expect(HOOKS).toContain(p.effect.hook);
+      if (slot === 'gun' || slot === 'pack') expect(perks.length, name).toBeGreaterThan(3); else expect(perks).toEqual([]);
+      expect(tiersOf(item)).toEqual(ITEM_TIERS.filter((t) => build !== 2 || t >= SPECIAL_FROM));
+      for (const e of [...focus.effect, ...perks.flatMap((p) => p.effect ?? [])].flatMap((x) => x.kind === 'all' ? x.effects : [x])) if (e.kind === 'behaviour') expect(HOOKS).toContain(e.hook);
     }
+    // No two pieces of armour of a set are good at the same thing.
+    for (const set of SETS) expect(new Set(ITEMS.filter((i) => i.set === set && i.slot !== 'gun' && i.slot !== 'pack').map((i) => i.focus.word)).size, set).toBe(4);
   });
 
-  it('gives each set four weapons and a bonus for two and for four pieces of gear, two builds, and every weapon to some set', () => {
+  it('gives each set four weapons and a bonus for two and for four pieces of gear, two weapons and a special one, and every gun to some set', () => {
     expect(SET_DEFS.map((s) => s.id)).toEqual([...SETS]);
     for (const s of SET_DEFS) {
       expect(new Set(s.weapons).size).toBe(4);
       expect(s.bonuses.map((b) => b.pieces)).toEqual([2, 4]);
       expect(ROBOTS.find((r) => r.id === s.id)?.skill?.upgrades.map((u) => u.tier)).toEqual([2, 3, 4]);
     }
-    // One, three, six, twelve, twenty-four.
-    expect(WAY_DEFS.map((w) => w.id)).toEqual([...WAYS]);
-    expect(new Set(WAY_DEFS.flatMap((w) => w.sets))).toEqual(new Set(SETS));
-    expect(new Set(SET_DEFS.flatMap((s) => s.builds.flatMap((b) => b.finals))).size).toBe(24);
-    for (const w of WAY_DEFS) for (const set of w.sets) {
-      const { weapons, builds } = SET_DEFS.find((s) => s.id === set)!;
-      expect(weapons[0]).toBe(w.side.weapon);
-      expect(new Set(builds.map((b) => b.shape)).size).toBe(2);
-      for (const other of WAY_DEFS) if (other !== w) expect(weapons).not.toContain(other.side.weapon);
-    }
-    expect(FORMS.flatMap((f) => f.asks ?? [])).toEqual(['robot', 'side', 'build']);
+    const shapes = SET_DEFS.map((s) => new Set(s.builds.slice(0, 2).map((b) => b.shape)).size);
+    expect(shapes).toEqual(SETS.map(() => 2));
+    expect(new Set(SET_DEFS.flatMap((s) => s.builds.map((b) => b.name))).size).toBe(18);
+    expect(new Set(Object.values(GUN_STAGES))).toEqual(new Set(SETS.flatMap((s) => [gunId(s, 0), gunId(s, 1)])));
+    for (const gun of FIRST_GUNS) expect(ITEMS.map((i) => i.kind)).toContain(gun);
+    expect(FORMS.map((f) => f.needs)).toEqual([...ITEM_TIERS]);
     expect(new Set(SET_DEFS.flatMap((s) => s.weapons)).size).toBe(WEAPONS.length - 1);
   });
 

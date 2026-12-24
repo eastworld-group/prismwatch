@@ -93,9 +93,52 @@ function emitter(t: Tier) {
     (t === 4 ? xy(0, 0, tube('M-79 0Q0 53 79 0', trim(t), 7), 25) : '');
 }
 
+// Doomcaller. Split the orbit at the poles so the tilted track disappears
+// behind the well. Keep a broad patch of black between the glint and the rim.
+function well(t: Tier) {
+  const orbit = (front: boolean) => xy(0, 0,
+    tube(front ? 'M-94 0A94 30 0 0 0 94 0' : 'M-94 0A94 30 0 0 1 94 0', violet, 13) +
+    (front ? line('M-94 0A94 30 0 0 0 94 0', light, 6) +
+      disc(81, 15, 13, trim(t), 5) + disc(81, 15, 6, light, 0) : ''), -21);
+  return orbit(false) + disc(0, 0, 77, '#8e27ed', 7) + disc(0, 0, 70, light, 0) +
+    disc(-2, 3, 62, '#100b21', 0) +
+    f('M-60 3Q-42 56 20 52Q-43 81 -60 3Z', '#51239c') +
+    f('M-40 -39Q17 -86 57 -14Q20 -64 -40 -39Z', violet) +
+    f('M10 -51L16 -34L34 -28L16 -23L10 -7L5 -23L-12 -28L5 -34Z', light) + orbit(true);
+}
+
+function scythe(t: Tier) {
+  const metal = trim(t);
+  return p('M-68 -53Q-86 -139 55.55 -144.71Q-16 -116 0 -74L-24 -49Z', t === 7 ? w : ml, 8) +
+    f('M-64 -55Q-76 -112 2 -132Q-27 -110 -18 -81L-32 -62Z', plum) +
+    f('M-58 -74Q-59 -106 -16 -121L-35 -78Z', violet) +
+    f('M-64 -83Q-57 -131 37 -140Q-43 -123 -64 -83Z', wl) +
+    (t >= 6 ? line('M-51 -73Q-52 -115 6 -128', lilac, 8) + line('M-51 -83Q-47 -104 -24 -114', light, 4) : '') +
+    hub(-31, -76, 16, 16, metal, 5) + stud(-31, -76, violet, 7);
+}
+
+function doomcaller(t: Tier) {
+  const size = t === 4 ? .68 : t === 5 ? .83 : t === 6 ? .92 : 1;
+  const metal = trim(t), x = reach(t) - 155 * size;
+  const wheel = disc(0, 0, 89, m, 8) + disc(0, 0, 82, metal) +
+    spin(t === 4 ? 3 : t === 7 ? 5 : 4, scythe(t)) +
+    (t >= 6 ? spin(t === 7 ? 5 : 4,
+      line('M-62 -79Q-88 -54 -99 -25', violet, 15) + line('M-65 -76Q-85 -55 -94 -35', light, 7) +
+      line('M-5 -80Q-19 -77 -26 -66', light, 6)) : '') +
+    scale(.94, well(t));
+  return box(-49, -28, x + 53, 56, 9, m, 7) + band(-39, -35, 19, 70, metal, 5) +
+    facet('M-31 17L43 6L86 46L134 60L108 91L32 68Z', m,
+      'M-18 21L46 48L102 74L106 88L33 65Z', 'M41 12L85 50L38 31Z') +
+    tube('M-14 21L41 56L104 75', metal, 13) +
+    xy(x, 0, scale(size, wheel), 69) +
+    xy(-4, -18, scale(t === 4 ? .78 : .94, cartridge(t, violet, lilac))) +
+    hub(24, 34, 18, 18, metal, 6) + stud(24, 34, plum, 8);
+}
+
 function gun(t: Tier, build: Build) {
   const len = reach(t), metal = trim(t), mass = build === 1;
   const grip = box(-17, -36, 33, 83, 5, l, 6) + box(-22, 32, 44, 16, 4, metal);
+  if (t >= 4 && build === 2) return grip + xy(0, -39, doomcaller(t));
   if (t < 5) {
     const s = .66 + t * .1, x = len - (mass ? 78 : 82) * s;
     const guide = mass ? '' : facet('M-125 -31L-92 -43L-50 -17L-29 32L-5 54L47 58L11 76L-70 65L-112 21Z',
@@ -132,6 +175,19 @@ function wings(t: Tier, build: Build) {
   if (t < 4) return '';
   const spar = tube('M0 0L-47 -118', m, 26) + tube('M-23 20L-46 -82', b, 10);
   if (t === 4) return spar + xy(-47, -118, rotor(t));
+  if (build === 2) {
+    // A hinged half-ring feeds the cutters from the turbine on his back.
+    const track = 'M-93 -210A230 230 0 0 0 -157 168';
+    const arm = tube('M-98 4L-211 82L-223 -53', m, 30) +
+      tube('M-98 4L-211 82', ml, 13) + tube('M-98 4L-160 47', c, 21) +
+      hub(-211, 82, 21, 21, trim(t), 6) + stud(-211, 82, m, 9);
+    const bladeArm = xy(0, -230, scale(1.11, scythe(t)) +
+      tube('M-34 -85L0 0', m, 21) + line('M-28 -72L-2 -2', lilac, 7) +
+      hub(0, 0, 28, 28, trim(t), 6) + disc(0, 0, 17, plum) + disc(0, 0, 9, light, 0));
+    return xy(118, -28, scale(t === 7 ? .9 : t === 6 ? .8 : .71,
+      arm + tube(track, trim(t), 24) + line(track, violet, 12) + line(track, light, 5) +
+      repeat([-24, -62, -99, -137], a => xy(0, 0, bladeArm, a))), -23);
+  }
   if (build === 1) return xy(-4, -16, scale(.71 + .04 * t,
     repeat([-33, 88, 206], a => xy(0, 0, tube('M-98 -132Q0 -222 98 -132', trim(t), 26)
       + line('M-91 -130Q0 -208 91 -130', lilac, 9) + disc(0, -173, 17, plum) + disc(0, -173, 9, light, 0), a))));
@@ -141,6 +197,13 @@ function wings(t: Tier, build: Build) {
 
 function pack(t: Tier, build: Build, flying: boolean) {
   const metal = trim(t);
+  if (t >= 5 && build === 2) {
+    return xy(0, 103, bell(t, flying)) + band(0, -89, 84, 154, m, 7) +
+      band(0, -95, 97, 21, metal, 6) + band(0, 43, 97, 21, metal, 6) +
+      tube('M-12 -78L-61 -100L-74 -47', c, 14) +
+      xy(-26, -16, scale(.55, spin(3, scythe(t)) + well(t))) +
+      (t >= 6 ? steam(-57, -97) : '');
+  }
   return xy(0, 103, bell(t, flying)) + tube('M-23 -61Q-69 -67 -58 6L-28 36', c, 12)
     + hub(0, -57, 41, 49, m, 7) + band(0, -65, 84, 131, t < 3 ? m : l, 7)
     + band(0, 39, 95, 22, metal, 6) + band(0, -73, 94, 19, metal, 6)
@@ -168,7 +231,9 @@ function helmet(t: Tier, build: Build) {
       p('M-102 -23L-45 -29L-56 -18L-130 -8Z', metal, 4)
       + p('M22 -25L72 -34L111 -29L65 -15Z', metal, 4)
       + f('M41 -24L90 -28L65 -20Z', wl)) : '')
-    + (t >= 4 ? xy(-38, -54, scale(.34, rotor(t))) : '')
+    + (t >= 5 && build === 2 ? xy(-38, -54, scale(.31, well(t))) +
+      tube('M-124 -22Q-89 -43 -62 -47', lilac, 8) + line('M-119 -22Q-93 -38 -62 -46', light, 3)
+      : t >= 4 ? xy(-38, -54, scale(.34, rotor(t))) : '')
     + (t >= 5 ? xy(-57, 11, p('M0 -9L-62 -33L-50 -8L-15 13Z', metal, 5)
       + hub(0, 0, 20, 21, m) + disc(0, 0, 12, build === 1 ? plum : violet)
       + line('M-6 4L5 -5', light, 4)) : '')

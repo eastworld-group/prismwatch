@@ -185,7 +185,8 @@ export function fuse(s: Draft, set: SetId, tier: ItemTier): boolean {
   give(bag, result);
   s.bag = bag;
   found(s, [result]);
-  put(s, 'gun', result);
+  const { gun } = s.worn;
+  if (!gun || !bag[gun] || tierOf(gun) <= tier) put(s, 'gun', result); else grow(s);
   count(s, 1);
   return true;
 }

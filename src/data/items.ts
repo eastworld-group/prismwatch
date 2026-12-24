@@ -134,7 +134,7 @@ export const EVEN: Readonly<Record<SetId, readonly [Seven<number>, Seven<number>
 export const PACK_POWER: Readonly<Record<SetId, number>> = { rook: 1, juno: 1, nix: 1, hive: 1, isla: 1, bram: 1 };
 export const THIRD_POWER: Partial<Readonly<Record<SetId, number>>> = { nix: 0.35 };
 /** What a backpack brings if Rusty holds its weapon already. */
-export const SPARE_PACK: WeaponId = 'seeker-missiles';
+export const SPARE_PACK: readonly WeaponId[] = ['seeker-missiles', 'rail-driver'];
 /** The first real weapon is one of these. */
 export const FIRST_GUNS: readonly GunId[] = ['rook-0', 'juno-0', 'nix-0'];
 /** Twelve weapons. A boss gives his up the first time he is beaten. Who has had it already gets a chest instead. */
@@ -143,8 +143,9 @@ export const GUN_STAGES: Readonly<Partial<Record<StageId, GunId>>> = {
 };
 export const gunId = (set: SetId, build: GunBuild): GunId => `${set}-${build}`;
 export const gunParts = (gun: GunId): readonly [SetId, GunBuild] => [gun.slice(0, -2) as SetId, Number(gun.at(-1)) as GunBuild];
-/** Both weapons of a set, from this tier on, merge into its special weapon. */
+/** Both weapons of a set, from this tier on, merge into its special weapon. In the power number its second half counts this much. */
 export const SPECIAL_FROM: ItemTier = 4;
+export const SPECIAL_WORTH = 1.5;
 /** The four pieces of armour of a set, with any weapon and backpack, build a small robot that flies beside Rusty. `tiers`: what all six need for each rank. It brings the first weapon of its set that Rusty does not carry, at this strength, and every rank of every helper adds a share to all damage for good. */
 export const HERO = { tiers: [3, 4, 5, 6, 7], power: [0.35, 0.5, 0.7, 0.85, 1], share: 0.04 } as const;
 /** Rusty grows with his weapon: the first time he holds one of a tier, he takes that form for good. */
@@ -200,9 +201,9 @@ export const gunWeapon = (set: SetId, build: GunBuild): WeaponId => { const { we
 export function carried(gun: { readonly set: SetId; readonly build: GunBuild; readonly tier: ItemTier } | null, pack: SetId | null): readonly [pack: WeaponId | null, third: WeaponId | null] {
   const main: WeaponId = gun ? gunWeapon(gun.set, gun.build) : 'popgun', taken: (WeaponId | null)[] = [main];
   const free = (...ids: readonly WeaponId[]) => { const id = ids.find((w) => !taken.includes(w)) ?? null; taken.push(id); return id; };
-  const special = gun?.build === 2, [, second, ...late] = gun ? SET_DEFS.find((d) => d.id === gun.set)!.weapons : [];
-  const twin = special ? free(gunWeapon(gun.set, 0) === main ? second! : gunWeapon(gun.set, 0), second!, ...late) : null;
-  const back = pack && free(SET_DEFS.find((d) => d.id === pack)!.pack, SPARE_PACK);
+  const special = gun?.build === 2, [first, second, ...late] = gun ? SET_DEFS.find((d) => d.id === gun.set)!.weapons : [];
+  const twin = special ? free(first!, second!, ...late) : null;
+  const back = pack && free(SET_DEFS.find((d) => d.id === pack)!.pack, ...SPARE_PACK);
   return [back, special ? twin : gun && gun.tier >= GUN_AT.third ? free(...late) : null];
 }
 
@@ -214,7 +215,7 @@ function gunPerks(set: SetDef, build: GunBuild): readonly ItemPerk[] {
   return [
     { tier: 1, text: type.text }, { tier: 1, text: passive.text }, { tier: 1, text: `Skill: ${skill!.name}. ${skill!.text}` },
     trait(2, 0), better(0), trait(3, 1), better(1), better(2),
-    ...(build === 2 ? [] : [{ tier: 5, text: `${third} joins as a third weapon` } as const]), trait(5, 2),
+    build === 2 ? { tier: SPECIAL_FROM, text: `${WEAPONS.find((w) => w.id === carried({ set: set.id, build, tier: SPECIAL_FROM }, null)[1])!.name} fires beside it` } : { tier: 5, text: `${third} joins as a third weapon` }, trait(5, 2),
     trait(6, 3), { tier: 6, text: `${skill!.name} can be stored twice` },
     { tier: 7, text: 'The third weapon starts every run at rank 2' }, { tier: 7, text: '+25% to all damage', share: SHARE },
   ];
