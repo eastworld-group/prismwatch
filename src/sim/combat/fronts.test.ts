@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { PROJECTILE_KINDS, type WeaponId } from '../../contracts';
-import { COMBAT, ENEMIES, SET_DEFS, TUNING } from '../../data';
+import { ITEM_TIERS, PROJECTILE_KINDS, type WeaponId } from '../../contracts';
+import { COMBAT, ENEMIES, ITEMS, SET_DEFS, TUNING } from '../../data';
 import { applyEffect } from '../build';
 import { addEnemy, arena } from '../core/fixtures';
 import { startBoss } from '../foes/boss';
@@ -82,4 +82,16 @@ it('fires rings and waves together in Big Bang', () => {
   applyEffect(run.build, cosmo.builds[2].steps[8].effect);
   expect(statsOf(run, 0).count).toBeGreaterThan(5);
   expect(cosmo.builds[2].steps[8].text).toMatch(/rings.*sound waves/);
+});
+
+it('tells on the item how wide a ring and a wave really are at the top', () => {
+  for (const [weapon, build] of [['ray-gun', 0], ['sonic-horn', 1]] as const) for (const tier of ITEM_TIERS) {
+    const item = ITEMS.find(d => d.kind === `cosmo-${build}`)!, run = shoot(weapon, tier, []), { projectiles: p } = run.state;
+    applyEffect(run.build, item.focus.effect[tier - 1]!);
+    const id = p.id[0]!;
+    let wide = 0;
+    while (p.count && p.id[0] === id && p.y[0]! > 0) { flyProjectiles(run); wide = 2 * p.size[0]!; }
+    const said = Number(/(\d+) wide/.exec(cosmo.builds[build].steps[tier - 1]!.text)![1]);
+    expect(Math.abs(said - wide) / wide, `${weapon} ${tier}: ${said} and ${wide}`).toBeLessThan(0.03);
+  }
 });

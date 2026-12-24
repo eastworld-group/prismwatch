@@ -68,8 +68,12 @@ export const PROGRESSION = {
 export const slotCost = (to: number): number => Math.round(8 + 4 * (to - 1) + 0.5 * (to - 1) * (to - 1));
 export const TURRET_MAX = 20;
 
-/** Coins for one spare copy, by tier, D first. Always less than what a chest costs for the same luck, so buying to sell never pays. */
-export const SELL = [5, 15, 45, 135, 405, 1215, 3645, 10935, 32805] as const;
+/**
+ * Coins for one spare copy, by tier, D first. Up to SSS a merge keeps the price. Legendary and Mythic bring less than their parts, or whoever buys chests to sell them would earn coins:
+ * at every chest level the pieces of a chest bring back at most `RESALE` of its price, with all guarantees. A test works it out.
+ */
+export const SELL = [5, 15, 45, 135, 405, 1215, 3645, 4000, 10000] as const;
+export const RESALE = 0.7;
 
 /** One new system at a time. `rusty` is Rusty's level, `path` any path owned. */
 export const FEATURE_UNLOCK: Readonly<Record<Feature, { readonly runs?: number; readonly stage?: StageId; readonly title: string; readonly text: string }>> = {

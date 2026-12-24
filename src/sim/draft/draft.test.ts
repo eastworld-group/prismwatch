@@ -465,3 +465,16 @@ it('stops a rank at the last one, however much a card counts', () => {
   expect(r.state.weapons[0]!.rank).toBe(4);
   expect(r.state.cards.slice(-2).every(id => byId.get(id)!.spare)).toBe(true);
 });
+
+it('offers to shake armour loose only while there is armour left', () => {
+  const r = makeRun(22, ['sonic-horn'], 10, 2);
+  exhaust(r, 'loose-screws', 'power');
+  r.state.wave = TUNING.waves - 1;
+  draft.open(r);
+  expect(offers(r)).toEqual(['power']);
+  draft.command(r, { kind: 'skip' });
+  r.state.wave = 1;
+  r.state.picksOwed = 1;
+  draft.open(r);
+  expect(offers(r)).toContain('loose-screws');
+});

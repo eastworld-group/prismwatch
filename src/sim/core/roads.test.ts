@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
 import type { RoadId } from '../../contracts';
-import { ROADS, STAGES, STRETCHES, TUNING } from '../../data';
+import { ITEMS, ROADS, STAGES, STRETCHES, TUNING } from '../../data';
 import { draft } from '../draft';
 import { createBattle, type Battle } from './battle';
 import { config } from './fixtures';
-import { crossroads, takeRoad } from './roads';
+import { crossroads, setRules, takeRoad } from './roads';
 import { step } from './step';
 
 const battle = (stage = 2, seed = 5) => { const run = createBattle({ ...config, stage, seed }, draft); run.empty = true; return run; };
@@ -71,4 +71,12 @@ it('adds a small boss in a nest, and keeps the stage twist on the road', () => {
     expect(run.state.boss).toMatchObject({ mini: true });
     expect(run.rules.horde).toBeCloseTo(1.5);
   }
+});
+
+it('lets gear change the rules from the first wave on, not only after the first road', () => {
+  const feather = ITEMS.find(i => i.kind === 'cosmo-armour')!.focus.effect[6]!;
+  const plain = createBattle({ ...config, stage: 26 }, draft), run = createBattle({ ...config, stage: 26, effects: [feather] }, draft);
+  expect(run.rules).toEqual({ ...plain.rules, speed: plain.rules.speed * 0.875 });
+  setRules(run);
+  expect(run.rules.speed).toBeCloseTo(plain.rules.speed * 0.875);
 });

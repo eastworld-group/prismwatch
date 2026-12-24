@@ -25,7 +25,21 @@ function show(run: Battle, kind: Marvel['kind'], x: number, y: number, size: num
   run.state.marvels = marvels;
   return m;
 }
-const alive = (run: Battle, kind: Marvel['kind']) => run.combat.progress.marvels.filter(m => m.kind === kind);
+const alive = (run: Battle, kind: Marvel['kind']) => run.combat.progress.marvels.filter(m => m.kind === kind && m.left > 0);
+
+/** Stops a machine for this tick. The next tick lets go of it first, wherever it is by then, so nothing stays stopped once a power is over. */
+function hold(run: Battle, i: number) {
+  const { enemies: e } = run.state;
+  e.slow[i] = 0;
+  run.combat.progress.stopped.push(e.id[i]!);
+}
+function letGo(run: Battle) {
+  const { enemies: e } = run.state, { progress } = run.combat;
+  if (!progress.stopped.length) return;
+  const stopped = new Set(progress.stopped);
+  progress.stopped = [];
+  for (let i = 0; i < e.count; i++) if (stopped.has(e.id[i]!)) refreshSlow(run, i);
+}
 
 /** True once every `every` ticks, as long as there is something to hit. */
 function due(run: Battle, id: HookId, every: number) {
@@ -72,10 +86,8 @@ function stay(run: Battle, m: LiveMarvel) {
 /** Where a rocket or a burning rock has burst. */
 export function crater(run: Battle, x: number, y: number) {
   const p = power(run, 'legend-geyser');
-  if (!p) return;
-  const old = alive(run, 'geyser');
-  // A new crater takes the place of the oldest one.
-  if (old.length >= p.most!) old[0]!.left = 0;
+  // Every crater finishes its eruptions. While there are enough of them, a new one stays quiet.
+  if (!p || alive(run, 'geyser').length >= p.most!) return;
   show(run, 'geyser', x, y, p.radius! * run.build.stats['splash-radius'], p.bursts! * p.every!);
 }
 
@@ -93,7 +105,7 @@ export function breakRock(run: Battle, i: number, width: number) {
     const side = k % 2 ? p.fan! : -p.fan!, x = vx - vy * side, before = s.count;
     // Always clearly upward, as when it was thrown.
     const y = Math.min(vy + vx * side, -COMBAT.boulderClimb * Math.abs(x));
-    launch(run, s.source[i]!, 'boulder', -1, amount, s.rank[i]!, s.x[i]!, s.y[i]!, false, 1, x, y);
+    launch(run, s.source[i]!, 'boulder', -1, amount, s.rank[i]!, s.x[i]!, s.y[i]!, false, 1, x, y, true);
     if (s.count === before) return;
     s.size[before] = s.size[i]!;
     Object.assign(blades[s.id[before]!]!, { broken: flight.broken, age: 1, hit: { ...flight.hit } });
@@ -218,7 +230,7 @@ const works: Readonly<Record<Marvel['kind'], (run: Battle, m: LiveMarvel) => voi
       // What has passed already goes on. What comes now stands in front of it.
       if (e.hp[i]! <= 0 || isBoss(run, i) || e.y[i]! < edge - 3 || e.prevY[i]! > edge + 3) continue;
       e.y[i] = Math.min(e.y[i]!, edge);
-      e.slow[i] = 0;
+      hold(run, i);
       if (m.age % 30 === 0) chill(run, 0, i, { slow: 0.5, slowTicks: 60 });
     }
     if (m.left === 1 && p.splinters) for (let k = 0; k < p.splinters; k++) {
@@ -240,23 +252,28 @@ const works: Readonly<Record<Marvel['kind'], (run: Battle, m: LiveMarvel) => voi
     if (m.age % p.pulse! === 0) splash(run, 0, m.x, m.y, m.size, worth(run, p.seconds!), 'green', -1, true);
   },
   dance(run, m) {
-    const p = power(run, 'legend-dance')!, { enemies: e, tick } = run.state, step = (Math.floor(m.age / p.beat!) % 2 ? -1 : 1) * p.sway!, bump = m.age % (2 * p.beat!) === 0;
+    const p = power(run, 'legend-dance')!, { enemies: e } = run.state, step = (Math.floor(m.age / p.beat!) % 2 ? -1 : 1) * p.sway!, bump = m.age % (2 * p.beat!) === 0;
     for (let i = 0; i < e.count; i++) {
       if (e.hp[i]! <= 0 || e.y[i]! < 0 || isBoss(run, i)) continue;
       // They get used to it, as to cold.
-      if (gripOn(run, i) > 0) e.slow[i] = 0;
+      if (gripOn(run, i) > 0) hold(run, i);
       // Neighbours move against each other, so crowds bump.
       const x = e.x[i]! + (e.id[i]! % 2 ? step : -step), radius = radiusOf(e, i);
       e.x[i] = Math.max(radius, Math.min(FIELD_W - radius, x));
-      if (bump && run.grid.circle(e.x[i]!, e.y[i]!, p.reach!) > 1) damage(run, 0, i, worth(run, p.seconds!), true);
-      if (m.left === 1 && tick >= e.frozenUntil[i]!) refreshSlow(run, i);
     }
+    // Only once everybody has moved, so it does not matter who comes first.
+    run.grid.rebuild();
+    if (!bump) return;
+    const bumped: number[] = [];
+    for (let i = 0; i < e.count; i++) if (e.hp[i]! > 0 && e.y[i]! >= 0 && !isBoss(run, i) && run.grid.circle(e.x[i]!, e.y[i]!, p.reach!) > 1) bumped.push(i);
+    for (const i of bumped) damage(run, 0, i, worth(run, p.seconds!), true);
   },
 };
 
 export function legends(run: Battle) {
   const { hooks } = run.build, { progress } = run.combat, { enemies: e } = run.state, { marvels } = progress;
   if (!marvels.length && !hooks.size) return;
+  letGo(run);
   const star = power(run, 'legend-star');
   if (star && due(run, 'legend-star', star.every!)) {
     const { i } = crowd(run, star.radius!), size = star.radius!;

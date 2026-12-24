@@ -3,7 +3,7 @@ import { keepsBoth, seenItem, SPECIAL_FROM } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { gunArt, itemArt } from './art';
-import { setDef, specialRecipe, tierName, tierOf } from './inventory';
+import { itemName, setDef, specialRecipe, tierName, tierOf } from './inventory';
 import { itemSheet, levelPanel } from './items';
 import { mustChoose, unseenGuns } from './logic';
 import { fuse, mergeNotice } from './moment';
@@ -83,7 +83,7 @@ export function weaponSheet(ctx: Ctx, preview?: GunId): Sheet {
         ctx.sound('tap');
         ctx.sheet(itemSheet(ctx, 'gun', worn, backTo(held.gun)));
         ctx.guard();
-      }, `In use · ${held.name} · Tier ${tierName(tierOf(worn))}${tierOf(worn) > meta.info.limits.tier ? ' · Sleeping' : ''}`), 'held-copy') : null,
+      }, `In use · ${itemName(worn)} · Tier ${tierName(tierOf(worn))}${tierOf(worn) > meta.info.limits.tier ? ' · Sleeping' : ''}`), 'held-copy') : null,
       ...groups,
     ],
   };

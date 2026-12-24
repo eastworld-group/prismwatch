@@ -51,6 +51,8 @@ export function createCombat(quirks = false) {
       racks: [] as Rack[],
       /** What Legendary powers have put on the field, and the machines that a black hole has dropped at the top once. */
       marvels: [] as LiveMarvel[], vanished: new Set<number>(),
+      /** Machines that one of them held still in the last tick. */
+      stopped: [] as number[],
       /** Damage saved up for the next bouncing shot of each weapon. */
       carom: [] as { saved: number; at: number }[],
     },

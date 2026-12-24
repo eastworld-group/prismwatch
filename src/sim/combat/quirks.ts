@@ -324,6 +324,8 @@ export function markHit(r: Battle) {
   const n = traits(r)?.mark;
   if (n) repair(r, Q.repair * n * due(r, 'mark'));
 }
+/** Counts before the shield, so that a shield lasts longer too. */
+export const hardened = (r: Battle, amount: number) => r.state.tick < r.combat.progress.clocks.hardUntil! ? amount * (1 - Q.hard) : amount;
 export function protect(r: Battle, amount: number, x: number) {
   const q = traits(r), c = r.combat.progress.clocks, s = r.state;
   if (!q || amount <= 0) return amount;
@@ -331,7 +333,7 @@ export function protect(r: Battle, amount: number, x: number) {
     if (c.trickWave !== s.wave) { c.trickWave = s.wave; c.tricks = q.trick * due(r, 'trick'); }
     if (c.tricks) { c.tricks--; pulse(r, x, baseLine); return 0; }
   }
-  return s.tick < c.hardUntil! ? amount * (1 - Q.hard) : amount;
+  return amount;
 }
 export function cityHit(r: Battle) {
   const q = traits(r), c = r.combat.progress.clocks, s = r.state;

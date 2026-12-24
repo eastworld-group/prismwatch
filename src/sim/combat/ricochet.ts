@@ -7,16 +7,17 @@ import { definitions, radiusOf } from './targeting';
 
 const BOUNCE = PROJECTILE_KINDS.indexOf('bounce');
 
-/** How often a shot may still bounce, what share of the hit it carries and what each bounce adds. Null without a card or a power-up. */
+/** What share of the hit each bounce carries, the strongest first, and what each bounce adds. Null without a card or a power-up. */
 function rules(run: Battle) {
   const { hooks } = run.build, card = hooks.get('ricochet'), ball = hooks.get('pinball')?.params, boost = run.state.boost;
   const on = boost?.boost === 'ricochet' && boost.left > 0;
   if (!card && !ball && !on) return null;
-  return {
-    bounces: (card ? card.params.bounces! * card.copies : 0) + (ball?.bounces ?? 0) + (on ? BOOST.ricochet.bounces : 0),
-    share: Math.max(card?.params.share ?? 0, ball?.share ?? 0, on ? BOOST.ricochet.share : 0),
-    grows: ball ? ball.grows! : RICOCHET.keeps,
-  };
+  // Every card and piece adds its own bounces at its own strength. The ball and the power-up lift the weaker ones to theirs.
+  const least = Math.max(ball?.share ?? 0, on ? BOOST.ricochet.share : 0), shares: number[] = [];
+  const add = (bounces: number, share: number) => { for (let k = 0; k < bounces; k++) shares.push(Math.max(least, share)); };
+  for (const own of card?.each ?? []) add(own.bounces!, own.share!);
+  add((ball?.bounces ?? 0) + (on ? BOOST.ricochet.bounces : 0), least);
+  return { shares: shares.sort((a, b) => b - a), grows: ball ? ball.grows! : RICOCHET.keeps };
 }
 
 /** The nearest machine it has not just left. */
@@ -53,9 +54,9 @@ export function ricochet(run: Battle, source: number, enemy: number, x: number, 
   let flying = 0;
   for (let i = 0; i < p.count; i++) flying += Number(p.kind[i] === BOUNCE);
   if (flying >= RICOCHET.most || p.count === p.capacity) return;
-  const amount = bank.saved * rule.share, last = enemy < 0 ? 0 : e.id[enemy]!, to = next(run, x, y, last);
+  const amount = bank.saved * rule.shares[0]!, last = enemy < 0 ? 0 : e.id[enemy]!, to = next(run, x, y, last);
   bank.saved = 0;
-  launch(run, source, 'bounce', to, amount, 1, x, y, true, rule.bounces, 0, -1);
+  launch(run, source, 'bounce', to, amount, 1, x, y, true, rule.shares.length, 0, -1);
   const i = p.count - 1;
   p.last[i] = last;
   aim(run, i, to);
@@ -100,7 +101,9 @@ export function flyBounce(run: Battle, i: number) {
   damage(run, source, slot, amount, true);
   run.emit({ tick, kind: 'bounce', x, y, colour });
   if (--lives[i]! <= 0) return run.removeShot(i);
-  p.damage[i] = amount * (rules(run)?.grows ?? RICOCHET.keeps);
+  const rule = rules(run), at = rule ? rule.shares.length - lives[i]! : 0;
+  // The next bounce can belong to a weaker piece than this one. What he has gained or lost in the meantime changes nothing.
+  p.damage[i] = amount * (rule?.grows ?? RICOCHET.keeps) * (rule && at > 0 ? rule.shares[at]! / rule.shares[at - 1]! : 1);
   p.last[i] = id;
   aim(run, i, next(run, x, y, id));
 }

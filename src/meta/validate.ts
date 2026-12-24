@@ -166,7 +166,7 @@ function fromV4(v: Fields): Fields {
     const key = `${gun}:${Math.max(1, Number(worn?.at(-1) ?? 1) - 2)}`;
     bag[key] = (bag[key] ?? 0) + 1;
   }
-  return { ...v, version: SAVE_VERSION, bag, guns, worn: { ...fields(v.worn), gun: worn } };
+  return { ...v, version: 5, bag, guns, worn: { ...fields(v.worn), gun: worn } };
 }
 
 /** Old saves always hold a level or a count. Text without one must not replace a real save. */
@@ -184,6 +184,8 @@ export function clean(v: unknown): Save | null {
     if (!SLOTS.some(slot => finite(fields((v as Fields).levels)[slot])) && !Object.keys(fields(v.bag)).length) return null;
     v = fromV4(v);
   }
+  // Version 5 has the same shape. Its number only keeps an older game from reading, and then shortening, what this one saves.
+  if (record(v) && v.version === 5) v = { ...v, version: SAVE_VERSION };
   if (!record(v) || v.version !== SAVE_VERSION) return null;
   const s: Draft = newSave();
   if (!SLOTS.some(slot => finite(fields(v.levels)[slot])) && !Object.keys(fields(v.bag)).some(key => pieces.has(key as ItemKey))) return null;

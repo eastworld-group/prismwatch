@@ -160,7 +160,7 @@ export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, poi
     // The side it goes to first.
     e.landingX[i] = run.combatRng.int(2) * FIELD_W;
   }
-  e.lit[i] = e.cryoUntil[i] = e.frozenUntil[i] = e.cyanUntil[i] = e.timer[i] = e.held[i] = e.sheltered[i] = e.link[i] = 0;
+  e.lit[i] = e.cryoUntil[i] = e.frozenUntil[i] = e.cyanUntil[i] = e.timer[i] = e.held[i] = e.sheltered[i] = e.link[i] = e.shaken[i] = 0;
   run.emit({ kind: 'spawn', tick, id: e.id[i]!, enemy: def.id });
   return i;
 }

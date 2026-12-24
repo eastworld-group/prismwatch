@@ -10,7 +10,7 @@ import { Effects } from './effects';
 import type { Enemies } from './enemies';
 import { Ground } from './ground';
 import type { Layers, Painter, Pic } from './paint';
-import { BLADE, BOULDER, BOUNCE, MINI, MISSILE, QUEEN, ROCKET, Shots } from './shots';
+import { BLADE, BOULDER, BOUNCE, MINI, MISSILE, QUEEN, RING, ringLook, ROCKET, Shots } from './shots';
 import { Lettering } from './text';
 
 const atlas = new Proxy({}, { get: (_, name) => ({ name, w: 24, h: 32 }) }) as Atlas;
@@ -176,4 +176,27 @@ it.each(BOOST_IDS)('flies, announces and expires %s, including a paused catch', 
   boost.draw(b, 0, 2, false); b.left = 0; wipe(); boost.draw(b, 0, 0, false);
   expect(layers.marks.sprite).not.toHaveBeenCalled();
   expect(layers.fx.sprite).not.toHaveBeenCalled();
+});
+
+describe('rings of light', () => {
+  const FX = 5200, rings = (count: number, size = 120): ProjectilePool => ({ ...pool(...Array<number>(count).fill(RING)), size: new Float64Array(count).fill(size) });
+  it('look as fine as ever in normal numbers', () => {
+    for (const n of [1, 7, 21, 42]) expect([ringLook(120, n), ringLook(60, n)]).toEqual([{ parts: 40, lines: 2 }, { parts: 28, lines: 2 }]);
+    const { draw, layers } = setup();
+    draw(rings(7));
+    expect(layers.fx.quad).toHaveBeenCalledTimes(7 * 80);
+    expect(layers.fx.sprite).toHaveBeenCalledTimes(7 * 2);
+  });
+  it('leave room for everything else when the sky is full of them', () => {
+    for (const n of [43, 82, 86, 140, 250]) {
+      const { draw, layers } = setup();
+      draw(rings(n));
+      const used = layers.fx.quad.mock.calls.length + layers.fx.sprite.mock.calls.length;
+      expect(used, `${n} rings`).toBeLessThan(FX * 0.72);
+      // Every one of them is still there, and round.
+      expect(layers.fx.quad.mock.calls.length).toBeGreaterThanOrEqual(n * 12);
+    }
+    // Waves of sound beside them need their share.
+    expect(ringLook(120, 80, 80).parts * 80 + 80 * 36).toBeLessThan(FX * 0.85);
+  });
 });

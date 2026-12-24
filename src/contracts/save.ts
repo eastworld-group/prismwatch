@@ -2,7 +2,7 @@ import type { CrateId, GunId, ItemKey, ItemSlot, SetId, Speed, StageId, TurretId
 import type { FamilyId } from './content';
 import type { Form, HeroRank } from './view';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 /** The three soundtracks. All play the same theme. */
 export const TRACKS = ['march', 'neon', 'drone'] as const;
@@ -27,8 +27,8 @@ export interface Settings {
 /** A mission is a small goal that pays coins. Three are active, and a finished one is replaced at once. No timers. */
 export interface OrderState { readonly id: string; readonly progress: number }
 
-export interface SaveV5 {
-  readonly version: 5;
+export interface SaveV6 {
+  readonly version: 6;
   /** Goes up on every write. The higher valid copy wins when loading. */
   readonly revision: number;
   readonly coins: number;
@@ -88,14 +88,14 @@ export interface SaveV5 {
   readonly ascensionBest: number;
   /** He had Ascension when it still opened after stage 30, and keeps it. Missing in older saves, where the wins decide. */
   readonly ascensionKept?: boolean;
-  /** Hints and unlock notices already shown. */
   /** Numbers of the last runs that were paid, newest first. */
   readonly paid: readonly number[];
+  /** Hints and unlock notices already shown. */
   readonly seen: readonly string[];
   readonly settings: Settings;
 }
 
-export type Save = SaveV5;
+export type Save = SaveV6;
 
 export const DEFAULT_SETTINGS: Settings = {
   speed: 1, sound: 0.8, music: 0.6, track: 'march', vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false, autoAim: true,

@@ -17,6 +17,7 @@ export function removeFoe(run: Battle, i: number, drop: (i: number) => void) {
   const { state: s } = run;
   const e = s.enemies;
   run.combat.progress.struck.delete(e.id[i]!);
+  run.combat.progress.vanished.delete(e.id[i]!);
   unplug(run, i);
   if (e.hp[i]! > 0) return drop(i);
   const x = e.x[i]!, y = e.y[i]!, tick = s.tick;

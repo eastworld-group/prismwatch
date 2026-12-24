@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ITEM_TIERS, SETS, SLOTS, type GunId, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type Save, type SetId } from '../contracts';
-import { CHEST_GUN, CRATES, EVEN, FIRST_GUNS, FORMS, GUN_STAGES, gunParts, gunWeapon, HERO, itemKey, keepsBoth, lessonOf, PACK_POWER, PAIRS, powersOf, SET_DEFS, SPECIAL_FROM, STAGES, SURE, TIER_OPENS, WONDER, WONDER_TIER } from '../data';
+import { CHEST_GUN, CHEST_STAGES, CRATES, EVEN, FIRST_GUNS, FORMS, GUN_STAGES, gunParts, gunWeapon, HERO, itemKey, keepsBoth, lessonOf, PACK_POWER, PAIRS, powersOf, RESALE, SELL, SET_DEFS, SPECIAL_FROM, STAGES, SURE, TIER_OPENS, WONDER, WONDER_TIER } from '../data';
 import { openTier } from './awake';
 import { power } from './config';
 import { gunTier, heldGun, isSpecial, RACK } from './guns';
@@ -65,8 +65,40 @@ describe('Legendary and Mythic', () => {
     }
     expect(legends).toBeGreaterThan(5);
     expect(myths).toBeGreaterThan(0);
-    // An ordinary chest neither counts nor resets.
-    expect(openCrate({ ...late, sinceLegend: 30 }, 'salvage')!.save.sinceLegend).toBe(30);
+  });
+  it('reset the counters by what is really in the chest, whichever chest it is', () => {
+    let plain = 0, legend = 0, myth = 0;
+    for (const crate of ['salvage', 'prime'] as const) for (let opened = 0; opened < 6000; opened++) {
+      const s = { ...late, opened, luck: 5, sinceEpic: 5, sinceLegend: 30, sinceMyth: 90 }, on = Number(crate === 'prime');
+      const { save, drops } = openCrate(s, crate)!, best = Math.max(...drops.map(tierOf));
+      expect(save.sinceLegend).toBe(best >= 8 ? 0 : 30 + on);
+      expect(save.sinceMyth).toBe(best === 9 ? 0 : 90 + on);
+      // SS or better is what the ordinary guarantee promises, and a Mythic is better.
+      expect(save.sinceEpic).toBe(!on ? 5 : best >= SURE[4]! ? 0 : 6);
+      if (!on) { if (best === 9) myth++; else if (best === 8) legend++; else plain++; }
+    }
+    // All three were seen in Salvage chests.
+    expect(Math.min(plain, legend, myth)).toBeGreaterThan(0);
+  });
+  it('never make a chest worth buying to sell', () => {
+    // How often a chance of `p` a chest comes when it is certain within `n`: once in this many chests.
+    const wait = (p: number, n: number) => p ? (1 - (1 - p) ** n) / p : n;
+    const worth = (odds: readonly number[]) => odds.reduce((sum, p, i) => sum + p / 100 * SELL[i]!, 0);
+    for (const crate of ['salvage', 'prime'] as const) CRATES[crate].cost.forEach((cost, level) => {
+      const { odds, pieces, pity } = CRATES[crate], best = SURE[level]!;
+      // Every find counts on top of the full ordinary contents, so the real return is a little lower.
+      let back = pieces * worth(odds[level]!);
+      if (pity) {
+        const natural = 1 - (1 - odds[level]!.slice(best - 1).reduce((a, b) => a + b, 0) / 100) ** pieces;
+        back += (1 - natural) ** (pity - 1) / wait(natural, pity) * SELL[best - 1]!;
+      }
+      const [legend, myth] = WONDER.odds[crate].map(p => p / 100) as [number, number], sure = crate === 'prime';
+      // The first won stages have no Legendary yet, but the last of each chest level may.
+      if (level * CHEST_STAGES + CHEST_STAGES > WONDER.from - 1) back += (sure ? 1 / wait(legend + myth, WONDER.within[0]) : legend) * SELL[7] + (sure ? 1 / wait(myth, WONDER.within[1]) : myth) * SELL[8];
+      expect(back / cost, `${crate} at chest level ${level + 1}`).toBeLessThanOrEqual(RESALE);
+    });
+    // Still, a better one always brings more.
+    SELL.forEach((price, i) => { if (i) expect(price).toBeGreaterThan(SELL[i - 1]!); });
   });
   it('keep the counters in a saved game and start old ones at zero', () => {
     const s = { ...late, bag: { 'rook-0:9': 1, 'isla-core:8': 2 }, worn: { ...late.worn, gun: 'rook-0:9' }, guns: ['rook-0'], sinceLegend: 31, sinceMyth: 122, luck: 9 } as Save;
@@ -413,7 +445,7 @@ describe('helpers and runs', () => {
   });
 
   it('refuses old text without any progress in it', () => {
-    for (const v of [{ version: 3, gear: {} }, { version: 2, paths: {} }, { version: 3, parts: { barrel: {} } }, { version: 4, levels: { core: null } }, { version: 5, levels: { core: null } }]) expect(clean(v)).toBeNull();
+    for (const v of [{ version: 3, gear: {} }, { version: 2, paths: {} }, { version: 3, parts: { barrel: {} } }, { version: 4, levels: { core: null } }, { version: 5, levels: { core: null } }, { version: 6, levels: { core: null } }]) expect(clean(v)).toBeNull();
   });
 
   it('never carries a weapon twice, whatever he combines', () => {
@@ -502,7 +534,7 @@ describe('the save before weapons were items', () => {
     worn: { ...newSave().worn, gun: 'rook-gun:5', pack: 'rook-pack:4', core: 'juno-core:3' }, bag: { 'rook-gun:5': 1, 'rook-gun:2': 2, 'rook-pack:4': 1, 'juno-core:3': 2, 'ghost-gun:2': 4 } };
   it('keeps the weapon in his hands, gives the others two tiers lower, and loses nothing', () => {
     const s = clean(v4)!;
-    expect(s).toMatchObject({ version: 5, coins: 77, form: 5, guns: ['rook-0', 'isla-1', 'nix-0'], heroes: { isla: 2 }, partner: 'isla', worn: { gun: 'rook-0:5', pack: 'rook-pack:4', core: 'juno-core:3' } });
+    expect(s).toMatchObject({ version: 6, coins: 77, form: 5, guns: ['rook-0', 'isla-1', 'nix-0'], heroes: { isla: 2 }, partner: 'isla', worn: { gun: 'rook-0:5', pack: 'rook-pack:4', core: 'juno-core:3' } });
     expect(s.bag).toEqual({ 'rook-0:5': 1, 'rook-0:2': 2, 'isla-1:3': 1, 'nix-0:3': 1, 'rook-pack:4': 1, 'juno-core:3': 2 });
     expect(clean(s)).toEqual(s);
     expect(s).not.toHaveProperty('way');

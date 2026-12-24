@@ -34,6 +34,16 @@ function fromPartner(pool: SourcedPool, i: number, slot: number, weapon: WeaponI
   return Math.abs(pool.prevX[i]! - origin.x) < 65 && Math.abs(pool.prevY[i]! - origin.y) < 65;
 }
 
+/** Strokes for all rings of light together in the effects layer, less what waves of sound need. The rest stays free for everything else that glows. */
+const RING_LINES = 3400, WAVE_LINES = 36, FEWEST = 1200;
+/** How finely one ring is drawn while this many are on their way: a lot of them share the room there is. */
+export function ringLook(size: number, rings: number, waves = 0): { readonly parts: number; readonly lines: 1 | 2 } {
+  const fine = size > 90 ? 40 : 28, room = Math.max(FEWEST, RING_LINES - waves * WAVE_LINES) / Math.max(1, rings);
+  // Two lines as long as they still look round, then a single one.
+  const lines = room >= 40 ? 2 : 1;
+  return { parts: Math.max(12, Math.min(fine, Math.floor(room / lines))), lines };
+}
+
 const POINTS = 12;
 /** Trails that may go on glowing after their missile is gone. */
 const EMBERS = 120;
@@ -99,6 +109,9 @@ export class Shots {
   /** 1 to 4: which rocket fits the tier of the weapon. */
   rocket = 1;
   quiet = false;
+  /** Rings of light and waves of sound on their way in this frame. */
+  private rings = 0;
+  private waves = 0;
   calm = false;
   // Working copy of one trail, tail first.
   private readonly px = new Float32Array(POINTS + 1);
@@ -152,6 +165,8 @@ export class Shots {
     this.match(pool);
     const { views, layers, atlas } = this, { source, previewWidth } = pool as SourcedPool;
     const quiet = this.quiet || pool.count > 160;
+    this.rings = this.waves = 0;
+    for (let i = 0; i < pool.count; i++) if (pool.size?.[i]) { this.rings += Number(pool.kind[i] === RING); this.waves += Number(pool.kind[i] === WAVE); }
     // Past a few hundred, trails are drawn with fewer pieces. In such a crowd nobody can tell.
     const step = pool.count > 380 ? 3 : pool.count > 160 ? 2 : 1;
     // Many trails lie on top of each other and add up, so each one gets dimmer.
@@ -268,12 +283,12 @@ export class Shots {
   /** A hoop of green light: a sharp bright line in a soft glow, with two sparks running round it. */
   private ring(v: ShotView, x: number, y: number, size: number, light: number): void {
     const { atlas, layers } = this, look = LOOK[RING]!, beat = this.calm ? 1 : 1 + 0.05 * Math.sin(v.age * 22 + v.id);
-    const parts = size > 90 ? 40 : 28, line = 2.6 + size * 0.018, soft = line * 4.6 * beat;
+    const { parts, lines } = ringLook(size, this.rings, this.waves), line = 2.6 + size * 0.018, soft = line * 4.6 * beat;
     layers.trails.sprite(atlas.glow, x, y, size / 34, size / 34, 0, look.tint, 0.16 * light);
     arc(layers.trails, atlas.solid, x, y, size - soft, size, 0, Math.PI * 2, parts, look.tint, 0.2 * light);
-    arc(layers.fx, atlas.solid, x, y, size - line * 1.9, size + line * 1.1, 0, Math.PI * 2, parts, look.tint, 0.75);
+    if (lines > 1) arc(layers.fx, atlas.solid, x, y, size - line * 1.9, size + line * 1.1, 0, Math.PI * 2, parts, look.tint, 0.75);
     arc(layers.fx, atlas.solid, x, y, size - line * 0.7, size + line * 0.3, 0, Math.PI * 2, parts, look.hot, 1);
-    if (this.quiet) return;
+    if (this.quiet || lines < 2) return;
     for (const at of [v.age * 9 + v.id, v.age * 9 + v.id + Math.PI]) layers.fx.sprite(atlas.glow, x + Math.cos(at) * size, y + Math.sin(at) * size, 0.3, 0.3, 0, look.hot, 0.95);
   }
 
