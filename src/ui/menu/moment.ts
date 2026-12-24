@@ -1,4 +1,5 @@
 import type { ItemKey, ItemSlot, ItemTier, Outfit, FormInfo, MetaInfo, SetId, SpecialInfo } from '../../contracts';
+import { full } from '../../data/quirks';
 import { FORMS, MERGE } from '../../data';
 import { button, dialog, h } from '../game/dom';
 import { itemArt, living } from './art';
@@ -32,6 +33,15 @@ export function wearItem(ctx: Ctx, slot: ItemSlot, item: ItemKey): boolean {
   if (info.form.form > form.form) ctx.moment({ size: 'growth', eyebrow: `Tier ${v.tierName} · ${v.name}`, title: info.form.name,
     text: growthText(info), art: h('div', 'pm-upgrade', growth(outfit, form, info.outfit, info.form)), tier: v.tier, button: 'Continue' });
   return true;
+}
+
+export function firstSet(ctx: Ctx) {
+  const { info, save } = ctx.meta, id = 'first-full-set';
+  const match = info.sets.find(row => row.pieces === 6);
+  if (!match || save.seen.includes(id)) return;
+  const [, title, text] = full[match.set];
+  if (ctx.meta.act({ kind: 'seen', id })) ctx.moment({ size: 'robot', set: match.set,
+    eyebrow: 'First full set', title, text, art: living(info.outfit), button: 'Continue' });
 }
 
 export const mergeNotice = (ctx: Ctx) => ctx.meta.save.counts.merges ? '' : 'Merging is permanent.';

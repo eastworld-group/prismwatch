@@ -1,3 +1,4 @@
+import { cityHit, finishSkill, protect, repaired, skillQuirk, skillRate } from './quirks';
 import { gripOn } from '../foes/fall';
 import { FIELD_W } from '../../contracts';
 import { COMBAT, POWER, TUNING } from '../../data';
@@ -42,7 +43,7 @@ export const hitGrowth = (run: Battle) => 1 + TUNING.hitGrowth.step * Math.max(0
 export function absorb(run: Battle, amount: number, x: number): number {
   const { state: s, combat: { progress } } = run;
   const b = s.barrier;
-  if (!b || amount <= 0) return amount;
+  if (!b || amount <= 0) return protect(run, amount, x);
   const blocked = Math.min(b.hp, amount);
   b.hp -= blocked;
   const temporary = Math.min(progress.temporaryHp, blocked);
@@ -53,17 +54,20 @@ export function absorb(run: Battle, amount: number, x: number): number {
     s.barrier = null;
     burst(run, true);
   }
-  return amount - blocked;
+  return protect(run, amount - blocked, x);
 }
 
 /** Repairs the city. Some stages allow almost none. */
 export function mend(run: Battle, amount: number) {
   const s = run.state;
+  const before = s.hp;
   s.hp = Math.min(s.maxHp, s.hp + amount * run.rules.mend);
+  repaired(run, before);
 }
 
 export function onBaseHit(run: Battle) {
   const { state: s, combat: { progress }, build: { hooks } } = run;
+  cityHit(run);
   const heart = hooks.get('spare-heart');
   if (s.hp <= 0 && heart && progress.saves.length < heart.copies) {
     // The strongest first.
@@ -139,6 +143,7 @@ export function useSkill(run: Battle, at: { readonly x?: number; readonly y?: nu
   const x = Math.min(FIELD_W, Math.max(0, Math.round(at.x ?? FIELD_W / 2))), y = Math.min(TUNING.baseLine, Math.max(0, Math.round(at.y ?? TUNING.baseLine / 2)));
   run.emit({ tick: s.tick, kind: 'skill', skill: skill.id, x, y, radius: POWER.drop.radius });
   dropSkill(run, x, y);
+  skillQuirk(run, x, y);
   switch (skill.id) {
     case 'barrage':
       salvo(run, p.missiles!, p.damage!, false, 1, true);
@@ -180,7 +185,7 @@ export function tickSkill(run: Battle) {
     skill.cooldown = Math.ceil(skill.cooldown * max / skill.cooldownMax);
     skill.cooldownMax = max;
   }
-  if (skill.uses < skill.usesMax && --skill.cooldown <= 0) {
+  if (skill.uses < skill.usesMax && (skill.cooldown -= skillRate(run)) <= 0) {
     skill.uses++;
     skill.cooldown = skill.uses < skill.usesMax ? max : 0;
   }
@@ -198,4 +203,5 @@ export function tickSkill(run: Battle) {
     // The timed burst is independent of any permanent pylon charge.
     burst(run, false);
   }
+  finishSkill(run);
 }

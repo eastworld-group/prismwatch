@@ -1,3 +1,4 @@
+import { beamHit, chainEnd } from './quirks';
 import type { Colour, FusionColour } from '../../contracts';
 import { COMBAT, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
@@ -27,6 +28,7 @@ export function jump(run: Battle, source: number, x: number, y: number, first: n
   const { enemies: e, tick } = run.state;
   chained.fill(0, 0, e.count);
   if (first >= 0) chained[first] = 1;
+  let last = -1;
   for (let n = 0; n < jumps; n++) {
     const count = grid.circle(x, y, range);
     let best = -1, nearest = Infinity;
@@ -41,6 +43,7 @@ export function jump(run: Battle, source: number, x: number, y: number, first: n
       }
     }
     if (best < 0) break;
+    last = best;
     chained[best] = 1;
     const from = { x, y };
     x = e.x[best]!;
@@ -49,6 +52,7 @@ export function jump(run: Battle, source: number, x: number, y: number, first: n
     damage(run, source, best, amount, true, colour === 'magenta' ? colour : undefined);
     if (stats) chill(run, source, best, stats);
   }
+  if (stats && !source) chainEnd(run, last < 0 ? first : last, last < 0 ? amount / (stats.jumpShare ?? COMBAT.jumpShare) : amount);
 }
 
 /** What any weapon's hits can carry. */
@@ -80,6 +84,7 @@ export function directHit(run: Battle, source: number, i: number, base: number, 
       }
       if (j < (stats.pierce ?? 0)) {
         damage(run, source, next, base, true);
+        if (stats.dps) beamHit(run, source, next, base, true);
         chill(run, source, next, stats);
       }
     }

@@ -53,7 +53,9 @@ export const HOOKS = ['extra-missiles', 'cluster-warheads', 'laser-split', 'tent
   'low-gravity',
   // The powers of Legendary weapons, one each, in the order of the rack.
   'legend-geyser', 'legend-split', 'legend-star', 'legend-bird', 'legend-carousel', 'legend-vanish', 'legend-finale', 'legend-orb',
-  'legend-mirror', 'legend-palace', 'legend-dipper', 'legend-train', 'legend-crown', 'legend-dance'] as const;
+  'legend-mirror', 'legend-palace', 'legend-dipper', 'legend-train', 'legend-crown', 'legend-dance',
+  // Worn gear and full sets share one hook, keyed by effect.
+  'quirk'] as const;
 export type HookId = (typeof HOOKS)[number];
 
 export interface DealEffect { readonly kind: 'deal'; readonly heal?: number; readonly hurt?: number; readonly max?: number; readonly coins?: number; readonly picks?: number; readonly rare?: number }

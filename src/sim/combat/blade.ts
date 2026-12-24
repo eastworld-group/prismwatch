@@ -12,7 +12,7 @@ export function throwBlade(vx: number, vy: number, stats: Stats) {
 }
 
 /** `broken`: how often a rock has split, or how many rounds more a saw has flown. */
-export type Flight = ReturnType<typeof throwBlade> & { broken?: number };
+export type Flight = ReturnType<typeof throwBlade> & { broken?: number; /** What the bounces off the sides add to its hits. */ spun?: number };
 
 export function moveBlade(p: ProjectilePool, i: number, flight: Flight) {
   // A parabola gives zero speed at the turn and retraces the original aim.

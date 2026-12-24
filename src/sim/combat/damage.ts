@@ -1,3 +1,4 @@
+import { Q } from '../../data/quirks';
 import type { Colour, FusionColour } from '../../contracts';
 import { ELITE, ENEMIES, FOES, THREATS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
@@ -89,12 +90,18 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
 }
 
 export function splash(run: Battle, source: number, x: number, y: number, radius: number,
-  base: number, colour: Colour | FusionColour, exclude = -1, ground = false, plain = false) {
+  base: number, colour: Colour | FusionColour, exclude = -1, ground = false, plain = false, original = radius, full = radius) {
   const { grid, state } = run;
-  if (!ground) run.emit({ tick: state.tick, kind: 'splash', x, y, radius, colour });
+  if (!ground) run.emit({ tick: state.tick, kind: 'splash', x, y, radius: Math.min(radius, Math.max(original, Q.maxFlash)), colour });
   const count = grid.circle(x, y, radius);
   for (let j = 0; j < count; j++) {
     const i = grid.matches[j]!;
-    if (i !== exclude) damage(run, source, i, base, true, colour === 'yellow' ? colour : undefined, plain);
+    if (i === exclude) continue;
+    let amount = base;
+    if (full < radius) {
+      const dx = state.enemies.x[i]! - x, dy = state.enemies.y[i]! - y;
+      if (dx * dx + dy * dy > full * full) amount *= Q.fringe;
+    }
+    damage(run, source, i, amount, true, colour === 'yellow' ? colour : undefined, plain);
   }
 }

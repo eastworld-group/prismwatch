@@ -170,12 +170,14 @@ it('previews another tier without changing the current tier or the merge inputs'
   itemSheet(ctx, 'gun', gun).draw();
   expect(byClass('pm-tier').map(el => el.textContent.trim())).toEqual(['D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'Legendary', 'Mythic']);
   const facts = byClass('pm-tier-facts')[0]!;
-  expect(facts.textContent).toBe('Now 3 missiles Next 4 missiles');
+  expect(facts.textContent).toMatch(/^Now 3 missiles Next 4 missiles Power Shot /);
+  expect(facts.textContent).toContain('wakes at tier B');
   press('tier-SSS');
   expect(facts.textContent).toContain('Tier SSS 12 missiles');
   expect(byKey('tier-C')?.attrs['aria-current']).toBe('step');
   press('tier-C');
-  expect(facts.textContent).toBe('Now 3 missiles Next 4 missiles');
+  expect(facts.textContent).toMatch(/^Now 3 missiles Next 4 missiles Power Shot /);
+  expect(facts.textContent).toContain('wakes at tier B');
   expect(byClass('pm-socket')).toHaveLength(1);
   expect(byClass('pm-recipe')[0]!.textContent).toContain('2 of 3');
   expect(byKey('merge')).toBeUndefined();

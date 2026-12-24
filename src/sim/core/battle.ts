@@ -88,8 +88,8 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
   const combatRng = new Rng(config.seed);
   const build = draft.createBuild(config);
   const main = config.loadout[0]!;
-  const combat = createCombat();
-  const enemies = { ...enemyPool(), ...combat.burns };
+  const quirks = build.hooks.has('quirk'), combat = createCombat(quirks);
+  const enemies = { ...enemyPool(), ...combat.burns, ...(quirks ? combat.marks : {}) };
   const projectiles = { ...projectilePool(), lives: combat.lives };
   const fires = { ...groundPool(), ...combat.patches };
   const events: SimEvent[] = [];

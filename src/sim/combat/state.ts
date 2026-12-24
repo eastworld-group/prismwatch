@@ -1,3 +1,4 @@
+import { Q } from '../../data/quirks';
 import type { SimEvent } from '../../contracts';
 import { TUNING, WEAPONS } from '../../data';
 import type { Flight } from './blade';
@@ -17,7 +18,7 @@ export function statsOf(run: Battle, slot: number, rank?: number) {
   return weaponStats(run.build, w.weapon, rank ?? w.rank);
 }
 
-export function createCombat() {
+export function createCombat(quirks = false) {
   const n = TUNING.maxEnemies, m = TUNING.maxProjectiles;
   const burns = {
     burningId: new Uint32Array(n), burnUntil: new Uint32Array(n), burnSource: new Uint16Array(n),
@@ -27,8 +28,11 @@ export function createCombat() {
   const patches = { rank: new Uint8Array(m), yellow: new Uint8Array(m) };
   return {
     burns, lives, patches,
+    marks: { rayId: new Uint32Array(n), rays: new Uint8Array(n), ember: new Uint32Array(n) },
+    beforeY: new Float64Array(n),
     // Pool columns are already hashed with their entities. Only these timers and counters remain.
     progress: {
+      lines: quirks ? { next: 0, first: 0, at: new Uint32Array(Q.lines), x: new Float64Array(Q.lines), y: new Float64Array(Q.lines), hit: new Float64Array(Q.lines) } : undefined,
       // Removing other entities can move both the blade and its victims to new slots.
       blades: {} as Record<number, Flight>,
       tracking: { hand: null as { x: number; y: number } | null, target: 0, speed: 1, aligned: false },
@@ -37,7 +41,7 @@ export function createCombat() {
       heated: new Uint32Array(WEAPONS.length),
       rackTicks: [] as number[], valveTicks: [] as number[], counterReady: [] as number[], hotUntil: 0,
       weldedWave: 0, saves: [] as number[], drones: [] as number[], wave: 0, opening: false, salvos: [] as number[], temporaryHp: 0,
-      /** Ticks since each family attack last went off. */
+      /** Family attack timers and worn gear counters, deadlines and targets. */
       clocks: {} as Record<string, number>,
       /** Machines whose first hit is over. Only kept while Ambush needs it. */
       struck: new Set<number>(),

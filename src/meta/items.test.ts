@@ -444,7 +444,7 @@ describe('helpers and runs', () => {
     expect(stats('power-size')).toEqual([1]);
     expect(stats('splash-radius').sort()).toEqual([0.25, 0.45]);
     expect(stats('damage')).toHaveLength(2);
-    expect(infoFor(s).sets).toEqual([{ set: 'rook', pieces: 4 }]);
+    expect(infoFor(s).sets).toEqual([{ set: 'rook', pieces: 6 }]);
     const shares = FORMS.slice(0, 7).reduce((sum, f) => sum + f.share, 0) + 0.25 + 0.25 + 3 * HERO.share + lessonOf(2);
     expect(stats('damage')[1]! / shares).toBeCloseTo(1 + run.effects.slice(0, -1).flatMap(e => e.kind === 'all' ? e.effects : [e]).reduce((sum, e) => sum + (e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0), 0), 5);
   });

@@ -1,3 +1,5 @@
+import { bladeHit, cannonball, collisions, dive, extra, front, rock, spin, traits } from './quirks';
+import { Q } from '../../data/quirks';
 import { FIELD_H, FIELD_W, PROJECTILE_KINDS, type ProjectileKind } from '../../contracts';
 import { COMBAT, SWARM, TUNING } from '../../data';
 import { weaponStats } from '../build';
@@ -48,9 +50,12 @@ function impact(run: Battle, i: number, enemy: number, kind: ProjectileKind, sta
   }
   if (kind === 'missile' || kind === 'queen') arrived(run, i);
   if (p.secondary[i]) {
-    if (enemy >= 0) damage(run, source, enemy, amount, true);
+    if (kind === 'rocket') cannonball(run, x, y, amount);
+    else if (enemy >= 0) damage(run, source, enemy, amount, true);
     if (kind === 'drone' && --run.combat.lives[i]! > 0) {
       p.target[i] = 0;
+      if (p.size[i]) { p.damage[i]! /= Q.queen; p.size[i] = 0; }
+      if (p.last[i]) p.age[i] = Q.workerTicks;
       return;
     }
     run.removeShot(i);
@@ -125,9 +130,12 @@ function blade(run: Battle, i: number, stats: Stats) {
   const { blades } = run.combat.progress;
   const id = p.id[i]!, flight = blades[id]!, width = p.size[i] || stats.width!;
   moveBlade(p, i, flight);
+  if (!p.secondary[i]) spin(run, i, flight.age === flight.turn, stats.width!);
   for (let j = 0; j < e.count; j++) {
     if (!cuts(p, i, flight, width, e, j)) continue;
+    if (p.secondary[i]) { extra(run, j, p.damage[i]!); continue; }
     directHit(run, p.source[i]!, j, p.damage[i]!, stats);
+    bladeHit(run, i, j, flight.age > flight.turn);
     aftermath(run, p.source[i]!, e.x[j]!, e.y[j]!, j, p.damage[i]!, stats);
   }
   if (flight.age === 2 * flight.turn && !anotherRound(run, i, width)) {
@@ -140,7 +148,7 @@ const pushed: number[] = [];
 /** Rolls on through everything it meets and bounces off the sides. The first hit bursts, and a boss breaks it. */
 function boulder(run: Battle, i: number, stats: Stats) {
   const { projectiles: p, enemies: e } = run.state, { blades } = run.combat.progress;
-  const id = p.id[i]!, flight = blades[id]!, source = p.source[i]!, amount = p.damage[i]!, width = p.size[i] || stats.roll!;
+  const id = p.id[i]!, flight = blades[id]!, source = p.source[i]!, amount = p.damage[i]!;
   let breaks = false, x = p.x[i]! + p.vx[i]!;
   if (x < 0 || x > FIELD_W) {
     p.vx[i] = -p.vx[i]!;
@@ -154,11 +162,12 @@ function boulder(run: Battle, i: number, stats: Stats) {
   pushed.length = 0;
   let broken = p.y[i]! < 0 || p.y[i]! > FIELD_H;
   for (let j = 0; j < e.count && !broken; j++) {
-    if (!cuts(p, i, flight, width, e, j)) continue;
+    if (!cuts(p, i, flight, p.size[i] || stats.roll!, e, j)) continue;
     const boss = isBoss(run, j);
     directHit(run, source, j, amount, stats);
     if (!flight.age) { breaks = true; crater(run, e.x[j]!, e.y[j]!); }
     if (!flight.age++ || boss) aftermath(run, source, e.x[j]!, e.y[j]!, j, amount, stats);
+    if (!source) rock(run, i, amount, stats.roll!);
     if (boss) broken = true;
     else if (e.hp[j]! > 0) pushed.push(j);
   }
@@ -172,11 +181,12 @@ function boulder(run: Battle, i: number, stats: Stats) {
   if (broken) {
     delete blades[id];
     run.removeShot(i);
-  } else if (breaks) breakRock(run, i, width);
+  } else if (breaks) breakRock(run, i, p.size[i] || stats.roll!);
 }
 
 export function flyProjectiles(run: Battle) {
   const { projectiles: p, enemies: e } = run.state;
+  const wind = traits(run)?.wind;
   // Consecutive shots usually belong to the same volley.
   let previous = -1, previousRank = -1, stats: Stats | undefined;
   for (let i = p.count - 1; i >= 0; i--) {
@@ -185,6 +195,10 @@ export function flyProjectiles(run: Battle) {
     const rank = p.rank[i]!, source = p.secondary[i] ? -1 : p.source[i]!;
     const lob = kind === 'rocket' || kind === 'charge';
     const drone = kind === 'drone';
+    if (drone && p.last[i]) {
+      if (p.last[i] !== run.state.wave) { run.removeShot(i); continue; }
+      if (p.age[i]) { p.age[i]!--; continue; }
+    }
     const homing = (kind === 'missile' || kind === 'queen') && p.source[i]! < WALL, wait = drone || homing;
     if (!stats || previous !== source || previousRank !== rank) {
       stats = source >= WALL ? run.turretStats[source - WALL]!
@@ -193,7 +207,7 @@ export function flyProjectiles(run: Battle) {
       previousRank = rank;
     }
     if (kind === 'blade') {
-      blade(run, i, stats);
+      blade(run, i, p.secondary[i] ? weaponStats(run.build, 'buzz-blade', 1) : stats);
       continue;
     }
     if (kind === 'boulder') {
@@ -201,7 +215,10 @@ export function flyProjectiles(run: Battle) {
       continue;
     }
     if (kind === 'ring' || kind === 'wave') {
-      flyFront(run, i, stats, kind === 'wave');
+      const sound = kind === 'wave', amount = p.damage[i]!;
+      if (front(run, i, sound, stats.push ?? 0, stats.width, stats.grow)) continue;
+      flyFront(run, i, stats, sound);
+      if (sound && !source) collisions(run, stats.push ?? 0, amount);
       continue;
     }
     if (kind === 'bounce') {
@@ -213,7 +230,9 @@ export function flyProjectiles(run: Battle) {
       continue;
     }
     const age = homing ? ++p.age[i]! : 0, flown = Math.max(0, age - (p.secondary[i] ? 0 : SWARM.coast));
+    const old = p.target[i]!;
     const enemy = trackedEnemy(run, i, !lob && (source >= WALL || wait || rank >= 2), homing);
+    const boost = wind && homing && !source ? dive(run, i, old) : 1;
     if (homing && !flown) {
       coast(run, i);
       continue;
@@ -227,7 +246,7 @@ export function flyProjectiles(run: Battle) {
     const dx = p.aimX[i]! - p.x[i]!, dy = p.aimY[i]! - p.y[i]!;
     const distance = Math.sqrt(dx * dx + dy * dy);
     const radius = enemy < 0 ? 0 : radiusOf(e, enemy);
-    const speed = drone ? COMBAT.droneSpeed : homing ? stats.speed! * (kind === 'queen' ? SWARM.queen.speed : 1) * Math.min(SWARM.fast, SWARM.slow + flown * SWARM.gain) : stats.speed!;
+    const speed = drone ? COMBAT.droneSpeed : homing ? boost * stats.speed! * (kind === 'queen' ? SWARM.queen.speed : 1) * Math.min(SWARM.fast, SWARM.slow + flown * SWARM.gain) : stats.speed!;
     if (distance <= radius + speed) {
       impact(run, i, enemy, kind, stats);
       continue;

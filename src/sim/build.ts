@@ -19,6 +19,7 @@ const SUMS: Partial<Record<HookId, string>> = {
 };
 function merge(hook: HookId, old: Hook | undefined, params: Hook['params']): Hook {
   if (!old) return { copies: 1, params, each: [params] };
+  if (hook === 'quirk') return { copies: 1, params: { ...old.params, ...params }, each: [...old.each, params] };
   const next: Record<string, number> = {};
   for (const [k, v] of Object.entries(params)) {
     const before = old.params[k] ?? v;

@@ -1,3 +1,4 @@
+import { complete, quirk } from './quirks';
 import type { CardEffect, Focus, FormDef, ItemDef, ItemPerk, Look, PerTier, SetDef, SlotDef, StatId } from '../contracts/content';
 import { ITEM_TIERS, SETS, type CrateId, type GunBuild, type GunId, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type SetId, type StageId, type WeaponId } from '../contracts/ids';
 import { LEGENDS } from './legends';
@@ -131,7 +132,7 @@ const BIG_BANG = joined(RINGS, WAVES);
 const COMET = joined(LASER, FIRE), DOOMCALLER = joined(BLADE, GRAVITY), STORMCALLER = joined(SWARM, LIGHTNING), AURORA = joined(PRISM, FROST), STRONGHOLD = joined(SAW, FORTRESS);
 
 /** Seven sets. A weapon of a set makes Rusty fight like it, and 2 or 4 pieces of armour of a set pay a bonus. */
-export const SET_DEFS: readonly SetDef[] = [
+export const SET_DEFS: readonly SetDef[] = ([
   { id: 'rook', name: 'Rook', text: 'Huge blasts from a walking castle', shot: 'rocket', weapons: ['seeker-missiles', 'siege-rocket', 'arc-coil', 'gravity-charge'], pack: 'siege-rocket', bonuses: [
     { pieces: 2, text: 'Every blast is 25% wider', effect: stat('splash-radius', 0.25) },
     { pieces: 4, text: '+50% boss damage and +25% to all damage', effect: stat('boss-damage', 0.5), share: SHARE }], builds: [
@@ -174,7 +175,7 @@ export const SET_DEFS: readonly SetDef[] = [
     { name: 'Ray', gun: 'Ray Gun', text: 'Glowing rings that grow and pass through everything', steps: RINGS, shape: 1 },
     { name: 'Horn', gun: 'Sonic Horn', text: 'Sound waves that push machines back and shake their armour loose', swap: true, steps: WAVES, shape: 2 },
     { name: 'Big Bang', gun: 'Big Bang', text: 'Glowing rings, and sound waves that push everything back', steps: BIG_BANG, shape: 2 }] },
-];
+] satisfies SetDef[]).map(complete);
 /** The first stage in space, where the seventh set begins. */
 const SPACE: StageId = 26;
 /** Sets that chests, drops and hunts bring only from this stage on. Space begins there. */
@@ -396,9 +397,9 @@ export const powersOf = ({ set, slot, build }: Pick<ItemDef, 'set' | 'slot' | 'b
 export const ITEMS: readonly ItemDef[] = SET_DEFS.flatMap((set): ItemDef[] => {
   const own = GUN_FOCUS[set.id], names = NAMES[set.id], [, bonus, perks] = packItem(set);
   return [
-    ...([0, 1, 2] as const).map((build): ItemDef => ({ kind: gunId(set.id, build), set: set.id, slot: 'gun', build, ...called(names.guns[build]), ...(build === 2 ? {} : { legend: LEGENDS[set.id][build] }), focus: build === 2 ? pair(own) : own[build], perks: gunPerks(set, build) })),
-    { kind: `${set.id}-pack`, set: set.id, slot: 'pack', build: null, ...called(names.pack), focus: bonus, perks },
-    ...(['armour', 'core', 'helmet', 'glove'] as const).map((slot): ItemDef => ({ kind: `${set.id}-${slot}`, set: set.id, slot, build: null, ...called(names[slot]), focus: ARMOUR[set.id][slot][1], perks: [] })),
+    ...([0, 1, 2] as const).map((build): ItemDef => ({ kind: gunId(set.id, build), set: set.id, slot: 'gun', build, ...called(names.guns[build]), quirk: quirk(set.id, 'gun', build === 2 ? (set.id === 'rook' ? 1 : 0) : build), ...(build === 2 ? {} : { legend: LEGENDS[set.id][build] }), focus: build === 2 ? pair(own) : own[build], perks: gunPerks(set, build) })),
+    { kind: `${set.id}-pack`, set: set.id, slot: 'pack', build: null, ...called(names.pack), quirk: quirk(set.id, 'pack'), focus: bonus, perks },
+    ...(['armour', 'core', 'helmet', 'glove'] as const).map((slot): ItemDef => ({ kind: `${set.id}-${slot}`, set: set.id, slot, build: null, ...called(names[slot]), quirk: quirk(set.id, slot), focus: ARMOUR[set.id][slot][1], perks: [] })),
   ];
 });
 /** What an item does in his hands. A backpack whose gun he already holds brings another one, and then all it does is for that one. */

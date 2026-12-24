@@ -160,11 +160,11 @@ describe('content', () => {
     for (const set of SETS) expect(new Set(ITEMS.filter((i) => i.set === set && i.slot !== 'gun' && i.slot !== 'pack').map((i) => i.focus.word)).size, set).toBe(4);
   });
 
-  it('gives each set four weapons and a bonus for two and for four pieces of gear, two weapons and a special one, and every gun to some set', () => {
+  it('gives each set four weapons and a bonus for two, four and all six pieces, two weapons and a special one, and every gun to some set', () => {
     expect(SET_DEFS.map((s) => s.id)).toEqual([...SETS]);
     for (const s of SET_DEFS) {
       expect(new Set(s.weapons).size).toBe(4);
-      expect(s.bonuses.map((b) => b.pieces)).toEqual([2, 4]);
+      expect(s.bonuses.map((b) => b.pieces)).toEqual([2, 4, 6]);
       expect(ROBOTS.find((r) => r.id === s.id)?.skill?.upgrades.map((u) => u.tier)).toEqual([2, 3, 4]);
     }
     const shapes = SET_DEFS.map((s) => new Set(s.builds.slice(0, 2).map((b) => b.shape)).size);
