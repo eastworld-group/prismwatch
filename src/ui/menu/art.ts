@@ -1,7 +1,7 @@
 import { MOODS, type CharacterArt, type Mood } from '../../contracts/art';
 import type { GunId, HeroRank, ItemKey, ItemTier, Outfit, SetId } from '../../contracts';
 import { itemKey } from '../../data';
-import { lookOf } from '../../art/pixel/looks';
+import { iconOf, lookOf } from '../../art/pixel/looks';
 import { getHeroArt, getItemArt, getOutfitArt } from '../../art/registry';
 import { getHelperArt } from '../../art/steam/helpers';
 import { sortedParts, svgDataUri, toSvg, wrapSvg } from '../../art/svg';
@@ -9,12 +9,14 @@ import { h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { tierName, tierOf } from './inventory';
 import { pixelRusty } from './pixelRusty';
+import { still as sprite } from './sprite';
 
 let serial = 0;
 
 /** Item gradients are local to a drawing, even when two copies meet in a merge. */
 function itemPicture(key: ItemKey) {
-  return pic(`<svg viewBox="0 0 100 100" focusable="false">${getItemArt(key, `item-${++serial}`)}</svg>`);
+  const [kind = '', tier] = key.split(':'), name = iconOf(kind, Number(tier)), older = () => pic(`<svg viewBox="0 0 100 100" focusable="false">${getItemArt(key, `item-${++serial}`)}</svg>`);
+  return name ? sprite(name, '', older) : older();
 }
 
 export function itemArt(key: ItemKey, sleeping = false): HTMLElement {
@@ -41,9 +43,12 @@ function still(draw: typeof getHeroArt, kind: string, set: SetId, rank: HeroRank
 }
 
 /** Rusty in the suit of a set. */
-export const portrait = (set: SetId, rank: HeroRank, silhouette = false) => still(getHeroArt, 'pm-suit', set, rank, silhouette);
+export const portrait = (set: SetId, rank: HeroRank, silhouette = false): HTMLElement => {
+  const older = () => still(getHeroArt, 'pm-suit', set, rank, silhouette);
+  return silhouette ? older() : sprite(`rusty/${set}`, 'pm-portrait', older);
+};
 /** The small robot that flies beside him. */
-export const helper = (set: SetId, rank: HeroRank, silhouette = false) => still(getHelperArt, 'pm-helper', set, rank, silhouette);
+export const helper = (set: SetId, rank: HeroRank, silhouette = false): HTMLElement => sprite(`helper-big/${set}`, `pm-portrait pm-helper ${silhouette ? 'pm-shadow' : ''}`, () => still(getHelperArt, 'pm-helper', set, rank, silhouette));
 
 /** Move each drawing around its own joints. A second Rusty can stand in front of the first. */
 export function living(outfit: Outfit, className = ''): HTMLElement {
@@ -53,6 +58,10 @@ export function living(outfit: Outfit, className = ''): HTMLElement {
 
 /** The helper in flight. Without a mood it looks about, blinks and smiles on its own. */
 export function flying(set: SetId, rank: HeroRank, mood?: Mood): HTMLElement {
+  return sprite(`helper-big/${set}`, 'pm-living pm-flying pm-sprite-fly', () => drawn(set, rank, mood));
+}
+
+function drawn(set: SetId, rank: HeroRank, mood?: Mood): HTMLElement {
   const art = getHelperArt(set, rank), { faces } = art, el = moving(!faces ? art : { ...art, parts: art.parts.map(p => p.name !== 'head' ? p
     : { ...p, svg: MOODS.map(m => `<g data-mood="${m}">${faces[m]}</g>`).join('') }) }, 'pm-flying');
   if (mood) el.dataset.mood = mood;

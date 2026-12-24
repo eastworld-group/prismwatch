@@ -77,8 +77,8 @@ export class Warnings {
     this.gone = 1 - left;
     const tint = hurry ? (!calm && Math.sin(time * 26) > 0.2 ? 0xffc9a0 : URGENT) : DANGER, r = radius + 20 + (1 - this.open) * 60;
     // The clock: a ring round the boss that burns down.
-    if (hasMarks()) blocks(warn, solid, x, y, r + 4, 48, left, 3, tint, 0x2a3040, this.open);
-    else {
+    // The pixel marks carry their own closing rings, and the bar under the HUD shows it too.
+    if (!hasMarks()) {
     arc(warn, solid, x, y, r - 5.5, r + 5.5, 0, ROUND, 56, INK, 0.62 * this.open);
     arc(warn, solid, x, y, r - 2.8, r + 2.8, TOP, TOP + ROUND * left, 56, tint, this.open);
     const tip = TOP + ROUND * left;
@@ -273,7 +273,7 @@ export class Warnings {
     if (gesture === 'order') put(warn, String(n), x, y, WHITE, a);
     // The time that is left, as a ring that closes on the glass, and what is already done, as blocks round it.
     const left = 1 - this.gone;
-    if (gesture !== 'slide') hoop(warn, x, y, wide + 3 + left * wide * 0.9, beat || left > 0.34 ? 0xfff0d0 : URGENT, a * (0.5 + 0.5 * (1 - left)));
+    if (gesture !== 'order' || share < 1) hoop(warn, x, y, wide + 3 + left * wide * 0.9, beat || left > 0.34 ? 0xfff0d0 : URGENT, a * (0.5 + 0.5 * (1 - left)));
     if (gesture !== 'hold' && gesture !== 'slide' && share > 0) blocks(warn, solid, x, y, wide + 4 * unit, Math.round(r * 1.1), share, 2, m.glow > 0.5 ? WHITE : FILL, 0x3a4152, a);
     if (gesture === 'hold') hoop(warn, x, y, wide + (beat ? 3 : 1) * unit, share > 0 ? FILL : 0xffd08a, a);
   }

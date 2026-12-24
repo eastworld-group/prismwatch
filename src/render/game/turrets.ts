@@ -2,12 +2,15 @@ import { registerCanvas } from '../artTextures';
 import type Phaser from 'phaser';
 import { svgDataUri } from '../../art/svg';
 import { TURRET_BOX, TURRET_PIVOT, turretArt, turretLook, turretPart } from '../../art/turrets';
+import type { PixelSprite } from '../../art/pixel/types';
 import type { TurretId } from '../../contracts/ids';
 import type { Phase, RunConfig, TurretState } from '../../contracts/sim';
 import type { Atlas } from './atlas';
 import type { Effects } from './effects';
 import type { Enemies } from './enemies';
-import { AMBER, clamp, GREEN, ICE, type Layers, LIGHT, WORLD } from './paint';
+import { AMBER, clamp, GREEN, ICE, type Layers, LIGHT, WHITE, WORLD } from './paint';
+import { grid, piece, snap, sprite, stamp } from './pixels';
+import type { QuadLayer } from './quads';
 
 /** Field units for one unit of the drawing: the greatest gun is about 57 tall, the robot about 105. */
 const K = 0.48;
@@ -15,15 +18,19 @@ const K = 0.48;
 const DEPTH = 4.5;
 /** How far the head jumps back when it fires. */
 const KICK: Readonly<Record<TurretId, number>> = { 'missile-rack': 3, 'chatter-gun': 2.2, 'cold-lamp': 0, 'spark-pole': 1.5, 'repair-crane': 1.5, 'scrap-mortar': 7 };
+/** The mouth of each gun in its sprite, in sprite pixels from the middle of its top edge. */
+const MOUTH: Readonly<Record<TurretId, readonly [number, number]>> = { 'missile-rack': [0, 2], 'chatter-gun': [5, 1], 'cold-lamp': [0, 8], 'spark-pole': [0, 3], 'repair-crane': [-12, 16], 'scrap-mortar': [0, 4] };
+/** A sprite leans in three bands: its foot stands, the middle moves one pixel, the top two. */
+const BANDS = [[0, 0.4, 2], [0.4, 0.66, 1], [0.66, 1, 0]] as const, FOOT = (TURRET_BOX - TURRET_PIVOT.y) * 0.42;
 const MEND = 0x6ff5c8, WIDEST = 1.45;
 
 interface Gun {
   readonly id: TurretId; readonly look: number; readonly x: number; readonly y: number;
-  readonly base: Phaser.GameObjects.Image; readonly head: Phaser.GameObjects.Image;
+  readonly base: Phaser.GameObjects.Image | null; readonly head: Phaser.GameObjects.Image | null; readonly look16: PixelSprite | null;
   /** From the joint to the muzzle. */
   readonly reach: number;
   readonly muzzle: { x: number; y: number };
-  turn: number; kick: number; cooldown: number; age: number;
+  shots: number; turn: number; kick: number; cooldown: number; age: number;
 }
 
 /** The guns on the city wall. They are read from the run itself, so nobody has to announce them. */
@@ -32,7 +39,7 @@ export class Turrets {
   private config: RunConfig | null = null;
   private worn = '';
 
-  constructor(private readonly scene: Phaser.Scene, private readonly ratio: number, private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects: Effects) {}
+  constructor(private readonly scene: Phaser.Scene, private readonly ratio: number, private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects: Effects, private readonly pixels: QuadLayer | null = null) {}
 
   /** The muzzle of the gun a shot seen here came from, or null. The rules let it start at the joint, and at x4 it has flown a little already. */
   muzzleAt(x: number, y: number): { readonly x: number; readonly y: number } | null {
@@ -45,6 +52,11 @@ export class Turrets {
     if (worn === this.worn) { for (const g of this.guns) { g.kick = g.turn = 0; g.cooldown = Infinity; } return; }
     this.worn = worn;
     this.strip();
+    const looks = turrets.map((t) => this.pixels && sprite(`wall/${t.turret}`));
+    if (looks.every(Boolean)) {
+      this.guns = turrets.map((t, i) => ({ id: t.turret, look: turretLook(t.level), x: t.x, y: t.y, base: null, head: null, look16: looks[i]!, reach: 0, muzzle: { x: t.x, y: t.y }, shots: 0, turn: 0, kick: 0, cooldown: Infinity, age: 0 }));
+      return;
+    }
     // The frame is borrowed, so what is needed later is copied now.
     const list = turrets.map((t) => ({ id: t.turret, look: turretLook(t.level), pad: t.pad, x: t.x, y: t.y, art: turretArt(t.turret, t.level) }));
     const size = Math.ceil(TURRET_BOX * K * this.ratio);
@@ -65,12 +77,12 @@ export class Turrets {
         registerCanvas(this.scene, key, canvas);
         return this.scene.add.image(x, y, key).setOrigin(TURRET_PIVOT.x / TURRET_BOX, TURRET_PIVOT.y / TURRET_BOX).setDepth(DEPTH).setScale(0);
       }) as [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
-      return { id, look, x, y, base, head, reach: (TURRET_PIVOT.y - art.muzzle.y) * K, muzzle: { x, y }, turn: 0, kick: 0, cooldown: Infinity, age: 0 };
+      return { id, look, x, y, base, head, look16: null, shots: 0, reach: (TURRET_PIVOT.y - art.muzzle.y) * K, muzzle: { x, y }, turn: 0, kick: 0, cooldown: Infinity, age: 0 };
     });
   }
 
   private strip(): void {
-    for (const g of this.guns) for (const image of [g.base, g.head]) { const { key } = image.texture; image.destroy(); this.scene.textures.remove(key); }
+    for (const g of this.guns) for (const image of [g.base, g.head]) if (image) { const { key } = image.texture; image.destroy(); this.scene.textures.remove(key); }
     this.guns = [];
   }
 
@@ -80,6 +92,7 @@ export class Turrets {
       // One that cannot be painted is only missing from the picture. The next run tries again.
       this.dress(turrets).catch(() => { this.worn = ''; });
     }
+    this.pixels?.clear();
     for (let i = 0; i < this.guns.length; i++) { const t = turrets[i]; if (t) this.one(this.guns[i]!, t, enemies, phase, time, dt); }
   }
 
@@ -94,12 +107,30 @@ export class Turrets {
     // It snaps into place on the wall, a little too large at first.
     const f = Math.min(1, g.age / 0.3), size = (1 + 2.2 * (f - 1) ** 3 + 1.2 * (f - 1) ** 2) / this.ratio;
     const s = Math.sin(g.turn), c = -Math.cos(g.turn), back = g.kick * KICK[g.id];
+    if (fired) g.shots++;
+    if (g.look16) this.stand(g, g.look16, lost);
+    if (g.base && g.head) {
     g.base.setScale(size * (1 + g.kick * 0.03), size * (1 - g.kick * 0.03));
     g.head.setScale(size).setPosition(g.x - s * back, g.y - c * back).setRotation(g.turn);
     g.muzzle.x = g.head.x + s * g.reach; g.muzzle.y = g.head.y + c * g.reach;
+    }
     if (lost) return;
     if (fired) this.flash(g);
     this.light(g, t, enemies, phase, time);
+  }
+
+  /** The gun as a sprite: it leans to where it aims, sinks back when it fires, and a lamp at its foot tells every step of its level. */
+  private stand(g: Gun, s: PixelSprite, lost: boolean): void {
+    const { unit } = grid, on = this.pixels!, [x, y, w, h] = s.box as [number, number, number, number], left = snap(g.x - (w * unit) / 2), top = snap(g.y + FOOT) - h * unit;
+    const lean = g.id === 'repair-crane' ? 0 : Math.round(clamp(g.turn * 1.4, -1, 1)), drop = Math.round(g.kick * Math.min(2, KICK[g.id])), tint = lost ? 0x7f8496 : WHITE, rise = g.age < 0.3 ? Math.round((1 - g.age / 0.3) * 10) : 0;
+    for (const [from, to, far] of BANDS) {
+      const a = Math.round(from * h), b = Math.round(to * h);
+      stamp(on, piece(s.sheet, x, y + a, w, b - a), left + lean * far * unit, top + (a + (far ? drop : 0) + rise) * unit, tint);
+    }
+    const { solid } = this.atlas, k = unit / solid.w;
+    for (let i = 0; i < g.look; i++) { const at = snap(g.x + (i - (g.look - 1) / 2) * 6 * unit), foot = top + (h + rise + 1) * unit; on.sprite(solid, at, foot, 5 * k, 4 * k, 0, 0x08060c, 1); on.sprite(solid, at, foot, 3 * k, 2 * k, 0, lost ? 0x5a5040 : 0xffc95e, 1); }
+    const [mx, my] = MOUTH[g.id];
+    g.muzzle.x = left + (w / 2 + (g.shots % 2 ? -mx : mx) * (g.id === 'repair-crane' ? 0 : 1) + (g.id === 'repair-crane' ? mx : 0) + lean * 2) * unit; g.muzzle.y = top + my * unit;
   }
 
   /** What leaves a tube gets its puff of smoke in the scene, with its shot. */

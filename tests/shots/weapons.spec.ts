@@ -94,7 +94,7 @@ test('a special uses both parents once and only after confirmation', async ({ pa
   await tap(page, 'fuse-rook');
   await twice(page, at(page, 'confirm'));
   await expect(page.locator('.pm-moment[data-size=special] .pm-incoming .pm-item')).toHaveCount(2);
-  await expect(page.locator('.pm-fused .pm-living svg')).toBeVisible();
+  await expect(page.locator('.pm-fused .pm-living canvas')).toBeVisible();
   const after = await stored(page);
   expect(after).toMatchObject({ worn: { gun: 'rook-2:4' }, counts: { merges: 1 }, coins: before.coins + 10 }); // The goal "Merge items once" pays 10.
   expect(after.bag['rook-0:4']).toBeUndefined();
@@ -217,7 +217,7 @@ test('375 × 667 weapon workshop from first pick to the special recipe', async (
   await tap(page, 'perks');
   await expect(page.locator('.pm-focus')).toContainText('At B: Blasts are 15% wider');
   await tap(page, 'perks');
-  await expect(page.locator('.pm-recipe .pm-item svg')).toHaveCount(4);
+  await expect(page.locator('.pm-recipe .pm-item canvas')).toHaveCount(4);
   await expect(page.locator('.pm-combine .pm-warning')).toContainText('last copy');
   await expect(at(page, 'merge')).toBeInViewport({ ratio: 1 });
   await capture('merge');

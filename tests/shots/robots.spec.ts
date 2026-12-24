@@ -17,10 +17,16 @@ test('all robots fit on the home screen', async ({ page }, info) => {
   const errors = await open(page);
   for (const [name, change] of LOOKS) {
     await own(page, { runs: 30, ...change });
+    await expect(page.locator('.pm-hero .pm-robot [data-ready]')).toBeVisible();
+    await page.waitForTimeout(150);
     const room = await page.evaluate(() => {
       const hero = document.querySelector('.pm-hero')!.getBoundingClientRect();
-      const parts = [...document.querySelectorAll('.pm-hero .pm-living g[data-part]:not([data-part=glow])')].map((p) => p.getBoundingClientRect());
-      return Math.min(...parts.map((b) => b.left - hero.left), ...parts.map((b) => hero.right - b.right), ...parts.map((b) => b.top - hero.top));
+      // Where the picture has paint: its canvas is as large as the place it stands in.
+      const canvas = document.querySelector<HTMLCanvasElement>('.pm-hero .pm-robot canvas')!, box = canvas.getBoundingClientRect(), { width, height } = canvas, k = box.width / width;
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height);
+      let left = width, right = 0, top = height;
+      for (let i = 3; i < data.length; i += 4) if (data[i]) { const x = (i >> 2) % width; left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, Math.floor((i >> 2) / width)); }
+      return Math.round(Math.min(box.left + left * k - hero.left, hero.right - box.left - (right + 1) * k, box.top + top * k - hero.top));
     });
     expect.soft(room, name).toBeGreaterThanOrEqual(0);
     await page.waitForTimeout(150);
@@ -40,11 +46,8 @@ for (const set of SETS) test(`${set} shows all three weapons at S and SSS on the
     await tap(page, 'page-items');
     await expect(page.locator('.pm-form-name')).toHaveText(name);
     names.push(name);
-    const robot = page.locator('.pm-stand .pm-living svg');
-    await expect(robot).toBeVisible();
-    // Head, body, both arms and legs at least, and nothing in the drawing that was never worked out.
-    expect(await robot.locator('g[data-part]').count(), name).toBeGreaterThanOrEqual(5);
-    expect(await robot.evaluate((el) => /NaN|undefined|null/.exec(el.outerHTML)?.[0]), name).toBeUndefined();
+    // He is a picture of the sheets, loaded and painted.
+    await expect(page.locator('.pm-stand .pm-pixel[data-ready] canvas'), name).toBeVisible();
     expect(await over(page, '.pm-stand .pm-living'), name).toEqual([0]);
     await expect(page.locator('.pm-rack .pm-slot .pm-item'), name).toHaveCount(6);
     await page.screenshot({ path: `shots/${info.project.name}-final-${name.toLowerCase().replaceAll(' ', '-')}.png` });

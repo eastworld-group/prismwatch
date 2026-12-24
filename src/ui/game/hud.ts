@@ -1,3 +1,4 @@
+import { still } from '../menu/sprite';
 import { BOOST } from '../../render/game/boost';
 import type { BoostId, BoostState } from '../../contracts/sim';
 import { SPEEDS, type SimState, type SkillId, type UiActions, type UiInfo, type WeaponId } from '../../contracts';
@@ -145,7 +146,7 @@ export function createHud(actions: UiActions): Hud {
     h('div', 'pw-wave', wave, track.el, chip, fury),
     h('div', 'pw-city', h('span', 'pw-label', 'City ', hp, shield), city.el),
     h('div', 'pw-energy', h('span', 'pw-label', picks, core), energy.el),
-    h('div', 'pw-coins', pic(ICONS.coins), coins));
+    h('div', 'pw-coins', still('small/coin', '', () => pic(ICONS.coins)), coins));
   const pause = button('pw-pause pw-plate', () => actions.setPaused(true), pic(ICONS.pause));
   pause.setAttribute('aria-label', 'Pause');
   const top = h('div', 'pw-top', consoleBox, pause);

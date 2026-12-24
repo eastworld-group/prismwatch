@@ -142,9 +142,9 @@ export class Enemies {
 
   die(v: EnemyView, fx: Effects): void {
     const scale = this.scaleOf(v);
-    if (v.pixel) { fx.death(v.x, v.y, v.size, v.elite, v.body, grid.unit, 0, BLOOD[v.shape] ?? AMBER); return; }
-    if (machineDeath(v, scale, fx, this.atlas, this.layers, this.folds) && !v.elite) return;
-    fx.death(v.x, v.y, v.size, v.elite, v.body, scale, v.turn, BLOOD[v.shape] ?? AMBER);
+    // The folding parasol is an older drawing. All other endings fit the sprites as well.
+    if ((!v.pixel || SHAPES[v.shape] !== 'parasol') && machineDeath(v, scale, fx, this.atlas, this.layers, this.folds) && !v.elite) return;
+    fx.death(v.x, v.y, v.size, v.elite, v.body, v.pixel ? grid.unit : scale, v.pixel ? 0 : v.turn, BLOOD[v.shape] ?? AMBER);
   }
 
   private meet(pool: EnemyPool, i: number, time: number, boss: boolean): EnemyView {
