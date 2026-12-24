@@ -1,6 +1,7 @@
 import { GROUND_KINDS, TICKS_PER_SECOND, type Colour, type FusionColour } from '../../contracts';
 import { COMBAT } from '../../data';
 import type { Battle } from '../core/battle';
+import { gripOn } from '../foes/fall';
 import { splash, strength } from './damage';
 import { jump } from './fusions';
 import { ricochet } from './ricochet';
@@ -58,7 +59,10 @@ export function drawIn(run: Battle, source: number, x: number, y: number, radius
     const dx = x - e.x[i]!, dy = y - e.y[i]!;
     const share = Math.min(1, distance / Math.max(1, Math.sqrt(dx * dx + dy * dy)));
     e.x[i]! += dx * share;
-    e.y[i]! += dy * share;
+    // Drawn up is held back, and machines get used to that as they do to cold.
+    const lift = dy < 0 ? -dy * share * gripOn(run, i) : 0;
+    e.y[i]! += dy < 0 ? -lift : dy * share;
+    e.held[i]! += lift;
     moved = true;
   }
   if (moved) grid.rebuild();

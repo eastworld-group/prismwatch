@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { FOES, TUNING } from '../../data';
+import { drawIn } from '../combat/ground';
 import { baseHits } from '../combat/deaths';
 import { freeze } from '../combat/statuses';
 import { hitGrowth } from '../combat/skills';
@@ -20,6 +21,19 @@ it('lets nothing hang in the air for good, however often it is frozen', () => {
   // Held for a good while, but not for ever.
   expect(ticks).toBeGreaterThan(1.8 * free);
   expect(ticks).toBeLessThan(3.5 * free);
+});
+
+it('a black hole cannot hold machines in the air for good either', () => {
+  const run = arena(), i = addEnemy(run, 200, 300), e = run.state.enemies;
+  const free = Math.ceil((TUNING.baseLine - 300) / fallSpeed(run, i, true));
+  let ticks = 0;
+  for (; e.y[i]! < TUNING.baseLine && ticks < 20000; ticks++) {
+    run.grid.rebuild();
+    drawIn(run, 0, 200, 300, 2000, 3, {});
+    advanceEnemies(run);
+  }
+  expect(ticks).toBeGreaterThan(1.3 * free);
+  expect(ticks).toBeLessThan(4 * free);
 });
 
 it('freezes a new machine completely', () => {

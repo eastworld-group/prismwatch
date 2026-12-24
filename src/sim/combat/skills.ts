@@ -80,8 +80,9 @@ export function onBaseHit(run: Battle) {
   if (repulse && s.tick >= run.repulseReady) {
     run.repulseReady = s.tick + repulse.cooldown!;
     for (let i = 0; i < s.enemies.count; i++) if (!isBoss(run, i)) {
-      s.enemies.y[i]! -= repulse.distance! * gripOn(run, i);
-      s.enemies.held[i]! += repulse.distance!;
+      const push = repulse.distance! * gripOn(run, i);
+      s.enemies.y[i]! -= push;
+      s.enemies.held[i]! += push;
     }
   }
   hooks.get('counterweight')?.each.forEach((counter, own) => {
