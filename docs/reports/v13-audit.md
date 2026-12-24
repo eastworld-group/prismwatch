@@ -24,3 +24,15 @@ By the lead, 2026-12-24, midnight. Marks are an opinion, the facts behind them a
 
 ## If time gets short, dropped in this order
 Shift between background layers, reflections, Odd Socks, separate look of machines in four regions, own names for the three item looks. Never dropped: balance, all checks, old saves, hands-free wins.
+
+## Aim: nine out of ten everywhere (asked for by the player)
+| Part | From | What is done | How it is checked |
+|---|---|---|---|
+| Life in the pictures | 5 | Attack pose for 50 bosses, firing pose for every look of Rusty, breathing, scarf, recoil | Short films of the game, looked at frame by frame |
+| Variety inside a stage | 6 | Six wave shapes, one stage in each world built around one | Tests, and a map of all 50 stages |
+| Clarity | 6 | Three lines for an item, one new thing at a time | The first ten runs played through on a phone-sized screen, every page looked at |
+| Boss fights | 8 | Marks on real parts, clear answer to every touch | One picture for each boss with its marks |
+| Core loop, goals | 8 | Quirks, full sets, legendary forms | Simulated careers over 50 stages |
+| Shooting | 8 | Untouched, new sprites, slim rocket | Side by side with version 11 |
+| Sound | ? | Ten worlds, each weapon its own voice | Only the player's ear |
+| Proof with people | 3 | Early build for the player | Only the player |
