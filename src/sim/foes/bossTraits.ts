@@ -45,7 +45,7 @@ export function recordBossHit(run: Battle, weapon: WeaponId, amount: number, abs
   if (clock.charge && clock.elapsed > clock.charge.start) clock.charge.damage += amount - absorbed;
 }
 
-function signal(run: Battle, i: number, trait: BossTraitKind, on = true) {
+export function signal(run: Battle, i: number, trait: BossTraitKind, on = true) {
   const { enemies: e, tick } = run.state;
   run.emit({ tick, kind: 'boss-trait', trait, on, x: e.x[i]!, y: e.y[i]! });
 }
@@ -169,6 +169,11 @@ export function tickTraits(run: Battle, i: number, def: BossDef, overtime: boole
         else if (t % trait.every === 0) learn(run, i, clock);
         break;
       case 'countdown': {
+        // The last moves are the whole danger then.
+        if (boss.finale) {
+          state.count = state.stopped = 0;
+          break;
+        }
         const charge = clock.charge ??= { start: t, damage: 0 };
         const age = t - charge.start;
         if (age < 0) break;
@@ -178,7 +183,7 @@ export function tickTraits(run: Battle, i: number, def: BossDef, overtime: boole
         if (state.stopped < 1 && age < trait.ticks) break;
         const hit = state.stopped < 1;
         signal(run, i, trait.kind, hit);
-        if (hit) hitBase(run, trait.damage * run.rules.bossDamage, e.x[i]!, 'boss');
+        if (hit && trait.damage) hitBase(run, trait.damage * run.rules.bossDamage, e.x[i]!, 'boss');
         state.count = state.stopped = charge.damage = 0;
         charge.start = t + trait.ticks / 3;
         break;

@@ -2,7 +2,7 @@ import type { BossAttackDef, BossDef } from '../../contracts/content';
 import type { SimEvent } from '../../contracts/events';
 import { FIELD_H, FIELD_W, type BossId, type EntityId } from '../../contracts/ids';
 import type { BossState, SimState } from '../../contracts/sim';
-import { BOSSES } from '../../data';
+import { BOSSES, movesOf } from '../../data';
 import { TUNING } from '../../data/tuning';
 import { BOSS } from '../../data/bosses';
 import { angleTo } from './aim';
@@ -25,7 +25,7 @@ const labelScale = (base: number) => Math.max(base, 12 / (SMALL_FONT * extent.pi
 const words = (id: string) => id.replace(/-/g, ' ').toUpperCase();
 const attackOf = (boss: BossId, id: string): BossAttackDef | undefined => {
   const def = bossDefs.find((d) => d.id === boss);
-  return def && [...def.attacks, ...def.second.attacks].find((a) => a.id === id);
+  return def && movesOf(def).find((a) => a.id === id);
 };
 
 /** Seconds: the name card, the burning before the end, and the end itself. */

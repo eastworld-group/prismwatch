@@ -16,7 +16,7 @@ export function newSave(): Save {
     turrets: {}, pads: [null, null, null, null], levels: bySlot(() => 1), worn: bySlot(() => null),
     bag: {}, form: 1, guns: [], heroes: {}, partner: null, goal: SETS[0], crates: { salvage: 0, prime: 0 },
     opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
-    counts: {}, colour: null, ascension: 0, ascensionBest: 0, paid: [], seen: [], settings: { ...DEFAULT_SETTINGS },
+    counts: {}, colour: null, ascension: 0, ascensionBest: 0, ascensionKept: false, paid: [], seen: [], settings: { ...DEFAULT_SETTINGS },
   };
 }
 
@@ -227,6 +227,8 @@ export function clean(v: unknown): Save | null {
   s.colour = hasFeature(s, 'colour') ? FAMILY_IDS.find(f => f === v.colour) ?? null : null;
   // Set first: whoever cleared a level when the campaign was shorter keeps Ascension.
   s.ascensionBest = s.stagesWon.includes(10) ? whole(v.ascensionBest, ASCENSION.length) : 0;
+  // It opened after stage 30 while that was the last one. A save without the mark is from that time.
+  s.ascensionKept = typeof v.ascensionKept === 'boolean' ? v.ascensionKept : s.stagesWon.includes(30);
   if (hasFeature(s, 'ascension')) {
     s.ascension = whole(v.ascension, Math.min(ASCENSION.length, s.ascensionBest + 1));
   }

@@ -1,32 +1,36 @@
 import { expect, it } from 'vitest';
-import { BOSS, BOSSES, TUNING } from '../../data';
+import { BOSS, TUNING } from '../../data';
 import { createBattle } from '../core/battle';
-import { config, stub } from '../core/fixtures';
+import { config, FIGHTS, stub } from '../core/fixtures';
 import { hash } from '../core/hash';
 import { send, step } from '../core/step';
 import { hitScale, isJammed } from './boss';
 
-function fight(stage: number, damage = 0) {
-  const run = createBattle({ ...config, stage, loadout: ['lance-laser'] }, stub);
+const at = (stage: number) => FIGHTS.find(f => f.stage === stage && !f.endless)!;
+
+function fight({ stage, endless, wave }: (typeof FIGHTS)[number], damage = 0) {
+  const run = createBattle({ ...config, stage, endless, loadout: ['lance-laser'] }, stub);
   run.empty = run.quiet = true;
-  run.state.wave = TUNING.waves;
+  run.state.wave = wave;
   run.state.weapons[0]!.rank = 4;
   run.build.stats.damage = damage;
   return run;
 }
 
-function play(stage: number, strength = 0.95) {
+function play(place: (typeof FIGHTS)[number], strength = 0.95) {
+  const { stage, def } = place;
   // A robot and a city upgraded as far as this stage asks for, so the fight tests the boss and not the balance.
-  const run = fight(stage, strength * TUNING.stageHp[stage - 1]! * TUNING.bossHp[stage - 1]!);
+  const run = fight(place, strength * TUNING.stageHp[stage - 1]! * TUNING.bossHp[stage - 1]!);
   const s = run.state;
   // Late cities have about 1000 health, and a barrier and repairs that this one lacks.
   if (stage > 10) s.hp = s.maxHp = 1000;
   // Bring a second damage source against bosses that learn the main gun.
-  if (BOSSES[stage - 1]!.traits?.some(t => t.kind === 'adapt')) {
+  if (def.traits?.some(t => t.kind === 'adapt')) {
     s.weapons.push({ weapon: 'cryo-beam', rank: 4, cooldown: 0, targets: [], ramp: 0, end: null });
   }
   const hashes = [];
-  for (let n = 0; n < 8000 && s.phase === 'combat'; n++) {
+  if (place.endless) run.growth = 1;
+  for (let n = 0; n < 8000 && s.phase === 'combat' && !run.bosses.length; n++) {
     const warning = s.boss?.attack;
     const mark = warning && warning.tick >= 24 && warning.marks.find((m, i) =>
       m.open && m.lit < m.need && (warning.rule !== 'true-one' || i === warning.real));
@@ -45,37 +49,41 @@ function play(stage: number, strength = 0.95) {
   return { run, hashes };
 }
 
-it.each(BOSSES)('defeats $name with simple manual aim and real laser damage', def => {
-  const { run } = play(BOSSES.indexOf(def) + 1);
-  expect(run.state.phase).toBe('won');
+it.each(FIGHTS)('defeats $name with simple manual aim and real laser damage', place => {
+  const { run } = play(place), { def } = place;
+  if (!place.endless) expect(run.state.phase).toBe('won');
   expect(run.bosses).toEqual([def.id]);
   expect(run.events.filter(e => e.kind === 'boss-second')).toHaveLength(1);
   const attacks = run.events.filter(e => e.kind === 'boss-attack');
   expect(attacks.every(e => e.stopped)).toBe(true);
   expect(run.blocked).toBe(attacks.length);
   expect(run.blocked).toBeGreaterThan(0);
-  expect(run.events.slice(-2).map(e => e.kind)).toEqual(['boss-death', 'run-end']);
+  if (!place.endless) expect(run.events.slice(-2).map(e => e.kind)).toEqual(['boss-death', 'run-end']);
+  // The last moves come in their order, and the very last one repeats.
+  if (!def.finale) return;
+  const names = def.finale.map(a => a.id), last = attacks.map(e => e.attack).filter(id => names.includes(id));
+  expect(last).toEqual(last.map((_, i) => names[Math.min(i, names.length - 1)]));
+  expect(attacks.at(-1)!.attack).toBe(last.at(-1));
 });
 
 it('replays the same hashes through phase two, overtime reinforcements and death', () => {
   // Too weak to finish before overtime.
-  const first = play(6, 0.6);
+  const first = play(at(6), 0.6);
   expect(first.run.state.waveTick).toBeGreaterThan(BOSS.overtime);
   expect(first.run.events.some(e => e.kind === 'spawn' && e.enemy === BOSS.escort)).toBe(true);
-  expect(play(6, 0.6).hashes).toEqual(first.hashes);
+  expect(play(at(6), 0.6).hashes).toEqual(first.hashes);
 });
 
 it('replays the same hashes through lessons and countdowns on The First Machine', () => {
-  const stage = BOSSES.findIndex(b => b.id === 'first-machine') + 1;
-  const first = play(stage);
+  const first = play(at(30));
   const traits = first.run.events.filter(e => e.kind === 'boss-trait').map(e => e.trait);
   expect(traits).toContain('adapt');
   expect(traits).toContain('countdown');
-  expect(play(stage).hashes).toEqual(first.hashes);
+  expect(play(at(30)).hashes).toEqual(first.hashes);
 });
 
 it('steers gradually to marks, fills at Auto-aim speed and exposes for the stun duration', () => {
-  const run = fight(1);
+  const run = fight(at(1));
   const s = run.state;
   s.aim.auto = true;
   for (let n = 0; n < BOSS.arrival; n++) step(run);
@@ -98,7 +106,7 @@ it('steers gradually to marks, fills at Auto-aim speed and exposes for the stun 
 });
 
 it('resolves missed warnings, jams exactly one slot and lets the base fall', () => {
-  const run = fight(5);
+  const run = fight(at(5));
   const s = run.state;
   s.aim.x = 0;
   s.weapons.push({ weapon: 'cryo-beam', rank: 1, cooldown: 0, targets: [], ramp: 0, end: null });
@@ -112,7 +120,7 @@ it('resolves missed warnings, jams exactly one slot and lets the base fall', () 
 });
 
 it('keeps a warning on its original side, then mirrors the next one and calls escorts', () => {
-  const run = fight(2);
+  const run = fight(at(2));
   const { enemies: e } = run.state;
   for (let n = 0; n < BOSS.arrival; n++) step(run);
   const boss = run.state.boss!;
@@ -128,7 +136,7 @@ it('keeps a warning on its original side, then mirrors the next one and calls es
 });
 
 it('restores health and adds a shield based on maximum HP after a missed transfer', () => {
-  const run = fight(4);
+  const run = fight(at(4));
   run.state.aim.x = 0;
   const e = run.state.enemies;
   step(run);

@@ -11,7 +11,7 @@ export function hasFeature(s: Save, feature: Feature): boolean {
   // Keep systems already in use before their unlocks moved.
   if (feature === 'turrets' && Object.keys(s.turrets).length) return true;
   if (feature === 'orders' && s.orders.length) return true;
-  if (feature === 'ascension' && s.ascensionBest) return true;
+  if (feature === 'ascension' && (s.ascensionKept || s.ascensionBest)) return true;
   return s.runs >= (rule.runs ?? 0) && (!rule.stage || s.stagesWon.includes(rule.stage));
 }
 

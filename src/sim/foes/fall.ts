@@ -18,7 +18,8 @@ export function fallSpeed(run: Battle, i: number, free = false) {
   if (id === 'warhead' || id === 'dart') {
     const y = e.y[i]!;
     dy *= FOES.fallFrom + (FOES.fallTo - FOES.fallFrom) * Math.max(0, y / TUNING.baseLine);
-  }
+  } else if (id === 'sandbag' && e.timer[i]) dy *= FOES.sandbag.faster;
+  else if (id === 'brake-star' && e.timer[i]) dy *= FOES.brakeStar.slower;
   return dy;
 }
 
@@ -32,6 +33,11 @@ export function fallVelocity(run: Battle, i: number) {
     e.vx[i] = (e.landingX[i]! - e.x[i]!) * share;
   } else if (id === 'skipper') {
     e.vx[i] = dy * (e.landingX[i]! > e.x[i]! ? FOES.skipSlope : -FOES.skipSlope);
+  } else if (id === 'pip') {
+    // Only during a hop, so that whatever pulls it otherwise meets no resistance.
+    const step = e.timer[i]! % 1 ? FOES.pip.speed * e.slow[i]! : 0, left = e.landingX[i]! - e.x[i]!;
+    e.vx[i] = Math.max(-step, Math.min(step, left));
+    if (step && Math.abs(left) < 0.5) e.timer[i]! += 0.5;
   }
   return dy;
 }

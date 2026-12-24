@@ -7,6 +7,7 @@ import type { Effects } from './effects';
 import { DOME, Folds, machineDeath } from './foeEffects';
 import { CLOSE, Fallers } from './fallers';
 import { AMBER, clamp, extent, FILL, ICE, type Layers, type Pic, RED, TINT, WHITE } from './paint';
+import { STAND_IN_FOE } from './standIns';
 import { TUNING } from '../../data/tuning';
 
 const WARHEAD = SHAPES.indexOf('warhead'), DART = SHAPES.indexOf('dart'), SCOUT = SHAPES.indexOf('scout'), SWARMER = SHAPES.indexOf('swarmer'), HULK = SHAPES.indexOf('hulk'), WARDEN = SHAPES.indexOf('warden'), MENDER = SHAPES.indexOf('mender'), WEAVER = SHAPES.indexOf('weaver'), BOMBER = SHAPES.indexOf('bomber');
@@ -141,7 +142,7 @@ export class Enemies {
     const def = ENEMIES[pool.kind[i]!];
     v.seen = -1; v.id = pool.id[i]!; v.elite = pool.elite[i] === 1; v.boss = boss; v.size = (def?.radius ?? 15) * (v.elite ? ELITE.radius : 1);
     // Anything without a drawing borrows the closest one by size.
-    const named = SHAPES.indexOf(def?.id as EnemyShape);
+    const named = SHAPES.indexOf((def && STAND_IN_FOE[def.id] ? STAND_IN_FOE[def.id] : def?.id) as EnemyShape);
     v.shape = named >= 0 ? named : v.size > 20 ? HULK : v.size < 11 ? SWARMER : SCOUT;
     v.falls = v.shape === WARHEAD || v.shape === DART; v.small = v.shape === DART;
     v.flash = v.lock = v.shield = 0; v.dead = false; v.fuse = v.shape === CARRIER ? -9 : time; v.trailX = v.trailY = 0;

@@ -1,5 +1,5 @@
 import { SLOTS, type CardEffect, type ItemTier, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
-import { carried, CHAPTERS, ECONOMY, EVEN, fitted, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, SPECIAL_WORTH, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
+import { carried, ECONOMY, EVEN, fitted, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, SPECIAL_WORTH, STAGES, STARTERS, STARTER_STAGES, THIRD_POWER, TUNING, TURRET } from '../data';
 import { awake, openTier } from './awake';
 import { heldGun } from './guns';
 import { pieces, ranks, setOf, tierOf } from './items';
@@ -121,7 +121,7 @@ function build(save: Save, lesson = 0, rating = false) {
 
 export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | 'endless'>): RunConfig {
   const lesson = options.endless || s.ascension ? 0 : lessonOf(s.losses[options.stage]);
-  const start = s.colour ? STARTERS[s.colour].filter((_, i) => s.stagesWon.includes(CHAPTERS[i]!.last)) : [];
+  const start = s.colour ? STARTERS[s.colour].filter((_, i) => s.stagesWon.includes(STARTER_STAGES[i]!)) : [];
   const stage = options.endless ? Math.max(1, ...s.stagesWon) as StageId : options.stage;
   return { ...options, stage, plans: !!s.worn.gun && s.runs >= PLANS_FROM, bossScar: options.endless || s.ascension ? 0 : s.scars[options.stage] ?? 0, ...build(s, lesson).config, start, ascension: options.endless ? 0 : s.ascension };
 }

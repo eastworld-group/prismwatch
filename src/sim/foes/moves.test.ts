@@ -1,19 +1,20 @@
 import { expect, it } from 'vitest';
 import { FIELD_W } from '../../contracts';
-import { ASCENSION, BOSS, BOSSES, POWER, TUNING } from '../../data';
+import { ASCENSION, BOSS, BOSSES, movesOf, POWER, TUNING } from '../../data';
 import { damage } from '../combat/damage';
 import { drivePower } from '../combat/power';
 import { createBattle, type Battle } from '../core/battle';
-import { config, stub } from '../core/fixtures';
+import { config, FIGHTS, stub } from '../core/fixtures';
 import { step } from '../core/step';
 import { addThreat } from './threats';
 import { startBoss } from './boss';
 
 /** The last boss of a stage, one tick before it arrives. */
-function meet(stage: number, share = 1, ascension = 0) {
-  const run = createBattle({ ...config, stage, ascension, loadout: ['popgun'] }, stub), s = run.state;
+function meet(where: number | (typeof FIGHTS)[number], share = 1, ascension = 0) {
+  const { stage, endless, wave } = typeof where === 'number' ? { stage: where, endless: false, wave: TUNING.waves } : where;
+  const run = createBattle({ ...config, stage, endless, ascension, loadout: ['popgun'] }, stub), s = run.state;
   run.empty = run.quiet = true;
-  s.wave = TUNING.waves;
+  s.wave = wave;
   s.hp = s.maxHp = 1e9;
   s.weapons[0]!.cooldown = 1e6;
   s.aim.x = 0;
@@ -25,8 +26,8 @@ function meet(stage: number, share = 1, ascension = 0) {
 }
 const kinds = (run: Battle, kind: string) => run.events.filter(e => e.kind === kind);
 
-it.each(BOSSES)('$name keeps its whole body on the field, above the crowd, and never jumps', def => {
-  const run = meet(BOSSES.indexOf(def) + 1), { enemies: e, boss } = run.state;
+it.each(FIGHTS)('$name keeps its whole body on the field, above the crowd, and never jumps', place => {
+  const run = meet(place), { def } = place, { enemies: e, boss } = run.state;
   const sinks = def.traits?.some(t => t.kind === 'descend'), blinks = def.traits?.some(t => t.kind === 'blink');
   run.bossClock.rest = 1e6;
   step(run);
@@ -57,14 +58,19 @@ it('gives neighbours different ways to get about, and none on top of a trait tha
   expect(new Set(way).size).toBe(8);
 });
 
-it.each(BOSSES)('$name keeps every mark and every line on the field, in all phases', def => {
-  for (const share of [1, 0.4, 0.15]) for (let next = 0; next < def.attacks.length + (share < 0.5 ? def.second.attacks.length : 0); next++) for (const sway of [0, 100, 230, 350]) {
-    const run = meet(BOSSES.indexOf(def) + 1, share);
+it.each(FIGHTS)('$name keeps every mark and every line on the field, in all phases', place => {
+  const { def } = place, second = def.attacks.length + def.second.attacks.length, all = movesOf(def).length;
+  for (const share of [1, 0.4, 0.15]) for (let next = share === 0.15 && def.finale ? second : 0; next < (share === 1 ? def.attacks.length : share === 0.4 ? second : all); next++) for (const sway of [0, 100, 230, 350]) {
+    const run = meet(place, share);
     run.bossClock.next = next;
     run.bossClock.sway = sway;
     step(run);
     const { boss } = run.state;
+    expect(boss!.attack!.id).toBe(movesOf(def)[next]!.id);
     while (boss!.attack) {
+      const [a, ...rest] = boss!.attack.marks;
+      // From the Moon on a finger never has to choose between two marks.
+      if (def.finale) rest.forEach((m, i) => [a!, ...rest].slice(0, i + 1).forEach(o => expect((m.x - o.x) ** 2 + (m.y - o.y) ** 2, boss!.attack!.id).toBeGreaterThanOrEqual(90 ** 2 - 1e-6)));
       for (const m of boss!.attack.marks) {
         // A closed mark may still wait outside.
         if (m.open) expect(Math.min(m.x, FIELD_W - m.x), boss!.attack.id).toBeGreaterThanOrEqual(m.radius - 1e-9);

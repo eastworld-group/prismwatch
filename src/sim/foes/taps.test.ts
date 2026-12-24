@@ -1,23 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { GESTURES, type Command, type CommandBody } from '../../contracts';
-import { BOSS, BOSSES, TAPS, TUNING } from '../../data';
+import { BOSS, BOSSES, movesOf, TAPS, TUNING } from '../../data';
 import { createSim } from '..';
 import { createBattle, type Battle } from '../core/battle';
-import { config, stub } from '../core/fixtures';
+import { ATTACKS, config, shareFor, stub } from '../core/fixtures';
 import { hash } from '../core/hash';
 import { send, step } from '../core/step';
 import { startBoss } from './boss';
 import { pathPoint } from './taps';
 
-const attacks = BOSSES.flatMap((boss, i) => [...boss.attacks, ...boss.second.attacks].map((attack, index) => ({ stage: i + 1, index, id: attack.id })));
 let seq = 0;
 
 /** The warning of one attack has just begun, and the gun looks away. `free` starts without one. */
 function warn(id: string, free = false) {
-  const { stage, index } = attacks.find(a => a.id === id)!;
-  const run = createBattle({ ...config, stage, loadout: ['popgun'] }, stub), s = run.state;
+  const found = ATTACKS.find(a => a.id === id)!, { stage, endless, wave, index } = found;
+  const run = createBattle({ ...config, stage, endless, loadout: ['popgun'] }, stub), s = run.state;
   run.empty = run.quiet = true;
-  s.wave = TUNING.waves;
+  s.wave = wave;
   s.hp = s.maxHp = 1e6;
   s.weapons[0]!.cooldown = 1e6;
   s.aim.x = 0;
@@ -26,7 +25,7 @@ function warn(id: string, free = false) {
   s.tick = s.waveTick = BOSS.arrival - 1;
   run.bossClock.next = index;
   if (free) run.bossClock.rest = 1e6;
-  if (index >= BOSSES[stage - 1]!.attacks.length) s.enemies.hp[0]! *= 0.4;
+  s.enemies.hp[0]! *= shareFor(found);
   step(run);
   return run;
 }
@@ -310,7 +309,7 @@ it('comes back exactly the same from a saved run, taps and all', () => {
 });
 
 describe('gestures', () => {
-  const kinds = (i: number) => new Set([...BOSSES[i]!.attacks, ...BOSSES[i]!.second.attacks].flatMap(a => a.marks.map(m => m.gesture ?? 'tap')));
+  const kinds = (i: number) => new Set(movesOf(BOSSES[i]!).flatMap(a => a.marks.map(m => m.gesture ?? 'tap')));
   it('come one by one, and every boss from the fourth on asks for two or more', () => {
     const first = GESTURES.map(g => BOSSES.findIndex((_, i) => kinds(i).has(g)) + 1);
     expect([...kinds(0)]).toEqual(['tap']);
@@ -319,7 +318,7 @@ describe('gestures', () => {
   });
 
   it('give a slide a line, and numbers only to whole attacks that need every mark at any time', () => {
-    for (const { attacks: list, second } of BOSSES) for (const { marks, rule, id } of [...list, ...second.attacks]) {
+    for (const { attack: { marks, rule, id } } of ATTACKS) {
       for (const m of marks) expect(!!m.path?.length, id).toBe(m.gesture === 'slide');
       if (!marks.some(m => m.gesture === 'order')) continue;
       expect(marks.length, id).toBeGreaterThan(1);
@@ -329,7 +328,7 @@ describe('gestures', () => {
   });
 
   it('draw no two slides alike', () => {
-    const lines = BOSSES.flatMap(b => [...b.attacks, ...b.second.attacks]).flatMap(a => a.marks[0]!.path ? [JSON.stringify(a.marks[0]!.path)] : []);
+    const lines = ATTACKS.flatMap(({ attack: a }) => a.marks[0]!.path ? [JSON.stringify(a.marks[0]!.path)] : []);
     expect(new Set(lines).size).toBe(lines.length);
   });
 });

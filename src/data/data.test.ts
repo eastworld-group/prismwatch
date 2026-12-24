@@ -2,16 +2,28 @@ import { describe, expect, it } from 'vitest';
 import { ITEM_TIERS, SETS, SLOTS } from '../contracts/ids';
 import { HOOKS, STATS, TWIST_IDS } from '../contracts/content';
 import { FIELD_W, TICKS_PER_SECOND } from '../contracts';
-import { ASCENSION, ascensionRules, BOSSES, CARDS, CHAPTERS, CRATES, dropOdds, ECONOMY, ENEMIES, FAMILIES, huntOf, ITEMS, MERGE, ROBOTS, SET_DEFS, FORMS, FIRST_GUNS, GUN_STAGES, gunId, SPECIAL_FROM, tiersOf, SLOT_DEFS, slotCost, stageRules, STAGES, STARTERS, TUNING, TWISTS, WEAPONS } from './index';
+import { SKY_BOSSES } from './skyBosses';
+import { ASCENSION, ascensionRules, bossFor, BOSSES, movesOf, NEVER_SMALL, REMATCHES, CARDS, CHAPTERS, CRATES, dropOdds, ECONOMY, ENEMIES, FAMILIES, huntOf, ITEMS, MERGE, ROBOTS, SET_DEFS, FORMS, FIRST_GUNS, GUN_STAGES, gunId, SPECIAL_FROM, tiersOf, SLOT_DEFS, slotCost, stageRules, STAGES, STARTERS, TUNING, TWISTS, WEAPONS } from './index';
 
 const points = Object.fromEntries(ENEMIES.map((e) => [e.id, e.points]));
 
 describe('content', () => {
   it('gives every stage its own boss and brings an earlier boss back on wave eight', () => {
-    expect(STAGES.map(s => s.id)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+    expect(STAGES.map(s => s.id)).toEqual(Array.from({ length: 50 }, (_, i) => i + 1));
     const finals = STAGES.map(s => s.waves.at(-1)!);
-    expect(finals.map(w => w.boss)).toEqual(BOSSES.map(b => b.id));
-    expect(new Set(finals.map(w => w.boss)).size).toBe(30);
+    const last = finals.map(w => w.boss!), small = new Set(STAGES.flatMap(s => s.waves.flatMap(w => w.mini ?? [])));
+    expect(BOSSES).toHaveLength(50);
+    expect(last.slice(0, 30)).toEqual(BOSSES.slice(0, 30).map(b => b.id));
+    // Only the two giants come back, and both have changed.
+    expect(last.filter((id, i) => last.indexOf(id) !== i)).toEqual(['roaring-forty', 'old-noon']);
+    for (const [stage, change] of Object.entries(REMATCHES)) {
+      expect(last[Number(stage) - 1]).toBe(change.id);
+      expect(bossFor(Number(stage), change.id)).toMatchObject(change);
+      expect(bossFor(1, change.id)).not.toMatchObject(change);
+    }
+    for (const { id } of SKY_BOSSES) expect(last.includes(id) || small.has(id), id).toBe(true);
+    for (const id of NEVER_SMALL) expect(small.has(id), id).toBe(false);
+    expect(BOSSES.map(b => b.id).filter(id => !last.includes(id))).toEqual(['limelight', 'lady-lumen']);
     finals.slice(0, 10).forEach((wave, i) => {
       const waves = STAGES[i]!.waves;
       expect(waves.filter(w => w.mini)).toHaveLength(1);
@@ -23,9 +35,12 @@ describe('content', () => {
 
   it('gives later chapters twists that change something, and every stage a trophy', () => {
     expect(TUNING.stageHp).toHaveLength(STAGES.length);
-    expect(CHAPTERS.flatMap(c => [c.first, c.last])).toEqual([1, 10, 11, 20, 21, 30]);
+    expect(TUNING.bossHp).toHaveLength(STAGES.length);
+    expect(TUNING.hpGrowth.late).toHaveLength(STAGES.length / TUNING.hpGrowth.stages);
+    expect(CHAPTERS.flatMap(c => [c.first, c.last])).toEqual(Array.from({ length: 10 }, (_, i) => [5 * i + 1, 5 * i + 5]).flat());
+    expect(new Set(STAGES.map(s => s.name)).size).toBe(STAGES.length);
     STAGES.forEach(({ id, twists, trophy, waves }, i) => {
-      expect(twists, `${id}`).toHaveLength(Math.floor(i / 10));
+      expect(twists, `${id}`).toHaveLength(Math.min(2, Math.floor(i / 10)));
       expect(trophy.text.length).toBeLessThan(60);
       const foes = new Set(waves.flatMap(w => Object.keys(w.enemies)));
       if (twists.includes('menders')) expect(foes).toContain('mender');
@@ -44,29 +59,30 @@ describe('content', () => {
     }
   });
 
-  it('brings in the six new machines one at a time, each leading an elite, then mixes them', () => {
-    const fresh = ['keg', 'skipper', 'blinker', 'carrier', 'parasol', 'lodestone'], met = STAGES.map(s => fresh.filter(id => s.waves.some(w => id in w.enemies)));
-    expect(fresh.map(id => met.findIndex(ids => ids.includes(id)) + 1)).toEqual([2, 4, 6, 8, 10, 12]);
+  it('brings in the new machines one at a time, each leading an elite, then mixes them', () => {
+    const fresh = ['keg', 'skipper', 'blinker', 'carrier', 'parasol', 'lodestone', 'sandbag', 'jumper-plug', 'pip', 'hatch-pod', 'brake-star', 'triplets', 'flashbulb', 'echo'], stages = [2, 4, 6, 8, 10, 12, 31, 35, 36, 38, 41, 43, 45, 47], met = STAGES.map(s => fresh.filter(id => s.waves.some(w => id in w.enemies)));
+    expect(fresh.map(id => met.findIndex(ids => ids.includes(id)) + 1)).toEqual(stages);
     fresh.forEach((id, i) => {
-      const { waves } = STAGES[2 * i + 1]!;
+      const { waves } = STAGES[stages[i]! - 1]!;
       expect(waves.findIndex(w => id in w.enemies)).toBe(3);
       expect(waves[4]!.elite!.enemy).toBe(id);
     });
     for (const [i, ids] of met.entries()) if (i > 11) expect(ids.length, `${i + 1}`).toBeGreaterThan(0);
-    for (const id of fresh) expect(met.slice(12).filter(ids => ids.includes(id)).length, id).toBeGreaterThan(2);
+    fresh.forEach((id, i) => expect(met.slice(stages[i]!).filter(ids => ids.includes(id)).length, id).toBeGreaterThan(2));
   });
 
-  it.each(BOSSES)('$name leaves time to aim even at maximum ascension', boss => {
+  it.each([...BOSSES, ...Object.entries(REMATCHES).map(([stage, { id }]) => bossFor(Number(stage), id))])('$name leaves time to aim even at maximum ascension', boss => {
     const { warningCut } = ascensionRules(ASCENSION.length);
     const reaction = 0.4 * TICKS_PER_SECOND;
     expect(boss.attacks).toHaveLength(3);
     expect([1, 2]).toContain(boss.second.attacks.length);
-    for (const attack of [...boss.attacks, ...boss.second.attacks]) {
+    if (boss.finale) expect([1, 2]).toContain(boss.finale.length);
+    for (const attack of movesOf(boss)) {
       const warning = attack.warnTicks - warningCut;
       const targets = attack.rule === 'true-one' ? 1 : attack.marks.length;
       const aim = attack.rule === 'true-one' ? Math.max(...attack.marks.map(m => m.need))
         : attack.marks.reduce((sum, mark) => sum + mark.need, 0);
-      expect(warning).toBeGreaterThanOrEqual(BOSSES.indexOf(boss) >= 6 ? 2 * TICKS_PER_SECOND : 90);
+      expect(warning).toBeGreaterThanOrEqual(BOSSES.findIndex(b => b.id === boss.id) >= 6 ? 2 * TICKS_PER_SECOND : 90);
       expect(aim).toBeGreaterThan(0);
       // Even allowing another reaction interval to move between targets.
       expect(aim + targets * reaction).toBeLessThanOrEqual(warning);

@@ -6,6 +6,7 @@ export * from './economy';
 export * from './enemies';
 export * from './items';
 export { BOSS_TRAITS } from './lateBosses';
+export { NEVER_SMALL, REMATCHES } from './skyBosses';
 export * from './plans';
 export * from './power';
 export * from './families';

@@ -1,5 +1,6 @@
-import type { BossAttackDef, BossDef, BossState } from '../contracts';
+import type { BossAttackDef, BossDef, BossId, BossState, StageId } from '../contracts';
 import { both, hold, LATE_BOSSES, order, slide, wheel } from './lateBosses';
+import { REMATCHES, SKY_BOSSES } from './skyBosses';
 
 export const BOSS = {
   arrival: 90, swayTicks: 480, stun: 120, exposed: 1.5,
@@ -14,6 +15,8 @@ export const BOSS = {
   rage: 600, rageDamage: 10,
   /** Below this share of its health a boss is in its last phase: rests shrink to `lastRest`, and its marks drift by up to `x` and `y` units. */
   lastAt: 0.2, lastRest: 0.65,
+  /** Below this share the last moves of a boss begin, see `BossDef.finale`. */
+  finaleAt: 0.25,
   wander: { x: 12, y: 8, xTicks: 96, yTicks: 132 },
   /** In the last phase these attacks become a leap: the boss leaves at the top and comes down on the mark. All of that takes `air` ticks at the end of the warning, and the mark opens with it. */
   leap: { attacks: ['dive', 'stamp'], air: 84, rise: 22, fall: 9, marks: [{ x: 0, y: 0, radius: 60, need: 24 }] },
@@ -49,7 +52,7 @@ export const TAPS = {
 } as const;
 
 /** What the picture of a boss reads. Nothing is going on. */
-export const restingTrait = () => ({ shut: 0, sunk: 0, count: 0, stopped: 0, learned: null, blinked: -1 }) as BossState['trait'];
+export const restingTrait = () => ({ shut: 0, sunk: 0, count: 0, stopped: 0, out: 0, learned: null, blinked: -1 }) as BossState['trait'];
 
 /** A boss that nobody has touched yet. */
 export const restingBoss = () => ({ last: false, combo: { count: 0, left: 0, best: 0 }, spots: [] }) as Pick<BossState, 'last' | 'combo' | 'spots'>;
@@ -207,5 +210,12 @@ const CITY_BOSSES: readonly BossDef[] = [
   },
 ];
 
-/** One for every stage, in order. */
-export const BOSSES: readonly BossDef[] = [...CITY_BOSSES, ...LATE_BOSSES];
+/** In the order in which the campaign shows them as the last boss of a stage. Two of them only come small. */
+export const BOSSES: readonly BossDef[] = [...CITY_BOSSES, ...LATE_BOSSES, ...SKY_BOSSES];
+
+const byId = new Map(BOSSES.map(b => [b.id, b]));
+const again = new Map(Object.entries(REMATCHES).map(([stage, change]) => [Number(stage), { ...byId.get(change.id)!, ...change }]));
+/** A boss as it fights on this stage. A few come back once and have changed. */
+export const bossFor = (stage: StageId, id: BossId): BossDef => again.get(stage)?.id === id ? again.get(stage)! : byId.get(id)!;
+/** Everything it can do: from the start, from half health, from a quarter. */
+export const movesOf = ({ attacks, second, finale = [] }: Pick<BossDef, 'attacks' | 'second' | 'finale'>): readonly BossAttackDef[] => [...attacks, ...second.attacks, ...finale];

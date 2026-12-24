@@ -247,7 +247,7 @@ export interface RoadDef {
   readonly pay: { readonly picks?: number; readonly rare?: number; readonly heal?: number; readonly coins?: number; readonly effect?: CardEffect };
 }
 
-/** What makes a stage of a later chapter play differently. */
+/** What makes a later stage play differently. */
 export const TWIST_IDS = ['rush', 'horde', 'plated', 'elites', 'dry', 'bombs', 'menders', 'fury', 'packs', 'brood'] as const;
 export type TwistId = (typeof TWIST_IDS)[number];
 export interface TwistDef {
@@ -263,7 +263,7 @@ export interface StageDef {
   readonly name: string;
   /** Which sky and city the renderer paints. */
   readonly look: 'night' | 'dusk' | 'furnace' | 'storm' | 'ice' | 'void' | 'toxic' | 'ash' | 'mirror' | 'crown';
-  /** None in the first chapter, one in the second, two in the third. */
+  /** None up to stage 10, one up to stage 20, two after that. */
   readonly twists: readonly TwistId[];
   /** Won with the first win, and kept for good. */
   readonly trophy: { readonly text: string; readonly effect: CardEffect };
@@ -320,14 +320,16 @@ export type BossTrait =
   /** Every `every` ticks it learns the weapon that hurt it most, which then does `block` less. */
   | { readonly kind: 'adapt'; readonly every: number; readonly block: number }
   /** Charges for `ticks`. Take `share` of its health in that time and it fizzles, or the city is hit for `damage`. */
-  | { readonly kind: 'countdown'; readonly ticks: number; readonly share: number; readonly damage: number };
+  | { readonly kind: 'countdown'; readonly ticks: number; readonly share: number; readonly damage: number }
+  /** Every stopped attack puts out one of its `pairs` of burners for good, and each makes all its attacks `dim` weaker. */
+  | { readonly kind: 'burners'; readonly pairs: number; readonly dim: number };
 export type BossTraitKind = BossTrait['kind'];
 
 export interface BossDef {
   readonly id: BossId;
   readonly name: string;
   readonly text: string;
-  /** None in the first chapter, one in the second, two in the third. */
+  /** None up to stage 10, one up to stage 20, one or two after that. */
   readonly traits?: readonly BossTrait[];
   /** Before stage and ascension scaling. */
   readonly hp: number;
@@ -342,4 +344,6 @@ export interface BossDef {
   readonly attacks: readonly BossAttackDef[];
   /** Below half health. Marks swap sides, rests shrink by `rest`, and these attacks join the cycle. */
   readonly second: { readonly rest: number; readonly attacks: readonly BossAttackDef[] };
+  /** Below a quarter of its health, once the warning of that moment is over: these come once in this order, and the last one repeats. A countdown stops for good. */
+  readonly finale?: readonly BossAttackDef[];
 }

@@ -6,11 +6,12 @@ import { enemySpecs, type EnemyPic } from './drawEnemies';
 import { machineParts } from './drawMachines';
 import { ORIGINALS, WORLDS } from './enemyWorlds';
 import type { LookName } from './skies';
-import type { BossId } from '../../contracts/ids';
+import type { BossId, SkyBossId } from '../../contracts/ids';
 import { FOUNDRY } from './foundry';
 import { SLOT } from './foundry/kit';
 import type { Pic } from './paint';
 import { isLate, latePics } from './rigs';
+import { drawnAs } from './standIns';
 
 const PAD = 3;
 export const SMALL_FONT = 18;
@@ -284,7 +285,7 @@ function specs(measure: (font: string, text: string) => number, city: readonly S
 }
 
 // The mirror warning also uses the ghost, so it stays on the page.
-const CITY_PARTS: Record<Exclude<BossId, keyof typeof FOUNDRY>, readonly BossPic[]> = {
+const CITY_PARTS: Record<Exclude<BossId, keyof typeof FOUNDRY | SkyBossId>, readonly BossPic[]> = {
   rivetmaw: ['maw0', 'maw1', 'mawx', 'chin', 'ram', 'gun', 'girder'],
   'spindle-nest': ['spool0', 'spool1', 'base0', 'base1', 'drum0', 'drum1', 'drumx', 'nestface0', 'nestface1', 'spider', 'egg', 'hatch', 'torch'],
   kilnback: ['dome0', 'dome1', 'domex', 'stack', 'claw', 'nozzle', 'vent'],
@@ -325,7 +326,7 @@ export function makeAtlas(scene: Phaser.Scene, key: string, ratio: number): Atla
   const all = specs((font, text) => { c.font = font; return c.measureText(text).width; }, city);
   // Measure all bosses, but only paint the two in play.
   const bosses = new Map<BossId, ReturnType<typeof pack>>();
-  for (const id of [...Object.keys(CITY_PARTS), ...Object.keys(FOUNDRY)] as BossId[]) {
+  for (const id of [...Object.keys(CITY_PARTS), ...Object.keys(FOUNDRY)] as Exclude<BossId, SkyBossId>[]) {
     const list: Spec[] = isLate(id)
       ? Object.entries(FOUNDRY[id].pieces).map(([name, piece]) => ({ name, ...piece }))
       : city.filter(s => CITY_PARTS[id].includes(s.name));
@@ -367,7 +368,8 @@ export function makeAtlas(scene: Phaser.Scene, key: string, ratio: number): Atla
   };
   const held: (BossId | null)[] = [null, null];
   latePics.clear();
-  loadBosses = wanted => {
+  loadBosses = ids => {
+    const wanted: BossId[] = ids.map(drawnAs);
     const missing = [...new Set(wanted)].filter(id => !held.includes(id));
     for (const id of missing) {
       const empty = held.indexOf(null), free = empty < 0 ? held.findIndex(h => !wanted.includes(h!)) : empty;
