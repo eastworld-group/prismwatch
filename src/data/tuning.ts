@@ -16,8 +16,7 @@ export const TUNING = {
     16, 16, 17, 16, 17, 17, 16, 18, 18, 19, 17, 17, 18, 18, 18, 18, 18, 17, 20, 20],
   /** Enemy and boss health on each stage, measured with simulated careers. Not a smooth line: some stages have harder machines, so they get less health. */
   stageHp: [10, 70, 130, 310, 410, 490, 1300, 1700, 2300, 1900, 7300, 19000, 20000, 16000, 19000, 25000, 29000, 45000, 38000, 46000, 150000, 120000, 180000, 190000, 140000, 300000, 240000, 480000, 480000, 400000,
-    // First guesses that carry the curve on. Simulated careers have to correct them.
-    700000, 780000, 860000, 960000, 1100000, 1200000, 1350000, 1500000, 1750000, 1900000,
+    560000, 310000, 390000, 660000, 710000, 1200000, 940000, 1400000, 2100000, 1600000,
     3000000, 3300000, 3700000, 4200000, 4700000, 5300000, 5900000, 6600000, 7500000, 8500000],
   /** Every hit on the city gets this much stronger with each stage after `from`, so a run that kills nothing ends around wave 4 to 7 everywhere. */
   hitGrowth: { from: 5, step: 0.2 },
