@@ -1,6 +1,6 @@
 import { rate } from './music';
 
-export const loops = ['lance-laser', 'cryo-beam', 'scorch-jet'] as const;
+export const loops = ['lance-laser', 'cryo-beam', 'scorch-jet', 'prism-splitter'] as const;
 
 // Hz, length (ms), level (%), final Hz, breath (0..1), offset and attack (ms).
 type Note = [number, number, number, number?, number?, number?, number?];
@@ -9,12 +9,35 @@ const chime = (notes: number[], step = 65, length = 340, level = 10, delay = 0) 
 const blast = (ms: number, level: number): Note[] =>
   [[400, ms, level, 75, .43], [2600, ms * .74, level, 300, 1]];
 
+// All display weapons, including variants that share a simulation id.
+export const weapons = ['siege-rocket','boulder-thrower','lance-laser','scorch-jet','buzz-blade',
+  'gravity-charge','seeker-missiles','arc-coil','prism-splitter','cryo-beam','great-saw',
+  'wall-hammer','ray-gun','sonic-horn','big-bang'] as const;
+
+const rings = [0,84,175].flatMap((t,i): Note[] => [
+  [1050-i*145, 170, 8, 535-i*74, 0, t, 7], [3150-i*435, 140, 2, 1605-i*222, 0, t, 8],
+]);
+const horn: Note[] = [[179,410,10,194,0,0,47],[358,355,7,388,0,0,65],[537,320,4,582,0,0,77]];
+function chest(rank: number): Note[] {
+  const f = [294,370,440,587][rank]!;
+  return [[620,70,12,260,.6],[410,165,15,158,.33,79],
+    ...chime([1,1.5,2,2.5,3,4].slice(0,3+rank).map(r => f*r), 79, 445+rank*157, 9, 174),
+    ...(rank >= 2 ? chime([f/2,f*.75], 30, 1020, 8, 248) : []),
+    ...(rank === 3 ? chime([1760,1480,1175,2349], 91, 770, 5, 710) : [])];
+}
+
 const scores = {
   popgun: [[315, 104, 12, 142, .18], [1460, 27, 5, 490, .91]],
   thud: [[238, 610, 24, 68], [362, 370, 13, 157, .32, 12], [1910, 420, 15, 176, 1]],
   crack: [[4200, 83, 17, 1480, .9], [2470, 135, 10, 890, .35], [790, 182, 8, 275, .54, 19]],
   'seeker-missiles': [[360, 186, 10, 1360, .53], [1800, 220, 9, 350, 1]],
   'siege-rocket': [[190, 380, 15, 550, .6], ...blast(210, 10)],
+  'boulder-thrower': [0,93,161,209].map((t,i): Note => [303+i*43,119,14-i*2,159,.31,t]),
+  'great-saw': Array.from({length: 10}, (_,i): Note => [475-i*17,54,8,312-i*12,.29,24*i]),
+  'wall-hammer': [[1360,69,13,330,.32], [246,216,10,175], ...chime([403,682,1156],9,340,6,102)],
+  'ray-gun': rings, 'sonic-horn': horn,
+  'big-bang': [...rings,...blast(660,13).map((n): Note => [n[0],n[1],n[2],n[3],n[4],202]),
+    ...horn.map((n): Note => [n[0],n[1]*1.6,n[2],n[3],0,210,n[6]]),...chime([776,1164],42,680,5,305)],
   'rail-driver': [[2550, 61, 15, 190, .45], [730, 245, 7, 140], [3900, 180, 10, 450, 1, 29]],
   'arc-coil': [0, 39, 58, 103].map((t, i): Note => [1700, 51, 12, 300 + 230*i, .68, t]),
   // Steel leaving its sheath, then the ring of the saw.
@@ -26,7 +49,7 @@ const scores = {
   'power-hit': [[260, 480, 22, 58, .45], [2300, 340, 13, 220, 1]],
   'power-ready': chime([587, 988], 60, 210, 6),
   gold: [[1760, 95, 8, 1780]],
-  threat: [0, 190].map((t): Note => [466, 170, 11, 440, .05, t]),
+  threat: [0, 190].map((t): Note => [466, 170, 15, 440, .05, t]),
   courier: chime([988, 1175, 1480], 55, 190, 6),
   bomb: [...blast(900, 21), [230, 700, 22, 48, .3]],
   coins: chime([1319, 1760, 1568, 2093], 48, 300, 9),
@@ -53,6 +76,8 @@ const scores = {
     ...blast(460, 11).map((n): Note => [n[0], n[1], n[2], n[3], n[4], 252]),
     ...chime([294, 440, 587, 740, 880, 1319], 33, 1340, 9, 245),
     ...chime([1760, 1480, 1319, 1175, 1760], 89, 925, 6, 527)],
+  'boss-mark': [[1140,112,17,1420],[1705,126,7,1840,0,28]],
+  'boss-half': [[2200,330,15,194,.84],[1320,220,10,325,.58,82],...chime([440,311,220],103,465,12,105)],
   'boss-start': [[220, 970, 17, 145], [330, 890, 13, 217, .15, 133], ...blast(480, 12)],
   'boss-warning': [0, 143, 286].map((t): Note => [740, 132, 18, 988, 0, t]),
   stopped: chime([330, 494, 659, 988], 52, 402, 12),
@@ -65,7 +90,10 @@ const scores = {
   buy: chime([740, 988], 52, 242), refuse: [[246, 169, 9, 168, .23]],
   'level-up': chime([440, 554, 659, 880]), unlock: chime([587, 880, 740, 1175], 88, 620),
   merge: [[370, 230, 9, 740], [1110, 230, 9, 740], ...chime([740, 1109, 1480], 43, 450, 9, 140)],
-  crate: [[620, 70, 12, 260, .6], [410, 165, 15, 158, .33, 79], ...chime([587, 880, 1175], 66, 530, 9, 178)],
+  'chest-tremble': [0,105,192,265,323,366].map((t,i): Note => [212+i*25,78,8+i,150,.46,t]),
+  crate: chest(0), 'chest-prime': chest(1), 'chest-legendary': chest(2), 'chest-mythic': chest(3),
+  'item-look': [[950,144,9,290,.67],[296,415,9,592,0,62,75],...chime([592,888],43,660,10,226)],
+  'world-reached': [...chime([294,440,440,466,440,349],152,675,11), ...chime([175,262,524],29,1070,8,766)],
   evolve: [[147, 710, 13, 587, .2, 0, 110], ...chime([294, 440, 587, 740, 880, 1175], 86, 990, 11, 220)],
   count: [[1319, 46, 5, 1570]],
 } satisfies Record<string, Note[]>;
@@ -121,9 +149,10 @@ export function sound(key: Effect) {
     wind += .28 * (rand()*2 - 1 - wind);
     switch (key) {
       case 'lance-laser': return .043*s(220*t + .6*s(440*t)) + .014*s(447*t);
+      case 'prism-splitter': return .022*(s(523*t)+s(659*t+1.3*s(3*t))+s(784*t+1.6*s(4*t)));
       case 'cryo-beam': return .016*(s(880*t) + s(883*t) + .6*s(1319*t))*(.8+.2*s(5*t));
       case 'scorch-jet': return (.12*wind + .02*s(159*t))*(.8+.18*s(9*t));
-      default: return .014*s(880*t + .55*s(6*t)) + .004*s(1760*t) + .009*wind;
+      default: return .034*s(880*t + .55*s(6*t)) + .004*s(1760*t) + .009*wind;
     }
   });
 }

@@ -1,16 +1,16 @@
 import { expect, test, vi } from 'vitest';
 import { TRACKS, type RenderFrame, type Track } from '../contracts';
-import { ENEMIES, TUNING } from '../data';
+import { ENEMIES, TUNING, SET_DEFS, gunWeapon } from '../data';
 import { player } from './index';
-import { mixer } from './mixer';
+import { mixer, spacing } from './mixer';
 import { perform, rate, write, type Scene } from './music';
 import { effects, sound } from './synth';
 
 function fake() {
   function node() {
     return {
-      disconnected: false,
-      connect(other: unknown) { return other; },
+      disconnected: false, to: undefined as unknown,
+      connect(other: unknown) { this.to = other; return other; },
       disconnect() { this.disconnected = true; },
     };
   }
@@ -19,14 +19,17 @@ function fake() {
     setTargetAtTime(v: number) { this.value = v; },
   });
   const source = () => ({
-    ...node(), onended: null as null | (() => void), playbackRate: param(), buffer: {duration: 0},
+    ...node(), onended: null as null | (() => void), playbackRate: param(), buffer: {duration: 0, getChannelData: () => new Float32Array(0)},
     start() {}, stopped: false, stopAt: 0, stop(at = 0) { this.stopped = true; this.stopAt = at; },
   });
   const sources: ReturnType<typeof source>[] = [];
   const ctx = {
     currentTime: 0, sampleRate: 48000, createWaveShaper: node, createConvolver: node,
     createGain: () => ({...node(), gain: param()}),
-    createBuffer: (_: number, n: number) => ({duration: n/rate, getChannelData: () => new Float32Array(n)}),
+    createBuffer: (_: number, n: number) => {
+      const data = new Float32Array(n);
+      return {duration: n/rate, getChannelData: () => data};
+    },
     createBufferSource() { const s = source(); sources.push(s); return s; },
   };
   return { ctx, sources, mix: mixer(ctx as unknown as BaseAudioContext) };
@@ -238,4 +241,99 @@ test('silence, interruption, return to running, and replacing a closed context o
     audio.unlock();
     expect(make).toHaveBeenCalledTimes(2);
   } finally { vi.unstubAllGlobals(); }
+});
+
+test('the twelve equipped builds resolve to twelve different samples even with shared weapon ids', () => {
+  const voices = new Set<string>();
+  for (const set of SET_DEFS.slice(0,6)) for (const build of [0,1] as const) {
+    const weapon = gunWeapon(set.id,build), effect = set.builds[build].steps[0]!.effect;
+    const {mix,sources} = fake();
+    mix.frame({
+      state: {config:{robot:set.id,loadout:[weapon],effects:[effect]}, weapons:[{weapon,targets:[1]}],
+        phase:'combat',cards:[],wave:1,hp:5,maxHp:5},
+      events:[{kind:'fire',slot:0,weapon}],
+    } as unknown as RenderFrame);
+    expect(sources).toHaveLength(1);
+    const data = sources[0]!.buffer.getChannelData();
+    voices.add(data.slice(0,100).join(','));
+  }
+  expect(voices.size).toBe(12);
+});
+
+test('all worlds leave space and vary every phrase through three minutes at top speed', () => {
+  for (let stage = 1; stage <= 50; stage += 5) {
+    const phrases = new Set<string>();
+    let rests = 0, seconds = 0;
+    for (let p = 0; p < 16; p++) {
+      const bars = Array.from({length:8},(_,b) => write('neon','boss',8*p+b,1,stage));
+      for (const bar of bars) {
+        seconds += bar.length;
+        if (!bar.front.length && !bar.bed.length && !bar.hits.length) rests++;
+      }
+      phrases.add(JSON.stringify(bars));
+    }
+    expect(phrases.size).toBe(16);
+    expect(rests).toBeGreaterThan(0);
+    expect(seconds).toBeGreaterThan(180);
+  }
+});
+
+test('Cosmo fire ids pass through, with wall-clock limits across 4x bursts', () => {
+  for (const weapon of ['ray-gun','sonic-horn','big-bang'] as const) {
+    const {mix,ctx,sources} = fake();
+    for (let i = 0; i < 60; i++) {
+      ctx.currentTime = i/60;
+      mix.frame({speed:4,state:{config:{},weapons:[],cards:[],wave:1,hp:5,maxHp:5},
+        events:Array(40).fill({kind:'fire',weapon,slot:0})} as unknown as RenderFrame);
+      sources.at(-1)?.onended?.();
+    }
+    expect(sources.length).toBe(weapon === 'big-bang' ? 2 : weapon === 'ray-gun' ? 4 : 3);
+    expect(sources[0]!.buffer.duration).toBeCloseTo(sound(weapon).length/rate);
+  }
+});
+
+test('an alert dips the shooting but not the prize of the same tap, and a held whistle leaves the music alone', () => {
+  const {mix,sources} = fake();
+  const bus = () => (sources.at(-1)!.to as {to: {gain: {value: number}}}).to;
+  mix.play('siege-rocket');
+  const shooting = bus();
+  mix.play('hit');
+  expect(bus()).toBe(shooting);
+  mix.play('boss-mark');
+  const whole = bus();
+  expect(whole).not.toBe(shooting);
+  for (const k of ['power-gold','boss-death','coins','breach'] as const) {
+    mix.play(k);
+    expect(bus(), k).toBe(whole);
+  }
+  const held = fake(), dips = vi.fn();
+  held.mix.schedule('battle','march');
+  held.ctx.currentTime = 1;
+  held.mix.schedule('battle','march');
+  // Gain, music, echo, wet, dip.
+  type Link = {to: Link; gain: {cancelScheduledValues: () => void}};
+  (held.sources[0]!.to as Link).to.to.to.to.gain.cancelScheduledValues = dips;
+  held.mix.play('whistle',1,true);
+  expect(dips).not.toHaveBeenCalled();
+  held.mix.play('threat');
+  expect(dips).toHaveBeenCalled();
+});
+
+test('the last phase of a boss roars and leaves the attack warning free', () => {
+  const {ctx,mix,sources} = fake();
+  const frame = (kind: string) => mix.frame({state:{config:{},weapons:[],phase:'combat',cards:[],wave:15,hp:5,maxHp:5},
+    events:[{kind}]} as unknown as RenderFrame);
+  frame('boss-last');
+  ctx.currentTime = .1;
+  frame('boss-warning');
+  expect(sources.map(s => s.buffer.duration)).toEqual((['boss-start','boss-warning'] as const).map(k => sound(k).length/rate));
+});
+
+test('shooting keeps its pace at x2 with the voices that split off a shared weapon', () => {
+  for (const [own, shared] of [['boulder-thrower','siege-rocket'],['great-saw','buzz-blade'],['wall-hammer','buzz-blade'],
+    ['prism-splitter','lance-laser']] as const) expect(spacing[own], own).toBe(spacing[shared]);
+  const {mix,sources} = fake();
+  mix.frame({state:{config:{},weapons:[],phase:'combat',cards:[],wave:1,hp:5,maxHp:5},
+    events:Array(4).fill({kind:'fire',slot:0,weapon:'siege-rocket'})} as unknown as RenderFrame);
+  expect((sources[0]!.to as {gain: {value: number}}).gain.value).toBeCloseTo(1.24);
 });
