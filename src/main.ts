@@ -133,7 +133,7 @@ async function start(): Promise<void> {
       menu.showHome();
       notice('The game goes on in another tab.');
     });
-    session.attach(view, createGameUi(stage, session.actions, meta));
+    session.attach(view, createGameUi(stage, { ...session.actions, restart: () => { void enter(where.stage, where.endless); } }, meta));
     // This layer arrived after the menu covered its siblings. Keep its shortcuts quiet too.
     const controls = stage.querySelector<HTMLElement>('.pw-ui:not(.pm-ui)')!;
     controls.inert = menu.visible;

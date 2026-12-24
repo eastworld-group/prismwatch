@@ -77,7 +77,7 @@ export function infoFor(s: Save): MetaInfo {
       return next && power(next);
     },
     limits: limits(s), ...wall, ...items, mergeOf: item => mergeOf(s, item), outfit: look, sets: wornSets(s), loadout: arsenal(look).loadout,
-    heroBonus: `+${Math.round(ranks(s) * HERO.share * 100)}%`,
+    heroBonus: `+${Math.round(ranks(awake(s)) * HERO.share * 100)}%`,
     bag: keys.map(item => {
       const count = s.bag[item]!, worn = s.worn[pieces.get(item)!.slot] === item;
       return { item, count, worn, spare: count - Number(worn), merges: ready(s, item), price: SELL[tierOf(item) - 1]! };

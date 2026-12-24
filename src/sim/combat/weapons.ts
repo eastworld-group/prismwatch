@@ -155,7 +155,12 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
       cool();
       continue;
     }
-    const i = hits ? run.combat.line[0]! : target(run, def, run.selected, 0, aimed, range);
+    let i = hits ? run.combat.line[0]! : target(run, def, run.selected, 0, aimed, range);
+    // The flame of the main gun stretches to a boss when nobody else is near. Bosses hang higher than a small one reaches.
+    if (i < 0 && !j && !slot && def.id === 'scorch-jet' && run.state.boss) {
+      const at = e.id.subarray(0, e.count).indexOf(run.state.boss.id);
+      if (e.hp[at]! > 0 && e.y[at]! >= 0) i = at;
+    }
     if (i < 0) break;
     const id = e.id[i]!;
     if (laser && j === 0) {

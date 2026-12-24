@@ -1,4 +1,4 @@
-import { FAMILY_IDS, SETS, SLOTS, type MetaAction, type Save } from '../contracts';
+import { FAMILY_IDS, SETS, SLOTS, type ItemKey, type MetaAction, type Save } from '../contracts';
 import { ASCENSION, chestLevel, CRATES, FIRST_GUNS, itemKey, seenItem, SELL, slotCost, turretCost } from '../data';
 import { fillOrders } from './counts';
 import { buildHero, fuse, kindOf, mergeAll, mergeOne, pieces, put, receive, wearBest } from './items';
@@ -78,6 +78,8 @@ export function apply(save: Save, action: MetaAction): Save | null {
       const { item, count } = action, have = s.bag[item] ?? 0;
       const worn = have > 0 && s.worn[pieces.get(item)!.slot] === item;
       if (!Number.isSafeInteger(count) || count < 1 || count > have - Number(worn)) return null;
+      // He never sells his very last weapon.
+      if (pieces.get(item)!.slot === 'gun' && count === have && Object.keys(s.bag).filter(key => pieces.get(key as ItemKey)!.slot === 'gun').length === 1) return null;
       const rest = { ...s.bag }; delete rest[item];
       s.bag = have === count ? rest : { ...rest, [item]: have - count };
       s.coins += count * SELL[pieces.get(item)!.tier - 1]!;

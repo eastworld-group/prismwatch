@@ -27,13 +27,14 @@ export function heroInfo(s: Save, set: SetId): HeroInfo {
   const rank = s.heroes[set] ?? 0, needs = HERO.tiers.at(rank) ?? null;
   const have = bySlot(slot => bestTier(s.bag, slot, set));
   const done = SLOTS.filter(slot => needs === null || have[slot] >= needs).length;
-  return { set, rank, needs, have, done, ready: hasFeature(s, 'heroes') && needs !== null && done === SLOTS.length };
+  const opensAt = needs !== null && needs > openTier(s) ? TIER_OPENS[needs - 1]! : null;
+  return { set, rank, needs, have, done, opensAt, ready: hasFeature(s, 'heroes') && needs !== null && opensAt === null && done === SLOTS.length };
 }
 
 export function buildHero(s: Draft, set: SetId) {
   const { ready, have } = heroInfo(s, set);
   if (!ready) return false;
-  const rank = HERO.tiers.filter(t => t <= Math.min(...Object.values(have))).length as HeroRank;
+  const rank = HERO.tiers.filter(t => t <= Math.min(openTier(s), ...Object.values(have))).length as HeroRank;
   if (!Object.keys(s.heroes).length) s.partner = set;
   s.heroes = { ...s.heroes, [set]: rank };
   if (s.goal === set) s.goal = nextHero(s);
@@ -50,12 +51,15 @@ export function best(s: Save, slot: ItemSlot) {
     const kind = kindOf(worn), tier = gunTier(s, kind as GunId);
     return tier > tierOf(worn) ? itemKey(kind, tier as ItemTier) : worn;
   }
+  // A tier that still sleeps is worth no more than what works now.
+  const most = openTier(s), works = (key: ItemKey | null) => Math.min(most, tierOf(key));
   // A piece that holds up a set bonus gives way only to one that is two tiers better.
   const bound = slot !== 'pack' && worn && [2, 4].includes(ARMOUR_SLOTS.filter(other => setOf(s.worn[other]) === setOf(worn)).length);
   let choice = worn;
   for (const keys of groups[slot]) for (const key of keys) {
-    if (!s.bag[key] || (bound && setOf(key) !== setOf(worn) && tierOf(key) < tierOf(worn) + 2)) continue;
-    if (tierOf(key) > tierOf(choice) || (tierOf(key) === tierOf(choice) && choice !== worn && setOf(key) === s.goal)) choice = key;
+    if (!s.bag[key] || (bound && setOf(key) !== setOf(worn) && works(key) < works(worn) + 2)) continue;
+    const more = works(key) - works(choice), alike = choice !== worn || setOf(key) === setOf(worn), up = tierOf(key) - tierOf(choice);
+    if (more > 0 || (!more && alike && (up > 0 || (!up && choice !== worn && setOf(key) === s.goal)))) choice = key;
   }
   return choice;
 }
@@ -192,21 +196,30 @@ function bulk(s: Save, bag: Bag, on: Record<ItemSlot, ItemKey | null>) {
   return total;
 }
 
-export const mergeCount = (s: Save) => bulk(s, { ...s.bag }, { ...s.worn });
 
+/** Putting on something better can free a piece for one more merge, so it goes round until nothing is left. */
+function rounds(s: Draft) {
+  let total = 0;
+  for (;;) {
+    const bag = { ...s.bag }, on = { ...s.worn }, n = bulk(s, bag, on);
+    if (!n) return total;
+    total += n;
+    s.bag = bag;
+    s.worn = on;
+    wearBest(s);
+  }
+}
+export const mergeCount = (s: Save) => rounds({ ...s });
 export function mergeAll(s: Draft): boolean {
-  const bag = { ...s.bag }, on = { ...s.worn }, n = bulk(s, bag, on);
-  if (!n) return false;
-  s.bag = bag;
-  s.worn = on;
-  wearBest(s);
-  count(s, n);
-  return true;
+  const n = rounds(s);
+  if (n) count(s, n);
+  return n > 0;
 }
 
 /** Two weapons of a set become its special one. */
 export function fuse(s: Draft, set: SetId, tier: ItemTier): boolean {
   if (!SETS.includes(set) || !(tier >= SPECIAL_FROM && ITEM_TIERS.includes(tier))) return false;
+  if (tier > openTier(s)) return false;
   const parents = [gunId(set, 0), gunId(set, 1)].map(gun => itemKey(gun as ItemKind, tier)), result = itemKey(gunId(set, 2), tier);
   if (!parents.every(key => s.bag[key])) return false;
   const bag = { ...s.bag };

@@ -8,7 +8,8 @@ import { WALL, type Stats } from './state';
 import { seekers, target } from './targeting';
 
 /** What waits in a launcher. Part of `progress`, so a replay knows it. */
-export interface Rack { left: number; total: number; queens: number; wait: number }
+/** `size` and `queens` describe one volley, `next` is the place in it of the missile that leaves next, `batch` how many leave at once. */
+export interface Rack { left: number; size: number; queens: number; next: number; batch: number; wait: number }
 
 /** Damage on its way to each machine, so that no two missiles waste themselves on one that is as good as gone. */
 function onTheWay(run: Battle) {
@@ -22,6 +23,13 @@ function onTheWay(run: Battle) {
     reserve.by.set(p.target[i]!, (reserve.by.get(p.target[i]!) ?? 0) + p.damage[i]! * strength(run, p.source[i]!));
   }
   return reserve.by;
+}
+
+/** It has arrived or is gone, so nothing counts on it any more. Call before its slot is freed. */
+export function arrived(run: Battle, i: number) {
+  const { projectiles: p, tick } = run.state, { reserve } = run.combat, id = p.target[i]!;
+  if (reserve.tick !== tick || !id || !reserve.by.has(id)) return;
+  reserve.by.set(id, Math.max(0, reserve.by.get(id)! - p.damage[i]! * strength(run, p.source[i]!)));
 }
 
 /** The most urgent machine that does not have enough coming already. If all have, the most urgent one. */
@@ -40,8 +48,11 @@ export function prey(run: Battle, source: number, amount: number): number {
 }
 
 function fire(run: Battle, slot: number, w: WeaponState, stats: Stats, rack: Rack) {
-  const { enemies: e, aim } = run.state, main = slot === 0;
-  const k = rack.total - rack.left--, big = rack.left < rack.queens;
+  const { enemies: e, aim, projectiles: p } = run.state, main = slot === 0;
+  // The giants close every volley, also when the next one is already waiting.
+  const k = rack.next, big = k >= rack.size - rack.queens;
+  rack.left--;
+  rack.next = (k + 1) % rack.size;
   const amount = stats.damage! * (big ? SWARM.queen.damage : 1);
   const i = prey(run, slot, amount);
   if (i >= 0 && !w.targets.includes(e.id[i]!)) w.targets.push(e.id[i]!);
@@ -51,24 +62,32 @@ function fire(run: Battle, slot: number, w: WeaponState, stats: Stats, rack: Rac
   if (dy > -1) { dx = 0; dy = -1; }
   const step = (k >> 1) % SWARM.steps / (SWARM.steps - 1);
   const fan = big ? 0 : (k % 2 ? 1 : -1) * (SWARM.near + (SWARM.far - SWARM.near) * step);
+  const { count } = p;
   launch(run, slot, big ? 'queen' : 'missile', i, amount, w.rank, from.x, from.y, false, 1, dx - dy * fan, dy + dx * fan);
+  // A card can make this one stronger than `prey` thought.
+  const { by } = run.combat.reserve, id = e.id[i]!;
+  if (i >= 0 && p.count > count) by.set(id, by.get(id)! + (p.damage[count]! - amount) * strength(run, slot));
 }
 
 export function swarm(run: Battle, slot: number, w: WeaponState, stats: Stats, count: number, rate: number) {
-  const { racks } = run.combat.progress, rack = racks[slot] ??= { left: 0, total: 0, queens: 0, wait: 0 };
+  const { racks } = run.combat.progress, rack = racks[slot] ??= { left: 0, size: 1, queens: 0, next: 0, batch: 1, wait: 0 };
   if (w.cooldown > 0) w.cooldown -= rate;
   // It holds its fire until there is something to hunt.
   if (w.cooldown <= 0) {
     if (target(run, seekers) < 0) w.cooldown = 0;
     else {
-      rack.total = rack.left = Math.min(rack.left + count, 4 * count);
+      if (!rack.left) rack.next = rack.wait = 0;
+      rack.left += count;
+      rack.size = count;
+      rack.next %= count;
       rack.queens = stats.queens ?? 0;
-      rack.wait = 0;
+      // A launcher that reloads faster than it empties sends more at once, so nothing piles up.
+      rack.batch = Math.ceil(rack.left / SWARM.within);
       w.targets.length = 0;
       w.cooldown += stats.cooldown!;
     }
   }
   if (!rack.left || --rack.wait > 0) return;
   rack.wait = SWARM.every;
-  for (let n = Math.ceil(rack.total / SWARM.within); n > 0 && rack.left; n--) fire(run, slot, w, stats, rack);
+  for (let n = rack.batch; n > 0 && rack.left; n--) fire(run, slot, w, stats, rack);
 }

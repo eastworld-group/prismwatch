@@ -17,6 +17,12 @@ export function dropBoost(run: Battle, x: number, y: number) {
 
 export const boosted = (run: Battle, boost: (typeof BOOST_IDS)[number]) => run.state.boost?.boost === boost && run.state.boost.left > 0;
 
+/** For the first moment of a freeze nothing moves, whoever comes in meanwhile included. */
+function standstill(run: Battle, ticks: number) {
+  const e = run.state.enemies;
+  for (let i = 0; i < e.count; i++) if (e.y[i]! >= 0 && !isBoss(run, i)) freeze(run, 0, i, ticks);
+}
+
 /** Rusty catches it by himself, and then it runs out. */
 export function tickBoost(run: Battle) {
   const s = run.state, b = s.boost, e = s.enemies;
@@ -25,10 +31,15 @@ export function tickBoost(run: Battle) {
     if (--b.wait) return;
     b.left = b.total;
     run.emit({ tick: s.tick, kind: 'boost', boost: b.boost, x: b.x, y: b.y, on: true });
-    if (b.boost === 'freeze') for (let i = 0; i < e.count; i++) if (e.y[i]! >= 0 && !isBoss(run, i)) freeze(run, 0, i, BOOST.freeze.ticks);
+    if (b.boost === 'freeze') standstill(run, BOOST.freeze.ticks);
     return;
   }
+  const still = BOOST.freeze.ticks - (b.total - b.left) - 1;
+  if (b.boost === 'freeze' && still > 0) standstill(run, still);
   if (b.boost === 'freeze') for (let i = 0; i < e.count; i++) if (e.y[i]! >= 0) chill(run, 0, i, { slow: BOOST.freeze.slow, slowTicks: 12 });
   if (b.boost === 'rain' && b.left % BOOST.rain.every === 0 && e.count) salvo(run, BOOST.rain.count, worth(run, BOOST.rain.seconds), false, 1, true);
-  if (!--b.left) s.boost = null;
+  if (--b.left) return;
+  s.boost = null;
+  // What waited for one more bounce is gone with it.
+  if (b.boost === 'ricochet') for (const bank of Object.values(run.combat.progress.carom)) bank.saved = 0;
 }

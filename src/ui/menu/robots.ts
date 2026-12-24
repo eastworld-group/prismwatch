@@ -21,7 +21,7 @@ export function createRobots(ctx: Ctx, stages: Stages): Screen {
     enter() { set = meta.info.heroes.find(h => h.ready)?.set ?? meta.save.goal; },
     draw() {
       const { save, info } = meta, hero = info.heroes.find(h => h.set === set)!;
-      const { name } = setDef(set), { rank, needs, have, done, ready } = hero, hunting = huntStage(info, set);
+      const { name } = setDef(set), { rank, needs, have, done, opensAt, ready } = hero, hunting = huntStage(info, set);
       const piece = (slot: typeof SLOTS[number]) => {
         if (slot === 'gun' || slot === 'pack') {
           const best = info.bag.find(b => itemDef(b.item).slot === slot);
@@ -66,7 +66,7 @@ export function createRobots(ctx: Ctx, stages: Stages): Screen {
       goal.setAttribute('aria-pressed', String(save.goal === set));
       const active = save.partner === set;
       const partner = keyed(button('pw-plate pw-side', () => ctx.act({ kind: 'partner', set: active ? null : set }, 'tap'), active ? 'Leave at home' : 'Fight beside Rusty'), 'partner');
-      const gain = needs ? `${done} of ${SLOTS.length} at ${tierName(needs)} · Rank ${rank + 1} gives +${Math.round(HERO.share * 100)}% to all damage and ${Math.round(HERO.power.at(rank)! * 100)}% weapon power.` : 'Top rank';
+      const gain = needs ? `${done} of ${SLOTS.length} at ${tierName(needs)} · Rank ${rank + 1} gives +${Math.round(HERO.share * 100)}% to all damage and ${Math.round(HERO.power.at(rank)! * 100)}% weapon power.${opensAt ? ` Opens after stage ${opensAt}.` : ''}` : 'Top rank';
       return { body: [title, rack, h('p', 'pm-rank', 'Collect four matching armour pieces, any weapon and any backpack. You keep all six.'), h('p', 'pm-rank', gain),
         ready ? keyed(button('pw-plate pw-main pm-build', build, rank ? `Raise ${name}’s rank` : `Build ${name}`), 'build-hero') : hunt,
         h('div', 'pm-two', goal, rank ? partner : null)] };

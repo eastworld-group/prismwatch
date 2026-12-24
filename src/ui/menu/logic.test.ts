@@ -18,8 +18,8 @@ function known(overrides: Partial<MetaInfo> = {}, progress: Partial<Save> = {}):
   const state = { ...save, ...progress };
   return { save: state, info: { ...infoFor(state), slots, features, next: { text: 'Win stage 1', have: 0, need: 1 }, ...overrides } };
 }
-function inventory(bag: Save['bag'], gun: Save['worn']['gun'], worn: Partial<Save['worn']> = {}): Known {
-  const state = { ...save, runs: 4, stagesWon: [1, 2, 3], coins: 500, bag, worn: { ...empty, ...worn, gun }, guns: ['rook-0'] } as const;
+function inventory(bag: Save['bag'], gun: Save['worn']['gun'], worn: Partial<Save['worn']> = {}, won = 3): Known {
+  const state = { ...save, runs: 4, stagesWon: STAGES.slice(0, won).map(d => d.id), coins: 500, bag, worn: { ...empty, ...worn, gun }, guns: ['rook-0'] } satisfies Save;
   return { save: state, info: infoFor(state) };
 }
 const entry = (item: ItemKey, count = 1, worn = false, merges = false) => ({ item, count, worn, spare: count - Number(worn), merges, price: 5 });
@@ -124,7 +124,8 @@ describe('weapons and growth', () => {
     const bag = { 'rook-0:5': 1, 'rook-1:4': 1 } as const;
     const locked = inventory(bag, 'rook-0:5').info.specials[0]!;
     expect(specialRecipe(locked)).toEqual({ labels: ['Rocket S', 'Boulder A'], needs: 'Both at tier A or better', inputs: [], output: null });
-    const state = inventory({ ...bag, 'rook-0:4': 1 }, 'rook-0:5');
+    const state = inventory({ ...bag, 'rook-0:4': 1 }, 'rook-0:5', {}, 6);
+    expect(inventory({ ...bag, 'rook-0:4': 1 }, 'rook-0:5', {}, 5).info.specials[0]!.ready).toBeNull();
     const recipe = specialRecipe(state.info.specials[0]!);
     expect(recipe).toMatchObject({ inputs: ['rook-0:4', 'rook-1:4'], output: 'rook-2:4' });
     const after = apply(state.save, { kind: 'fuse', set: 'rook', tier: 4 })!;
@@ -158,7 +159,7 @@ describe('one next step', () => {
   it('orders first weapon, safe merges, better items, special, levels, then a merge that costs a last copy', () => {
     const gun = 'rook-0:2';
     const state = inventory({ [gun]: 1, 'rook-1:2': 1, 'juno-0:2': 1 }, gun);
-    const info = { ...state.info, slots: better, merges: 4, specials: inventory({ 'rook-0:4': 1, 'rook-1:4': 1 }, 'rook-0:4').info.specials };
+    const info = { ...state.info, slots: better, merges: 4, specials: inventory({ 'rook-0:4': 1, 'rook-1:4': 1 }, 'rook-0:4', {}, 6).info.specials };
     expect(suggestion(known(info)).kind).toBe('first-gun');
     expect(suggestion({ ...state, info })).toMatchObject({ kind: 'merge-all' });
     expect(suggestion({ ...state, info: { ...state.info, slots: better } }).title).toBe('Wear 2 better items');

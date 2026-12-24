@@ -3,14 +3,23 @@ import { BOOST_IDS, FIELD_W, PROJECTILE_KINDS } from '../../contracts';
 import { BOOST, BOOST_TEXT, RICOCHET, SWARM, TUNING, WEAPONS } from '../../data';
 import { addEnemy, arena, hook } from '../core/fixtures';
 import { step } from '../core/step';
+import { startBoss } from '../foes/boss';
 import { dropBoost } from './boosts';
+import { damage } from './damage';
 import { directHit } from './fusions';
+import { launch } from './launch';
 import { flyProjectiles } from './projectiles';
 import { ricochet } from './ricochet';
 
 const kinds = (run: ReturnType<typeof arena>) => {
   const { projectiles: p } = run.state;
   return [...p.kind.slice(0, p.count)].map(k => PROJECTILE_KINDS[k]!);
+};
+const bossOf = (run: ReturnType<typeof arena>): NonNullable<ReturnType<typeof arena>['state']['boss']> => {
+  const other = arena('popgun');
+  other.state.wave = TUNING.waves;
+  startBoss(other);
+  return { ...other.state.boss!, id: run.state.enemies.id[0]! };
 };
 const settle = (run: ReturnType<typeof arena>, ticks = 400) => { for (let i = 0; i < ticks && run.state.projectiles.count; i++) flyProjectiles(run); };
 
@@ -103,4 +112,53 @@ it.each(BOOST_IDS)('catches and uses up %s, one at a time', boost => {
   expect(run.events.filter(e => e.kind === 'boost').map(e => e.on)).toEqual([false, true]);
   expect(BOOST_TEXT[boost].name.length).toBeLessThan(15);
   expect(TUNING.baseLine).toBeGreaterThan(0);
+});
+
+it('forgets what a power-up saved up when it ends', () => {
+  const run = arena('popgun'), s = run.state;
+  addEnemy(run, 270, 300, 1e6);
+  s.boost = { boost: 'ricochet', x: 0, y: 0, flight: 1, wait: 0, left: 5, total: 480 };
+  directHit(run, 0, 0, 100);
+  directHit(run, 0, 0, 100);
+  expect(run.combat.progress.carom[0]!.saved).toBeGreaterThan(0);
+  for (let i = 0; i < 6; i++) step(run);
+  expect(s.boost).toBeNull();
+  expect(run.combat.progress.carom[0]!.saved).toBe(0);
+});
+
+it('stops machines that come in during a freeze as well', () => {
+  const run = arena('popgun'), s = run.state, e = s.enemies;
+  s.weapons[0]!.cooldown = 1e9;
+  s.boost = { boost: 'freeze', x: 0, y: 0, flight: 1, wait: 1, left: 0, total: 300 };
+  addEnemy(run, 100, 300, 1e6);
+  for (let i = 0; i < 20; i++) step(run);
+  addEnemy(run, 300, 300, 1e6);
+  step(run); step(run);
+  const at = [e.y[0]!, e.y[1]!];
+  for (let i = 0; i < 80; i++) step(run);
+  expect([e.y[0]!, e.y[1]!]).toEqual(at);
+  for (let i = 0; i < 60; i++) step(run);
+  expect(e.y[0]!).toBeGreaterThan(at[0]!);
+  expect(e.y[1]!).toBeGreaterThan(at[1]!);
+});
+
+it('drops a power-up when a small boss falls', () => {
+  const run = arena('popgun'), s = run.state;
+  addEnemy(run, 270, 250, 1, 'rivetmaw');
+  s.boss = { ...bossOf(run), mini: true };
+  damage(run, 0, 0, 100, true);
+  step(run);
+  expect(s.boss).toBeNull();
+  expect(s.boost).not.toBeNull();
+});
+
+it('lets no bounce carry the damage of a shot that found no room', () => {
+  const run = arena('popgun'), p = run.state.projectiles;
+  addEnemy(run, 270, 300, 1e6);
+  while (p.count < p.capacity - 1) launch(run, 0, 'missile', 0, 1, 1, 270, 700);
+  launch(run, 0, 'bounce', 0, 5, 1, 270, 700, true, 2);
+  const bounce = p.count - 1;
+  launch(run, 0, 'missile', 0, 100, 1, 270, 700);
+  expect(p.damage[bounce]).toBe(5);
+  expect(p.damage[bounce - 1]).toBe(101);
 });

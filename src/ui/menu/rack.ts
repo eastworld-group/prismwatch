@@ -54,9 +54,10 @@ export function weaponSheet(ctx: Ctx, preview?: GunId): Sheet {
       ctx.ask({ title: `Make ${name}?`, text, yes: 'Merge', no: 'Keep both', primary: true },
         () => fuse(ctx, s), () => ctx.act({ kind: 'seen', id: keepsBoth(s.set, tier) }));
     }, 'Merge'), `fuse-${s.set}`) : null;
-    const mismatch = !tier && s.have.every(t => t >= SPECIAL_FROM);
+    const { limits } = meta.info, sleeps = !tier && limits.tier < SPECIAL_FROM, mismatch = !tier && !sleeps && s.have.every(t => t >= SPECIAL_FROM);
     return h('div', 'pm-special-recipe', h('div', '', h('strong', '', plan.labels.join(' + ')),
       h('p', 'pm-dim', plan.needs),
+      sleeps ? h('p', 'pm-dim', `Opens after stage ${limits.opens[SPECIAL_FROM - 1]}.`) : null,
       mismatch ? h('p', 'pm-warning', 'Match their tiers to merge.') : null,
       tier ? h('p', 'pm-ready', `Ready at tier ${tierName(tier)}`) : null), make);
   }

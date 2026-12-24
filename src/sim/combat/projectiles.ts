@@ -6,7 +6,7 @@ import { cuts, moveBlade } from './blade';
 import { damage } from './damage';
 import { trace } from './rays';
 import { flyBounce } from './ricochet';
-import { prey } from './swarm';
+import { arrived, prey } from './swarm';
 import { directHit, fused } from './fusions';
 import { aftermath, blast, gravity } from './ground';
 import { wallImpact } from './turrets';
@@ -53,6 +53,7 @@ function impact(run: Battle, i: number, enemy: number, kind: ProjectileKind, sta
     run.removeShot(i);
     return;
   }
+  if (kind === 'missile' || kind === 'queen') arrived(run, i);
   run.removeShot(i);
   if (kind === 'charge') {
     gravity(run, source, x, y, amount, rank);
@@ -62,7 +63,7 @@ function impact(run: Battle, i: number, enemy: number, kind: ProjectileKind, sta
   aftermath(run, source, x, y, enemy, amount, stats);
   if (kind === 'queen') blast(run, source, x, y, SWARM.queen.radius * run.build.stats['splash-radius'], amount * SWARM.queen.share, 'green', enemy);
   const cluster = run.build.hooks.get('cluster-warheads')?.params;
-  if (kind === 'missile' && cluster) {
+  if ((kind === 'missile' || kind === 'queen') && cluster) {
     blast(run, source, x, y, cluster.radius! * run.build.stats['splash-radius'], amount * cluster.share!, 'green', enemy);
   }
 }

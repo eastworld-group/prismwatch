@@ -481,6 +481,55 @@ describe('what the campaign has opened', () => {
     expect(new Set(strength).size).toBe(6);
   });
 
+  it('makes no special weapon before its tier is open, and one that is already his works like an ordinary one', () => {
+    const parts = { 'hive-0:4': 1, 'hive-1:4': 1 } as const, s = (n: number): Save => ({ ...bag(parts, { gun: 'hive-0:4' }), ...won(n) });
+    expect(apply(s(5), { kind: 'fuse', set: 'hive', tier: 4 })).toBeNull();
+    expect(infoFor(s(5)).specials.every(d => d.ready === null)).toBe(true);
+    expect(apply(s(6), { kind: 'fuse', set: 'hive', tier: 4 })!.worn.gun).toBe('hive-2:4');
+    const early: Save = { ...armed('hive-2', 6), ...won(2) }, plain: Save = { ...armed('hive-0', 6), ...won(2) };
+    expect(runConfig(early, options)).toEqual(runConfig(plain, options));
+    expect(power(early)).toBe(power(plain));
+    expect(clean(early)!.worn.gun).toBe('hive-2:6');
+  });
+
+  it('never breaks a set bonus for a tier that still sleeps', () => {
+    const worn = { armour: 'juno-armour:1', glove: 'juno-glove:1' } as const;
+    const s: Save = { ...bag({ 'juno-armour:1': 1, 'juno-glove:1': 1, 'bram-glove:3': 1 }, worn), ...won(0) };
+    expect((apply(s, { kind: 'wear-best' }) ?? s).worn.glove).toBe('juno-glove:1');
+    expect(apply({ ...s, ...won(3) }, { kind: 'wear-best' })!.worn.glove).toBe('bram-glove:3');
+    // More of the same kind costs nothing, so it goes on at once.
+    expect(apply({ ...s, bag: { ...s.bag, 'juno-glove:2': 1 } }, { kind: 'wear-best' })!.worn.glove).toBe('juno-glove:2');
+  });
+
+  it('builds a helper only when it can work, and shows the bonus that counts now', () => {
+    const s = (n: number): Save => ({ ...bag(full('hive', 4)), ...won(n) });
+    expect(infoFor(s(2)).heroes.find(h => h.set === 'hive')).toMatchObject({ done: 6, ready: false, opensAt: 3 });
+    expect(apply(s(2), { kind: 'build-hero', set: 'hive' })).toBeNull();
+    expect(apply(s(3), { kind: 'build-hero', set: 'hive' })!.heroes).toEqual({ hive: 1 });
+    expect(infoFor({ ...s(0), heroes: { hive: 5 } }).heroBonus).toBe('+0%');
+    expect(infoFor({ ...s(6), heroes: { hive: 5 } }).heroBonus).toBe('+8%');
+  });
+
+  it('shows what a wall gun of an old save really does', () => {
+    const s = (n: number): Save => ({ ...newSave(), ...won(n), turrets: { 'spark-pole': 20 } });
+    const now = (n: number) => infoFor(s(n)).turrets.find(t => t.id === 'spark-pole')!;
+    expect(now(5)).toMatchObject({ level: 20, now: infoFor({ ...s(5), turrets: { 'spark-pole': 9 } }).turrets.find(t => t.id === 'spark-pole')!.now });
+    expect(now(5).now).not.toBe(now(30).now);
+  });
+
+  it('leaves nothing to merge after one press, and counts it all', () => {
+    const s: Save = { ...bag({ 'rook-0:1': 2, 'juno-1:2': 3, 'nix-core:1': 1, 'hive-core:4': 1, 'bram-0:1': 1, 'bram-glove:2': 2 }, { gun: 'juno-1:2', core: 'nix-core:1' }) };
+    const { merges } = infoFor(s), after = apply(s, { kind: 'merge-all' })!;
+    expect(infoFor(after).merges).toBe(0);
+    expect((after.counts.merges ?? 0) - (s.counts.merges ?? 0)).toBe(merges);
+  });
+
+  it('never sells the very last weapon', () => {
+    const s = bag({ 'juno-0:1': 1, 'nix-core:1': 1 });
+    expect(apply(s, { kind: 'sell', item: 'juno-0:1', count: 1 })).toBeNull();
+    expect(apply({ ...s, bag: { 'juno-0:1': 2 } }, { kind: 'sell', item: 'juno-0:1', count: 1 })!.bag).toEqual({ 'juno-0:1': 1 });
+  });
+
   it('merges only into tiers that are open', () => {
     const s: Save = { ...bag({ 'hive-core:1': 9 }), ...won(1) }, once = apply(s, { kind: 'merge-all' })!;
     expect(infoFor(s).merges).toBe(3);

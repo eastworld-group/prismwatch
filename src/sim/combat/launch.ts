@@ -25,9 +25,11 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
     let newest = -1;
     for (let j = 0; j < p.count; j++) {
       if ((wall || p.source[j]! >= WALL) && p.source[j] !== source) continue;
-      if (PROJECTILE_KINDS[p.kind[j]!] !== 'bolt' && (newest < 0 || p.id[j]! > p.id[newest]!)) newest = j;
+      // What a bounce carries hits several machines, so it cannot take over a shot.
+      const kind = PROJECTILE_KINDS[p.kind[j]!];
+      if (kind !== 'bolt' && kind !== 'bounce' && (newest < 0 || p.id[j]! > p.id[newest]!)) newest = j;
     }
-    if (newest >= 0) p.damage[newest]! += amount * lives;
+    if (newest >= 0) p.damage[newest]! += amount * lives / Math.max(1, run.combat.lives[newest]!);
     return;
   }
   if (!wall && kind === 'slug' && run.slugs) run.slugs.fired++;

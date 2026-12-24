@@ -61,7 +61,7 @@ export function turretInfo(s: Save): Pick<MetaInfo, 'turrets' | 'pads'> {
   return {
     turrets: TURRETS.map(({ id }) => {
       const level = s.turrets[id] ?? null, pad = s.pads.indexOf(id);
-      return { id, level, cost: turretPrice(s, id), pad: pad < 0 ? null : pad, refund: spent(turretCost, level ?? 1), now: strength(level ?? 1), after: strength(Math.min(TURRET_MAX, (level ?? 0) + 1)), top: strength(TURRET_MAX) };
+      return { id, level, cost: turretPrice(s, id), pad: pad < 0 ? null : pad, refund: spent(turretCost, level ?? 1), now: strength(Math.min(openWall(s), level ?? 1)), after: strength(Math.min(TURRET_MAX, (level ?? 0) + 1)), top: strength(TURRET_MAX) };
     }),
     pads: s.pads.map((turret, pad) => ({ turret, opensAt: padOpensAt(s, pad) })),
   };

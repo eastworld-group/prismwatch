@@ -87,6 +87,8 @@ export interface HeroInfo {
   readonly have: Readonly<Record<ItemSlot, ItemTier | 0>>;
   /** How many of the six are good enough for the next rank. */
   readonly done: number;
+  /** Stages he must have won before the next rank works, or null when it already does. */
+  readonly opensAt: number | null;
   /** It can be built or raised now. */
   readonly ready: boolean;
 }

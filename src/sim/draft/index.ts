@@ -170,6 +170,8 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
   if (needPersonal) draw(personal);
   if (!offers.some(fits)) draw(fits);
   while (offers.length < limit && available.length) draw(() => true);
+  // An endless run can take every card there is. Plain damage fills the empty places.
+  if (run.state.config.endless) for (const c of CARDS) if (c.spare && offers.length < TUNING.offers && !offers.includes(c)) offers.push(c);
   return offers.map(c => c.id);
 }
 

@@ -1,4 +1,5 @@
 import { ITEM_TIERS, SETS, type Form, type FormInfo, type GunBuild, type GunId, type GunInfo, type ItemKey, type ItemTier, type Save, type SetId, type SpecialInfo } from '../contracts';
+import { openTier } from './awake';
 import { FORMS, GUN_STAGES, gunId, gunParts, ITEMS, itemKey, keepsBoth, SET_DEFS, SPECIAL_FROM } from '../data';
 
 const setDef = (id: SetId) => SET_DEFS.find(d => d.id === id)!;
@@ -37,7 +38,7 @@ export function gunInfo(s: Save): GunInfo[] {
 export function specialInfo(s: Save): SpecialInfo[] {
   return SETS.map(set => {
     const parents = [gunId(set, 0), gunId(set, 1)] as const;
-    const ready = falling.find(tier => tier >= SPECIAL_FROM && parents.every(gun => s.bag[itemKey(gun, tier)])) ?? null;
+    const ready = falling.find(tier => tier >= SPECIAL_FROM && tier <= openTier(s) && parents.every(gun => s.bag[itemKey(gun, tier)])) ?? null;
     return {
       set, gun: gunId(set, 2), have: [gunTier(s, parents[0]), gunTier(s, parents[1])], ready,
       wanted: ready !== null && gunTier(s, gunId(set, 2)) < ready && !s.seen.includes(keepsBoth(set, ready)),

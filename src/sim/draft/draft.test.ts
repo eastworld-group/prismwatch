@@ -255,6 +255,16 @@ it('offers a short pool, repeats only as needed and skips empty drafts including
   expect(r.state).toMatchObject({ picksOwed: 0, hp: 100, phase: 'combat', draft: null });
 });
 
+it('never runs out of cards in an endless run', () => {
+  const r = makeRun();
+  Object.assign(r.state, { config: { ...r.state.config, endless: true } });
+  exhaust(r);
+  draft.open(r);
+  const { offers } = r.state.draft!;
+  expect(new Set(offers).size).toBe(TUNING.offers);
+  expect(offers.every(id => CARDS.find(c => c.id === id)!.spare)).toBe(true);
+});
+
 it('uses every fresh option before repeating a card in a small pool', () => {
   for (let seed = 0; seed < 50; seed++) {
     const r = makeRun(seed);

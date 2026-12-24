@@ -118,7 +118,7 @@ const SAW = steps([[1, 1.1], [1, 1.35], [1, 1.6], [1, 1.9], [1, 2.2], [2, 2], [2
 const FORTRESS = steps([[0.3, 20], [0.5, 35], [0.75, 50], [1, 80], [1.3, 110], [1.6, 150], [2, 200]] as Seven<Pair>, ([p, hp]) => `Wall guns are ${Math.round(p * 100)}% stronger, +${hp} city health`,
   ([p, hp]) => both(stat('turret-power', p), flat('base-hp', hp)));
 const VOLCANO = steps([[1, 44], [1, 56], [1, 70], [1, 90], [2, 90], [2, 108], [3, 120]] as Seven<Pair>, ([n, w]) => `${many(n, 'burning rock')}, ${w} wide, with a huge blast`,
-  ([n, w]) => gun('siege-rocket', { splash: 1.4 }, { roll: w, shove: 40 + w / 3, count: n - 1 }));
+  ([n, w]) => gun('siege-rocket', { splash: 1.4 }, { roll: w, shove: 40 + w / 3, count: n - 1, burnDps: 14, burnTicks: 40 }));
 const COMET = joined(LASER, FIRE), DOOMCALLER = joined(BLADE, GRAVITY), STORMCALLER = joined(SWARM, LIGHTNING), AURORA = joined(PRISM, FROST), STRONGHOLD = joined(SAW, FORTRESS);
 
 /** Six sets. A weapon of a set makes Rusty fight like it, and 2 or 4 pieces of armour of a set pay a bonus. */

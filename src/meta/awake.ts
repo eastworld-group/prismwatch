@@ -1,5 +1,5 @@
-import { ITEM_TIERS, type Form, type ItemTier, type Limits, type Save } from '../contracts';
-import { HERO, LEVELS_OPEN, SLOT_MAX, TIER_OPENS, TURRET_MAX } from '../data';
+import { ITEM_TIERS, type Form, type GunId, type ItemTier, type Limits, type Save } from '../contracts';
+import { gunId, gunParts, HERO, itemKey, LEVELS_OPEN, SLOT_MAX, SPECIAL_FROM, TIER_OPENS, TURRET_MAX } from '../data';
 
 const falling = [...ITEM_TIERS].reverse();
 /** The highest tier that works with the stages he has won. */
@@ -17,5 +17,8 @@ export function awake(s: Save): Save {
   const tier = openTier(s), level = openLevel(s), wall = openWall(s), rank = HERO.tiers.filter(t => t <= tier).length;
   const cap = <T extends object>(of: T, most: number): T => Object.fromEntries(Object.entries(of).map(([key, n]) => [key, Math.min(n as number, most)])) as T;
   const heroes = Object.fromEntries(Object.entries(cap(s.heroes, rank)).filter(([, n]) => n)) as Save['heroes'];
-  return { ...s, levels: cap(s.levels, level), turrets: cap(s.turrets, wall), heroes, partner: s.partner && heroes[s.partner] ? s.partner : null, form: Math.min(s.form, tier) as Form };
+  // Special weapons begin at a tier of their own. Until then he uses the first of the two it was made from.
+  const [set, half] = s.worn.gun ? gunParts(s.worn.gun.split(':')[0] as GunId) : [], held = s.worn.gun && half === 2 && tier < SPECIAL_FROM;
+  const worn = held ? { ...s.worn, gun: itemKey(gunId(set!, 0), Number(s.worn.gun!.split(':')[1]) as ItemTier) } : s.worn;
+  return { ...s, worn, levels: cap(s.levels, level), turrets: cap(s.turrets, wall), heroes, partner: s.partner && heroes[s.partner] ? s.partner : null, form: Math.min(s.form, tier) as Form };
 }

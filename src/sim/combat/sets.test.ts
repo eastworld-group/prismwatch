@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
-import { PROJECTILE_KINDS, type CardEffect, type SetId } from '../../contracts';
-import { SET_DEFS, TUNING } from '../../data';
+import { PROJECTILE_KINDS, type CardEffect, type SetId, type StageId } from '../../contracts';
+import { BOSSES, SET_DEFS, TUNING } from '../../data';
 import { createBattle } from '../core/battle';
 import { addEnemy, config, stub } from '../core/fixtures';
+import { step } from '../core/step';
+import { startBoss } from '../foes/boss';
 import { draft } from '../draft';
 import { flyProjectiles } from './projectiles';
 import { fireWeapons } from './weapons';
@@ -88,4 +90,45 @@ it('Blade throws more discs with every tier, and Saw cuts a wider path with a he
   expect(wide.time).toBeCloseTo(base.time * 1.2);
   expect(base.side).toBe(0);
   expect(wide.side).toBeGreaterThan(0);
+});
+
+it('sends out every giant and every missile, also when a fast launcher never gets empty', () => {
+  const run = createBattle({ ...config, loadout: ['seeker-missiles'], effects: [set('hive').builds[0].steps[6]!.effect] }, stub), { projectiles: p, enemies: e } = run.state;
+  run.build.stats['fire-rate'] = 6;
+  addEnemy(run, gun.x, 200, 1e9);
+  let queens = 0, all = 0;
+  for (let i = 0; i < 600; i++) {
+    run.state.tick = i;
+    fireWeapons(run);
+    all += p.count;
+    queens += [...p.kind.slice(0, p.count)].filter(k => PROJECTILE_KINDS[k] === 'queen').length;
+    p.count = 0;
+  }
+  expect(e.count).toBe(1);
+  expect(all).toBeGreaterThan(400);
+  expect(queens / all).toBeCloseTo(2 / 12, 2);
+  // What still waits is less than the last two volleys.
+  expect(run.combat.progress.racks[0]!.left).toBeLessThan(40);
+});
+
+it('Fire reaches every boss with the smallest flame, but goes for machines nearby first', () => {
+  for (const [i, boss] of BOSSES.entries()) {
+    const run = createBattle({ ...config, stage: i + 1 as StageId, loadout: ['scorch-jet'], effects: [set('juno').builds[1].steps[0]!.effect] }, stub), s = run.state;
+    run.empty = run.quiet = true;
+    s.wave = TUNING.waves;
+    startBoss(run);
+    for (let t = 0; t < 400; t++) step(run);
+    expect(run.events.some(e => e.kind === 'hit' && e.target === s.enemies.id[0]), boss.id).toBe(true);
+    if (i) continue;
+    addEnemy(run, gun.x, 600, 1e9);
+    step(run);
+    expect(s.weapons[0]!.targets).toEqual([s.enemies.id[s.enemies.count - 1]]);
+  }
+});
+
+it('Volcano leaves burning ground at its first tier', () => {
+  const run = createBattle({ ...config, loadout: ['siege-rocket'], effects: [set('rook').builds[2].steps[3]!.effect] }, stub);
+  addEnemy(run, gun.x, 500, 1e9);
+  for (let i = 0; i < 300 && !run.state.ground.count; i++) step(run);
+  expect(run.state.ground.count).toBeGreaterThan(0);
 });

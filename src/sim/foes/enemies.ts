@@ -2,6 +2,7 @@ import { FIELD_W } from '../../contracts';
 import { ECONOMY, ENEMIES, FOES } from '../../data';
 import type { Battle } from '../core/battle';
 import { kinds, spawnEnemy } from '../core/spawning';
+import { dropBoost } from '../combat/boosts';
 import { radiusOf } from '../combat/targeting';
 import { shootBolt } from './bolts';
 import { blink, skip, unload } from './tricks';
@@ -30,7 +31,7 @@ export function removeFoe(run: Battle, i: number, drop: (i: number) => void) {
       s.coins += ECONOMY.perBoss;
       run.bosses.push(boss);
       run.emit({ tick, kind: 'boss-death', boss, x, y });
-    }
+    } else dropBoost(run, x, y);
     s.boss = null;
     run.bossClock.jamSlot = -1;
   }

@@ -151,7 +151,7 @@ export class PressGuard<T> {
 /** The rank both colours need. */
 export const FUSION_RANK = TUNING.fusion.rank;
 
-type Build = Pick<SimState, 'weapons' | 'cards' | 'fusions'> & { readonly config: Pick<SimState['config'], 'loadout'> };
+type Build = Pick<SimState, 'weapons' | 'cards' | 'fusions'> & { readonly config: Pick<SimState['config'], 'loadout'> & Partial<Pick<SimState['config'], 'stage' | 'endless' | 'ascension'>> };
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const cardById = new Map(CARDS.map((c) => [c.id, c]));
@@ -206,11 +206,13 @@ export function matchesPlan(plan: SimState['plan'] | undefined, card: CardDef | 
 }
 export const planMark = (plan: SimState['plan'], card: CardDef | null) => matchesPlan(plan, card) ? 'Your plan' : '';
 
+type Place = Partial<Pick<SimState['config'], 'stage' | 'endless' | 'ascension'>>;
+const mending = ({ stage, endless, ascension = 0 }: Place) => stageRules(ascension, (endless ? null : STAGES.find((d) => d.id === stage)?.twists) ?? []).mend;
+
 /** What a road pays here, as the battle will pay it: repairs shrink on dry stages, coins grow with the stage. */
 export function roadPrize(road: RoadDef, { config }: Pick<SimState, 'config'>): string {
-  const { twists } = config.endless ? { twists: undefined } : STAGES.find((d) => d.id === config.stage)!;
   if (road.pay.coins) return `${roadCoins(road, config.stage)} coins`;
-  if (road.pay.heal) return `Repairs ${Math.round(100 * roadHeal(road, stageRules(config.ascension, twists ?? []).mend))}% of the city`;
+  if (road.pay.heal) return `Repairs ${Math.round(100 * roadHeal(road, mending(config)))}% of the city`;
   return road.prize;
 }
 
@@ -228,8 +230,7 @@ export function roadLength(wave: number): number {
 export const nextWorth = (owed: number) => Math.min(TUNING.cardsPerPick, Math.max(1, owed));
 
 export function skipRepair({ config, draft }: Pick<SimState, 'config' | 'draft'>): number {
-  const twists = config.endless ? [] : STAGES.find((s) => s.id === config.stage)?.twists;
-  const repair = TUNING.skipRepair * (draft?.worth ?? 1) * stageRules(config.ascension, twists ?? []).mend;
+  const repair = TUNING.skipRepair * (draft?.worth ?? 1) * mending(config);
   return Math.round(repair * 10) / 10;
 }
 
@@ -339,6 +340,8 @@ export function cardView(id: string, build: Build, worth = 1): CardView {
   if (e.kind === 'deal' && e.max && e.max < 0) {
     return { ...base, note: '', price: `Lose ${Math.round(-100 * e.max)}% of full health`, text: base.text.replace(/^Lose .*?\.\s+/, '') };
   }
+  // Repairs shrink where it is dry. The card says what it really pays.
+  if (e.kind === 'deal' && e.heal && build.config.stage) return { ...base, note: '', text: `Repairs ${Math.round(100 * e.heal * mending(build.config))}% of the city` };
   if (id === 'scavenger') return { ...base, text: def.text.split(',')[0]!, note: '' };
   if (e.kind === 'build') return { ...base, note: '' };
   if (e.kind === 'rank') {
