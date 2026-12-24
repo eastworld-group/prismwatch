@@ -8,14 +8,23 @@ export const waveBudget = (wave: number) => WAVE.initial + WAVE.increment * wave
 type Foe = Exclude<EnemyId, BossId>;
 type Mix = Partial<Record<Foe, number>>;
 
-// Two opening threats, two reinforcements and a late counter. Buy odd costs in pairs
+/** Fourteen waves each: the machines of a wave by their place in the list of the stage, the main one first, and an elite after a plus.
+ * The third machine is the highlight of the stage. It comes on wave 4 and leads as the elite of wave 5. */
+const SHAPES = [
+  'a ba ab cb ba+c cab da bdc cd ac+d eb eca deb ced',
+  'a b ab ca ab+c bca db cad dc bc+d ea ecb dea ced',
+  'a ab b c ba+c acb dc bda cdb ca+d eb ace deb ecd',
+].map(shape => shape.split(' '));
+
+// Two opening threats, a highlight, a reinforcement and a late counter. Buy odd costs in pairs
 // so the last few points can always be spent on warheads.
 function district(id: number, name: string, look: StageDef['look'], boss: BossId,
-  [a, b, c, d, e]: [Foe, Foe, Foe, Foe, Foe], escort: Mix = {}, twists: readonly TwistId[] = [], mini = BOSSES[id - 2]!.id): Omit<StageDef, 'trophy'> {
+  foes: readonly [Foe, Foe, Foe, Foe, Foe], escort: Mix = {}, twists: readonly TwistId[] = [], mini = BOSSES[id - 2]!.id): Omit<StageDef, 'trophy'> {
   const packs = twists.includes('packs');
-  const waves: StageDef['waves'][number][] = [];
-  function wave(first: Foe, second?: Foe, third?: Foe, elite?: Foe, mini?: BossId) {
-    let left = waveBudget(waves.length + 1) - (elite ? WAVE.elitePoints : 0);
+  const waves: StageDef['waves'][number][] = SHAPES[id % SHAPES.length]!.map((plan, i) => {
+    const wave = i + 1, [names, leader] = plan.split('+').map(part => Array.from(part, letter => foes['abcde'.indexOf(letter)]!));
+    const [first, second, third] = names!, elite = leader?.[0];
+    let left = waveBudget(wave) - (elite ? WAVE.elitePoints : 0);
     const enemies: Mix = {};
     // Something is always falling on the city.
     spend('warhead', 0.22);
@@ -26,26 +35,13 @@ function district(id: number, name: string, look: StageDef['look'], boss: BossId
       if (n) enemies[foe] = (enemies[foe] ?? 0) + n;
       left -= n * cost;
     }
-    spend(first, second ? 0.6 : 1);
+    spend(first!, second ? 0.6 : 1);
     if (second) spend(second, third ? 0.55 : 1);
     if (third) spend(third, 1);
     if (left) spend('warhead', 1);
-    waves.push({ enemies, elite: elite && { enemy: elite, points: WAVE.elitePoints }, mini });
-  }
-  wave(a);
-  wave(b, a);
-  wave(a, b);
-  wave(c, b, undefined, undefined, packs ? mini : undefined);
-  wave(b, a, undefined, c);
-  wave(c, a, b);
-  wave(d, a);
-  wave(b, d, c, undefined, mini);
-  wave(c, d);
-  wave(a, c, undefined, d);
-  wave(e, b);
-  wave(e, c, a, undefined, packs ? mini : undefined);
-  wave(d, e, b);
-  wave(c, e, d);
+    const small = wave === 8 || (packs && (wave === 4 || wave === 12));
+    return { enemies, elite: elite && { enemy: elite, points: WAVE.elitePoints }, mini: small ? mini : undefined };
+  });
   waves.push({ boss, enemies: escort });
   return { id, name, look, twists, waves };
 }
@@ -72,37 +68,38 @@ const PLACES: readonly Omit<StageDef, 'trophy'>[] = [
       { enemies: {}, boss: 'rivetmaw' },
     ],
   },
-  district(2, 'Threadmill Quay', 'dusk', 'spindle-nest', ['swarmer', 'scout', 'splitter', 'hulk', 'weaver']),
+  // New machines, always third in the list: Keg on stage 2, Skipper 4, Blinker 6, Carrier 8, Parasol 10, Lodestone 12. After that they mix by theme.
+  district(2, 'Threadmill Quay', 'dusk', 'spindle-nest', ['swarmer', 'scout', 'keg', 'hulk', 'splitter']),
   district(3, 'Copper Flue', 'furnace', 'kilnback', ['scout', 'hulk', 'warden', 'splitter', 'mender']),
-  district(4, 'Forklight Bridge', 'storm', 'splitjaw', ['weaver', 'swarmer', 'splitter', 'warden', 'bomber']),
-  district(5, 'Glacier Exchange', 'ice', 'hail-cabinet', ['hulk', 'mender', 'warden', 'bomber', 'weaver']),
-  district(6, 'Veto Spire', 'void', 'siege-parliament', ['warden', 'weaver', 'bomber', 'hulk', 'mender']),
-  district(7, 'Silkline Junction', 'toxic', 'shuttlewight', ['splitter', 'swarmer', 'weaver', 'mender', 'warden'], { swarmer: 8, splitter: 2 }),
-  district(8, 'Cinder Basin', 'ash', 'ladlejack', ['hulk', 'warden', 'mender', 'bomber', 'splitter'], { hulk: 2, bomber: 1 }),
-  district(9, 'Mirror Cut', 'mirror', 'twinpane', ['weaver', 'bomber', 'splitter', 'swarmer', 'hulk'], { weaver: 4, warden: 1 }),
-  district(10, 'Crownfall', 'crown', 'hollow-crown', ['warden', 'mender', 'hulk', 'weaver', 'bomber'], { warden: 2, mender: 1, weaver: 2 }),
-  // Second chapter: the same machines, each place with one rule of its own.
-  district(11, 'Salt Road', 'dusk', 'salt-strider', ['scout', 'swarmer', 'hulk', 'weaver', 'splitter'], { swarmer: 8 }, ['rush'], 'rivetmaw'),
-  district(12, 'Dead Orchard', 'toxic', 'podmother', ['swarmer', 'splitter', 'scout', 'weaver', 'hulk'], { swarmer: 10 }, ['horde'], 'spindle-nest'),
-  district(13, 'Rust Harbour', 'storm', 'dredger', ['hulk', 'scout', 'bomber', 'warden', 'weaver'], { hulk: 2 }, ['bombs'], 'kilnback'),
-  district(14, 'Glass Dunes', 'mirror', 'prism-idol', ['weaver', 'warden', 'swarmer', 'hulk', 'bomber'], { weaver: 4 }, ['plated'], 'splitjaw'),
-  district(15, 'Signal Graveyard', 'night', 'dead-channel', ['scout', 'bomber', 'mender', 'splitter', 'warden'], { scout: 6 }, ['packs'], 'hail-cabinet'),
-  district(16, 'Ember Field', 'ash', 'cinderbell', ['splitter', 'hulk', 'swarmer', 'mender', 'weaver'], { splitter: 3 }, ['brood'], 'shuttlewight'),
-  district(17, 'Frozen Relay', 'ice', 'frostvault', ['hulk', 'weaver', 'warden', 'scout', 'bomber'], { warden: 2 }, ['elites'], 'siege-parliament'),
-  district(18, 'Thunder Shelf', 'furnace', 'storm-organ', ['weaver', 'swarmer', 'bomber', 'hulk', 'splitter'], { bomber: 2 }, ['dry'], 'twinpane'),
-  district(19, 'Black Crater', 'void', 'scrap-surgeon', ['mender', 'hulk', 'warden', 'splitter', 'swarmer'], { mender: 2, hulk: 2 }, ['menders'], 'ladlejack'),
-  district(20, 'Iron Gate', 'crown', 'iron-regent', ['warden', 'weaver', 'splitter', 'bomber', 'mender'], { warden: 2, weaver: 3 }, ['fury'], 'hollow-crown'),
+  district(4, 'Forklight Bridge', 'storm', 'splitjaw', ['weaver', 'swarmer', 'skipper', 'warden', 'bomber']),
+  district(5, 'Glacier Exchange', 'ice', 'hail-cabinet', ['hulk', 'mender', 'warden', 'bomber', 'keg']),
+  district(6, 'Veto Spire', 'void', 'siege-parliament', ['warden', 'weaver', 'blinker', 'hulk', 'mender']),
+  district(7, 'Silkline Junction', 'toxic', 'shuttlewight', ['splitter', 'swarmer', 'weaver', 'skipper', 'warden'], { swarmer: 8, splitter: 2 }),
+  district(8, 'Cinder Basin', 'ash', 'ladlejack', ['hulk', 'warden', 'carrier', 'bomber', 'splitter'], { hulk: 2, bomber: 1 }),
+  district(9, 'Mirror Cut', 'mirror', 'twinpane', ['weaver', 'blinker', 'splitter', 'swarmer', 'hulk'], { weaver: 4, warden: 1 }),
+  district(10, 'Crownfall', 'crown', 'hollow-crown', ['warden', 'mender', 'parasol', 'weaver', 'bomber'], { warden: 2, mender: 1, weaver: 2 }),
+  // Second chapter: each place has one rule of its own.
+  district(11, 'Salt Road', 'dusk', 'salt-strider', ['scout', 'skipper', 'hulk', 'keg', 'splitter'], { swarmer: 8 }, ['rush'], 'rivetmaw'),
+  district(12, 'Dead Orchard', 'toxic', 'podmother', ['swarmer', 'splitter', 'lodestone', 'weaver', 'hulk'], { swarmer: 10 }, ['horde'], 'spindle-nest'),
+  district(13, 'Rust Harbour', 'storm', 'dredger', ['hulk', 'scout', 'keg', 'carrier', 'weaver'], { hulk: 2 }, ['bombs'], 'kilnback'),
+  district(14, 'Glass Dunes', 'mirror', 'prism-idol', ['weaver', 'warden', 'blinker', 'hulk', 'bomber'], { weaver: 4 }, ['plated'], 'splitjaw'),
+  district(15, 'Signal Graveyard', 'night', 'dead-channel', ['scout', 'bomber', 'mender', 'lodestone', 'warden'], { scout: 6 }, ['packs'], 'hail-cabinet'),
+  district(16, 'Ember Field', 'ash', 'cinderbell', ['splitter', 'hulk', 'keg', 'mender', 'weaver'], { splitter: 3 }, ['brood'], 'shuttlewight'),
+  district(17, 'Frozen Relay', 'ice', 'frostvault', ['hulk', 'blinker', 'warden', 'parasol', 'bomber'], { warden: 2 }, ['elites'], 'siege-parliament'),
+  district(18, 'Thunder Shelf', 'furnace', 'storm-organ', ['weaver', 'swarmer', 'lodestone', 'bomber', 'splitter'], { bomber: 2 }, ['dry'], 'twinpane'),
+  district(19, 'Black Crater', 'void', 'scrap-surgeon', ['mender', 'hulk', 'keg', 'splitter', 'blinker'], { mender: 2, hulk: 2 }, ['menders'], 'ladlejack'),
+  district(20, 'Iron Gate', 'crown', 'iron-regent', ['warden', 'weaver', 'parasol', 'carrier', 'mender'], { warden: 2, weaver: 3 }, ['fury'], 'hollow-crown'),
   // Third chapter: two rules at once.
-  district(21, 'Slag Canal', 'furnace', 'slag-barge', ['swarmer', 'hulk', 'scout', 'bomber', 'weaver'], { hulk: 3 }, ['rush', 'horde'], 'cinderbell'),
-  district(22, 'Press Hall', 'ash', 'the-press', ['hulk', 'warden', 'splitter', 'mender', 'bomber'], { warden: 3 }, ['plated', 'menders'], 'dredger'),
-  district(23, 'Coil Yard', 'toxic', 'coil-serpent', ['splitter', 'weaver', 'swarmer', 'bomber', 'hulk'], { splitter: 4 }, ['brood', 'bombs'], 'podmother'),
-  district(24, 'Mirror Works', 'mirror', 'thousand-eyes', ['warden', 'scout', 'weaver', 'splitter', 'mender'], { weaver: 6 }, ['elites', 'packs'], 'dead-channel'),
-  district(25, 'Cold Store', 'ice', 'white-engine', ['mender', 'swarmer', 'hulk', 'weaver', 'warden'], { mender: 2, hulk: 3 }, ['dry', 'plated'], 'frostvault'),
-  district(26, 'Assembly Nine', 'dusk', 'assembler-nine', ['swarmer', 'splitter', 'mender', 'hulk', 'bomber'], { swarmer: 14 }, ['horde', 'menders'], 'salt-strider'),
-  district(27, 'Red Smelter', 'furnace', 'red-crucible', ['bomber', 'weaver', 'warden', 'swarmer', 'splitter'], { bomber: 3 }, ['rush', 'bombs'], 'storm-organ'),
-  district(28, 'Long Belt', 'storm', 'belt-hydra', ['weaver', 'hulk', 'splitter', 'scout', 'mender'], { splitter: 5 }, ['brood', 'packs'], 'prism-idol'),
-  district(29, 'Core Shaft', 'void', 'core-keeper', ['hulk', 'warden', 'mender', 'bomber', 'swarmer'], { hulk: 4, warden: 2 }, ['elites', 'fury'], 'scrap-surgeon'),
-  district(30, 'First Machine', 'crown', 'first-machine', ['warden', 'mender', 'bomber', 'weaver', 'splitter'], { warden: 3, mender: 2, weaver: 4 }, ['fury', 'plated'], 'iron-regent'),
+  district(21, 'Slag Canal', 'furnace', 'slag-barge', ['swarmer', 'hulk', 'keg', 'bomber', 'skipper'], { hulk: 3 }, ['rush', 'horde'], 'cinderbell'),
+  district(22, 'Press Hall', 'ash', 'the-press', ['hulk', 'warden', 'keg', 'mender', 'carrier'], { warden: 3 }, ['plated', 'menders'], 'dredger'),
+  district(23, 'Coil Yard', 'toxic', 'coil-serpent', ['splitter', 'weaver', 'lodestone', 'bomber', 'hulk'], { splitter: 4 }, ['brood', 'bombs'], 'podmother'),
+  district(24, 'Mirror Works', 'mirror', 'thousand-eyes', ['warden', 'scout', 'blinker', 'parasol', 'mender'], { weaver: 6 }, ['elites', 'packs'], 'dead-channel'),
+  district(25, 'Cold Store', 'ice', 'white-engine', ['mender', 'skipper', 'hulk', 'carrier', 'warden'], { mender: 2, hulk: 3 }, ['dry', 'plated'], 'frostvault'),
+  district(26, 'Assembly Nine', 'dusk', 'assembler-nine', ['swarmer', 'splitter', 'mender', 'carrier', 'bomber'], { swarmer: 14 }, ['horde', 'menders'], 'salt-strider'),
+  district(27, 'Red Smelter', 'furnace', 'red-crucible', ['bomber', 'keg', 'warden', 'skipper', 'splitter'], { bomber: 3 }, ['rush', 'bombs'], 'storm-organ'),
+  district(28, 'Long Belt', 'storm', 'belt-hydra', ['weaver', 'hulk', 'splitter', 'skipper', 'lodestone'], { splitter: 5 }, ['brood', 'packs'], 'prism-idol'),
+  district(29, 'Core Shaft', 'void', 'core-keeper', ['hulk', 'warden', 'lodestone', 'parasol', 'swarmer'], { hulk: 4, warden: 2 }, ['elites', 'fury'], 'scrap-surgeon'),
+  district(30, 'First Machine', 'crown', 'first-machine', ['warden', 'blinker', 'carrier', 'parasol', 'keg'], { warden: 3, mender: 2, weaver: 4 }, ['fury', 'plated'], 'iron-regent'),
 ];
 
 const stat = (id: StatId, amount: number): CardEffect => ({ kind: 'stat', stat: id, amount });

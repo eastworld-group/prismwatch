@@ -1,6 +1,7 @@
 import type { HurtBy } from '../../contracts';
 import { ELITE, ENEMIES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
+import { fallen } from '../foes/tricks';
 import { fused } from './fusions';
 import { blast, ignite } from './ground';
 import { atLeast, worth } from './power';
@@ -41,6 +42,9 @@ export function resolveDeaths(run: Battle) {
   const { state, deaths } = run;
   if (!deaths.count) return;
   const e = state.enemies;
+  // Machines may have moved to other slots since the last time, and what bursts here must not hit the old ones.
+  run.grid.rebuild();
+  let kegs = 0;
   // A blast can append more victims. Keep all indices stable until the queue is empty.
   for (let j = 0; j < deaths.count; j++) {
     const i = deaths.enemy[j]!;
@@ -73,6 +77,7 @@ export function resolveDeaths(run: Battle) {
       x: e.x[i]!, y: e.y[i]!, light: points * TUNING.energyPerPoint * run.build.stats.energy, elite: !!e.elite[i],
     });
     if (!deaths.secondary[j]) onKill(run, i, deaths.source[j]!);
+    kegs += fallen(run, i, source, kegs);
   }
   deaths.count = 0;
   for (let i = e.count - 1; i >= 0; i--) if (e.hp[i]! <= 0) run.removeEnemy(i);

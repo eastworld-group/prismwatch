@@ -21,6 +21,8 @@ export function enemyPool() {
     frozenUntil: new Uint32Array(n), cyanUntil: new Uint32Array(n),
     /** How far cold and pushes have held it back so far. */
     held: new Float64Array(n),
+    /** 1 while a Parasol shelters it. Set at the start of each tick. */
+    sheltered: new Uint8Array(n),
   };
 }
 

@@ -30,6 +30,8 @@ export function fallVelocity(run: Battle, i: number) {
     // Interpolate by remaining height so a freeze or a push cannot change the landing point.
     const share = remaining > 0 ? Math.min(1, dy / remaining) : 1;
     e.vx[i] = (e.landingX[i]! - e.x[i]!) * share;
+  } else if (id === 'skipper') {
+    e.vx[i] = dy * (e.landingX[i]! > e.x[i]! ? FOES.skipSlope : -FOES.skipSlope);
   }
   return dy;
 }

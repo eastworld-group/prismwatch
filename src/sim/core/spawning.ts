@@ -1,6 +1,7 @@
 import { FIELD_W, type EnemyId, type StageDef } from '../../contracts';
 import { CHAPTERS, ELITE, ENEMIES, FOES, STAGES, TUNING, WAVE, waveBudget } from '../../data';
 import { fallVelocity } from '../foes/fall';
+import { shelter } from '../foes/tricks';
 import type { Rng } from '../rng';
 import type { Battle } from './battle';
 
@@ -91,6 +92,7 @@ export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, poi
   if (e.count >= e.capacity) return -1;
   const i = e.count++;
   const def = ENEMIES[kind]!;
+  if (def.id === 'lodestone') hp *= FOES.lodestoneHp;
   e.id[i] = run.nextId++;
   e.kind[i] = kind;
   e.elite[i] = Number(elite);
@@ -108,8 +110,11 @@ export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, poi
     const right = Math.min(FIELD_W - FOES.margin, x + FOES.slant);
     e.landingX[i] = left + run.combatRng.float() * (right - left);
     fallVelocity(run, i);
+  } else if (def.id === 'skipper') {
+    // The side it goes to first.
+    e.landingX[i] = run.combatRng.int(2) * FIELD_W;
   }
-  e.lit[i] = e.cryoUntil[i] = e.frozenUntil[i] = e.cyanUntil[i] = e.timer[i] = e.held[i] = 0;
+  e.lit[i] = e.cryoUntil[i] = e.frozenUntil[i] = e.cyanUntil[i] = e.timer[i] = e.held[i] = e.sheltered[i] = 0;
   run.emit({ kind: 'spawn', tick, id: e.id[i]!, enemy: def.id });
   return i;
 }
@@ -122,4 +127,5 @@ export function spawnDue(run: Battle) {
     run.cursor++;
     spawnEnemy(run, entry.kind, entry.hp, entry.x, entry.points, entry.elite, entry.y);
   }
+  shelter(run);
 }

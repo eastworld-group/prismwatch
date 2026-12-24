@@ -1,5 +1,5 @@
 import type { Colour, FusionColour } from '../../contracts';
-import { ELITE, ENEMIES, THREATS, TUNING } from '../../data';
+import { ELITE, ENEMIES, FOES, THREATS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { hitScale } from '../foes/boss';
 import { recordBossHit } from '../foes/bossTraits';
@@ -48,6 +48,8 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
     raw *= 1 + TUNING.lock.bonus * stats['lock-bonus'];
   }
   if (!run.piercing && !boss && state.threats.some(t => t.kind === 'beacon')) raw *= THREATS.beaconShield;
+  const shelter = e.sheltered[i] ? FOES.parasol.share : 1;
+  raw *= shelter;
   const kindling = hooks.get('kindling');
   if (!plain && kindling && alight(run, i)) raw *= 1 + kindling.params.bonus!;
   const shatter = hooks.get('shatter');
@@ -64,7 +66,7 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   const before = e.hp[i]!;
   // The first hit takes a share of the machine, whatever fired it.
   const ambush = hooks.get('ambush'), { struck } = run.combat.progress;
-  const bite = ambush && !boss && !struck.has(e.id[i]!) ? ambush.params.share! * e.maxHp[i]! : 0;
+  const bite = ambush && !boss && !struck.has(e.id[i]!) ? ambush.params.share! * e.maxHp[i]! * shelter : 0;
   if (bite) struck.add(e.id[i]!);
   const after = before - (hit - absorbed) - bite;
   const execute = Math.max(hooks.get('execute')?.params.share ?? 0, local.execute ?? 0);
