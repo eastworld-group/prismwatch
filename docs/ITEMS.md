@@ -8,30 +8,35 @@ He starts as a bare, rusty machine with a cork popgun. **Everything he becomes h
 3. **"Merge all" is safe.** It never uses up a weapon the player may still want: the best copy of one that is at most one tier below his own, the other weapon of the same set, the best copy of each special weapon, a pair that would make a better special one than he has, or armour that a helper is waiting for. After his own weapon it raises the other one of the set first. Those merges he does by hand, because they are a choice.
 4. **Every item is good at one thing.** One word says it, one number grows with every tier. Choosing which words to stack is the strategy.
 5. **Both weapons of a set, at the same tier from A on, make its special weapon.** It has both words, brings both guns at once and is about a third stronger. It then goes up like any other.
-6. **Rusty grows with his weapon.** The first time he holds one of a new tier he takes that form for good: Scrap, Tin, Iron, Steel, Golden, Blazing, Prism, each with a bonus (`FORMS`). From Steel on he flies. He is called after what he holds: "Golden Volcano Rusty".
-7. **Loot boxes** come from milestones, missions, bosses and coins, never from real money. The odds are on screen. A prime box always holds a weapon, and about one weapon in three is the kind he holds (`CHEST_GUN`).
-8. **Coins raise the place, not the item.** Levels 1 to 60, an ability at 5, 15, 25, 40 and 55. So nothing is lost when he changes a weapon.
-9. **Two and four pieces of armour of a set** pay a bonus. Four of them, with any weapon and backpack of tier B or better, build the small flying helper of that set. Nothing is used up. "Wear the best" gives up a set bonus only for a piece two tiers better.
-10. **Every stage hunts one set** (`huntOf`): half of the armour that drops there belongs to it. The first find of a run goes to the place that is furthest behind.
+6. **Tiers open with the campaign** (`TIER_OPENS`): D at once, C after 1 stage won, B after 3, A after 6, S after 11, SS after 17, SSS after 24. Nothing merges into a tier that is still closed. An item from an old save or a lucky chest stays his, but sleeps: it works like the highest open tier and wakes up as stages are won. The same goes for place levels (8, and 3 more a stage), wall guns (4, and 1 more a stage), helpers and Rusty's own form (`src/meta/awake.ts`). So nobody can flatten the first stages.
+7. **Rusty grows with his weapon.** The first time he holds one of a new tier he takes that form for good: Scrap, Tin, Iron, Steel, Golden, Blazing, Prism, each with a bonus (`FORMS`). From Steel on he flies. He is called after what he holds: "Golden Volcano Rusty".
+8. **Loot boxes** come from milestones, missions, bosses and coins, never from real money. The odds are on screen. A prime box always holds a weapon, and about one weapon in three is the kind he holds (`CHEST_GUN`).
+9. **Coins raise the place, not the item.** Levels 1 to 60, an ability at 5, 15, 25, 40 and 55. So nothing is lost when he changes a weapon. **All coins come back**: a place or a wall gun can be set back to level 1 for everything it cost, at any time. Spare items can be sold (`SELL`), but never the last weapon.
+10. **Two and four pieces of armour of a set** pay a bonus. Four of them, with any weapon and backpack of tier B or better, build the small flying helper of that set. Nothing is used up. "Wear the best" gives up a set bonus only for a piece two tiers better.
+11. **Every stage hunts one set** (`huntOf`): half of the armour that drops there belongs to it. The first find of a run goes to the place that is furthest behind.
 
 ## The first hour
 Run 1: popgun, one chest, a first piece of armour. After run 2: the first weapon, one of three (`FIRST_GUNS`). Boss after boss then gives up his own weapon, in the tier of the one Rusty holds, until all twelve are found by stage 15 (`GUN_STAGES`).
 
 ## Twelve weapons
-| Set | Type | Weapon | Good at | Tier D | Tier SSS |
+Every weapon starts small and changes with every tier, so the player sees it grow (`steps` in `src/data/items.ts`).
+
+| Set | Weapon | Good at | Tier D | Tier A | Tier SSS |
 | --- | --- | --- | --- | --- | --- |
-| Rook | Rocket | Siege Rocket | **Blast** | Blasts are 5% wider | Blasts are 45% wider |
-| Rook | Boulder | Boulder Thrower | **Bosses** | +10% damage to bosses | +110% damage to bosses |
-| Juno | Laser | Lance Laser | **Heat** | The beam gets 5% hotter on one target | The beam gets 45% hotter on one target |
-| Juno | Fire | Flame Jet | **Burn** | Burning machines take 5% more damage | Burning machines take 34% more damage |
-| Nix | Blade | Blade Thrower | **Speed** | Weapons fire 4% faster | Weapons fire 35% faster |
-| Nix | Gravity | Void Caster | **Pull** | Black holes are 6% wider | Black holes are 55% wider |
-| Hive | Swarm | Swarm Launcher | **Power Shot** | Power Shots hit 10% harder | Power Shots hit 160% harder |
-| Hive | Lightning | Lightning Coil | **Chain** | Lightning jumps 6% farther | Lightning jumps 55% farther |
-| Isla | Prism | Prism Splitter | **Target** | The gun’s target takes 8% more damage | The gun’s target takes 70% more damage |
-| Isla | Frost | Frost Lamp | **Slow** | Slows last 10% longer | Slows last 80% longer |
-| Bram | Saw | Great Saw | **Width** | The saw is 5% wider | The saw is 45% wider |
-| Bram | Fortress | Wall Hammer | **Walls** | Wall guns are 8% stronger | Wall guns are 75% stronger |
+| Rook | Siege Rocket | **Blast** | 1 small rocket | 1 giant rocket | 3 giant rockets |
+| Rook | Boulder Thrower | **Bosses** | 1 pebble | 1 huge rock | 3 giant rocks |
+| Juno | Lance Laser | **Heat** | 1 beam | 1 beam through 4 more machines | 3 beams through 8 more |
+| Juno | Flame Jet | **Burn** | 1 short flame | 1 long flame | 3 very long flames |
+| Nix | Blade Thrower | **Speed** | 1 blade | 2 blades | 5 blades |
+| Nix | Void Caster | **Pull** | 1 small black hole | 1 wide black hole | 3 wide black holes |
+| Hive | Swarm Launcher | **Power Shot** | 2 missiles | 5 missiles | 12 missiles, 2 of them giants |
+| Hive | Lightning Coil | **Chain** | 1 bolt, 2 jumps | 1 bolt, 6 jumps | 3 bolts, 10 jumps each |
+| Isla | Prism Splitter | **Target** | 2 beams | 5 beams | 9 beams |
+| Isla | Frost Lamp | **Slow** | 1 cold beam | 4 cold beams | 8 cold beams |
+| Bram | Great Saw | **Width** | 1 small saw | 1 big saw | 2 huge saws |
+| Bram | Wall Hammer | **Walls** | Wall guns +30% | Wall guns +100% | Wall guns +200% |
+
+**The swarm** leaves one by one, fans out, and every missile takes a machine of its own that does not have enough coming yet. The giants close each volley. **Ricochets** (cards Bounce and Pinball, and a power-up) jump on to the next machine, or off the side of the field and back to a lone boss. **Power-ups** fall from couriers and small bosses, and Rusty catches them himself: Overdrive, Ricochet, Freeze and Missile rain. Numbers: `src/data/boosts.ts`.
 
 ## Six special weapons
 | Special weapon | From | Good at |

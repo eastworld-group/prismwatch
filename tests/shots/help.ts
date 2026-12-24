@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { SLOTS, type GunBuild, type ItemKey, type ItemSlot, type ItemTier, type Menu, type Meta, type RunResult, type Save, type SetId } from '../../src/contracts';
-import { SET_DEFS, gunId, itemKey } from '../../src/data';
+import { SET_DEFS, STAGES, TIER_OPENS, gunId, itemKey } from '../../src/data';
 import type { Session } from '../../src/game/session';
 import { toText } from '../../src/meta/save';
 
@@ -50,6 +50,12 @@ export const twice = async (page: Page, target: Locator) => {
   await page.touchscreen.tap(...spot);
 };
 
+/** Presses a merge button, and says yes if the game asks first: it does on the first merge, and when something he wears or a last copy is used up. */
+export const merge = async (page: Page, key = 'merge') => {
+  await tap(page, key);
+  if (await at(page, 'confirm').isVisible()) await tap(page, 'confirm');
+};
+
 type Kit = Pick<Save, 'worn' | 'bag' | 'guns' | 'form'>;
 /** Six items at one tier. The armour can be from another set. */
 export function kit(own: SetId, tier: ItemTier, gear: SetId = own, build: GunBuild = 0): Kit {
@@ -60,9 +66,16 @@ export function kit(own: SetId, tier: ItemTier, gear: SetId = own, build: GunBui
 }
 export const setDef = (set: SetId) => SET_DEFS.find((d) => d.id === set)!;
 
-/** Moves the player to another point in the campaign, then shows home. */
+/** As many stages as it takes until everything in the bag works. */
+function campaign({ bag = {} }: Partial<Save>): Save['stagesWon'] {
+  const best = Math.max(0, ...Object.keys(bag).map((key) => Number(key.split(':')[1])));
+  return best > 1 ? STAGES.slice(0, TIER_OPENS[Math.min(7, best + 1) - 1]).map((s) => s.id) : [];
+}
+
+/** Moves the player to another point in the campaign, then shows home. Stages are won to match the gear, unless the change says which. */
 export const own = async (page: Page, change: Partial<Save>) => {
-  const save = await saved(page);
+  const save = await saved(page), won = campaign(change);
+  if (won.length && !change.stagesWon) change = { ...change, stagesWon: won };
   expect(await page.evaluate((text) => {
     window.session.actions.setPaused(true);
     const done = window.meta.importText(text);

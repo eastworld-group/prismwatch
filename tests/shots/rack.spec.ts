@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DEFAULT_SETTINGS, type RunResult } from '../../src/contracts';
 import { RACK } from '../../src/meta/guns';
-import { at, kit, open, outside, own, ready, saved, settled, tap, twice } from './help';
+import { at, kit, open, outside, own, ready, saved, settled, tap, twice, merge } from './help';
 
 const base = { runs: 10, coins: 500, form: 1 } as const;
 const close = async (page: Page) => { await page.locator('.pm-sheet .pm-close').tap(); await settled(page); };
@@ -95,7 +95,7 @@ test('a stronger spare leaves the worn weapon available for a hand merge', async
   await tap(page, 'held-copy');
   await expect(page.locator('.pm-sheet-head')).toContainText('Tier D');
   await expect(at(page, 'wear')).toHaveCount(0);
-  await tap(page, 'merge');
+  await merge(page);
   expect(await saved(page)).toMatchObject({ worn: { gun: 'rook-0:2' }, bag: { 'rook-0:2': 2 } });
   expect(errors).toEqual([]);
 });
@@ -106,7 +106,7 @@ test('each copy keeps its own name, tier and merge after a swap', async ({ page 
   await settled(page);
   await tap(page, 'tab-rusty');
   await tap(page, 'slot-gun');
-  await expect(at(page, 'gun-isla-1')).toContainText('Merged away. Find it in chests.');
+  await expect(at(page, 'gun-isla-1')).toContainText('Find it again in chests.');
   await tap(page, 'gun-rook-1');
   await tap(page, 'wear');
   for (const tier of [2, 4]) {

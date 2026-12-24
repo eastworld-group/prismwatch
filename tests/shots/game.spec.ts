@@ -17,7 +17,7 @@ test('the battle starts at once and the page cannot scroll', async ({ page }, in
   expect(errors).toEqual([]);
 });
 
-test('the robot fights by itself, and a finger on the screen changes nothing', async ({ page, browserName }, info) => {
+test('the robot fights by itself, and a finger on the sky turns the gun for a moment', async ({ page, browserName }, info) => {
   test.skip(browserName !== 'chromium', 'Only Chromium can send real touches from a test.');
   const errors = await open(page);
   const box = (await page.locator('#stage').boundingBox())!, cdp = await page.context().newCDPSession(page);
@@ -29,7 +29,9 @@ test('the robot fights by itself, and a finger on the screen changes nothing', a
   // Its first Power Shot comes without any help.
   await expect.poll(() => page.evaluate(() => window.session.state.power.shots), { timeout: 15_000 }).toBeGreaterThan(0);
   await page.screenshot(shot(info, 'power-shot'));
-  expect(await page.evaluate(() => window.session.replay().commands.some((c) => c.kind === 'aim'))).toBe(false);
+  expect(await page.evaluate(() => window.session.replay().commands.some((c) => c.kind === 'aim'))).toBe(true);
+  // The robot goes on by itself: automatic aim was never switched off.
+  expect(await page.evaluate(() => window.session.replay().commands.some((c) => c.kind === 'auto-aim' && !c.enabled))).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -348,6 +350,9 @@ test('a double tap merges once', async ({ page }) => {
   await tap(page, 'tab-rusty');
   await tap(page, 'slot-core');
   await twice(page, at(page, 'merge'));
+  // The very first merge asks.
+  await settled(page);
+  await twice(page, at(page, 'confirm'));
   expect((await saved(page)).bag).toMatchObject({ 'rook-core:1': 4, 'rook-core:2': 1 });
   await expect(at(page, 'continue')).toBeVisible();
 });

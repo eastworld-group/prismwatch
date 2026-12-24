@@ -1,6 +1,6 @@
 # Prismwatch: game design, version 10
 
-*Version 10 makes the weapon everything. Rusty starts bare. He finds items, merges three into one better, and wears them. There are no paths any more. The full rules are in `docs/ITEMS.md`. In battle he fights by himself, and choosing upgrades is the game.*
+*The weapon is everything. Rusty starts bare. He finds items, merges three into one better, and wears them. There are no paths any more. The full rules are in `docs/ITEMS.md`. In battle he fights by himself, and choosing upgrades is the game.*
 
 **The promise.** You are Rusty, a bare machine of rods and rust with a cork popgun, in a city of the 1930s that never was. Every run makes his gear visibly better, until he is a rocket ace with a flying machine built around the weapon *you* chose. He never turns into somebody else.
 
@@ -13,10 +13,12 @@
 A run can be left in the middle, also by closing the page, and goes on later. A lost run starts again at wave 1. A won stage stays won.
 
 ## Rusty fights, the player decides
-- **Nothing in a battle asks for a hand.** The robot turns its gun, stops boss attacks, fires its Power Shot and uses its skill. A tap on the skill uses it early, and that is all a finger can do. No text ever tells the player to aim or to time something.
+- **Nothing in a battle needs a hand.** The robot turns its gun, stops boss attacks, fires its Power Shot and uses its skill. Every fight can be won without a touch.
+- **A finger is a bonus.** On the sky it turns the gun for a moment. The Auto button switches to aiming by hand, and back. A tap on the skill uses it early.
+- **Bosses can be touched.** Their red marks take four moves: tap, slide along a line, hold, and tap 1-2-3 in order. Stage 1 only taps, the others come one at a time. A stunned boss shows weak spots. Touches in a row make a combo, with prizes at 6, 14 and 25: longer stun, a full Power Shot, a heavy hit. Good tapping ends a boss fight about a quarter sooner (`TAPS` in `src/data/bosses.ts`).
 - What the gun points at takes 25% more damage from everything. The other weapons aim for themselves.
 - **Power Shot**: charges by itself and grows with the robot. It goes to bombs first, then to where it hits the most. Every third one is golden: stronger, and it gives charge back. Its form follows the weapon: a blast, a beam or a cut.
-- **Threats** give it something to do: bombs, couriers that carry a prize, and beacons that make others faster.
+- **Threats** give it something to do: bombs, couriers that carry a prize and a power-up, and beacons that make others faster.
 - **Bosses** show marks before an attack, and the robot fills them.
 
 ## Upgrades: seven families
@@ -63,13 +65,18 @@ After chapter 1 the player chooses **a colour**. Every run then starts with a ca
 
 A card adds its share on top of everything bought. +25% is a quarter more in stage 1 and in stage 30, so picks never stop to matter.
 
+## Machines
+Sixteen kinds. Ten are there from the start, and look different in each of four worlds. Six more come in one at a time: the Keg bursts and takes its neighbours along (stage 2), the Skipper bounces from side to side (4), the Blinker jumps lower every two seconds (6), the Carrier drops swarmers (8), the Parasol halves the damage around it (10) and the Lodestone draws homing missiles (12). Elites wear a crown. Rules: `src/sim/foes/tricks.ts`, numbers: `FOES`.
+
 ## Bosses
+**Every boss has a last phase.** Below a fifth of its health it overheats, rests less, its marks drift, and some leap out of the picture and slam down. How each one moves and which marks it shows is in `src/data/bosses.ts` and `lateBosses.ts`. A win waits until the boss has blown up, a loss shows it still standing, and a small boss that leaves is seen to go.
+
 **A boss remembers.** 35% of the damage done to the last boss of a stage stays until the stage is won, up to 60% of its health. The results and the map show it, so a lost run still moves something. When the last boss lands, the leftover crowd pulls back and it fights alone.
 
 Ten bosses, and a smaller one halfway through every stage that pays a rare card. In the first chapter each stage has its own. They come back in the later chapters, where the rules of the place make them different fights. The first six teach marks. The last four each bend one rule: marks that move and open in turn (Shuttlewight), a mark that counts half filled (Ladlejack), aiming in a mirror and finding the real pane (Twinpane), and holding still or coming back (The Hollow Crown).
 
 ## Six items
-Weapon (damage), backpack (fire rate), armour (city health), core (energy and skill), helmet (Power Shot) and glove (repair). Coins raise the place, up to level 60, with an ability at 5, 15, 25, 40 and 55. Items have seven tiers: D, C, B, A, S, SS, SSS. **Any 3 of one place and tier merge** into the next, and the one that was tapped keeps its kind. Armour, core, helmet and glove come in six sets with a bonus at 2 and 4 pieces, and four pieces of a set build its helper, a small flying robot that fights beside Rusty.
+Weapon (damage), backpack (fire rate), armour (city health), core (energy and skill), helmet (Power Shot) and glove (repair). Tiers open with the stages won. Coins raise the place, up to level 60, with an ability at 5, 15, 25, 40 and 55. Items have seven tiers: D, C, B, A, S, SS, SSS. **Any 3 of one place and tier merge** into the next, and the one that was tapped keeps its kind. Armour, core, helmet and glove come in six sets with a bonus at 2 and 4 pieces, and four pieces of a set build its helper, a small flying robot that fights beside Rusty.
 
 **Chests** come from milestones (waves 3, 7, 11 and 15 of every stage, once), from missions, or for coins. The odds are on screen and get better after every 5 stages won. A Prime chest always holds a weapon, and a great item at least every 10th time. There is nothing to buy with money, no energy, no ads, no daily chores.
 

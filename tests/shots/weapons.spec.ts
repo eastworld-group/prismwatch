@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Save } from '../../src/contracts';
 import { pack, unpack, newSave } from '../../src/meta/save';
-import { at, fights, kit, listen, lost, open, outside, over, own, ready, saved, settled, shot, tap, twice } from './help';
+import { at, fights, kit, listen, lost, open, outside, over, own, ready, saved, settled, shot, tap, twice, merge } from './help';
 
 /** The newest copy that is really on the device. */
 const stored = async (page: Page): Promise<Save> => {
@@ -49,7 +49,8 @@ for (const [width, height] of [[390, 664], [320, 568]] as const) for (const [tie
     await tap(page, 'gun-rook-0');
     await expect(page.locator('.pm-recipe .pm-item')).toHaveCount(4);
     expect((await saved(page)).form).toBe(tier);
-    await twice(page, at(page, 'merge'));
+    await merge(page);
+    await twice(page, at(page, 'confirm'));
     const scene = page.locator('.pm-moment[data-size=growth]');
     await expect(scene).toBeVisible();
     await expect(scene.locator('.pm-incoming .pm-item')).toHaveCount(3);
@@ -220,7 +221,7 @@ test('375 × 667 weapon workshop from first pick to the special recipe', async (
   await expect(page.locator('.pm-moment[data-size=merge] h2')).toHaveText('Siege Rocket');
   await tap(page, 'continue');
   await tap(page, 'slot-gun');
-  await expect(at(page, 'gun-rook-1')).toContainText('Merged away');
+  await expect(at(page, 'gun-rook-1')).toContainText('Find it again in chests.');
   await capture('rack');
 
   const gear = kit('rook', 4);
