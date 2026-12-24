@@ -59,7 +59,7 @@ function familyLine(def: CardDef, state: Readonly<SimState>): HTMLElement | null
   if (!step) return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', `${family.name} is complete`));
   const { after, added } = familyProgress(count, state.draft?.worth ?? 1);
   const left = step.at - after, dots = familyDots(count, added);
-  if (left <= 0) return unlockLine(step.name, `${family.name} family. ${step.text}`, pic(familySign(family.id)));
+  if (left <= 0) return unlockLine(step.name, step.text, pic(familySign(family.id)));
   return h('span', 'pw-fam', pic(familySign(family.id)), h('span', '', family.name), dots, h('span', 'pw-fam-left', `${left} more: ${step.name}`));
 }
 
