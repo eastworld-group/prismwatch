@@ -12,6 +12,7 @@ import { removeFoe } from '../foes/enemies';
 import type { Spawn } from './spawning';
 import { shotKind } from '../combat/power';
 import type { TraitClock } from '../foes/bossTraits';
+import { tapClock, type TapClock } from '../foes/taps';
 import type { ThreatPlan } from '../foes/threats';
 
 export interface Battle extends Run {
@@ -28,6 +29,8 @@ export interface Battle extends Run {
   twists: readonly TwistId[];
   /** For tests: no machines come. */
   empty?: boolean;
+  /** For tests: with Auto-aim off, no Power Shot and no skill either. */
+  quiet?: boolean;
   /** Roads taken so far. */
   roads: RoadId[];
   /** The small boss of this road has come. */
@@ -35,7 +38,7 @@ export interface Battle extends Run {
   growth: number;
   /** Health the city lost, by what took it. */
   hurtBy: { [K in HurtBy]?: number };
-  bossClock: { start: number; /** How often it has hit the wall itself. */ blows: number; next: number; rest: number; sway: number; jamSlot: number; jamUntil: number; traits?: TraitClock };
+  bossClock: { start: number; /** How often it has hit the wall itself. */ blows: number; next: number; rest: number; sway: number; jamSlot: number; jamUntil: number; traits?: TraitClock; taps: TapClock; /** Set while a boss leaps: the point of its sway where it lands. */ land?: number };
   bolts: number;
   moveShots: ReturnType<typeof moveShots>;
   nextId: number;
@@ -115,7 +118,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     state, draft, build, combatRng, draftRng: new Rng(config.seed ^ 0x9e3779b9),
     events, emit(event) { events.push(event); }, commands: [],
     plan: [], cursor: 0, nextId: 1,
-    rules, twists, roads: [], nested: false, growth: config.endless ? TUNING.stageHp[config.stage - 1]! * TUNING.endlessStart : 1, hurtBy: {}, bossClock: { start: 0, blows: 0, next: 0, rest: 0, sway: 0, jamSlot: -1, jamUntil: 0 },
+    rules, twists, roads: [], nested: false, growth: config.endless ? TUNING.stageHp[config.stage - 1]! * TUNING.endlessStart : 1, hurtBy: {}, bossClock: { start: 0, blows: 0, next: 0, rest: 0, sway: 0, jamSlot: -1, jamUntil: 0, taps: tapClock() },
     bolts: 0, moveShots: moveShots(projectiles),
     shotCount: 0, repulseReady: 0, damage: {}, turretDamage, turretStats: turrets.map(turretStats),
     skill, metBoss: false, elites: 0, bosses: [], blocked: 0, bombs: { popped: 0, landed: 0 }, perfects: 0, threatRng: new Rng(config.seed ^ 0x51ed270b), threatPlan: [],

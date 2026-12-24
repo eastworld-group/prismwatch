@@ -1,5 +1,5 @@
 import type { BossAttackDef, BossDef, BossState } from '../contracts';
-import { LATE_BOSSES } from './lateBosses';
+import { both, hold, LATE_BOSSES, order, slide, wheel } from './lateBosses';
 
 export const BOSS = {
   arrival: 90, swayTicks: 480, stun: 120, exposed: 1.5,
@@ -12,6 +12,40 @@ export const BOSS = {
   escortPoints: 70,
   /** This long into overtime the boss stops mending, and every escort interval costs the base more. No fight lasts forever. */
   rage: 600, rageDamage: 10,
+  /** Below this share of its health a boss is in its last phase: rests shrink to `lastRest`, and its marks drift by up to `x` and `y` units. */
+  lastAt: 0.2, lastRest: 0.65,
+  wander: { x: 12, y: 8, xTicks: 96, yTicks: 132 },
+  /** In the last phase these attacks become a leap: the boss leaves at the top and comes down on the mark. All of that takes `air` ticks at the end of the warning, and the mark opens with it. */
+  leap: { attacks: ['dive', 'stamp'], air: 84, rise: 22, fall: 9, marks: [{ x: 0, y: 0, radius: 60, need: 24 }] },
+  /** How bosses get about, see `BossDef.move`. `depth` is how far they come down from `y`. A dash stands still for all but one part in `gain` of the way. */
+  moves: {
+    bob: { ticks: 220, depth: 56 },
+    dash: { ticks: 480, gain: 8 },
+    circle: { ticks: 420, depth: 72 },
+    stomp: { ticks: 300, depth: 52, drop: 14, steps: 4, climb: 0.3 },
+  },
+} as const;
+
+/** What a finger does to a boss. Damage is in seconds of everything the player's weapons do, so it stays worth the same on every stage. */
+export const TAPS = {
+  /** Ticks between two touches that count, however many fingers there are. */
+  every: 3,
+  /** A finger that stays down adds to the row at most this often. */
+  dragEvery: 9,
+  /** A touch counts this many radii from the middle of a mark or spot, and never closer than `least`. */
+  reach: 1.5, least: 34,
+  /** Shares of a mark that one touch fills, and the fewest ticks of light it is worth. `start` is a tap on a slide or a hold. */
+  light: { tap: 1 / 3, order: 0.8, hold: 1 / 12, start: 0.1 }, fewest: { tap: 5, order: 5, hold: 3, start: 3 },
+  /** A finger on a line may run this far ahead of the point it has reached. This close to the end it is done. */
+  stride: 72, end: 18,
+  /** Ticks until a row is over. They only pass while there is something to touch. */
+  row: 100,
+  /** Damage of a touch on a mark and of a broken weak spot. Every touch of the row adds a share, up to `most` touches. */
+  seconds: { mark: 0.014, spot: 0.04 }, grow: 0.04, most: 25,
+  /** Prizes at these lengths, then again every `again` touches: extra ticks of stun, a full Power Shot, and a hit worth this many seconds. */
+  prizes: [6, 14, 25], again: 50, stun: 30, bigHit: 0.4,
+  /** Weak spots of a stunned boss. One comes every `every` ticks, or `next` ticks after one breaks, up to `atOnce` together and `perStun` in all. `spread` is the share of the body they show on. */
+  spots: { radius: 24, life: 70, every: 26, next: 16, atOnce: 3, perStun: 5, spread: 0.55 },
 } as const;
 
 /** What the picture of a boss reads. Nothing is going on. */
@@ -57,35 +91,35 @@ const CITY_BOSSES: readonly BossDef[] = [
   },
   {
     id: 'spindle-nest', name: 'Spindle Nest', text: 'Seal the hatch and sweep the eggs before the swarm hatches.',
-    hp: 2940, armour: 0, radius: 88, y: 195, sway: 52,
+    hp: 2940, armour: 0, radius: 88, y: 195, sway: 52, move: 'bob',
     attacks: [
       attack('brood', 'Brood hatch', 120, 120, [mark(-102, 24)], { spawn: { enemy: 'splitter', count: 2 } }),
       attack('swarm', 'Egg rack', 150, 120, mouths, { spawn: { enemy: 'swarmer', count: 8 } }),
-      attack('weld', 'Welding arm', 180, 90, [mark(128, -20)], { heal: 0.08 }),
+      attack('weld', 'Welding arm', 180, 90, [slide(mark(128, -20), [-64, 40], [-128, 60], [-192, 50])], { heal: 0.08 }),
     ],
     second: { rest: 0.75, attacks: [
-      attack('spindle', 'Spindle strike', 120, 90, [mark(102, 24)], { damage: 18 }),
+      attack('spindle', 'Spindle strike', 120, 90, [slide(mark(102, 24), [-56, 26], [0, 56], [-56, 84])], { damage: 18 }),
     ] },
   },
   {
     id: 'kilnback', name: 'Kilnback', text: 'Vent the furnace before it welds a fresh shell.',
-    hp: 3010, armour: 1, radius: 98, y: 220, sway: 36,
+    hp: 3010, armour: 1, radius: 98, y: 220, sway: 36, move: 'stomp',
     attacks: [
       attack('flame', 'Furnace jet', 120, 120, [mark(-112, 35)], { damage: 15 }),
       attack('mortar', 'Slag mortar', 180, 90, [mark(0, -75)], { damage: 20 }),
-      attack('seal', 'Armour seal', 120, 120, [mark(110, -26)], { shield: 0.12 }),
+      attack('seal', 'Armour seal', 120, 120, [slide(mark(110, -26), [-40, -40], [-90, -56], [-150, -50])], { shield: 0.12 }),
     ],
     second: { rest: 0.7, attacks: [
-      attack('vents', 'Twin vents', 150, 90, fans, { damage: 25 }),
+      attack('vents', 'Twin vents', 150, 90, fans.map(hold), { damage: 25 }),
     ] },
   },
   {
     id: 'splitjaw', name: 'Splitjaw', text: 'Cut the cable to stop the two heads sharing power.',
-    hp: 3170, armour: 0, radius: 95, y: 210, sway: 68,
+    hp: 3170, armour: 0, radius: 95, y: 210, sway: 68, move: 'dash',
     attacks: [
       attack('crossfire', 'Crossfire', 120, 90, [mark(-128, 12)], { damage: 15 }),
-      attack('transfer', 'Power transfer', 180, 120, [mark(0, 10)], { heal: 0.06, shield: 0.06 }),
-      attack('dive', 'Diving bite', 150, 90, [mark(128, 80)], { damage: 25 }),
+      attack('transfer', 'Power transfer', 180, 120, [slide(mark(0, 10), [36, 44], [-6, 70], [30, 112])], { heal: 0.06, shield: 0.06 }),
+      attack('dive', 'Diving bite', 150, 90, [slide(mark(128, 80), [-58, 34], [-128, 48], [-198, 34], [-256, 0])], { damage: 25 }),
     ],
     second: { rest: 0.7, attacks: [
       attack('pincer', 'Pincer rush', 150, 120, fans, { damage: 15, spawn: { enemy: 'weaver', count: 2 } }),
@@ -93,79 +127,79 @@ const CITY_BOSSES: readonly BossDef[] = [
   },
   {
     id: 'hail-cabinet', name: 'Hail Cabinet', text: 'Sweep the fans to keep your weapons from icing over.',
-    hp: 3060, armour: 0.5, radius: 86, y: 190, sway: 48,
+    hp: 3060, armour: 0.5, radius: 86, y: 190, sway: 48, move: 'circle',
     attacks: [
-      attack('spear', 'Ice spear', 120, 90, [mark(0, 95)], { damage: 15 }),
-      attack('blizzard', 'Blizzard', 180, 120, fans, { damage: 20, jamTicks: 180 }),
+      attack('spear', 'Ice spear', 120, 90, [slide(mark(0, 95), [0, 60], [0, 120])], { damage: 15 }),
+      attack('blizzard', 'Blizzard', 180, 120, fans.map(hold), { damage: 20, jamTicks: 180 }),
       attack('pump', 'Coolant theft', 120, 90, [mark(88, -34)], { heal: 0.08 }),
     ],
     second: { rest: 0.65, attacks: [
-      attack('radiator', 'Cold snap', 120, 120, [mark(-85, -40, 40)], { damage: 20, jamTicks: 120 }),
+      attack('radiator', 'Cold snap', 120, 120, [slide(mark(-85, -40, 40), [50, 0], [50, 40], [0, 40], [0, 80], [50, 80])], { damage: 20, jamTicks: 120 }),
     ] },
   },
   {
     id: 'siege-parliament', name: 'Siege Parliament', text: 'Silence all three mouths. Hold the middle one for the final verdict.',
-    hp: 3360, armour: 1, radius: 108, y: 216, sway: 55,
+    hp: 3360, armour: 1, radius: 108, y: 216, sway: 55, move: 'stomp',
     attacks: [
-      attack('bombardment', 'Bombardment', 180, 150, mouths, { damage: 15 }),
-      attack('decree', 'Shield decree', 120, 120, [mark(-96, -64)], { shield: 0.12 }),
-      attack('verdict', 'Final verdict', 180, 150, [mark(0, 48, 60)], { damage: 25 }),
+      attack('bombardment', 'Bombardment', 180, 150, order(mouths), { damage: 15 }),
+      attack('decree', 'Shield decree', 120, 120, [slide(mark(-96, -64), [46, -26], [96, -34], [146, -26], [192, 0])], { shield: 0.12 }),
+      attack('verdict', 'Final verdict', 180, 150, [hold(mark(0, 48, 60))], { damage: 25 }),
     ],
     second: { rest: 0.7, attacks: [
-      attack('quorum', 'War council', 150, 120, mouths, { damage: 20, spawn: { enemy: 'warden', count: 2 } }),
+      attack('quorum', 'War council', 150, 120, order(mouths), { damage: 20, spawn: { enemy: 'warden', count: 2 } }),
     ] },
   },
   {
     id: 'shuttlewight', name: 'Shuttlewight', text: 'Follow the glowing spools. Tear the net before it slows your gun.',
-    hp: 3280, armour: 0, radius: 94, y: 190, sway: 140,
+    hp: 3280, armour: 0, radius: 94, y: 190, sway: 132, move: 'dash',
     attacks: [
       attack('warp-line', 'Warp Line', 180, 105, bobbins, { damage: 21 }),
       attack('tangle', 'Tangle', 150, 90, [
-        { ...mark(-72, 20, 42), to: { x: -72, y: 410 } },
+        hold({ ...mark(-72, 20, 42), to: { x: -72, y: 410 } }),
       ], { tangleTicks: 240 }),
-      attack('rail-strike', 'Rail Strike', 150, 105, [mark(86, 0, 42)], { damage: 22 }),
+      attack('rail-strike', 'Rail Strike', 150, 105, [slide(mark(86, 0, 42), [-58, 0], [-116, 0], [-172, 0])], { damage: 22 }),
     ],
     second: { rest: 0.75, attacks: [
-      attack('cross-stitch', 'Cross Stitch', 180, 90, [
+      attack('cross-stitch', 'Cross Stitch', 180, 90, order([
         { ...mark(-90, 12, 26), to: { x: 90, y: 110 } },
         { ...mark(90, 90, 26), to: { x: -90, y: 12 } },
-      ], { damage: 26 }),
+      ]), { damage: 26 }),
     ] },
   },
   {
     id: 'ladlejack', name: 'Ladlejack', text: 'Turn the crank to cut the spill. Stop it to stun the crane.',
-    hp: 3440, armour: 1, radius: 100, y: 206, sway: 54,
+    hp: 3440, armour: 1, radius: 100, y: 206, sway: 54, move: 'bob',
     attacks: [
-      attack('pour', 'Pour', 180, 105, [mark(-132, 32, 72, 54)], { damage: 24 }, 'part'),
+      attack('pour', 'Pour', 180, 105, [slide(mark(-132, 32, 72, 54), ...wheel(44))], { damage: 24 }, 'part'),
       attack('slag-bubbles', 'Slag Bubbles', 135, 105, bubbles, { damage: 21 }),
-      attack('iron-hook', 'Iron Hook', 150, 90, [mark(112, 72, 40)], { damage: 20 }),
+      attack('iron-hook', 'Iron Hook', 150, 90, [slide(mark(112, 72, 40), [0, 50], [-34, 84], [-76, 68])], { damage: 20 }),
     ],
     second: { rest: 0.7, attacks: [
-      attack('overflow', 'Overflow', 210, 120, [mark(0, 100, 78, 48)], { damage: 30 }, 'part'),
+      attack('overflow', 'Overflow', 210, 120, [hold(mark(0, 100, 78, 48))], { damage: 30 }, 'part'),
     ] },
   },
   {
     id: 'twinpane', name: 'Twinpane', text: 'It copies itself in a mirror. Only the pane that flashes twice is real.',
-    hp: 3500, armour: 0, radius: 92, y: 210, sway: 56,
+    hp: 3500, armour: 0, radius: 92, y: 210, sway: 56, move: 'circle',
     attacks: [
-      attack('echo-shot', 'Echo Shot', 210, 90, [mark(146, 24, 55)], { damage: 20 }, 'mirror'),
+      attack('echo-shot', 'Echo Shot', 210, 90, [hold(mark(146, 24, 55))], { damage: 20 }, 'mirror'),
       attack('shutter', 'Shutter', 180, 105, mouths.map(m => ({ ...m, need: 44 })),
         { spawn: { enemy: 'weaver', count: 4 } }, 'true-one'),
-      attack('splinters', 'Splinters', 150, 90, fans, { damage: 22 }),
+      attack('splinters', 'Splinters', 150, 90, both(fans, [26, 34], [-8, 62], [22, 98]), { damage: 22 }),
     ],
     second: { rest: 0.7, attacks: [
-      attack('double-echo', 'Double Echo', 195, 105, [mark(-136, 40, 34), mark(98, -28, 34)], { damage: 28 }, 'mirror'),
+      attack('double-echo', 'Double Echo', 195, 105, order([mark(-136, 40, 34), mark(98, -28, 34)]), { damage: 28 }, 'mirror'),
     ] },
   },
   {
     id: 'hollow-crown', name: 'The Hollow Crown', text: 'Hold the gap for the lamps. You can leave the gate and come back.',
-    hp: 3800, armour: 1, radius: 112, y: 204, sway: 14,
+    hp: 3800, armour: 1, radius: 112, y: 204, sway: 14, move: 'stomp',
     attacks: [
-      attack('procession', 'Procession', 240, 90, lamps, { damage: 25 }),
+      attack('procession', 'Procession', 240, 90, order(lamps), { damage: 25 }),
       attack('descent', 'Descent', 360, 90, [
-        { ...mark(0, 20, 90, 48), to: { x: 0, y: 460 } },
+        hold({ ...mark(0, 20, 90, 48), to: { x: 0, y: 460 } }),
       ], { damage: 28 }),
-      attack('tower-bells', 'Tower Bells', 150, 90, [mark(-170, 36, 24), mark(170, 36, 24)], { damage: 24 }),
+      attack('tower-bells', 'Tower Bells', 150, 90, both([mark(-170, 36, 24), mark(170, 36, 24)], [0, 50], [0, 100]), { damage: 24 }),
     ],
     second: { rest: 0.65, attacks: [
       attack('crownfall', 'Crownfall', 210, 120, mouths.map(m => ({ ...m, need: 26 })), { damage: 35 }),

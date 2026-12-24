@@ -7,11 +7,12 @@ import { dropBolts } from './bolts';
 import { kinds, spawnEnemy } from '../core/spawning';
 import { escorts, scarOf, tickTraits, traitScale, type HitBase } from './bossTraits';
 import { triangle } from './enemies';
+import { tapClock, tickTaps } from './taps';
 
 const definitions = new Map(BOSSES.map(b => [b.id, b]));
 
 // Keep warning orientation and the net timer in the replay hash.
-type BossClock = Battle['bossClock'] & { tangleUntil?: number; flipped?: boolean };
+type BossClock = Battle['bossClock'] & { tangleUntil?: number; flipped?: boolean; wander?: boolean };
 
 export function tangled(run: Battle) {
   const clock: BossClock = run.bossClock;
@@ -58,6 +59,8 @@ export function startBoss(run: Battle) {
   const clock = run.bossClock;
   clock.start = s.tick;
   clock.traits = undefined;
+  clock.taps = tapClock();
+  clock.land = undefined;
   clock.rest = clock.sway = clock.next = clock.blows = 0;
   run.emit({ tick: s.tick, kind: 'boss-start', boss: def.id, id });
 }
@@ -96,11 +99,12 @@ function resolve(run: Battle, i: number, def: BossDef, stopped: boolean, hitBase
   run.emit({ tick, kind: 'boss-attack', attack: id, stopped, x: e.x[i]!, y: e.y[i]! });
   const engine = !boss.mini && def.traits?.find(t => t.kind === 'engine');
   const pace = engine ? engine.rest + (1 - engine.rest) * e.hp[i]! / e.maxHp[i]! : 1;
-  clock.rest = Math.round(restTicks * (boss.second ? def.second.rest : 1) * pace);
+  clock.rest = Math.round(restTicks * (boss.second ? def.second.rest : 1) * (boss.last ? BOSS.lastRest : 1) * pace);
   if (!boss.mini) clock.next = (clock.next + 1) % (def.attacks.length + (boss.second ? def.second.attacks.length : 0));
   if (stopped) {
     run.blocked++;
-    boss.stunned = boss.second && id === 'pour' ? BOSS.pourStun : BOSS.stun;
+    boss.stunned = (boss.second && id === 'pour' ? BOSS.pourStun : BOSS.stun) + clock.taps.stun;
+    clock.taps.stun = 0;
     clock.rest = Math.max(boss.stunned, clock.rest + boss.attack.warnTicks - boss.attack.tick);
   } else {
     if (hit.damage) {
@@ -121,6 +125,8 @@ function resolve(run: Battle, i: number, def: BossDef, stopped: boolean, hitBase
     }
   }
   boss.attack = null;
+  if (clock.land !== undefined) clock.sway = clock.land;
+  clock.land = undefined;
 }
 
 // No fight lasts forever. A stopped attack buys time, so nobody loses to a boss that lies still.
@@ -134,6 +140,67 @@ function tickFury(run: Battle, i: number, hitBase: HitBase) {
   hitBase(run, blow, enemies.x[i]!, 'boss');
 }
 
+/** Where it hangs around its place `t` ticks after it arrived: a share of its sway, and how far down. */
+function travel(def: BossDef, t: number) {
+  const { bob, dash, circle, stomp } = BOSS.moves;
+  // Close to a sine, so a loop is round.
+  const round = (v: number) => v * (2 - Math.abs(v));
+  const dip = (at: number, ticks: number) => (1 - round(triangle(at + ticks / 4, ticks))) / 2;
+  switch (def.move) {
+    case 'bob': return { x: triangle(t, BOSS.swayTicks), y: bob.depth * dip(t, bob.ticks) };
+    case 'dash': return { x: Math.max(-1, Math.min(1, triangle(t, dash.ticks) * dash.gain)), y: 0 };
+    case 'circle': return { x: round(triangle(t, circle.ticks)), y: circle.depth * dip(t, circle.ticks) };
+    case 'stomp': {
+      // Down at once, then up again step by step.
+      const at = t % stomp.ticks, up = Math.max(0, at - stomp.drop) / (stomp.ticks - stomp.drop) * stomp.steps, step = Math.floor(up);
+      const down = at < stomp.drop ? at / stomp.drop : 1 - (step + Math.min(1, (up - step) / stomp.climb)) / stomp.steps;
+      return { x: triangle(t, BOSS.swayTicks), y: stomp.depth * down };
+    }
+    default: return { x: triangle(t, BOSS.swayTicks), y: 0 };
+  }
+}
+
+const hover = (def: BossDef, t: number, offset = 0) => {
+  const at = travel(def, t);
+  return { x: FIELD_W / 2 + offset + def.sway * at.x, y: def.y + at.y };
+};
+
+/** On the way up it is over its old place, on the way down over the new one. In between nothing can hit it. */
+function leapTo(from: { x: number; y: number }, to: { x: number; y: number }, up: number, radius: number) {
+  const { air, rise, fall } = BOSS.leap;
+  if (up <= rise) return { x: from.x, y: from.y - (from.y + radius) * Math.max(0, up) / rise };
+  return { x: to.x, y: -radius + (to.y + radius) * Math.max(0, up - air + fall) / fall };
+}
+
+type Attack = NonNullable<NonNullable<Battle['state']['boss']>['attack']>;
+/** Puts every mark, and the line of a slide, where it is on the field now. */
+function place(run: Battle, i: number, def: BossDef, marks: BossAttackDef['marks'], warning: Attack, size: number) {
+  const { enemies: e } = run.state, clock: BossClock = run.bossClock, { wander } = BOSS;
+  const progress = warning.tick / warning.warnTicks, flip = clock.flipped ? -size : size;
+  const ground = clock.land === undefined ? null : hover(def, clock.land), drift = clock.wander && !ground;
+  const cx = (ground?.x ?? e.x[i]!) + (drift ? wander.x * triangle(warning.tick, wander.xTicks) : 0);
+  const cy = (ground?.y ?? e.y[i]!) + (drift ? wander.y * triangle(warning.tick, wander.yTicks) : 0);
+  for (let j = 0; j < warning.marks.length; j++) {
+    const mark = warning.marks[j]!, m = marks[j]!, to = m.to ?? m;
+    mark.x = cx + (m.x + (to.x - m.x) * progress) * flip;
+    mark.y = cy + (m.y + (to.y - m.y) * progress) * size;
+    mark.open = ground ? warning.tick >= warning.warnTicks - BOSS.leap.air : isOpen(m, progress);
+    mark.path?.forEach((point, k) => {
+      const step = k ? m.path![k - 1]! : { x: 0, y: 0 };
+      point.x = mark.x + step.x * flip;
+      point.y = mark.y + step.y * size;
+    });
+  }
+}
+
+/** A small boss has had enough. It pays nothing. */
+export function leaveBoss(run: Battle) {
+  const { state: s } = run, { boss, tick, enemies: e } = s, i = e.id.indexOf(boss!.id);
+  run.emit({ tick, kind: 'boss-leave', boss: boss!.boss, x: e.x[i]!, y: e.y[i]! });
+  s.boss = null;
+  run.removeEnemy(i);
+}
+
 // Advance after deaths so a killing shot on the last warning tick cancels the attack.
 // Warning tick zero is shown to the player before the first tick of aim is counted.
 export function tickBoss(run: Battle, hitBase: HitBase) {
@@ -142,14 +209,14 @@ export function tickBoss(run: Battle, hitBase: HitBase) {
   if (!boss) return;
   const i = e.id.indexOf(boss.id), def = definitions.get(boss.boss)!;
   const age = tick - clock.start + 1;
-  if (boss.mini && age >= BOSS.miniTicks) {
-    s.boss = null;
-    run.removeEnemy(i);
-    return;
-  }
+  if (boss.mini && age >= BOSS.miniTicks) return leaveBoss(run);
   if (!boss.mini && !boss.second && e.hp[i]! < BOSS.secondAt * e.maxHp[i]!) {
     boss.second = true;
     run.emit({ tick, kind: 'boss-second' });
+  }
+  if (!boss.mini && !boss.last && e.hp[i]! < BOSS.lastAt * e.maxHp[i]!) {
+    boss.last = true;
+    run.emit({ tick, kind: 'boss-last' });
   }
   // The boss cannot be displaced or frozen. Only its drift responds to slows.
   e.frozenUntil[i] = 0;
@@ -159,9 +226,11 @@ export function tickBoss(run: Battle, hitBase: HitBase) {
   const size = boss.mini ? BOSS.miniSize : 1;
   if (!boss.stunned) {
     const radius = def.radius * size;
-    if (age > BOSS.arrival) clock.sway += e.slow[i]!;
-    e.x[i] = FIELD_W / 2 + (clock.traits?.offset ?? 0) + def.sway * triangle(clock.sway, BOSS.swayTicks);
-    e.y[i] = age >= BOSS.arrival ? def.y : -radius + (def.y + radius) * age / BOSS.arrival;
+    if (age > BOSS.arrival && clock.land === undefined) clock.sway += e.slow[i]!;
+    let at = hover(def, clock.sway, clock.traits?.offset);
+    if (clock.land !== undefined && boss.attack) at = leapTo(at, hover(def, clock.land), boss.attack.tick + 1 - boss.attack.warnTicks + BOSS.leap.air, radius);
+    e.x[i] = at.x;
+    e.y[i] = age >= BOSS.arrival ? at.y : -radius + (def.y + radius) * age / BOSS.arrival;
   }
   if (age < BOSS.arrival) return;
   if (!boss.mini) tickFury(run, i, hitBase);
@@ -172,33 +241,37 @@ export function tickBoss(run: Battle, hitBase: HitBase) {
     m.lit >= m.need || (warning.rule === 'true-one' && j !== warning.real));
   if (!boss.mini && def.traits) tickTraits(run, i, def, overtime >= 0, stopped, hitBase);
   if (overtime >= 0 && overtime % BOSS.escortInterval === 0) escorts(run, i, BOSS.escort, BOSS.escortCount);
+  // The city's barrier can break under those hits and take the boss with it.
+  if (e.hp[i]! <= 0) return;
   if (boss.stunned) boss.stunned--;
+  tickTaps(run, i, def.radius * size);
   if (clock.rest > 0 && --clock.rest > 0) return;
   const attack = current(def, clock.next);
   if (!warning) {
     if (boss.trait.shut) return;
     const warnTicks = attack.warnTicks - run.rules.warningCut;
     if (boss.mini && age + warnTicks >= BOSS.miniTicks) return;
+    // Keep the side and the drift chosen now, even if the phase changes during the warning.
     clock.flipped = boss.second;
+    clock.wander = boss.last;
+    if (boss.last && (BOSS.leap.attacks as readonly string[]).includes(attack.id)) clock.land = run.combatRng.int(BOSS.swayTicks);
+    const marks: BossAttackDef['marks'] = clock.land === undefined ? attack.marks : BOSS.leap.marks;
     boss.attack = {
       id: attack.id, tick: 0, warnTicks, rule: attack.rule ?? 'all',
-      real: attack.real ?? (attack.rule === 'true-one' ? run.combatRng.int(attack.marks.length) : 0),
-      marks: attack.marks.map(m => ({
-        x: e.x[i]! + (boss.second ? -m.x : m.x) * size, y: e.y[i]! + m.y * size,
-        radius: m.radius * size, need: m.need, lit: 0, open: isOpen(m, 0), gesture: m.gesture ?? 'tap', path: null,
+      real: attack.real ?? (attack.rule === 'true-one' ? run.combatRng.int(marks.length) : 0),
+      marks: marks.map(m => ({
+        x: 0, y: 0, radius: m.radius * size, need: m.need, lit: 0, open: false, gesture: m.gesture ?? 'tap',
+        path: m.path ? [m, ...m.path].map(() => ({ x: 0, y: 0 })) : null,
       })),
     };
+    place(run, i, def, marks, boss.attack, size);
     run.emit({ tick, kind: 'boss-warning', attack: attack.id, ticks: warnTicks });
     return;
   }
-  const progress = ++warning.tick / warning.warnTicks;
-  // Keep the side chosen at warning time, even if the phase changes mid-sweep.
-  for (let j = 0; j < warning.marks.length; j++) {
-    const mark = warning.marks[j]!, m = attack.marks[j]!;
-    const to = m.to ?? m;
-    mark.x = e.x[i]! + (m.x + (to.x - m.x) * progress) * (clock.flipped ? -size : size);
-    mark.y = e.y[i]! + (m.y + (to.y - m.y) * progress) * size;
-    mark.open = isOpen(m, progress);
-  }
-  if (stopped || warning.tick >= warning.warnTicks) resolve(run, i, def, stopped, hitBase);
+  const { air, rise, fall } = BOSS.leap, up = clock.land !== undefined;
+  // Stopped in the air it drops at once, and lies stunned where it lands.
+  if (up && stopped && warning.tick >= warning.warnTicks - air + rise) warning.tick = Math.max(warning.tick, warning.warnTicks - fall);
+  warning.tick++;
+  place(run, i, def, up ? BOSS.leap.marks : attack.marks, warning, size);
+  if ((stopped && !up) || warning.tick >= warning.warnTicks) resolve(run, i, def, stopped, hitBase);
 }

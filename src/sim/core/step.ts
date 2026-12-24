@@ -13,7 +13,8 @@ import { driveSkill, familyClocks } from '../combat/families';
 import { flyThreats, planThreats, spawnThreats } from '../foes/threats';
 import { applyEffect } from '../build';
 import type { Battle } from './battle';
-import { startBoss, tickBoss } from '../foes/boss';
+import { leaveBoss, startBoss, tickBoss } from '../foes/boss';
+import { tapBoss } from '../foes/taps';
 import { flyBolts, parkBolts, restoreBolts } from '../foes/bolts';
 import { moveFoes, support } from '../foes/enemies';
 import { leaveRoad, skips } from './roads';
@@ -37,13 +38,15 @@ const forDraft = (c: Command) => c.kind === 'pick' || c.kind === 'skip' || c.kin
 
 function applyCommands(run: Battle) {
   const { state, commands } = run;
+  const taps: Extract<Command, { kind: 'tap' }>[] = [];
   let skill: { x?: number; y?: number } | null = null;
   while (commands.length && commands[commands.length - 1]!.tick === state.tick) {
     const command = commands.pop()!;
     if (command.kind === 'skill') skill = command;
+    else if (command.kind === 'tap') taps.push(command);
     else aimCommand(run, command);
   }
-  return skill;
+  return { skill, taps };
 }
 
 // The tick stands still in a draft and combat goes on from the same one, so stop as soon as the draft closes.
@@ -123,19 +126,23 @@ export function step(run: Battle) {
   }
 
   parkBolts(run);
-  const skill = applyCommands(run);
+  const { skill, taps } = applyCommands(run);
   const bossWave = s.wave % TUNING.waves === 0;
   if (!s.waveTick) {
     run.emit({ tick: s.tick, kind: 'wave-start', wave: s.wave });
     if (!s.config.endless) scheduleWave(run);
     else if (!bossWave) scheduleEndless(run);
   }
+  // A small one that is still here makes way. Its end must never count as the end of the last one.
+  if (bossWave && s.boss?.mini) leaveBoss(run);
   if (!s.boss && (bossWave || !s.waveTick)) startBoss(run);
   spawnDue(run);
   run.grid.rebuild();
   updateAim(run);
+  for (const tap of taps) tapBoss(run, tap);
   if (skill) useSkill(run, skill);
-  if (s.aim.auto) { drivePower(run); driveSkill(run); }
+  // Whoever turns the gun, these go by themselves.
+  if (s.aim.auto || !run.quiet) { drivePower(run); driveSkill(run); }
   if (!s.waveTick) { onWaveStart(run); planThreats(run); }
   spawnThreats(run);
   periodicEffects(run);
@@ -158,6 +165,8 @@ export function step(run: Battle) {
     moveFoes(run);
     baseHits(run);
     if (s.hp) flyThreats(run, hitBase);
+    // So can a bomb. A small boss that dies of it must not leave without its prize.
+    resolveDeaths(run);
     if (s.hp) tickBoss(run, hitBase);
   }
   // Before the bolts return, because a skill can still launch missiles and bolts must stay last in the pool.

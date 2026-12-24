@@ -17,6 +17,7 @@ function encounter<K extends BossTraitKind>(kind: K, warnings = false) {
   const def = BOSSES.find(b => b.traits?.length === 1 && b.traits[0]!.kind === kind)!;
   const trait = def.traits![0] as Extract<BossTrait, { kind: K }>;
   const run = createBattle({ ...config, stage: BOSSES.indexOf(def) + 1, loadout: ['popgun'] }, stub);
+  run.quiet = true;
   const s = run.state;
   s.wave = TUNING.waves;
   s.hp = s.maxHp = 1000;
