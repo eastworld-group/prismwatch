@@ -79,9 +79,68 @@ function freezer(i: Tier) {
       band(-155, -34, 18, 68, b) + band(-177, -29, 15, 58, blue) : '');
 }
 
+// Aurora's cut glass is the lamp lens. The same cut catches the light in the
+// keeper's cap and on the cooling tower. The long point faces down the bore.
+function crystal() {
+  return p('M-82 0L-50 -66L-8 -77L92 0L-8 77L-50 66Z', ice, 7) +
+    f('M-78 0L-49 -61L-39 -21L-9 -72L-6 -38L83 0L12 -9L-4 40L-46 59Z', cold) +
+    f('M-78 0L-40 21L-49 60Z M-46 60L-6 37L-9 71Z M-9 71L16 11L83 0Z', '#8761df') +
+    f('M16 -17L-3 -68L7 -59L29 -13Z', '#ff9e83') + f('M19 -4L78 0L19 5Z', glass) +
+    f('M17 16L-3 68L8 59L31 11Z', '#b38fff') +
+    f('M-46 -62L-11 -72L-38 -20Z M-37 22L-8 38L-45 59Z', glass) +
+    f('M-78 0L-38 -21L-40 21Z M-5 -69L76 -5L17 -17Z', '#fff') +
+    f('M-6 37L13 12L65 6L-7 66Z', '#c4acff') +
+    f('M-42 0L-8 -38L23 0L-8 38Z', '#fff') + line('M-34 -37L-10 -70L45 -27', ice, 5);
+}
+
+const spectrum = (length: number, pitch: number) => repeat(prism, (colour, j) =>
+  box(0, (j - 2.5) * pitch, length, pitch + .5, 0, colour, 0));
+
+function aurora(i: Tier) {
+  const metal = trim(i), s = i === 4 ? .7 : i === 5 ? .83 : i === 6 ? .92 : 1;
+  const frost = p('M-12 0L37 -5L-8 86L-6 44L-27 65Z', ice, 5) +
+    f('M-8 5L9 2L-22 55Z M15 4L28 0L-4 69Z', cold);
+  const glasshouse = p('M-178 -106H-115A100 106 0 0 1 -115 106H-178Z', navy) +
+    f('M-169 -95H-110A86 95 0 0 1 -110 95H-169Z', sea) +
+    f('M-163 -91H-111Q-47 -89 -29 -26L-95 -48L-161 -32Z', blue) +
+    line('M-148 -84H-103Q-71 -82 -51 -56', ice, 8) +
+    xy(-153, 0, spectrum(42, 31)) +
+    (i >= 5 ? repeat([-1, 1], sign => g(`scale(1 ${sign})`,
+      tube('M-171 105Q-81 144 -36 70', metal, 13) +
+      line('M-149 106Q-89 122 -46 75', ice, 4) +
+      (i >= 6 ? p('M-87 95L-32 115L-39 92L-13 93L-45 53Z', cold, 6) +
+        f('M-79 93L-37 107L-47 83L-21 88L-46 58Z', ice) : '') +
+      (i === 7 ? p('M-78 91L-12 105L-36 69L6 69L-46 44Z', metal, 6) +
+        f('M-64 85L-24 96L-48 66Z', '#b38fff') + line('M-41 55L-9 65', glass, 7) : ''))) : '') +
+    xy(-92, 0, crystal()) +
+    (i >= 5 ? repeat([0, 60, 120], a => xy(-102, 0,
+      line('M-24 0H24M-13 -7L-20 0L-13 7M13 -7L20 0L13 7', sea, 4), a)) : '') +
+    (i >= 6 ? mark(-61, -29, '#fff', 1.6) + mark(-126, 39, ice) +
+      line('M-153 91Q-92 100 -55 62', glass, 7) : '') +
+    (i === 7 ? repeat([-1, 1], v => g(`scale(1 ${v})`,
+      p('M-85 13L-4 63L-26 36Z', v === 1 ? '#b38fff' : '#ff9e83', 3) +
+      f('M-85 13L-8 59L-27 43Z', ice))) + f('M-80 -6L0 0L-80 6Z', ice) : '');
+  const base = facet('M-236 -41L-179 -113H-155V113H-179L-236 41Z', blue,
+    'M-235 3L-186 20L-170 101L-179 108L-234 40Z', 'M-227 -43L-182 -98L-198 -51Z') +
+    xy(-194, 0, band(0, 0, 249, 30, metal, outer) + band(0, 28, 216, 15, navy, 5), -90) +
+    box(-191, -88, 24, 176, 5, navy, 4) + xy(-188, 0, spectrum(18, 34)) +
+    line('M-184 -78V76', ice, 3) +
+    repeat([-1, 1], sign => xy(-180, 103 * sign, hub(0, 0, 17, 17, metal, 5) + stud(0, 0, sea, 7))) +
+    xy(-181, 88, frost, 58) + xy(-207, 67, g('scale(.62)', frost), 57) +
+    (i >= 6 ? xy(-138, 110, g('scale(.86)', frost), 69) + xy(-182, -81, g('scale(.68)', frost), 69) : '');
+  const len = 64 + i * 13;
+  return box(-len, -32, len + 87, 64, 12, navy, 7) +
+    xy(-len + 12, 0, spectrum(len - 19, 9) + line('M17 -23L2 14M34 -22L25 1', ice, 6)) +
+    repeat([-len + 5, -18], x => band(x, -39, 20, 78, metal, 6)) +
+    tube('M-38 -32V-57H49L85 -22', metal, 10) +
+    xy(reach(i), 0, g(`scale(${s})`, glasshouse + base)) +
+    hub(13, 0, 29, 29, metal, 6) + hub(13, 0, 19, 19, sea) + mark(13, 0, ice, 1.1);
+}
+
 function gun(i: Tier, build: Build) {
   const frost = build === 1, n = reach(i), tubeLength = 64 + i * 13;
   const grip = box(-15, -55, 30, 100, 6, l, outer) + band(0, 28, 38, 16, trim(i));
+  if (build === 2 && i >= 4) return grip + xy(0, -39, aurora(i));
   if (i < 5) {
     const length = tubeLength;
     const tank = box(-length, -30, length, 60, 14, navy, outer) +
@@ -124,11 +183,35 @@ function pack(i: Tier, build: Build, flying: boolean) {
     (i >= 4 ? hub(-8, 2, 32, 32, b) + hub(-8, 2, 23, 23, navy) + mark(-8, 2, ice) : '') +
     (i >= 5 ? repeat([-1, 1], v => xy(28 * v, -h, band(0, -36, 33, 46, m) + band(0, -42, 42, 15, metal) +
       (i >= 6 ? p('M-12 -44Q-26 -57 -7 -65Q-7 -88 11 -78Q31 -71 15 -56L8 -44Z', ice, inner) : ''))) : '') +
-    (frost ? repeat([-1, 1], v => band(-4, v * 51, 120, 12, navy)) : '') +
+    (build === 2 && i >= 5 ? xy(-26, 0, band(0, -82, 87, 166, navy, 7) +
+      xy(0, -68, spectrum(135, 13), 90) +
+      repeat([-83, 60], y => band(0, y, 96, 22, metal, 6)) +
+      hub(0, 0, 43, 50, sea, 6) + g('rotate(-90) scale(.48)', crystal())) :
+      frost ? repeat([-1, 1], v => band(-4, v * 51, 120, 12, navy)) : '') +
     (i === 7 ? line('M-40 -66V-32M-40 28V66', wl, 5) : '');
 }
+function radiator(i: Tier) {
+  const metal = trim(i), s = i === 7 ? 1 : i === 6 ? .84 : .7;
+  const fin = tube('M0 -16V-151', ml, 21) + line('M4 -33V-87', ice, 5) +
+    facet('M-34 -182L0 -250L34 -182L24 -81L0 -64L-24 -81Z', blue,
+      'M-30 -182L0 -240L-10 -170L-1 -75L-22 -86Z', 'M1 -241L31 -181L11 -165Z') +
+    p('M-28 -177L0 -200L28 -177L21 -89L0 -79L-21 -89Z', navy, 5) +
+    xy(0, -171, spectrum(78, 7), 90) + line('M12 -177L-12 -128M14 -159L4 -138', ice, 4) +
+    band(0, -104, 55, 18, metal, 5) + band(0, -183, 69, 14, metal, 5) +
+    (i >= 6 ? f('M-20 -189L0 -237L-6 -195Z', ice) : '');
+  return xy(0, -19, g(`scale(${s})`,
+    tube('M-80 -158A177 177 0 0 0 -80 158', metal, 13) +
+    line('M-80 -158A177 177 0 0 0 -80 158', ice, 4) +
+    repeat([-27, -59, -90, -121, -153], (a, j) => xy(0, 0,
+      g(j % 2 ? 'scale(.82)' : '', fin), a)) +
+    tube('M-151 8L-78 66L5 41', ml, 13) + tube('M-151 8L-110 41', metal, 21) +
+    hub(-151, 8, 18, 18, b) + stud(-151, 8, navy, 7) +
+    hub(0, 0, 44, 44, metal, 7) + hub(0, 0, 32, 32, navy)), -10);
+}
+
 function wings(i: Tier, build: Build) {
   if (i < 4) return '';
+  if (build === 2 && i >= 5) return radiator(i);
   const frost = i >= 5 && build === 1, metal = trim(i), n = i === 4 ? 3 : i - 1;
   const ray = (j: number) => {
     const len = [0, 0, 0, 0, 117, 181, 205, 228][i]! - (j % 2 ? 32 : 0) - (frost ? 30 : 0);
@@ -162,7 +245,10 @@ function helmet(i: Tier, build: Build) {
     (i >= 4 ? stud(-49, -24) + tube('M-52 -15Q-39 -1 -22 -12', b, 4) : '') +
     (i >= 5 ? band(22, y - 17, 27, 23, metal) + line('M11 -51H37', ice, 4) : '') +
     (i >= 6 ? mark(-32, -53, ice, .9) + line('M57 -62L67 -60', wl, 3) : '') +
-    (i === 7 ? line('M-62 -43Q-39 -63 -11 -62', w, 5) + hub(-54, 13, 17, 17, w) + mark(-54, 13, navy) : '');
+    (i === 7 ? line('M-62 -43Q-39 -63 -11 -62', w, 5) + hub(-54, 13, 17, 17, w) + mark(-54, 13, navy) : '') +
+    (build === 2 && i >= 5 ? xy(-59, -57, spectrum(80, 4), -7) +
+      xy(24, -61, hub(0, 0, 33, 33, metal, 6) + disc(0, 0, 26, navy) +
+        g('scale(.31)', crystal()), -90) : '');
 }
 function lantern(i: Tier) {
   return xy(63, 44, tube('M-17 -52L-2 -32V-20', b, 5) +

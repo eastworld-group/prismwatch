@@ -318,8 +318,8 @@ describe('a helper beside Rusty', () => {
     expect(Object.values(outfit.items)).toEqual(Array(6).fill({ set: 'rook', tier: 3 }));
     expect(outfit.partner).toEqual({ set: 'rook', rank: 2 });
     const loadout = [previewMain(outfit)];
-    expect(previewLoadout(outfit, loadout)).toEqual([{ weapon: 'siege-rocket', rank: 1 }, { weapon: 'arc-coil', rank: 1 }]);
-    expect(loadout).toEqual(['seeker-missiles', 'siege-rocket', 'arc-coil']);
+    expect(previewLoadout(outfit, loadout)).toEqual([{ weapon: 'seeker-missiles', rank: 1 }, { weapon: 'arc-coil', rank: 1 }]);
+    expect(loadout).toEqual(['siege-rocket', 'seeker-missiles', 'arc-coil']);
     const mixed = previewOutfit(new URLSearchParams('items=j7i3000b1&partner=nix:6'));
     expect(mixed.items.glove).toEqual({ set: 'bram', tier: 1 });
     expect(mixed.items.core).toBeNull();

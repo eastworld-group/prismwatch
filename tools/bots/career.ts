@@ -1,4 +1,4 @@
-import { ITEM_TIERS, SETS, SLOTS, type CreateSim, type GunId, type ItemTier, type Meta, type MetaAction, type RunResult, type Speed, type WeaponId } from '../../src/contracts';
+import { ITEM_TIERS, SETS, SLOTS, type CreateSim, type GunId, type ItemTier, type Meta, type MetaAction, type RunResult, type Save, type Speed, type WeaponId } from '../../src/contracts';
 import { FIRST_GUNS, FORMS, gunId, gunParts, HERO, MERGE, STAGES, TIER_NAMES } from '../../src/data';
 import { createMeta } from '../../src/meta';
 import { pieces, tierOf } from '../../src/meta/items';
@@ -93,7 +93,7 @@ export function spend(meta: Meta, plan: Plan, ledger?: { spent: number }): numbe
   }
 }
 
-export function career(createSim: CreateSim, player: number, length: number, bot: Bot, speed: Speed = 1, slugs = { fired: 0, hit: 0 }, fromStage?: number): Career {
+export function career(createSim: CreateSim, player: number, length: number, bot: Bot, speed: Speed = 1, slugs = { fired: 0, hit: 0 }, fromStage?: number, watch?: (save: Save, stage: number) => void): Career {
   const box = new Map<string, string>(), meta = createMeta({ getItem: (k) => box.get(k) ?? null, setItem: (k, v) => { box.set(k, v); } });
   const plan = planOf(player);
   const c: Career = { player, plan, slugs, samples: [], runs: [], tiers: {}, forms: {}, wins: {}, dry: 0 };
@@ -104,6 +104,7 @@ export function career(createSim: CreateSim, player: number, length: number, bot
       // Warm up naturally so later stages see earned gear, perks and coins.
       if (fromStage && stage < fromStage && i > 1000) throw Error('Could not reach stage ' + fromStage);
       const trace: Trace | undefined = fromStage && stage >= fromStage ? { offered: [], taken: [], seconds: 0 } : undefined;
+      watch?.(meta.save, stage);
       const before = meta.save, ledger = { spent: 0 };
       const result = simulate(createSim, bot, meta.runConfig({ seed: player * 1000 + i, stage, endless: false }), speed, trace);
       const { coins, newBest } = meta.finish(result), bought = spend(meta, plan, ledger);

@@ -71,12 +71,77 @@ function bastion(t: Tier) {
     xy(-149, 0, xy(113, 0, plate), 49);
 }
 
+// Stronghold's cutters ride a belt around the shield. Reverse the rake on
+// the return run, so both sides travel round the point in the same direction.
+function cutters(t: Tier, side: number) {
+  const tooth = p('M-7 -25L42 2L45 26L-6 9Z', t === 7 ? w : '#bac8cf', 6)
+    + f('M1 -16L39 4L41 20L28 4Z', wl) + f('M-3 -10L22 14L-1 7Z', ml);
+  const rail = 'M101 -88V58L0 145';
+  // A guard covers the return run beside Rusty's face.
+  const guard = facet('M94 -79H118V53L96 79L89 48Z', trim(t),
+    'M93 -74H104V54L96 71L92 48Z', 'M111 -75H116V48H111Z') +
+    line('M104 -52V24', t >= 6 ? spark : green, 7);
+  return g(`scale(${side} 1)`,
+    (side > 0 ? repeat([-81, -38, 5, 48], y => xy(106, y, tooth)) : '') +
+    repeat([0, 1], j => xy(84 - j * 40, 81 + j * 34, g(`scale(.87 ${side})`, tooth), 49)) +
+    tube(rail, m, 28) + line(rail, pine, 18) +
+    repeat([-79, -37, 5, 47], y => xy(101, y,
+      p('M-5 -12L6 -5L5 13L-5 6Z', t >= 6 ? spark : mint, 2), side < 0 ? 180 : 0)) +
+    line('M90 67L41 109M29 119L10 136', t >= 6 ? spark : mint, 8) +
+    (side < 0 ? guard : ''));
+}
+
+function keep(t: Tier) {
+  const metal = trim(t);
+  const port = p('M-55 41V-15Q-54 -52 0 -73Q54 -52 55 -15V41L0 90Z', metal, 7)
+    + p('M-43 34V-13Q-41 -44 0 -58Q41 -44 43 -13V34L0 72Z', is, 5)
+    + f('M-37 30V-10Q-37 -35 0 -50Q36 -35 37 -10V30L0 63Z', '#f45d18')
+    + f('M-33 25L-23 -10L-16 3L0 -39L10 -7L23 -20L34 23L0 56Z', sun)
+    + (t >= 6 ? f('M-19 24L-9 -4L-5 13L9 -15L20 21L0 45Z', wl)
+      + disc(0, 6, 68, 'url(#amber)', 0) : '')
+    + (t < 6 ? line('M-18 -46V47M0 -55V60M18 -46V47', is, 9) :
+      line('M-20 -43V-26M0 -53V-35M20 -43V-26', is, 8));
+  const high = t === 7 ? -163 : t === 4 ? -121 : -149;
+  const wallTop = `M-107 -78V-138H-72V-104H-51V${high}H-7V-104H22V-118H60V-99H106V-78L0 -92Z`;
+  const turret = band(0, -63, 25, 65, m, 6) + band(0, -65, 36, 19, metal, 6)
+    + line('M5 -41V-21', t >= 6 ? sun : ml, 6) +
+    hub(0, 0, 29, 26, m, 6) + hub(0, 0, 18, 16, metal) + stud(0, 0, t >= 6 ? hot : is, 9);
+  const turrets = p(wallTop, m) + f(`M-99 -132H-82V-89H-99Z M-45 ${high + 8}H-32V-100H-45Z`, is)
+    + repeat([-90, -29, 41], (x, j) => xy(x, [-138, high, -118][j]!,
+      band(0, 0, j === 1 ? 53 : 43, 19, metal, 5) + (t >= 6 ? line('M-10 8H10', sun, 5) : '')))
+    + (t === 7 ? xy(-29, -126, scale(.8, windowAt(0, 0, t))) + line('M-89 -112V-101', spark, 7) : '')
+    + (t >= 5 ? xy(-90, -118, scale(t === 7 ? 1.18 : .91, turret), 9) : '')
+    + e(41, -118, 19, 8, is, 5) + e(41, -119, 13, 4, t >= 6 ? sun : hot, 0)
+    + p('M-111 -93L0 -109L111 -93V-69L0 -83L-111 -69Z', metal, 6)
+    + line('M3 -102L97 -89', wl, 5);
+  return cutters(t, -1) + cutters(t, 1) +
+    p('M-91 -89H91V53L0 132L-91 53Z', green, 8) +
+    f('M-86 -84H0V124L-86 51Z', pine) + f('M7 -81H83V36L67 19L65 -60Z', mint) +
+    line('M-78 45L0 113L78 45', metal, 10) +
+    (t >= 5 ? repeat([-72, 72], x => windowAt(x, -49, t) + windowAt(x, 1, t)) :
+      repeat([-69, 69], x => band(x, -86, 23, 120, c, 6))) +
+    turrets + port +
+    repeat([-99, 99], x => repeat([-78, 53], y =>
+      hub(x, y, 20, 20, metal, 6) + stud(x, y, t === 7 ? spark : m, 9))) +
+    (t === 7 ? p('M-54 70L0 111L54 70L0 137Z', w, 5) + hub(0, 122, 17, 17, m) +
+      disc(0, 122, 9, spark, 3) : '');
+}
+
+function stronghold(t: Tier) {
+  const s = t === 4 ? .69 : t === 5 ? .81 : t === 6 ? .9 : 1;
+  return box(0, -65, 137, 54, 9, m, 7) +
+    xy(reach(t), -39, g(`scale(${s * .92} ${s})`, xy(-41, 118, keep(t))), 69) +
+    xy(-14, -67, scale(.85, cartridge(t, green, t >= 6 ? spark : mint))) +
+    hub(29, -46, 18, 18, trim(t), 6) + stud(29, -46, hot, 8);
+}
+
 function gun(t: Tier, build: Build) {
   const len = reach(t), metal = trim(t), fort = build === 1;
   const axle = len - 132 * size(t);
   const handle = box(-18, -40, 36, 86, 5, l, 7) + box(-23, 32, 46, 17, 6, metal)
     + box(-49, -65, 126, 48, 10, m, 7) + box(-50, -68, 19, 54, 4, metal)
     + tube('M0 33L89 12L98 -32', b, 11);
+  if (build === 2 && t >= 4) return handle + stronghold(t);
   if (t < 5) {
     const s = .36 + t * .07, x = len - 147 * s;
     const head = fort ? xy(len, 0, scale(.54 + t * .09, bastion(t))) : xy(x, 0, scale(s, saw(t))) +
@@ -108,8 +173,30 @@ function gun(t: Tier, build: Build) {
     + (t >= 4 ? stud(-32, -44, metal, 7) : '') + (t >= 6 ? line('M-10 -22H32', fort ? sun : spark, 4) : '');
 }
 
+// Armoured shutters slide out on a common toothed quadrant.
+function mill(t: Tier) {
+  const metal = trim(t);
+  const gate = p('M-35 -133H35L19 -39L0 -22L-19 -39Z', m, 6)
+    + f('M-30 -127H-14L-8 -43L-16 -48Z', is) + f('M15 -127H29L18 -67Z', ml)
+    + band(0, -135, 74, 22, metal, 5) + windowAt(0, -86, t)
+    + band(0, -60, 51, 14, metal);
+  const wheel = repeat([-146, -122, -98, -74, -50, -26], a => xy(0, 0,
+    p('M-31 -137L11 -190L37 -188L20 -136Z', t === 7 ? w : ml, 7)
+    + f('M-12 -147L13 -184H29Z', wl), a))
+    + p('M-56 -144A154 154 0 0 0 -56 144L24 73V-73Z', pine, 8)
+    + line('M-66 -126A142 142 0 0 0 -66 126', t >= 6 ? spark : mint, 8)
+    + repeat([-144, -108, -72, -36], a => xy(0, 0, gate, a))
+    + tube('M-118 0L-21 59L59 56', ml, 13) + tube('M-118 0L-67 31', metal, 22)
+    + hub(-118, 0, 16, 16, b) + stud(-118, 0, m, 7)
+    + hub(0, 0, 39, 39, metal, 7) + hub(0, 0, 25, 25, m) + stud(0, 0, spark, 13);
+  const x = t === 7 ? -55 : -38;
+  return xy(0, 0, tube(`M12 12L${x} -106L-18 -103`, m, 32) +
+    xy(x, -106, scale(size(t), wheel), 10), -24);
+}
+
 function wings(t: Tier, build: Build) {
   if (t < 4) return '';
+  if (build === 2 && t >= 5) return mill(t);
   if (t >= 5 && build === 1) {
     const shutter = band(0, -126, 66, 214, m, 7) + band(0, -138, 69, 21, trim(t), 6) + windowAt(0, -97, t) + band(0, -75, 69, 15, trim(t))
       + band(0, 24, 69, 15, trim(t)) + windowAt(0, -27, t) + stud(0, 31, b, 6);
@@ -135,7 +222,10 @@ function pack(t: Tier, build: Build, flying: boolean) {
     + tube('M-26 -61H-50Q-70 -60 -65 -35V23H-28', c, 12)
     + (t >= 2 ? gauge : band(0, -24, 98, 21, metal))
     + (t >= 3 ? band(0, -96, 62, 17, metal, 6) : '')
-    + (fort ? xy(-30, -42, stack, -24) : t >= 4 ? xy(0, -90, scale(.31, saw(t))) + tube('M-30 -88L-42 -18M28 -87L25 -13', is, 9) : '')
+    + (build === 2 && t >= 5 ? xy(-32, -38, stack + band(0, -128, 106, 17, green, 6)
+      + tube('M-29 -56L-38 19M28 -56L37 19', is, 10) +
+      xy(0, -42, scale(.35, saw(t))) + hub(0, 26, 34, 34, metal, 6) + windowAt(0, 24, t), -24) :
+      fort ? xy(-30, -42, stack, -24) : t >= 4 ? xy(0, -90, scale(.31, saw(t))) + tube('M-30 -88L-42 -18M28 -87L25 -13', is, 9) : '')
     + (t >= 5 ? band(0, 19, 90, 16, metal) : '')
     + (!fort && t >= 4 ? repeat([-66, -53, -40], y => xy(-38, y, box(-6, -8, 12, 17, 5, is, 2) + stud(0, 1, metal, 3), 6)) : '')
     + (t >= 6 ? steam(-56, -47) : '') + (t === 7 ? line('M-26 28H27', fort ? sun : spark, 6) : '');
@@ -162,7 +252,7 @@ function glove(t: Tier) {
     scale(.33 + size(t) * .78, forge) + (t >= 4 ? xy(-48, -21, hub(0, 0, 17, 17, metal) + stud(0, 0, ink, 7)) : '');
 }
 
-function helmet(t: Tier) {
+function helmet(t: Tier, build: Build) {
   const metal = trim(t);
   const crown = facet('M-73 -12Q-76 -85 -9 -83Q50 -83 63 -34L-21 -32Z', b,
     'M-71 -16Q-75 -60 -38 -73Q-57 -52 -28 -33Z', 'M-19 -77Q33 -79 51 -45L30 -52Z');
@@ -177,7 +267,10 @@ function helmet(t: Tier) {
     + (t >= 6 ? line('M39 -63L52 -74', mint, 4) + box(61, -83, 10, 30, 3, metal, 3) : '')
     + (t === 7 ? line('M-2 -103H30', wl, 5) : '');
   return crown + tube('M-54 12L-59 -46L-26 -74', metal, 14)
-    + hub(-55, 13, 21, 22, m) + stud(-55, 13, metal, 10) + xy(0, -16, scale(t < 4 ? .84 : t >= 5 ? 1.045 : 1, xy(0, 16, mask)), 6);
+    + hub(-55, 13, 21, 22, m) + stud(-55, 13, metal, 10) + xy(0, -16, scale(t < 4 ? .84 : t >= 5 ? 1.045 : 1, xy(0, 16, mask)), 6)
+    + (build === 2 && t >= 5 ? xy(-53, -49, scale(.21, saw(t)) + hub(0, 0, 14, 14, metal) + stud(0, 0, hot, 7)) +
+      xy(14, -91, p('M-54 0V-24H-31V-12H-13V-26H13V-12H31V-24H54V0Z', metal, 6) +
+        line('M-45 -5H45', t >= 6 ? sun : green, 4), 6) : '');
 }
 
 function tails(t: Tier, back: boolean) {

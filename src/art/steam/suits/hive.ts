@@ -46,9 +46,39 @@ function tesla(i: Tier) {
     (i === 4 ? bolt('M-143 58L-103 75L-108 55L-66 62L-44 33', 6) : '');
 }
 
+// Stormcaller. Two banks of launch tubes share the winding down the middle.
+// Keep the end of the glass terminal at the origin as the banks open out.
+function stormcaller(i: Tier) {
+  const t = trim(i), s = i === 4 ? .75 : i === 5 ? .86 : i === 6 ? .93 : 1;
+  const bank = p('M-186 0L-189 -61L-161 -92H-99L-50 -66L-60 -16Z', m) +
+    (i >= 5 ? facet('M-181 -58L-166 -107L-116 -119L-70 -91L-64 -57Z', c,
+      'M-180 -58L-166 -107L-147 -111L-163 -68Z', 'M-145 -110L-116 -117L-79 -94Z') : '') +
+    repeat([-164, -112, -60], x => xy(x, -56, cell(i), 90)) +
+    (i >= 5 ? repeat(i === 7 ? [-138, -86] : [-138], x => xy(x, -101, cell(i), 90)) : '');
+  const rack = g('scale(1 .88)', bank) + g('scale(1 -1)', bank);
+  const terminal = hub(-38, 0, 38, 38, ml, 7) + disc(-37, 0, 29, gold) +
+    disc(-34, -3, 23, spark, 0) + mark(-33, -4, wl, 1.4) +
+    (i >= 6 ? disc(-37, 0, 57, 'url(#amber)', 0) : '');
+  const discharge = bolt('M-30 -20L-17 -61L-34 -51L-42 -68', 5) +
+    (i >= 6 ? bolt(i === 7 ? 'M-38 -66L-53 -120L-64 -108L-108 -133L-106 -112L-120 -117' :
+      'M-38 -66L-60 -91L-63 -80L-116 -105', 6) : '');
+  return box(-42, -32, reach(i) - 24, 64, 10, m, 7) +
+    tube('M-12 -25L7 -53H58L73 -28', c, 10) +
+    band(-32, -39, 21, 78, t, 6) + xy(13, 0, scale(.64, jar(i, true)), 90) +
+    band(57, -36, 14, 72, t) +
+    xy(reach(i), 0, scale(s, rack +
+      box(-187, -22, 154, 44, 9, is, 6) + line('M-172 0H-43', gold, 27) +
+      line('M-172 -6H-52', wl, 6) +
+      repeat([-164, -132, -100, -69], (x, j) => xy(x, 0,
+        e(0, 0, 12, 43 - j * 3, t, 5) + line('M3 -19V13', i >= 6 ? spark : w, 6))) +
+      (i === 7 ? bolt('M-179 6L-131 -12L-138 11L-68 -5', 7) : '') +
+      terminal + g('scale(1 .88)', discharge) + g('scale(1 -1)', discharge)));
+}
+
 function gun(i:Tier,build:Build) {
   const d=reach(i), t=trim(i), electric=build===1;
   const grip = box(-13,-47,26,89,6,ls,7)+band(0,28,35,14,t);
+  if (build === 2 && i >= 4) return grip + xy(0, -39, stormcaller(i));
   if (i < 5) return grip + xy(0, -39,
     box(-40, -32, electric ? 84 : d - 58, 64, 9, m, 7) + band(-32, -36, 18, 72, t, 5) +
     xy(d, 0, electric ? tesla(i) : cluster(i)) +
@@ -93,7 +123,10 @@ function pack(i:Tier,build:Build,flying:boolean) {
   return (flying||i>=6?p('M-32 100L-11 163L-6 148L5 190L30 103Z',electric?spark:hot,4)+
     f('M-18 105L5 154L17 108Z',wl):'')+
     band(0,66,65,46,m,6)+band(0,91,87,22,t,5)+crown+boiler+
-    (electric?xy(-43,-8,jar(i,true))+xy(15,-9,jar(i,true)):
+    (build === 2 && i >= 5 ? xy(-36, -9, jar(i, true) +
+      p('M-48 0L-24 -39H24L48 0L24 39H-24Z', t, 6) +
+      disc(0, 0, 33, m) + cell(i) + bolt('M-35 -4L-22 -25L-15 -19L4 -34', 4)) :
+      electric?xy(-43,-8,jar(i,true))+xy(15,-9,jar(i,true)):
       i>=3?xy(-35,-12,box(-27,-38,54,76,17,is,5)+
       repeat([-17,12],y=>xy(0,y,scale(.5,cell(i))))+f('M-21 2L18 -31L23 -19L-21 14Z M-21 20L22 -12V-5L-21 26Z',w)):'')+
     (i>=6?line('M-32 102H30',sun,6)+tube('M-44 -74L-61 -101L-46 -126',c,11)+stud(-46,-126):'')+(i===7?stud(-28,59,w,7)+stud(17,59,w,7)+mark(-4,-125,wl,1.3):'');
@@ -114,8 +147,33 @@ function tower(i:Tier) {
     hub(0,0,49,49,ml,7)+disc(0,0,37,spark,4)+disc(5,-4,28,'#fffaa3',0)+
     mark(6,-5,wl,2.2)+disc(0,0,72,'url(#amber)',0);
 }
+// The racks pivot on the piston pins. A high conductor clears the radio cap.
+function stormWings(i: Tier) {
+  const t = trim(i), s = i === 7 ? 1 : i === 6 ? .89 : .76;
+  const pod = band(0, -181, 83, 192, m, 7) +
+    xy(0, -202, scale(.89, tower(i))) +
+    p('M-108 -120L-44 -98H44L108 -120L94 -14L0 49L-94 -14Z', m, 7) +
+    repeat([-1, 1], v => xy(69 * v, -106,
+      (i === 7 ? band(0, -59, 42, 69, c, 6) : '') +
+      repeat([0, 54], y => xy(0, y, scale(1.1, cell(i)))) +
+      (i === 7 ? xy(0, -54, scale(1.1, cell(i))) : ''), v * 13)) +
+    xy(0, -44, scale(1.24, cell(i))) + hub(0, 11, 23, 23, t, 6) + stud(0, 11, m, 10) +
+    (i >= 6 ? bolt('M-81 -97L-50 -64L-52 -86L-6 -67L22 -86L19 -69L72 -103', 6) : '');
+  const beam = tube('M0 0L-81 -93M0 0H183L215 -93', m, 34) +
+    tube('M-81 -82L-163 9L-25 22M215 -82L280 6L192 22', ml, 13) +
+    tube('M-163 9L-120 -39M280 6L255 -39', t, 19) +
+    repeat([-163, 280], x => hub(x, 7, 20, 20, t) + stud(x, 7, m, 8)) +
+    (i === 7 ? xy(-161, 7, scale(1.28, cell(i)), -17) : '');
+  const relay = xy(215, -93, scale(s, band(0, -117, 63, 132, m, 7) +
+    xy(0, -219, scale(.89, tower(i))) + xy(0, -104, cell(i)) +
+    xy(-42, -80, cell(i)) + xy(42, -80, cell(i))), -3);
+  return xy(0, 0, beam + xy(-81, -93, scale(s, pod), -17) + relay +
+    xy(32, -93 - 198 * s, bolt('M-166 5L-94 -34L-107 -9L-15 -42L-29 -14L56 -31L46 -11L117 -39L172 -20', i >= 6 ? 10 : 6)), -14);
+}
+
 function wings(i:Tier,build:Build) {
   if(i<4)return '';
+  if (build === 2 && i >= 5) return stormWings(i);
   const t=trim(i);
   const root=tube('M-43 2L42 -43L203 -48L267 3',m,38)+tube('M-41 -5L24 -40H197L251 -14',b,10);
   const frame=facet('M8 -3Q-124 -116 -197 -52Q-166 26 -18 21Z',m,
@@ -210,7 +268,11 @@ function helmet(i:Tier,build:Build) {
       (i>=6?e(0,0,49,16,'none',3)+line('M-38 -17Q-2 -32 39 -16',lamp,4):'')),-14);
   return facet('M-69 -10Q-86 -50 -42 -71L11 -79L51 -62L69 -36L3 -29Z',m,
     'M-65 -12L-62 -45L-26 -58L-33 -40L57 -46Z','M-7 -70L13 -74L44 -60L14 -58Z')+
-    (i===1?line('M-54 -38L-46 -29M-44 -44L-36 -35',w,3):antenna)+
+    (build === 2 && i >= 5 ? tube('M-52 2L-72 -60', t, 10) +
+      xy(-53, -67, p('M-59 0L-32 -28H34L61 0L34 26H-32Z', is, 6) +
+        line('M-49 0L-28 -21H30L51 0L29 19H-28Z', t, 5) +
+        bolt('M-38 6L1 -10L-5 10L41 -5', 6) + hub(-53, 0, 11, 11, honey), -14) :
+      i===1?line('M-54 -38L-46 -29M-44 -44L-36 -35',w,3):antenna)+
     p('M-64 -27L21 -48L83 -36L92 -27L36 -24L8 -30L-54 -12Z',shell(i),5)+
     (i>=3?line('M-46 -24L10 -39L65 -34',t,5):'')+
     (i>=4?hub(-52,10,26,26,t)+disc(-52,10,17,m)+mark(-52,10,lamp):'')+
