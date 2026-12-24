@@ -12,6 +12,7 @@ import { damage } from './damage';
 function field(robot: RobotId = 'rusty', auto = true) {
   const run = createBattle({ ...config, robot, loadout: ['popgun'] }, draft);
   run.empty = true;
+  run.quiet = !auto;
   run.state.weapons[0]!.cooldown = 1e9;
   run.state.aim.auto = auto;
   if (run.state.skill) run.state.skill.uses = 0;
@@ -39,11 +40,18 @@ it('fires by itself at a crowd, spends the charge and fills again', () => {
   expect(count(run, 'power-ready')).toBe(1);
 });
 
-it('does nothing by itself while the robot is switched off, and nothing at an empty sky', () => {
-  const off = field('rusty', false), empty = field();
-  crowd(off);
-  steps(off, 200); steps(empty, 200);
-  expect(count(off, 'power-fire') + count(empty, 'power-fire')).toBe(0);
+it('fires for a player who aims by hand too, and never at an empty sky', () => {
+  const hand = field('rook', false), empty = field();
+  hand.quiet = false;
+  crowd(hand);
+  hand.state.skill = { id: 'barrage', cooldown: 0, cooldownMax: 600, active: 0, uses: 1, usesMax: 1 };
+  hand.skill = { id: 'barrage', cooldown: 600, params: { missiles: 1, damage: 1, salvos: 1 } } as unknown as Battle['skill'];
+  for (let n = 0; n < 3; n++) addEnemy(hand, 100 + 20 * n, 500, 1e6);
+  steps(hand, 200); steps(empty, 200);
+  expect(count(hand, 'power-fire')).toBeGreaterThan(0);
+  expect(count(hand, 'skill')).toBeGreaterThan(0);
+  expect(hand.state.aim).toMatchObject({ x: TUNING.gun.x, y: 0, auto: false });
+  expect(count(empty, 'power-fire')).toBe(0);
 });
 
 it('makes every third shot golden', () => {

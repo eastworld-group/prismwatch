@@ -23,7 +23,7 @@ function warn(id: string, seed = 0, ascension = 0, second = false) {
   const { stage, index } = attacks.find(a => a.id === id)!;
   const run = createBattle({ ...config, stage, seed, ascension, loadout: ['popgun'] }, stub);
   const s = run.state;
-  run.empty = true;
+  run.empty = run.quiet = true;
   s.hp = s.maxHp = CITY;
   s.weapons[0]!.cooldown = 1e6;
   s.wave = TUNING.waves;
@@ -141,9 +141,10 @@ it('halves the damage for a half-filled Pour and extends only the second-phase s
 it('moves each bubble at its own speed', () => {
   const run = warn('slag-bubbles');
   const { marks, warnTicks } = run.state.boss!.attack!;
-  const start = marks.map(m => m.y);
+  const { y } = run.state.enemies;
+  const start = marks.map(m => m.y - y[0]!);
   advance(run, warnTicks / 3);
-  expect(marks.map((m, i) => m.y - start[i]!)).toEqual([52, 82, 112]);
+  expect(marks.map((m, i) => Math.round(m.y - y[0]! - start[i]!))).toEqual([52, 82, 112]);
 });
 
 it('requires the reflection around the moving boss, even when its phase changes', () => {
