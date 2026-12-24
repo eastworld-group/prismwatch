@@ -19,3 +19,4 @@ export * from './tuning';
 export * from './turrets';
 export * from './twists';
 export * from './weapons';
+export { ENDLESS_RHYTHM, RHYTHM, rhythmOf } from './rhythm';

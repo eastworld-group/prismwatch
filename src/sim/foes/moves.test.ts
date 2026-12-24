@@ -70,7 +70,7 @@ it.each(FIGHTS)('$name keeps every mark and every line on the field, in all phas
     while (boss!.attack) {
       const [a, ...rest] = boss!.attack.marks;
       // From the Moon on a finger never has to choose between two marks.
-      if (def.finale) rest.forEach((m, i) => [a!, ...rest].slice(0, i + 1).forEach(o => expect((m.x - o.x) ** 2 + (m.y - o.y) ** 2, boss!.attack!.id).toBeGreaterThanOrEqual(90 ** 2 - 1e-6)));
+      if (def.finale) rest.forEach((m, i) => [a!, ...rest].slice(0, i + 1).forEach(o => expect((m.x - o.x) * (m.x - o.x) + (m.y - o.y) * (m.y - o.y), boss!.attack!.id).toBeGreaterThanOrEqual(8100 - 1e-6)));
       for (const m of boss!.attack.marks) {
         // A closed mark may still wait outside.
         if (m.open) expect(Math.min(m.x, FIELD_W - m.x), boss!.attack.id).toBeGreaterThanOrEqual(m.radius - 1e-9);

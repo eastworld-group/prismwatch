@@ -29,7 +29,12 @@ function play(place: (typeof FIGHTS)[number], strength = 0.95) {
     s.weapons.push({ weapon: 'cryo-beam', rank: 4, cooldown: 0, targets: [], ramp: 0, end: null });
   }
   const hashes = [];
-  if (place.endless) run.growth = 1;
+  if (place.endless) {
+    // So deep in Endless it has grown past all measure. Here it is as strong as the last boss of that stage.
+    step(run);
+    const life = def.hp * TUNING.stageHp[stage - 1]! * TUNING.bossHp[stage - 1]!;
+    s.enemies.hp[0] = s.enemies.maxHp[0] = life;
+  }
   for (let n = 0; n < 8000 && s.phase === 'combat' && !run.bosses.length; n++) {
     const warning = s.boss?.attack;
     const mark = warning && warning.tick >= 24 && warning.marks.find((m, i) =>

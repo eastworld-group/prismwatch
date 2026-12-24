@@ -1,6 +1,7 @@
 import type { BossId, CardEffect, EnemyId, FlatId, StageDef, StatId, TwistId } from '../contracts';
 import { BOSSES } from './bosses';
 import { ENEMIES, FOES } from './enemies';
+import { rhythmOf } from './rhythm';
 
 export const WAVE = { initial: 16, increment: 4, elitePoints: 12, eliteEvery: 5, endlessGrowth: 1.22 } as const;
 export const waveBudget = (wave: number) => WAVE.initial + WAVE.increment * wave;
@@ -149,7 +150,10 @@ const TROPHIES: readonly (readonly [string, CardEffect])[] = [
   ['+18% fire rate', stat('fire-rate', 0.18)], ['+15% energy', stat('energy', 0.15)], ['+300% damage', stat('damage', 3)],
   ['+500% damage, and 2 more rerolls each run', both(stat('damage', 5), flat('rerolls', 2))],
 ];
-export const STAGES: readonly StageDef[] = PLACES.map((place, i) => ({ ...place, trophy: { text: TROPHIES[i]![0], effect: TROPHIES[i]![1] } }));
+export const STAGES: readonly StageDef[] = PLACES.map((place, i) => {
+  const shapes = rhythmOf(place.id, place.waves);
+  return { ...place, waves: place.waves.map((wave, w) => ({ ...wave, shape: shapes[w]! })), trophy: { text: TROPHIES[i]![0], effect: TROPHIES[i]![1] } };
+});
 
 /** Every tenth stage is a big one, whatever world it lies in: its trophy, and a Prime chest. */
 export const BIG_STAGE = 10;
