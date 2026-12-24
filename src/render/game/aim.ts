@@ -1,13 +1,10 @@
 import type { AimState } from '../../contracts/sim';
 import { TUNING } from '../../data/tuning';
 import type { Atlas } from './atlas';
-import { grid } from './pixels';
 import { BLUE, clamp, ICE, type Layers, WHITE } from './paint';
 
 const SIDES = [-1.15, 1.15] as const;
 const LENGTH = 1500, STRIPS = 14, BENT = 2;
-/** How far the row of dashes runs, and the room from one to the next. */
-const REACH = 760, GAP = 24;
 /** The drawn muzzle lies a little beside the true line of fire. The guide and the slugs join it over this distance, in the same way. */
 export const JOIN = 220;
 /** The gun turns this far to each side: 80 degrees. */
@@ -25,7 +22,7 @@ export class Aim {
 
   /** `beam`: the main gun is a steady beam, which already shows where it points. */
   draw(aim: AimState, muzzle: { readonly x: number; readonly y: number }, locked: boolean, byHand: boolean, beam: boolean, time: number, dt: number): void {
-    const { gun, lock } = TUNING, { under } = this.layers, { solid, glow } = this.atlas, turn = angleTo(aim.x, aim.y), dx = Math.sin(turn), dy = -Math.cos(turn);
+    const { gun, lock } = TUNING, { under } = this.layers, { solid, soft, glow } = this.atlas, turn = angleTo(aim.x, aim.y), dx = Math.sin(turn), dy = -Math.cos(turn);
     this.hold = clamp(this.hold + (locked ? dt * 8 : -dt * 5), 0, 1);
     // The robot turns the gun itself, so its line is only a hint.
     const bright = (byHand ? 1 : 0.36) * (0.8 + 0.2 * this.hold);
@@ -40,12 +37,17 @@ export class Aim {
     }
     under.sprite(glow, muzzle.x, muzzle.y, 0.3, 0.3, 0, BLUE, 0.7 * bright);
     if (beam) return;
-    // One row of short dashes from his muzzle to where the gun points. They run out and fade on the way.
-    const { unit } = grid;
-    const run = (time * 90) % GAP, tint = this.hold > 0.5 ? WHITE : ICE;
-    for (let at = 14 + run; at < REACH; at += GAP) {
-      const fade = (1 - at / REACH) * Math.min(1, (at - 14) / 20 + 0.2);
-      under.line(solid, px(at), py(at), px(at + unit * 5), py(at + unit * 5), unit * 1.5, unit * 1.5, tint, 0.62 * bright * fade, 0.62 * bright * fade);
+    // One thin beam of light from his muzzle to where the gun points. It bends where it joins the line of fire.
+    const mx = muzzle.x + dx * 4, my = muzzle.y + dy * 4, core = this.hold > 0.5 ? WHITE : ICE;
+    for (const [x, y, to, end] of [[mx, my, JOIN, 1], [px(JOIN), py(JOIN), LENGTH, 0.45]] as const) {
+      const start = bright, stop = bright * end;
+      under.line(soft, x, y, px(to), py(to), 5, 5, BLUE, 0.75 * start, 0.75 * stop);
+      under.line(soft, x, y, px(to), py(to), 1.9, 1.9, core, start, stop);
+    }
+    // Light runs out along it: this is the way it fires.
+    for (let i = 0; i < 3; i++) {
+      const f = (time * 0.55 + i / 3) % 1, at = JOIN + f * 900;
+      under.line(soft, px(at), py(at), px(at + 34), py(at + 34), 1, 4.5, WHITE, 0, 0.8 * (1 - f) * bright);
     }
   }
 }

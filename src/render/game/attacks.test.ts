@@ -32,22 +32,27 @@ function pool(...kinds: number[]): ProjectilePool {
 }
 
 describe('missiles', () => {
-  it('draws a fat queen, a smaller mini and a fading curved chain of puffs', () => {
-    const { draw, wipe, sprites } = setup(), p = pool(MISSILE, MINI, QUEEN);
+  it('draws a fat queen, a smaller mini and a glowing trail that follows the curve and fades out', () => {
+    const { draw, wipe, sprites, layers } = setup(), p = pool(MISSILE, MINI, QUEEN);
     draw(p);
     const [regular, queen] = sprites('shots', 'missile');
     expect(queen![3]).toBeCloseTo(regular![3] * 2.2);
     expect(sprites('shots', 'mini-missile')[0]![3]).toBeLessThan(regular![3]);
-    expect(sprites('trails', 'flame')[2]![3]).toBeGreaterThan(sprites('trails', 'flame')[0]![3] * 2.2);
+    expect(sprites('trails', 'glow')[2]![3]).toBeGreaterThan(sprites('trails', 'glow')[0]![3] * 2);
     p.count = 1;
     for (let i = 1; i <= 14; i++) { wipe(); p.x[0] = 122 + i * i; p.y[0] = 300 - i * 10; draw(p); }
-    const smoke = sprites('ground', 'smoke');
-    expect(smoke.length).toBeGreaterThan(5);
-    for (const [, x, y] of smoke) expect(x).toBe(122 + ((300 - y) / 10) ** 2);
-    expect(smoke[0]![7]).toBeLessThan(smoke.at(-1)![7]);
+    const trail = () => layers.trails!.quad.mock.calls, light = trail().map(q => q[11] as number);
+    expect(trail().length).toBeGreaterThan(5);
+    for (const q of trail()) {
+      const x = ((q[5] as number) + (q[7] as number)) / 2, y = ((q[6] as number) + (q[8] as number)) / 2;
+      expect(Math.abs(x - 122 - ((300 - y) / 10) ** 2)).toBeLessThan(0.01);
+    }
+    // Thin and dark at its end, bright at the missile, and no smoke.
+    expect(light).toEqual([...light].sort((a, b) => a - b));
+    expect(sprites('ground', 'smoke')).toHaveLength(0);
     p.count = 0;
     for (let i = 0; i < 10; i++) { wipe(); draw(p); }
-    expect(sprites('ground', 'smoke')).toHaveLength(0);
+    expect(trail()).toHaveLength(0);
   });
 
   it('replaces a group of hits with one larger round pop and leaves later beats separate', () => {

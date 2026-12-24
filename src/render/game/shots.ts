@@ -62,7 +62,7 @@ const LOOK = [
   { gap: 9, width: 0, tint: BLUE, hot: 0xd6f1ff, flame: 0 },
   { gap: 12, width: 34, tint: 0xc98a4a, hot: 0xffd9a0, flame: 0 },
   { gap: 6, width: 7, tint: AMBER, hot: 0xfffbd6, flame: 0 },
-  { gap: 12, width: 14, tint: GREEN, hot: 0xffedac, flame: 0.7 },
+  { gap: 12, width: 14, tint: GREEN, hot: 0xd9ffe0, flame: 0.4 },
   { gap: 14, width: 0, tint: 0x5dff9e, hot: 0xe9fff2, flame: 0 },
   { gap: 14, width: 0, tint: BLUE, hot: 0xe4f6ff, flame: 0 },
 ] as const;
@@ -203,7 +203,7 @@ export class Shots {
       const look = LOOK[v.kind]!, last = (v.head + POINTS - 1) % POINTS, dx = x - v.tx[last]!, dy = y - v.ty[last]!;
       if (dx * dx + dy * dy >= look.gap * look.gap * WORLD * WORLD) this.remember(v, x, y);
 
-      this.trail(v, 1, step, light, quiet);
+      this.trail(v, 1, step, light);
       const body = this.bodies[v.kind]!, width = previewWidth?.[i] || (v.kind === BLADE || v.kind === BOULDER ? pool.size?.[i] || undefined : undefined);
       const flick = this.calm ? 1 : 0.88 + 0.12 * Math.sin(v.age * 49 + id);
       if (swarm(v.kind) || v.kind === ROCKET) {
@@ -213,8 +213,10 @@ export class Shots {
         const size = heavy && !wall ? rocketScale(width || this.splash) : v.kind === MINI ? 0.52 : big ? WORLD * 2.2 : WORLD;
         const flame = size * flick, back = size * 19;
         const bx = x - Math.sin(v.turn) * back, by = y + Math.cos(v.turn) * back;
-        layers.trails.sprite(atlas.flame, bx, by, (big ? 0.66 : 0.5) * size, 0.4 * flame, v.turn + Math.PI, 0xffad35, 1);
-        if (!quiet || big || heavy) layers.trails.sprite(atlas.glow, bx, by, 0.28 * flame, 0.47 * flame, v.turn, 0xfff7b0, 0.92);
+        if (heavy) {
+          layers.trails.sprite(atlas.flame, bx, by, 0.5 * size, 0.4 * flame, v.turn + Math.PI, 0xffad35, 1);
+          layers.trails.sprite(atlas.glow, bx, by, 0.28 * flame, 0.47 * flame, v.turn, 0xfff7b0, 0.92);
+        } else layers.trails.sprite(atlas.glow, bx, by, look.flame * 0.62 * flame, look.flame * flame, v.turn, look.hot, 0.95);
         layers.shots.sprite(body, x, y, size, size, v.turn, WHITE, 1);
       } else if (v.kind === BOUNCE) {
         const tx = x - Math.sin(v.turn) * 34, ty = y + Math.cos(v.turn) * 34;
@@ -265,7 +267,7 @@ export class Shots {
       const v = this.embers[i]!;
       v.fade -= dt / FADE;
       if (v.fade <= 0) { this.spare.push(v); continue; }
-      this.trail(v, v.fade, step, light, quiet);
+      this.trail(v, v.fade, step, light);
       this.embers[kept++] = v;
     }
     this.fading = kept;
@@ -309,23 +311,8 @@ export class Shots {
   }
 
   /** One ribbon from tail to nose. Neighbouring pieces share their corners, so curves show no gaps. */
-  private trail(v: ShotView, fade: number, step: number, light: number, quiet: boolean): void {
+  private trail(v: ShotView, fade: number, step: number, light: number): void {
     if (v.kind === BLADE || v.kind === BOUNCE || v.kind === RING || v.kind === WAVE) return;
-    if (swarm(v.kind)) {
-      const { trails, ground } = this.layers, { smoke, soft } = this.atlas;
-      const size = v.kind === QUEEN ? 1.65 : v.kind === MINI ? 0.72 : 1;
-      // A short hot wake, then soft puffs left at turns along the path.
-      const last = (v.head + POINTS - 1) % POINTS;
-      const back = Math.min(24 * size, 12 * v.n);
-      trails.line(soft, v.tx[last]! - Math.sin(v.turn) * back, v.ty[last]! + Math.cos(v.turn) * back, v.x, v.y, 4 * size, 12 * size, 0xffbc61, 0, 0.68 * fade * light);
-      if (quiet) return;
-      for (let k = v.n; k > 0; k--) {
-        const at = (v.head + POINTS - k) % POINTS, f = (POINTS + 1 - k) / POINTS;
-        const scale = (0.64 - 0.34 * f + 0.2 * (1 - fade)) * size;
-        ground.sprite(smoke, v.tx[at]!, v.ty[at]!, scale, scale, at * 2, 0xdde8d9, f * fade * light * settings.effects * 0.72);
-      }
-      return;
-    }
     const { px, py } = this, { soft } = this.atlas, trails = v.kind === BOLT ? this.layers.foeLight : this.layers.trails, look = LOOK[v.kind]!;
     let n = 0;
     for (let k = v.n; k > 0; k -= step) {

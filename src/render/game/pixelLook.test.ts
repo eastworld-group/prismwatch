@@ -33,10 +33,10 @@ describe('the guide of the gun', () => {
   it.each([0, 0.6, -1.1])('lies on the way of the slugs at every distance, aiming at %s', turn => {
     const { spies, layers } = board(), dx = Math.sin(turn), dy = -Math.cos(turn), aim = { x: gun.x + dx * 400, y: gun.y + dy * 400, auto: false, handUntil: 0 };
     new Aim(atlas, layers).draw(aim, muzzle, false, true, false, 0, 0.016);
-    const dashes = spies.under.line.mock.calls;
-    expect(dashes.length).toBeGreaterThan(20);
-    for (const [, x, y] of dashes) {
-      // How far along the true line this dash belongs, first where the line still bends.
+    const beam = spies.under.line.mock.calls.filter(([, x, y]) => Math.hypot(x - muzzle.x, y - muzzle.y) > 5);
+    expect(beam.length).toBeGreaterThan(4);
+    for (const [, x, y] of beam) {
+      // How far along the true line this piece of the beam begins.
       let away = (x - gun.x) * dx + (y - gun.y) * dy;
       const drift = (muzzle.x - gun.x) * dx + (muzzle.y - gun.y) * dy;
       if (away < JOIN) away = (away - drift) / (1 - drift / JOIN);

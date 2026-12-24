@@ -6,9 +6,9 @@ import { POWER } from '../../data/power';
 import { LIGHTNING, type Arcs } from './arcs';
 import type { Atlas } from './atlas';
 import type { Effects } from './effects';
-import { drawBit, grid, snap } from './pixels';
+import { drawBit } from './pixels';
 import { bladePic, rocketScale } from './shots';
-import { AMBER, clamp, extent, FILL, ICE, type Layers, lerp, WHITE } from './paint';
+import { AMBER, arc, clamp, extent, FILL, ICE, type Layers, lerp, WHITE } from './paint';
 
 const GOLD = 0xffd34d, SHOT = { ball: 0xffb45a, rocket: 0xff6a4a, beam: 0xff5a47, disc: 0x74c8ff } as const;
 export const FAMILY: Readonly<Record<FamilyId, number>> = { fire: 0xff7a3c, ice: 0x8fe4ff, shock: 0xffe14d, blast: 0xff5f72, swarm: 0x7bea6a, force: 0xc79bff, city: 0x5fd6b4 };
@@ -88,16 +88,8 @@ export class Power {
   private charge(p: PowerState, muzzle: Point, heart: Point, time: number): void {
     const { marks, fx } = this.layers, { solid, soft, glow } = this.atlas, golden = (p.shots + 1) % POWER.golden === 0, tint = golden ? GOLD : SHOT[p.kind];
     const from = -Math.PI * 0.86, sweep = Math.PI * 0.72;
-    // A row of small blocks on the grid of the sprites, dark until they are charged.
-    const { unit } = grid, blocks = 15, full = p.charge >= 1, block = (n: number, size: number, colour: number, a: number) => {
-      const t = from + (sweep * (n + 0.5)) / blocks, k = (size * unit) / solid.w;
-      marks.sprite(solid, snap(heart.x + Math.cos(t) * 92), snap(heart.y + Math.sin(t) * 92), k, k, 0, colour, a);
-    };
-    for (let i = 0; i < blocks; i++) {
-      const on = p.charge * blocks > i + 0.5;
-      block(i, 5, 0x0b1018, on ? 0.9 : 0.5);
-      if (on) block(i, 3, full && Math.sin(time * 9 - i * 0.5) > 0.4 ? WHITE : tint, 1);
-    }
+    arc(marks, solid, heart.x, heart.y, 88, 94, from, from + sweep, 18, 0x0d1c22, 0.55);
+    if (p.charge > 0.01) arc(marks, solid, heart.x, heart.y, 88, 94, from, from + sweep * p.charge, 18, tint, p.charge < 1 ? 0.6 : 0.8 + 0.2 * Math.sin(time * 9));
     if (!p.windup || !p.to) return;
     const f = clamp(p.windup / POWER.windup, 0, 1);
     fx.sprite(glow, muzzle.x, muzzle.y, 0.4 + f * 1.3, 0.4 + f * 1.3, 0, tint, f);
