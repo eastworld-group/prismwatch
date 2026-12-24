@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { SPRITES } from '../../art/pixel/manifest';
-import { mouth, pieces, type Move, type Piece } from '../../art/pixel/pose';
+import { throwsIt } from '../../art/pixel/looks';
+import { mouth, opal, OPAL_LIGHT, pieces, type Move, type Piece } from '../../art/pixel/pose';
 import type { PixelSprite } from '../../art/pixel/types';
 import type { Phase } from '../../contracts/sim';
 import type { Atlas } from './atlas';
@@ -22,8 +23,8 @@ const FLASH: readonly (readonly (readonly [number, number, number, number])[])[]
 const FLASH_LIFE = 0.11;
 /** How long the pose of a shot holds at least, so that a fast weapon does not flicker. */
 const HOLD = 0.13;
-/** These throw what they hold: the hand stays empty a little longer, and then full for at least as long as `REST`. */
-const THROWS = /^rusty\/(nix|nix-void|rook-boulder|bram)$/, EMPTY = 0.26, REST = 0.5;
+/** Some throw what they hold: the hand stays empty a little longer, and then full for at least as long as `REST`. */
+const EMPTY = 0.26, REST = 0.5;
 
 /** Rusty as one sprite of true pixels. He stands, breathes, kicks back and hops in whole sprite pixels, and never turns or stretches. */
 export class PixelRusty {
@@ -50,16 +51,16 @@ export class PixelRusty {
   private readonly parts: Piece[] = [];
   private readonly layer: QuadLayer;
 
-  static async load(scene: Phaser.Scene, name: string, atlas: Atlas, atlasKey: string, calm: () => boolean): Promise<PixelRusty | null> {
+  static async load(scene: Phaser.Scene, name: string, atlas: Atlas, atlasKey: string, calm: () => boolean, shimmers = false): Promise<PixelRusty | null> {
     const look = SPRITES[name];
     if (!look || !await loadSheet(scene, look.sheet)) return null;
     if (look.scarf && !await loadSheet(scene, look.scarf.sheet)) return null;
     const fire = SPRITES[`${name}!`];
     if (fire) await loadSheet(scene, fire.sheet);
-    return new PixelRusty(scene, sprite(name)!, sprite(`${name}!`), THROWS.test(name), atlas, atlasKey, calm);
+    return new PixelRusty(scene, sprite(name)!, sprite(`${name}!`), throwsIt(name), atlas, atlasKey, calm, shimmers);
   }
 
-  private constructor(scene: Phaser.Scene, private readonly rest: PixelSprite, private readonly fire: PixelSprite | null, private readonly throws: boolean, private readonly atlas: Atlas, atlasKey: string, private readonly calm: () => boolean) {
+  private constructor(scene: Phaser.Scene, private readonly rest: PixelSprite, private readonly fire: PixelSprite | null, private readonly throws: boolean, private readonly atlas: Atlas, atlasKey: string, private readonly calm: () => boolean, private readonly shimmers: boolean) {
     this.layer = new QuadLayer(scene, atlasKey, 90, 6, false);
     this.draw(0, 0, 0, 0, 'combat');
   }
@@ -96,6 +97,11 @@ export class PixelRusty {
     layer.clear();
     const red = this.hurt > 0.5, tint = red ? 0xff9c8c : lost && this.slump > 0.5 ? 0xb4b4c4 : this.lit > 0.2 ? WHITE : this.shade;
     for (const p of parts) stamp(layer, piece(p.sheet, p.x, p.y, p.w, p.h, facing < 0), x0 + (facing > 0 ? p.dx : -p.dx - p.w) * unit, y0 + p.dy * unit, tint, 1, TINT);
+    // Over him, but not over the strips of his scarf.
+    if (this.shimmers && !lost) for (const p of parts) {
+      if (p.w > 6) opal(p.y, p.h, move.calm ? 0 : time, 1, (y, h, light) =>
+        stamp(layer, piece(p.sheet, p.x, y, p.w, h, facing < 0), x0 + (facing > 0 ? p.dx : -p.dx - p.w) * unit, y0 + (p.dy + y - p.y) * unit, light, OPAL_LIGHT, FILL));
+    }
     const at = mouth(look, move);
     this.muzzle.x = x0 + at.x * facing * unit;
     this.muzzle.y = y0 + at.y * unit;

@@ -15,19 +15,25 @@ const WEAPONS: Readonly<Record<string, readonly [string, string]>> = {
 };
 /** The first weapon of each set. */
 const FIRST: Readonly<Record<string, string>> = { rook: 'rocket', juno: 'laser', nix: 'blade', hive: 'swarm', isla: 'prism', bram: 'saw', cosmo: 'ray' };
-const TIERS = ['', 'd', 'c', 'b', 'a', 's', 'ss', 'sss', 'legendary', 'mythic'];
+/** From these tiers on he looks fine, and then grand. The items change at the same steps. */
+const FINE = 4, GRAND = 7, MYTHIC = 9;
 
-/** The pictures that fit, best first: a scrap suit, then the outfit of his weapon, then the great suits of the last tiers. */
+/** The pictures that fit, best first. He always holds the weapon he wears: plain, fine or grand. Only bare hands get the popgun suit. */
 export function wishes({ robot, build, items }: Wears): string[] {
   const tier = items.gun?.tier ?? 0;
-  if (!robot || tier < 2) return ['d'];
-  const suits = (from: number) => TIERS.slice(1, Math.min(from, TIERS.length - 1) + 1).reverse();
-  if (tier === 2) return suits(2);
-  const held = build ? WEAPONS[robot]?.[build - 1] : undefined, outfit = held ? [`${robot}-${held}`, robot] : [robot];
-  if (tier < 6) return [...outfit, ...suits(tier)];
-  if (tier < 8) return [...suits(tier).slice(0, tier - 5), ...outfit, ...suits(5)];
-  return [...(tier > 8 ? ['mythic'] : []), `legendary-${robot}`, 'legendary', 'sss', ...outfit, ...suits(6)];
+  if (!robot || !tier) return ['d'];
+  const later = build ? WEAPONS[robot]?.[build - 1] : undefined, fine = later ? `${robot}-${later}` : robot;
+  // Special weapons begin with the fine look. Below it they work like the first weapon, and so he holds that one.
+  if (tier < FINE) return [`plain-${robot}-${later && build !== 2 ? later : FIRST[robot]}`, 'c', 'd'];
+  if (tier < GRAND) return [fine, robot, 'c', 'd'];
+  return [...(tier >= MYTHIC && !later ? [`mythic-${robot}`] : []), `legendary-${fine}`, fine, `legendary-${robot}`, robot, 'c', 'd'];
 }
+
+/** A Mythic weapon without a picture of its own shimmers like opal. */
+export const opalOf = ({ items }: Wears, look: string | null): boolean => (items.gun?.tier ?? 0) >= MYTHIC && !!look && !look.startsWith('rusty/mythic-');
+
+/** Looks whose weapon leaves the hand with the shot. */
+export const throwsIt = (look: string): boolean => /^rusty\/(?:plain-|legendary-|mythic-)?(?:nix(?:-blade|-void)?|rook-boulder|bram(?:-saw)?)$/.test(look);
 
 /** Rusty's sprite for what he wears, `rusty/…`, or null while there is no picture at all. */
 export function lookOf(outfit: Wears, have: Readonly<Record<string, PixelSprite>> = SPRITES): string | null {

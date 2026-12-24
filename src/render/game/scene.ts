@@ -65,6 +65,8 @@ export interface Costume {
   readonly art: CharacterArt; readonly key: string; readonly look: LookName; readonly partner: Outfit['partner'];
   /** His pixel sprite, or null for the older drawing. */
   readonly rusty: string | null;
+  /** With the shimmer of a Mythic weapon over him. */
+  readonly opal?: boolean;
   /** Decides the world behind the fight. Null keeps the one that is there. */
   readonly stage: number | null;
 }
@@ -216,9 +218,9 @@ export class BattleScene extends Phaser.Scene {
         loadEnemies(next.look);
         this.worn.look = next.look;
       }
-      const wanted = next.rusty ?? next.key;
+      const wanted = next.rusty ? `${next.rusty}${next.opal ? ' opal' : ''}` : next.key;
       if (wanted !== this.worn.key) {
-        const pixel = next.rusty ? await PixelRusty.load(this, next.rusty, this.atlas, ATLAS, () => this.still.matches) : null;
+        const pixel = next.rusty ? await PixelRusty.load(this, next.rusty, this.atlas, ATLAS, () => this.still.matches, next.opal) : null;
         const robot = pixel ?? await Robot.load(this, next.art, next.key, this.ratio);
         this.robot?.destroy();
         this.robot = robot;

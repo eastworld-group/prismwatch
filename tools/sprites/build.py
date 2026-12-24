@@ -24,7 +24,7 @@ ENGINE = hashlib.sha256((Path(__file__).parent / 'pixel.py').read_bytes()).hexdi
 def masters():
     given = sys.argv[sys.argv.index('--masters') + 1] if '--masters' in sys.argv else os.environ.get('PIXEL_MASTERS')
     for place in ([Path(given)] if given else [ROOT / 'docs/design/pixel', ROOT.parent / 'v12-pixel/docs/design/pixel']):
-        if (place / 'hero').is_dir():
+        if (place / 'hero/tiers').is_dir():
             return place
     return None
 
@@ -70,7 +70,7 @@ def jobs(base):
         size = dict(whole=side) if isinstance(side, tuple) else dict(longest=side)
         yield f'{prefix}/{name}', find(base, name, folder), sheet, dict(size, kind='thing', optional=prefix in ('icon-plain', 'icon-grand'))
     for name, side in table.FRAMES.items():
-        yield f'frame/{name}', find(base, name, 'items/frames'), 'frames', dict(kind='thing', longest=side)
+        yield f'frame/{name}', find(base, name, 'items/frames'), 'frames', dict(kind='thing', longest=side, **({'ramp': table.RAMPS[name]} if name in table.RAMPS else {}))
 
 
 def stamp(path, options):
@@ -187,6 +187,16 @@ def lantern(a):
     return [int(round(xs.mean())), int(round(ys.mean()))]
 
 
+def ramp(sprite, colours):
+    """The same light and shade in other colours: the darkest pixel gets the first one, the lightest the last."""
+    a, steps = np.array(sprite), np.array([[c >> 16, c >> 8 & 255, c & 255] for c in colours], float)
+    on = a[..., 3] > 0
+    light = pixel.lab(a[on][:, :3])[:, 0]
+    order = (light - light.min()) / max(float(np.ptp(light)), 1e-6) * (len(steps) - 1)
+    a[on, :3] = steps[np.round(order).astype(int)]
+    return Image.fromarray(a)
+
+
 def grown(sprite, wide):
     """A small picture made larger in the same pixels: doubled with its slopes kept clean, then brought down to size."""
     a = np.array(sprite)
@@ -273,6 +283,8 @@ def make(job):
         if lamp:
             data['lamp'] = lamp
         data['soot'] = pixel.soot(sprite)
+    if 'ramp' in o:
+        sprite = ramp(sprite, o['ramp'])
     return name, sprite, data, None
 
 

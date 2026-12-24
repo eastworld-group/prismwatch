@@ -8,6 +8,7 @@ import './items.css';
 import './rack.css';
 import './pixel.css';
 import type { Menu, MenuActions, Meta } from '../../contracts';
+import { buzz as shake } from '../buzz';
 import { button, dialog, h, pic, watchSafeArea } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { wirePresses } from '../game/presses';
@@ -48,7 +49,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   const last: Partial<Record<Group, Tab>> = {};
   framePixels(document.documentElement);
   const sound = actions.sound.bind(actions);
-  const buzz = (ms: number) => { if (meta.save.settings.vibration) navigator.vibrate?.(ms); };
+  const buzz = (ms: number) => { if (meta.save.settings.vibration) shake(ms); };
 
   // ---------- Frame ----------
   const coinText = h('span'), title = h('h1'), side = h('span', 'pm-side');

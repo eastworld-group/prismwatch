@@ -1,6 +1,6 @@
 import { picture, sheetFile } from '../../art/pixel/files';
 import { SPRITES } from '../../art/pixel/manifest';
-import { pieces, type Move, type Piece } from '../../art/pixel/pose';
+import { opal, OPAL_LIGHT, pieces, type Move, type Piece } from '../../art/pixel/pose';
 import type { PixelSprite } from '../../art/pixel/types';
 import { h } from '../game/dom';
 
@@ -12,7 +12,7 @@ const FLOOR = 0.95, FILL = 0.93;
 const CHEER = 3.1;
 
 interface Doll {
-  readonly el: HTMLElement; readonly canvas: HTMLCanvasElement; readonly name: string;
+  readonly el: HTMLElement; readonly canvas: HTMLCanvasElement; readonly name: string; readonly shimmers: boolean;
   readonly sheets: Map<string, CanvasImageSource>; readonly parts: Piece[];
   since: number; look: PixelSprite | null; size: number; cell: number; x: number; y: number;
 }
@@ -69,14 +69,21 @@ function paint(d: Doll, time: number, calm: boolean): void {
     const sheet = d.sheets.get(p.sheet);
     if (sheet) c.drawImage(sheet, p.x, p.y, p.w, p.h, d.x + p.dx, d.y + p.dy, p.w, p.h);
   }
+  if (!d.shimmers) return;
+  // Only where he already is.
+  c.globalCompositeOperation = 'source-atop';
+  c.globalAlpha = OPAL_LIGHT;
+  opal(0, canvas.height, calm ? 0 : time, d.size, (y, tall, light) => { c.fillStyle = `#${light.toString(16)}`; c.fillRect(0, y, canvas.width, tall); });
+  c.globalCompositeOperation = 'source-over';
+  c.globalAlpha = 1;
 }
 
-/** Rusty as a sprite of true pixels in a menu. `instead` draws the older picture if this one cannot be loaded. */
-export function pixelRusty(name: string, className: string, instead: () => HTMLElement): HTMLElement {
+/** Rusty as a sprite of true pixels in a menu. `instead` draws the older picture if this one cannot be loaded. `shimmers`: with the light of opal over him. */
+export function pixelRusty(name: string, className: string, instead: () => HTMLElement, shimmers = false): HTMLElement {
   const canvas = h('canvas', ''), el = h('span', `pm-living pm-pixel ${className}`, canvas);
   el.setAttribute('aria-hidden', 'true');
   el.dataset['look'] = name;
-  const doll: Doll = { el, canvas, name, sheets: new Map(), parts: [], since: 0, look: null, size: 1, cell: 1, x: 0, y: 0 };
+  const doll: Doll = { el, canvas, name, shimmers, sheets: new Map(), parts: [], since: 0, look: null, size: 1, cell: 1, x: 0, y: 0 };
   const wanted = new Set([name, `${name}@menu`].flatMap((n) => { const s = SPRITES[n]; return s ? [s.sheet, ...(s.scarf ? [s.scarf.sheet] : [])] : []; }));
   Promise.all([...wanted].map(async (sheet) => { doll.sheets.set(sheet, await picture(sheetFile(sheet)!)); })).then(() => {
     new ResizeObserver(() => fit(doll)).observe(el);

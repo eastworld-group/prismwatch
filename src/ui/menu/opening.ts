@@ -1,5 +1,6 @@
 import type { CrateId, ItemKey } from '../../contracts';
 import { CRATES } from '../../data';
+import { buzz } from '../buzz';
 import { button, dialog, h } from '../game/dom';
 import { isWonder, itemDef, pieceView, powersAt, tierOf } from './inventory';
 import { itemArt } from './art';
@@ -90,7 +91,7 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
       ctx.sound('unlock');
       el.dataset['tier'] = String(tier);
       replay(el, 'glory');
-      if (ctx.meta.save.settings.vibration) navigator.vibrate?.(30);
+      if (ctx.meta.save.settings.vibration) buzz(30);
     };
     // They come last, each alone on the screen. A tap skips the wait, the next one goes on.
     const wonders = pieces.flatMap((k, i) => isWonder(k) ? [i] : []);
@@ -100,7 +101,7 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
       if (i === undefined) { foot.classList.remove('wait'); foot.inert = false; ctx.guard(); show(tiles.at(-1)!); return; }
       const key = pieces[i]!, stage = wonderStage(key);
       el.append(stage);
-      const lit = () => { ctx.sound('evolve'); if (ctx.meta.save.settings.vibration) navigator.vibrate?.([40, 60, 140]); };
+      const lit = () => { ctx.sound('evolve'); if (ctx.meta.save.settings.vibration) buzz([40, 60, 140]); };
       const on = () => { stage.remove(); tiles[i]!.classList.remove('wait'); marvel(n + 1); };
       const whole = () => { stop(); stage.classList.add('still'); ctx.guard(); finish = on; };
       if (calm()) { lit(); whole(); return; }

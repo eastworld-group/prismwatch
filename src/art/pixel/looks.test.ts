@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../../data';
 import { cellOf } from '../../ui/menu/sprite';
-import { iconOf, lookOf, wishes, worldOf } from './looks';
+import { iconOf, lookOf, opalOf, throwsIt, wishes, worldOf } from './looks';
 import { SPRITES } from './manifest';
 import type { PixelSprite, World } from './types';
 
@@ -9,19 +9,53 @@ const wears = (robot: string | null, build: number | null, tier: number) => ({ r
 const have = (...names: string[]) => Object.fromEntries(names.map((n) => [n, SPRITES['rusty/d'] as PixelSprite]));
 
 describe('the look of Rusty', () => {
-  it('goes from the scrap suit over the outfit of the weapon to the great suits', () => {
+  const best = (robot: string | null, build: number | null, tier: number) => wishes(wears(robot, build, tier))[0];
+
+  it('shows the popgun suit only with bare hands', () => {
     expect(wishes(wears(null, null, 0))).toEqual(['d']);
-    expect(wishes(wears('rook', 0, 1))).toEqual(['d']);
-    expect(wishes(wears('rook', 0, 4))[0]).toBe('rook');
-    expect(wishes(wears('rook', 1, 4)).slice(0, 2)).toEqual(['rook-boulder', 'rook']);
-    expect(wishes(wears('nix', 0, 8))[0]).toBe('legendary-nix');
-    expect(wishes(wears('nix', 0, 9))[0]).toBe('mythic');
+    expect(wishes(wears('rook', 0, 0))).toEqual(['d']);
+    for (let tier = 1; tier <= 9; tier++) expect(best('rook', 0, tier)).not.toBe('d');
+  });
+
+  it('holds the weapon he wears: plain, fine, grand', () => {
+    expect([1, 3].map((tier) => best('rook', 0, tier))).toEqual(['plain-rook-rocket', 'plain-rook-rocket']);
+    expect([1, 3].map((tier) => best('cosmo', 1, tier))).toEqual(['plain-cosmo-sonic', 'plain-cosmo-sonic']);
+    expect([4, 6].map((tier) => best('nix', 0, tier))).toEqual(['nix', 'nix']);
+    expect([4, 6].map((tier) => best('nix', 2, tier))).toEqual(['nix-doom', 'nix-doom']);
+    expect([7, 8, 9].map((tier) => best('juno', 0, tier))).toEqual(['legendary-juno', 'legendary-juno', 'mythic-juno']);
+    expect([7, 8, 9].map((tier) => best('juno', 1, tier))).toEqual(['legendary-juno-flame', 'legendary-juno-flame', 'legendary-juno-flame']);
+  });
+
+  it('holds the first weapon while a special one still sleeps', () => {
+    expect(best('bram', 2, 3)).toBe('plain-bram-saw');
+    expect(best('bram', 2, 4)).toBe('bram-stronghold');
+  });
+
+  it('never takes a suit of the great tiers, which holds some other weapon', () => {
+    for (const robot of ['rook', 'juno', 'nix', 'hive', 'isla', 'bram', 'cosmo']) for (const build of [0, 1, 2]) for (let tier = 1; tier <= 9; tier++) {
+      const all = wishes(wears(robot, build, tier));
+      for (const suit of ['b', 'a', 's', 'ss', 'sss', 'legendary', 'mythic']) expect(all).not.toContain(suit);
+    }
   });
 
   it('takes the nearest picture there is, and none if there is none', () => {
     expect(lookOf(wears('rook', 1, 4), have('rusty/rook', 'rusty/d'))).toBe('rusty/rook');
-    expect(lookOf(wears('rook', 1, 4), have('rusty/d'))).toBe('rusty/d');
+    expect(lookOf(wears('rook', 1, 2), have('rusty/rook', 'rusty/c'))).toBe('rusty/c');
+    expect(lookOf(wears('rook', 1, 8), have('rusty/legendary-rook', 'rusty/rook-boulder'))).toBe('rusty/rook-boulder');
+    expect(lookOf(wears('rook', 0, 9), have('rusty/legendary-rook', 'rusty/rook'))).toBe('rusty/legendary-rook');
     expect(lookOf(wears('rook', 1, 4), {})).toBeNull();
+  });
+
+  it('shimmers when a Mythic weapon has no picture of its own', () => {
+    expect(opalOf(wears('rook', 1, 9), 'rusty/legendary-rook-boulder')).toBe(true);
+    expect(opalOf(wears('rook', 0, 9), 'rusty/mythic-rook')).toBe(false);
+    expect(opalOf(wears('rook', 1, 8), 'rusty/legendary-rook-boulder')).toBe(false);
+    expect(opalOf(wears('rook', 1, 9), null)).toBe(false);
+  });
+
+  it('knows whose hand is empty after the shot', () => {
+    for (const look of ['nix', 'plain-nix-void', 'legendary-nix', 'mythic-bram', 'plain-bram-saw', 'legendary-rook-boulder']) expect(throwsIt(`rusty/${look}`), look).toBe(true);
+    for (const look of ['d', 'rook', 'plain-rook-rocket', 'nix-doom', 'legendary-bram-hammer', 'legendary-juno']) expect(throwsIt(`rusty/${look}`), look).toBe(false);
   });
 });
 

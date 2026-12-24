@@ -9,6 +9,7 @@ import { clearRun, loadRun, storeRun, type StoredRun } from './meta/run';
 import { startOffline } from './offline';
 import type { Box } from './meta/save';
 import { turns } from './turn';
+import { buzz } from './ui/buzz';
 import { createMenu } from './ui/menu';
 
 const params = new URLSearchParams(location.search);
@@ -101,13 +102,13 @@ async function start(): Promise<void> {
           show();
           return;
         }
-        if (meta.save.settings.vibration && navigator.vibrate) {
-          let buzz = 0;
+        if (meta.save.settings.vibration) {
+          let force = 0;
           for (const e of frame.events) {
-            if (e.kind === 'boss-tap') buzz = Math.max(buzz, e.on === 'spot' ? 22 : 10);
-            if (e.kind === 'boss-combo') buzz = 32 + e.step * 12;
+            if (e.kind === 'boss-tap') force = Math.max(force, e.on === 'spot' ? 22 : 10);
+            if (e.kind === 'boss-combo') force = 32 + e.step * 12;
           }
-          if (buzz) navigator.vibrate(buzz);
+          if (force) buzz(force);
         }
         audio.frame(frame);
         if (!menu.visible) audio.setScene(frame.state.boss ? 'boss' : 'battle');

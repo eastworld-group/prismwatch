@@ -65,6 +65,14 @@ export function pieces(sprite: PixelSprite, move: Move, size = 1, out: Piece[] =
   return out;
 }
 
+/** The colours of opal, a band of `BAND` sprite pixels each. They climb over him one band at a time. */
+const OPAL = [0xffb8e4, 0xfff0b0, 0xb4ffd6, 0xb0e2ff, 0xd8c2ff], BAND = 5;
+export const OPAL_LIGHT = 0.2;
+export function opal(top: number, tall: number, time: number, size: number, draw: (y: number, h: number, tint: number) => void): void {
+  const band = BAND * size, step = Math.floor(time * 5);
+  for (let y = 0; y < tall; y += band) draw(top + y, Math.min(band, tall - y), OPAL[(y / band + step) % OPAL.length]!);
+}
+
 /** The mouth of his weapon in the same count, for shots and flashes. */
 export function mouth(sprite: PixelSprite, move: Move): { x: number; y: number } {
   const { down, back, hop } = posture(sprite, move), [x, y] = sprite.muzzle ?? sprite.pivot;
