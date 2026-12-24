@@ -1,5 +1,5 @@
 import type { BossTraitKind, FamilyId, Visitor } from './content';
-import type { PowerKind, ThreatKind } from './sim';
+import type { BoostId, PowerKind, ThreatKind } from './sim';
 import type { BossId, Colour, EnemyId, EntityId, FusionColour, RoadId, SkillId, Tick, WeaponId } from './ids';
 
 /** What happened during a tick. Rendering and sound read these. They never change the run. */
@@ -31,6 +31,10 @@ export type SimEvent = { readonly tick: Tick } & (
   | { readonly kind: 'threat-pop'; readonly id: number; readonly threat: ThreatKind; readonly x: number; readonly y: number; readonly radius: number }
   /** A bomb reached the city, or the other two got away. */
   | { readonly kind: 'threat-gone'; readonly id: number; readonly threat: ThreatKind; readonly x: number; readonly y: number }
+  /** A capsule was let go (`on` false), or Rusty caught it and it begins (`on` true). */
+  | { readonly kind: 'boost'; readonly boost: BoostId; readonly x: number; readonly y: number; readonly on: boolean }
+  /** A shot bounced off a machine here. */
+  | { readonly kind: 'bounce'; readonly x: number; readonly y: number; readonly colour: Colour }
   | { readonly kind: 'core'; readonly x: number; readonly y: number }
   | { readonly kind: 'boss-start'; readonly boss: BossId; readonly id: EntityId }
   | { readonly kind: 'boss-warning'; readonly attack: string; readonly ticks: number }

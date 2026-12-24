@@ -29,8 +29,8 @@ export interface RunConfig {
   readonly turrets: readonly { readonly turret: TurretId; readonly level: number; readonly pad: number }[];
 }
 
-/** `slug` flies straight along the aim. `bolt` is an enemy shot that falls to the base. `drone` circles and hunts. `charge` pulls enemies in where it bursts. `blade` flies out along the aim, turns round and comes back. */
-export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket', 'charge', 'drone', 'bolt', 'slug', 'blade', 'boulder'] as const;
+/** `bounce` is a shot that jumped off a machine and flies to the next one. `queen` is the big last missile of a swarm. `slug` flies straight along the aim. `bolt` is an enemy shot that falls to the base. `drone` circles and hunts. `charge` pulls enemies in where it bursts. `blade` flies out along the aim, turns round and comes back. */
+export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket', 'charge', 'drone', 'bolt', 'slug', 'blade', 'boulder', 'bounce', 'queen'] as const;
 export type ProjectileKind = (typeof PROJECTILE_KINDS)[number];
 
 /** Pooled entities as parallel arrays. Slots 0..count-1 are alive. A dead slot is filled by the last one. */
@@ -232,6 +232,21 @@ export interface AimState {
   handUntil: Tick;
 }
 
+/** A capsule that a shot down courier or an elite leaves behind. Rusty catches it by himself. */
+export const BOOST_IDS = ['overdrive', 'ricochet', 'freeze', 'rain'] as const;
+export type BoostId = (typeof BOOST_IDS)[number];
+export interface BoostState {
+  readonly boost: BoostId;
+  /** Where the capsule was let go. It flies from there to Rusty while `wait` runs down from `flight`. */
+  readonly x: number;
+  readonly y: number;
+  readonly flight: number;
+  wait: number;
+  /** Ticks of the effect left, from `total`. */
+  left: number;
+  readonly total: number;
+}
+
 export interface DraftState {
   readonly level: number;
   /** Who waits, or null for an ordinary choice of cards. */
@@ -285,6 +300,8 @@ export interface SimState {
   turrets: TurretState[];
   power: PowerState;
   threats: ThreatState[];
+  /** The power-up in effect or on its way, one at a time. */
+  boost: BoostState | null;
   /** Coins found so far in this run. */
   coins: number;
   /** Elites drop a core. The next card choice then holds only rare cards or better. */

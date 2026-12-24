@@ -82,44 +82,79 @@ export const GUN_AT = { skill: 1, third: 5, skillTwice: 6, headStart: 7 } as con
 /** A share of all damage the player has, so it is what it says at any level. */
 const SHARE = 0.25;
 
+/** What every weapon looks like at each tier. It starts small and each tier adds something that can be seen. How strong a tier is comes from EVEN, not from here. */
+type Pair = readonly [number, number];
+type Step = { readonly text: string; readonly effect: CardEffect };
+const steps = <T>(values: Seven<T>, text: (v: T, tier: number) => string, effect: (v: T, tier: number) => CardEffect): Seven<Step> =>
+  values.map((v, i) => ({ text: text(v, i + 1), effect: effect(v, i + 1) })) as unknown as Seven<Step>;
+/** The special weapons do what both of their parents do at that tier. */
+const joined = (a: Seven<Step>, b: Seven<Step>): Seven<Step> => a.map((s, i) => ({ text: `${s.text}. ${b[i]!.text}`, effect: both(s.effect, b[i]!.effect) })) as unknown as Seven<Step>;
+const many = (n: number, one: string, more = `${one}s`) => n === 1 ? `1 ${one}` : `${n} ${more}`;
+
+const SWARM = steps([2, 3, 4, 5, 7, 9, 12], (n, t) => `${n} missiles${t >= 7 ? ', and 2 giants at the end' : t >= 5 ? ', and a giant at the end' : ''}`,
+  (n, t) => gun('seeker-missiles', {}, { count: n - 3, queens: t >= 7 ? 2 : t >= 5 ? 1 : 0 }));
+const LIGHTNING = steps([[1, 2], [1, 3], [1, 4], [1, 6], [2, 6], [2, 8], [3, 10]] as Seven<Pair>, ([bolts, n]) => `${many(bolts, 'bolt')}, ${bolts > 1 ? 'each jumps' : 'jumps'} ${n} times`,
+  ([bolts, n]) => gun('arc-coil', {}, { count: bolts - 1, jumps: n - 2 }));
+const ROCKET = steps([[1, 0.75], [1, 0.95], [1, 1.15], [1, 1.4], [2, 1.4], [2, 1.65], [3, 1.8]] as Seven<Pair>, ([n, w], t) => `${many(n, ['small rocket', 'rocket', 'big rocket', 'giant rocket', 'giant rocket', 'giant rocket', 'giant rocket'][t - 1]!)}, blast ${Math.round(72 * w)} wide`,
+  ([n, w]) => gun('siege-rocket', { splash: w }, { count: n - 1 }));
+const BOULDER = steps([[1, 44], [1, 56], [1, 70], [1, 90], [2, 90], [2, 108], [3, 120]] as Seven<Pair>, ([n, w], t) => `${many(n, ['pebble', 'stone', 'rock', 'huge rock', 'huge rock', 'giant rock', 'giant rock'][t - 1]!)}, ${w} wide`,
+  ([n, w]) => gun('siege-rocket', {}, { roll: w, shove: 40 + w / 3, count: n - 1 }));
+const LASER = steps([[1, 0], [1, 1], [1, 2], [1, 4], [2, 4], [2, 6], [3, 8]] as Seven<Pair>, ([n, p]) => `${many(n, 'beam')}${p ? `, through ${many(p, 'more machine')}` : ''}`,
+  ([n, p]) => gun('lance-laser', { rampTicks: 0.5 }, { pierce: p, beams: n - 1 }));
+const FIRE = steps([[1, 70], [1, 150], [1, 230], [1, 330], [2, 330], [2, 400], [3, 460]] as Seven<Pair>, ([n, far]) => `${many(n, 'flame')}, ${330 + far} long`,
+  ([n, far]) => gun('scorch-jet', {}, { far, beams: n - 1 }));
+const BLADE = steps([[1, 0.8], [1, 1.1], [2, 1], [2, 1.2], [3, 1.2], [4, 1.2], [5, 1.35]] as Seven<Pair>, ([n, w]) => `${many(n, 'blade')}, ${Math.round(46 * w)} wide`,
+  ([n, w]) => gun('buzz-blade', { width: w }, { count: n - 1 }));
+const GRAVITY = steps([[1, 0.75], [1, 0.9], [1, 1.1], [1, 1.3], [2, 1.2], [2, 1.35], [3, 1.4]] as Seven<Pair>, ([n, w]) => `${many(n, 'black hole')}, ${Math.round(79 * w)} wide`,
+  ([n, w]) => gun('gravity-charge', { cooldown: 0.5, pull: w, splash: w }, { count: n - 1 }));
+const PRISM = steps([2, 3, 4, 5, 6, 7, 9], n => `${n} beams`, n => gun('lance-laser', { dps: 0.55 }, { beams: n - 1 }));
+const FROST = steps([1, 2, 3, 4, 5, 6, 8], n => `${many(n, 'cold beam')}`, n => both(hook('shatter', { bonus: 0.25 }), gun('cryo-beam', {}, { beams: n - 1 })));
+const SAW = steps([[1, 1.1], [1, 1.35], [1, 1.6], [1, 1.9], [1, 2.2], [2, 2], [2, 2.4]] as Seven<Pair>, ([n, w]) => `${many(n, 'saw')}, ${Math.round(46 * w)} wide`,
+  ([n, w]) => gun('buzz-blade', { damage: 1.3, width: w, cooldown: 1.2 }, { count: n - 1 }));
+const FORTRESS = steps([[0.3, 20], [0.5, 35], [0.75, 50], [1, 80], [1.3, 110], [1.6, 150], [2, 200]] as Seven<Pair>, ([p, hp]) => `Wall guns are ${Math.round(p * 100)}% stronger, +${hp} city health`,
+  ([p, hp]) => both(stat('turret-power', p), flat('base-hp', hp)));
+const VOLCANO = steps([[1, 44], [1, 56], [1, 70], [1, 90], [2, 90], [2, 108], [3, 120]] as Seven<Pair>, ([n, w]) => `${many(n, 'burning rock')}, ${w} wide, with a huge blast`,
+  ([n, w]) => gun('siege-rocket', { splash: 1.4 }, { roll: w, shove: 40 + w / 3, count: n - 1 }));
+const COMET = joined(LASER, FIRE), DOOMCALLER = joined(BLADE, GRAVITY), STORMCALLER = joined(SWARM, LIGHTNING), AURORA = joined(PRISM, FROST), STRONGHOLD = joined(SAW, FORTRESS);
+
 /** Six sets. A weapon of a set makes Rusty fight like it, and 2 or 4 pieces of armour of a set pay a bonus. */
 export const SET_DEFS: readonly SetDef[] = [
   { id: 'rook', name: 'Rook', text: 'Huge blasts from a walking castle', shot: 'rocket', weapons: ['seeker-missiles', 'siege-rocket', 'arc-coil', 'gravity-charge'], pack: 'siege-rocket', bonuses: [
     { pieces: 2, text: 'Every blast is 25% wider', effect: stat('splash-radius', 0.25) },
     { pieces: 4, text: '+50% boss damage and +25% to all damage', effect: stat('boss-damage', 0.5), share: SHARE }], builds: [
-    { name: 'Rocket', gun: 'Siege Rocket', text: 'One giant rocket becomes the main gun. Its blast is 40% wider', swap: true, effect: gun('siege-rocket', { splash: 1.4 }), shape: 2 },
-    { name: 'Boulder', gun: 'Boulder Thrower', text: 'Fires a rock that rolls through everything and throws machines back', swap: true, effect: gun('siege-rocket', {}, { roll: 96, shove: 70 }), shape: 1 },
-    { name: 'Volcano', gun: 'Volcano', text: 'A burning rock with a huge blast rolls through everything', swap: true, effect: gun('siege-rocket', { splash: 1.4 }, { roll: 96, shove: 70 }), shape: 2 }] },
+    { name: 'Rocket', gun: 'Siege Rocket', text: 'One rocket with a wide blast. It grows into a giant', swap: true, steps: ROCKET, shape: 2 },
+    { name: 'Boulder', gun: 'Boulder Thrower', text: 'A rock that rolls through everything, throws machines back and bounces off the sides', swap: true, steps: BOULDER, shape: 1 },
+    { name: 'Volcano', gun: 'Volcano', text: 'Burning rocks with a huge blast roll through everything', swap: true, steps: VOLCANO, shape: 2 }] },
   { id: 'juno', name: 'Juno', text: 'Fires fast and burns what comes close', shot: 'beam', weapons: ['lance-laser', 'scorch-jet', 'cryo-beam', 'gravity-charge'], pack: 'scorch-jet', bonuses: [
     { pieces: 2, text: 'All weapons fire 20% faster', effect: stat('fire-rate', 0.2) },
     { pieces: 4, text: '+35% red damage and +25% to all damage', effect: stat('damage-red', 0.35), share: SHARE }], builds: [
-    { name: 'Laser', gun: 'Lance Laser', text: 'One beam goes through 2 more machines and heats up twice as fast', effect: gun('lance-laser', { rampTicks: 0.5 }, { pierce: 2 }), shape: 1 },
-    { name: 'Fire', gun: 'Flame Jet', text: 'A flamethrower becomes the main gun and reaches twice as far', swap: true, effect: gun('scorch-jet', {}, { far: 330 }), shape: 2 },
-    { name: 'Comet', gun: 'Comet', text: 'A beam through 2 more machines, and a flamethrower beside it', effect: both(gun('lance-laser', { rampTicks: 0.5 }, { pierce: 2 }), gun('scorch-jet', {}, { far: 330 })), shape: 2 }] },
+    { name: 'Laser', gun: 'Lance Laser', text: 'One beam that heats up and goes through machines', steps: LASER, shape: 1 },
+    { name: 'Fire', gun: 'Flame Jet', text: 'A flamethrower that reaches farther and farther', swap: true, steps: FIRE, shape: 2 },
+    { name: 'Comet', gun: 'Comet', text: 'A piercing beam, and a flamethrower beside it', steps: COMET, shape: 2 }] },
   { id: 'nix', name: 'Nix', text: 'One more card to choose from, and black holes', shot: 'disc', weapons: ['buzz-blade', 'gravity-charge', 'rail-driver', 'arc-coil'], pack: 'gravity-charge', bonuses: [
     { pieces: 2, text: 'Finishes machines below 10% health', effect: hook('execute', { share: 0.1 }) },
     { pieces: 4, text: '2 more cards at the start and +25% to all damage', effect: flat('start-picks', 2), share: SHARE }], builds: [
-    { name: 'Blade', gun: 'Blade Thrower', text: 'One more blade per throw, each 80% as strong', effect: gun('buzz-blade', { damage: 0.8 }, { count: 1 }), shape: 1 },
-    { name: 'Gravity', gun: 'Void Caster', text: 'Black holes become the main gun, twice as often, and swallow crowds', swap: true, effect: gun('gravity-charge', { cooldown: 0.5, pull: 1.3 }), shape: 2 },
-    { name: 'Doomcaller', gun: 'Doomcaller', text: 'More blades, and black holes that pull the crowd into them', effect: both(gun('buzz-blade', { damage: 0.8 }, { count: 1 }), gun('gravity-charge', { cooldown: 0.5, pull: 1.3 })), shape: 2 }] },
+    { name: 'Blade', gun: 'Blade Thrower', text: 'Blades that fly out and come back, more of them with every tier', steps: BLADE, shape: 1 },
+    { name: 'Gravity', gun: 'Void Caster', text: 'Black holes that swallow crowds', swap: true, steps: GRAVITY, shape: 2 },
+    { name: 'Doomcaller', gun: 'Doomcaller', text: 'Many blades, and black holes that pull the crowd into them', steps: DOOMCALLER, shape: 2 }] },
   { id: 'hive', name: 'Hive', text: 'A cloud of missiles, and lightning', shot: 'rocket', weapons: ['seeker-missiles', 'arc-coil', 'gravity-charge', 'siege-rocket'], pack: 'arc-coil', bonuses: [
     { pieces: 2, text: 'A drone flies along and fires missiles', effect: hook('escort', { every: 60, count: 1, seconds: 0.35 }) },
     { pieces: 4, text: '2 more drones and +25% to all damage', effect: hook('escort', { every: 60, count: 2, seconds: 0.35 }), share: SHARE }], builds: [
-    { name: 'Swarm', gun: 'Swarm Launcher', text: 'Twice the missiles, each 58% as strong', effect: gun('seeker-missiles', { count: 2, damage: 0.58, miniDamage: 0.58 }), shape: 1 },
-    { name: 'Lightning', gun: 'Lightning Coil', text: 'Lightning becomes the main gun and jumps to 3 more machines', swap: true, effect: gun('arc-coil', {}, { jumps: 3 }), shape: 2 },
-    { name: 'Stormcaller', gun: 'Stormcaller', text: 'Twice the missiles, and lightning that jumps to 3 more machines', effect: both(gun('seeker-missiles', { count: 2, damage: 0.58, miniDamage: 0.58 }), gun('arc-coil', {}, { jumps: 3 })), shape: 2 }] },
+    { name: 'Swarm', gun: 'Swarm Launcher', text: 'Missiles that fan out, turn in and each hunt their own machine', steps: SWARM, shape: 1 },
+    { name: 'Lightning', gun: 'Lightning Coil', text: 'Lightning that jumps from machine to machine', swap: true, steps: LIGHTNING, shape: 2 },
+    { name: 'Stormcaller', gun: 'Stormcaller', text: 'A swarm of missiles, and lightning that jumps', steps: STORMCALLER, shape: 2 }] },
   { id: 'isla', name: 'Isla', text: 'Slows everything, and slowed machines break', shot: 'beam', weapons: ['lance-laser', 'cryo-beam', 'arc-coil', 'gravity-charge'], pack: 'cryo-beam', bonuses: [
     { pieces: 2, text: 'Slowed enemies take 25% more damage', effect: hook('shatter', { bonus: 0.25 }) },
     { pieces: 4, text: 'Slows last 50% longer and +25% to all damage', effect: stat('slow-time', 0.5), share: SHARE }], builds: [
-    { name: 'Prism', gun: 'Prism Splitter', text: 'A crystal splits the laser into 2 more beams, each 55% as strong', effect: gun('lance-laser', { dps: 0.55 }, { beams: 2 }), shape: 2 },
-    { name: 'Frost', gun: 'Frost Lamp', text: 'A freezing lamp becomes the main gun. Slowed machines take 25% more damage', swap: true, effect: both(hook('shatter', { bonus: 0.25 }), gun('cryo-beam', {}, { beams: 1 })), shape: 1 },
-    { name: 'Aurora', gun: 'Aurora', text: 'Three beams, and a freezing lamp. Slowed machines take 25% more damage', effect: both(hook('shatter', { bonus: 0.25 }), gun('lance-laser', { dps: 0.55 }, { beams: 2 }), gun('cryo-beam', {}, { beams: 1 })), shape: 2 }] },
+    { name: 'Prism', gun: 'Prism Splitter', text: 'A crystal splits the laser into more and more beams', steps: PRISM, shape: 2 },
+    { name: 'Frost', gun: 'Frost Lamp', text: 'A freezing lamp. Slowed machines take 25% more damage', swap: true, steps: FROST, shape: 1 },
+    { name: 'Aurora', gun: 'Aurora', text: 'A fan of beams, and a freezing lamp. Slowed machines take 25% more damage', steps: AURORA, shape: 2 }] },
   { id: 'bram', name: 'Bram', text: 'A tougher city, and a forge flame', shot: 'disc', weapons: ['buzz-blade', 'scorch-jet', 'shield-pylon', 'gravity-charge'], pack: 'rail-driver', bonuses: [
     { pieces: 2, text: 'Wall guns are 30% stronger, and +60 city health', effect: both(stat('turret-power', 0.3), flat('base-hp', 60)) },
     { pieces: 4, text: 'Wall guns are 50% stronger and +25% to all damage', effect: stat('turret-power', 0.5), share: SHARE }], builds: [
-    { name: 'Saw', gun: 'Great Saw', text: 'One huge saw, 80% wider, hits 30% harder, but reloads 20% slower', effect: gun('buzz-blade', { damage: 1.3, width: 1.8, cooldown: 1.2 }), shape: 2 },
-    { name: 'Fortress', gun: 'Wall Hammer', text: 'Wall guns are 100% stronger, and +80 city health', effect: both(stat('turret-power', 1), flat('base-hp', 80)), shape: 1 },
-    { name: 'Stronghold', gun: 'Stronghold', text: 'One huge saw, wall guns 100% stronger, and +80 city health', effect: both(gun('buzz-blade', { damage: 1.3, width: 1.8, cooldown: 1.2 }), stat('turret-power', 1), flat('base-hp', 80)), shape: 2 }] },
+    { name: 'Saw', gun: 'Great Saw', text: 'A huge saw that flies out and comes back', steps: SAW, shape: 2 },
+    { name: 'Fortress', gun: 'Wall Hammer', text: 'Makes the wall guns much stronger, and the city tougher', steps: FORTRESS, shape: 1 },
+    { name: 'Stronghold', gun: 'Stronghold', text: 'A huge saw, strong wall guns and a tough city', steps: STRONGHOLD, shape: 2 }] },
 ];
 /** Strength of the main gun by weapon and tier. Measured with simulated runs on the stages where each tier is worn, so that all twelve weapons are equally strong and the choice is a matter of taste. Special weapons are stronger on purpose, and start at tier A. */
 export const EVEN: Readonly<Record<SetId, readonly [Seven<number>, Seven<number>, Seven<number>]>> = {
@@ -194,6 +229,20 @@ const pair = ([a, b]: readonly [Focus, Focus]): Focus => ({
   effect: a.effect.map((e, i) => both(e, b.effect[i]!)) as unknown as Seven<CardEffect>,
 });
 
+/** Armour that does more with this weapon than with another. Only a hint in the menus. */
+const FITS: Readonly<Record<SetId, readonly [readonly ItemKind[], readonly ItemKind[]]>> = {
+  rook: [['rook-glove', 'hive-core', 'nix-helmet'], ['rook-glove', 'bram-helmet', 'juno-armour']],
+  juno: [['bram-helmet', 'isla-glove', 'nix-glove'], ['juno-armour', 'nix-glove', 'isla-helmet']],
+  nix: [['nix-helmet', 'nix-core', 'isla-glove'], ['isla-core', 'nix-core', 'isla-glove']],
+  hive: [['hive-core', 'juno-core', 'bram-core'], ['nix-core', 'isla-core', 'hive-helmet']],
+  isla: [['bram-helmet', 'isla-glove', 'isla-core'], ['isla-glove', 'isla-helmet', 'nix-glove']],
+  bram: [['nix-helmet', 'nix-core', 'bram-core'], ['bram-armour', 'hive-glove', 'isla-armour']],
+};
+export function fitsWith(gun: GunId): readonly ItemKind[] {
+  const [set, build] = gunParts(gun), own = FITS[set];
+  return build === 2 ? [...new Set([...own[0], ...own[1]])] : own[build];
+}
+
 /** The main gun of a weapon. */
 export const gunWeapon = (set: SetId, build: GunBuild): WeaponId => { const { weapons, builds } = SET_DEFS.find((d) => d.id === set)!; return weapons[builds[build].swap ? 1 : 0]; };
 
@@ -213,7 +262,7 @@ function gunPerks(set: SetDef, build: GunBuild): readonly ItemPerk[] {
   const better = (i: 0 | 1 | 2): ItemPerk => ({ tier: skill!.upgrades[i].tier, text: `${skill!.name}: ${skill!.upgrades[i].text.toLowerCase()}` });
   const third = WEAPONS.find((w) => w.id === set.weapons[2])!.name;
   return [
-    { tier: 1, text: type.text }, { tier: 1, text: passive.text }, { tier: 1, text: `Skill: ${skill!.name}. ${skill!.text}` },
+    { tier: 1, text: passive.text }, { tier: 1, text: `Skill: ${skill!.name}. ${skill!.text}` },
     trait(2, 0), better(0), trait(3, 1), better(1), better(2),
     build === 2 ? { tier: SPECIAL_FROM, text: `${WEAPONS.find((w) => w.id === carried({ set: set.id, build, tier: SPECIAL_FROM }, null)[1])!.name} fires beside it` } : { tier: 5, text: `${third} joins as a third weapon` }, trait(5, 2),
     trait(6, 3), { tier: 6, text: `${skill!.name} can be stored twice` },
@@ -228,7 +277,6 @@ function packItem(set: SetDef, weapon = set.pack): readonly [string, Focus, read
 }
 
 type Armour = Exclude<ItemSlot, 'gun' | 'pack'>;
-type Pair = readonly [number, number];
 type Triple = readonly [number, number, number];
 /** 24 pieces of armour. Each does one thing, from tier D on. */
 const ARMOUR: Readonly<Record<SetId, Readonly<Record<Armour, readonly [string, Focus]>>>> = {
