@@ -19,6 +19,7 @@ import { createFakeSim } from '../../dev/fakeSim';
 import { createSim } from '../../sim';
 import { FixedClock } from '../clock';
 import { bossDefs } from './bosses';
+import { SHAPES } from './drawEnemies';
 import { createGameView, setViewSettings } from './index';
 import { previewLoadout, previewMain, previewOutfit } from './preview';
 
@@ -274,8 +275,18 @@ const start = () => {
   if (scene === 'fall') { falling(W, 40, 20, 210); falling(W, 500, 60, 330); falling(D, 420, 200, 480); falling(D, 450, 160, 505); falling(W, 200, 330, 100); falling(D, 90, 420, 60); falling(W, 350, 470, 420); }
   if (scene === 'landing') { falling(W, 170, 610, 120); falling(W, 330, 700, 390); falling(D, 420, 690, 470); falling(D, 60, 660, 40); falling(W, 200, 60, 260); }
   if (scene === 'burst') { falling(W, 120, 130, 220); falling(W, 420, 400, 330); falling(W, 160, 660, 190); falling(D, 330, 200, 300); }
-  if (scene === 'kinds') grid([W, D, S, M, H]);
-  if (scene === 'foes') grid((['warden', 'splitter', 'mender', 'weaver', 'bomber'] as const).map(kindOf));
+  // &world=0..3 shows all sixteen, in pairs of regular and elite.
+  if (scene === 'kinds' || (scene === 'foes' && query.has('world'))) {
+    E.count = 0;
+    SHAPES.forEach((id, i) => {
+      const x = 65 + (i % 4) * 134, row = Math.floor(i / 4);
+      for (const elite of [false, true]) {
+        const y = (elite ? [166, 323, 480, 670] : [82, 222, 395, 546])[row]!;
+        const slot = enemy(kindOf(id), x, y, 100, elite);
+        if (id === 'warden') E.shield[slot] = 1;
+      }
+    });
+  } else if (scene === 'foes') grid((['warden', 'splitter', 'mender', 'weaver', 'bomber'] as const).map(kindOf));
   if (scene === 'tethers') { enemy(kindOf('mender'), 150, 300, 40); enemy(H, 260, 360, 60, false, 0.5); enemy(kindOf('mender'), 420, 240, 40); enemy(S, 340, 190, 40, false, 0.4); enemy(kindOf('bomber'), 120, 180, 40); enemy(kindOf('bomber'), 400, 460, 40); enemy(kindOf('weaver'), 260, 520, 30); E.shield[enemy(kindOf('warden'), 130, 520, 60)] = 1; enemy(kindOf('splitter'), 470, 340, 60); }
   if (scene === 'won' || scene === 'lost') { state.phase = scene; if (scene === 'lost') state.hp = 0; }
   if (scene === 'weapon') seeds(18, 60, 640);
@@ -353,5 +364,6 @@ view.onFrame = (seconds) => {
 setViewSettings({ effects: num('effects', 1), flashes: !query.has('calm'), shake: !query.has('calm') });
 const read = document.querySelector<HTMLElement>('#read')!;
 if (!query.has('hide')) setInterval(() => { read.textContent = `${view.fps.toFixed(0)} fps, ${E.count} enemies, ${P.count} projectiles`; }, 500);
-view.prepare(outfit, query.get('look') ?? 'night').then(() => { view.reset(); open = true; clock.reset(); document.documentElement.dataset['ready'] = 'true'; }, (e: unknown) => { read.textContent = String(e); });
+const world = ['night', 'ice', 'toxic', 'void'][num('world', -1)];
+view.prepare(outfit, world ?? query.get('look') ?? 'night').then(() => { view.reset(); open = true; clock.reset(); document.documentElement.dataset['ready'] = 'true'; }, (e: unknown) => { read.textContent = String(e); });
 Object.assign(window, { dev: { view, state, sim, clock, fire: (k: string) => { extra(k); queued = true; }, pause: (on: boolean) => { paused = on; }, phase: (p: SimState['phase']) => { state.phase = p; } } });

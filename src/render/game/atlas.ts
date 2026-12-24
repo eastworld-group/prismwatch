@@ -3,9 +3,12 @@ import type Phaser from 'phaser';
 import { box, disc, eye, gear, poly, radial, stroke, trace, white, whole, type Ctx, type Pts, type Spec } from './canvas';
 import { bossSpecs, type BossPic } from './drawBosses';
 import { enemySpecs, type EnemyPic } from './drawEnemies';
+import { machineParts } from './drawMachines';
+import { ORIGINALS, WORLDS } from './enemyWorlds';
+import type { LookName } from './skies';
 import type { BossId } from '../../contracts/ids';
 import { FOUNDRY } from './foundry';
-import { packPieces, SLOT } from './foundry/kit';
+import { SLOT } from './foundry/kit';
 import type { Pic } from './paint';
 import { isLate, latePics } from './rigs';
 
@@ -182,7 +185,7 @@ function lightShapes(): Spec<PicName>[] {
   ];
 }
 
-function specs(measure: (font: string, text: string) => number, ratio: number): Spec<PicName>[] {
+function specs(measure: (font: string, text: string) => number, city: readonly Spec<BossPic>[]): Spec<PicName>[] {
   const list: Spec<PicName>[] = [
     { name: 'solid', w: 8, h: 8, inset: 2, draw: (c) => { c.fillStyle = '#fff'; c.fillRect(-4, -4, 8, 8); } },
     // A strip that is brightest along its middle: every beam, trail and spark.
@@ -227,7 +230,7 @@ function specs(measure: (font: string, text: string) => number, ratio: number): 
     { name: 'mini-missile', w: 8, h: 14, draw: (c) => rocketShape(c, 6.5, 13, '#a9f0b8', '#57c977') },
     { name: 'rocket', w: 20, h: 40, draw: (c) => rocketShape(c, 17, 38, '#ff5a47', '#ae7945') },
   ];
-  list.push(...shotShapes(), ...lightShapes(), ...enemySpecs(), ...bossSpecs(ratio), ...lettering(measure));
+  list.push(...shotShapes(), ...lightShapes(), ...enemySpecs(), ...machineParts(), ...city.filter(s => s.name === 'ghost'), ...lettering(measure));
   LOCK_SIZE.forEach((r, i) => list.push({ name: `lock${i as 0 | 1 | 2 | 3}`, w: r * 2 + 8, h: r * 2 + 8, draw: (c) => {
     const arm = 3 + r * 0.17;
     for (const [width, colour] of [[3.4, 'rgba(6,20,34,.7)'], [1.6, '#fff']] as const) {
@@ -251,65 +254,103 @@ function specs(measure: (font: string, text: string) => number, ratio: number): 
   return list;
 }
 
-/** Paints the bosses of a run into their two places. Quick when they are there already. */
-export let loadBosses: (wanted: readonly BossId[]) => void = () => {};
+// The mirror warning also uses the ghost, so it stays on the page.
+const CITY_PARTS: Record<Exclude<BossId, keyof typeof FOUNDRY>, readonly BossPic[]> = {
+  rivetmaw: ['maw0', 'maw1', 'mawx', 'chin', 'ram', 'gun', 'girder'],
+  'spindle-nest': ['spool0', 'spool1', 'base0', 'base1', 'drum0', 'drum1', 'drumx', 'nestface0', 'nestface1', 'spider', 'egg', 'hatch', 'torch'],
+  kilnback: ['dome0', 'dome1', 'domex', 'stack', 'claw', 'nozzle', 'vent'],
+  splitjaw: ['crescent0', 'crescent1', 'crescentx', 'knot0', 'knot1'],
+  'hail-cabinet': ['chest0', 'chest1', 'chestx', 'cage', 'blades', 'spear', 'pump', 'coils'],
+  'siege-parliament': ['face0', 'face1', 'facex', 'verdict', 'wheel'],
+  shuttlewight: ['prow0', 'prow1', 'prowx', 'cradle', 'reel', 'bobbin', 'trolley', 'net', 'needle'],
+  ladlejack: ['jack0', 'jack1', 'jackx', 'strut', 'boot', 'ladle0', 'ladle1', 'ladlex', 'crank', 'hook', 'slag'],
+  twinpane: ['pane0', 'pane1', 'panex', 'hinge', 'panel'],
+  'hollow-crown': ['tower0', 'tower1', 'towerx', 'leaf', 'jewel0', 'jewel1', 'bell', 'lamp', 'gate'],
+};
 
-/** Paints every picture of the battle once, onto one texture, so the whole field draws in a few batches. */
-export function makeAtlas(scene: Phaser.Scene, key: string, ratio: number): Atlas {
-  const canvas = document.createElement('canvas');
-  let c = canvas.getContext('2d')!;
-  const all = specs((font, text) => { c.font = font; return c.measureText(text).width; }, ratio);
-  const size = (s: Spec<PicName>) => ({ w: Math.ceil(s.w * (s.scale ?? ratio)) + PAD * 2, h: Math.ceil(s.h * (s.scale ?? ratio)) + PAD * 2 });
-  // Shelf packing, tallest first.
-  const width = 1024 * (ratio > 1 ? 2 : 1);
-  const places = new Map<Spec<PicName>, { x: number; y: number }>();
+const SIDE = SLOT.width;
+interface Place { x: number; y: number; w: number; h: number; scale: number }
+
+function pack(list: readonly Spec[], ratio: number) {
+  const places = new Map<string, Place>();
+  const boxes = list.map(s => {
+    const scale = Math.min(s.scale ?? ratio, ratio);
+    return { name: s.name, scale, w: Math.ceil(s.w * scale) + PAD * 2, h: Math.ceil(s.h * scale) + PAD * 2 };
+  });
   let x = 0, y = 0, shelf = 0;
-  for (const s of [...all].sort((a, b) => size(b).h - size(a).h)) {
-    const { w, h } = size(s);
-    if (x + w > width) { x = 0; y += shelf; shelf = 0; }
-    places.set(s, { x, y });
+  for (const { name, w, h, scale } of boxes.sort((a, b) => b.h - a.h)) {
+    if (x + w > SIDE) { x = 0; y += shelf; shelf = 0; }
+    places.set(name, { x, y, w, h, scale });
     x += w; shelf = Math.max(shelf, h);
   }
-  const slots = y + shelf, sharp = Math.min(ratio, SLOT.scale), slotHeight = Math.ceil(SLOT.height * sharp / SLOT.scale);
-  canvas.width = width; canvas.height = slots + slotHeight * 2;
-  c = canvas.getContext('2d')!;
-  const atlas = {} as Record<string, Pic>;
-  for (const s of all) {
-    const at = places.get(s)!, { w, h } = size(s), scale = s.scale ?? ratio, inset = s.inset ?? 0;
+  return { list, places, height: y + shelf };
+}
+
+/** Paint the current family and the two bosses in place. Existing UVs stay valid. */
+export let loadEnemies: (look: LookName) => void = () => {};
+export let loadBosses: (wanted: readonly BossId[]) => void = () => {};
+
+export function makeAtlas(scene: Phaser.Scene, key: string, ratio: number): Atlas {
+  const canvas = document.createElement('canvas'), c = canvas.getContext('2d')!;
+  const sharp = Math.min(ratio, SLOT.scale), city = bossSpecs(sharp);
+  const all = specs((font, text) => { c.font = font; return c.measureText(text).width; }, city);
+  // Measure all bosses, but only paint the two in play.
+  const bosses = new Map<BossId, ReturnType<typeof pack>>();
+  for (const id of [...Object.keys(CITY_PARTS), ...Object.keys(FOUNDRY)] as BossId[]) {
+    const list: Spec[] = isLate(id)
+      ? Object.entries(FOUNDRY[id].pieces).map(([name, piece]) => ({ name, ...piece }))
+      : city.filter(s => CITY_PARTS[id].includes(s.name));
+    bosses.set(id, pack(list, sharp));
+  }
+  const slotHeight = Math.max(...Array.from(bosses.values(), slot => slot.height));
+  let density = ratio, field = pack(all, density);
+  while (field.height + 2 * slotHeight > SIDE) {
+    density -= 0.05;
+    if (density < 0.9) throw new Error('Battle atlas is full');
+    field = pack(all, density);
+  }
+  canvas.width = SIDE; canvas.height = field.height + 2 * slotHeight;
+  const atlas: Record<string, Pic> = {};
+  function paint(s: Spec, at: Place, top: number, pics?: Record<string, Pic>) {
+    const { x, w, h, scale } = at, y = at.y + top, cx = x + w / 2, cy = y + h / 2;
     c.save();
-    c.beginPath(); c.rect(at.x, at.y, w, h); c.clip();
-    c.setTransform(scale, 0, 0, scale, at.x + w / 2, at.y + h / 2);
+    c.beginPath(); c.rect(x, y, w, h); c.clip();
+    c.setTransform(scale, 0, 0, scale, cx, cy);
     s.draw(c, scale);
     c.restore();
-    // The picture's box, centred in its place. Insets keep stretched pictures from picking up their own edge.
-    const pw = s.w * scale - inset * 2, ph = s.h * scale - (s.name === 'soft' ? 0 : inset * 2);
-    const cx = at.x + w / 2, cy = at.y + h / 2;
-    // Phaser 4 keeps textures upside down, so v counts from the bottom.
-    atlas[s.name] = { uv: { u0: (cx - pw / 2) / canvas.width, v0: 1 - (cy - ph / 2) / canvas.height, u1: (cx + pw / 2) / canvas.width, v1: 1 - (cy + ph / 2) / canvas.height }, w: s.w, h: s.h };
+    if (!pics) return;
+    const inset = s.inset ?? 0, pw = s.w * scale - inset * 2, ph = s.h * scale - (s.name === 'soft' ? 0 : inset * 2);
+    // Phaser 4 counts v from the bottom.
+    pics[s.name] = { uv: { u0: (cx - pw / 2) / SIDE, v0: 1 - (cy - ph / 2) / canvas.height, u1: (cx + pw / 2) / SIDE, v1: 1 - (cy + ph / 2) / canvas.height }, w: s.w, h: s.h };
   }
+  for (const s of all) paint(s, field.places.get(s.name)!, 0, atlas);
   const texture = registerCanvas(scene, key, canvas);
+  let world = WORLDS.night;
+  loadEnemies = look => {
+    if (world === WORLDS[look]) return;
+    world = WORLDS[look];
+    for (const s of enemySpecs(world, ORIGINALS)) {
+      const at = field.places.get(s.name)!;
+      c.clearRect(at.x, at.y, at.w, at.h);
+      paint(s, at, 0);
+    }
+    texture.source[0]!.update();
+  };
   const held: (BossId | null)[] = [null, null];
   latePics.clear();
-  loadBosses = (wanted) => {
-    const missing = [...new Set(wanted)].filter((id) => isLate(id) && !latePics.has(id));
+  loadBosses = wanted => {
+    const missing = [...new Set(wanted)].filter(id => !held.includes(id));
     for (const id of missing) {
-      const free = held.findIndex((h) => !h || !wanted.includes(h));
-      if (free < 0 || !isLate(id)) break;
+      const free = held.findIndex(h => !h || !wanted.includes(h));
+      if (free < 0) break;
       if (held[free]) latePics.delete(held[free]);
+      const slot = bosses.get(id)!, top = field.height + free * slotHeight;
+      c.clearRect(0, top, SIDE, slotHeight);
+      const pics: Record<string, Pic> = {};
+      for (const s of slot.list) paint(s, slot.places.get(s.name)!, top, pics);
+      if (isLate(id)) latePics.set(id, pics);
+      else Object.assign(atlas, pics);
       held[free] = id;
-      const top = slots + free * slotHeight, art = FOUNDRY[id], places = packPieces(art, sharp, width, slotHeight), pics: Record<string, Pic> = {};
-      if (!places) throw new Error(`${id} does not fit its place on the texture`);
-      c.clearRect(0, top, width, slotHeight);
-      for (const [name, { x: px, y: py, w, h }] of places) {
-        const piece = art.pieces[name]!, cx = px + w / 2, cy = top + py + h / 2, pw = piece.w * sharp, ph = piece.h * sharp;
-        c.save();
-        c.beginPath(); c.rect(px, top + py, w, h); c.clip();
-        c.setTransform(sharp, 0, 0, sharp, cx, cy);
-        piece.draw(c);
-        c.restore();
-        pics[name] = { uv: { u0: (cx - pw / 2) / canvas.width, v0: 1 - (cy - ph / 2) / canvas.height, u1: (cx + pw / 2) / canvas.width, v1: 1 - (cy + ph / 2) / canvas.height }, w: piece.w, h: piece.h };
-      }
-      latePics.set(id, pics);
     }
     if (missing.length) texture.source[0]!.update();
   };

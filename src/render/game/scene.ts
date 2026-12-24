@@ -11,14 +11,15 @@ import { STAGES } from '../../data/stages';
 import { TUNING } from '../../data/tuning';
 import { Arcs, LIGHTNING, RAIL } from './arcs';
 import { Aim, angleTo, JOIN } from './aim';
-import { loadBosses, makeAtlas, type Atlas } from './atlas';
+import { loadBosses, loadEnemies, makeAtlas, type Atlas } from './atlas';
 import { Barrier, crest } from './barrier';
 import { Beams } from './beams';
 import { Bosses, type Stage } from './bosses';
 import { paintCity } from './city';
 import { LIGHTS_TOP, LOOKS, OVERSCAN, PAINT_TOP, SKY_MAX, type LookName } from './skies';
 import { Effects } from './effects';
-import { BLOOD, Enemies } from './enemies';
+import { Enemies } from './enemies';
+import { foeEffect } from './foeEffects';
 import { Ground } from './ground';
 import { Banner, DamageNumbers } from './numbers';
 import { AMBER, BLUE, clamp, extent, GREEN, ICE, type Layers, LIGHT, RED, settings, WHITE, WORLD } from './paint';
@@ -180,6 +181,7 @@ export class BattleScene extends Phaser.Scene {
           this.city = this.add.image(-OVERSCAN, PAINT_TOP, key).setOrigin(0).setScale(1 / this.ratio).setDepth(0);
           this.windows = this.add.image(-OVERSCAN, LIGHTS_TOP, lights).setOrigin(0).setScale(1 / this.ratio).setDepth(0.2).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
         }
+        loadEnemies(next.look);
         this.worn.look = next.look;
       }
       if (next.key !== this.worn.key) {
@@ -362,6 +364,7 @@ export class BattleScene extends Phaser.Scene {
         }
         break;
       }
+      case 'foe': foeEffect(e, this.enemies, effects, atlas); break;
       case 'death': {
         const v = this.enemies.find(e.id);
         this.streak = Math.min(1, this.streak + (e.elite ? 0.25 : 0.045));
@@ -369,7 +372,7 @@ export class BattleScene extends Phaser.Scene {
         if (!v || v.dead) { effects.burst(e.x, e.y, 6, 200, 0.3, 4, AMBER); break; }
         v.dead = true;
         if (v.falls && !v.elite) { effects.airburst(v.x, v.y, v.size, 1 - clamp(v.y / TUNING.baseLine, 0, 1)); break; }
-        effects.death(v.x, v.y, v.size, v.elite, v.body, this.enemies.scaleOf(v), v.turn, BLOOD[v.shape] ?? AMBER);
+        this.enemies.die(v, effects);
         if (v.elite) { this.eliteDied = true; this.jolt(0.55); }
         break;
       }
@@ -500,7 +503,7 @@ export class BattleScene extends Phaser.Scene {
       this.beams.half = this.partnerBeams.half = Math.acos(Math.min(1, weaponNumber(state, 'scorch-jet', 'cone') || 0.92));
       this.beams.jets = this.partnerBeams.jets = Math.max(1, weaponNumber(state, 'scorch-jet', 'beams'));
     }
-    this.enemies.draw(state.enemies, frame.alpha, field, quick, calm ? 0.08 : 0.32, boss);
+    this.enemies.draw(state.enemies, frame.alpha, field, quick, calm ? 0.08 : 0.32, boss, calm);
     // A restored run opens paused with shots already in flight.
     const launch = frame.paused ? undefined : this.partner?.muzzle;
     this.shots.draw(state.projectiles, frame.alpha, quick, this.launched, robot.muzzle, this.partnerSlot, launch, state.weapons[this.partnerSlot]?.weapon);

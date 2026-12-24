@@ -3,11 +3,14 @@ import type { EntityId } from '../../contracts/ids';
 import { ELITE, ENEMIES, FOES } from '../../data/enemies';
 import { LOCK_SIZE, type Atlas, type PicName } from './atlas';
 import { PAINTED, RADIUS, SHAPES, type EnemyShape } from './drawEnemies';
+import type { Effects } from './effects';
+import { DOME, Folds, machineDeath } from './foeEffects';
 import { CLOSE, Fallers } from './fallers';
 import { AMBER, clamp, extent, FILL, ICE, type Layers, type Pic, RED, TINT, WHITE } from './paint';
 import { TUNING } from '../../data/tuning';
 
 const WARHEAD = SHAPES.indexOf('warhead'), DART = SHAPES.indexOf('dart'), SCOUT = SHAPES.indexOf('scout'), SWARMER = SHAPES.indexOf('swarmer'), HULK = SHAPES.indexOf('hulk'), WARDEN = SHAPES.indexOf('warden'), MENDER = SHAPES.indexOf('mender'), WEAVER = SHAPES.indexOf('weaver'), BOMBER = SHAPES.indexOf('bomber');
+const KEG = SHAPES.indexOf('keg'), SKIPPER = SHAPES.indexOf('skipper'), BLINKER = SHAPES.indexOf('blinker'), PARASOL = SHAPES.indexOf('parasol'), LODESTONE = SHAPES.indexOf('lodestone'), CARRIER = SHAPES.indexOf('carrier');
 /** Drawings nearly fill the circle that can be hit, and nothing is drawn smaller than a phone can show. */
 const DRAWN = 0.95, SMALLEST = 10;
 /** Seconds of game time in which an enemy drops through the sky above the field. */
@@ -20,6 +23,8 @@ const LOOK: Readonly<Record<EnemyShape, readonly [number, number, number, number
   warhead: [0, 0, 0xff8a3a, 0xffa04a], dart: [0, 0, 0xff8a3a, 0xffa04a],
   scout: [2.4, 0.07, 0xb67aff, 0xff8a5c], swarmer: [11, 0.24, 0xff9a4a, 0xffa84a], hulk: [2.4, 0.025, 0xb67aff, 0xff7a4a], warden: [1.8, 0.03, 0x5aa0ff, 0x9fd0ff],
   splitter: [3.1, 0.09, 0xffd24a, 0xffe07a], mender: [2, 0, 0xff7ac0, 0xffa8d6], weaver: [2.4, 0, 0x4af0d0, 0x8affe4], bomber: [1.6, 0.03, 0xff8a4a, 0xff8a3c],
+  keg: [5, 0.12, 0xff8231, 0xff973a], skipper: [6, 0, 0xffb63a, 0xffd962], blinker: [3, 0.09, 0xde7aff, 0xc4baff],
+  parasol: [2.6, 0.22, 0x4aeaea, 0xaafaff], lodestone: [4, 0.12, 0x669fff, 0xa1dfff], carrier: [2, 0.045, 0xffb763, 0xff934a],
 };
 const LOOKS = SHAPES.map((s) => LOOK[s]);
 /** Tints for sparks and scrap light, by shape. */
@@ -49,8 +54,10 @@ export interface EnemyView {
   trailY: number;
   /** Game time it was first seen, or -9 when it did not come from the sky. */
   born: number;
-  /** Game time from which a bomber's glow grows. */
+  /** Start of the bomber glow, blinker clock or carrier drop. */
   fuse: number;
+  /** Estimated jump period, measured from first sight or the last jump. */
+  interval: number;
   /** The largest shield seen, and whether it is up. */
   shield: number;
   dead: boolean;
@@ -69,6 +76,7 @@ export class Enemies {
   private now = 0;
   /** How many were locked in the last frame. */
   private litCount = 0;
+  private readonly folds = new Folds();
   private readonly fallers: Fallers;
   private readonly bodies: readonly (readonly Pic[])[];
   private readonly halos: readonly Pic[];
@@ -87,7 +95,7 @@ export class Enemies {
 
   clear(): void {
     this.views.clear();
-    this.fallers.clear();
+    this.fallers.clear(); this.folds.clear();
     this.litCount = 0;
   }
 
@@ -112,15 +120,36 @@ export class Enemies {
     if (best) { best.fuse = this.now; best.flash = 0.7; }
   }
 
+  /** Foe events give a position, not an id. Match it before reading the new pool. */
+  signal(kind: 'blinker' | 'carrier', x: number, y: number, time: number): void {
+    let best: EnemyView | undefined, near = Infinity;
+    for (const v of this.views.values()) {
+      if (v.dead || SHAPES[v.shape] !== kind) continue;
+      const d = (v.x - x) ** 2 + (v.y - y) ** 2;
+      if (d < near) { best = v; near = d; }
+    }
+    if (!best) return;
+    if (kind === 'blinker') {
+      best.interval = Math.max(0, time - best.fuse);
+    }
+    best.fuse = time;
+  }
+
+  die(v: EnemyView, fx: Effects): void {
+    const scale = this.scaleOf(v);
+    if (machineDeath(v, scale, fx, this.atlas, this.layers, this.folds) && !v.elite) return;
+    fx.death(v.x, v.y, v.size, v.elite, v.body, scale, v.turn, BLOOD[v.shape] ?? AMBER);
+  }
+
   private meet(pool: EnemyPool, i: number, time: number, boss: boolean): EnemyView {
-    const v = this.spare.pop() ?? { id: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, falls: false, small: false, trailX: 0, trailY: 0, born: 0, fuse: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]!, missing: 0 };
+    const v = this.spare.pop() ?? { id: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, falls: false, small: false, trailX: 0, trailY: 0, born: 0, fuse: 0, interval: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]!, missing: 0 };
     const def = ENEMIES[pool.kind[i]!];
-    v.id = pool.id[i]!; v.elite = pool.elite[i] === 1; v.boss = boss; v.size = (def?.radius ?? 15) * (v.elite ? ELITE.radius : 1);
+    v.seen = -1; v.id = pool.id[i]!; v.elite = pool.elite[i] === 1; v.boss = boss; v.size = (def?.radius ?? 15) * (v.elite ? ELITE.radius : 1);
     // Anything without a drawing borrows the closest one by size.
     const named = SHAPES.indexOf(def?.id as EnemyShape);
     v.shape = named >= 0 ? named : v.size > 20 ? HULK : v.size < 11 ? SWARMER : SCOUT;
     v.falls = v.shape === WARHEAD || v.shape === DART; v.small = v.shape === DART;
-    v.flash = v.lock = v.shield = 0; v.dead = false; v.fuse = time; v.trailX = v.trailY = 0;
+    v.flash = v.lock = v.shield = 0; v.dead = false; v.fuse = v.shape === CARRIER ? -9 : time; v.interval = 0; v.trailX = v.trailY = 0;
     v.turn = v.falls ? Math.atan2(-pool.vx[i]!, ((def?.speed ?? 50) * FOES.fallFrom) / 60) : 0;
     v.born = pool.y[i]! < 40 ? time : -9;
     this.views.set(v.id, v);
@@ -128,13 +157,15 @@ export class Enemies {
   }
 
   /** Reads the pool and draws it. `flash` is how white a hit turns an enemy. The boss is only followed: it has its own drawing. */
-  draw(pool: EnemyPool, alpha: number, time: number, dt: number, flash: number, boss: EntityId = 0): void {
+  draw(pool: EnemyPool, alpha: number, time: number, dt: number, flash: number, boss: EntityId = 0, calm = false): void {
     const frame = ++this.frame, { views, layers, atlas, menders, hurt } = this;
     const crowded = pool.count > 220, pulse = 0.75 + Math.sin(time * 7) * 0.25;
     // Brackets on a whole crowd would hide it, so they get fainter as they multiply.
     const mark = 0.85 * (this.litCount > 10 ? Math.max(0.38, 1 - (this.litCount - 10) / 60) : 1);
     // A new run starts its clock again.
-    this.fallers.draw(clamp(time - this.now, 0, 0.2));
+    const step = clamp(time - this.now, 0, 0.2);
+    this.fallers.draw(step);
+    this.folds.draw(dt, atlas, layers);
     this.litCount = 0; this.now = time;
     menders.length = hurt.length = 0;
     for (let i = 0; i < pool.count; i++) {
@@ -150,6 +181,10 @@ export class Enemies {
       const vx = pool.x[i]! - px, vy = pool.y[i]! - py;
       if (v.falls && vy > 0.01) v.turn = Math.atan2(-vx, vy);
       if (drop > 0) { y -= drop; if (v.falls) x += Math.tan(v.turn) * drop; }
+      if (v.shape === SKIPPER && v.seen === frame - 1 && pool.slow[i]! > 0.01) {
+        const travel = x - v.x;
+        v.turn += Math.abs(travel) > 0.01 ? clamp(travel / v.size, -0.9, 0.9) : step * 2;
+      }
       v.seen = frame; v.x = x; v.y = y;
       const lit = pool.lit[i] === 1;
       if (v.boss) { v.flash = Math.max(0, v.flash - dt * 9); continue; }
@@ -158,13 +193,14 @@ export class Enemies {
       const wobble = frozen ? 0 : Math.sin(time * look[0] + id * 1.7);
       if (v.falls) { if (v.trailX === 0) { v.trailX = x; v.trailY = y; } }
       else if (s === WEAVER) v.turn += (clamp((pool.x[i]! - px) * -0.42, -0.75, 0.75) - v.turn) * Math.min(1, dt * 9);
-      else v.turn = s === MENDER ? (frozen ? v.turn : time * 0.8 + id) : wobble * look[1];
+      else if (s !== SKIPPER) v.turn = s === MENDER ? (frozen ? v.turn : time * 0.8 + id) : wobble * look[1];
       let scale = this.scaleOf(v) * (1 + v.flash * 0.12);
       const turn = v.turn, body = v.body = this.bodies[s]![health < 0.34 ? 2 : health < 0.7 ? 1 : 0]!;
 
       const share = v.falls ? clamp(y / TUNING.baseLine, 0, 1) : 0;
       if (v.falls) this.fallers.fly(v, share, vx, vy, time, frozen);
       else if (drop > 4) layers.under.line(atlas.soft, x, y - Math.min(190, drop * 0.9) - v.size, x, y, v.size * 0.3, v.size * 1.5, look[2], 0, 0.75);
+      if (s === PARASOL) layers.ground.sprite(atlas.canopy, x, y, DOME / 80, DOME / 80, time * 0.22, 0x74fff3, 0.42 + 0.12 * wobble);
       if (v.elite) {
         layers.under.sprite(this.halos[s]!, x, y, scale * 1.06, scale * 1.06, turn, cold ? ICE : 0xff7a3a, 0.65 + pulse * 0.35);
         layers.under.sprite(atlas.glow, x, y, v.size / 26, v.size / 26, 0, RED, 0.28 * pulse);
@@ -183,11 +219,42 @@ export class Enemies {
           layers.foes.line(atlas.soft, x, by + 8, x, by + 8 + hot * 90, 3, 1, 0xff5a3a, hot * 0.8, 0);
         }
       }
-      layers.bodies.sprite(body, x, y, scale, scale, turn, WHITE, 1, TINT);
-      if (cold) layers.bodies.sprite(body, x, y, scale, scale, turn, frozen ? 0xd6f4ff : 0x4fb4ff, frozen ? 0.66 : clamp(0.24 + (1 - slow) * 0.34, 0, 0.55), FILL);
-      if (v.elite || cold) layers.bodies.sprite(this.rims[s]!, x, y, scale, scale, turn, cold ? ICE : AMBER, v.elite ? 1 : 0.85);
-      if (share > CLOSE && !cold) layers.bodies.sprite(body, x, y, scale, scale, turn, 0xff3a22, 0.2, FILL);
-      if (v.flash > 0.02) layers.bodies.sprite(body, x, y, scale, scale, turn, WHITE, v.flash * flash, FILL);
+      let squash = 1, opacity = 1;
+      if (s === KEG) {
+        squash += 0.07 * wobble;
+        const r = scale * RADIUS.keg * PAINTED, cos = Math.cos(turn), sin = Math.sin(turn);
+        const wx = r * 0.75 / squash, wy = -r * 1.625 * squash;
+        const hot = frozen ? 0.3 : 0.8 + 0.25 * Math.sin(time * 27 + id);
+        layers.foeLight.sprite(atlas.star, x + wx * cos - wy * sin, y + wx * sin + wy * cos, hot, hot, time * 3, frozen ? ICE : 0xffdb59, 1);
+      } else if (s === SKIPPER) {
+        squash += 0.17 * wobble;
+      } else if (s === BLINKER && !frozen) {
+        // Let the clock learn the cadence from successive jumps.
+        const period = v.interval > 0.55 ? v.interval : 2, left = period - (time - v.fuse) % period;
+        if (left < 0.55) {
+          opacity = calm ? 0.75 : 0.63 + 0.32 * Math.sin(left * 27);
+          layers.foeLight.sprite(atlas.ring, x, y, left * 0.54, left * 0.54, 0, 0xf0caff, 0.7);
+        }
+      } else if (s === LODESTONE && !frozen) {
+        const k = scale * RADIUS.lodestone * PAINTED / 24, arc = calm ? 1 : 0.8 + 0.32 * Math.sin(time * 23 + id);
+        layers.foeLight.sprite(atlas.poleArc, x - Math.sin(turn) * 25 * k, y + Math.cos(turn) * 25 * k, k, k * arc, turn, WHITE, 0.9);
+      } else if (s === CARRIER) {
+        squash += 0.055 * wobble;
+        const age = time - v.fuse, open = clamp(Math.min(age * 7 + 0.35, (1 - age) * 3), 0, 1);
+        const k = scale * RADIUS.carrier * PAINTED / 24, offset = (6 + open * 7) * k, down = (19 + open * 4) * k * squash;
+        const cos = Math.cos(turn), sin = Math.sin(turn);
+        for (let side = -1; side <= 1; side += 2) {
+          const dx = side * offset;
+          layers.foes.sprite(atlas.bayDoor, x + cos * dx - sin * down, y + sin * dx + cos * down, k, k, turn - side * open * 1.18, cold ? ICE : WHITE, 1);
+        }
+        if (open > 0) layers.foeLight.sprite(atlas.glow, x, y + down, k * 0.7, k * 0.7, 0, AMBER, open);
+      }
+      const sx = scale / squash, sy = scale * squash;
+      layers.bodies.sprite(body, x, y, sx, sy, turn, WHITE, opacity, TINT);
+      if (cold) layers.bodies.sprite(body, x, y, sx, sy, turn, frozen ? 0xd6f4ff : 0x4fb4ff, frozen ? 0.66 : clamp(0.24 + (1 - slow) * 0.34, 0, 0.55), FILL);
+      if (v.elite || cold) layers.bodies.sprite(this.rims[s]!, x, y, sx, sy, turn, v.elite ? 0xff9933 : ICE, v.elite ? opacity : 0.85);
+      if (share > CLOSE && !cold) layers.bodies.sprite(body, x, y, sx, sy, turn, 0xff3a22, 0.2, FILL);
+      if (v.flash > 0.02) layers.bodies.sprite(body, x, y, sx, sy, turn, WHITE, v.flash * flash, FILL);
 
       const shield = pool.shield[i]!;
       if (shield > 0) {
@@ -208,13 +275,17 @@ export class Enemies {
         const size = (reach / LOCK_SIZE[pick]!) * (1.55 - v.lock * 0.55) * (1 + Math.sin(time * 9 + id) * 0.025);
         layers.marks.sprite(this.locks[pick]!, x, y, size, size, 0, 0xc6e8ff, v.lock * mark);
       }
+      const top = y - v.size * (v.falls ? 1.9 : s === BLINKER ? 1.5 : s === SKIPPER ? 1.35 : 1);
+      const crown = Math.max(0.58, v.size / 32);
+      if (v.elite) layers.foes.sprite(atlas.crest, x, top - crown * 5, crown, crown, 0, WHITE, 1);
+      const bar = top - (v.elite ? crown * 19 + 7 : 0);
       if (y >= TUNING.baseLine * 0.75) {
         // Steady, outlined downward triangle above the machine and its health bar.
-        const tip = y - v.size * (v.falls ? 1.9 : 1) - (v.elite ? 18 : 6);
+        const tip = bar - 6;
         layers.warn.line(atlas.solid, x, tip - 15, x, tip + 2, 24, 1, 0x160e19, 1, 1);
         layers.warn.line(atlas.solid, x, tip - 13, x, tip - 2, 16, 1, RED, 1, 1);
       }
-      if (v.elite) this.bar(x, y - v.size * (v.falls ? 1.9 : 1) - 12, v.size * 1.9, health);
+      if (v.elite) this.bar(x, bar, v.size * 1.9, health);
     }
     for (let i = 0; i < menders.length && i < 12; i++) this.tether(menders[i]!, time);
     for (const [id, v] of views) if (v.seen !== frame) {
