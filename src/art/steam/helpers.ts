@@ -2,6 +2,7 @@ import type { CharacterArt, Mood, Point } from '../../contracts/art';
 import type { SetId } from '../../contracts/ids';
 import type { HeroRank } from '../../contracts/view';
 import { SET_DEFS } from '../../data/items';
+import { STAND_IN } from '../standIn';
 import type { Ramp } from './contract';
 import {
   b, band, box, c, cl, cs, disc, e, f, g, glowPaint, hub, ink, is, l, light as highlight, line, m, ml,
@@ -31,9 +32,10 @@ const paint: Record<SetId, Ramp> = {
   isla: ['#285980', '#7ccce5', '#e4ffff'],
   nix: ['#422362', '#7642ad', '#c791ff'],
   bram: ['#123c39', '#207956', '#75d993'],
+  cosmo: ['#6b7674', '#b9c2c0', '#f2f6ee'],
 };
 const lamps: Record<SetId, string> = {
-  rook: '#ffac22', hive: '#ffdf39', juno: '#51ffe6', isla: '#76eeff', nix: '#eb9cff', bram: '#acff71',
+  rook: '#ffac22', hive: '#ffdf39', juno: '#51ffe6', isla: '#76eeff', nix: '#eb9cff', bram: '#acff71', cosmo: '#7dffc4',
 };
 
 // Bank the hull towards the sky. The gun follows its bearing but stays vertical.
@@ -107,7 +109,7 @@ function cameraGlass(mood: Mood, { light, rank }: Finish) {
   }
 }
 
-function expression(set: SetId, mood: Mood, finish: Finish) {
+function expression(set: Drawn, mood: Mood, finish: Finish) {
   if (set === 'juno') return cameraGlass(mood, finish);
   return p(visors[set], is, 5) + line('M-33 25L-15 25', ml, 3) +
     xy(-24, set === 'hive' ? -2 : 0, lamp(set, mood, finish.light, false)) +
@@ -122,7 +124,7 @@ const bow = (x: number, y: number, angle: number) => xy(x, y,
 
 // The aperture is at local (0, 0). The bearing covers the foot of the barrel
 // in every pose, so its whole assembly can swing without a second arm layer.
-function turret(set: SetId, finish: Finish, joint: Point, muzzle: Point) {
+function turret(set: Drawn, finish: Finish, joint: Point, muzzle: Point) {
   const { rank, trim, light, shell } = finish;
   const reach = joint.y - muzzle.y;
   const diameter = { rook: 33, hive: 22, juno: 12, isla: 21, nix: 16, bram: 24 }[set]
@@ -335,29 +337,33 @@ function bram({ rank, shell, trim, light }: Finish): Machine {
   };
 }
 
+/** The sets with a machine of their own. */
+type Drawn = Exclude<SetId, 'cosmo'>;
 const machines = { rook, hive, juno, isla, nix, bram };
 const texture = (svg: string) => '<g stroke-linejoin="round" stroke-linecap="round">' + svg + '</g>';
 
-export function getHelperArt(set: SetId, rank: HeroRank): CharacterArt {
-  const id = 'helper-' + set + '-' + rank;
+export function getHelperArt(own: SetId, rank: HeroRank): CharacterArt {
+  // A set without its own drawing borrows the machine of another, in its own colours.
+  const set = STAND_IN[own]?.of ?? own;
+  const id = 'helper-' + own + '-' + rank;
   const finish: Finish = {
-    rank, light: lamps[set], shell: rank === 1 ? [cs, c, cl] : paint[set],
+    rank, light: lamps[own], shell: rank === 1 ? [cs, c, cl] : paint[own],
     trim: rank === 5 ? w : rank >= 3 ? b : ml,
   };
-  const { idea, wings, axle, body, joint: socket, face } = machines[set](finish);
+  const { idea, wings, axle, body, joint: socket, face } = machines[set as Drawn](finish);
   const joint = bearing(socket);
-  const draw = (mood: Mood) => texture(banked(xy(face.x, face.y, expression(set, mood, finish))));
+  const draw = (mood: Mood) => texture(banked(xy(face.x, face.y, expression(set as Drawn, mood, finish))));
   const faces = { calm: draw('calm'), blink: draw('blink'), happy: draw('happy'), worried: draw('worried') };
   const muzzle = pt(joint.x, 49 - 6 * rank);
   const glow = glowPaint(id + '-flare', finish.light) +
     disc(muzzle.x, muzzle.y, 9 + rank * 2, 'url(#' + id + '-flare)', 0);
   return {
-    id, name: SET_DEFS.find(def => def.id === set)!.name, author: 'codex', idea, faces,
+    id, name: SET_DEFS.find(def => def.id === own)!.name, author: 'codex', idea, faces,
     parts: [
       { name: 'wings', z: 0, pivot: axle, svg: texture(wings) },
       { name: 'body', z: 1, pivot: centre, svg: texture(banked(body)) },
       { name: 'head', z: 2, pivot: bearing(face), svg: faces.calm },
-      { name: 'prop', z: 3, pivot: joint, svg: texture(turret(set, finish, joint, muzzle)) },
+      { name: 'prop', z: 3, pivot: joint, svg: texture(turret(set as Drawn, finish, joint, muzzle)) },
       { name: 'glow', z: 4, pivot: joint, blend: 'add', svg: glow },
     ],
     sockets: { muzzle, racks: [muzzle] },

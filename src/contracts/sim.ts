@@ -30,7 +30,7 @@ export interface RunConfig {
 }
 
 /** `bounce` is a shot that jumped off a machine and flies to the next one. `queen` is the big last missile of a swarm. `slug` flies straight along the aim. `bolt` is an enemy shot that falls to the base. `drone` circles and hunts. `charge` pulls enemies in where it bursts. `blade` flies out along the aim, turns round and comes back. */
-export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket', 'charge', 'drone', 'bolt', 'slug', 'blade', 'boulder', 'bounce', 'queen'] as const;
+export const PROJECTILE_KINDS = ['missile', 'mini-missile', 'rocket', 'charge', 'drone', 'bolt', 'slug', 'blade', 'boulder', 'bounce', 'queen', 'ring', 'wave'] as const;
 export type ProjectileKind = (typeof PROJECTILE_KINDS)[number];
 
 /** Pooled entities as parallel arrays. Slots 0..count-1 are alive. A dead slot is filled by the last one. */
@@ -71,6 +71,8 @@ export interface ProjectilePool extends Pool {
   /** Enemy id it hunts, 0 for none. */
   readonly target: Uint32Array;
   readonly damage: Float64Array;
+  /** How far a ring or a sound wave reaches to each side now. 0 while it waits its turn, and for everything else. */
+  readonly size?: Float64Array;
 }
 
 /** Patches on the field, for drawing. */

@@ -25,6 +25,8 @@ export function enemyPool() {
     sheltered: new Uint8Array(n),
     /** The machine a Jumper Plug is wired to. */
     link: new Uint32Array(n),
+    /** Share of its armour that sound has shaken loose. */
+    shaken: new Float64Array(n),
   };
 }
 
@@ -40,6 +42,8 @@ export function projectilePool() {
     idle: new Uint16Array(n),
     /** Ticks in the air of a homing or bouncing shot, and the machine a bouncing one just left. */
     age: new Uint16Array(n), last: new Uint32Array(n),
+    /** How far a ring or a wave reaches to each side. 0 until its turn comes. */
+    size: new Float64Array(n),
   };
 }
 

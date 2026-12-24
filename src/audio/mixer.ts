@@ -41,7 +41,7 @@ function cue(e: SimEvent, counting: boolean, main?: Effect): Effect | undefined 
     case 'bounce': return 'hit';
     case 'foe': return e.foe === 'keg' ? 'medium' : e.foe === 'parasol' ? 'break' : undefined;
     case 'run-end': return e.won ? 'win' : 'loss';
-    case 'skill': return e.skill;
+    case 'skill': return e.skill === 'moonrise' ? 'eclipse' : e.skill;
     case 'power-fire': return e.perfect ? 'power-gold' : 'power-shot';
     case 'power-hit': return e.shot === 'ball' || e.shot === 'rocket' || e.kills ? 'power-hit' : undefined;
     case 'threat': return e.threat === 'courier' ? 'courier' : 'threat';

@@ -14,6 +14,8 @@ export function setRules(run: Battle) {
     ...base, horde: base.horde * (rules.crowd ?? 1), hp: base.hp * (rules.hp ?? 1), speed: base.speed * (rules.speed ?? 1),
     bombs: base.bombs * (rules.bombs ?? 1), elites: base.elites || !!rules.elites, couriers: rules.couriers ?? 0,
   };
+  const moon = run.build.hooks.get('low-gravity');
+  if (moon) run.rules.speed *= 1 - moon.params['share']!;
 }
 
 /** One calm road and one hard road, neither taken before, and nothing the stage does already. */

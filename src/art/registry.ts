@@ -1,11 +1,11 @@
 import type { ArtPart, Bolt, CharacterArt, Mount, Point } from '../contracts/art';
 import type { HeroRank, Outfit } from '../contracts/view';
-import { SETS, SLOTS, type ItemKey, type ItemSlot, type ItemTier, type SetId } from '../contracts/ids';
+import { ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemSlot, type ItemTier, type SetId } from '../contracts/ids';
 import { SET_DEFS } from '../data/items';
 import { WEAPONS } from '../data/weapons';
 import { SOCKETS } from './kit';
 import { armour, glove, helmet, layers, type OutfitArt, type Tiers } from './steam/base';
-import type { Suit } from './steam/contract';
+import type { Suit, Tier } from './steam/contract';
 import { at, glowPaint, disc, g, hub, m, ml, on, rim, round, tube } from './steam/kit';
 import { juno } from './steam/suits/juno';
 import { isla } from './steam/suits/isla';
@@ -13,24 +13,28 @@ import { rook } from './steam/suits/rook';
 import { hive } from './steam/suits/hive';
 import { nix } from './steam/suits/nix';
 import { bram } from './steam/suits/bram';
+import { recoloured } from './standIn';
 
 import { device, getMountArt } from './steam/mounts';
 export { getMountArt };
 
-const suits: Readonly<Record<SetId, Suit>> = { rook, hive, juno, isla, nix, bram };
+const suits: Readonly<Record<SetId, Suit>> = { rook, hive, juno, isla, nix, bram, cosmo: recoloured(isla, 'cosmo') };
 
 // Short namespaces matter here: every paint reference repeats the key.
 export function outfitKey({ items, weapons, form, robot, build }: Outfit): string {
-  // Mixed radix: 43 choices per unbound slot (empty or six sets x seven tiers).
+  // Mixed radix: an unbound slot is empty or one of all sets x tiers.
+  const tiers = ITEM_TIERS.length;
   const gear = SLOTS.reduce((key, slot) => {
     const item = items[slot];
-    const code = item ? (robot ? 0 : SETS.indexOf(item.set) * 7) + item.tier : 0;
-    return key * (robot ? 8 : 43) + code;
+    const code = item ? (robot ? 0 : SETS.indexOf(item.set) * tiers) + item.tier : 0;
+    return key * (robot ? tiers + 1 : SETS.length * tiers + 1) + code;
   }, 0);
-  const look = (form * 7 + (robot ? SETS.indexOf(robot) + 1 : 0)) * 4 + (build ?? 3);
+  const look = (form * (SETS.length + 1) + (robot ? SETS.indexOf(robot) + 1 : 0)) * 4 + (build ?? 3);
   const guns = weapons.map(w => (WEAPONS.findIndex(d => d.id === w) + 1).toString(36)).join('');
   return 'r' + look.toString(36).padStart(2, '0') + gear.toString(36) + '-' + guns;
 }
+/** Stand-in until Legendary and Mythic have pictures of their own: they look like SSS. */
+const drawn = (tier: number) => Math.min(7, tier) as Tier;
 const third = ({ x, y }: Point) => ({ x: round(x / 3), y: round(y / 3) });
 const definition = (set: SetId) => SET_DEFS.find(s => s.id === set)!;
 
@@ -59,9 +63,9 @@ function tailor({ robot, items }: Outfit): Suit | null {
 export function fitting(o: Outfit): OutfitArt {
   return {
     suit: tailor(o),
-    tiers: Object.fromEntries(SLOTS.map(slot => [slot, o.items[slot]?.tier ?? 0])) as Tiers,
+    tiers: Object.fromEntries(SLOTS.map(slot => [slot, drawn(o.items[slot]?.tier ?? 0)])) as Tiers,
     gunBuild: o.build, build: o.form >= 5 ? o.build : null,
-    flying: o.form >= 4, wingTier: o.form,
+    flying: o.form >= 4, wingTier: drawn(o.form),
   };
 }
 
@@ -75,7 +79,7 @@ function texture(id: string, svg: string, tint?: string): string {
 const flare: Record<SetId, readonly [string, string, string]> = {
   rook: ['#ff8c19', '#ff4220', '#ff6a1c'], hive: ['#ffb42f', '#fff782', '#ffe25a'],
   juno: ['#45efe2', '#ff5721', '#ffd9b0'], isla: ['#eaffff', '#4eceff', '#a8f4ff'],
-  nix: ['#bd73ff', '#8130d6', '#e05cff'], bram: ['#5feb67', '#ffbd40', '#c8f050'],
+  nix: ['#bd73ff', '#8130d6', '#e05cff'], bram: ['#5feb67', '#ffbd40', '#c8f050'], cosmo: ['#7dffc4', '#d9fff0', '#a4ffd8'],
 };
 
 /** Six places that stay visible on every suit and leave his face and chest free: round the pack, on the shoulders, along the belt. */
@@ -118,7 +122,7 @@ function draw(outfit: Outfit, id: string, mate: boolean): CharacterArt {
   // Allow for the opened cape, raised mask, boilers and gun rings even
   // when high-tier equipment is worn before the first flight.
   const margins: Partial<Record<ArtPart['name'], number>> = {
-    wings: [0, 24, 36, 45][form - 4] ?? 0,
+    wings: [0, 24, 36, 45][drawn(form) - 4] ?? 0,
     back: tiers.pack >= 5 ? 18 : 0,
     legs: tiers.armour >= 5 ? 11 : tiers.armour === 4 ? 2 : 0,
     head: tiers.helmet >= 5 ? 4 : 0,
@@ -164,7 +168,7 @@ export function getItemArt(item: ItemKey, id: string): string {
   const [set, place, value] = item.split(/[-:]/) as [SetId, string, string];
   // A weapon has the number of its build where others have their place.
   const build = /^[012]$/.test(place) ? Number(place) as 0 | 1 | 2 : null, slot = build === null ? place as ItemSlot : 'gun';
-  const suit = suits[set], tier = Number(value) as ItemTier;
+  const suit = suits[set], tier = drawn(Number(value));
   const { x, y, span } = suit.crop(slot, tier);
   const paint = {
     gun: () => suit.gun(tier, build),

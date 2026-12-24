@@ -1,5 +1,5 @@
-import type { CardEffect, Focus, FormDef, ItemDef, ItemPerk, SetDef, SlotDef, StatId } from '../contracts/content';
-import { SETS, type CrateId, type GunBuild, type GunId, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type SetId, type StageId, type WeaponId } from '../contracts/ids';
+import type { CardEffect, Focus, FormDef, ItemDef, ItemPerk, Look, PerTier, SetDef, SlotDef, StatId } from '../contracts/content';
+import { ITEM_TIERS, SETS, type CrateId, type GunBuild, type GunId, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type SetId, type StageId, type WeaponId } from '../contracts/ids';
 import { ROBOTS } from './robots';
 import { TRAITS } from './traits';
 import { TUNING } from './tuning';
@@ -11,22 +11,25 @@ const flat = (id: Extract<CardEffect, { kind: 'flat' }>['flat'], amount: number)
 const hook = (id: Hook, params: Record<string, number>): CardEffect => ({ kind: 'behaviour', hook: id, params });
 const gun = (weapon: WeaponId, mul: Readonly<Record<string, number>>, add: Readonly<Record<string, number>> = {}): CardEffect => ({ kind: 'weapon', weapon, mul, add });
 const both = (...effects: CardEffect[]): CardEffect => ({ kind: 'all', effects });
-type Seven<T> = readonly [T, T, T, T, T, T, T];
-const seven = <T>(list: Seven<number>, make: (n: number) => T): Seven<T> => list.map(make) as unknown as Seven<T>;
+const perTier = <T>(list: PerTier<number>, make: (n: number) => T): PerTier<T> => list.map(make) as unknown as PerTier<T>;
 
 /** Worst to best. Three alike make one of the next. */
-export const TIER_NAMES: Seven<string> = ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
+export const TIER_NAMES: PerTier<string> = ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'Legendary', 'Mythic'];
 export const MERGE = 3;
+/** Legendary and Mythic. They come out of chests by luck, or from merging by hand. `Merge all` neither makes nor uses them. */
+export const WONDER_TIER = 8;
+/** The picture a piece wears at this tier. */
+export const lookOf = (tier: ItemTier): Look => tier <= 3 ? 'plain' : tier <= 6 ? 'fine' : 'grand';
 export const SLOT_MAX = 60;
 /** How many stages must be won before each tier works and can be merged, D first. So every few stages bring a new tier, for everybody. */
-export const TIER_OPENS: Seven<number> = [0, 1, 3, 6, 11, 17, 24];
+export const TIER_OPENS: PerTier<number> = [0, 1, 3, 6, 11, 17, 24, 35, 45];
 /** The highest level of a place and of a wall gun: at the start, and what each won stage adds. */
 export const LEVELS_OPEN = { slot: 8, slotPerStage: 3, wall: 4, wallPerStage: 1 } as const;
 
 /** Six places on Rusty. What he wears there can change, the level of the place stays. */
 export const SLOT_DEFS: readonly SlotDef[] = [
   { slot: 'gun', name: 'Weapon', stat: 'Damage', text: 'Decides how Rusty fights', step: '+10%', perLevel: stat('damage', 0.1),
-    perTier: seven([0.1, 0.25, 0.5, 1, 1.8, 3, 5], (n) => stat('damage', n)), tierText: seven([10, 25, 50, 100, 180, 300, 500], (n) => `+${n}% damage`),
+    perTier: perTier([0.1, 0.25, 0.5, 1, 1.8, 3, 5, 8, 12.5], (n) => stat('damage', n)), tierText: perTier([10, 25, 50, 100, 180, 300, 500, 800, 1250], (n) => `+${n}% damage`),
     marks: [
       { level: 5, text: 'Finishes machines below 6% health', effect: hook('execute', { share: 0.06 }) },
       { level: 15, text: 'The gun strips its target’s armour', effect: hook('armour-break', {}) },
@@ -35,7 +38,7 @@ export const SLOT_DEFS: readonly SlotDef[] = [
       { level: 55, text: 'Every 8th shot hits 9 times as hard', effect: hook('tenth-shot', { every: 8, multiplier: 9 }) },
     ] },
   { slot: 'pack', name: 'Backpack', stat: 'Fire rate', text: 'Carries a second weapon', step: '+3%', perLevel: stat('fire-rate', 0.03),
-    perTier: seven([0.04, 0.08, 0.14, 0.22, 0.32, 0.45, 0.6], (n) => stat('fire-rate', n)), tierText: seven([4, 8, 14, 22, 32, 45, 60], (n) => `+${n}% fire rate`),
+    perTier: perTier([0.04, 0.08, 0.14, 0.22, 0.32, 0.45, 0.6, 0.77, 0.96], (n) => stat('fire-rate', n)), tierText: perTier([4, 8, 14, 22, 32, 45, 60, 77, 96], (n) => `+${n}% fire rate`),
     marks: [
       { level: 5, text: 'Every wave opens with 6 missiles', effect: hook('opening-salvo', { missiles: 6, damage: 10 }) },
       { level: 15, text: '4 missiles at the gun’s target every 6 s', effect: hook('reserve-rack', { missiles: 4, damage: 10, cooldown: 360 }) },
@@ -44,7 +47,7 @@ export const SLOT_DEFS: readonly SlotDef[] = [
       { level: 55, text: 'A drone flies along and fires missiles', effect: hook('escort', { every: 60, count: 1, seconds: 0.35 }) },
     ] },
   { slot: 'armour', name: 'Armour', stat: 'City health', text: 'The city can take more hits', step: '+8', perLevel: flat('base-hp', 8),
-    perTier: seven([10, 25, 45, 75, 120, 180, 260], (n) => flat('base-hp', n)), tierText: seven([10, 25, 45, 75, 120, 180, 260], (n) => `+${n} city health`),
+    perTier: perTier([10, 25, 45, 75, 120, 180, 260, 360, 480], (n) => flat('base-hp', n)), tierText: perTier([10, 25, 45, 75, 120, 180, 260, 360, 480], (n) => `+${n} city health`),
     marks: [
       { level: 5, text: 'The first hit of a wave repairs 6', effect: hook('emergency-weld', { heal: 6 }) },
       { level: 15, text: 'City hits push machines back every 6 s', effect: hook('repulse', { distance: 120, cooldown: 360 }) },
@@ -53,7 +56,7 @@ export const SLOT_DEFS: readonly SlotDef[] = [
       { level: 55, text: 'Below 40% city health, damage is 60% higher', effect: hook('last-stand', { below: 0.4, multiplier: 1.6 }) },
     ] },
   { slot: 'core', name: 'Core', stat: 'Energy', text: 'More card picks, and a faster weapon skill', step: '+3%', perLevel: both(stat('energy', 0.03), stat('skill-rate', 0.03)),
-    perTier: seven([0.04, 0.08, 0.14, 0.22, 0.32, 0.45, 0.6], (n) => both(stat('energy', n), stat('skill-rate', n))), tierText: seven([4, 8, 14, 22, 32, 45, 60], (n) => `+${n}% energy and skill speed`),
+    perTier: perTier([0.04, 0.08, 0.14, 0.22, 0.32, 0.45, 0.6, 0.77, 0.96], (n) => both(stat('energy', n), stat('skill-rate', n))), tierText: perTier([4, 8, 14, 22, 32, 45, 60, 77, 96], (n) => `+${n}% energy and skill speed`),
     marks: [
       { level: 5, text: 'Every 30 kills give 6 energy', effect: hook('salvage', { every: 30, energy: 6 }) },
       { level: 15, text: 'A pulse hits everything every 8 s', effect: hook('pressure-valve', { damage: 25, every: 480 }) },
@@ -62,7 +65,7 @@ export const SLOT_DEFS: readonly SlotDef[] = [
       { level: 55, text: 'After the first wave you pick 2 cards more', effect: flat('start-picks', 2) },
     ] },
   { slot: 'helmet', name: 'Helmet', stat: 'Power Shot damage', text: 'Power Shots hit harder', step: '+8%', perLevel: stat('power-damage', 0.08),
-    perTier: seven([0.1, 0.25, 0.5, 1, 1.8, 3, 5], (n) => stat('power-damage', n)), tierText: seven([10, 25, 50, 100, 180, 300, 500], (n) => `+${n}% Power Shot damage`),
+    perTier: perTier([0.1, 0.25, 0.5, 1, 1.8, 3, 5, 8, 12.5], (n) => stat('power-damage', n)), tierText: perTier([10, 25, 50, 100, 180, 300, 500, 800, 1250], (n) => `+${n}% Power Shot damage`),
     marks: [
       { level: 5, text: 'Power Shots are 20% wider', effect: stat('power-size', 0.2) },
       { level: 15, text: 'Power Shots fire again for 35% damage', effect: hook('power-echo', { share: 0.35 }) },
@@ -71,7 +74,7 @@ export const SLOT_DEFS: readonly SlotDef[] = [
       { level: 55, text: 'Power Shots fire 2 more to the sides, at 40%', effect: hook('power-fan', { spread: 0.24, share: 0.4 }) },
     ] },
   { slot: 'glove', name: 'Glove', stat: 'Repair', text: 'Repairs the city after every wave', step: '+1', perLevel: flat('repair', 1),
-    perTier: seven([1, 2, 4, 6, 9, 13, 18], (n) => flat('repair', n)), tierText: seven([1, 2, 4, 6, 9, 13, 18], (n) => `+${n} repair a wave`),
+    perTier: perTier([1, 2, 4, 6, 9, 13, 18, 24, 31], (n) => flat('repair', n)), tierText: perTier([1, 2, 4, 6, 9, 13, 18, 24, 31], (n) => `+${n} repair a wave`),
     marks: [
       { level: 5, text: 'Every bomb shot down repairs 4', effect: hook('bomb-heal', { heal: 4 }) },
       { level: 15, text: '1 more reroll each run', effect: flat('rerolls', 1) },
@@ -89,39 +92,44 @@ const SHARE = 0.25;
 /** What every weapon looks like at each tier. It starts small and each tier adds something that can be seen. How strong a tier is comes from EVEN, not from here. */
 type Pair = readonly [number, number];
 type Step = { readonly text: string; readonly effect: CardEffect };
-const steps = <T>(values: Seven<T>, text: (v: T, tier: number) => string, effect: (v: T, tier: number) => CardEffect): Seven<Step> =>
-  values.map((v, i) => ({ text: text(v, i + 1), effect: effect(v, i + 1) })) as unknown as Seven<Step>;
+const steps = <T>(values: PerTier<T>, text: (v: T, tier: number) => string, effect: (v: T, tier: number) => CardEffect): PerTier<Step> =>
+  values.map((v, i) => ({ text: text(v, i + 1), effect: effect(v, i + 1) })) as unknown as PerTier<Step>;
 /** The special weapons do what both of their parents do at that tier. */
-const joined = (a: Seven<Step>, b: Seven<Step>): Seven<Step> => a.map((s, i) => ({ text: `${s.text}. ${b[i]!.text}`, effect: both(s.effect, b[i]!.effect) })) as unknown as Seven<Step>;
+const joined = (a: PerTier<Step>, b: PerTier<Step>): PerTier<Step> => a.map((s, i) => ({ text: `${s.text}. ${b[i]!.text}`, effect: both(s.effect, b[i]!.effect) })) as unknown as PerTier<Step>;
 const many = (n: number, one: string, more = `${one}s`) => n === 1 ? `1 ${one}` : `${n} ${more}`;
 
-const SWARM = steps([2, 3, 4, 5, 7, 9, 12], (n, t) => `${n} missiles${t >= 7 ? ', and 2 giants at the end' : t >= 5 ? ', and a giant at the end' : ''}`,
+const SWARM = steps([2, 3, 4, 5, 7, 9, 12, 14, 16], (n, t) => `${n} missiles${t >= 7 ? ', and 2 giants at the end' : t >= 5 ? ', and a giant at the end' : ''}`,
   (n, t) => gun('seeker-missiles', {}, { count: n - 3, queens: t >= 7 ? 2 : t >= 5 ? 1 : 0 }));
-const LIGHTNING = steps([[1, 2], [1, 3], [1, 4], [1, 6], [2, 6], [2, 8], [3, 10]] as Seven<Pair>, ([bolts, n]) => `${many(bolts, 'bolt')}, ${bolts > 1 ? 'each jumps' : 'jumps'} ${n} times`,
+const LIGHTNING = steps([[1, 2], [1, 3], [1, 4], [1, 6], [2, 6], [2, 8], [3, 10], [3, 12], [4, 12]] as PerTier<Pair>, ([bolts, n]) => `${many(bolts, 'bolt')}, ${bolts > 1 ? 'each jumps' : 'jumps'} ${n} times`,
   ([bolts, n]) => gun('arc-coil', {}, { count: bolts - 1, jumps: n - 2 }));
-const ROCKET = steps([[1, 0.75], [1, 0.95], [1, 1.15], [1, 1.4], [2, 1.4], [2, 1.65], [3, 1.8]] as Seven<Pair>, ([n, w], t) => `${many(n, ['small rocket', 'rocket', 'big rocket', 'giant rocket', 'giant rocket', 'giant rocket', 'giant rocket'][t - 1]!)}, blast ${Math.round(72 * w)} wide`,
+const ROCKET = steps([[1, 0.75], [1, 0.95], [1, 1.15], [1, 1.4], [2, 1.4], [2, 1.65], [3, 1.8], [3, 2], [4, 2]] as PerTier<Pair>, ([n, w], t) => `${many(n, ['small rocket', 'rocket', 'big rocket'][t - 1] ?? 'giant rocket')}, blast ${Math.round(72 * w)} wide`,
   ([n, w]) => gun('siege-rocket', { splash: w }, { count: n - 1 }));
-const BOULDER = steps([[1, 44], [1, 56], [1, 70], [1, 90], [2, 90], [2, 108], [3, 120]] as Seven<Pair>, ([n, w], t) => `${many(n, ['pebble', 'stone', 'rock', 'huge rock', 'huge rock', 'giant rock', 'giant rock'][t - 1]!)}, ${w} wide`,
+const BOULDER = steps([[1, 44], [1, 56], [1, 70], [1, 90], [2, 90], [2, 108], [3, 120], [3, 132], [4, 132]] as PerTier<Pair>, ([n, w], t) => `${many(n, ['pebble', 'stone', 'rock', 'huge rock', 'huge rock'][t - 1] ?? 'giant rock')}, ${w} wide`,
   ([n, w]) => gun('siege-rocket', {}, { roll: w, shove: 40 + w / 3, count: n - 1 }));
-const LASER = steps([[1, 0], [1, 1], [1, 2], [1, 4], [2, 4], [2, 6], [3, 8]] as Seven<Pair>, ([n, p]) => `${many(n, 'beam')}${p ? `, through ${many(p, 'more machine')}` : ''}`,
+const LASER = steps([[1, 0], [1, 1], [1, 2], [1, 4], [2, 4], [2, 6], [3, 8], [3, 10], [4, 10]] as PerTier<Pair>, ([n, p]) => `${many(n, 'beam')}${p ? `, through ${many(p, 'more machine')}` : ''}`,
   ([n, p]) => gun('lance-laser', { rampTicks: 0.5 }, { pierce: p, beams: n - 1 }));
-const FIRE = steps([[1, 70], [1, 150], [1, 230], [1, 330], [2, 330], [2, 400], [3, 460]] as Seven<Pair>, ([n, far]) => `${many(n, 'flame')}, ${330 + far} long`,
+const FIRE = steps([[1, 70], [1, 150], [1, 230], [1, 330], [2, 330], [2, 400], [3, 460], [3, 520], [4, 520]] as PerTier<Pair>, ([n, far]) => `${many(n, 'flame')}, ${330 + far} long`,
   ([n, far]) => gun('scorch-jet', {}, { far, beams: n - 1 }));
-const BLADE = steps([[1, 0.8], [1, 1.1], [2, 1], [2, 1.2], [3, 1.2], [4, 1.2], [5, 1.35]] as Seven<Pair>, ([n, w]) => `${many(n, 'blade')}, ${Math.round(46 * w)} wide`,
+const BLADE = steps([[1, 0.8], [1, 1.1], [2, 1], [2, 1.2], [3, 1.2], [4, 1.2], [5, 1.35], [6, 1.4], [7, 1.5]] as PerTier<Pair>, ([n, w]) => `${many(n, 'blade')}, ${Math.round(46 * w)} wide`,
   ([n, w]) => gun('buzz-blade', { width: w }, { count: n - 1 }));
-const GRAVITY = steps([[1, 0.75], [1, 0.9], [1, 1.1], [1, 1.3], [2, 1.2], [2, 1.35], [3, 1.4]] as Seven<Pair>, ([n, w]) => `${many(n, 'black hole')}, ${Math.round(79 * w)} wide`,
+const GRAVITY = steps([[1, 0.75], [1, 0.9], [1, 1.1], [1, 1.3], [2, 1.2], [2, 1.35], [3, 1.4], [3, 1.55], [4, 1.55]] as PerTier<Pair>, ([n, w]) => `${many(n, 'black hole')}, ${Math.round(79 * w)} wide`,
   ([n, w]) => gun('gravity-charge', { cooldown: 0.5, pull: w, splash: w }, { count: n - 1 }));
-const PRISM = steps([2, 3, 4, 5, 6, 7, 9], n => `${n} beams`, n => gun('lance-laser', { dps: 0.55 }, { beams: n - 1 }));
-const FROST = steps([1, 2, 3, 4, 5, 6, 8], n => `${many(n, 'cold beam')}`, n => both(hook('shatter', { bonus: 0.25 }), gun('cryo-beam', {}, { beams: n - 1 })));
-const SAW = steps([[1, 1.1], [1, 1.35], [1, 1.6], [1, 1.9], [1, 2.2], [2, 2], [2, 2.4]] as Seven<Pair>, ([n, w]) => `${many(n, 'saw')}, ${Math.round(46 * w)} wide`,
+const PRISM = steps([2, 3, 4, 5, 6, 7, 9, 10, 12], n => `${n} beams`, n => gun('lance-laser', { dps: 0.55 }, { beams: n - 1 }));
+const FROST = steps([1, 2, 3, 4, 5, 6, 8, 9, 11], n => `${many(n, 'cold beam')}`, n => both(hook('shatter', { bonus: 0.25 }), gun('cryo-beam', {}, { beams: n - 1 })));
+const SAW = steps([[1, 1.1], [1, 1.35], [1, 1.6], [1, 1.9], [1, 2.2], [2, 2], [2, 2.4], [2, 2.7], [3, 2.7]] as PerTier<Pair>, ([n, w]) => `${many(n, 'saw')}, ${Math.round(46 * w)} wide`,
   ([n, w]) => gun('buzz-blade', { damage: 1.3, width: w, cooldown: 1.2 }, { count: n - 1 }));
-const FORTRESS = steps([[0.3, 20], [0.5, 35], [0.75, 50], [1, 80], [1.3, 110], [1.6, 150], [2, 200]] as Seven<Pair>, ([p, hp]) => `Wall guns are ${Math.round(p * 100)}% stronger, +${hp} city health`,
+const FORTRESS = steps([[0.3, 20], [0.5, 35], [0.75, 50], [1, 80], [1.3, 110], [1.6, 150], [2, 200], [2.5, 260], [3.1, 330]] as PerTier<Pair>, ([p, hp]) => `Wall guns are ${Math.round(p * 100)}% stronger, +${hp} city health`,
   ([p, hp]) => both(stat('turret-power', p), flat('base-hp', hp)));
-const VOLCANO = steps([[1, 44], [1, 56], [1, 70], [1, 90], [2, 90], [2, 108], [3, 120]] as Seven<Pair>, ([n, w]) => `${many(n, 'burning rock')}, ${w} wide, with a huge blast`,
+const VOLCANO = steps([[1, 44], [1, 56], [1, 70], [1, 90], [2, 90], [2, 108], [3, 120], [3, 132], [4, 132]] as PerTier<Pair>, ([n, w]) => `${many(n, 'burning rock')}, ${w} wide, with a huge blast`,
   ([n, w]) => gun('siege-rocket', { splash: 1.4 }, { roll: w, shove: 40 + w / 3, count: n - 1, burnDps: 14, burnTicks: 40 }));
+const RINGS = steps([[1, 0.8], [1, 1], [2, 1], [2, 1.2], [3, 1.25], [4, 1.3], [5, 1.45], [6, 1.55], [7, 1.7]] as PerTier<Pair>, ([n, w]) => `${many(n, 'ring')}, ${Math.round(150 * w)} wide at the top`,
+  ([n, w]) => gun('ray-gun', { width: w, grow: w }, { count: n - 1 }));
+const WAVES = steps([[1, 0.75], [1, 1], [1, 1.25], [2, 1.25], [2, 1.5], [3, 1.5], [4, 1.6], [5, 1.7], [6, 1.8]] as PerTier<Pair>, ([n, w]) => `${many(n, 'sound wave')}, ${Math.round(140 * w)} wide`,
+  ([n, w]) => gun('sonic-horn', { width: w, grow: w }, { count: n - 1 }));
+const BIG_BANG = joined(RINGS, WAVES);
 const COMET = joined(LASER, FIRE), DOOMCALLER = joined(BLADE, GRAVITY), STORMCALLER = joined(SWARM, LIGHTNING), AURORA = joined(PRISM, FROST), STRONGHOLD = joined(SAW, FORTRESS);
 
-/** Six sets. A weapon of a set makes Rusty fight like it, and 2 or 4 pieces of armour of a set pay a bonus. */
+/** Seven sets. A weapon of a set makes Rusty fight like it, and 2 or 4 pieces of armour of a set pay a bonus. */
 export const SET_DEFS: readonly SetDef[] = [
   { id: 'rook', name: 'Rook', text: 'Huge blasts from a walking castle', shot: 'rocket', weapons: ['seeker-missiles', 'siege-rocket', 'arc-coil', 'gravity-charge'], pack: 'siege-rocket', bonuses: [
     { pieces: 2, text: 'Every blast is 25% wider', effect: stat('splash-radius', 0.25) },
@@ -159,26 +167,40 @@ export const SET_DEFS: readonly SetDef[] = [
     { name: 'Saw', gun: 'Great Saw', text: 'A huge saw that flies out and comes back', steps: SAW, shape: 2 },
     { name: 'Fortress', gun: 'Wall Hammer', text: 'Makes the wall guns much stronger, and the city tougher', steps: FORTRESS, shape: 1 },
     { name: 'Stronghold', gun: 'Stronghold', text: 'A huge saw, strong wall guns and a tough city', steps: STRONGHOLD, shape: 2 }] },
+  { id: 'cosmo', name: 'Cosmo', text: 'Rings of light and waves of sound from the Moon', shot: 'disc', weapons: ['ray-gun', 'sonic-horn', 'arc-coil', 'gravity-charge'], pack: 'sonic-horn', bonuses: [
+    { pieces: 2, text: 'The weapon skill loads 40% faster', effect: stat('skill-rate', 0.4) },
+    { pieces: 4, text: 'Power Shots fire again for 35% damage, and +25% to all damage', effect: hook('power-echo', { share: 0.35 }), share: SHARE }], builds: [
+    { name: 'Ray', gun: 'Ray Gun', text: 'Glowing rings that grow and pass through everything', steps: RINGS, shape: 1 },
+    { name: 'Horn', gun: 'Sonic Horn', text: 'Sound waves that push machines back and shake their armour loose', swap: true, steps: WAVES, shape: 2 },
+    { name: 'Big Bang', gun: 'Big Bang', text: 'Glowing rings, and sound waves that push everything back', steps: BIG_BANG, shape: 2 }] },
 ];
+/** The first stage in space, where the seventh set begins. */
+const SPACE: StageId = 26;
+/** Sets that chests, drops and hunts bring only from this stage on. Space begins there. */
+export const SET_FROM: Partial<Readonly<Record<SetId, StageId>>> = { cosmo: SPACE };
+const firstSets = SETS.filter(set => !SET_FROM[set]);
+/** What can be found when this stage is the newest one he has reached. */
+export const setsAt = (stage: StageId): readonly SetId[] => stage < SPACE ? firstSets : SETS;
 /** Strength of the main gun by weapon and tier. Measured with simulated runs on the stages where each tier is worn, so that all twelve weapons are equally strong and the choice is a matter of taste. Special weapons are stronger on purpose, and start at tier A. */
-export const EVEN: Readonly<Record<SetId, readonly [Seven<number>, Seven<number>, Seven<number>]>> = {
-  rook: [[1.33, 2.4, 1.76, 2.14, 1.34, 0.65, 1.34], [0.83, 1.23, 1.18, 1.7, 1.62, 1.88, 3.71], [1, 1, 1, 1.31, 1.28, 1.23, 2.34]],
-  juno: [[0.97, 1.32, 1.3, 1.55, 1.45, 1.27, 1.92], [0.47, 0.52, 0.59, 0.6, 0.75, 0.88, 1.22], [1, 1, 1, 0.87, 0.94, 0.8, 1.11]],
-  nix: [[3.23, 4.44, 2.65, 2.86, 2.73, 3.45, 5.9], [5.96, 2.62, 2.3, 3.89, 4.01, 5.65, 8], [1, 1, 1, 1.79, 2.31, 3, 5]],
-  hive: [[0.84, 1.04, 1.24, 1.54, 1.7, 2.12, 4.22], [0.44, 0.47, 0.69, 1.04, 0.7, 1.16, 2.27], [1, 1, 1, 1.21, 1.48, 1.91, 2.52]],
-  isla: [[1.28, 1.57, 1.29, 1.34, 1.57, 1.77, 2.17], [0.58, 0.33, 0.38, 0.58, 0.7, 0.98, 2.39], [1, 1, 1, 0.82, 0.95, 1.06, 1.23]],
-  bram: [[1.59, 0.43, 0.37, 0.67, 1.56, 1.78, 8.18], [1.72, 0.46, 0.4, 0.79, 1.04, 2.41, 13.89], [1, 1, 1, 1.15, 1.63, 2.24, 4.96]],
+export const EVEN: Readonly<Record<SetId, readonly [PerTier<number>, PerTier<number>, PerTier<number>]>> = {
+  rook: [[1.33, 2.4, 1.76, 2.14, 1.34, 0.65, 1.34, 1.54, 1.74], [0.83, 1.23, 1.18, 1.7, 1.62, 1.88, 3.71, 4.27, 4.82], [1, 1, 1, 1.31, 1.28, 1.23, 2.34, 2.69, 3.04]],
+  juno: [[0.97, 1.32, 1.3, 1.55, 1.45, 1.27, 1.92, 2.21, 2.5], [0.47, 0.52, 0.59, 0.6, 0.75, 0.88, 1.22, 1.4, 1.59], [1, 1, 1, 0.87, 0.94, 0.8, 1.11, 1.28, 1.44]],
+  nix: [[3.23, 4.44, 2.65, 2.86, 2.73, 3.45, 5.9, 6.79, 7.67], [5.96, 2.62, 2.3, 3.89, 4.01, 5.65, 8, 9.2, 10.4], [1, 1, 1, 1.79, 2.31, 3, 5, 5.75, 6.5]],
+  hive: [[0.84, 1.04, 1.24, 1.54, 1.7, 2.12, 4.22, 4.85, 5.49], [0.44, 0.47, 0.69, 1.04, 0.7, 1.16, 2.27, 2.61, 2.95], [1, 1, 1, 1.21, 1.48, 1.91, 2.52, 2.9, 3.28]],
+  isla: [[1.28, 1.57, 1.29, 1.34, 1.57, 1.77, 2.17, 2.5, 2.82], [0.58, 0.33, 0.38, 0.58, 0.7, 0.98, 2.39, 2.75, 3.11], [1, 1, 1, 0.82, 0.95, 1.06, 1.23, 1.41, 1.6]],
+  bram: [[1.59, 0.43, 0.37, 0.67, 1.56, 1.78, 8.18, 9.41, 10.6], [1.72, 0.46, 0.4, 0.79, 1.04, 2.41, 13.89, 16, 18.1], [1, 1, 1, 1.15, 1.63, 2.24, 4.96, 5.7, 6.45]],
+  cosmo: [[1, 1, 1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1]],
 };
 /** Strength of the backpack's weapon, by set, and of the third weapon. Nix’s own weapons are light, and a full rail gun beside them would make them look like toys. */
-export const PACK_POWER: Readonly<Record<SetId, number>> = { rook: 0.87, juno: 0.82, nix: 2.2, hive: 1.27, isla: 1.07, bram: 0.6 };
+export const PACK_POWER: Readonly<Record<SetId, number>> = { rook: 0.87, juno: 0.82, nix: 2.2, hive: 1.27, isla: 1.07, bram: 0.6, cosmo: 1 };
 export const THIRD_POWER: Partial<Readonly<Record<SetId, number>>> = { nix: 0.35 };
 /** What a backpack brings if Rusty holds its weapon already. */
 export const SPARE_PACK: readonly WeaponId[] = ['seeker-missiles', 'rail-driver'];
 /** The first real weapon is one of these. */
 export const FIRST_GUNS: readonly GunId[] = ['rook-0', 'juno-0', 'nix-0'];
-/** Twelve weapons. A boss gives his up the first time he is beaten. Who has had it already gets a chest instead. */
+/** Fourteen weapons. A boss gives his up the first time he is beaten. Who has had it already gets a chest instead. */
 export const GUN_STAGES: Readonly<Partial<Record<StageId, GunId>>> = {
-  1: 'hive-0', 2: 'nix-0', 3: 'juno-1', 4: 'hive-1', 5: 'isla-1', 6: 'nix-1', 7: 'juno-0', 8: 'bram-0', 9: 'isla-0', 10: 'rook-0', 12: 'rook-1', 15: 'bram-1',
+  1: 'hive-0', 2: 'nix-0', 3: 'juno-1', 4: 'hive-1', 5: 'isla-1', 6: 'nix-1', 7: 'juno-0', 8: 'bram-0', 9: 'isla-0', 10: 'rook-0', 12: 'rook-1', 15: 'bram-1', 26: 'cosmo-0', 28: 'cosmo-1',
 };
 export const gunId = (set: SetId, build: GunBuild): GunId => `${set}-${build}`;
 export const gunParts = (gun: GunId): readonly [SetId, GunBuild] => [gun.slice(0, -2) as SetId, Number(gun.at(-1)) as GunBuild];
@@ -196,41 +218,46 @@ export const FORMS: readonly FormDef[] = [
   { name: 'Golden Rusty', needs: 5, text: '+15% to all damage and +50% Power Shot damage', effect: stat('power-damage', 0.5), share: 0.15 },
   { name: 'Blazing Rusty', needs: 6, text: '+15% to all damage, and all weapons fire 15% faster', effect: stat('fire-rate', 0.15), share: 0.15 },
   { name: 'Prism Rusty', needs: 7, text: '+25% to all damage and 2 more cards at the start', effect: flat('start-picks', 2), share: 0.25 },
+  { name: 'Midnight Rusty', needs: 8, text: '+30% to all damage and +100 city health', effect: flat('base-hp', 100), share: 0.3 },
+  { name: 'Radiant Rusty', needs: 9, text: '+40% to all damage, and all weapons fire 20% faster', effect: stat('fire-rate', 0.2), share: 0.4 },
 ];
 /** Two sets share each main gun. The first takes the first way at every trait, the second the other, so they never play alike. */
-const SECOND: ReadonlySet<SetId> = new Set(['hive', 'isla', 'bram']);
+const SECOND: ReadonlySet<SetId> = new Set(['hive', 'isla', 'bram', 'cosmo']);
 
 /** One bonus that grows. `values` by tier, `text` and `effect` read one of them. */
-const focus = <T>(word: string, values: Seven<T>, text: (v: T) => string, effect: (v: T) => CardEffect): Focus =>
-  ({ word, text: values.map(text) as unknown as Seven<string>, effect: values.map(effect) as unknown as Seven<CardEffect> });
+const focus = <T>(word: string, values: PerTier<T>, text: (v: T) => string, effect: (v: T) => CardEffect): Focus =>
+  ({ word, text: values.map(text) as unknown as PerTier<string>, effect: values.map(effect) as unknown as PerTier<CardEffect> });
 const share = (n: number) => `${Math.round(n * 100)}%`;
 
-/** What each of the twelve weapons is good at. */
+/** What each of the fourteen weapons is good at. */
 const GUN_FOCUS: Readonly<Record<SetId, readonly [Focus, Focus]>> = {
   rook: [
-    focus('Blast', [0.05, 0.1, 0.15, 0.2, 0.27, 0.35, 0.45], n => `Blasts are ${share(n)} wider`, n => stat('splash-radius', n)),
-    focus('Bosses', [0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.1], n => `+${share(n)} damage to bosses`, n => stat('boss-damage', n))],
+    focus('Blast', [0.05, 0.1, 0.15, 0.2, 0.27, 0.35, 0.45, 0.56, 0.7], n => `Blasts are ${share(n)} wider`, n => stat('splash-radius', n)),
+    focus('Bosses', [0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.1, 1.45, 1.9], n => `+${share(n)} damage to bosses`, n => stat('boss-damage', n))],
   juno: [
-    focus('Heat', [1.05, 1.1, 1.15, 1.2, 1.27, 1.35, 1.45], n => `The beam gets ${share(n - 1)} hotter on one target`, n => gun('lance-laser', { rampMax: n })),
-    focus('Burn', [0.05, 0.08, 0.12, 0.16, 0.2, 0.26, 0.34], n => `Burning machines take ${share(n)} more damage`, n => hook('kindling', { bonus: n }))],
+    focus('Heat', [1.05, 1.1, 1.15, 1.2, 1.27, 1.35, 1.45, 1.56, 1.7], n => `The beam gets ${share(n - 1)} hotter on one target`, n => gun('lance-laser', { rampMax: n })),
+    focus('Burn', [0.05, 0.08, 0.12, 0.16, 0.2, 0.26, 0.34, 0.43, 0.54], n => `Burning machines take ${share(n)} more damage`, n => hook('kindling', { bonus: n }))],
   nix: [
-    focus('Speed', [0.04, 0.08, 0.12, 0.16, 0.21, 0.27, 0.35], n => `Weapons fire ${share(n)} faster`, n => stat('fire-rate', n)),
-    focus('Pull', [1.06, 1.12, 1.18, 1.25, 1.33, 1.42, 1.55], n => `Black holes are ${share(n - 1)} wider`, n => gun('gravity-charge', { splash: n, pull: n }))],
+    focus('Speed', [0.04, 0.08, 0.12, 0.16, 0.21, 0.27, 0.35, 0.44, 0.55], n => `Weapons fire ${share(n)} faster`, n => stat('fire-rate', n)),
+    focus('Pull', [1.06, 1.12, 1.18, 1.25, 1.33, 1.42, 1.55, 1.7, 1.9], n => `Black holes are ${share(n - 1)} wider`, n => gun('gravity-charge', { splash: n, pull: n }))],
   hive: [
-    focus('Power Shot', [0.1, 0.2, 0.35, 0.5, 0.75, 1.1, 1.6], n => `Power Shots hit ${share(n)} harder`, n => stat('power-damage', n)),
-    focus('Chain', [1.06, 1.12, 1.18, 1.25, 1.33, 1.42, 1.55], n => `Lightning jumps ${share(n - 1)} farther`, n => gun('arc-coil', { jumpRange: n }))],
+    focus('Power Shot', [0.1, 0.2, 0.35, 0.5, 0.75, 1.1, 1.6, 2.2, 3], n => `Power Shots hit ${share(n)} harder`, n => stat('power-damage', n)),
+    focus('Chain', [1.06, 1.12, 1.18, 1.25, 1.33, 1.42, 1.55, 1.7, 1.9], n => `Lightning jumps ${share(n - 1)} farther`, n => gun('arc-coil', { jumpRange: n }))],
   isla: [
-    focus('Target', [0.08, 0.14, 0.2, 0.28, 0.38, 0.5, 0.7], n => `The gun’s target takes ${share(n)} more damage`, n => stat('lock-bonus', n / TUNING.lock.bonus)),
-    focus('Slow', [0.1, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8], n => `Slows last ${share(n)} longer`, n => stat('slow-time', n))],
+    focus('Target', [0.08, 0.14, 0.2, 0.28, 0.38, 0.5, 0.7, 0.95, 1.25], n => `The gun’s target takes ${share(n)} more damage`, n => stat('lock-bonus', n / TUNING.lock.bonus)),
+    focus('Slow', [0.1, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 1, 1.25], n => `Slows last ${share(n)} longer`, n => stat('slow-time', n))],
   bram: [
-    focus('Width', [1.05, 1.1, 1.15, 1.2, 1.27, 1.35, 1.45], n => `The saw is ${share(n - 1)} wider`, n => gun('buzz-blade', { width: n })),
-    focus('Walls', [0.08, 0.15, 0.22, 0.3, 0.42, 0.56, 0.75], n => `Wall guns are ${share(n)} stronger`, n => stat('turret-power', n))],
+    focus('Width', [1.05, 1.1, 1.15, 1.2, 1.27, 1.35, 1.45, 1.56, 1.7], n => `The saw is ${share(n - 1)} wider`, n => gun('buzz-blade', { width: n })),
+    focus('Walls', [0.08, 0.15, 0.22, 0.3, 0.42, 0.56, 0.75, 1, 1.3], n => `Wall guns are ${share(n)} stronger`, n => stat('turret-power', n))],
+  cosmo: [
+    focus('Growth', [1.06, 1.12, 1.18, 1.25, 1.33, 1.42, 1.55, 1.7, 1.9], n => `Rings grow ${share(n - 1)} faster`, n => gun('ray-gun', { grow: n })),
+    focus('Echo', [0.15, 0.25, 0.35, 0.45, 0.6, 0.8, 1, 1.25, 1.5], n => `A last wave follows at ${share(n)} strength`, n => gun('sonic-horn', {}, { again: n }))],
 };
 /** A special weapon has what both of its parents are good at. */
 const pair = ([a, b]: readonly [Focus, Focus]): Focus => ({
   word: `${a.word} + ${b.word}`,
-  text: a.text.map((t, i) => `${t}. ${b.text[i]!}`) as unknown as Seven<string>,
-  effect: a.effect.map((e, i) => both(e, b.effect[i]!)) as unknown as Seven<CardEffect>,
+  text: a.text.map((t, i) => `${t}. ${b.text[i]!}`) as unknown as PerTier<string>,
+  effect: a.effect.map((e, i) => both(e, b.effect[i]!)) as unknown as PerTier<CardEffect>,
 });
 
 /** Armour that does more with this weapon than with another. Only a hint in the menus. */
@@ -241,6 +268,7 @@ const FITS: Readonly<Record<SetId, readonly [readonly ItemKind[], readonly ItemK
   hive: [['hive-core', 'juno-core', 'bram-core'], ['nix-core', 'isla-core', 'hive-helmet']],
   isla: [['bram-helmet', 'isla-glove', 'isla-core'], ['isla-glove', 'isla-helmet', 'nix-glove']],
   bram: [['nix-helmet', 'nix-core', 'bram-core'], ['bram-armour', 'hive-glove', 'isla-armour']],
+  cosmo: [['nix-helmet', 'juno-core', 'cosmo-core'], ['cosmo-armour', 'isla-glove', 'rook-core']],
 };
 export function fitsWith(gun: GunId): readonly ItemKind[] {
   const [set, build] = gunParts(gun), own = FITS[set];
@@ -276,60 +304,99 @@ function gunPerks(set: SetDef, build: GunBuild): readonly ItemPerk[] {
 function packItem(set: SetDef, weapon = set.pack): readonly [string, Focus, readonly ItemPerk[]] {
   const way = SECOND.has(set.id) ? 1 : 0, { name } = WEAPONS.find((w) => w.id === weapon)!;
   return [`${set.name} Pack`,
-    focus(name, [1, 1.1, 1.2, 1.35, 1.5, 1.9, 3], n => n === 1 ? `Brings the ${name}` : `Brings the ${name}, ${share(n - 1)} stronger`, n => gun(weapon, { power: n })),
+    focus(name, [1, 1.1, 1.2, 1.35, 1.5, 1.9, 3, 4.4, 6.4], n => n === 1 ? `Brings the ${name}` : `Brings the ${name}, ${share(n - 1)} stronger`, n => gun(weapon, { power: n })),
     [0, 1, 2, 3].map((i) => { const { text, effect } = TRAITS[weapon][i]!.options[way]; return { tier: (i + 2) as ItemTier, text: `${name}: ${text.toLowerCase()}`, effect }; })];
 }
 
 type Armour = Exclude<ItemSlot, 'gun' | 'pack'>;
 type Triple = readonly [number, number, number];
-/** 24 pieces of armour. Each does one thing, from tier D on. */
+/** 28 pieces of armour. Each does one thing, from tier D on. */
 const ARMOUR: Readonly<Record<SetId, Readonly<Record<Armour, readonly [string, Focus]>>>> = {
   rook: {
-    armour: ['Castle Plate', focus('Second life', [10, 15, 20, 35, 60, 95, 140], n => `Survive one deadly hit a run with ${n} health`, n => hook('spare-heart', { hp: n }))],
-    core: ['Keep Furnace', focus('Pulse', [[12, 600], [18, 540], [25, 480], [40, 420], [60, 360], [90, 330], [130, 300]] as Seven<Pair>, ([, t]) => `A pulse hits everything every ${t / 60} s`, ([damage, every]) => hook('pressure-valve', { damage, every }))],
-    helmet: ['Battlement', focus('Size', [0.1, 0.17, 0.25, 0.37, 0.5, 0.72, 1], n => `Power Shots are ${share(n)} wider`, n => stat('power-size', n))],
-    glove: ['Stone Fist', focus('Bosses', [0.1, 0.2, 0.3, 0.5, 0.7, 1.05, 1.5], n => `+${share(n)} damage to bosses`, n => stat('boss-damage', n))],
+    armour: ['Castle Plate', focus('Second life', [10, 15, 20, 35, 60, 95, 140, 200, 280], n => `Survive one deadly hit a run with ${n} health`, n => hook('spare-heart', { hp: n }))],
+    core: ['Keep Furnace', focus('Pulse', [[12, 600], [18, 540], [25, 480], [40, 420], [60, 360], [90, 330], [130, 300], [185, 270], [260, 240]] as PerTier<Pair>, ([, t]) => `A pulse hits everything every ${t / 60} s`, ([damage, every]) => hook('pressure-valve', { damage, every }))],
+    helmet: ['Battlement', focus('Size', [0.1, 0.17, 0.25, 0.37, 0.5, 0.72, 1, 1.35, 1.75], n => `Power Shots are ${share(n)} wider`, n => stat('power-size', n))],
+    glove: ['Stone Fist', focus('Bosses', [0.1, 0.2, 0.3, 0.5, 0.7, 1.05, 1.5, 2.1, 2.9], n => `+${share(n)} damage to bosses`, n => stat('boss-damage', n))],
   },
   juno: {
-    armour: ['Bumper', focus('Push', [[80, 780], [100, 690], [120, 600], [150, 480], [180, 360], [220, 300], [260, 240]] as Seven<Pair>, ([, t]) => `City hits throw machines back, every ${t / 60} s`, ([distance, cooldown]) => hook('repulse', { distance, cooldown }))],
-    core: ['Turbo', focus('Opening', [[3, 7], [4, 8], [6, 10], [10, 13], [14, 16], [19, 21], [24, 26]] as Seven<Pair>, ([n]) => `Every wave opens with ${n} missiles`, ([missiles, damage]) => hook('opening-salvo', { missiles, damage }))],
-    helmet: ['Racing Goggles', focus('Rush', [[1.12, 90], [1.2, 120], [1.3, 120], [1.45, 150], [1.6, 150], [1.8, 180], [2, 180]] as Seven<Pair>, ([n, t]) => `Golden shots speed up weapons ${share(n - 1)} for ${t / 60} s`, ([rate, ticks]) => hook('power-rush', { rate, ticks }))],
-    glove: ['Pit Glove', focus('Luck', [[1, 0, 0], [2, 0, 0], [3, 0, 0], [2, 1, 0], [3, 1, 0], [3, 1, 1], [4, 1, 2]] as Seven<Triple>,
+    armour: ['Bumper', focus('Push', [[80, 780], [100, 690], [120, 600], [150, 480], [180, 360], [220, 300], [260, 240], [300, 210], [340, 180]] as PerTier<Pair>, ([, t]) => `City hits throw machines back, every ${t / 60} s`, ([distance, cooldown]) => hook('repulse', { distance, cooldown }))],
+    core: ['Turbo', focus('Opening', [[3, 7], [4, 8], [6, 10], [10, 13], [14, 16], [19, 21], [24, 26], [29, 33], [35, 41]] as PerTier<Pair>, ([n]) => `Every wave opens with ${n} missiles`, ([missiles, damage]) => hook('opening-salvo', { missiles, damage }))],
+    helmet: ['Racing Goggles', focus('Rush', [[1.12, 90], [1.2, 120], [1.3, 120], [1.45, 150], [1.6, 150], [1.8, 180], [2, 180], [2.25, 210], [2.5, 240]] as PerTier<Pair>, ([n, t]) => `Golden shots speed up weapons ${share(n - 1)} for ${t / 60} s`, ([rate, ticks]) => hook('power-rush', { rate, ticks }))],
+    glove: ['Pit Glove', focus('Luck', [[1, 0, 0], [2, 0, 0], [3, 0, 0], [2, 1, 0], [3, 1, 0], [3, 1, 1], [4, 1, 2], [5, 1, 3], [6, 1, 4]] as PerTier<Triple>,
       ([r, o, p]) => [`${r} more reroll${r > 1 ? 's' : ''}`, ...(o ? ['1 more card to choose from'] : []), ...(p ? [`${p} more at the start`] : [])].join(', '),
       ([r, o, p]) => both(flat('rerolls', r), ...(o ? [flat('offers', o)] : []), ...(p ? [flat('start-picks', p)] : [])))],
   },
   nix: {
-    armour: ['Shadow Cloak', focus('Rage', [[0.2, 1.2], [0.25, 1.35], [0.3, 1.5], [0.35, 1.75], [0.4, 2], [0.45, 2.25], [0.5, 2.5]] as Seven<Pair>, ([b, m]) => `Below ${share(b)} city health, +${share(m - 1)} damage`, ([below, multiplier]) => hook('last-stand', { below, multiplier }))],
-    core: ['Stolen Heart', focus('Energy', [[40, 5], [32, 5], [25, 6], [20, 7], [15, 8], [12, 9], [10, 10]] as Seven<Pair>, ([k, e]) => `Every ${k} kills give ${e} energy`, ([every, energy]) => hook('salvage', { every, energy }))],
-    helmet: ['Hood', focus('Critical', [[20, 4], [17, 5], [14, 6], [11, 7], [9, 8], [7, 9], [6, 10]] as Seven<Pair>, ([n, m]) => `Every ${n}th shot hits ${m} times as hard`, ([every, multiplier]) => hook('tenth-shot', { every, multiplier }))],
-    glove: ['Claws', focus('Finish', [0.03, 0.05, 0.08, 0.12, 0.16, 0.2, 0.25], n => `Finishes machines below ${share(n)} health`, n => hook('execute', { share: n }))],
+    armour: ['Shadow Cloak', focus('Rage', [[0.2, 1.2], [0.25, 1.35], [0.3, 1.5], [0.35, 1.75], [0.4, 2], [0.45, 2.25], [0.5, 2.5], [0.55, 2.85], [0.6, 3.25]] as PerTier<Pair>, ([b, m]) => `Below ${share(b)} city health, +${share(m - 1)} damage`, ([below, multiplier]) => hook('last-stand', { below, multiplier }))],
+    core: ['Stolen Heart', focus('Energy', [[40, 5], [32, 5], [25, 6], [20, 7], [15, 8], [12, 9], [10, 10], [9, 12], [8, 14]] as PerTier<Pair>, ([k, e]) => `Every ${k} kills give ${e} energy`, ([every, energy]) => hook('salvage', { every, energy }))],
+    helmet: ['Hood', focus('Critical', [[20, 4], [17, 5], [14, 6], [11, 7], [9, 8], [7, 9], [6, 10], [5, 11], [4, 12]] as PerTier<Pair>, ([n, m]) => `Every ${n}th shot hits ${m} times as hard`, ([every, multiplier]) => hook('tenth-shot', { every, multiplier }))],
+    glove: ['Claws', focus('Finish', [0.03, 0.05, 0.08, 0.12, 0.16, 0.2, 0.25, 0.3, 0.36], n => `Finishes machines below ${share(n)} health`, n => hook('execute', { share: n }))],
   },
   hive: {
-    armour: ['Honeycomb', focus('Revenge', [[4, 8, 480], [6, 10, 420], [8, 12, 360], [12, 15, 300], [16, 18, 240], [22, 23, 210], [28, 28, 180]] as Seven<Triple>, ([n, , t]) => `City hits fire ${n} missiles, every ${t / 60} s`, ([missiles, damage, cooldown]) => hook('counterweight', { missiles, damage, cooldown }))],
-    core: ['Queen Cell', focus('Drones', [[25, 14], [20, 17], [15, 20], [11, 25], [8, 30], [6, 38], [5, 48]] as Seven<Pair>, ([n]) => `Every ${n}th kill sends out a drone`, ([every, damage]) => hook('hunter', { every, damage }))],
-    helmet: ['Antennas', focus('Fan', [0.08, 0.14, 0.2, 0.32, 0.45, 0.62, 0.8], n => `Power Shots fire 2 more to the sides, at ${share(n)}`, n => hook('power-fan', { spread: 0.24, share: n }))],
-    glove: ['Worker Bee', focus('Repair', [2, 3, 5, 9, 14, 20, 28], n => `The first hit of a wave repairs ${n}`, n => hook('emergency-weld', { heal: n }))],
+    armour: ['Honeycomb', focus('Revenge', [[4, 8, 480], [6, 10, 420], [8, 12, 360], [12, 15, 300], [16, 18, 240], [22, 23, 210], [28, 28, 180], [32, 34, 150], [36, 42, 120]] as PerTier<Triple>, ([n, , t]) => `City hits fire ${n} missiles, every ${t / 60} s`, ([missiles, damage, cooldown]) => hook('counterweight', { missiles, damage, cooldown }))],
+    core: ['Queen Cell', focus('Drones', [[25, 14], [20, 17], [15, 20], [11, 25], [8, 30], [6, 38], [5, 48], [4, 58], [3, 64]] as PerTier<Pair>, ([n]) => `Every ${n === 3 ? '3rd' : `${n}th`} kill sends out a drone`, ([every, damage]) => hook('hunter', { every, damage }))],
+    helmet: ['Antennas', focus('Fan', [0.08, 0.14, 0.2, 0.32, 0.45, 0.62, 0.8, 1, 1.25], n => `Power Shots fire 2 more to the sides, at ${share(n)}`, n => hook('power-fan', { spread: 0.24, share: n }))],
+    glove: ['Worker Bee', focus('Repair', [2, 3, 5, 9, 14, 20, 28, 38, 50], n => `The first hit of a wave repairs ${n}`, n => hook('emergency-weld', { heal: n }))],
   },
   isla: {
-    armour: ['Frost Mantle', focus('Shield', [0.03, 0.045, 0.06, 0.09, 0.13, 0.17, 0.22], n => `Every wave starts with a shield, ${Math.round(n * 1000) / 10}% of city health`, n => hook('guard', { share: n }))],
-    core: ['Ice Core', focus('Stun', [[70, 45], [55, 60], [45, 60], [36, 75], [30, 90], [25, 105], [20, 120]] as Seven<Pair>, ([k, t]) => `Every ${k} kills stun everything for ${t / 60} s`, ([every, ticks]) => hook('blackout', { every, ticks }))],
-    helmet: ['Ice Crown', focus('Freeze', [18, 30, 42, 66, 90, 120, 150], t => `Power Shots freeze what they hit for ${t / 60} s`, ticks => hook('power-freeze', { ticks }))],
-    glove: ['Ice Mitten', focus('Shatter', [0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7], n => `Slowed machines take ${share(n)} more damage`, n => hook('shatter', { bonus: n }))],
+    armour: ['Frost Mantle', focus('Shield', [0.03, 0.045, 0.06, 0.09, 0.13, 0.17, 0.22, 0.28, 0.35], n => `Every wave starts with a shield, ${Math.round(n * 1000) / 10}% of city health`, n => hook('guard', { share: n }))],
+    core: ['Ice Core', focus('Stun', [[70, 45], [55, 60], [45, 60], [36, 75], [30, 90], [25, 105], [20, 120], [17, 135], [14, 150]] as PerTier<Pair>, ([k, t]) => `Every ${k} kills stun everything for ${t / 60} s`, ([every, ticks]) => hook('blackout', { every, ticks }))],
+    helmet: ['Ice Crown', focus('Freeze', [18, 30, 42, 66, 90, 120, 150, 180, 210], t => `Power Shots freeze what they hit for ${t / 60} s`, ticks => hook('power-freeze', { ticks }))],
+    glove: ['Ice Mitten', focus('Shatter', [0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7, 0.95, 1.25], n => `Slowed machines take ${share(n)} more damage`, n => hook('shatter', { bonus: n }))],
   },
   bram: {
-    armour: ['Forge Apron', focus('Walls', [0.08, 0.16, 0.25, 0.42, 0.6, 0.8, 1], n => `Wall guns are ${share(n)} stronger`, n => stat('turret-power', n))],
-    core: ['Smelter', focus('Missiles', [[2, 8, 360], [3, 9, 330], [4, 10, 300], [6, 12, 270], [8, 14, 240], [11, 18, 210], [14, 22, 180]] as Seven<Triple>, ([n, , t]) => `${n} missiles at the gun’s target every ${t / 60} s`, ([missiles, damage, cooldown]) => hook('reserve-rack', { missiles, damage, cooldown }))],
-    helmet: ['Welding Mask', focus('Pierce', [0.02, 0.04, 0.0625, 0.1, 0.15, 0.22, 0.3], n => `The gun’s target loses its armour and takes ${share(n)} more damage`, n => both(hook('armour-break', {}), stat('lock-bonus', n / TUNING.lock.bonus)))],
-    glove: ['Smith’s Hammer', focus('Bombs', [2, 3, 4, 6, 9, 12, 16], n => `Every bomb shot down repairs ${n}`, n => hook('bomb-heal', { heal: n }))],
+    armour: ['Forge Apron', focus('Walls', [0.08, 0.16, 0.25, 0.42, 0.6, 0.8, 1, 1.3, 1.7], n => `Wall guns are ${share(n)} stronger`, n => stat('turret-power', n))],
+    core: ['Smelter', focus('Missiles', [[2, 8, 360], [3, 9, 330], [4, 10, 300], [6, 12, 270], [8, 14, 240], [11, 18, 210], [14, 22, 180], [16, 27, 150], [18, 33, 120]] as PerTier<Triple>, ([n, , t]) => `${n} missiles at the gun’s target every ${t / 60} s`, ([missiles, damage, cooldown]) => hook('reserve-rack', { missiles, damage, cooldown }))],
+    helmet: ['Welding Mask', focus('Pierce', [0.02, 0.04, 0.0625, 0.1, 0.15, 0.22, 0.3, 0.4, 0.52], n => `The gun’s target loses its armour and takes ${share(n)} more damage`, n => both(hook('armour-break', {}), stat('lock-bonus', n / TUNING.lock.bonus)))],
+    glove: ['Smith’s Hammer', focus('Bombs', [2, 3, 4, 6, 9, 12, 16, 21, 27], n => `Every bomb shot down repairs ${n}`, n => hook('bomb-heal', { heal: n }))],
+  },
+  cosmo: {
+    armour: ['Pressure Suit', focus('Feather', [0.02, 0.03, 0.045, 0.06, 0.08, 0.1, 0.125, 0.15, 0.18], n => `Machines fall ${Math.round(n * 1000) / 10}% slower`, n => hook('low-gravity', { share: n }))],
+    core: ['Moon Battery', focus('Recharge', [0.06, 0.1, 0.15, 0.22, 0.3, 0.4, 0.52, 0.66, 0.85], n => `Power Shots load ${share(n)} faster`, n => stat('power-rate', n))],
+    helmet: ['Moon Helmet', focus('Magnet', [40, 55, 70, 90, 110, 130, 155, 180, 210], n => `Power Shots pull in machines within ${n}`, n => hook('power-pull', { radius: n, distance: n }))],
+    glove: ['Moon Glove', focus('Bounce', [0.1, 0.15, 0.2, 0.3, 0.4, 0.55, 0.75, 1, 1.3], n => `Shots bounce to 1 more machine for ${share(n)} damage`, n => hook('ricochet', { bounces: 1, share: n }))],
   },
 };
-/** 48 kinds of items: for each of the six sets two weapons, a special one, a backpack and four pieces of armour. */
+type Names = readonly [plain: string, fine: string, grand: string];
+/** What every piece is called in each of its three looks. The fine name is the one it always had. Weapons: the two of the set and the special one, which begins at its fine look. */
+const NAMES: Readonly<Record<SetId, { readonly guns: readonly [Names, Names, Names]; readonly pack: Names } & Readonly<Record<Armour, Names>>>> = {
+  rook: { guns: [['Pipe Rocket', 'Siege Rocket', 'Thunder Rocket'], ['Stone Lobber', 'Boulder Thrower', 'Mountain Mover'], ['Volcano', 'Volcano', 'Great Volcano']],
+    pack: ['Coal Sack', 'Rook Pack', 'Boiler Tower'], armour: ['Brick Vest', 'Castle Plate', 'Fortress Plate'], core: ['Coal Stove', 'Keep Furnace', 'Blast Furnace'],
+    helmet: ['Tin Bucket', 'Battlement', 'Watchtower'], glove: ['Brick Fist', 'Stone Fist', 'Granite Fist'] },
+  juno: { guns: [['Lamp Laser', 'Lance Laser', 'Sun Lance'], ['Blow Torch', 'Flame Jet', 'Inferno Jet'], ['Comet', 'Comet', 'Great Comet']],
+    pack: ['Petrol Can', 'Juno Pack', 'Racing Engine'], armour: ['Tyre Vest', 'Bumper', 'Golden Bumper'], core: ['Lawnmower Motor', 'Turbo', 'Twin Turbo'],
+    helmet: ['Dust Goggles', 'Racing Goggles', 'Grand Prix Goggles'], glove: ['Oily Glove', 'Pit Glove', 'Champion’s Glove'] },
+  nix: { guns: [['Tin Lid Thrower', 'Blade Thrower', 'Star Blade Thrower'], ['Vacuum Caster', 'Void Caster', 'Abyss Caster'], ['Doomcaller', 'Doomcaller', 'Great Doomcaller']],
+    pack: ['Swag Bag', 'Nix Pack', 'Magic Trunk'], armour: ['Patched Cloak', 'Shadow Cloak', 'Midnight Cloak'], core: ['Clockwork Heart', 'Stolen Heart', 'Diamond Heart'],
+    helmet: ['Sack Hood', 'Hood', 'Phantom Hood'], glove: ['Garden Claws', 'Claws', 'Panther Claws'] },
+  hive: { guns: [['Firework Box', 'Swarm Launcher', 'Royal Swarm'], ['Spark Coil', 'Lightning Coil', 'Thunder Coil'], ['Stormcaller', 'Stormcaller', 'Great Stormcaller']],
+    pack: ['Bee Basket', 'Hive Pack', 'Royal Hive'], armour: ['Wax Vest', 'Honeycomb', 'Golden Honeycomb'], core: ['Bee Box', 'Queen Cell', 'Queen’s Chamber'],
+    helmet: ['Wire Feelers', 'Antennas', 'Royal Antennas'], glove: ['Smoke Glove', 'Worker Bee', 'Beekeeper’s Glove'] },
+  isla: { guns: [['Glass Splitter', 'Prism Splitter', 'Rainbow Splitter'], ['Icebox Lamp', 'Frost Lamp', 'Polar Lamp'], ['Aurora', 'Aurora', 'Great Aurora']],
+    pack: ['Ice Rucksack', 'Isla Pack', 'Polar Engine'], armour: ['Wool Mantle', 'Frost Mantle', 'Glacier Mantle'], core: ['Ice Box', 'Ice Core', 'Glacier Core'],
+    helmet: ['Wool Hat', 'Ice Crown', 'Aurora Crown'], glove: ['Wool Mitten', 'Ice Mitten', 'Glacier Mitten'] },
+  bram: { guns: [['Hand Saw', 'Great Saw', 'Titan Saw'], ['Wooden Mallet', 'Wall Hammer', 'Steam Hammer'], ['Stronghold', 'Stronghold', 'Great Stronghold']],
+    pack: ['Toolbox', 'Bram Pack', 'Travelling Forge'], armour: ['Work Apron', 'Forge Apron', 'Master’s Apron'], core: ['Melting Pot', 'Smelter', 'Great Smelter'],
+    helmet: ['Tin Visor', 'Welding Mask', 'Iron Mask'], glove: ['Work Hammer', 'Smith’s Hammer', 'Master’s Hammer'] },
+  cosmo: { guns: [['Toy Ray Gun', 'Ray Gun', 'Moonbeam Gun'], ['Tin Trumpet', 'Sonic Horn', 'Star Trumpet'], ['Big Bang', 'Big Bang', 'Great Big Bang']],
+    pack: ['Air Bottles', 'Cosmo Pack', 'Moon Tanks'], armour: ['Diving Suit', 'Pressure Suit', 'Moon Suit'], core: ['Lamp Battery', 'Moon Battery', 'Star Battery'],
+    helmet: ['Glass Helmet', 'Moon Helmet', 'Eclipse Helmet'], glove: ['Rubber Glove', 'Moon Glove', 'Comet Glove'] },
+};
+/** The Legendary form of each weapon. Special weapons keep their grand name and have the powers of both parents. */
+const LEGENDS: Readonly<Record<SetId, readonly [string, string]>> = {
+  rook: ['Old Faithful', 'The Landslide'], juno: ['Broadway Star', 'The Firebird'], nix: ['The Carousel', 'The Vanishing Act'], hive: ['Fourth of July', 'Saint Elmo'],
+  isla: ['The Mirror Ball', 'The Winter Palace'], bram: ['The Big Dipper', 'The Night Train'], cosmo: ['Saturn’s Crown', 'The Charleston'],
+};
+const called = ([plain, fine, grand]: Names): Pick<ItemDef, 'name' | 'names'> => ({ name: fine, names: { plain, fine, grand } });
+/** What a piece is called at this tier. */
+export const nameAt = ({ names, legend }: Pick<ItemDef, 'names' | 'legend'>, tier: ItemTier): string => tier >= WONDER_TIER && legend ? legend : names[lookOf(tier)];
+/** 56 kinds of items: for each of the seven sets two weapons, a special one, a backpack and four pieces of armour. */
 export const ITEMS: readonly ItemDef[] = SET_DEFS.flatMap((set): ItemDef[] => {
-  const own = GUN_FOCUS[set.id], [name, bonus, perks] = packItem(set);
+  const own = GUN_FOCUS[set.id], names = NAMES[set.id], [, bonus, perks] = packItem(set);
   return [
-    ...([0, 1, 2] as const).map((build): ItemDef => ({ kind: gunId(set.id, build), set: set.id, slot: 'gun', build, name: set.builds[build].gun, focus: build === 2 ? pair(own) : own[build], perks: gunPerks(set, build) })),
-    { kind: `${set.id}-pack`, set: set.id, slot: 'pack', build: null, name, focus: bonus, perks },
-    ...(['armour', 'core', 'helmet', 'glove'] as const).map((slot): ItemDef => ({ kind: `${set.id}-${slot}`, set: set.id, slot, build: null, name: ARMOUR[set.id][slot][0], focus: ARMOUR[set.id][slot][1], perks: [] })),
+    ...([0, 1, 2] as const).map((build): ItemDef => ({ kind: gunId(set.id, build), set: set.id, slot: 'gun', build, ...called(names.guns[build]), ...(build === 2 ? {} : { legend: LEGENDS[set.id][build] }), focus: build === 2 ? pair(own) : own[build], perks: gunPerks(set, build) })),
+    { kind: `${set.id}-pack`, set: set.id, slot: 'pack', build: null, ...called(names.pack), focus: bonus, perks },
+    ...(['armour', 'core', 'helmet', 'glove'] as const).map((slot): ItemDef => ({ kind: `${set.id}-${slot}`, set: set.id, slot, build: null, ...called(names[slot]), focus: ARMOUR[set.id][slot][1], perks: [] })),
   ];
 });
 /** What an item does in his hands. A backpack whose gun he already holds brings another one, and then all it does is for that one. */
@@ -344,9 +411,11 @@ export const seenItem = (kind: ItemKind): string => /-[012]$/.test(kind) ? `gun-
 export const keepsBoth = (set: SetId, tier: ItemTier): string => `kept-${set}-${tier}`;
 export const itemKey = (kind: ItemKind, tier: ItemTier): ItemKey => `${kind}:${tier}`;
 /** A special weapon starts at tier A. */
-export const tiersOf = ({ build }: ItemDef): readonly ItemTier[] => ([1, 2, 3, 4, 5, 6, 7] as const).filter((t) => build !== 2 || t >= SPECIAL_FROM);
+export const tiersOf = ({ build }: ItemDef): readonly ItemTier[] => ITEM_TIERS.filter((t) => build !== 2 || t >= SPECIAL_FROM);
 
-export interface CrateDef { readonly id: CrateId; readonly name: string; readonly pieces: number; /** By chest level. */ readonly cost: readonly number[]; /** By chest level: chance of each tier, in percent. Shown to the player. */ readonly odds: readonly Seven<number>[]; readonly pity: number | null }
+/** The seven ordinary tiers, D to SSS. The two above them have a roll of their own, see `WONDER`. */
+type Ordinary = readonly [number, number, number, number, number, number, number];
+export interface CrateDef { readonly id: CrateId; readonly name: string; readonly pieces: number; /** By chest level. */ readonly cost: readonly number[]; /** By chest level: chance of each tier, in percent. Shown to the player. */ readonly odds: readonly Ordinary[]; readonly pity: number | null }
 /** A prime chest always holds one weapon. A weapon is the one in his hands this often, in percent, because copies make it grow. */
 export const CHEST_GUN = { sure: 'prime', held: 35 } as const;
 /** Chests get better with every five stages won, so that a merge late in the game needs no hundreds of small pieces. */
@@ -361,18 +430,23 @@ export const CRATES: Readonly<Record<CrateId, CrateDef>> = {
 };
 /** After `pity` prime chests without one, the next holds a piece of this tier, by chest level. */
 export const SURE: readonly ItemTier[] = [3, 4, 5, 5, 6, 6];
+/**
+ * The gamble: once for every chest, from this stage on, whatever tier is open. `odds`: chance of a Legendary and of a Mythic in percent. `within`: Prime chests after which each is certain.
+ * It takes the place of one piece. `weapon`: how often it is a weapon, in percent, because only weapons have a power of their own.
+ */
+export const WONDER = { from: 10, odds: { salvage: [0.3, 0.02], prime: [2.5, 0.25] }, within: [50, 400], weapon: 60 } as const;
 /** Every stage pays a chest the first time the player gets this far. */
 export const MILESTONES: readonly { readonly wave: number; readonly crate: CrateId }[] = [
   { wave: 3, crate: 'salvage' }, { wave: 7, crate: 'salvage' }, { wave: 11, crate: 'salvage' }, { wave: 15, crate: 'prime' },
 ];
 
 /** What machines drop, by stage: chance of each tier, in percent. The last line that fits counts. */
-const DROPS: readonly (readonly [from: StageId, odds: Seven<number>])[] = [
+const DROPS: readonly (readonly [from: StageId, odds: Ordinary])[] = [
   [1, [95, 5, 0, 0, 0, 0, 0]], [4, [85, 14, 1, 0, 0, 0, 0]], [8, [70, 26, 4, 0, 0, 0, 0]], [11, [50, 38, 11, 1, 0, 0, 0]],
   [16, [30, 44, 22, 4, 0, 0, 0]], [21, [8, 45, 37, 9, 1, 0, 0]], [26, [0, 25, 48, 23, 4, 0, 0]],
 ];
-export const dropOdds = (stage: StageId): Seven<number> => DROPS.filter(([from]) => stage >= from).at(-1)![1];
+export const dropOdds = (stage: StageId): Ordinary => DROPS.filter(([from]) => stage >= from).at(-1)![1];
 /** Loose pieces of a run: one for this many waves, one for each elite up to a limit, and one from the boss of a won stage that is a tier better. `hunt` is how many of a hundred pieces belong to the set of the stage. */
 export const LOOT = { wavesPerPiece: 7, fromElites: 1, bossBetter: 1, bossBest: 5, hunt: 50 } as const;
-/** The set a stage drops more often than any other. */
-export const huntOf = (stage: StageId): SetId => SETS[(stage - 1) % SETS.length]!;
+/** The set a stage drops more often than any other. A new set begins with the stage that brings it. */
+export const huntOf = (stage: StageId): SetId => { const all = setsAt(stage); return all === firstSets ? all[(stage - 1) % all.length]! : all[(stage - SPACE + firstSets.length) % all.length]!; };

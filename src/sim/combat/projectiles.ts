@@ -4,6 +4,7 @@ import { weaponStats } from '../build';
 import type { Battle } from '../core/battle';
 import { cuts, moveBlade } from './blade';
 import { damage } from './damage';
+import { flyFront } from './fronts';
 import { trace } from './rays';
 import { flyBounce } from './ricochet';
 import { arrived, prey } from './swarm';
@@ -192,6 +193,10 @@ export function flyProjectiles(run: Battle) {
     }
     if (kind === 'boulder') {
       boulder(run, i, stats);
+      continue;
+    }
+    if (kind === 'ring' || kind === 'wave') {
+      flyFront(run, i, stats, kind === 'wave');
       continue;
     }
     if (kind === 'bounce') {

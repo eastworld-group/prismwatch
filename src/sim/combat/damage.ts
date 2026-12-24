@@ -60,7 +60,7 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   if (!plain && stand && state.hp < state.maxHp * stand.below!) raw *= stand.multiplier!;
 
   const armour = focused && hooks.has('armour-break') ? 0
-    : ENEMIES[e.kind[i]!]!.armour * (e.elite[i] ? ELITE.armour : 1);
+    : ENEMIES[e.kind[i]!]!.armour * (e.elite[i] ? ELITE.armour : 1) * (1 - e.shaken[i]!);
   const hit = Math.max(raw - armour, TUNING.minHitShare * raw);
   const absorbed = Math.min(e.shield[i]!, hit);
   e.shield[i]! -= absorbed;

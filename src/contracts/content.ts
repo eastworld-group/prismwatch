@@ -48,7 +48,9 @@ export const HOOKS = ['extra-missiles', 'cluster-warheads', 'laser-split', 'tent
   // What a family unlocks.
   'wildfire', 'frost', 'thunder', 'airstrike', 'wingmen', 'ambush', 'guard',
   // Shots that bounce from machine to machine.
-  'ricochet', 'pinball'] as const;
+  'ricochet', 'pinball',
+  // Only on armour of the seventh set.
+  'low-gravity'] as const;
 export type HookId = (typeof HOOKS)[number];
 
 export interface DealEffect { readonly kind: 'deal'; readonly heal?: number; readonly hurt?: number; readonly max?: number; readonly coins?: number; readonly picks?: number; readonly rare?: number }
@@ -79,7 +81,8 @@ export type CardEffect =
 export interface TraitDef { readonly options: readonly [TraitOption, TraitOption] }
 export interface TraitOption { readonly name: string; readonly text: string; readonly effect: CardEffect }
 
-type Seven<T> = readonly [T, T, T, T, T, T, T];
+/** One value for every tier of an item, D first. */
+export type PerTier<T> = readonly [T, T, T, T, T, T, T, T, T];
 /** One of the six places on Rusty. Its level stays when the item in it changes. */
 export interface SlotDef {
   readonly slot: ItemSlot;
@@ -92,8 +95,8 @@ export interface SlotDef {
   /** How one level reads: "+10%". */
   readonly step: string;
   /** What an item of each tier adds, D first. */
-  readonly perTier: Seven<CardEffect>;
-  readonly tierText: Seven<string>;
+  readonly perTier: PerTier<CardEffect>;
+  readonly tierText: PerTier<string>;
   /** New abilities, not numbers. They belong to the place, not to the item. */
   readonly marks: readonly { readonly level: 5 | 15 | 25 | 40 | 55; readonly text: string; readonly effect: CardEffect }[];
 }
@@ -106,28 +109,41 @@ export interface ItemPerk {
   readonly effect?: CardEffect;
   /** Part of all damage the player has, added on top. */
   readonly share?: number;
+  /** It works at once, even while the strength of the item still sleeps: the power of a Legendary piece. */
+  readonly awake?: true;
 }
 /** What an item is good at: one word, and one bonus that grows with every tier. */
 export interface Focus {
   /** "BLAST", "BURN", "SHIELD". A special weapon has the words of both parents. */
   readonly word: string;
-  readonly text: Seven<string>;
-  readonly effect: Seven<CardEffect>;
+  readonly text: PerTier<string>;
+  readonly effect: PerTier<CardEffect>;
 }
-/** A kind of item. The same one exists in all 7 tiers, a special weapon only from tier 4 on. */
+/** One small habit of a piece, said in one line of at most twelve words and seen in battle. It wakes at tier `from`. */
+export interface Quirk { readonly name: string; readonly text: string; readonly from: ItemTier; readonly effect: CardEffect }
+/** How a piece looks as it grows: plain up to tier B, fine up to SS, grand from SSS on. */
+export const LOOKS = ['plain', 'fine', 'grand'] as const;
+export type Look = (typeof LOOKS)[number];
+/** A kind of item. The same one exists in all nine tiers, a special weapon only from tier 4 on. */
 export interface ItemDef {
   readonly kind: ItemKind;
   readonly set: SetId;
   readonly slot: ItemSlot;
   /** Which weapon of the set. Null for everything else. */
   readonly build: GunBuild | null;
+  /** Its name wherever no tier is known, the one of its fine look. */
   readonly name: string;
+  /** Its own name for each look. */
+  readonly names: Readonly<Record<Look, string>>;
+  /** What a weapon is called from Legendary on. */
+  readonly legend?: string;
+  readonly quirk?: Quirk;
   readonly focus: Focus;
   /** What weapons and backpacks learn on the way, lowest tier first. Armour has only its focus. */
   readonly perks: readonly ItemPerk[];
 }
 /** How a weapon makes Rusty fight. */
-export interface BuildDef { /** One word: "Rocket". */ readonly name: string; readonly gun: string; readonly text: string; /** What it looks like and does at each tier, D first. Every step can be seen in battle. A step holds everything of its tier, not only what is new. */ readonly steps: Seven<{ readonly text: string; readonly effect: CardEffect }>; /** The second weapon of the set is the main gun. */ readonly swap?: true; /** Shape of the big weapon. */ readonly shape: 1 | 2 }
+export interface BuildDef { /** One word: "Rocket". */ readonly name: string; readonly gun: string; readonly text: string; /** What it looks like and does at each tier, D first. Every step can be seen in battle. A step holds everything of its tier, not only what is new. */ readonly steps: PerTier<{ readonly text: string; readonly effect: CardEffect }>; /** The second weapon of the set is the main gun. */ readonly swap?: true; /** Shape of the big weapon. */ readonly shape: 1 | 2 }
 
 /** Rusty grows when he first holds a weapon of this tier. The bonus stays for good. */
 export interface FormDef { readonly name: string; readonly needs: ItemTier; readonly text: string; readonly effect: CardEffect | null; /** A share of all damage, for good. */ readonly share: number }
@@ -144,8 +160,8 @@ export interface SetDef {
   readonly weapons: readonly [first: WeaponId, second: WeaponId, third: WeaponId, instead: WeaponId];
   /** What its backpack fires. */
   readonly pack: WeaponId;
-  /** For 2 and 4 of the four gear items: armour, core, helmet, glove. */
-  readonly bonuses: readonly { readonly pieces: 2 | 4; readonly text: string; readonly effect: CardEffect; readonly share?: number }[];
+  /** For 2 and 4 of the four gear items: armour, core, helmet, glove. 6 is the full set, weapon and backpack included. */
+  readonly bonuses: readonly { readonly pieces: 2 | 4 | 6; readonly text: string; readonly effect: CardEffect; readonly share?: number }[];
 }
 
 /** A gun for the city wall. */

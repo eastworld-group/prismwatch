@@ -67,6 +67,11 @@ export interface SaveV5 {
   readonly opened: number;
   /** Prime chests since the last sure piece, see `SURE`. */
   readonly sinceEpic: number;
+  /** Prime chests since the last Legendary and since the last Mythic piece, see `WONDER`. Missing in older saves. */
+  readonly sinceLegend: number;
+  readonly sinceMyth: number;
+  /** Mixed from the seeds of all runs, so that two players never pull the same Legendary from the same chest. Missing in older saves. */
+  readonly luck: number;
   /** Milestone crates already paid, as "stage:wave". */
   readonly milestones: readonly string[];
   /** When the patrol was last emptied, in milliseconds, or 0 before it opens. */

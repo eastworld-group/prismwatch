@@ -19,8 +19,8 @@ export interface RenderFrame {
 /** Rank of a robot that was built from a full set, 1 to 5. */
 export type HeroRank = 1 | 2 | 3 | 4 | 5;
 
-/** How far Rusty has grown: the best tier of weapon he ever held. 1 is scrap, 7 is the end. */
-export type Form = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** How far Rusty has grown: the best tier of weapon he ever held. 1 is scrap, 9 is the end. */
+export type Form = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
 /** Everything that changes how Rusty looks, and who flies beside him. */
 export interface Outfit {

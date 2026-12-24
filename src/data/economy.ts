@@ -3,7 +3,7 @@ import type { RoadDef } from '../contracts/content';
 import type { Feature } from '../contracts/meta';
 import type { RunResult } from '../contracts/sim';
 import { familyCounts } from './families';
-import { TIER_NAMES } from './items';
+import { TIER_NAMES, WONDER_TIER } from './items';
 
 /** Cards of one colour that the second star asks for: all of them. A complete colour is not offered any more. */
 export const STAR_FAMILY = 6;
@@ -69,7 +69,7 @@ export const slotCost = (to: number): number => Math.round(8 + 4 * (to - 1) + 0.
 export const TURRET_MAX = 20;
 
 /** Coins for one spare copy, by tier, D first. Always less than what a chest costs for the same luck, so buying to sell never pays. */
-export const SELL = [5, 15, 45, 135, 405, 1215, 3645] as const;
+export const SELL = [5, 15, 45, 135, 405, 1215, 3645, 10935, 32805] as const;
 
 /** One new system at a time. `rusty` is Rusty's level, `path` any path owned. */
 export const FEATURE_UNLOCK: Readonly<Record<Feature, { readonly runs?: number; readonly stage?: StageId; readonly title: string; readonly text: string }>> = {
@@ -122,6 +122,8 @@ export const ORDERS: readonly OrderDef[] = [
   { id: 'win-3', text: 'Win 3 runs', count: 'wins', need: 3, coins: 60, stage: 2 },
   { id: 'scorch-damage', text: 'Deal 6,000 damage with Scorch Jet', count: 'damage:scorch-jet', need: 6000, coins: 35, weapon: 'scorch-jet' },
   { id: 'fusion-3-run', text: 'Make all 3 fusions in one run', count: 'fusions', need: 3, coins: 60, oneRun: true, stage: 3 },
+  { id: 'ray-damage', text: 'Deal 6,000 damage with Ray Gun', count: 'damage:ray-gun', need: 6000, coins: 35, weapon: 'ray-gun' },
+  { id: 'horn-damage', text: 'Deal 4,000 damage with Sonic Horn', count: 'damage:sonic-horn', need: 4000, coins: 35, weapon: 'sonic-horn' },
   { id: 'endless-20', text: 'Reach wave 20 in Endless', count: 'endlessWave', need: 20, coins: 60, oneRun: true, stage: 3 },
 ];
 
@@ -139,7 +141,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   ...steps('heroes', 'heroes', (n) => (n === '1' ? 'Build a helper' : `Build ${n} helpers`), [['Company', 1, 100], ['Garage band', 3, 300], ['Full hangar', 5, 1000]]),
   ...steps('heroRanks', 'heroRanks', (n) => `Reach ${n} helper ranks in all`, [['Well built', 5, 200], ['Masterwork', 15, 1000], ['Dream team', 25, 5000]]),
   ...steps('slotMax', 'slotMax', (n) => `Raise a place to level ${n}`, [['Oiled up', 5, 20], ['Overbuilt', 15, 80], ['Heavy duty', 30, 300], ['No room left', 60, 1500]]),
-  ...steps('tierMax', 'tierMax', (n) => `Own an item of tier ${TIER_NAMES[Number(n) - 1]}`, [['Shiny', 3, 30], ['Purple reign', 4, 80], ['Museum piece', 5, 300], ['Crown jewel', 6, 800], ['One of a kind', 7, 2000]]),
+  ...steps('tierMax', 'tierMax', (n) => Number(n) >= WONDER_TIER ? `Own a ${TIER_NAMES[Number(n) - 1]} item` : `Own an item of tier ${TIER_NAMES[Number(n) - 1]}`, [['Shiny', 3, 30], ['Purple reign', 4, 80], ['Museum piece', 5, 300], ['Crown jewel', 6, 800], ['One of a kind', 7, 2000], ['Living legend', 8, 3000], ['Older than the stars', 9, 6000]]),
   ...steps('merges', 'merges', (n) => (n === '1' ? 'Merge items once' : `Merge items ${n} times`), [['Three into one', 1, 10], ['Scrapyard chef', 30, 100]]),
   ...steps('endless', 'endless', (n) => `Reach wave ${n} in Endless`, [['Still here', 20, 50], ['Night shift', 35, 100], ['No sunrise', 50, 200]]),
   ...steps('ascension', 'ascension', (n) => `Clear Ascension ${n}`, [['Higher', 1, 100], ['Highest', 10, 500]]),

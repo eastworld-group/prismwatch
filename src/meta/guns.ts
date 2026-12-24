@@ -1,6 +1,6 @@
 import { ITEM_TIERS, SETS, type Form, type FormInfo, type GunBuild, type GunId, type GunInfo, type ItemKey, type ItemTier, type Save, type SetId, type SpecialInfo } from '../contracts';
 import { openTier } from './awake';
-import { FORMS, GUN_STAGES, gunId, gunParts, ITEMS, itemKey, keepsBoth, SET_DEFS, SPECIAL_FROM } from '../data';
+import { FORMS, GUN_STAGES, gunId, gunParts, ITEMS, itemKey, keepsBoth, nameAt, SET_DEFS, SPECIAL_FROM } from '../data';
 
 const setDef = (id: SetId) => SET_DEFS.find(d => d.id === id)!;
 export const buildDef = (gun: GunId) => { const [set, build] = gunParts(gun); return setDef(set).builds[build]; };
@@ -22,14 +22,14 @@ export const bossGun = (s: Save, stage: number): GunId | null => {
 const falling = [...ITEM_TIERS].reverse();
 /** Best tier he owns of a weapon, 0 for none. */
 export const gunTier = (s: Pick<Save, 'bag'>, gun: GunId): ItemTier | 0 => falling.find(tier => s.bag[itemKey(gun, tier)]) ?? 0;
-const words = new Map(ITEMS.map(item => [item.kind, item.focus.word]));
+const defs = new Map(ITEMS.map(item => [item.kind, item]));
 
 export function gunInfo(s: Save): GunInfo[] {
   const held = heldGun(s);
   return RACK.map(gun => {
-    const { gun: name, name: type, text } = buildDef(gun), tier = gunTier(s, gun);
+    const { name: type, text } = buildDef(gun), tier = gunTier(s, gun), name = nameAt(defs.get(gun)!, tier || 1);
     return {
-      gun, set: gunParts(gun)[0], name, type, text, word: words.get(gun)!, found: s.guns.includes(gun), held: gun === held,
+      gun, set: gunParts(gun)[0], name, type, text, word: defs.get(gun)!.focus.word, found: s.guns.includes(gun), held: gun === held,
       best: tier ? itemKey(gun, tier) as ItemKey : null, stage: stageOf.get(gun) ?? null,
     };
   });

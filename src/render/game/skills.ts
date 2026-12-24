@@ -8,7 +8,7 @@ import { AMBER, clamp, extent, GREEN, ICE, type Layers, lerp, noise, RED, WHITE 
 const SHOW = 1;
 const HEART = { x: 270, y: 856 };
 const SUN = { x: 270, y: 250 };
-export const SKILL_TINT: Readonly<Record<SkillId, number>> = { barrage: AMBER, overdrive: 0xff6a3a, swarm: GREEN, 'deep-freeze': 0xa6e4ff, bulwark: 0xffc65a, eclipse: 0xb18cff };
+export const SKILL_TINT: Readonly<Record<SkillId, number>> = { barrage: AMBER, overdrive: 0xff6a3a, swarm: GREEN, 'deep-freeze': 0xa6e4ff, bulwark: 0xffc65a, eclipse: 0xb18cff, moonrise: 0x9dffd2 };
 
 /** A robot's skill: one big picture when it starts, and a quiet one while it lasts. */
 export class Skills {

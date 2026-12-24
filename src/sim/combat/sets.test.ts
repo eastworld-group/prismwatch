@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
-import { PROJECTILE_KINDS, type CardEffect, type SetId, type StageId } from '../../contracts';
-import { BOSSES, SET_DEFS, TUNING } from '../../data';
+import { PROJECTILE_KINDS, type CardEffect, type SetId } from '../../contracts';
+import { SET_DEFS, TUNING } from '../../data';
 import { applyEffect } from '../build';
 import { createBattle } from '../core/battle';
-import { addEnemy, config, stub } from '../core/fixtures';
+import { addEnemy, config, FIGHTS, stub } from '../core/fixtures';
 import { step } from '../core/step';
 import { startBoss } from '../foes/boss';
 import { draft } from '../draft';

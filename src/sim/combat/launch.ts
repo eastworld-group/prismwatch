@@ -7,7 +7,7 @@ import { WALL, statsOf, type Stats } from './state';
 import { seekers, target } from './targeting';
 
 /** Shots that can hit several machines one after the other. */
-const SEVERAL: ReadonlySet<ProjectileKind> = new Set(['bolt', 'bounce', 'blade', 'boulder', 'drone']);
+const SEVERAL: ReadonlySet<ProjectileKind> = new Set(['bolt', 'bounce', 'blade', 'boulder', 'drone', 'ring', 'wave']);
 
 export function shotDamage(run: Battle, source: number, stats: Stats, amount: number) {
   const tenth = run.build.hooks.get('tenth-shot')?.params;
@@ -43,7 +43,7 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
   p.source[i] = source;
   p.secondary[i] = Number(secondary);
   p.rank[i] = rank;
-  p.idle[i] = p.age[i] = p.last[i] = 0;
+  p.idle[i] = p.age[i] = p.last[i] = p.size[i] = 0;
   run.combat.lives[i] = lives;
   p.damage[i] = amount;
   p.x[i] = p.prevX[i] = x;
@@ -57,7 +57,7 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
   const scale = speed / Math.max(1, Math.sqrt(dx * dx + dy * dy));
   p.vx[i] = dx * scale;
   p.vy[i] = dy * scale;
-  if (kind === 'boulder') run.combat.progress.blades[p.id[i]!] = { age: 0, turn: 0, dx: 0, dy: 0, hit: {} };
+  if (kind === 'boulder' || kind === 'ring' || kind === 'wave') run.combat.progress.blades[p.id[i]!] = { age: 0, turn: 0, dx: 0, dy: 0, hit: {} };
   if (kind === 'blade') run.combat.progress.blades[p.id[i]!] = throwBlade(p.vx[i]!, p.vy[i]!, stats);
 }
 

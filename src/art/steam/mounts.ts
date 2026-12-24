@@ -49,6 +49,11 @@ function head(weapon: WeaponId, light: string, trim: string): string {
     case 'buzz-blade':
       return post+p('M-21 -32L-14 -37L-14 -47L-5 -44L3 -52L8 -44L19 -42L16 -33L23 -24L13 -21L10 -12L0 -15L-9 -10L-13 -20L-22 -22Z',trim,4)+
         lens(0,-31,10);
+    // Stand-ins, simple on purpose: three rings, and the bell of a horn.
+    case 'ray-gun':
+      return post+[9,16,23].map(r=>disc(0,-31,r,'none',4)).reverse().join('')+lens(0,-31,8)+band(0,-14,22,9,trim,3);
+    case 'sonic-horn':
+      return band(0,-20,12,18,c,4)+p('M-7 -20L-23 -50H23L7 -20Z',trim,4)+e(0,-50,23,5,is,3)+line('M-13 -44H13',light,4);
   }
 }
 

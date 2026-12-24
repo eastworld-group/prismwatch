@@ -1,6 +1,6 @@
 import { SLOTS, type Feature, type ItemSlot, type Save } from '../contracts';
 import { openLevel } from './awake';
-import { ECONOMY, FEATURE_UNLOCK, slotCost } from '../data';
+import { ECONOMY, FEATURE_UNLOCK, slotCost, WONDER } from '../data';
 
 export type Draft = { -readonly [K in keyof Save]: Save[K] };
 export const bySlot = <T>(get: (slot: ItemSlot) => T) =>
@@ -14,6 +14,9 @@ export function hasFeature(s: Save, feature: Feature): boolean {
   if (feature === 'ascension' && (s.ascensionKept || s.ascensionBest)) return true;
   return s.runs >= (rule.runs ?? 0) && (!rule.stage || s.stagesWon.includes(rule.stage));
 }
+
+/** Legendary and Mythic pieces can lie in his chests. */
+export const wonders = (s: Pick<Save, 'stagesWon'>) => s.stagesWon.length >= WONDER.from - 1;
 
 export function slotPrice(s: Save, slot: ItemSlot) {
   return s.levels[slot] < openLevel(s) ? slotCost(s.levels[slot] + 1) : null;
