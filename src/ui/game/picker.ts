@@ -47,7 +47,7 @@ export function familyDots(count: number, added = 0): HTMLElement {
 }
 
 function unlockLine(name: string, detail: string, sign: HTMLElement | null = null): HTMLElement {
-  const line = h('span', 'pw-fam unlocks', sign, h('b', '', `Unlocks ${name}`), h('span', 'pw-hear', `. ${detail}`));
+  const line = h('span', 'pw-fam unlocks', sign, h('span', 'pw-gift', h('b', '', `Unlocks ${name}`), h('span', 'pw-hear', '.'), ` ${detail}`));
   line.title = detail;
   return line;
 }
