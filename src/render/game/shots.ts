@@ -5,16 +5,16 @@ import { fine, grid } from './pixels';
 import { PROJECTILE_KINDS, type ProjectilePool, type SimState } from '../../contracts/sim';
 import { TUNING } from '../../data/tuning';
 import { CARDS } from '../../data/cards';
-import { WEAPONS } from '../../data/weapons';
+import { COMBAT, WEAPONS } from '../../data/weapons';
 import type { CardEffect } from '../../contracts/content';
 import { JOIN } from './aim';
 import type { Atlas } from './atlas';
 import type { Effects } from './effects';
-import { AMBER, BLUE, GREEN, type Layers, type Pic, settings, WHITE, WORLD } from './paint';
+import { AMBER, arc, BLUE, GREEN, type Layers, type Pic, settings, WHITE, WORLD } from './paint';
 
 export const CHARGE = PROJECTILE_KINDS.indexOf('charge'), DRONE = PROJECTILE_KINDS.indexOf('drone'), BOLT = PROJECTILE_KINDS.indexOf('bolt'), SLUG = PROJECTILE_KINDS.indexOf('slug'), BLADE = PROJECTILE_KINDS.indexOf('blade'), BOULDER = PROJECTILE_KINDS.indexOf('boulder'), ROCKET = PROJECTILE_KINDS.indexOf('rocket');
 
-export const MISSILE = PROJECTILE_KINDS.indexOf('missile'), MINI = PROJECTILE_KINDS.indexOf('mini-missile'), QUEEN = PROJECTILE_KINDS.indexOf('queen'), BOUNCE = PROJECTILE_KINDS.indexOf('bounce');
+export const MISSILE = PROJECTILE_KINDS.indexOf('missile'), MINI = PROJECTILE_KINDS.indexOf('mini-missile'), QUEEN = PROJECTILE_KINDS.indexOf('queen'), BOUNCE = PROJECTILE_KINDS.indexOf('bounce'), RING = PROJECTILE_KINDS.indexOf('ring'), WAVE = PROJECTILE_KINDS.indexOf('wave');
 export const swarm = (kind: number) => kind === MISSILE || kind === MINI || kind === QUEEN;
 
 export const bladePic = (atlas: Atlas, across: number): Pic => across >= 80 ? atlas.saw : across >= 49 ? atlas.cutter : atlas.blade;
@@ -52,6 +52,8 @@ const LOOK = [
   { gap: 12, width: 34, tint: 0xc98a4a, hot: 0xffd9a0, flame: 0 },
   { gap: 6, width: 7, tint: AMBER, hot: 0xfffbd6, flame: 0 },
   { gap: 12, width: 14, tint: GREEN, hot: 0xffedac, flame: 0.7 },
+  { gap: 14, width: 0, tint: 0x5dff9e, hot: 0xe9fff2, flame: 0 },
+  { gap: 14, width: 0, tint: BLUE, hot: 0xe4f6ff, flame: 0 },
 ] as const;
 
 const DEFS = new Map(WEAPONS.map((w) => [w.id, w])), CARD = new Map(CARDS.map((c) => [c.id, c.effect]));
@@ -103,7 +105,7 @@ export class Shots {
   private readonly py = new Float32Array(POINTS + 1);
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects?: Effects) {
-    this.bodies = PROJECTILE_KINDS.map((k) => k === 'bounce' ? atlas.slug : k === 'queen' ? atlas.missile : atlas[k]);
+    this.bodies = PROJECTILE_KINDS.map((k) => k === 'bounce' ? atlas.slug : k === 'queen' ? atlas.missile : k === 'wave' ? atlas.shock : atlas[k]);
   }
 
   sizeFrom(state: Readonly<SimState>): void {
@@ -140,7 +142,7 @@ export class Shots {
       while (slot >= 0 && pool.id[slot] !== v.id) slot = next[slot]!;
       if (slot >= 0) { views[slot] = v; continue; }
       if (swarm(v.kind)) this.effects?.missile(v.x, v.y, v.target, v.kind === QUEEN);
-      if (this.fading < EMBERS && v.kind !== BOUNCE && v.kind !== BLADE) this.embers[this.fading++] = v;
+      if (this.fading < EMBERS && v.kind !== BOUNCE && v.kind !== BLADE && v.kind !== RING && v.kind !== WAVE) this.embers[this.fading++] = v;
       else this.spare.push(v);
     }
     this.count = pool.count;
@@ -188,7 +190,7 @@ export class Shots {
       if (dx * dx + dy * dy >= look.gap * look.gap * WORLD * WORLD) this.remember(v, x, y);
 
       this.trail(v, 1, step, light, quiet);
-      const body = this.bodies[v.kind]!, width = previewWidth?.[i];
+      const body = this.bodies[v.kind]!, width = previewWidth?.[i] || (v.kind === BLADE || v.kind === BOULDER ? pool.size?.[i] || undefined : undefined);
       const flick = this.calm ? 1 : 0.88 + 0.12 * Math.sin(v.age * 49 + id);
       if (swarm(v.kind) || v.kind === ROCKET) {
         const heavy = v.kind === ROCKET, big = v.kind === QUEEN;
@@ -208,6 +210,10 @@ export class Shots {
         layers.trails.line(atlas.soft, tx, ty, x, y, 1, 7, look.hot, 0, 1);
         layers.shots.sprite(body, x, y, 0.95, 0.95, v.age * 29 + id, WHITE, 1);
         layers.fx.sprite(atlas.glow, x, y, 0.45, 0.45, 0, AMBER, 0.78);
+      } else if (v.kind === RING || v.kind === WAVE) {
+        const size = previewWidth?.[i] || (pool.size?.[i] ?? 0);
+        if (size && v.kind === RING) this.ring(v, x, y, size, light);
+        else if (size) this.wave(v, x, y, size, light);
       } else if (v.kind === BOLT) {
         // Hostile: over every weapon effect, and never faded.
         const beat = 1 + 0.12 * Math.sin(v.age * 26 + id);
@@ -225,7 +231,7 @@ export class Shots {
       } else if (v.kind === BOULDER) {
         // It rolls the way it goes, and shakes dust off.
         const across = width || this.roll, k = across / 96, side = vx < 0 ? -1 : 1, puff = v.age * 5 % 1;
-        if (!quiet && !width) layers.ground.sprite(atlas.smoke, x - Math.sin(id + Math.floor(v.age * 5)) * 26 * k, y + (46 + puff * 34) * k, (0.9 + puff) * k, (0.9 + puff) * k, id, 0xb79a7e, 0.55 * (1 - puff) * settings.effects);
+        if (!quiet && !previewWidth) layers.ground.sprite(atlas.smoke, x - Math.sin(id + Math.floor(v.age * 5)) * 26 * k, y + (46 + puff * 34) * k, (0.9 + puff) * k, (0.9 + puff) * k, id, 0xb79a7e, 0.55 * (1 - puff) * settings.effects);
         const pixel = shotPic(sized('boulder', BOULDERS, across * 0.85), 0);
         if (pixel) layers.shots.sprite(pixel, x, y, grid.unit, grid.unit, turned(side * v.age * 7), WHITE, 1);
         else layers.shots.sprite(across >= 86 ? atlas.armouredRock : body, x, y, k, k, side * v.age * 7, WHITE, 1);
@@ -259,6 +265,37 @@ export class Shots {
     this.fading = kept;
   }
 
+  /** A hoop of green light: a sharp bright line in a soft glow, with two sparks running round it. */
+  private ring(v: ShotView, x: number, y: number, size: number, light: number): void {
+    const { atlas, layers } = this, look = LOOK[RING]!, beat = this.calm ? 1 : 1 + 0.05 * Math.sin(v.age * 22 + v.id);
+    const parts = size > 90 ? 40 : 28, line = 2.6 + size * 0.018, soft = line * 4.6 * beat;
+    layers.trails.sprite(atlas.glow, x, y, size / 34, size / 34, 0, look.tint, 0.16 * light);
+    arc(layers.trails, atlas.solid, x, y, size - soft, size, 0, Math.PI * 2, parts, look.tint, 0.2 * light);
+    arc(layers.fx, atlas.solid, x, y, size - line * 1.9, size + line * 1.1, 0, Math.PI * 2, parts, look.tint, 0.75);
+    arc(layers.fx, atlas.solid, x, y, size - line * 0.7, size + line * 0.3, 0, Math.PI * 2, parts, look.hot, 1);
+    if (this.quiet) return;
+    for (const at of [v.age * 9 + v.id, v.age * 9 + v.id + Math.PI]) layers.fx.sprite(atlas.glow, x + Math.cos(at) * size, y + Math.sin(at) * size, 0.3, 0.3, 0, look.hot, 0.95);
+  }
+
+  /** Curved lines of sound, the first one bright, the others following it. */
+  private wave(v: ShotView, x: number, y: number, size: number, light: number): void {
+    const { solid } = this.atlas, look = LOOK[WAVE]!, dx = Math.sin(v.turn), dy = -Math.cos(v.turn), n = 9;
+    for (let line = this.quiet ? 1 : 3; line >= 0; line--) {
+      const reach = size * (1 - line * 0.09), back = line * 13, half = (line ? 2.6 - line * 0.5 : 4.2) + (this.calm ? 0 : Math.sin(v.age * 30 - line * 1.4));
+      const on = line ? this.layers.trails : this.layers.fx, alpha = line ? (0.8 - line * 0.18) * light : 0.95;
+      let px = 0, py = 0, ph = 0;
+      for (let i = -n; i <= n; i++) {
+        const f = i / n, across = f * reach, behind = back + COMBAT.waveCurve * across * across / size, h = half * (1 - 0.75 * f * f);
+        const cx = x - dy * across - dx * behind, cy = y + dx * across - dy * behind;
+        if (i > -n) {
+          on.quad(solid, px + dx * ph, py + dy * ph, px - dx * ph, py - dy * ph, cx - dx * h, cy - dy * h, cx + dx * h, cy + dy * h, look.tint, alpha, alpha);
+          if (!line) on.quad(solid, px + dx * ph * 0.4, py + dy * ph * 0.4, px - dx * ph * 0.4, py - dy * ph * 0.4, cx - dx * h * 0.4, cy - dy * h * 0.4, cx + dx * h * 0.4, cy + dy * h * 0.4, look.hot, 1, 1);
+        }
+        px = cx; py = cy; ph = h;
+      }
+    }
+  }
+
   private remember(v: ShotView, x: number, y: number): void {
     v.tx[v.head] = x; v.ty[v.head] = y;
     v.head = (v.head + 1) % POINTS;
@@ -267,7 +304,7 @@ export class Shots {
 
   /** One ribbon from tail to nose. Neighbouring pieces share their corners, so curves show no gaps. */
   private trail(v: ShotView, fade: number, step: number, light: number, quiet: boolean): void {
-    if (v.kind === BLADE || v.kind === BOUNCE) return;
+    if (v.kind === BLADE || v.kind === BOUNCE || v.kind === RING || v.kind === WAVE) return;
     if (swarm(v.kind)) {
       const { trails, ground } = this.layers, { smoke, soft } = this.atlas;
       const size = v.kind === QUEEN ? 1.65 : v.kind === MINI ? 0.72 : 1;

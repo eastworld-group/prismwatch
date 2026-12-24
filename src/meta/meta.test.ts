@@ -175,9 +175,19 @@ describe('a career', () => {
     expect(apply(rich({ stagesWon: ten }), { kind: 'ascension', level: 1 })).toBeNull();
     // Cleared while the campaign still had ten stages.
     expect(infoFor(clean({ ...newSave(), stagesWon: ten, ascensionBest: 2, ascension: 3 })!).features.ascension).toBe(true);
+    // Cleared while it had thirty: such a save has no mark, and gets one that stays.
+    const thirty = STAGES.slice(0, 30).map(d => d.id), old = { ...newSave(), stagesWon: thirty, ascension: 1, ascensionKept: undefined };
+    const kept = clean(JSON.parse(JSON.stringify(old)))!;
+    expect(kept).toMatchObject({ ascensionKept: true, ascension: 1 });
+    expect(infoFor(clean(JSON.parse(JSON.stringify(kept)))!).features.ascension).toBe(true);
+    // Whoever gets there now goes on to stage 50 first.
+    const now = clean(JSON.parse(JSON.stringify({ ...newSave(), stagesWon: thirty, ascension: 1 })))!;
+    expect(now).toMatchObject({ ascensionKept: false, ascension: 0 });
+    expect(infoFor(now).features.ascension).toBe(false);
+    expect(apply(now, { kind: 'ascension', level: 1 })).toBeNull();
     const s = act(rich({ stagesWon: all }), { kind: 'ascension', level: 1 });
     expect(apply(s, { kind: 'ascension', level: 2 })).toBeNull();
-    const config = runConfig(s, { ...options, stage: 30 });
+    const config = runConfig(s, { ...options, stage: 50 });
     expect(config.ascension).toBe(1);
     expect(runConfig(s, { ...options, endless: true }).ascension).toBe(0);
     // Endless starts where the player is, whatever stage was picked before.
@@ -214,6 +224,14 @@ describe('a career', () => {
     expect(clean(JSON.parse(JSON.stringify(ten)))!.colour).toBe('ice');
     expect(clean({ ...ten, colour: 'pink' })!.colour).toBeNull();
     expect(clean({ ...ten, stagesWon: [1] })!.colour).toBeNull();
+  });
+
+  it('gives the Prime chest of a big stage at every tenth win, not at the end of each world', () => {
+    const paid = STAGES.filter(({ id }) => {
+      const s = rich({ stagesWon: STAGES.slice(0, id - 1).map(d => d.id) });
+      return finishRun(s, { ...result(s, 15, { won: true }), config: runConfig(s, { ...options, stage: id }) }).rewards.crates.some(c => c.crate === 'prime' && c.why === `Stage ${id} won`);
+    }).map(d => d.id);
+    expect(paid).toEqual([10, 20, 30, 40, 50]);
   });
 
   it('starts patrol on demand, caps it and restarts after a reversed clock', () => {
@@ -456,7 +474,7 @@ it('keeps inventory, prices, power previews and save round trips consistent over
     expect(Object.values(s.worn).every(key => !key || s.bag[key])).toBe(true);
     expect(clean(s)).toEqual(s);
   }
-}, 20000);
+}, 60000);
 
 it('pays a chest even on a short first run, then offers the first weapon before upgrades', () => {
   const s = newSave(), first = finishRun(s, result(s, 1));

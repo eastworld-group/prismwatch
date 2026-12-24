@@ -37,4 +37,10 @@ export const PAIRS: readonly ReturnType<typeof pair>[] = [
     ['siege-rocket', { pull: 100 }], ['gravity-charge', { burnDps: 12, burnTicks: 150 }]),
   pair('sunburst', 'Sunburst', 'Laser hits explode. Rockets split into 3 more missiles',
     ['lance-laser', { splash: 55 }], ['siege-rocket', { minis: 3, miniDamage: 7 }]),
+  pair('radio-hour', 'Radio hour', 'Rings jump twice. Sound waves set machines on fire',
+    ['ray-gun', { jumps: 2 }], ['sonic-horn', { burnDps: 10, burnTicks: 120 }]),
+  pair('moonlight', 'Moonlight', 'Ring hits explode. Coil strikes slow enemies',
+    ['ray-gun', { splash: 45 }], ['arc-coil', { slow: 0.3, slowTicks: 60 }]),
+  pair('big-band', 'Big band', 'Waves pull crowds together. Gravity wells jump 4 times',
+    ['sonic-horn', { pull: 40 }], ['gravity-charge', { jumps: 4 }]),
 ];

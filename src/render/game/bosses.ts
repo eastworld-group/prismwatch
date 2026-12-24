@@ -2,7 +2,7 @@ import type { BossAttackDef, BossDef } from '../../contracts/content';
 import type { SimEvent } from '../../contracts/events';
 import { FIELD_H, FIELD_W, type BossId, type EntityId } from '../../contracts/ids';
 import type { BossState, SimState } from '../../contracts/sim';
-import { BOSSES } from '../../data';
+import { BOSSES, movesOf } from '../../data';
 import { TUNING } from '../../data/tuning';
 import { BOSS } from '../../data/bosses';
 import { angleTo } from './aim';
@@ -31,7 +31,7 @@ const labelScale = (base: number) => Math.max(base, 12 / (SMALL_FONT * extent.pi
 const words = (id: string) => id.replace(/-/g, ' ').toUpperCase();
 const attackOf = (boss: BossId, id: string): BossAttackDef | undefined => {
   const def = bossDefs.find((d) => d.id === boss);
-  return def && [...def.attacks, ...def.second.attacks].find((a) => a.id === id);
+  return def && movesOf(def).find((a) => a.id === id);
 };
 
 /** Seconds: the name card, the burning before the end, and the end itself. */
@@ -95,6 +95,8 @@ export class Bosses {
   private lastX = 0;
   private lastY = 0;
   private faces = 0;
+  /** -1 from half health on: the battle mirrors its targets then, so the picture turns round with them. */
+  private side = 1;
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects: Effects, private readonly arcs: Arcs, private readonly text: Lettering, private readonly stage: Stage) {
     this.rig = new Rig(atlas, layers);
@@ -129,7 +131,7 @@ export class Bosses {
   }
 
   private meet(boss: BossId, id: EntityId, y: number, small: boolean): void {
-    this.boss = boss; this.id = id; this.name = words(boss); this.end = -1; this.trail = 0; this.barIn = 0; this.knock = this.roll = this.caption = 0; this.sinceStop = 9; this.smoke = 0; this.attackId = null; this.faces = 0;
+    this.boss = boss; this.id = id; this.name = words(boss); this.end = -1; this.trail = 0; this.barIn = 0; this.knock = this.roll = this.caption = 0; this.sinceStop = 9; this.smoke = 0; this.attackId = null; this.faces = 0; this.side = 1;
     const def = bossDefs.find(d => d.id === boss);
     this.card = 9; this.escape = -1; this.move = def?.move; this.vx = this.vy = 0;
     this.under = this.measure(); this.broken.length = 0;
@@ -280,7 +282,7 @@ export class Bosses {
       const position = seen ?? { x: pool.x[slot]!, y: pool.y[slot]!, flash: 0 };
       const share = slot < 0 ? 0 : clamp(pool.hp[slot]! / (pool.maxHp[slot]! || 1), 0, 1), cold = slot >= 0 && pool.slow[slot]! < 0.98, shield = slot < 0 ? 0 : pool.shield[slot]!;
       const attack = now.attack, stunned = now.stunned > 0;
-      if (attack && attack.id !== this.attackId) { this.attack = (attackOf(now.boss, attack.id)?.name ?? words(attack.id)).toUpperCase(); this.faces = now.second ? 1 : 0; }
+      if (attack && attack.id !== this.attackId) { this.attack = (attackOf(now.boss, attack.id)?.name ?? words(attack.id)).toUpperCase(); const side = now.second ? -1 : 1; this.faces = side === this.side ? 0 : 1; this.side = side; }
       if (attack) this.last = attack;
       this.attackId = attack?.id ?? null;
       pose.attack = this.attackId; pose.wind = attack ? clamp(attack.tick / attack.warnTicks, 0, 1) : ease(pose.wind, 0, dt, 9);
@@ -292,7 +294,7 @@ export class Bosses {
       const x = snap ? px : position.x, y = snap ? py : position.y;
       this.motion(slot < 0 || snap ? 0 : px - pool.prevX[slot]!, slot < 0 || snap ? 0 : py - pool.prevY[slot]!, dt, calm);
       this.place(attack, px, py);
-      this.faces = Math.max(0, this.faces - dt * 1.8); pose.turn = this.faces > 0 ? Math.cos(this.faces * Math.PI * 2) : 1;
+      this.faces = Math.max(0, this.faces - dt * 1.8); pose.turn = this.side * Math.cos(this.faces * Math.PI);
       this.knock = ease(this.knock, 0, dt, 5); this.roll = ease(this.roll, 0, dt, 3.4);
       const tense = calm || !settings.shake ? 0 : (attack ? pose.wind * pose.wind : 0) + (now.last ? 1.25 : 0);
       rig.x = x + Math.sin(time * 83) * tense * 2.6; rig.y = y + Math.sin(time * 1.7) * 4 - this.knock * 30 + pose.stun * 9 + Math.sin(time * 71) * tense * 1.6;

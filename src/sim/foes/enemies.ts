@@ -5,7 +5,7 @@ import { kinds, spawnEnemy } from '../core/spawning';
 import { dropBoost, frozenBirth } from '../combat/boosts';
 import { radiusOf } from '../combat/targeting';
 import { shootBolt } from './bolts';
-import { blink, skip, unload } from './tricks';
+import { blink, hatch, rise, shed, skip, unload, unplug, wire } from './tricks';
 
 export function triangle(t: number, period: number) {
   return 1 - 4 * Math.abs(((t / period + 0.25) % 1) - 0.5);
@@ -17,6 +17,7 @@ export function removeFoe(run: Battle, i: number, drop: (i: number) => void) {
   const { state: s } = run;
   const e = s.enemies;
   run.combat.progress.struck.delete(e.id[i]!);
+  unplug(run, i);
   if (e.hp[i]! > 0) return drop(i);
   const x = e.x[i]!, y = e.y[i]!, tick = s.tick;
   if (e.elite[i]) {
@@ -35,9 +36,10 @@ export function removeFoe(run: Battle, i: number, drop: (i: number) => void) {
     s.boss = null;
     run.bossClock.jamSlot = -1;
   }
-  const split = ENEMIES[e.kind[i]!]!.id === 'splitter';
+  const { id } = ENEMIES[e.kind[i]!]!, split = id === 'splitter', shadow = id === 'echo' && !e.timer[i], life = e.maxHp[i]!;
   const hp = e.maxHp[i]! * FOES.childShare * run.rules.childHp;
   drop(i);
+  if (shadow) rise(run, x, y, life);
   if (!split) return;
   const kind = kinds.get('swarmer')!;
   const radius = ENEMIES[kind]!.radius;
@@ -98,6 +100,8 @@ export function moveFoes(run: Battle) {
       case 'skipper': skip(run, i); break;
       case 'blinker': blink(run, i); break;
       case 'carrier': unload(run, i); break;
+      case 'sandbag': shed(run, i); break;
+      case 'jumper-plug': wire(run, i); break;
       case 'bomber': {
         const line = run.state.boss ? FOES.bomberYUnderBoss : FOES.bomberY;
         if (e.y[i]! >= line) {
@@ -109,4 +113,5 @@ export function moveFoes(run: Battle) {
       }
     }
   }
+  hatch(run);
 }

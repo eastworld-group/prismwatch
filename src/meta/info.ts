@@ -1,12 +1,12 @@
 import { FEATURES, SETS, SLOTS, type Feature, type Goal, type ItemKey, type MetaInfo, type Save, type StageId } from '../contracts';
-import { ACHIEVEMENTS, CHEST_STAGES, chestLevel, CRATES, HERO, MERGE, MILESTONES, SET_DEFS, SLOT_MAX, SLOT_DEFS, STAGES, SURE, STAR_GOALS, PROGRESSION, SELL, slotCost } from '../data';
+import { ACHIEVEMENTS, CHEST_STAGES, chestLevel, CRATES, HERO, MERGE, MILESTONES, SET_DEFS, SLOT_MAX, SLOT_DEFS, STAGES, SURE, STAR_GOALS, PROGRESSION, SELL, slotCost, WONDER } from '../data';
 import { apply } from './actions';
 import { awake, limits, openTier } from './awake';
 import { arsenal, bonus, outfit, power, wornSets } from './config';
 import { achievementCount, orderById, orderPay } from './counts';
 import { bossGun, formInfo, gunInfo, heldGun, specialInfo } from './guns';
 import { dressed, heroInfo, mergeCount, mergeOf, pieces, ranks, tierOf } from './items';
-import { bySlot, hasFeature, slotPrice, spent, patrol } from './progression';
+import { bySlot, hasFeature, slotPrice, spent, patrol, wonders } from './progression';
 import { turretInfo } from './turrets';
 
 const milestones = (s: Save, stage: StageId) =>
@@ -84,7 +84,7 @@ export function infoFor(s: Save): MetaInfo {
     }),
     crateCost: { salvage: CRATES.salvage.cost[chest]!, prime: CRATES.prime.cost[chest]! },
     chests: { level: chest + 1, better: chest + 1 < CRATES.prime.odds.length ? (chest + 1) * CHEST_STAGES : null, odds: { salvage: CRATES.salvage.odds[chest]!, prime: CRATES.prime.odds[chest]! }, sure: SURE[chest]! },
-    pity: CRATES.prime.pity! - s.sinceEpic, patrol: now => patrol(s, now), milestones: stage => milestones(s, stage),
+    pity: CRATES.prime.pity! - s.sinceEpic, wonder: { open: wonders(s), from: WONDER.from, odds: WONDER.odds, within: [WONDER.within[0] - s.sinceLegend, WONDER.within[1] - s.sinceMyth] }, patrol: now => patrol(s, now), milestones: stage => milestones(s, stage),
     orders: s.orders.map(o => {
       const { text, need, coins } = orderById.get(o.id)!;
       return { ...o, text, need, coins: orderPay(s, coins) };

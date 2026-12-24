@@ -1,13 +1,15 @@
+import { repaired, tickQuirks } from '../combat/quirks';
 import type { Command, Visitor, HurtBy } from '../../contracts';
 import { TUNING, WAVE } from '../../data';
 import { baseHits, resolveDeaths, hurt } from '../combat/deaths';
 import { aimCommand, periodicEffects, updateAim } from '../combat/aim';
 import { burn } from '../combat/ground';
 import { burnCraters, fireTurrets } from '../combat/turrets';
+import { legends } from '../combat/legends';
 import { flyProjectiles } from '../combat/projectiles';
 import { advanceEnemies } from '../foes/fall';
 import { expireSlows } from '../combat/statuses';
-import { absorb, fireWeapons, hitGrowth, onBaseHit, onWaveStart, tickSkill, useSkill } from '../combat/weapons';
+import { absorb, fireWeapons, hitGrowth, onBaseHit, onWaveStart, openingSalvo, tickSkill, useSkill } from '../combat/weapons';
 import { drivePower, tickPower } from '../combat/power';
 import { driveSkill, familyClocks } from '../combat/families';
 import { flyThreats, planThreats, spawnThreats } from '../foes/threats';
@@ -107,7 +109,9 @@ function finishTick(run: Battle, bossWave: boolean, cleared: boolean) {
   if (bossWave ? !cleared : s.waveTick < TUNING.waveTicks) return;
   const repair = run.build.hooks.get('repair');
   const amount = run.build.flats.repair + (repair ? repair.params.perWave! * repair.copies : 0);
+  const before = s.hp;
   s.hp = Math.min(s.maxHp, s.hp + amount * run.rules.repair);
+  repaired(run, before);
   leaveRoad(run);
   // Every wave ends in one choice. A wave survived is always worth one, or whoever falls behind stops growing and loses without a choice.
   const visitor = waiting(run);
@@ -144,10 +148,12 @@ export function step(run: Battle) {
   // Whoever turns the gun, these go by themselves.
   if (s.aim.auto || !run.quiet) { drivePower(run); driveSkill(run); }
   if (!s.waveTick) { onWaveStart(run); planThreats(run); }
+  openingSalvo(run);
   spawnThreats(run);
   periodicEffects(run);
   familyClocks(run);
   expireSlows(run);
+  tickQuirks(run);
   support(run);
   fireWeapons(run);
   if (s.turrets.length) fireTurrets(run);
@@ -155,6 +161,7 @@ export function step(run: Battle) {
   tickPower(run);
   if (s.turrets.length && run.fires.count) burnCraters(run);
   burn(run);
+  legends(run);
   const hadBoss = bossWave && !!s.boss;
   resolveDeaths(run);
   if (!hadBoss || s.boss) {

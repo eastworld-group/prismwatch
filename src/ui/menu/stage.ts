@@ -1,5 +1,5 @@
 import type { FamilyId, Rewards, StageDef, StageId } from '../../contracts';
-import { CARDS, CHAPTERS, FAMILIES, huntOf, lessonOf, STAR_GOALS, starPay, STARTERS } from '../../data';
+import { CARDS, CHAPTERS, FAMILIES, huntOf, lessonOf, STAR_GOALS, starPay, STARTERS, STARTER_STAGES } from '../../data';
 import { worldFile } from '../../art/pixel/files';
 import { worldOf } from '../../art/pixel/looks';
 import { paintCity } from '../../render/game/city';
@@ -130,7 +130,7 @@ export function createStages(ctx: Ctx): Stages {
         };
         let collapse: (() => void) | undefined;
         const part = CHAPTERS[chapter]!, here = info.stages.filter((s) => s.id >= part.first && s.id <= part.last), done = here.filter((s) => s.won).length;
-        const starts = save.colour ? STARTERS[save.colour].filter((_, i) => info.stages.find((s) => s.id === CHAPTERS[i]!.last)!.won).map((id) => CARDS.find((c) => c.id === id)!.name).join(' and ') : '';
+        const starts = save.colour ? STARTERS[save.colour].filter((_, i) => info.stages.find((s) => s.id === STARTER_STAGES[i])!.won).map((id) => CARDS.find((c) => c.id === id)!.name).join(' and ') : '';
         const colours = !info.features.colour ? null : h('section', 'pm-colours', h('strong', '', 'Your colour'),
           h('span', 'pm-dim', save.colour ? `Every run starts with ${starts}` : 'Choose one. Every run then starts with a card of it'),
           h('div', '', ...FAMILIES.map((f) => {

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { FIELD_W, TICKS_PER_SECOND, type BossTrait, type BossTraitKind } from '../../contracts';
-import { BOSS, BOSSES, TUNING } from '../../data';
+import { BOSS, BOSSES, movesOf, TUNING } from '../../data';
 import { damage } from '../combat/damage';
 import { createBattle, type Battle } from '../core/battle';
 import { config, stub } from '../core/fixtures';
@@ -215,7 +215,7 @@ it.each(moving)('$name keeps every mark in the field and in reach at full travel
   const depth = def.traits!.find(t => t.kind === 'descend' || t.kind === 'orbit')?.depth ?? 0;
   const bottom = def.y + depth;
   expect(bottom + def.radius).toBeLessThan(baseLine);
-  for (const attack of [...def.attacks, ...def.second.attacks]) {
+  for (const attack of movesOf(def)) {
     for (const mark of attack.marks) {
       // Include both mirror orientations and both ends of a moving mark.
       const x = FIELD_W / 2 - reach - Math.max(Math.abs(mark.x), Math.abs(mark.to?.x ?? mark.x));

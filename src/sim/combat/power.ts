@@ -1,3 +1,4 @@
+import { markHit, powerQuirk } from './quirks';
 import { FIELD_W, type PowerFlight, type PowerKind, type RobotId } from '../../contracts';
 import { COMBAT, POWER, SET_DEFS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
@@ -66,6 +67,7 @@ function breakMarks(run: Battle, x: number, y: number, reach: number) {
     const at = markTargetX(run, i), mark = marks[i]!, r = mark.radius + reach;
     if (at === null || (at - x) * (at - x) + (mark.y - y) * (mark.y - y) > r * r) continue;
     mark.lit = mark.need;
+    markHit(run);
     broke = true;
   }
   return broke;
@@ -112,7 +114,7 @@ function beam(run: Battle, dx: number, dy: number, radius: number, amount: numbe
     const at = markTargetX(run, i), mark = marks[i]!;
     if (at === null) continue;
     const mx = at - gun.x, my = mark.y - gun.y;
-    if (mx * dx + my * dy > 0 && Math.abs(mx * dy - my * dx) <= mark.radius + radius) mark.lit = mark.need;
+    if (mx * dx + my * dy > 0 && Math.abs(mx * dy - my * dx) <= mark.radius + radius) { mark.lit = mark.need; markHit(run); }
   }
   for (let j = 0; j < s.threats.length; j++) {
     const t = s.threats[j]!, tx = t.x - gun.x, ty = t.y - gun.y;
@@ -216,6 +218,7 @@ export function firePower(run: Battle, goal: Goal) {
       });
     }
   }
+  powerQuirk(run, goal.x, goal.y, perfect);
 }
 
 /** True when it touches something that sets it off. */

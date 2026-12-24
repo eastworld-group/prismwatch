@@ -20,6 +20,16 @@ export const ENEMIES: readonly EnemyDef[] = [
   { id: 'parasol', name: 'Parasol', points: 5, speed: 34, radius: 20, armour: 0, shieldShare: 0, contactDamage: 9, question: 'Machines under it take half the damage' },
   { id: 'lodestone', name: 'Lodestone', points: 5, speed: 32, radius: 19, armour: 1, shieldShare: 0, contactDamage: 11, question: 'It draws every missile to itself' },
   { id: 'carrier', name: 'Carrier', points: 6, speed: 24, radius: 25, armour: 0, shieldShare: 0, contactDamage: 14, question: 'It drops small ones until it falls' },
+  // From the Moon on, one at a time.
+  { id: 'sandbag', name: 'Sandbag', points: 4, speed: 34, radius: 17, armour: 0, shieldShare: 0, contactDamage: 11, question: 'Half broken it drops its ballast and falls twice as fast' },
+  { id: 'jumper-plug', name: 'Jumper Plug', points: 4, speed: 36, radius: 15, armour: 0, shieldShare: 0, contactDamage: 7, question: 'It feeds a shield to the machine on its wire' },
+  { id: 'brake-star', name: 'Brake Star', points: 2, speed: 76, radius: 12, armour: 0, shieldShare: 0, contactDamage: 7, question: 'Fast, until the first hit opens its sail' },
+  { id: 'flashbulb', name: 'Flashbulb', points: 4, speed: 40, radius: 15, armour: 0, shieldShare: 0, contactDamage: 9, question: 'It goes off when shot and freezes its friends' },
+  // Aliens, from Deep Space on.
+  { id: 'pip', name: 'Pip', points: 2, speed: 50, radius: 12, armour: 0, shieldShare: 0, contactDamage: 6, question: 'It hops aside when it is hit' },
+  { id: 'hatch-pod', name: 'Hatch Pod', points: 4, speed: 38, radius: 18, armour: 0, shieldShare: 0, contactDamage: 12, question: 'Break it before it opens halfway down' },
+  { id: 'triplets', name: 'Triplets', points: 5, speed: 42, radius: 13, armour: 0, shieldShare: 0, contactDamage: 5, question: 'Three on one wire. A hit on one hurts all' },
+  { id: 'echo', name: 'Echo', points: 3, speed: 46, radius: 14, armour: 0, shieldShare: 0, contactDamage: 8, question: 'It comes back once, as a pale shadow' },
   ...BOSSES.map(({ id, name, radius, armour, text }) => ({
     id, name, radius, armour, question: text, points: 0, speed: 0, shieldShare: 0, contactDamage: 0,
   })),
@@ -49,6 +59,22 @@ export const FOES = {
   lodestoneHp: 1.25,
   /** A Swarmer with this share of its health every `ticks`, `most` in all, while it is above `low`. */
   carrier: { ticks: 150, most: 6, share: 0.08, low: 480, offset: 16 },
+  /** At this share of its health a Sandbag lets go of its ballast and falls this many times as fast. */
+  sandbag: { below: 0.5, faster: 2 },
+  /** A Jumper Plug wires one machine at most this far away and gives it a shield, as a share of that machine's health. */
+  jumperPlug: { reach: 170, share: 0.6 },
+  /** The speed that is left to a Brake Star with an open sail. */
+  brakeStar: { slower: 0.5 },
+  /** A Flashbulb freezes whatever is this close. */
+  flashbulb: { radius: 115, ticks: 75 },
+  /** A Pip that is hit hops this far to one side, `speed` units a tick, at most `most` times. */
+  pip: { hop: 72, speed: 6, most: 3 },
+  /** Below this line a Hatch Pod opens into small ones, each with a share of its health. */
+  hatchPod: { line: 425, share: 0.25, count: 3, spread: 26 },
+  /** One Triplets of the wave plan is three machines this far apart. They share its health, and each passes this part of its damage on to the others. */
+  triplets: { apart: 40, share: 0.25 },
+  /** The health of the shadow. */
+  echo: { share: 1 / 3 },
   boltTicks: 180, boltSpeed: 5, boltDamage: 5,
 } as const;
 

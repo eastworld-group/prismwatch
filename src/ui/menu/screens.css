@@ -66,6 +66,8 @@
 .pm-turret-steps { display: grid; gap: .25em; margin: 0; padding: 0; list-style: none; } .pm-turret-steps li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); padding: .3em .6em; background: #0f242b; line-height: 1.25; } .pm-turret-steps li.done { color: var(--lamp); }
 .pm-damage { display: grid; gap: .25em; margin: 0; padding: 0; list-style: none; } .pm-damage li { display: grid; grid-template-columns: 1.8em 8em minmax(0, 1fr) 3em; align-items: center; gap: .5em; } .pm-damage .pw-pic { font-size: 1.6em; } .pm-damage i { height: .6em; width: calc(var(--bar) * 100%); background: var(--lamp); } .pm-damage strong { text-align: right; }
 .pm-odds { display: grid; width: 100%; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; font-size: clamp(12px, 3.55cqw, 1em); }
+.pm-all-odds { display: grid; gap: 2px; width: 100%; }
+.pm-wonder-odds li { background: linear-gradient(var(--t-deep), var(--deep)); }
 .pm-odds li { display: grid; justify-items: center; gap: .12em; color: var(--t); background: var(--deep); padding: .32em 0; }
 .pm-fact .pm-item { width: 100%; }
 .pm-sheet .pm-text { -webkit-touch-callout: default; }
@@ -96,7 +98,8 @@
 }
 
 
-.pm-tier-scale { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3em; }
+.pm-tier-scale { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: .3em; }
+.pm-tier-scale li { grid-column: span 4; } .pm-tier-scale li:nth-child(n + 6) { grid-column: span 5; }
 .pm-tier-scale li { background: linear-gradient(150deg, var(--t-deep), var(--deep)); text-align: center; padding: .52em 0; color: var(--t); box-shadow: inset 0 2px var(--t); }
 .pm-weapon-guide { display: grid; gap: .5em; }
 .pm-weapon-guide .pm-fact { grid-template-columns: 3.35em minmax(0, 1fr); }

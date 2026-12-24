@@ -2,7 +2,7 @@
 .pm-ui {
   z-index: 5; pointer-events: auto; background: #08191e; --t: var(--lamp); --t-deep: #1b2f36;
   --tier-1: #b2c2c5; --tier-2: #78e393; --tier-3: #68baff; --tier-4: #c497ff;
-  --tier-5: #ffcb57; --tier-6: #ff7651; --tier-7: #fff;
+  --tier-5: #ffcb57; --tier-6: #ff7651; --tier-7: #fff; --tier-8: #ffe08a; --tier-9: #a9ffef;
 }
 .pm-ui [data-tier="1"] { --t: var(--tier-1); --t-deep: #36494e; }
 .pm-ui [data-tier="2"] { --t: var(--tier-2); --t-deep: #20634a; }
@@ -11,6 +11,8 @@
 .pm-ui [data-tier="5"] { --t: var(--tier-5); --t-deep: #8b5817; }
 .pm-ui [data-tier="6"] { --t: var(--tier-6); --t-deep: #993622; }
 .pm-ui [data-tier="7"] { --t: var(--tier-7); --t-deep: #7086a0; }
+.pm-ui [data-tier="8"] { --t: var(--tier-8); --t-deep: #7d1838; }
+.pm-ui [data-tier="9"] { --t: var(--tier-9); --t-deep: #43218c; }
 .pm-fit { position: absolute; inset: 0; font: 400 var(--size)/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .pm-frame, .pm-results { position: absolute; inset: 0; isolation: isolate; display: flex; flex-direction: column; gap: .5em; padding: calc(var(--st) + .35em) calc(var(--sr) + .7em) calc(var(--sb) + .35em) calc(var(--sl) + .7em); }
 .pm-ui :is(h1, h2, h3, strong, dd, em), .pm-eyebrow, .pm-tab, .pm-page, .pm-where, .pm-price, .pm-goal-count, .pm-mode, .pm-buy, .pm-letter, .pm-back, .pm-quiet, .pm-coins, .pm-count, .pm-float, .pm-floats, .pm-road-node, .pm-odds, .pm-tap, .pm-new, .pm-power { font-family: "DIN Alternate", Bahnschrift, "Roboto Condensed", sans-serif-condensed, system-ui, sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }

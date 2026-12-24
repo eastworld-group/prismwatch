@@ -1,3 +1,5 @@
+import { Q } from '../../data/quirks';
+import { repaired, traits, wallRate } from './quirks';
 import { FIELD_H, FIELD_W, TICKS_PER_SECOND, type RunConfig, type TurretState, type WeaponId } from '../../contracts';
 import { COMBAT, ENEMIES, TURRET, TURRETS } from '../../data';
 import type { Battle } from '../core/battle';
@@ -93,9 +95,11 @@ function spark(run: Battle, t: TurretState, i: number, stats: Stats, amount: num
 export function fireTurrets(run: Battle) {
   const s = run.state, e = s.enemies;
   if (s.phase !== 'combat') return;
+  const c = run.combat.progress.clocks, signal = !!c.signalLeft;
+  if (signal) c.signalLeft = c.signalLeft! - 1;
   for (let slot = 0; slot < s.turrets.length; slot++) {
     const t = s.turrets[slot]!, stats = run.turretStats[slot]!;
-    if (t.cooldown) t.cooldown--;
+    if (t.cooldown) t.cooldown = Math.max(0, t.cooldown - wallRate(run));
     if (t.turret === 'repair-crane') {
       if (!s.waveTick && stats.barrier) {
         // On top of what Bram raises each wave.
@@ -104,45 +108,55 @@ export function fireTurrets(run: Battle) {
       if (!t.cooldown) {
         // Rusty's damage does not mend walls, and one repair never brings back more than a small share of the city.
         const heal = stats.heal! * (1 + TURRET.power * (t.level - 1)) * run.build.stats['turret-power'];
+        const before = s.hp;
         s.hp = Math.min(s.maxHp, s.hp + Math.min(heal, s.maxHp * TURRET.mostRepair) * run.rules.repair);
+        repaired(run, before);
         t.cooldown = t.cooldownMax;
       }
       continue;
     }
     t.targets.length = 0;
-    if (t.cooldown && t.turret !== 'cold-lamp') continue;
+    if (!signal && t.cooldown && t.turret !== 'cold-lamp') continue;
     run.selected.fill(0, 0, e.count);
     const first = pick(run, t, stats);
     if (first < 0) continue;
     t.aimX = e.x[first]!;
     t.aimY = e.y[first]!;
-    const amount = stats.damage! * power(run, t), source = WALL + slot;
-    if (t.turret === 'spark-pole') spark(run, t, first, stats, amount);
-    else if (t.turret === 'scrap-mortar') {
-      // Rise out of the tube before turning toward the crowd.
-      launch(run, source, 'rocket', first, amount, t.level, t.x, t.y, false, 1, 0, -1);
-    } else if (t.turret === 'chatter-gun') {
-      lead(run, t, first, stats.speed!);
-      const dx = t.aimX - t.x, dy = t.aimY - t.y;
-      for (let j = 0; j < stats.count!; j++) {
-        launch(run, source, 'slug', first, amount, t.level, t.x, t.y, false, 1, dx, dx || dy ? dy : -1);
-      }
-    } else {
-      for (let j = 0; j < stats.count!; j++) {
-        let i = j ? pick(run, t, stats) : first;
-        // More missiles than enemies: go round again.
-        if (i < 0 && t.turret === 'missile-rack') { run.selected.fill(0, 0, e.count); i = pick(run, t, stats); }
-        if (i < 0) break;
-        run.selected[i] = 1;
-        if (t.turret === 'missile-rack') launch(run, source, 'missile', i, amount, t.level, t.x, t.y);
-        else {
-          t.targets.push(e.id[i]!);
-          chill(run, 0, i, stats);
-          if (!t.cooldown) attack(run, t, 'cryo-beam', wall => damage(wall, 0, i, amount, true));
-        }
+    const amount = stats.damage! * power(run, t);
+    if (!t.cooldown || t.turret === 'cold-lamp') barrel(run, slot, first, amount);
+    if (!t.cooldown && traits(run)?.barrels) barrel(run, slot, first, amount * Q.barrel, Q.shotOffset);
+    if (signal) barrel(run, slot, first, amount * Q.signal, -Q.shotOffset);
+    if (!t.cooldown) t.cooldown = t.cooldownMax;
+  }
+}
+
+function barrel(run: Battle, slot: number, first: number, amount: number, offset = 0) {
+  const s = run.state, t = s.turrets[slot]!, stats = run.turretStats[slot]!, e = s.enemies, source = WALL + slot;
+  if (offset) run.selected.fill(0, 0, e.count);
+  if (t.turret === 'spark-pole') spark(run, t, first, stats, amount);
+  else if (t.turret === 'scrap-mortar') {
+    // Rise out of the tube before turning toward the crowd.
+    launch(run, source, 'rocket', first, amount, t.level, t.x + offset, t.y, false, 1, 0, -1);
+  } else if (t.turret === 'chatter-gun') {
+    lead(run, t, first, stats.speed!);
+    const dx = t.aimX - t.x, dy = t.aimY - t.y;
+    for (let j = 0; j < stats.count!; j++) {
+      launch(run, source, 'slug', first, amount, t.level, t.x + offset, t.y, false, 1, dx, dx || dy ? dy : -1);
+    }
+  } else {
+    for (let j = 0; j < stats.count!; j++) {
+      let i = j ? pick(run, t, stats) : first;
+      // More missiles than enemies: go round again.
+      if (i < 0 && t.turret === 'missile-rack') { run.selected.fill(0, 0, e.count); i = pick(run, t, stats); }
+      if (i < 0) break;
+      run.selected[i] = 1;
+      if (t.turret === 'missile-rack') launch(run, source, 'missile', i, amount, t.level, t.x + offset, t.y);
+      else {
+        t.targets.push(e.id[i]!);
+        chill(run, 0, i, stats);
+        if (!t.cooldown || offset) attack(run, t, 'cryo-beam', wall => damage(wall, 0, i, amount, true));
       }
     }
-    if (!t.cooldown) t.cooldown = t.cooldownMax;
   }
 }
 

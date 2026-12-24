@@ -1,3 +1,4 @@
+import { worlds, theme, routes, form } from './worlds';
 import type { GameAudio } from '../contracts';
 import type { Track } from '../contracts/save';
 
@@ -5,24 +6,6 @@ export const rate = 24000;
 export type Scene = Parameters<GameAudio['setScene']>[0];
 
 // ---------- The tune ----------
-// D minor with a raised seventh and a flat second. Never a bell, never a major seventh: this is a last stand.
-
-/** Semitones above D, and whether the chord is minor. */
-const VERSE = [[0, 1], [-4, 0], [5, 1], [7, 0], [0, 1], [3, 0], [1, 0], [7, 0]] as const;
-const SIEGE = [[0, 1], [0, 1], [1, 0], [0, 1], [0, 1], [-4, 0], [1, 0], [7, 0]] as const;
-/** One theme for the whole game: beat, length, semitones above the D below middle C. The menu mourns it, the battle marches to it, the boss shouts it. */
-const THEME: readonly (readonly (readonly [number, number, number])[])[] = [
-  [[0, 1.5, 0], [1.5, 0.5, 7], [2, 2, 7]],
-  [[0, 1, 8], [1, 0.5, 7], [1.5, 2.5, 3]],
-  [[0, 1.5, 5], [1.5, 0.5, 8], [2, 1, 7], [3, 1, 5]],
-  [[0, 2, 2], [2, 2, -1]],
-  [[0, 1.5, 0], [1.5, 0.5, 3], [2, 2, 7]],
-  [[0, 1.5, 10], [1.5, 2.5, 7]],
-  [[0, 1, 8], [1, 1, 5], [2, 2, 1]],
-  [[0, 1, 7], [1, 1, 5], [2, 1, 2], [3, 1, -1]],
-];
-/** Every stage plays in its own key, so the city further on also sounds further on. */
-const KEYS = [0, -2, 1, -3, 2, -1, 3, -4, -2, 0];
 const TEMPO: Readonly<Record<Track, Readonly<Record<Scene, number>>>> = {
   march: { menu: 72, battle: 104, boss: 138 },
   neon: { menu: 80, battle: 118, boss: 142 },
@@ -35,17 +18,26 @@ export const heat = (scene: Scene, danger: number) => scene === 'boss' ? 3 : sce
 // ---------- The players ----------
 
 const SIZE = 2048;
-/** Saw waves with fewer and fewer overtones, one an octave, so high notes stay clean. */
-let saws: Float32Array[] | undefined;
-const makeSaws = () => Array.from({ length: 7 }, (_, octave) => {
-  const table = new Float32Array(SIZE + 1), top = Math.min(180, Math.floor(10500 / (45 * 2 ** octave)));
-  for (let k = 1; k <= top; k++) for (let i = 0; i <= SIZE; i++) table[i] = table[i]! + Math.sin((2 * Math.PI * k * i) / SIZE) / k * 0.6;
-  return table;
-});
-const sawFor = (hz: number) => (saws ??= makeSaws())[Math.max(0, Math.min(6, Math.ceil(Math.log2(hz / 45))))]!;
+// Harmonic amplitudes. One table per colour, shared across all bars.
+const colours = {
+  upright: [1,.48,.23,.12,.09,.04], reed: [1,.06,.46,.04,.19,.02,.07],
+  mute: [.62,.78,.46,.32,.21,.14,.07], bass: [1,.73,.44,.29,.14],
+  air: [1,.19,.07], wire: [1,0,.08,0,0,.15], radio: [1,.04],
+  glass: [1,.12,0,.18], growl: [.68,.8,.05,.36,.08,.2],
+};
+type Colour = keyof typeof colours;
+const waves = new Map<Colour, Float32Array>();
+function waveFor(colour: Colour) {
+  const cached = waves.get(colour);
+  if (cached) return cached;
+  const wave = Float32Array.from({length: SIZE}, (_, i) =>
+    colours[colour].reduce((sum, gain, k) => sum + gain * Math.sin(2*Math.PI*(k+1)*i/SIZE), 0) * .68);
+  waves.set(colour, wave);
+  return wave;
+}
 
 interface Tone {
-  readonly hz: number; readonly at: number; readonly length: number; readonly level: number;
+  readonly colour: Colour; readonly bend: number; readonly hz: number; readonly at: number; readonly length: number; readonly level: number;
   /** Filter: where it opens to, where it settles, and how fast, in seconds. */
   readonly open: number; readonly rest: number; readonly close: number;
   readonly attack: number; readonly release: number;
@@ -55,24 +47,26 @@ interface Tone {
   /** 0 to 1: how much of the level is left at the end of the note. */
   readonly hold?: number;
 }
-interface Hit { readonly at: number; readonly level: number; readonly kind: 'kick' | 'snare' | 'tom' | 'tick' | 'clank' | 'boom'; readonly pan?: number }
+interface Hit { readonly at: number; readonly level: number; readonly kind: 'kick' | 'snare' | 'tom' | 'tick' | 'brush' | 'boom'; readonly pan?: number }
 type Out = readonly [Float32Array, Float32Array];
 
 function tone([left, right]: Out, n: Tone): void {
   const { hz, level, open, rest, close, spread, attack, release, pan = 0, peak = 0.7, hold = 0.75 } = n;
-  const table = sawFor(hz), start = Math.round(n.at * rate), body = Math.round(n.length * rate), size = Math.min(left.length - start, body + Math.round(release * 4 * rate));
+  const table = waveFor(n.colour), start = Math.round(n.at * rate), body = Math.round(n.length * rate), size = Math.min(left.length - start, body + Math.round(release * 4 * rate));
   const up = 2 ** (spread / 2400), a = (hz * up * SIZE) / rate, b = (hz / up * SIZE) / rate, damp = 2 - 2 * peak * 0.9;
   const l = level * Math.min(1, 1 - pan), r = level * Math.min(1, 1 + pan), fall = Math.exp(-1 / (release * rate)), shut = Math.exp(-32 / (close * rate)), swell = 1 / (attack * rate);
-  let p = (start * 7) % SIZE, q = (start * 13 + 700) % SIZE, gain = 1, sweep = 1, a1 = 0, a2 = 0, a3 = 0, l1 = 0, l2 = 0, r1 = 0, r2 = 0;
+  let speed = 1, p = 0, q = 31, gain = 1, sweep = 1, a1 = 0, a2 = 0, a3 = 0, l1 = 0, l2 = 0, r1 = 0, r2 = 0;
   for (let i = 0; i < size; i++) {
     if (i % 32 === 0) {
       const cut = Math.min(9500, rest + (open - rest) * sweep), g = Math.tan((Math.PI * cut) / rate);
+      const progress = Math.min(1, i/body);
+      speed = 1 + n.bend * progress + (n.colour === 'radio' ? .009 * progress * Math.sin(31*i/rate) : 0);
       sweep *= shut;
       a1 = 1 / (1 + g * (g + damp)); a2 = g * a1; a3 = g * a2;
     }
     const x = table[p | 0]!, y = table[q | 0]!;
-    p += a; if (p >= SIZE) p -= SIZE;
-    q += b; if (q >= SIZE) q -= SIZE;
+    p += a*speed; if (p >= SIZE) p -= SIZE;
+    q += b*speed; if (q >= SIZE) q -= SIZE;
     // Each side hears one voice more than the other.
     const u = x * 0.7 + y * 0.3, v = x * 0.3 + y * 0.7;
     let v3 = u - l2, v1 = a1 * l1 + a2 * v3, v2 = l2 + a2 * l1 + a3 * v3; l1 = 2 * v1 - l1; l2 = 2 * v2 - l2; const yl = v2;
@@ -87,11 +81,8 @@ function tone([left, right]: Out, n: Tone): void {
 const DRUMS = {
   // from Hz, to Hz, how fast it drops, length, noise, noise colour, click
   kick: [340, 58, 0.03, 0.28, 0.08, 0.5, 0.6], boom: [240, 48, 0.07, 0.95, 0.12, 0.2, 0.4], tom: [205, 88, 0.05, 0.42, 0.14, 0.2, 0.3],
-  snare: [255, 172, 0.02, 0.24, 0.85, 0.75, 0.3], tick: [0, 0, 1, 0.045, 1, 0.98, 0], clank: [0, 0, 1, 0.55, 0.12, 0.6, 0],
+  snare: [255, 172, 0.02, 0.24, 0.85, 0.75, 0.3], tick: [0, 0, 1, 0.045, 1, 0.98, 0], brush: [0, 0, 1, .39, .93, .42, 0],
 } as const;
-/** Struck steel: partials that do not belong together. */
-const STEEL = [[311, 1], [523, 0.7], [838, 0.55], [1297, 0.3], [1913, 0.16]] as const;
-
 function strike([left, right]: Out, { at, level, kind, pan = 0 }: Hit): void {
   const [from, to, drop, length, noise, colour, click] = DRUMS[kind], start = Math.round(at * rate), size = Math.min(left.length - start, Math.round(length * rate));
   const down = Math.exp(-1 / (drop * rate)), l = level * Math.min(1, 1 - pan), r = level * Math.min(1, 1 + pan);
@@ -102,7 +93,7 @@ function strike([left, right]: Out, { at, level, kind, pan = 0 }: Hit): void {
     const white = seed / 2147483648;
     air += colour * (white - air);
     let s = noise * (kind === 'tick' ? white - air * 0.6 : air) * env;
-    if (kind === 'clank') for (const [hz, share] of STEEL) s += Math.sin(2 * Math.PI * hz * t) * share * 0.42 * Math.exp(-t * (5 + hz / 160));
+    if (kind === 'brush') s *= Math.min(1, t*28);
     else if (from) { phase += (2 * Math.PI * (to + (from - to) * bend)) / rate; bend *= down; s += Math.sin(phase) * (1 - noise * 0.4) * env + (i < 60 ? white * click * (1 - i / 60) : 0); }
     left[start + i] = left[start + i]! + s * l;
     right[start + i] = right[start + i]! + s * r;
@@ -113,77 +104,95 @@ function strike([left, right]: Out, { at, level, kind, pan = 0 }: Hit): void {
 
 export interface Score { readonly bed: readonly Tone[]; readonly front: readonly Tone[]; readonly hits: readonly Hit[]; /** Seconds. */ readonly length: number }
 
-/** One bar for the chosen soundtrack. The form is 32 bars: ride, theme, break, theme. */
 export function write(track: Track, scene: Scene, index: number, danger: number, stage: number): Score {
-  const beat = 60 / TEMPO[track][scene], hot = heat(scene, danger), at8 = index % 8, part = Math.floor(index / 8) % 4;
-  const [root, minor] = (scene === 'boss' ? SIEGE : VERSE)[at8]!, key = scene === 'menu' ? 0 : KEYS[(stage - 1) % KEYS.length]!;
-  const hz = (n: number) => 146.83 * 2 ** ((key + n) / 12), third = minor ? 3 : 4;
+  const id = Math.min(9, Math.max(0, Math.floor((stage-1)/5))) || 0;
+  const world = worlds[id]!, space = id >= 5 && id <= 7, hole = id === 9;
+  const boss = scene === 'boss', menu = scene === 'menu', hot = heat(scene, danger);
+  const beat = 60 / beatsPerMinute(track, scene) * (hole ? 1.32 : 1);
+  const bar = index % 8, phrase = Math.floor(index/8) % form.length;
+  const [route, entry, cadence] = form[phrase]!;
+  const root = boss && bar%2 === 0 ? 0 : routes[route]![bar]!;
+  const key = world.key + ([0,-2,1,-1,2][(stage-1)%5] ?? 0);
+  const hz = (d: number) => 146.83 * 2 ** ((key + world.mode[(d%7+7)%7]!)/12 + Math.floor(d/7));
   const bed: Tone[] = [], front: Tone[] = [], hits: Hit[] = [];
-  const quiet = scene === 'battle' && part === 2, fill = at8 === 7;
-  const hit = (kind: Hit['kind'], level: number, ...beats: number[]) => { for (const b of beats) hits.push({ at: b * beat, level, kind, pan: kind === 'tom' ? (b % 2 ? 0.3 : -0.3) : kind === 'clank' ? 0.35 : 0 }); };
-
-  const pad = (level: number, dark: number, low = -12) => {
-    for (const [i, n] of [0, 7, 12, 12 + third].entries()) bed.push({ hz: hz(root + n + low), at: 0, length: beat * 4, level: level * (i ? 0.8 : 1), open: dark * 0.6, rest: dark, close: beat * 2, attack: beat * 0.7, release: beat * 0.35, spread: 14 + i * 3, pan: [0, -0.4, 0.4, 0][i]!, peak: 0.2, hold: 0.9 });
-  };
-  // Doubled an octave up: a phone cannot play the low one, and the ear fills it in.
-  const bass = (beats: readonly number[], length: number, level: number, bite: number) => {
-    for (const b of beats) for (const [n, share] of [[-12, 0.7], [0, 0.75]] as const) bed.push({ hz: hz(root + n), at: b * beat, length: length * beat, level: level * share * (b % 1 ? 0.8 : 1), open: bite * 1.5, rest: 340, close: 0.09, attack: 0.004, release: 0.035, spread: 9, peak: 0.55, hold: 0.6 });
-  };
-  /** Horns: the filter opens after the note has begun. */
-  const theme = (level: number, bright: number, octave: number, soft: number) => {
-    for (const [b, length, n] of THEME[at8]!) front.push({ hz: hz(n + octave), at: b * beat, length: length * beat * 0.92, level, open: bright * 0.45, rest: bright, close: 0.09 + soft, attack: 0.03 + soft, release: 0.09 + soft, spread: 11, pan: -0.12, peak: 0.25, hold: 0.8 });
-  };
-  const run16 = (level: number, bright: number, pattern: readonly number[]) => pattern.forEach((n, i) => {
-    if (n < 0) return;
-    bed.push({ hz: hz(root + [0, third, 7, 12][n]!), at: (i * beat) / 4, length: beat * 0.16, level: level * (i % 4 ? 0.75 : 1), open: bright, rest: 260, close: 0.05, attack: 0.004, release: 0.05, spread: 8, pan: i % 2 ? 0.35 : -0.35, peak: 0.45, hold: 0.5 });
-  });
-
-  if (scene === 'menu') {
-    // The workshop at night: a drone, a far hammer, and the theme, slow and low.
-    pad(track === 'neon' ? 0.05 : 0.055, track === 'drone' ? 700 : 950);
-    if (track === 'neon') bass([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], 0.3, 0.075, 520);
-    else hit('boom', 0.2, 0);
-    if (track !== 'neon' && at8 % 2) hit('clank', 0.05, track === 'drone' ? 2.5 : 1.5, 3);
-    if (track === 'neon') hit('tick', 0.025, 0.5, 1.5, 2.5, 3.5);
-    if (part % 2 || track === 'march') theme(track === 'drone' ? 0.055 : 0.085, 1500, 0, 0.12);
-    return { bed, front, hits, length: beat * 4 };
+  const score = { bed, front, hits, length: beat*4 };
+  // Let the previous tails decay into air at the end of each section.
+  const stop = bar === 7 ? cadence : bar === 3 && phrase%3 === 1 ? 2 : 4;
+  if (!stop) return score;
+  const level = menu ? .81 : 1;
+  function play(out: Tone[], colour: Colour, d: number, at: number, duration: number, gain: number, pan = 0) {
+    if (at >= stop) return;
+    const struck = colour === 'upright' || colour === 'glass' || colour === 'wire' || colour === 'bass';
+    const airy = colour === 'air' || colour === 'radio';
+    const bright = (menu ? 1550 : 1950 + 200*hot) * (track === 'neon' ? 1.24 : track === 'drone' ? .72 : 1);
+    out.push({ colour, hz: hz(d), at: beat*at, length: beat*Math.min(stop-at,duration),
+      level: gain*level, pan, spread: airy ? 2 : colour === 'upright' ? 8 : 5,
+      open: struck ? bright*1.6 : bright*.45, rest: struck ? 670 : bright, close: struck ? .072 : .13,
+      attack: struck ? .004 : airy ? .075 : .028, release: airy ? .2 : struck ? .075 : .095,
+      hold: struck ? .19 : .79, peak: .28, bend: hole ? -.093 : id === 7 ? (pan > 0 ? -.06 : .046) : 0 });
+  }
+  function hit(kind: Hit['kind'], gain: number, ...times: number[]) {
+    for (const at of times) if (at < stop) hits.push({ at: at*beat, kind, level: gain*level, pan: kind === 'brush' ? .32 : 0 });
   }
 
-  const boss = scene === 'boss', singing = boss ? part !== 0 || at8 > 3 : part === 1 || part === 3;
-  if (track === 'march') {
-    // Half-time drums, chugging low strings, horns.
-    pad(0.042 + hot * 0.004, 900 + hot * 200);
-    bass(boss ? [0, 0.5, 0.75, 1, 1.5, 1.75, 2, 2.5, 2.75, 3, 3.5, 3.75] : hot ? [0, 0.75, 1, 1.5, 2, 2.75, 3, 3.5] : [0, 0.75, 1.5, 2, 2.75, 3.5], 0.2, 0.13, 900 + hot * 260);
-    if (singing) { theme(0.09 + hot * 0.012, 1700 + hot * 350, 12, 0); if (hot === 3) theme(0.07, 1100, 0, 0); }
-    if (hot > 1 && !quiet) run16(0.045, 1500 + hot * 300, boss ? [0, 0, 2, 0, 3, 0, 2, 0, 0, 0, 2, 0, 3, 2, 1, 2] : [0, -1, 2, 0, -1, 2, 3, -1, 0, -1, 2, 0, 3, -1, 2, 1]);
-    hit('boom', 0.26, 0);
-    if (!quiet) hit('tom', 0.17, 1.5, 2.75, ...(hot ? [3.5] : []));
-    if (hot && !quiet) { hit('snare', 0.2, 2); hit('kick', 0.26, 0.75, 1.5, ...(hot > 1 ? [2.5, 3.25] : [])); }
-    if (boss) hit('kick', 0.26, 1, 3);
-    if (hot > 1 || boss) hit('tick', 0.05, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5);
-    if (at8 % 4 === 3) hit('clank', 0.09, 2);
-    if (fill) hit('tom', 0.2, 3, 3.25, 3.5, 3.75);
-  } else if (track === 'neon') {
-    // Four on the floor, rolling bass, a hard lead.
-    pad(0.042, 1000 + hot * 220);
-    bass(hot ? [0.25, 0.5, 0.75, 1.25, 1.5, 1.75, 2.25, 2.5, 2.75, 3.25, 3.5, 3.75] : [0.5, 1, 1.5, 2.5, 3, 3.5], 0.17, 0.14, 1100 + hot * 300);
-    if (!quiet) hit('kick', 0.3, 0, 1, 2, 3);
-    if (hot && !quiet) hit('snare', 0.17, 1, 3);
-    hit('tick', 0.05, 0.5, 1.5, 2.5, 3.5, ...(hot > 1 ? [0.25, 0.75, 1.25, 1.75, 2.25, 2.75, 3.25, 3.75] : []));
-    if (hot > 1 || boss || quiet) run16(0.045, quiet ? 900 : 1900, [0, 2, 3, 2, 1, 2, 3, 2, 0, 2, 3, 2, 1, 2, 1, 2]);
-    if (singing) theme(0.085 + hot * 0.01, 2100 + hot * 400, 12, 0);
-    if (fill && hot) hit('snare', 0.15, 3.25, 3.5, 3.75);
-  } else {
-    // Hardly there: a drone, a heartbeat and steel in the dark.
-    pad(0.062, 640 + hot * 140);
-    hit('boom', 0.26, 0, ...(boss ? [2] : []));
-    hit('tom', 0.12, 0.5, ...(hot ? [2, 2.5] : []), ...(hot > 1 ? [3.25, 3.5] : []));
-    if (at8 % 2) hit('clank', 0.06, 3);
-    if (hot > 1) bass([0, 1, 2, 3], 0.4, 0.09, 420 + hot * 110);
-    if (boss) hit('tick', 0.05, 0.5, 1, 1.5, 2.5, 3, 3.5);
-    if (boss && singing) theme(0.07, 1300, 0, 0.08);
+  const solo = id === 0 && (menu || !hot);
+  const thin = phrase%4 === 2 && bar < 3;
+  const walking = !thin && (track !== 'drone' || bar%4 === 2);
+  for (const [at, d] of world.bass) {
+    if (!walking && at > .5) continue;
+    // Change the turnaround under the reply, keeping the local pulse.
+    const turn = at >= 2 && bar%4 === 2;
+    const note = root + (turn ? [d, -1, 2, -3][route]! : d) - 7;
+    const length = walking ? (space ? .95 : .66) : 2.6;
+    play(bed, solo ? 'upright' : 'bass', note, at, length, .109);
+    play(bed, solo ? 'upright' : 'bass', note+7, at, length*.83, .064);
   }
-  return { bed, front, hits, length: beat * 4 };
+  if (!solo && !thin) {
+    if (track === 'drone') play(bed, 'air', root, 0, 3.5, .046, -.36);
+    else if (!space) {
+      for (const at of id === 2 || track === 'neon' ? [.66,2.66] : [1.66]) {
+        play(bed, 'upright', root+2, at, .62, .065, .36);
+        play(bed, id === 2 ? 'reed' : 'upright', root+6, at, .5, .044, .46);
+      }
+    }
+    if (!space || hot > 1) hit('brush', .083, 1, 3);
+    if (!menu) {
+      hit(track === 'drone' ? 'boom' : 'kick', .128, 0, ...(track === 'neon' ? [1,2,3] : [2]));
+      if (hot) hit('tom', .091, 1.66, ...(hot > 1 ? [2.75] : []));
+      if (hot > 1) hit('tick', .033, .66,1.66,2.66,3.66);
+      if (bar%4 === 2 && hot) hit('brush', .066, 3.4);
+      if (hot === 3) {
+        hit('snare', .093, 2);
+        hit('kick', .09, .75,3.5);
+      }
+    }
+  }
+  if (boss) {
+    // A pedal under the changing harmony, answered a scale step above.
+    play(bed, 'growl', -7, 0, 1.36, .054);
+    play(bed, 'growl', bar%2 ? 1 : 0, 2.5, .55, .058);
+  }
+  const part = bar-entry;
+  const answer = part === 4 || part === -1 || (part === 6 && route%2 === 0);
+  const line = answer ? world.answer : theme[part];
+  if (line) {
+    const side = space ? (bar%2 ? .68 : -.68) : -.16;
+    const shift = (answer ? root : 0) + ((menu && id !== 6) || track === 'drone' ? 0 : 7);
+    const colour = phrase%4 === 1 && id === 2 ? 'reed' : world.lead;
+    // Leave the opening fifth intact. Vary the second half of the
+    // statement through inversion, a delayed entrance and a held ending.
+    for (const [i,[onset,degree]] of line.entries()) {
+      const vary = !answer && part >= 2;
+      if (vary && route === 3 && i === line.length-1) break;
+      const d = vary && route === 1 ? 6-degree : degree;
+      const at = vary && route === 2 && !i ? onset+.44 : onset;
+      const length = ((vary && route === 3 && i === line.length-2 ? 3.86 : line[i+1]?.[0] ?? 3.86)-at) * (boss ? .68 : .93);
+      play(front, colour, shift+d, at, length, .112, side);
+      if (space) play(front, id === 6 ? 'wire' : 'air', shift+d, at+.39, length, .043, -side);
+      if (hot === 3 && !space) play(front, id === 2 ? 'reed' : 'mute', shift+d-7, at, length*.75, .041, .28);
+    }
+  }
+  return score;
 }
 
 /** Seconds a bar may ring on into the next. */

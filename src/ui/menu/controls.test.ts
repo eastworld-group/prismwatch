@@ -74,7 +74,7 @@ it('shows the next step for a sleeping weapon and the full unlock stage on tap',
   const gun = 'hive-0:6';
   const { ctx } = menu({ stagesWon: [1, 2, 3], bag: { [gun]: 1 }, worn: { ...newSave().worn, gun } });
   itemSheet(ctx, 'gun', gun).draw();
-  expect(byClass('pm-tier-lock')).toHaveLength(4);
+  expect(byClass('pm-tier-lock')).toHaveLength(6);
   expect(byKey('tier-SS')!.attrs['aria-current']).toBe('step');
   expect(byKey('tier-SS')!.attrs['aria-label']).toContain('sleeping');
   expect(byClass('pm-tier-note')[0]!.textContent).toBe('Sleeping: works like tier B until you win stage 6.');
@@ -93,7 +93,7 @@ it('says that a special weapon works like the first of its two until tier A open
   const gun = 'rook-2:4';
   const { ctx } = menu({ stagesWon: [1, 2, 3], bag: { [gun]: 1 }, worn: { ...newSave().worn, gun } });
   itemSheet(ctx, 'gun', gun).draw();
-  expect(byClass('pm-tier-note')[0]!.textContent).toBe('Sleeping: works like a tier B Siege Rocket until you win stage 6.');
+  expect(byClass('pm-tier-note')[0]!.textContent).toBe('Sleeping: works like a tier B Pipe Rocket until you win stage 6.');
   expect(byClass('pm-tier-facts')[0]!.textContent).toMatch(/^Now \d (small |big )?rockets?/);
 });
 
@@ -168,14 +168,16 @@ it('previews another tier without changing the current tier or the merge inputs'
   const gun = 'hive-0:2';
   const { ctx, meta } = menu({ stagesWon: STAGES.map(s => s.id), bag: { [gun]: 1, 'rook-0:2': 1 }, worn: { ...newSave().worn, gun } });
   itemSheet(ctx, 'gun', gun).draw();
-  expect(byClass('pm-tier').map(el => el.textContent)).toEqual(['D', 'C', 'B', 'A', 'S', 'SS', 'SSS']);
+  expect(byClass('pm-tier').map(el => el.textContent.trim())).toEqual(['D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'Legendary', 'Mythic']);
   const facts = byClass('pm-tier-facts')[0]!;
-  expect(facts.textContent).toBe('Now 3 missiles Next 4 missiles');
+  expect(facts.textContent).toMatch(/^Now 3 missiles Next 4 missiles Power Shot /);
+  expect(facts.textContent).toContain('wakes at tier B');
   press('tier-SSS');
   expect(facts.textContent).toContain('Tier SSS 12 missiles');
   expect(byKey('tier-C')?.attrs['aria-current']).toBe('step');
   press('tier-C');
-  expect(facts.textContent).toBe('Now 3 missiles Next 4 missiles');
+  expect(facts.textContent).toMatch(/^Now 3 missiles Next 4 missiles Power Shot /);
+  expect(facts.textContent).toContain('wakes at tier B');
   expect(byClass('pm-socket')).toHaveLength(1);
   expect(byClass('pm-recipe')[0]!.textContent).toContain('2 of 3');
   expect(byKey('merge')).toBeUndefined();
@@ -183,17 +185,17 @@ it('previews another tier without changing the current tier or the merge inputs'
   expect(meta.save.worn.gun).toBe(gun);
 });
 
-it('has no next step or sockets above SSS and confirms a last weapon sale', () => {
-  const { ctx, meta, ask, confirm, sheet } = menu({ stagesWon: STAGES.map(s => s.id), bag: { 'rook-0:7': 1, 'hive-0:1': 1 }, worn: { ...newSave().worn, gun: 'hive-0:1' } });
-  itemSheet(ctx, 'gun', 'rook-0:7').draw();
-  expect(byClass('pm-tier-facts')[0]!.children).toHaveLength(1);
+it('has no next step or sockets above Mythic and confirms a last weapon sale', () => {
+  const { ctx, meta, ask, confirm, sheet } = menu({ stagesWon: STAGES.map(s => s.id), bag: { 'rook-0:9': 1, 'hive-0:1': 1 }, worn: { ...newSave().worn, gun: 'hive-0:1' } });
+  itemSheet(ctx, 'gun', 'rook-0:9').draw();
+  expect(byClass('pm-tier-power')[0]!.textContent).toContain('Old Faithful');
   expect(byClass('pm-recipe')).toHaveLength(0);
   expect(byKey('sell-all')).toBeUndefined();
   press('sell-one');
-  expect(ask.mock.calls[0]![0].text).toContain('last Siege Rocket');
-  expect(meta.save.bag['rook-0:7']).toBe(1);
+  expect(ask.mock.calls[0]![0].text).toBe('This is a Mythic item. This is your last Old Faithful.');
+  expect(meta.save.bag['rook-0:9']).toBe(1);
   confirm();
-  expect(meta.save.bag['rook-0:7']).toBeUndefined();
+  expect(meta.save.bag['rook-0:9']).toBeUndefined();
   expect(sheet).toHaveBeenCalledWith(null);
 });
 

@@ -15,12 +15,12 @@ function type(id: SetId, build: 0 | 1) {
 }
 const kinds = (run: ReturnType<typeof type>) => Array.from(run.state.projectiles.kind.slice(0, run.state.projectiles.count), k => PROJECTILE_KINDS[k]);
 
-describe('the twelve types and six special ones', () => {
-  it('fight with eight different main weapons, and no build shares its weapon and its effect', () => {
+describe('the fourteen types and seven special ones', () => {
+  it('fight with ten different main weapons, and no build shares its weapon and its effect', () => {
     const all = SET_DEFS.flatMap(s => s.builds.map(b => ({ name: b.name, main: s.weapons[b.swap ? 1 : 0], effect: JSON.stringify(b.steps) })));
-    expect(new Set(all.map(t => t.name)).size).toBe(18);
-    expect(new Set(all.map(t => t.main + t.effect)).size).toBe(18);
-    expect(new Set(all.map(t => t.main))).toEqual(new Set(['siege-rocket', 'seeker-missiles', 'arc-coil', 'lance-laser', 'scorch-jet', 'cryo-beam', 'buzz-blade', 'gravity-charge']));
+    expect(new Set(all.map(t => t.name)).size).toBe(21);
+    expect(new Set(all.map(t => t.main + t.effect)).size).toBe(21);
+    expect(new Set(all.map(t => t.main))).toEqual(new Set(['siege-rocket', 'seeker-missiles', 'arc-coil', 'lance-laser', 'scorch-jet', 'cryo-beam', 'buzz-blade', 'gravity-charge', 'ray-gun', 'sonic-horn']));
   });
 
   it('BOULDER rolls through a crowd, hits each machine once, throws it back and leaves at the top', () => {

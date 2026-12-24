@@ -19,38 +19,44 @@ export type WeaponId =
   | 'lance-laser' | 'siege-rocket' | 'scorch-jet'
   | 'seeker-missiles' | 'rail-driver' | 'arc-coil'
   | 'cryo-beam' | 'gravity-charge' | 'shield-pylon'
-  | 'buzz-blade';
+  | 'buzz-blade'
+  | 'ray-gun' | 'sonic-horn';
 export type BossId = 'rivetmaw' | 'spindle-nest' | 'kilnback' | 'splitjaw' | 'hail-cabinet' | 'siege-parliament'
-  | 'shuttlewight' | 'ladlejack' | 'twinpane' | 'hollow-crown' | WastesBossId | FoundryBossId;
-/** The second chapter: each bends one rule. */
+  | 'shuttlewight' | 'ladlejack' | 'twinpane' | 'hollow-crown' | WastesBossId | FoundryBossId | SkyBossId;
+/** Stages 11 to 20: each bends one rule. */
 export type WastesBossId = 'salt-strider' | 'podmother' | 'dredger' | 'prism-idol' | 'dead-channel' | 'cinderbell' | 'frostvault' | 'storm-organ' | 'scrap-surgeon' | 'iron-regent';
-/** The third chapter: each bends two. */
+/** Stages 21 to 30: each bends two. */
 export type FoundryBossId = 'slag-barge' | 'the-press' | 'coil-serpent' | 'thousand-eyes' | 'white-engine' | 'assembler-nine' | 'red-crucible' | 'belt-hydra' | 'core-keeper' | 'first-machine';
+/** From stage 31 on, from the Moon to the Black Hole. Some come back once with a new trick, see `REMATCHES` in src/data/skyBosses.ts. */
+export type SkyBossId = 'night-ferry' | 'gravel-gert' | 'sir-squall' | 'hard-cash' | 'miss-cutoff' | 'last-call' | 'captain-kipper' | 'mr-sunday' | 'madame-encore' | 'roaring-forty' | 'limelight' | 'dead-letter' | 'old-noon' | 'high-tea' | 'queen-selene' | 'crater-jack'
+  | 'inkwell' | 'the-visitors' | 'lady-lumen' | 'the-landlord';
 /** What a run is about, chosen after its first wave. The first seven are families, see src/data/plans.ts. */
 export type PlanId = 'fire' | 'ice' | 'shock' | 'blast' | 'swarm' | 'force' | 'city' | 'glass' | 'fortress' | 'big-gun' | 'collector' | 'boss-hunter' | 'treasure';
 export type RoadId = 'quiet' | 'short-cut' | 'supply' | 'storm' | 'nest' | 'patrol' | 'minefield' | 'racetrack';
 /** Bosses live in the enemy pool too, so weapons need no special case. */
 /** `warhead` and `dart` are falling missiles: they come down at a slant, speed up, and blow up on the city. */
 export type EnemyId = 'warhead' | 'dart' | 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber'
-  | 'keg' | 'blinker' | 'carrier' | 'parasol' | 'skipper' | 'lodestone' | BossId;
-/** Six sets of items. Each has two weapons, a special one that both can be merged into, a backpack and four pieces of armour. */
-export const SETS = ['rook', 'juno', 'nix', 'hive', 'isla', 'bram'] as const;
+  | 'keg' | 'blinker' | 'carrier' | 'parasol' | 'skipper' | 'lodestone'
+  | 'sandbag' | 'jumper-plug' | 'brake-star' | 'flashbulb'
+  | 'pip' | 'hatch-pod' | 'triplets' | 'echo' | BossId;
+/** Seven sets of items. Cosmo is only found from space on, see `COSMO_FROM`. Each has two weapons, a special one that both can be merged into, a backpack and four pieces of armour. */
+export const SETS = ['rook', 'juno', 'nix', 'hive', 'isla', 'bram', 'cosmo'] as const;
 export type SetId = (typeof SETS)[number];
 /** There is one robot, Rusty. The set of the weapon he wears decides how he fights. `rusty` is him with his popgun. */
 export type RobotId = 'rusty' | SetId;
-export type SkillId = 'barrage' | 'overdrive' | 'swarm' | 'deep-freeze' | 'bulwark' | 'eclipse';
+export type SkillId = 'barrage' | 'overdrive' | 'swarm' | 'deep-freeze' | 'bulwark' | 'eclipse' | 'moonrise';
 /** Guns the player buys and puts on the city wall. They find their own targets. */
 export type TurretId = 'missile-rack' | 'chatter-gun' | 'spark-pole' | 'cold-lamp' | 'scrap-mortar' | 'repair-crane';
 export type CardId = string;
 /** The six places on Rusty that wear an item. */
 export const SLOTS = ['gun', 'pack', 'armour', 'core', 'helmet', 'glove'] as const;
 export type ItemSlot = (typeof SLOTS)[number];
-/** D, C, B, A, S, SS, SSS. */
-export const ITEM_TIERS = [1, 2, 3, 4, 5, 6, 7] as const;
+/** D, C, B, A, S, SS, SSS, Legendary, Mythic. */
+export const ITEM_TIERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 export type ItemTier = (typeof ITEM_TIERS)[number];
 /** One of the two weapons of a set, or 2 for its special weapon. */
 export type GunBuild = 0 | 1 | 2;
-/** One of the eighteen weapons. What Rusty holds decides how he fights and how he looks. */
+/** One of the twenty-one weapons. What Rusty holds decides how he fights and how he looks. */
 export type GunId = `${SetId}-${GunBuild}`;
 /** A kind of item, without its tier: "rook-0" is a weapon, "rook-armour" a piece of armour. */
 export type ItemKind = GunId | `${SetId}-${Exclude<ItemSlot, 'gun'>}`;

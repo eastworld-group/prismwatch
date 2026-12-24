@@ -8,9 +8,9 @@ import { definitions, radiusOf, seekers, target } from '../combat/targeting';
 import { createBattle, type Battle } from '../core/battle';
 import { addEnemy, arena, config, stub } from '../core/fixtures';
 import { hash } from '../core/hash';
-import { kinds, spawnEnemy } from '../core/spawning';
+import { kinds, spawnEnemy, type Spawn } from '../core/spawning';
 import { step } from '../core/step';
-import { shelter, unload } from './tricks';
+import { hatch, shelter, trio, unload, wire } from './tricks';
 
 /** Nothing shoots here. */
 function quiet() {
@@ -267,13 +267,225 @@ describe('carrier', () => {
   });
 });
 
-it('plays all six the same way twice, elites too, with every number finite and everybody landing', () => {
+describe('sandbag', () => {
+  it('drops its ballast once, half broken, and falls twice as fast from then on', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'sandbag', 270, 100, 1000);
+    const fall = () => { const y = e.y[0]!; step(run); return e.y[0]! - y; }, slow = fall();
+    e.hp[0] = 501;
+    fall();
+    expect(foes(run, 'sandbag')).toHaveLength(0);
+    e.hp[0] = 1000 * FOES.sandbag.below;
+    step(run);
+    expect(fall()).toBeCloseTo(slow * FOES.sandbag.faster);
+    e.hp[0] = 1000;
+    expect(fall()).toBeCloseTo(slow * FOES.sandbag.faster);
+    expect(foes(run, 'sandbag')).toHaveLength(1);
+  });
+});
+
+describe('jumper plug', () => {
+  const { reach, share } = FOES.jumperPlug;
+  it('wires the nearest machine once, and its shield goes with the plug', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    const plug = put(run, 'jumper-plug', 200, 300), far = put(run, 'hulk', 200 + reach + 20, 300, 1000), near = put(run, 'hulk', 260, 300, 1000);
+    step(run);
+    expect(e.link[plug]).toBe(e.id[near]);
+    expect([e.shield[far], e.shield[near]]).toEqual([0, 1000 * share]);
+    expect(foes(run, 'jumper-plug')).toHaveLength(1);
+    e.shield[near] = 10;
+    step(run);
+    expect(e.shield[near]).toBe(10);
+    damage(run, 0, plug, 1e6, false);
+    resolveDeaths(run);
+    expect(Array.from(e.shield.subarray(0, e.count))).toEqual([0, 0]);
+    expect(foes(run, 'jumper-plug')).toHaveLength(2);
+  });
+
+  it('never wires a boss, a warhead, another plug or a machine that has a wire, and holds nothing after its machine is gone', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'jumper-plug', 200, 300);
+    put(run, 'jumper-plug', 220, 300);
+    put(run, 'warhead', 210, 310);
+    run.state.boss = boss(e.id[put(run, 'rivetmaw', 200, 280)]!);
+    run.bossClock.rest = 1e6;
+    wire(run, 0);
+    expect(e.link[0]).toBe(0);
+    const only = put(run, 'hulk', 210, 330, 1000);
+    wire(run, 0);
+    wire(run, 1);
+    expect([e.link[0], e.link[1]]).toEqual([e.id[only], 0]);
+    run.removeEnemy(only);
+    expect(e.link[0]).toBe(0);
+    // It has used its wire.
+    put(run, 'hulk', 210, 330, 1000);
+    wire(run, 0);
+    expect(e.link[0]).toBe(0);
+  });
+});
+
+describe('brake star', () => {
+  it('opens its sail at the first hit that it survives and falls at half speed', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'brake-star', 270, 100, 1000);
+    const fall = () => { const y = e.y[0]!; step(run); return e.y[0]! - y; }, fast = fall();
+    damage(run, 0, 0, 10, false);
+    damage(run, 0, 0, 10, false);
+    expect(fall()).toBeCloseTo(fast * FOES.brakeStar.slower);
+    expect(foes(run, 'brake-star')).toHaveLength(1);
+    put(run, 'brake-star', 100, 100, 1);
+    damage(run, 0, 1, 1e6, false);
+    expect(foes(run, 'brake-star')).toHaveLength(1);
+  });
+});
+
+describe('flashbulb', () => {
+  it('freezes what is near when it breaks, less if it is used to the cold, and never the boss', () => {
+    const run = quiet(), { enemies: e } = run.state, { radius, ticks } = FOES.flashbulb;
+    const bulb = put(run, 'flashbulb', 200, 300);
+    const near = put(run, 'hulk', 230, 300, 1000), far = put(run, 'hulk', 200 + radius + 30, 300, 1000), used = put(run, 'hulk', 200, 330, 1000);
+    const big = put(run, 'rivetmaw', 200, 260, 1000);
+    run.state.boss = boss(e.id[big]!);
+    e.held[used] = FOES.held[1];
+    const ids = [near, far, used, big].map(i => e.id[i]!);
+    damage(run, 0, bulb, 1e6, false);
+    resolveDeaths(run);
+    expect(ids.map(id => e.frozenUntil[e.id.indexOf(id)]!)).toEqual([run.state.tick + ticks, 0, 0, 0]);
+    expect(foes(run, 'flashbulb')).toHaveLength(1);
+  });
+});
+
+describe('pip', () => {
+  it('hops aside when it is hit, one hop at a time, three in all, and stays on the field', () => {
+    for (const x of [15, 270, 525]) {
+      const run = quiet(), { enemies: e } = run.state, { hop, most, speed } = FOES.pip;
+      put(run, 'pip', x, 50, 1e6);
+      for (let n = 1; n <= most + 2; n++) {
+        const from = e.x[0]!;
+        damage(run, 0, 0, 1, false);
+        damage(run, 0, 0, 1, false);
+        for (let t = 0; t <= Math.ceil(hop / speed); t++) step(run);
+        expect(Math.abs(e.x[0]! - from)).toBeCloseTo(n <= most ? hop : 0);
+        expect(e.x[0]).toBeGreaterThanOrEqual(radiusOf(e, 0));
+        expect(e.x[0]).toBeLessThanOrEqual(FIELD_W - radiusOf(e, 0));
+      }
+      expect(foes(run, 'pip')).toHaveLength(most);
+    }
+  });
+});
+
+describe('hatch pod', () => {
+  const { line, share, count } = FOES.hatchPod;
+  it('opens at the line into small ones with their share of its health', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'hatch-pod', 5, line - 1, 1000);
+    for (let n = 0; n < 5; n++) step(run);
+    expect(Array.from({ length: e.count }, (_, i) => ENEMIES[e.kind[i]!]!.id)).toEqual(Array(count).fill('swarmer'));
+    for (let i = 0; i < count; i++) {
+      expect(e.hp[i]).toBeCloseTo(1000 * share);
+      expect(e.x[i]).toBeGreaterThan(0);
+    }
+    expect(run.state.kills).toBe(0);
+    expect(foes(run, 'hatch-pod')).toHaveLength(1);
+  });
+
+  it('hatches nothing when it is shot before, and waits while the field is full', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'hatch-pod', 200, line - 50);
+    damage(run, 0, 0, 1e6, false);
+    resolveDeaths(run);
+    expect(e.count).toBe(0);
+    put(run, 'hatch-pod', 200, line);
+    while (e.count < e.capacity) addEnemy(run, 200, -20);
+    hatch(run);
+    expect(foes(run, 'hatch-pod')).toHaveLength(0);
+    for (let n = 0; n < count; n++) run.removeEnemy(e.count - 1);
+    hatch(run);
+    expect(foes(run, 'hatch-pod')).toHaveLength(1);
+    expect(e.count).toBe(e.capacity - 1);
+  });
+});
+
+describe('triplets', () => {
+  const three = (points = 5, elite = false) => {
+    const run = quiet();
+    trio(run, { tick: 0, kind: kinds.get('triplets')!, hp: 3000, x: 270, y: 300, points, elite });
+    return run;
+  };
+  it('are three with the health and the points of one, on a wire that runs round', () => {
+    const { enemies: e } = three(12, true).state, all = [0, 1, 2];
+    expect(all.reduce((sum, i) => sum + e.points[i]!, 0)).toBe(12);
+    expect(all.map(i => e.maxHp[i])).toEqual([1000, 1000, 1000]);
+    expect(all.map(i => e.elite[i])).toEqual([1, 0, 0]);
+    expect(all.map(i => e.link[i])).toEqual([e.id[1], e.id[2], e.id[0]]);
+  });
+
+  it('pass part of each hit to the other two, but never further, and close the wire when one falls', () => {
+    const run = three(), { enemies: e } = run.state, passed = 100 * FOES.triplets.share;
+    damage(run, 0, 1, 100, false);
+    expect([0, 1, 2].map(i => 1000 - e.hp[i]!)).toEqual([passed, 100, passed]);
+    damage(run, 0, 0, 1e4, false);
+    resolveDeaths(run);
+    expect(e.count).toBe(2);
+    expect([e.link[0], e.link[1]]).toEqual([e.id[1], e.id[0]]);
+    run.removeEnemy(1);
+    expect(e.link[0]).toBe(0);
+    const hp = e.hp[0]!;
+    damage(run, 0, 0, 1, false);
+    expect(e.hp[0]).toBe(hp - 1);
+  });
+
+  it('leave no plug on another of the three, so a plug never takes a shield it did not give', () => {
+    const run = three(), { enemies: e } = run.state;
+    const plug = put(run, 'jumper-plug', 270, 330);
+    wire(run, plug);
+    const held = Array.from({ length: 3 }, (_, i) => i).find(i => e.id[i] === e.link[plug])!;
+    damage(run, 0, held, 1e6, false);
+    resolveDeaths(run);
+    const at = kinds.get('jumper-plug')!, i = e.kind.indexOf(at);
+    expect(e.link[i]).toBe(0);
+    for (let k = 0; k < e.count; k++) if (k !== i) e.shield[k] = 50;
+    damage(run, 0, i, 1e6, false);
+    resolveDeaths(run);
+    expect(Array.from(e.shield.subarray(0, e.count))).toEqual([50, 50]);
+  });
+
+  it('can all fall to one hit, and each counts once', () => {
+    const run = three(), { enemies: e } = run.state;
+    e.hp[1] = e.hp[2] = 1000 * FOES.triplets.share;
+    damage(run, 0, 0, 1e6, false);
+    resolveDeaths(run);
+    expect(e.count).toBe(0);
+    expect(run.state.kills).toBe(3);
+  });
+});
+
+describe('echo', () => {
+  it('comes back once as a shadow that pays nothing, but not after it landed', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'echo', 200, 300, 900);
+    damage(run, 0, 0, 1e6, false);
+    resolveDeaths(run);
+    expect(e.count).toBe(1);
+    expect(e.hp[0]).toBeCloseTo(900 * FOES.echo.share);
+    expect([e.x[0], e.y[0], e.points[0]]).toEqual([200, 300, 0]);
+    damage(run, 0, 0, 1e6, false);
+    resolveDeaths(run);
+    expect(e.count).toBe(0);
+    expect(foes(run, 'echo')).toHaveLength(1);
+    put(run, 'echo', 200, TUNING.baseLine, 900);
+    step(run);
+    expect(e.count).toBe(0);
+  });
+});
+
+it('plays all fourteen the same way twice, elites too, with every number finite and everybody landing', () => {
   const play = () => {
     const run = createBattle({ ...config, loadout: ['seeker-missiles', 'lance-laser'] }, stub), { enemies: e } = run.state;
     run.empty = true;
     run.state.hp = run.state.maxHp = 1e9;
-    for (const id of ['keg', 'skipper', 'blinker', 'parasol', 'lodestone', 'carrier'] as const)
-      for (let k = 0; k < 8; k++) put(run, id, FOES.margin + k * 60, -20 - 10 * k, 400, k === 0);
+    for (const id of ['keg', 'skipper', 'blinker', 'parasol', 'lodestone', 'carrier', 'sandbag', 'jumper-plug', 'brake-star', 'flashbulb', 'pip', 'hatch-pod', 'triplets', 'echo'] as const)
+      for (let k = 0; k < 8; k++) (id === 'triplets' ? trio : (r: Battle, s: Spawn) => spawnEnemy(r, s.kind, s.hp, s.x, s.points, s.elite, s.y))(run, { tick: 0, kind: kinds.get(id)!, hp: 400, x: FOES.margin + k * 60, y: -20 - 10 * k, points: 1, elite: k === 0 });
     const hashes: number[] = [];
     let least = Infinity, most = -Infinity;
     for (let n = 0; n < 900; n++) {

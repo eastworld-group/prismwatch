@@ -5,7 +5,7 @@ import type { RunConfig, RunResult } from './sim';
 import type { Form, HeroRank, Outfit } from './view';
 
 export type MetaAction =
-  /** The family every run starts with. Opens with the first chapter. */
+  /** The family every run starts with. Opens after stage 10. */
   | { readonly kind: 'colour'; readonly family: FamilyId }
   /** Rusty's first real weapon, one of `FIRST_GUNS`. Free, once, when the feature `gun` is open. */
   | { readonly kind: 'first-gun'; readonly gun: GunId }
@@ -195,6 +195,8 @@ export interface MetaInfo {
   readonly chests: { readonly level: number; readonly better: number | null; readonly odds: Readonly<Record<CrateId, readonly number[]>>; readonly sure: ItemTier };
   /** Prime chests until a piece of the tier `chests.sure` is certain. */
   readonly pity: number;
+  /** The very rare pulls. `open`: chests can hold them now, from stage `from` on. `odds`: chance of a Legendary and of a Mythic in one chest, in percent. `within`: Prime chests until each of them is certain. */
+  readonly wonder: { readonly open: boolean; readonly from: StageId; readonly odds: Readonly<Record<CrateId, readonly [legendary: number, mythic: number]>>; readonly within: readonly [legendary: number, mythic: number] };
   patrol(now: number): { readonly coins: number; readonly full: boolean; readonly perHour: number };
   /** The crates a stage pays the first time each of these waves is cleared. */
   milestones(stage: StageId): readonly { readonly wave: number; readonly crate: CrateId; readonly done: boolean }[];

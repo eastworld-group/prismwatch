@@ -1,11 +1,11 @@
 import { ITEM_TIERS, SETS, SLOTS, type Form, type GunId, type HeroInfo, type HeroRank, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type MergeInfo, type Save, type SetId } from '../contracts';
-import { gunId, HERO, ITEMS, itemKey, MERGE, SPECIAL_FROM, TIER_OPENS, tiersOf } from '../data';
+import { gunId, HERO, ITEMS, itemKey, MERGE, nameAt, SPECIAL_FROM, TIER_OPENS, tiersOf, WONDER_TIER } from '../data';
 import { openTier } from './awake';
 import { gunTier } from './guns';
 import { bySlot, hasFeature, type Draft } from './progression';
 
 export const pieces = new Map(ITEMS.flatMap(item => tiersOf(item).map(tier =>
-  [itemKey(item.kind, tier), { ...item, tier }] as const)));
+  [itemKey(item.kind, tier), { ...item, name: nameAt(item, tier), tier }] as const)));
 export const tierOf = (key: ItemKey | null) => key ? pieces.get(key)!.tier : 0;
 export const setOf = (key: ItemKey | null) => key ? pieces.get(key)!.set : null;
 export const kindOf = (key: ItemKey) => pieces.get(key)!.kind;
@@ -167,10 +167,10 @@ export function mergeOne(s: Draft, item: ItemKey): boolean {
   return true;
 }
 
-/** Low to high, so that one press goes as far as the pieces allow. What he wears goes up first, then the other weapon of its set. */
+/** Low to high, so that one press goes as far as the pieces allow, but never into Legendary: that is done by hand. What he wears goes up first, then the other weapon of its set. */
 function bulk(s: Save, bag: Bag, on: Record<ItemSlot, ItemKey | null>) {
   let total = 0;
-  for (const slot of SLOTS) for (const keys of groups[slot].slice(0, openTier(s) - 1)) for (;;) {
+  for (const slot of SLOTS) for (const keys of groups[slot].slice(0, Math.min(openTier(s) - 1, WONDER_TIER - 2))) for (;;) {
     // Every merge can finish a helper, so what he needs is asked again.
     const keep = promised({ ...s, bag, worn: on });
     const half = (key: ItemKey) => slot === 'gun' && pieces.get(key)!.build !== 2 && paired(bag, setOf(key)!, tierOf(key) as ItemTier);

@@ -151,7 +151,7 @@ it('all trait options change a fixed fight, independently of their build data', 
       }
     }
   }
-  expect(names.size).toBe(80);
+  expect(names.size).toBe(8 * (WEAPONS.length - 1));
 });
 
 it('applies local power to direct and secondary hits and counts empowered shots per weapon', () => {

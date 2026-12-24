@@ -1,15 +1,14 @@
 import { expect, it } from 'vitest';
 import { FIELD_W } from '../../contracts';
-import { ASCENSION, BOSS, BOSSES, CHAPTERS, TUNING } from '../../data';
+import { ASCENSION, BOSS, TUNING } from '../../data';
 import { createBattle, type Battle } from '../core/battle';
-import { config, stub } from '../core/fixtures';
+import { ATTACKS, config, shareFor, stub } from '../core/fixtures';
 import { hash } from '../core/hash';
 import { send, step } from '../core/step';
 import { hitGrowth } from '../combat/skills';
 import { startBoss, tangled } from './boss';
 
-const attacks = BOSSES.flatMap((boss, i) => [...boss.attacks, ...boss.second.attacks].map((attack, index) =>
-  ({ stage: i + 1, index, attack, id: attack.id })));
+const attacks = ATTACKS;
 
 function advance(run: Battle, ticks: number) {
   for (let i = 0; i < ticks; i++) step(run);
@@ -20,16 +19,16 @@ const CITY = 1000;
 
 // Isolate one warning, including the first and last ticks when aim counts.
 function warn(id: string, seed = 0, ascension = 0, second = false) {
-  const { stage, index } = attacks.find(a => a.id === id)!;
-  const run = createBattle({ ...config, stage, seed, ascension, loadout: ['popgun'] }, stub);
+  const found = attacks.find(a => a.id === id)!, { stage, endless, wave, index } = found;
+  const run = createBattle({ ...config, stage, endless, seed, ascension, loadout: ['popgun'] }, stub);
   const s = run.state;
   run.empty = run.quiet = true;
   s.hp = s.maxHp = CITY;
   s.weapons[0]!.cooldown = 1e6;
-  s.wave = TUNING.waves;
+  s.wave = wave;
   startBoss(run);
   s.tick = s.waveTick = BOSS.arrival - 1;
-  if (second || index >= BOSSES[stage - 1]!.attacks.length) s.enemies.hp[0]! *= 0.4;
+  s.enemies.hp[0]! *= Math.min(second ? 0.4 : 1, shareFor(found));
   run.bossClock.next = index;
   run.bossClock.sway = seed * BOSS.swayTicks / 20;
   step(run);
@@ -186,7 +185,7 @@ it('requires all three simultaneous Crownfall marks to avoid the hardest hit in 
   expect(marks.map(m => m.open)).toEqual([true, true, true]);
   const damage = attacks.find(a => a.id === 'crownfall')!.attack.hit.damage!;
   for (const { id, attack, stage } of attacks) {
-    if (stage <= CHAPTERS[0]!.last && id !== 'crownfall') expect(attack.hit.damage ?? 0).toBeLessThan(damage);
+    if (stage <= 10 && id !== 'crownfall') expect(attack.hit.damage ?? 0).toBeLessThan(damage);
   }
   for (const mark of marks.slice(0, 2)) {
     for (let i = 0; i < mark.need; i++) point(run, mark.x, mark.y);

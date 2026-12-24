@@ -1,15 +1,19 @@
 import { FIELD_W, type BossAttackDef, type BossDef, type WeaponId } from '../../contracts';
-import { BOSS, BOSSES, restingBoss, restingTrait, STAGES, TUNING, WAVE } from '../../data';
+import { BOSS, BOSSES, bossFor, movesOf, NEVER_SMALL, restingBoss, restingTrait, STAGES, TUNING, WAVE } from '../../data';
 import type { Battle } from '../core/battle';
 import { hasNest } from '../core/roads';
 import { hitGrowth } from '../combat/skills';
 import { dropBolts } from './bolts';
 import { kinds, spawnEnemy } from '../core/spawning';
-import { escorts, scarOf, tickTraits, traitScale, type HitBase } from './bossTraits';
+import { escorts, scarOf, signal, tickTraits, traitScale, type HitBase } from './bossTraits';
 import { triangle } from './enemies';
 import { tapClock, tickTaps } from './taps';
 
 const definitions = new Map(BOSSES.map(b => [b.id, b]));
+/** The boss as it fights here. One that comes back has learned something. */
+const defOf = ({ state: { config, boss } }: Battle) => config.endless ? definitions.get(boss!.boss)! : bossFor(config.stage, boss!.boss);
+/** The stage where each boss is first seen, small or not. */
+const firstSeen = new Map(BOSSES.map(b => [b.id, STAGES.findIndex(d => d.waves.some(w => w.boss === b.id || w.mini === b.id)) + 1]));
 
 // Keep warning orientation and the net timer in the replay hash.
 type BossClock = Battle['bossClock'] & { tangleUntil?: number; flipped?: boolean; wander?: boolean };
@@ -38,8 +42,10 @@ export function startBoss(run: Battle) {
   const { state: s } = run;
   const wave = s.config.endless ? undefined : STAGES.find(stage => stage.id === s.config.stage)!.waves[s.wave - 1];
   const final = s.wave % TUNING.waves === 0, nest = !final && !wave?.mini && hasNest(run, s.wave);
-  // A nest holds a boss this chapter has shown already.
-  const known = s.config.endless ? BOSSES : BOSSES.slice(0, Math.max(1, s.config.stage - 1));
+  // A nest holds a boss the campaign has shown already. The two giants never come small, and nobody meets the last boss of the stage early.
+  const { stage } = s.config, last = STAGES[stage - 1]!.waves.at(-1)!.boss;
+  const known = stage === 1 && !s.config.endless ? BOSSES.slice(0, 1)
+    : BOSSES.filter(b => !NEVER_SMALL.includes(b.id) && (s.config.endless || (firstSeen.get(b.id)! < stage && b.id !== last)));
   const mini = !!wave?.mini || nest;
   const bossId = nest ? known[run.combatRng.int(known.length)]!.id : wave?.mini ?? wave?.boss;
   const def = s.config.endless && final ? BOSSES[(s.wave / TUNING.waves - 1) % BOSSES.length] : bossId && definitions.get(bossId);
@@ -67,6 +73,7 @@ export function startBoss(run: Battle) {
   clock.traits = undefined;
   clock.taps = tapClock();
   clock.land = undefined;
+  clock.crossed = false;
   clock.rest = clock.sway = clock.next = clock.blows = 0;
   run.emit({ tick: s.tick, kind: 'boss-start', boss: def.id, id });
 }
@@ -82,15 +89,20 @@ export function hitScale(run: Battle, i: number, weapon?: WeaponId) {
   const boss = run.state.boss!;
   const scale = run.build.stats['boss-damage'] * (boss.stunned ? BOSS.exposed : 1);
   if (!boss.trait.shut && !boss.trait.learned) return scale;
-  return scale * traitScale(boss.trait, definitions.get(boss.boss)!, weapon);
+  return scale * traitScale(boss.trait, defOf(run), weapon);
 }
 
 export function isJammed(run: Battle, slot: number) {
   return run.bossClock.jamSlot === slot && run.state.tick < run.bossClock.jamUntil;
 }
 
-function current(def: BossDef, index: number) {
-  return def.attacks[index] ?? def.second.attacks[index - def.attacks.length]!;
+/** Where the last moves of a boss begin in `movesOf`. */
+const finaleFrom = (def: BossDef) => def.attacks.length + def.second.attacks.length;
+/** The move after this one. The last moves come once, and the very last repeats. */
+function following(def: BossDef, second: boolean, next: number) {
+  const from = finaleFrom(def);
+  if (next >= from) return Math.min(next + 1, from + def.finale!.length - 1);
+  return (next + 1) % (second ? from : def.attacks.length);
 }
 
 function isOpen(mark: BossAttackDef['marks'][number], progress: number) {
@@ -101,13 +113,18 @@ function resolve(run: Battle, i: number, def: BossDef, stopped: boolean, hitBase
   const s = run.state, clock: BossClock = run.bossClock;
   const { enemies: e, boss, tick } = s;
   if (!boss?.attack) return;
-  const { hit, restTicks, id } = current(def, clock.next);
+  const { hit, restTicks, id } = movesOf(def)[clock.next]!;
   run.emit({ tick, kind: 'boss-attack', attack: id, stopped, x: e.x[i]!, y: e.y[i]! });
   const engine = !boss.mini && def.traits?.find(t => t.kind === 'engine');
   const pace = engine ? engine.rest + (1 - engine.rest) * e.hp[i]! / e.maxHp[i]! : 1;
   clock.rest = Math.round(restTicks * (boss.second ? def.second.rest : 1) * (boss.last ? BOSS.lastRest : 1) * pace);
-  if (!boss.mini) clock.next = (clock.next + 1) % (def.attacks.length + (boss.second ? def.second.attacks.length : 0));
+  if (!boss.mini) clock.next = following(def, boss.second, clock.next);
+  const burners = !boss.mini && def.traits?.find(t => t.kind === 'burners');
   if (stopped) {
+    if (burners && boss.trait.out < burners.pairs) {
+      boss.trait.out++;
+      signal(run, i, burners.kind, false);
+    }
     run.blocked++;
     boss.stunned = (boss.second && id === 'pour' ? BOSS.pourStun : BOSS.stun) + clock.taps.stun;
     clock.taps.stun = 0;
@@ -116,7 +133,8 @@ function resolve(run: Battle, i: number, def: BossDef, stopped: boolean, hitBase
     if (hit.damage) {
       const mark = boss.attack.marks[0]!;
       const share = boss.attack.rule === 'part' ? 1 - mark.lit / mark.need : 1;
-      hitBase(run, hit.damage * share * run.rules.bossDamage, e.x[i]!, 'boss');
+      const dim = burners ? 1 - burners.dim * boss.trait.out : 1;
+      hitBase(run, hit.damage * share * dim * run.rules.bossDamage, e.x[i]!, 'boss');
     }
     if (hit.tangleTicks) clock.tangleUntil = tick + 1 + hit.tangleTicks;
     if (hit.spawn) escorts(run, i, hit.spawn.enemy, hit.spawn.count);
@@ -214,7 +232,7 @@ export function tickBoss(run: Battle, hitBase: HitBase) {
   const s = run.state, clock: BossClock = run.bossClock;
   const { boss, tick, enemies: e } = s;
   if (!boss) return;
-  const i = e.id.indexOf(boss.id), def = definitions.get(boss.boss)!;
+  const i = e.id.indexOf(boss.id), def = defOf(run);
   const age = tick - clock.start + 1;
   if (boss.mini && age >= BOSS.miniTicks) return leaveBoss(run);
   if (!boss.mini && !boss.second && e.hp[i]! < BOSS.secondAt * e.maxHp[i]!) {
@@ -225,6 +243,9 @@ export function tickBoss(run: Battle, hitBase: HitBase) {
     boss.last = true;
     run.emit({ tick, kind: 'boss-last' });
   }
+  // What it mends afterwards does not call the last moves off. The warning that runs now ends first, but nothing else may hit in between.
+  if (!boss.mini && def.finale && e.hp[i]! < BOSS.finaleAt * e.maxHp[i]!) clock.crossed = true;
+  if (clock.crossed && !boss.attack) boss.finale = true;
   // The boss cannot be displaced or frozen. Only its drift responds to slows.
   e.frozenUntil[i] = 0;
   const cryo = tick < e.cryoUntil[i]! ? 1 - e.cryoSlow[i]! : 0;
@@ -253,7 +274,8 @@ export function tickBoss(run: Battle, hitBase: HitBase) {
   if (boss.stunned) boss.stunned--;
   tickTaps(run, i, def.radius * size);
   if (clock.rest > 0 && --clock.rest > 0) return;
-  const attack = current(def, clock.next);
+  if (!warning && boss.finale) clock.next = Math.max(clock.next, finaleFrom(def));
+  const attack = movesOf(def)[clock.next]!;
   if (!warning) {
     if (boss.trait.shut) return;
     const warnTicks = attack.warnTicks - run.rules.warningCut;

@@ -1,4 +1,4 @@
-# Version 12: the design guide
+# Version 13: the design guide
 
 One guide, no old layers. When a picture or a plan disagrees with this page, the page wins. Everything is our own design: references teach quality, nothing is copied and no game, film, artist or character is named in prompts, files or commits.
 
@@ -9,9 +9,11 @@ One guide, no old layers. When a picture or a plan disagrees with this page, the
 4. Slow, visible growth over a long campaign: no strong tier early, always a next step in sight. Never pay to win, no daily chores.
 5. Calm screens, few things at once, readable on a phone at x2 and x4.
 
-**The concept is settled (decided by the player).** Version 12 changes the look, the bosses, the chapters and the items above SSS. The core loop, the cards, merging and the controls of version 11 stay.
+**The concept is settled (decided by the player).** Version 13 changes the look, the bosses, the chapters and the items above SSS. The core loop, the cards, merging and the controls of version 11 stay.
 
 ## The look
+**This style is final (decided by the player).** From here on it is only applied, never redesigned.
+
 **16-bit sprites on a small stage with depth.** Sprites are real pixel art. Only the stage around them is modern: planes at different distances, soft far background, warm lamp light, a little steam. The stage never covers or softens a sprite.
 
 `hero/BAR.png` is the bar, called perfect by the player: beginner, golden Rusty and full rocket outfit. Every new sprite is laid beside it and must look as if the same hand made it on the same day.
@@ -27,6 +29,8 @@ One guide, no old layers. When a picture or a plan disagrees with this page, the
 | Never | glow, blur, bloom, soft gradient, haze or particles inside the sprite; vector look; tiny gears everywhere |
 
 The game adds light, steam and sparks itself, sparingly.
+
+**Seating sharp sprites in a soft world:** a hard pixel shadow on the platform, the world's light as a thin rim and a slight tint, flashes that light the surroundings for a moment, slow mist, dust and a mild vignette behind or in front of the action, and a small shift between near and far. Never finer pixels: more resolution turns a sprite into an illustration.
 
 ## The age
 **1920s steampunk.** Barnstorming flyers, mail pilots, polar airships, circus acts, foundries, early radio, ocean liners, locomotives, jazz halls. Riveted boilers, gauges, valves, copper pipe, wood, leather, headlamps. Early Art Deco steps and sunbursts, mostly on high tiers. Tobacco brown, oxblood, bottle green, navy, cream, brass, copper, gunmetal, scarf red.
@@ -58,6 +62,8 @@ Sizes: 128 pixel frame for menus, 64 for battle, 32 for icons, each cleaned up f
 Each piece (helmet, armour, glove, core, pack, weapon) must be known alone as an icon and again on him.
 
 ## Fourteen weapons, no two alike (asked for by the player)
+**The shooting keeps its feel (decided by the player):** paths, rhythm, trails, muzzle flash and explosions stay as in version 11. New sprites only replace the flying thing itself, and no shot is drawn bloated.
+
 Every weapon has its own outline, its own shot, its own colour, its own movement in the sky and its own sound. A player who sees one second of a battle names the weapon.
 
 | Weapon | What flies |
@@ -102,7 +108,9 @@ Not super big. On a 540 wide field: last boss of a stage 260 to 300 wide with ar
 **Helpers**: small, cute, floating robots. Never a second Rusty, no animal ears or tails.
 
 ## Worlds
-The campaign climbs: **the City on Earth, the Skies, Orbit, the Moon, the Planets** (table in `chapters/CHAPTERS.md`). `worlds/chapter-2.png` and `worlds/chapter-3.png` are approved by the player and set the style for all five: **a soft, deep, lit world behind sharp pixel sprites.**
+Ten worlds, five stages each: **the Slums, the Town, the High City, Above the City, the Clouds, Orbit, the Moon, Deep Space, the Planets, the Black Hole** (table in `chapters/CHAPTERS.md`). `worlds/04-above.png` and `worlds/06-orbit.png` are approved by the player and set the style: **a soft, deep, lit world behind sharp pixel sprites.** The road from poor to splendid, and from Earth into the unknown, must be felt in every picture.
+- **Depth like a lit miniature stage (asked for by the player), from layers, light and blur, never from more objects:** a far layer with strong blur, the landmark with a light blur, a sharp platform seen slightly from above. The layers shift softly against each other, figures cast hard pixel shadows, machines come out of the haze small and dim and are at full size before they matter.
+- **The ten pictures in `worlds/` are final (decided by the player).** An emptier set (`worlds/calm/`) was tried and turned down. Do not repaint them. Nothing is added on top except the depth described above: calm in battle comes from strong outlines on the sprites, few particles and a slightly darker world during a boss.
 - Sky: painted, wide, one mood of light, small pixel stars or dust.
 - Far and middle: buildings, cables, pipes, out of focus like a small model stage.
 - The platform where Rusty stands is sharp pixel art, and dark enough that he stands out.

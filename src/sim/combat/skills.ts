@@ -1,14 +1,16 @@
+import { cityHit, finishSkill, protect, repaired, skillQuirk, skillRate } from './quirks';
 import { gripOn } from '../foes/fall';
 import { FIELD_W } from '../../contracts';
 import { COMBAT, POWER, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { damage } from './damage';
+import { lift } from './fronts';
 import { aftermath } from './ground';
 import { salvo } from './launch';
 import { atLeast, dropSkill } from './power';
 import { isBoss, statsOf } from './state';
 import { freeze } from './statuses';
-import { definitions } from './targeting';
+import { definitions, seekers, target } from './targeting';
 
 const pylon = definitions.get('shield-pylon')!;
 
@@ -41,7 +43,7 @@ export const hitGrowth = (run: Battle) => 1 + TUNING.hitGrowth.step * Math.max(0
 export function absorb(run: Battle, amount: number, x: number): number {
   const { state: s, combat: { progress } } = run;
   const b = s.barrier;
-  if (!b || amount <= 0) return amount;
+  if (!b || amount <= 0) return protect(run, amount, x);
   const blocked = Math.min(b.hp, amount);
   b.hp -= blocked;
   const temporary = Math.min(progress.temporaryHp, blocked);
@@ -52,17 +54,20 @@ export function absorb(run: Battle, amount: number, x: number): number {
     s.barrier = null;
     burst(run, true);
   }
-  return amount - blocked;
+  return protect(run, amount - blocked, x);
 }
 
 /** Repairs the city. Some stages allow almost none. */
 export function mend(run: Battle, amount: number) {
   const s = run.state;
+  const before = s.hp;
   s.hp = Math.min(s.maxHp, s.hp + amount * run.rules.mend);
+  repaired(run, before);
 }
 
 export function onBaseHit(run: Battle) {
   const { state: s, combat: { progress }, build: { hooks } } = run;
+  cityHit(run);
   const heart = hooks.get('spare-heart');
   if (s.hp <= 0 && heart && progress.saves.length < heart.copies) {
     // The strongest first.
@@ -96,12 +101,30 @@ export function onWaveStart(run: Battle) {
   const { state: s, combat: { progress } } = run;
   if (progress.wave === s.wave) return;
   progress.wave = s.wave;
-  const opening = run.build.hooks.get('opening-salvo');
-  if (opening) salvo(run, opening.params.missiles!, atLeast(run, opening.params.damage!));
+  progress.opening = run.build.hooks.has('opening-salvo');
   const guard = run.build.hooks.get('guard')?.params;
   if (guard) raiseBarrier(run, s.maxHp * guard.share!, s.maxHp * guard.share!);
   const wave = run.skill?.params.wave;
   if (wave) raiseBarrier(run, wave, wave);
+}
+
+/** Waits for the first machine that a missile can see. Some waves begin with silence. */
+export function openingSalvo(run: Battle) {
+  const { progress } = run.combat, opening = run.build.hooks.get('opening-salvo');
+  if (!progress.opening || !opening || target(run, seekers) < 0) return;
+  progress.opening = false;
+  salvo(run, opening.params.missiles!, atLeast(run, opening.params.damage!));
+}
+
+/** Everything hangs lighter for a moment and is lifted back up. */
+function tide(run: Battle) {
+  const { enemies: e } = run.state, p = run.skill!.params;
+  for (let i = 0; i < e.count; i++) {
+    if (e.y[i]! < 0) continue;
+    damage(run, 0, i, p.damage!, true);
+    if (e.hp[i]! > 0) lift(run, i, p.push!);
+  }
+  run.grid.rebuild();
 }
 
 function cooldown(run: Battle) {
@@ -120,6 +143,7 @@ export function useSkill(run: Battle, at: { readonly x?: number; readonly y?: nu
   const x = Math.min(FIELD_W, Math.max(0, Math.round(at.x ?? FIELD_W / 2))), y = Math.min(TUNING.baseLine, Math.max(0, Math.round(at.y ?? TUNING.baseLine / 2)));
   run.emit({ tick: s.tick, kind: 'skill', skill: skill.id, x, y, radius: POWER.drop.radius });
   dropSkill(run, x, y);
+  skillQuirk(run, x, y);
   switch (skill.id) {
     case 'barrage':
       salvo(run, p.missiles!, p.damage!, false, 1, true);
@@ -142,6 +166,10 @@ export function useSkill(run: Battle, at: { readonly x?: number; readonly y?: nu
       progress.temporaryHp += p.hp!;
       break;
     }
+    case 'moonrise':
+      tide(run);
+      for (let i = 1; i < p.tides!; i++) progress.salvos.push(s.tick + i * COMBAT.salvoDelay);
+      break;
     // Overdrive and Eclipse are read live by weapons, damage and fusions.
   }
 }
@@ -157,12 +185,13 @@ export function tickSkill(run: Battle) {
     skill.cooldown = Math.ceil(skill.cooldown * max / skill.cooldownMax);
     skill.cooldownMax = max;
   }
-  if (skill.uses < skill.usesMax && --skill.cooldown <= 0) {
+  if (skill.uses < skill.usesMax && (skill.cooldown -= skillRate(run)) <= 0) {
     skill.uses++;
     skill.cooldown = skill.uses < skill.usesMax ? max : 0;
   }
   while (progress.salvos.length && s.tick + 1 >= progress.salvos[0]!) {
     progress.salvos.shift();
+    if (skill.id === 'moonrise') { tide(run); continue; }
     salvo(run, p.missiles!, p.damage!, false, 1, true);
   }
   if (skill.active && !--skill.active && skill.id === 'bulwark') {
@@ -174,4 +203,5 @@ export function tickSkill(run: Battle) {
     // The timed burst is independent of any permanent pylon charge.
     burst(run, false);
   }
+  finishSkill(run);
 }

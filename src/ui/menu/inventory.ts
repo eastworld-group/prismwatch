@@ -1,5 +1,5 @@
 import { SLOTS, type GunBuild, type ItemKey, type ItemSlot, type ItemTier, type Limits, type MetaInfo, type Save, type SetId, type SpecialInfo } from '../../contracts';
-import { carried, fitsWith, fitted, gunId, huntOf, ITEMS, itemKey, MERGE, SET_DEFS, SLOT_DEFS, SPECIAL_FROM, TIER_NAMES } from '../../data';
+import { carried, fitsWith, fitted, gunId, huntOf, ITEMS, itemKey, MERGE, nameAt, powersOf, SET_DEFS, SLOT_DEFS, SPECIAL_FROM, TIER_NAMES, WONDER_TIER } from '../../data';
 import { buildDef } from '../../meta/guns';
 import { mustChoose, type Known } from './logic';
 
@@ -7,22 +7,33 @@ export const setDef = (id: SetId) => SET_DEFS.find(s => s.id === id)!;
 export const slotDef = (slot: ItemSlot) => SLOT_DEFS.find(s => s.slot === slot)!;
 export const tierOf = (key: ItemKey) => Number(key.split(':')[1]) as ItemTier;
 export const tierName = (tier: ItemTier) => TIER_NAMES[tier - 1]!;
+/** For the corner of a tile, where a word has no room. */
+export const tierBadge = (tier: ItemTier) => tier >= WONDER_TIER ? tierName(tier)[0]! : tierName(tier);
+/** Legendary and Mythic: never lost without a question. */
+export const isWonder = (key: ItemKey) => tierOf(key) >= WONDER_TIER;
 /** A sleeping special weapon works like the first weapon it was made from: special ones begin at `SPECIAL_FROM`. */
 export const sleepText = (limits: Limits, v?: { set: SetId; build: GunBuild | null }) => {
-  const as = v?.build === 2 && limits.tier < SPECIAL_FROM ? `a tier ${tierName(limits.tier)} ${setDef(v.set).builds[0].gun}` : `tier ${tierName(limits.tier)}`;
+  const as = v?.build === 2 && limits.tier < SPECIAL_FROM ? `a tier ${tierName(limits.tier)} ${itemName(itemKey(gunId(v.set, 0), limits.tier))}` : `tier ${tierName(limits.tier)}`;
   return `Sleeping: works like ${as} until you win stage ${limits.next}.`;
 };
 const byKind = new Map(ITEMS.map(def => [def.kind as string, def]));
 export const itemDef = (key: ItemKey) => byKind.get(key.split(':')[0]!)!;
+/** What it is called at its own tier. */
+export const itemName = (key: ItemKey) => nameAt(itemDef(key), tierOf(key));
+
+/** What only a Legendary or Mythic weapon can do. */
+export const powersAt = (key: ItemKey, tier: ItemTier = tierOf(key)) => powersOf(itemDef(key), tier);
+/** The same in one line of text. */
+export const powerLine = (key: ItemKey) => powersAt(key).map(p => `${p.text}.`).join(' ');
 
 /** `gun`: the weapon in his hands. A backpack brings another gun if he holds its own already. */
 export function pieceView(key: ItemKey, gun: ItemKey | null = null, limits?: Limits) {
   const def = itemDef(key), held = gun && itemDef(gun), tier = tierOf(key);
   const active = (t: ItemTier) => limits && t > limits.tier ? limits.tier : t;
   const works = active(tier);
-  const { set, slot, name, focus, perks, build } = def.slot === 'pack' && held ? fitted(def, carried({ set: held.set, build: held.build!, tier: active(tierOf(gun!)) }, def.set)[0]) : def;
+  const { set, slot, focus, perks, build } = def.slot === 'pack' && held ? fitted(def, carried({ set: held.set, build: held.build!, tier: active(tierOf(gun!)) }, def.set)[0]) : def;
   return {
-    set, slot, name, tier, works, tierName: tierName(tier), bonus: slotDef(slot).tierText[works - 1]!,
+    set, slot, name: nameAt(def, tier), tier, works, tierName: tierName(tier), bonus: slotDef(slot).tierText[works - 1]!,
     type: build === null ? slotDef(slot).name : setDef(set).builds[build].name,
     word: focus.word.toUpperCase(), text: focus.text[works - 1]!, focus, build,
     next: focus.text.at(works) ? `At ${TIER_NAMES.at(works)}: ${focus.text.at(works)}` : null,
@@ -49,7 +60,7 @@ export function saleView(info: MetaInfo, key: ItemKey, count: number) {
     info.bag.some(b => b.item === itemKey(gunId(def.set, def.build === 0 ? 1 : 0), tier));
   const have = row.merges ? info.mergeOf(key)?.have ?? 0 : 0;
   const breaks = pair || (have >= MERGE && (gone || Math.floor((have - count) / MERGE) < Math.floor(have / MERGE)));
-  const warning = [last ? `This is your last ${def.name}.` : '', breaks ? 'You’ll lose a ready merge.' : ''].filter(Boolean).join(' ');
+  const warning = [isWonder(key) ? `This is a ${tierName(tier)} item.` : '', last ? `This is your last ${itemName(key)}.` : '', breaks ? 'You’ll lose a ready merge.' : ''].filter(Boolean).join(' ');
   return { coins: row.price * count, warning };
 }
 
@@ -61,7 +72,7 @@ export const bagRows = (info: MetaInfo) => info.bag.filter(b => b.spare > 0).sor
 export function setBonuses(info: MetaInfo) {
   return info.sets.flatMap(({ set, pieces }) => {
     const { name, bonuses } = setDef(set);
-    return bonuses.some(b => b.pieces <= pieces) ? [{ set, name, pieces, label: `${name} ×${pieces}`, bonuses: bonuses.map(b => ({ ...b, on: b.pieces <= pieces })) }] : [];
+    return bonuses.some(b => b.pieces <= pieces) ? [{ set, name, pieces, label: `${name} ×${pieces}`, bonuses: bonuses.filter(b => b.pieces !== 6 || pieces === 6).map(b => ({ ...b, on: b.pieces <= pieces })) }] : [];
   }).sort((a, b) => b.pieces - a.pieces);
 }
 
@@ -96,7 +107,7 @@ export function suggestion(known: Known) {
   if (special) return { kind: 'special', gun: special.gun, title: `Make ${setDef(special.set).builds[2].gun}` } as const;
   // If it costs him the last copy of another weapon, it waits until there is nothing else to do.
   const gun = save.worn.gun, plan = gun && mergeView(known, gun);
-  const upgrade = gun && plan?.canMerge ? { kind: 'upgrade', item: gun, title: `Upgrade ${itemDef(gun).name} to ${tierName(tierOf(plan.output))}` } as const : null;
+  const upgrade = gun && plan?.canMerge ? { kind: 'upgrade', item: gun, title: `Upgrade ${itemName(gun)} to ${tierName(tierOf(plan.output))}` } as const : null;
   if (upgrade && !plan?.warning) return upgrade;
 
   let soon: ItemSlot | null = null, least = Infinity;

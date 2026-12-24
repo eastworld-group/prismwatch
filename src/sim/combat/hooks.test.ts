@@ -9,7 +9,7 @@ import { damage } from './damage';
 import { baseHits, resolveDeaths } from './deaths';
 import { directHit } from './fusions';
 import { aftermath, burn } from './ground';
-import { onWaveStart } from './skills';
+import { onWaveStart, openingSalvo } from './skills';
 import { statsOf } from './state';
 import { expireSlows, freeze } from './statuses';
 import { fireWeapons } from './weapons';
@@ -70,6 +70,13 @@ it('opening-salvo fires each wave, emergency-weld repairs its first breach and c
   for (const wave of [1, 2]) {
     s.wave = wave;
     onWaveStart(run);
+    // It waits until there is something to hit, and goes once.
+    openingSalvo(run);
+    expect(s.projectiles.count).toBe((wave - 1) * 7);
+    addEnemy(run, 100, 200);
+    for (let i = 0; i < 3; i++) openingSalvo(run);
+    expect(s.projectiles.count).toBe((wave - 1) * 7 + 4);
+    run.removeEnemy(0);
     for (let i = 0; i < 2; i++) addEnemy(run, 300, TUNING.baseLine);
     baseHits(run);
     expect(s.hp).toBe(50 - wave * 7);

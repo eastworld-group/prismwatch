@@ -1,5 +1,6 @@
+import { awakeEffect, trait } from '../data/quirks';
 import { SLOTS, type CardEffect, type ItemTier, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
-import { carried, CHAPTERS, ECONOMY, EVEN, fitted, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, SPECIAL_WORTH, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
+import { carried, ECONOMY, EVEN, fitted, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, SPECIAL_WORTH, STAGES, STARTERS, STARTER_STAGES, THIRD_POWER, TUNING, TURRET, powersOf } from '../data';
 import { awake, openTier } from './awake';
 import { heldGun } from './guns';
 import { pieces, ranks, setOf, tierOf } from './items';
@@ -8,8 +9,10 @@ import { armed } from './turrets';
 
 const sets = new Map(SET_DEFS.map(d => [d.id, d]));
 export function wornSets(s: Save) {
-  const worn = SLOTS.filter(slot => slot !== 'gun' && slot !== 'pack').map(slot => setOf(s.worn[slot]));
-  return SET_DEFS.map(({ id: set }) => ({ set, pieces: worn.filter(id => id === set).length }))
+  // A weapon or pack can complete six, but never substitute for armour at two or four.
+  const armour = SLOTS.filter(slot => slot !== 'gun' && slot !== 'pack').map(slot => setOf(s.worn[slot]));
+  const full = SLOTS.every(slot => setOf(s.worn[slot]) === setOf(s.worn.gun)) ? setOf(s.worn.gun) : null;
+  return SET_DEFS.map(({ id: set }) => ({ set, pieces: full === set ? 6 : armour.filter(id => id === set).length }))
     .filter(d => d.pieces).sort((a, b) => b.pieces - a.pieces);
 }
 
@@ -80,6 +83,8 @@ function build(save: Save, lesson = 0, rating = false) {
     const power = type === 2 ? even : THIRD_POWER[robot];
     if (third && power) effects.push({ kind: 'weapon', weapon: third, mul: { power } });
   }
+  // The strength of a tier that is not open yet sleeps. The power of a Legendary weapon never does.
+  if (robot && !rating) for (const { effect } of powersOf({ set: robot, slot: 'gun', build: type }, tierOf(s.worn.gun) as ItemTier)) effects.push(effect);
   if (rating && type === 2) effects.push({ kind: 'weapon', weapon: third!, mul: { power: SPECIAL_WORTH } });
   if (pack && !rating) effects.push({ kind: 'weapon', weapon: pack, mul: { power: PACK_POWER[look.items.pack!.set] } });
   let share = lesson + ranks(s) * HERO.share;
@@ -94,6 +99,8 @@ function build(save: Save, lesson = 0, rating = false) {
     for (const mark of def.marks) if (level >= mark.level) effects.push(mark.effect);
     if (!key) continue;
     const { tier: made, ...item } = pieces.get(key)!, tier = Math.min(made, most), { focus, perks } = fitted(item, pack ?? null);
+    const active = item.quirk && awakeEffect(item.quirk, tier);
+    if (active && !rating) effects.push(active);
     effects.push(def.perTier[tier - 1]!);
     if (rating) abilities += tier; else effects.push(focus.effect[tier - 1]!);
     for (const perk of perks) {
@@ -103,6 +110,8 @@ function build(save: Save, lesson = 0, rating = false) {
       share += perk.share ?? 0;
     }
   }
+  if (!rating && SLOTS.every(slot => s.worn[slot]) && new Set(SLOTS.map(slot => setOf(s.worn[slot]))).size === SLOTS.length
+    && effects.some(e => e.kind === 'behaviour' && e.hook === 'quirk')) effects.push(trait('odd'));
   for (const { set, pieces } of wornSets(s)) {
     for (const bonus of sets.get(set)!.bonuses) if (pieces >= bonus.pieces) {
       if (rating) { abilities++; continue; }
@@ -121,7 +130,7 @@ function build(save: Save, lesson = 0, rating = false) {
 
 export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | 'endless'>): RunConfig {
   const lesson = options.endless || s.ascension ? 0 : lessonOf(s.losses[options.stage]);
-  const start = s.colour ? STARTERS[s.colour].filter((_, i) => s.stagesWon.includes(CHAPTERS[i]!.last)) : [];
+  const start = s.colour ? STARTERS[s.colour].filter((_, i) => s.stagesWon.includes(STARTER_STAGES[i]!)) : [];
   const stage = options.endless ? Math.max(1, ...s.stagesWon) as StageId : options.stage;
   return { ...options, stage, plans: !!s.worn.gun && s.runs >= PLANS_FROM, bossScar: options.endless || s.ascension ? 0 : s.scars[options.stage] ?? 0, ...build(s, lesson).config, start, ascension: options.endless ? 0 : s.ascension };
 }

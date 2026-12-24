@@ -6,15 +6,19 @@ export const TUNING = {
   waves: 15,
   hpPerPoint: 10,
   /** Gentle at first, so every run gets to build something. Then steeper than the cards grow, so a win is close and a loss comes late. */
-  hpGrowth: { early: 1.18, late: [1.42, 1.34, 1.3], lateFrom: 6 },
+  hpGrowth: { early: 1.18, late: [1.42, 1.34, 1.3, 1.28, 1.27], /** Each number of `late` is for this many stages. */ stages: 10, lateFrom: 6 },
   /** One choice after a wave, never more. It takes up to this many earned cards at once, and the card counts that often. The rest waits. */
   cardsPerPick: 3,
   /** Cards still waiting when the last boss comes turn into this much damage each. */
   spareCard: 0.1,
   /** Boss health on each stage, on top of the numbers in bosses.ts and `stageHp`. */
-  bossHp: [5, 10, 18, 30, 42, 44, 43, 49, 51, 48, 16, 18, 17, 20, 29, 32, 22, 21, 32, 36, 16, 16, 12, 18, 18, 18, 16, 15, 18, 17],
+  bossHp: [5, 10, 18, 30, 42, 44, 43, 49, 51, 48, 16, 18, 17, 20, 29, 32, 22, 21, 32, 36, 16, 16, 12, 18, 18, 18, 16, 15, 18, 17,
+    16, 16, 17, 16, 17, 17, 16, 18, 18, 19, 17, 17, 18, 18, 18, 18, 18, 17, 20, 20],
   /** Enemy and boss health on each stage, measured with simulated careers. Not a smooth line: some stages have harder machines, so they get less health. */
-  stageHp: [10, 70, 130, 310, 410, 490, 1300, 1700, 2300, 1900, 7300, 19000, 20000, 16000, 19000, 25000, 29000, 45000, 38000, 46000, 150000, 120000, 180000, 190000, 140000, 300000, 240000, 480000, 480000, 400000], 
+  stageHp: [10, 70, 130, 310, 410, 490, 1300, 1700, 2300, 1900, 7300, 19000, 20000, 16000, 19000, 25000, 29000, 45000, 38000, 46000, 150000, 120000, 180000, 190000, 140000, 300000, 240000, 480000, 480000, 400000,
+    // First guesses that carry the curve on. Simulated careers have to correct them.
+    700000, 780000, 860000, 960000, 1100000, 1200000, 1350000, 1500000, 1750000, 1900000,
+    3000000, 3300000, 3700000, 4200000, 4700000, 5300000, 5900000, 6600000, 7500000, 8500000],
   /** Every hit on the city gets this much stronger with each stage after `from`, so a run that kills nothing ends around wave 4 to 7 everywhere. */
   hitGrowth: { from: 5, step: 0.2 },
   /** The first waves of stage 1 are weaker still, so that a very first run gets to build something. */

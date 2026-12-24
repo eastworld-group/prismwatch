@@ -48,7 +48,14 @@ export const HOOKS = ['extra-missiles', 'cluster-warheads', 'laser-split', 'tent
   // What a family unlocks.
   'wildfire', 'frost', 'thunder', 'airstrike', 'wingmen', 'ambush', 'guard',
   // Shots that bounce from machine to machine.
-  'ricochet', 'pinball'] as const;
+  'ricochet', 'pinball',
+  // Only on armour of the seventh set.
+  'low-gravity',
+  // The powers of Legendary weapons, one each, in the order of the rack.
+  'legend-geyser', 'legend-split', 'legend-star', 'legend-bird', 'legend-carousel', 'legend-vanish', 'legend-finale', 'legend-orb',
+  'legend-mirror', 'legend-palace', 'legend-dipper', 'legend-train', 'legend-crown', 'legend-dance',
+  // Worn gear and full sets share one hook, keyed by effect.
+  'quirk'] as const;
 export type HookId = (typeof HOOKS)[number];
 
 export interface DealEffect { readonly kind: 'deal'; readonly heal?: number; readonly hurt?: number; readonly max?: number; readonly coins?: number; readonly picks?: number; readonly rare?: number }
@@ -79,7 +86,8 @@ export type CardEffect =
 export interface TraitDef { readonly options: readonly [TraitOption, TraitOption] }
 export interface TraitOption { readonly name: string; readonly text: string; readonly effect: CardEffect }
 
-type Seven<T> = readonly [T, T, T, T, T, T, T];
+/** One value for every tier of an item, D first. */
+export type PerTier<T> = readonly [T, T, T, T, T, T, T, T, T];
 /** One of the six places on Rusty. Its level stays when the item in it changes. */
 export interface SlotDef {
   readonly slot: ItemSlot;
@@ -92,8 +100,8 @@ export interface SlotDef {
   /** How one level reads: "+10%". */
   readonly step: string;
   /** What an item of each tier adds, D first. */
-  readonly perTier: Seven<CardEffect>;
-  readonly tierText: Seven<string>;
+  readonly perTier: PerTier<CardEffect>;
+  readonly tierText: PerTier<string>;
   /** New abilities, not numbers. They belong to the place, not to the item. */
   readonly marks: readonly { readonly level: 5 | 15 | 25 | 40 | 55; readonly text: string; readonly effect: CardEffect }[];
 }
@@ -106,28 +114,43 @@ export interface ItemPerk {
   readonly effect?: CardEffect;
   /** Part of all damage the player has, added on top. */
   readonly share?: number;
+  /** It works at once, even while the strength of the item still sleeps: the power of a Legendary piece. */
+  readonly awake?: true;
 }
 /** What an item is good at: one word, and one bonus that grows with every tier. */
 export interface Focus {
   /** "BLAST", "BURN", "SHIELD". A special weapon has the words of both parents. */
   readonly word: string;
-  readonly text: Seven<string>;
-  readonly effect: Seven<CardEffect>;
+  readonly text: PerTier<string>;
+  readonly effect: PerTier<CardEffect>;
 }
-/** A kind of item. The same one exists in all 7 tiers, a special weapon only from tier 4 on. */
+/** One small habit of a piece, said in one line of at most twelve words and seen in battle. It wakes at tier `from`. */
+export interface Quirk { readonly name: string; readonly text: string; readonly from: ItemTier; readonly effect: CardEffect }
+/** The Legendary form of a weapon: its name, and its one power as a Legendary and as a Mythic piece. */
+export interface Legend { readonly name: string; readonly text: readonly [legendary: string, mythic: string]; readonly effect: readonly [legendary: CardEffect, mythic: CardEffect] }
+/** How a piece looks as it grows: plain up to tier B, fine up to SS, grand from SSS on. */
+export const LOOKS = ['plain', 'fine', 'grand'] as const;
+export type Look = (typeof LOOKS)[number];
+/** A kind of item. The same one exists in all nine tiers, a special weapon only from tier 4 on. */
 export interface ItemDef {
   readonly kind: ItemKind;
   readonly set: SetId;
   readonly slot: ItemSlot;
   /** Which weapon of the set. Null for everything else. */
   readonly build: GunBuild | null;
+  /** Its name wherever no tier is known, the one of its fine look. */
   readonly name: string;
+  /** Its own name for each look. */
+  readonly names: Readonly<Record<Look, string>>;
+  /** What a weapon becomes at Legendary. */
+  readonly legend?: Legend;
+  readonly quirk?: Quirk;
   readonly focus: Focus;
   /** What weapons and backpacks learn on the way, lowest tier first. Armour has only its focus. */
   readonly perks: readonly ItemPerk[];
 }
 /** How a weapon makes Rusty fight. */
-export interface BuildDef { /** One word: "Rocket". */ readonly name: string; readonly gun: string; readonly text: string; /** What it looks like and does at each tier, D first. Every step can be seen in battle. A step holds everything of its tier, not only what is new. */ readonly steps: Seven<{ readonly text: string; readonly effect: CardEffect }>; /** The second weapon of the set is the main gun. */ readonly swap?: true; /** Shape of the big weapon. */ readonly shape: 1 | 2 }
+export interface BuildDef { /** One word: "Rocket". */ readonly name: string; readonly gun: string; readonly text: string; /** What it looks like and does at each tier, D first. Every step can be seen in battle. A step holds everything of its tier, not only what is new. */ readonly steps: PerTier<{ readonly text: string; readonly effect: CardEffect }>; /** The second weapon of the set is the main gun. */ readonly swap?: true; /** Shape of the big weapon. */ readonly shape: 1 | 2 }
 
 /** Rusty grows when he first holds a weapon of this tier. The bonus stays for good. */
 export interface FormDef { readonly name: string; readonly needs: ItemTier; readonly text: string; readonly effect: CardEffect | null; /** A share of all damage, for good. */ readonly share: number }
@@ -144,8 +167,8 @@ export interface SetDef {
   readonly weapons: readonly [first: WeaponId, second: WeaponId, third: WeaponId, instead: WeaponId];
   /** What its backpack fires. */
   readonly pack: WeaponId;
-  /** For 2 and 4 of the four gear items: armour, core, helmet, glove. */
-  readonly bonuses: readonly { readonly pieces: 2 | 4; readonly text: string; readonly effect: CardEffect; readonly share?: number }[];
+  /** For 2 and 4 of the four gear items: armour, core, helmet, glove. 6 is the full set, weapon and backpack included. */
+  readonly bonuses: readonly { readonly pieces: 2 | 4 | 6; readonly text: string; readonly effect: CardEffect; readonly share?: number }[];
 }
 
 /** A gun for the city wall. */
@@ -247,7 +270,7 @@ export interface RoadDef {
   readonly pay: { readonly picks?: number; readonly rare?: number; readonly heal?: number; readonly coins?: number; readonly effect?: CardEffect };
 }
 
-/** What makes a stage of a later chapter play differently. */
+/** What makes a later stage play differently. */
 export const TWIST_IDS = ['rush', 'horde', 'plated', 'elites', 'dry', 'bombs', 'menders', 'fury', 'packs', 'brood'] as const;
 export type TwistId = (typeof TWIST_IDS)[number];
 export interface TwistDef {
@@ -258,17 +281,20 @@ export interface TwistDef {
   readonly helps: readonly [FamilyId, FamilyId];
 }
 
+/** The rhythm in which the machines of a wave come in. It changes neither their number nor their points. */
+export type WaveShape = 'steady' | 'rain' | 'wall' | 'convoy' | 'pincer' | 'silence';
+
 export interface StageDef {
   readonly id: StageId;
   readonly name: string;
   /** Which sky and city the renderer paints. */
   readonly look: 'night' | 'dusk' | 'furnace' | 'storm' | 'ice' | 'void' | 'toxic' | 'ash' | 'mirror' | 'crown';
-  /** None in the first chapter, one in the second, two in the third. */
+  /** None up to stage 10, one up to stage 20, two after that. */
   readonly twists: readonly TwistId[];
   /** Won with the first win, and kept for good. */
   readonly trophy: { readonly text: string; readonly effect: CardEffect };
   /** A boss wave has a boss, and only the escort listed. Its health comes from the boss, not the wave budget. */
-  readonly waves: readonly { readonly enemies: Readonly<Partial<Record<EnemyId, number>>>; readonly elite?: { readonly enemy: EnemyId; readonly points: number }; readonly boss?: BossId; /** A smaller, weaker boss with one attack, in the middle of a stage. The wave goes on around it. */ readonly mini?: BossId }[];
+  readonly waves: readonly { readonly enemies: Readonly<Partial<Record<EnemyId, number>>>; readonly elite?: { readonly enemy: EnemyId; readonly points: number }; readonly boss?: BossId; /** A smaller, weaker boss with one attack, in the middle of a stage. The wave goes on around it. */ readonly mini?: BossId; /** `steady` if missing. */ readonly shape?: WaveShape }[];
 }
 
 /** One warned attack. The player stops it by holding Target Lock on its marks. */
@@ -320,14 +346,16 @@ export type BossTrait =
   /** Every `every` ticks it learns the weapon that hurt it most, which then does `block` less. */
   | { readonly kind: 'adapt'; readonly every: number; readonly block: number }
   /** Charges for `ticks`. Take `share` of its health in that time and it fizzles, or the city is hit for `damage`. */
-  | { readonly kind: 'countdown'; readonly ticks: number; readonly share: number; readonly damage: number };
+  | { readonly kind: 'countdown'; readonly ticks: number; readonly share: number; readonly damage: number }
+  /** Every stopped attack puts out one of its `pairs` of burners for good, and each makes all its attacks `dim` weaker. */
+  | { readonly kind: 'burners'; readonly pairs: number; readonly dim: number };
 export type BossTraitKind = BossTrait['kind'];
 
 export interface BossDef {
   readonly id: BossId;
   readonly name: string;
   readonly text: string;
-  /** None in the first chapter, one in the second, two in the third. */
+  /** None up to stage 10, one up to stage 20, one or two after that. */
   readonly traits?: readonly BossTrait[];
   /** Before stage and ascension scaling. */
   readonly hp: number;
@@ -342,4 +370,6 @@ export interface BossDef {
   readonly attacks: readonly BossAttackDef[];
   /** Below half health. Marks swap sides, rests shrink by `rest`, and these attacks join the cycle. */
   readonly second: { readonly rest: number; readonly attacks: readonly BossAttackDef[] };
+  /** Below a quarter of its health, once the warning of that moment is over: these come once in this order, and the last one repeats. A countdown stops for good. */
+  readonly finale?: readonly BossAttackDef[];
 }

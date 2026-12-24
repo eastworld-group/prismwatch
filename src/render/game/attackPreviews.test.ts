@@ -60,10 +60,10 @@ it('shows the selected boost meter only from catch to expiry', async () => {
   expect(pill.hidden).toBe(true);
 });
 
-it('shows all seven tiers of boulders, blades, saws and rockets from gear', async () => {
+it('shows all nine tiers of boulders, blades, saws and rockets from gear', async () => {
   const { advance } = await preview('sizes');
   const p = advance(1).state.projectiles;
-  expect(p.count).toBe(28);
+  expect(p.count).toBe(36);
   const widths = (p as typeof p & { previewWidth: Float32Array }).previewWidth;
-  expect([0, 6, 7, 20, 21, 27].map(i => Math.round(widths[i]!))).toEqual([44, 120, 37, 110, 54, 130]);
+  expect([0, 6, 9, 24, 27, 33].map(i => Math.round(widths[i]!))).toEqual([44, 120, 37, 110, 54, 130]);
 });

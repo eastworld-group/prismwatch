@@ -1,8 +1,10 @@
+import { beamHit, openingRate, opposite } from './quirks';
 import { TICKS_PER_SECOND, type WeaponDef, type WeaponState } from '../../contracts';
 import { BOOST, COMBAT, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { isJammed } from '../foes/boss';
 import { directHit, fused } from './fusions';
+import { isFront, sendFronts } from './fronts';
 import { edge, trace } from './rays';
 import { aftermath } from './ground';
 import { launch, launchFromRack, shotDamage } from './launch';
@@ -14,7 +16,7 @@ import { boosted, tickBoost } from './boosts';
 import { swarm } from './swarm';
 
 const { gun } = TUNING;
-export { absorb, hitGrowth, onBaseHit, onWaveStart, tickSkill, useSkill } from './skills';
+export { absorb, hitGrowth, onBaseHit, onWaveStart, openingSalvo, tickSkill, useSkill } from './skills';
 
 function strike(run: Battle, slot: number, i: number, amount: number, stats: Stats, bursts = true, alignedHits = 0) {
   const e = run.state.enemies;
@@ -26,6 +28,7 @@ function strike(run: Battle, slot: number, i: number, amount: number, stats: Sta
 function instant(run: Battle, slot: number, i: number, stats: Stats, def: WeaponDef, dx: number, dy: number) {
   const { tick, enemies: e } = run.state;
   const amount = shotDamage(run, slot, stats, stats.damage!);
+  if (!slot) opposite(run, amount, dx, dy);
   run.emit({ tick, kind: 'fire', slot, weapon: def.id, target: e.id[i] ?? 0 });
   if (def.id === 'arc-coil') {
     run.emit({ tick, kind: 'arc', from: gun, to: { x: e.x[i]!, y: e.y[i]! }, colour: def.colour, rail: false });
@@ -50,7 +53,7 @@ function volleyTarget(run: Battle, def: WeaponDef, radius: number, main: boolean
   const { enemies: e } = run.state;
   // With no lock, the entire main volley converges on the enemy nearest the aim line.
   if (main && shot && (first < 0 || !e.lit[first])) return first;
-  const spread = def.id !== 'popgun' && def.id !== 'buzz-blade';
+  const spread = def.id !== 'popgun' && def.id !== 'buzz-blade' && !isFront(def.id);
   const i = target(run, def, spread ? run.selected : undefined, radius, main);
   if (!spread || !shot || (i >= 0 && (!main || e.lit[i]))) return i;
   run.selected.fill(0, 0, e.count);
@@ -72,7 +75,7 @@ function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats
   const count = stats.count!;
   const radius = (stats.splash ?? 0) * run.build.stats['splash-radius'];
   const { enemies: e, aim } = run.state;
-  const main = slot === 0 && (def.id === 'rail-driver' || def.id === 'popgun' || def.id === 'buzz-blade');
+  const main = slot === 0 && (def.id === 'rail-driver' || def.id === 'popgun' || def.id === 'buzz-blade' || isFront(def.id));
   run.selected.fill(0, 0, e.count);
   let first = -1;
   for (let j = 0; j < count; j++) {
@@ -98,6 +101,9 @@ function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats
     } else if (def.id === 'buzz-blade') {
       const fan = Math.ceil(j / 2) * (j % 2 ? 1 : -1) * COMBAT.bladeSpread;
       launch(run, slot, 'blade', i, stats.damage!, w.rank, gun.x, gun.y, false, 1, dx - dy * fan, dx || dy ? dy + dx * fan : -1);
+    } else if (isFront(def.id)) {
+      sendFronts(run, slot, w.rank, def.id === 'sonic-horn', i, stats, dx, dy);
+      break;
     } else if (def.id === 'rail-driver' || def.id === 'arc-coil') {
       const fan = main ? Math.ceil(j / 2) * (j % 2 ? 1 : -1) * TUNING.lock.halfWidth : 0;
       instant(run, slot, i, stats, def, dx - dy * fan, dy + dx * fan);
@@ -178,6 +184,10 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
       for (let n = 0; n < due; n++) amount += shotDamage(run, slot, stats, pulse);
     }
     beamTarget(run, slot, i, stats, fire, amount, hits);
+    if (fire) {
+      beamHit(run, slot, i, amount);
+      if (!slot) opposite(run, amount, e.x[i]! - gun.x, e.y[i]! - gun.y);
+    }
     for (let k = 1; k < hits && k <= (stats.pierce ?? 0); k++) {
       const other = run.combat.line[k]!;
       run.selected[other] = 1;
@@ -192,6 +202,7 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
       const dot = ax * dx + ay * dy, distance = dx * dx + dy * dy;
       if (distance > range * range || dot <= 0 || dot * dot < threshold * distance) continue;
       beamTarget(run, slot, k, stats, fire, amount);
+      if (fire) beamHit(run, slot, k, amount);
     }
   }
   if (!w.targets.length && !aimed) cool();
@@ -200,7 +211,7 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
 export function fireWeapons(run: Battle) {
   tickBoost(run);
   const { weapons, skill } = run.state;
-  const rate = run.build.stats['fire-rate'] * (skill?.id === 'overdrive' && skill.active ? run.skill!.params.rate! : 1)
+  const rate = openingRate(run) * run.build.stats['fire-rate'] * (skill?.id === 'overdrive' && skill.active ? run.skill!.params.rate! : 1)
     * (boosted(run, 'overdrive') ? BOOST.rate : 1)
     * (run.state.power.rush ? run.build.hooks.get('power-rush')?.params.rate ?? 1 : 1);
   for (let slot = 0; slot < weapons.length; slot++) {

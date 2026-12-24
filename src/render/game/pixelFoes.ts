@@ -121,7 +121,7 @@ export function paintPixelBoss(id: string, r: Rig, p: Pose, calm: boolean, strik
   const { bodies, foeLight } = r.layers, { solid, glow } = r.atlas, { unit } = grid;
   const [bx, by, w, h] = s.box as [number, number, number, number], [px, py] = s.pivot as [number, number];
   const flip = p.turn < 0, left = snap(r.x) - (flip ? w - px : px) * unit, top = snap(r.y) - py * unit;
-  if (r.apart > 0) { shatter(r, s, left, top); return true; }
+  if (r.apart > 0) { shatter(r, s, left, top, flip); return true; }
   // It lives in whole pixels: it breathes, rears up while it threatens and drops when it strikes.
   const breath = calm ? 0 : Math.round(1 + Math.sin(p.t * 2.1) * 1.2), rear = Math.round(p.wind * (small ? 2 : 4)), lunge = Math.round(p.strike * (small ? 4 : 9)) - Math.round(p.sunk * 2);
   const up = breath + rear, waist = Math.round(h * 0.56), shift = calm ? 0 : Math.round(Math.sin(p.t * 1.3) * 1.3), y = top + lunge * unit;
@@ -165,15 +165,15 @@ export function soot(on: Painter, solid: Pic, x: number, y: number, time: number
 }
 
 /** It bursts along its pixel grid: every block flies on its own, tumbling down in whole pixels. */
-function shatter(r: Rig, s: PixelSprite, left: number, top: number): void {
+function shatter(r: Rig, s: PixelSprite, left: number, top: number, flip: boolean): void {
   const { bodies } = r.layers, { unit } = grid, [bx, by, w, h] = s.box as [number, number, number, number], [px, py] = s.pivot as [number, number], t = r.apart;
   const alpha = clamp((1.9 - t) * 1.6, 0, 1);
   if (alpha <= 0) return;
   let n = 0;
   for (let y = 0; y < h; y += CHUNK) for (let x = 0; x < w; x += CHUNK) {
-    const i = n++, wide = Math.min(CHUNK, w - x), tall = Math.min(CHUNK, h - y), ox = x + wide / 2 - px, oy = y + tall / 2 - py, d = Math.hypot(ox, oy) || 1;
+    const i = n++, wide = Math.min(CHUNK, w - x), tall = Math.min(CHUNK, h - y), at = flip ? w - x - wide : x, ox = at + wide / 2 - (flip ? w - px : px), oy = y + tall / 2 - py, d = Math.hypot(ox, oy) || 1;
     const v = 150 + noise(i) * 230, fly = t * v, dx = (ox / d) * fly + (noise(i + 40) - 0.5) * 70 * t, dy = (oy / d) * fly * 0.8 - 90 * t + 420 * t * t;
-    stamp(bodies, piece(s.sheet, bx + x, by + y, wide, tall), fine(left + x * unit + dx), fine(top + y * unit + dy), t < 0.12 ? 0xffe2b8 : WHITE, alpha, t < 0.12 ? FILL : TINT);
+    stamp(bodies, piece(s.sheet, bx + x, by + y, wide, tall, flip), fine(left + at * unit + dx), fine(top + y * unit + dy), t < 0.12 ? 0xffe2b8 : WHITE, alpha, t < 0.12 ? FILL : TINT);
   }
 }
 

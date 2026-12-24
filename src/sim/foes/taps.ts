@@ -1,3 +1,4 @@
+import { markHit } from '../combat/quirks';
 import { FIELD_W, type BossState, type Command } from '../../contracts';
 import { TAPS } from '../../data';
 import type { Battle } from '../core/battle';
@@ -85,7 +86,10 @@ function touchMark(run: Battle, p: Point, drag: boolean) {
   else if (mark.gesture === 'order') {
     lit += add('order');
     // Going on to the next number finishes the one before.
-    for (const j of numbers) if (j < index) marks[j]!.lit = marks[j]!.need;
+    for (const j of numbers) if (j < index && marks[j]!.lit < marks[j]!.need) {
+      marks[j]!.lit = marks[j]!.need;
+      markHit(run);
+    }
   } else if (!drag) lit += add('start');
   else if (mark.gesture === 'hold') lit += add('hold');
   else {
@@ -95,6 +99,7 @@ function touchMark(run: Battle, p: Point, drag: boolean) {
     lit = reached * mark.need;
   }
   mark.lit = Math.min(mark.need, lit);
+  if (mark.lit === mark.need) markHit(run);
   return { at, slow: mark.gesture === 'slide' || mark.gesture === 'hold' };
 }
 

@@ -78,4 +78,16 @@ export const ROBOTS: readonly RobotDef[] = [
       ],
     },
   },
+  {
+    id: 'cosmo', name: 'Cosmo',
+    passive: { name: 'Light Boots', text: 'The weapon skill loads 25% faster, and +15% damage', effect: { kind: 'all', effects: [{ kind: 'stat', stat: 'skill-rate', amount: 0.25 }, { kind: 'stat', stat: 'damage', amount: 0.15 }] } },
+    skill: {
+      id: 'moonrise', name: 'Moonrise', text: 'The Moon lifts every machine back up', cooldownTicks: 2100, params: { push: 110, damage: 40, tides: 1 },
+      upgrades: [
+        { tier: 2, text: 'Lifts them higher', params: { push: 170 } },
+        { tier: 3, text: 'A second tide follows', params: { tides: 2 } },
+        { tier: 4, text: 'Ready every 25 seconds', params: {}, cooldownTicks: 1500 },
+      ],
+    },
+  },
 ];

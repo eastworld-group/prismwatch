@@ -1,4 +1,6 @@
+import { appetite, blastSize, widerKills } from './quirks';
 import { GROUND_KINDS, TICKS_PER_SECOND, type Colour, type FusionColour } from '../../contracts';
+import { Q } from '../../data/quirks';
 import { COMBAT } from '../../data';
 import type { Battle } from '../core/battle';
 import { gripOn } from '../foes/fall';
@@ -6,6 +8,7 @@ import { splash, strength } from './damage';
 import { jump } from './fusions';
 import { ricochet } from './ricochet';
 import { launch } from './launch';
+import { vanish } from './legends';
 import { isBoss, statsOf, type Stats } from './state';
 import { BEAM_PERIOD, chill } from './statuses';
 import { definitions, seekers, target } from './targeting';
@@ -71,7 +74,10 @@ export function drawIn(run: Battle, source: number, x: number, y: number, radius
 // Only original explosions enter here. Echoes, fire and mines use plain splash.
 export function blast(run: Battle, source: number, x: number, y: number, radius: number, amount: number,
   colour: Colour | FusionColour, exclude = -1, echo = 0, plain = false) {
-  splash(run, source, x, y, radius, amount, colour, exclude, false, plain);
+  const payback = run.combat.progress.clocks.wideLeft;
+  const wide = blastSize(run, x, y, radius, exclude), from = run.deaths.count;
+  splash(run, source, x, y, wide, amount, colour, exclude, false, plain, radius, payback ? wide / Q.double : wide);
+  if (wide > radius) widerKills(run, from, x, y, radius);
   // What follows is a weapon's work again and gets its strength later.
   if (plain) amount /= strength(run, source);
   const { hooks } = run.build;
@@ -127,7 +133,8 @@ export function burn(run: Battle) {
       drawIn(run, source, x, y, radius, stats.pull! / COMBAT.pullTicks, stats);
       if (f.remaining[i] === 1) {
         run.removeFire(i);
-        aftermath(run, source, x, y, -1, amount, stats, radius, true);
+        aftermath(run, source, x, y, -1, appetite(run, x, y, radius, amount), stats, radius, true);
+        vanish(run, x, y, radius);
         continue;
       }
     } else if (f.kind[i] === mine) {

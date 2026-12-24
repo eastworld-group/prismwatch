@@ -8,7 +8,7 @@ import { AMBER, clamp, extent, GREEN, ICE, type Layers, lerp, noise, RED, WHITE 
 const SHOW = 1;
 const HEART = { x: 270, y: 856 };
 const SUN = { x: 270, y: 250 };
-export const SKILL_TINT: Readonly<Record<SkillId, number>> = { barrage: AMBER, overdrive: 0xff6a3a, swarm: GREEN, 'deep-freeze': 0xa6e4ff, bulwark: 0xffc65a, eclipse: 0xb18cff };
+export const SKILL_TINT: Readonly<Record<SkillId, number>> = { barrage: AMBER, overdrive: 0xff6a3a, swarm: GREEN, 'deep-freeze': 0xa6e4ff, bulwark: 0xffc65a, eclipse: 0xb18cff, moonrise: 0x9dffd2 };
 
 /** A robot's skill: one big picture when it starts, and a quiet one while it lasts. */
 export class Skills {
@@ -90,6 +90,13 @@ export class Skills {
         }
         for (let i = 0; i < 10; i++) { const x = 27 + i * 54, g = (x - 270) / 300; fx.sprite(cell, x, 880 - lift - 130 * (1 - g * g) + 44, 0.9, 0.9, 0, 0xfff0c0, a * 0.8); }
       }
+    } else if (skill === 'moonrise') {
+      // The Moon comes up over the city, and rings of tide run up from it.
+      const up = 1 - (1 - t) * (1 - t), y = lerp(FIELD_H + 120, 620, up), a = Math.min(1, (1 - t) * 2.2);
+      trails.sprite(glow, 270, y, 5.4, 5.4, 0, tint, 0.7 * a);
+      ground.sprite(this.atlas.disc, 270, y, 1.7, 1.7, 0, 0xe9f4ea, a);
+      for (const [dx, dy, r] of [[-46, -30, 0.3], [38, 12, 0.42], [-14, 54, 0.22], [52, -58, 0.18]] as const) ground.sprite(this.atlas.disc, 270 + dx, y + dy, r, r, 0, 0xb9c9bf, a);
+      for (let i = 0; i < 4; i++) { const f = (t - i * 0.12) / 0.6; if (f > 0 && f < 1) fx.sprite(this.atlas.ring, 270, y - f * 420, 1.4 + f * 3, 0.5 + f, 0, tint, 1 - f); }
     } else {
       // Three colours tear away from the black sun.
       const k = Math.min(1, t / 0.7), open = 1 - (1 - k) * (1 - k);

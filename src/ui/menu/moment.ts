@@ -1,8 +1,9 @@
 import type { ItemKey, ItemSlot, ItemTier, Outfit, FormInfo, MetaInfo, SetId, SpecialInfo } from '../../contracts';
+import { full } from '../../data/quirks';
 import { FORMS, MERGE } from '../../data';
 import { button, dialog, h } from '../game/dom';
 import { itemArt, living } from './art';
-import { bagGains, itemDef, mergeView, pieceView, sleepText, specialRecipe, tierName, tierOf } from './inventory';
+import { bagGains, isWonder, itemDef, itemName, mergeView, pieceView, powerLine, sleepText, specialRecipe, tierName, tierOf } from './inventory';
 import { keyed, type Ctx } from './parts';
 
 export interface Moment {
@@ -34,13 +35,22 @@ export function wearItem(ctx: Ctx, slot: ItemSlot, item: ItemKey): boolean {
   return true;
 }
 
+export function firstSet(ctx: Ctx) {
+  const { info, save } = ctx.meta, id = 'first-full-set';
+  const match = info.sets.find(row => row.pieces === 6);
+  if (!match || save.seen.includes(id)) return;
+  const [, title, text] = full[match.set];
+  if (ctx.meta.act({ kind: 'seen', id })) ctx.moment({ size: 'robot', set: match.set,
+    eyebrow: 'First full set', title, text, art: living(info.outfit), button: 'Continue' });
+}
+
 export const mergeNotice = (ctx: Ctx) => ctx.meta.save.counts.merges ? '' : 'Merging is permanent.';
 
 export function merge(ctx: Ctx, item?: ItemKey) {
   const plan = item && mergeView(ctx.meta, item), notice = mergeNotice(ctx);
   if (item && !plan?.canMerge) return;
-  if (!notice && !plan?.warning) { doMerge(ctx, item); return; }
-  const title = plan ? `Make tier ${tierName(tierOf(plan.output))} ${itemDef(plan.output).name}?` : 'Merge all?';
+  if (!notice && !plan?.warning && !(plan && isWonder(plan.output))) { doMerge(ctx, item); return; }
+  const title = plan ? `Make tier ${tierName(tierOf(plan.output))} ${itemName(plan.output)}?` : 'Merge all?';
   const use = plan?.warning ? `${plan.warning}.` : plan ? 'Three items become one.' : 'Rusty will merge items and wear better gear.';
   ctx.sound('tap');
   ctx.ask({ title, text: [use, notice].filter(Boolean).join(' '), yes: 'Merge', no: 'Keep items', primary: !plan?.warning }, () => doMerge(ctx, item));
@@ -84,7 +94,7 @@ function doMerge(ctx: Ctx, item?: ItemKey) {
       text: growthText(info), art: h('div', 'pm-upgrade', row, compare), inputs, tier: v.tier, button: 'Continue' });
     return;
   }
-  ctx.moment({ size: 'merge', eyebrow: `Tier ${v.tierName}`, title: v.name, text: v.text,
+  ctx.moment({ size: 'merge', eyebrow: `Tier ${v.tierName}`, title: v.name, text: powerLine(best.item) || v.text,
     art: row, inputs, tier: v.tier, button: 'Continue' });
 }
 

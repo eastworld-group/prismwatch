@@ -42,10 +42,10 @@ The strategy is in the picks. Every card shows one big word, its own picture and
 ## The field: wide, with things falling through it
 The field is still 540 x 960 units, but everything on it is about 30% smaller, so there is far more sky. **Warheads and darts** fall at a slant with long smoke trails, speed up on the way down, and blow a crater into the city if nobody stops them. Shot down high up, they burst harmlessly. Machines (scouts, hulks...) come between them.
 
-## Rusty: one start, eighteen weapons
-**Rusty** is the only start: a bare frame of rods and rust with a cracked goggle, a red scarf and a cork popgun. After two runs he gets his first real weapon, one of three. Eleven more are won from bosses, all come in seven tiers, and both weapons of a set merge into a special one.
+## Rusty: one start, twenty-one weapons
+**Rusty** is the only start: a bare frame of rods and rust with a cracked goggle, a red scarf and a cork popgun. After two runs he gets his first real weapon, one of three. Thirteen more are won from bosses, all come in nine tiers, and both weapons of a set merge into a special one.
 
-**The weapon decides how he fights and how he looks**: Rocket, Boulder, Swarm, Lightning, Laser, Fire, Prism, Frost, Blade, Gravity, Saw or Fortress. A better tier makes him grow for good. The backpack brings a second gun, a weapon of tier S a third.
+**The weapon decides how he fights and how he looks**: Rocket, Boulder, Swarm, Lightning, Laser, Fire, Prism, Frost, Blade, Gravity, Saw, Fortress, Ray or Horn. A better tier makes him grow for good. The backpack brings a second gun, a weapon of tier S a third.
 
 Each item is good at one thing: Blast, Bosses, Burn, Chain, Shield, Pierce and so on. Stacking the words that fit together is the strategy between runs, the cards are the strategy within one. All weapons of a tier are equally strong (`EVEN` in `src/data/items.ts`), special ones about a third stronger.
 
@@ -76,9 +76,9 @@ Sixteen kinds. Ten are there from the start, and look different in each of four 
 Ten bosses, and a smaller one halfway through every stage that pays a rare card. In the first chapter each stage has its own. They come back in the later chapters, where the rules of the place make them different fights. The first six teach marks. The last four each bend one rule: marks that move and open in turn (Shuttlewight), a mark that counts half filled (Ladlejack), aiming in a mirror and finding the real pane (Twinpane), and holding still or coming back (The Hollow Crown).
 
 ## Six items
-Weapon (damage), backpack (fire rate), armour (city health), core (energy and skill), helmet (Power Shot) and glove (repair). Tiers open with the stages won. Coins raise the place, up to level 60, with an ability at 5, 15, 25, 40 and 55. Items have seven tiers: D, C, B, A, S, SS, SSS. **Any 3 of one place and tier merge** into the next, and the one that was tapped keeps its kind. Armour, core, helmet and glove come in six sets with a bonus at 2 and 4 pieces, and four pieces of a set build its helper, a small flying robot that fights beside Rusty.
+Weapon (damage), backpack (fire rate), armour (city health), core (energy and skill), helmet (Power Shot) and glove (repair). Tiers open with the stages won. Coins raise the place, up to level 60, with an ability at 5, 15, 25, 40 and 55. Items have nine tiers: D, C, B, A, S, SS, SSS, Legendary, Mythic. A Legendary weapon has a name and a power of its own. **Any 3 of one place and tier merge** into the next, and the one that was tapped keeps its kind. Armour, core, helmet and glove come in seven sets with a bonus at 2 and 4 pieces, and four pieces of a set build its helper, a small flying robot that fights beside Rusty.
 
-**Chests** come from milestones (waves 3, 7, 11 and 15 of every stage, once), from missions, or for coins. The odds are on screen and get better after every 5 stages won. A Prime chest always holds a weapon, and a great item at least every 10th time. There is nothing to buy with money, no energy, no ads, no daily chores.
+**Chests** come from milestones (waves 3, 7, 11 and 15 of every stage, once), from missions, or for coins. The odds are on screen and get better after every 5 stages won. A Prime chest always holds a weapon, and a great item at least every 10th time. From stage 10 on any chest can hold a Legendary (Prime 2.5%, certain within 50) or a Mythic (Prime 0.25%, certain within 400). There is nothing to buy with money, no energy, no ads, no daily chores.
 
 ## In a run
 - Cards: ranks for your weapons, stats, behaviours, fusions of two colours. The three cards of a choice do three different kinds of thing where possible, and every choice holds at least one card for a weapon you have. Without a real weapon there are no Epic or Legendary cards.
@@ -90,7 +90,7 @@ Weapon (damage), backpack (fire rate), armour (city health), core (energy and sk
 Three on every stage: win, win with 6 cards of one colour, which completes it, win with the city at full health. They can come from different runs. Each pays coins once, and all three a Prime crate. The second asks for a plan: a simulated player who does not plan for it has it in about half of the wins, one who does in nearly all.
 
 ## What opens when
-Items: at once. Chests: run 1. First weapon: after run 2. Missions: run 4. Helpers that fly beside Rusty: run 15. Wall guns: stage 2. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Your colour: stage 10. Ascension: stage 30. Whoever cleared an Ascension level when the campaign had ten stages keeps it.
+Items: at once. Chests: run 1. First weapon: after run 2. Missions: run 4. Helpers that fly beside Rusty: run 15. Wall guns: stage 2. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Your colour: stage 10. Ascension: stage 50. Whoever already had it in an older version keeps it.
 
 ## Balance goals (bots check them)
 | | Goal |
@@ -102,7 +102,7 @@ Items: at once. Chests: run 1. First weapon: after run 2. Missions: run 4. Helpe
 | First growth (Tin) | Run 2 to 4 |
 | First special weapon | Run 16 to 40 for most, at tier A or better |
 | Golden (weapon of tier S) | Run 32 to 84 |
-| The twelve weapons | Equally strong at every tier, within about a quarter |
+| The fourteen weapons | Equally strong at every tier, within about a quarter |
 | A plan against random picks | At least three times the wins |
 | The seven families | Each wins about as often as the others, with no family that is a trap and none that is always best |
 | Campaign beaten | Run 101 to 255, middle 184. Then ten Ascension levels |

@@ -1,22 +1,28 @@
-# From the city to the Sun
+# From the slums to the black hole
 
-The campaign is one journey upwards (decided by the player): **Earth, the skies, space, the Moon, the planets.** The First Machine sent for reinforcements before it fell. Its last order still ticks up the telegraph wire, and Rusty follows the wire, further out with every chapter. The home screen shows how high he has come.
+The campaign is one journey upwards, ten worlds with five stages each (decided by the player). The First Machine sent for reinforcements before it fell. Its last order still ticks up the telegraph wire, and Rusty follows the wire, further out with every world. The home screen shows how far he has come.
 
-| Chapter | Stages | World | Light and landmark | Picture |
-|---|---|---|---|---|
-| 1 The City | 1 to 10 | Earth, rooftops by night | blue night, warm windows, clock and radio tower | `worlds/chapter-1.png` |
-| 2 The Skies | 11 to 20 | above the clouds, cable stations and airship towers | morning gold over teal | `worlds/chapter-2.png`, approved |
-| 3 Orbit | 21 to 30 | stations above the planet | violet dark, the bright edge of the Earth | `worlds/chapter-3.png`, approved |
-| 4 The Moon | 31 to 40 | craters, mines, a rail line in grey dust | cold white, the Earth in a black sky | `worlds/chapter-4.png` |
-| 5 The Planets | 41 to 50 | Mercury, Venus, Mars, Jupiter, Saturn and on to the Sun | another sky every two stages, the Sun grows | `worlds/chapter-5.png` |
+| World | Stages | What it is | Picture |
+|---|---|---|---|
+| 1 The Slums | 1 to 5 | crooked shacks, patched roofs, leaking pipes, soot, one flickering lamp | `worlds/01-slums.png` |
+| 2 The Town | 6 to 10 | solid brick, warm windows, clock and radio tower | `worlds/02-town.png` |
+| 3 The High City | 11 to 15 | rich Art Deco towers, marble, gold light, roof gardens | `worlds/03-highcity.png` |
+| 4 Above the City | 16 to 20 | cable stations at morning, the city still visible below | `worlds/04-above.png`, approved |
+| 5 The Clouds | 21 to 25 | an endless sea of clouds, airship moorings, no ground any more | `worlds/05-clouds.png` |
+| 6 Orbit | 26 to 30 | the bright edge of the Earth | `worlds/06-orbit.png`, approved |
+| 7 The Moon | 31 to 35 | craters, domes, a small railway | `worlds/07-moon.png` |
+| 8 Deep Space | 36 to 40 | coloured mist, comets, drifting wrecks, no planet near | `worlds/08-space.png` |
+| 9 The Planets | 41 to 45 | red desert under a ringed giant | `worlds/09-planets.png` |
+| 10 The Black Hole | 46 to 50 | a dark disc with a ring of fire, light and wreckage bend towards it, clocks run wrong | `worlds/10-blackhole.png` |
 
-Chapters 1 to 3 keep their rules, bosses, twists and numbers. Only names and pictures of places change:
-- **11 to 20:** Cloud Road, Hanging Orchard, Airship Harbour, Glass Cirrus, Radio Mast, Sunset Field, Frost Relay, Thunder Shelf, Black Squall, Sky Gate.
-- **21 to 30:** Slag Ring, Pressure Hall, Coil Station, Mirror Array, Cold Shadow, Assembly Nine, Sun Smelter, Long Belt, Core Lift, First Machine.
+Stages 1 to 30 keep their rules, bosses, twists and numbers; everything tied to a stage number (one twist from 11, two from 21, the colour after stage 10) stays tied to it. Names of places:
+- **1 to 10:** as they are.
+- **11 to 15:** Gold Avenue, Roof Orchard, Airship Harbour, Glass Arcade, Radio Palace. **16 to 20:** Sunset Cables, Frost Relay, Thunder Shelf, Black Squall, Sky Gate.
+- **21 to 25:** Cloud Canal, Pressure Hall, Coil Station, Mirror Cirrus, Cold Front. **26 to 30:** Assembly Nine, Sun Smelter, Long Belt, Core Lift, First Machine.
 
-**Chapter 4, break a part.** Three lamps ride moving parts. Stop a warning and the firing part folds away during the stun. The exposed body takes the usual 1.5x damage.
+**Stages 31 to 40, break a part.** Three lamps ride moving parts. Stop a warning and the firing part folds away during the stun. The exposed body takes the usual 1.5x damage.
 
-**Chapter 5, pass the charge.** At quarter health a live wire links three numbered lamps. Stop the relay to stall all three parts. A miss costs one ordinary hit. The last move then repeats.
+**Stages 41 to 50, pass the charge.** At quarter health a live wire links three numbered lamps. Stop the relay to stall all three parts. A miss costs one ordinary hit. The last move then repeats.
 
 ## The climb
 
@@ -29,25 +35,25 @@ Keep two twists, colour tips and fourteen 20-second waves. Small bosses use only
 | 33 | Hollow Crater | Rush + Plated | Night Ferry | Crater Jack | It bursts out of the moon rock |
 | 34 | Silver Mint | Horde + Fast repair | Gravel Gert | Hard Cash | Falling sovereigns |
 | 35 | Quiet Exchange | Brood + Elites | Hard Cash | Miss Cutoff | Crossed lines |
-| 36 | Dust Junction | Boss pack + Rush | Crater Jack | Last Call | Passing coaches |
-| 37 | Dry Sea | No repairs + Bombs | Miss Cutoff | Captain Kipper | Swinging anchor |
-| 38 | Hammer Dome | Plated + Boss pack | Last Call | Mr. Sunday | Piston punch |
-| 39 | Echo Ballroom | Fury + Horde | Captain Kipper | Madame Encore | Electric fan |
-| 40 | Far Side Roundhouse | Elites + Bombs | Mr. Sunday | Roaring Forty | First whistle, then the lunge |
+| 36 | Comet Junction | Boss pack + Rush | Crater Jack | Last Call | Passing coaches |
+| 37 | Star Sea | No repairs + Bombs | Miss Cutoff | Captain Kipper | Swinging anchor |
+| 38 | Hammer Station | Plated + Boss pack | Last Call | Mr. Sunday | Piston punch |
+| 39 | Echo Nebula | Fury + Horde | Captain Kipper | Madame Encore | Electric fan |
+| 40 | Dragon Roundhouse | Elites + Bombs | Mr. Sunday | Roaring Forty | First whistle, then the lunge |
 | 41 | Mercury Lights | Plated + Brood | Madame Encore | Limelight | Six flying burners |
 | 42 | Venus Post | Rush + Bombs | Last Call | Dead Letter | Return post |
 | 43 | Red Tea Garden | Fast repair + Elites | Limelight | High Tea | Saucers split off and circle |
 | 44 | Canal Harbour | Horde + Boss pack | High Tea | Queen Selene | Broadside from both decks |
 | 45 | Jupiter Works | No repairs + Rush | Night Ferry | Mr. Sunday | Shell shuts between punches |
-| 46 | Great Red Storm | Brood + Fury | Dead Letter | Sir Squall | Alternating gusts |
-| 47 | Ring Station | Boss pack + Bombs | Miss Cutoff | Last Call | Rear coach leads the relay |
-| 48 | False Sun | Elites + No repairs | Hard Cash | Old Noon | A decoy with a dummy bell |
+| 46 | Last Light | Brood + Fury | Dead Letter | Sir Squall | Alternating gusts |
+| 47 | Bent Line | Boss pack + Bombs | Miss Cutoff | Last Call | Rear coach leads the relay |
+| 48 | False Noon | Elites + No repairs | Hard Cash | Old Noon | A decoy with a dummy bell |
 | 49 | The Long Express | Fast repair + Fury | Sir Squall | Roaring Forty | Fresh armour and a reversed relay |
 | 50 | High Noon | Plated + Fury | Last Call | Old Noon | The real alarm rings |
 
 ## Sixteen fights
 
-At half health mirror the pose with its marks. At quarter, finish the warning before switching. Arrows mean tap in order. In chapter 5 use that sequence once before the last move, or as the last move if identical.
+At half health mirror the pose with its marks. At quarter, finish the warning before switching. Arrows mean tap in order. From stage 41 use that sequence once before the last move, or as the last move if identical.
 
 | Boss | Character and surprise | Open | Half | Quarter |
 |---|---|---|---|---|
@@ -97,7 +103,7 @@ At zero the guns fall silent. One ridiculous ring. The moon drops, the blades op
 
 ## Engine work, smallest first
 
-1. Extend maps, trophies, health tables and tests to 50. Keep wins, Ascension at 30 and two twists.
+1. Extend maps, trophies, health tables and tests to 50. Keep wins, Ascension for whoever has it (new players get it after stage 50) and two twists.
 2. Give rematches distinct IDs in stage order. Exclude both dragon IDs from small bosses.
 3. Add four foe triggers. Clear links on retreat or death. Keep balance in data.
 4. Finish slide paths and ordered marks for touch and auto. Mirror paths with parts.

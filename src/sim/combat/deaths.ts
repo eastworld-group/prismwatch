@@ -1,3 +1,4 @@
+import { killed } from './quirks';
 import type { HurtBy } from '../../contracts';
 import { ELITE, ENEMIES, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
@@ -52,6 +53,7 @@ export function resolveDeaths(run: Battle) {
     state.kills++;
     const { hooks } = run.build;
     const wall = deaths.source[j]! >= WALL, source = wall ? 0 : deaths.source[j]!;
+    killed(run, i, wall, deaths.secondary[j]!);
     if (state.skill?.id === 'overdrive' && state.skill.active) state.skill.active += run.skill!.params.extend!;
     const swap = hooks.get('hot-swap');
     if (swap && !wall && state.weapons[source]!.weapon === 'lance-laser') run.combat.progress.hotUntil = state.tick + swap.params.ticks! * swap.copies;

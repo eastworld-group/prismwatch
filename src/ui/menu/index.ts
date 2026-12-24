@@ -19,7 +19,7 @@ import { createGoals } from './goals';
 import { createGuide } from './guide';
 import { createHome } from './home';
 import { calls, groupOf, GROUPS, landing, mustChoose, openTabs, seenId, unexplained, waits, type Group, type Tab } from './logic';
-import { createMoment } from './moment';
+import { createMoment, firstSet } from './moment';
 import { createOpening } from './opening';
 import { FLOAT_MS, amount, coinPic, counter, fill, keyed, replay, type Ctx, type Screen } from './parts';
 import { framePixels } from './sprite';
@@ -270,6 +270,10 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     foot.replaceChildren(...(action ? [action] : []));
     body.scrollTop = top;
     sheet.draw();
+    // Wear and merge can open a growth moment after closing the sheet.
+    if (meta.info.sets.some(row => row.pieces === 6) && !meta.save.seen.includes('first-full-set')) queueMicrotask(() => {
+      if (!root.hidden && results.el.hidden && moment.el.hidden && opening.el.hidden && choice.el.hidden && ask.el.hidden) firstSet(ctx);
+    });
     if (key) focusKey(key);
     burst(frame);
     if (place === 'items' || place === 'crates') snapParts(meta, frame, before, armed);

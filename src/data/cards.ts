@@ -168,6 +168,16 @@ const all: readonly CardDef[] = [
   mod('shield-pylon', 'scrap-trap', 'Scrap trap', 'Shield bursts leave 3 more mines', { mines: 3, mineDamage: 10 }),
   mod('shield-pylon', 'rebound', 'Rebound', 'Shield bursts fire 8 more small missiles', { minis: 8, miniDamage: 6 }),
 
+  mod('ray-gun', 'moon-rings', 'Moon rings', 'Ray Gun fires 1 more ring', { count: 1 }, 'epic'),
+  mod('ray-gun', 'glow-paint', 'Glow paint', 'Rings set machines on fire', { burnDps: 8, burnTicks: 120 }),
+  mod('ray-gun', 'ring-static', 'Ring static', 'Ring hits jump to one more target', { jumps: 1 }),
+  mod('ray-gun', 'radio-star', 'Radio star', 'Every 4th ring hits 3 times as hard', { every: 4, everyMul: 3 }),
+
+  mod('sonic-horn', 'brass-section', 'Brass section', 'Sonic Horn sends 1 more wave', { count: 1 }, 'epic'),
+  mod('sonic-horn', 'big-bell', 'Big bell', 'Sound waves are wider', { width: 24 }),
+  mod('sonic-horn', 'megaphone', 'Megaphone', 'Waves push machines 12 farther', { push: 12 }),
+  mod('sonic-horn', 'loose-screws', 'Loose screws', 'Waves shake off more armour', { shake: 0.25 }),
+
   // After wave 5. A friend, so nothing here has a price.
   // A card that counts twice or three times, but fits only once, turns the rest into these.
   ...([...FAMILY_IDS, 'plain'] as const).map((family): CardDef => ({ id: `spare-${family}`, name: 'More power', text: '+20% damage', spare: true, rarity: 'common', weight: 0, maxCopies: 99, effect: stat('damage', 0.2) })),

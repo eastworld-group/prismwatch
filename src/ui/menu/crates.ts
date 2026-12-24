@@ -1,5 +1,5 @@
 import type { CrateId, ItemTier } from '../../contracts';
-import { CHEST_GUN, CRATES, MILESTONES } from '../../data';
+import { CHEST_GUN, CRATES, MILESTONES, WONDER_TIER } from '../../data';
 import { button, h } from '../game/dom';
 import { tierName } from './inventory';
 import { crateQueue, unexplained } from './logic';
@@ -14,13 +14,16 @@ export function createCrates(ctx: Ctx): Screen {
 
   function crateCard(id: CrateId, total: number): HTMLElement {
     const { save, info } = meta, def = CRATES[id], have = save.crates[id], cost = info.crateCost[id];
-    const odds = h('ul', 'pm-odds', ...info.chests.odds[id].map((share, i) => {
+    const chance = (share: number, i: number) => {
       if (!share) return null;
       const el = h('li', '', h('strong', '', tierName((i + 1) as ItemTier)), h('span', '', `${share}%`));
       el.dataset['tier'] = String(i + 1);
       el.setAttribute('aria-label', `${tierName((i + 1) as ItemTier)}, ${share} percent`);
       return el;
-    }));
+    };
+    const odds = h('ul', 'pm-odds', ...info.chests.odds[id].map(chance)), { wonder } = info;
+    const wonders = wonder.open ? h('ul', 'pm-odds pm-wonder-odds', ...wonder.odds[id].map((share, i) => chance(share, WONDER_TIER - 1 + i))) : null;
+    const sure = wonder.open && def.pity !== null ? h('p', 'pm-pity', `Legendary within ${wonder.within[0]}, Mythic within ${wonder.within[1]}`) : null;
     const open = have
       ? keyed(button(total === 1 ? 'pw-plate pw-main' : 'pw-plate pw-side', () => { ctx.sound('tap'); ctx.openCrates(Array<CrateId>(have).fill(id)); }, 'Open'), `open-${id}`)
       : buyButton(ctx, 'Buy', `Buy a ${def.name}`, cost, () => { ctx.burst(`crate-${id}`); ctx.act({ kind: 'buy-crate', crate: id }, 'buy'); ctx.guard(); }, `buy-${id}`, 'pw-side');
@@ -28,7 +31,7 @@ export function createCrates(ctx: Ctx): Screen {
     const weapon = id === CHEST_GUN.sure ? h('strong', 'pm-guarantee', 'One weapon inside') : null;
     const when = info.pity <= 1 ? 'next chest' : `within ${info.pity} chests`;
     return keyed(h('section', `pm-crate ${have ? 'have' : ''}`, h('h2', '', def.name), h('div', 'pm-crate-art', cratePic(id), have ? h('span', 'pm-count', `x${have}`) : null),
-      h('p', 'pm-contents', `${def.pieces} items`, weapon), odds, h('p', 'pm-pity', def.pity === null ? '' : `Tier ${tierName(info.chests.sure)} or better ${when}`), open), `crate-${id}`);
+      h('p', 'pm-contents', `${def.pieces} items`, weapon), h('div', 'pm-all-odds', odds, wonders), h('div', '', h('p', 'pm-pity', def.pity === null ? '' : `Tier ${tierName(info.chests.sure)} or better ${when}`), sure), open), `crate-${id}`);
   }
 
   return {
@@ -40,6 +43,7 @@ export function createCrates(ctx: Ctx): Screen {
       return {
         body: [introLine(intro), h('p', 'pm-chest-level', h('strong', '', `Chest level ${chests.level}`), left ? ` · Win ${left} more stage${left === 1 ? '' : 's'} for better odds` : ' · Best odds'), h('div', 'pm-crates', ...(Object.keys(CRATES) as CrateId[]).map(id => crateCard(id, queue.length))),
           meta.info.gun ? h('p', 'pm-weapon-odds', meta.info.outfit.build === 2 ? 'Special weapons come from merging.' : `${CHEST_GUN.held}% of weapons match the one you hold.`) : null,
+          meta.info.wonder.open ? null : h('p', 'pm-dim', `From stage ${meta.info.wonder.from} on, chests can also hold Legendary and Mythic items.`),
           h('p', 'pm-dim', `Earn chests from missions and the first time you clear waves ${WAVES_TEXT} of each stage.`)],
         foot: queue.length > 1 ? h('div', 'pm-foot pm-foot-row', keyed(button('pw-plate pw-main', () => { ctx.sound('tap'); ctx.openCrates(queue); }, `Open all ${queue.length}`), 'open-all')) : null,
       };

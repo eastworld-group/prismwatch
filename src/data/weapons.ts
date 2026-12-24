@@ -115,6 +115,26 @@ export const WEAPONS: readonly WeaponDef[] = [
       { text: 'The burst leaves three mines', behaviour: 'minefield', stats: { power: 1, cooldown: 180, barrier: 12, barrierMax: 40, burst: 38, slow: 0.6, slowTicks: 120, mines: 3, mineDamage: 15 } },
     ],
   },
+  {
+    id: 'ray-gun', name: 'Ray Gun', colour: 'green', role: 'damage', range: 900,
+    job: 'Rings that grow and pass through',
+    ranks: [
+      { text: 'Fires a glowing ring that grows on its way', stats: { power: 1, cooldown: 84, count: 1, damage: 15, speed: 8, width: 18, grow: 0.54 } },
+      { text: 'One more ring follows', behaviour: 'follow', stats: { power: 1, cooldown: 84, count: 2, damage: 15, speed: 8, width: 18, grow: 0.54 } },
+      { text: 'Brighter rings hit harder', stats: { power: 1, cooldown: 80, count: 2, damage: 21, speed: 8.5, width: 20, grow: 0.6 } },
+      { text: 'Rings slow what they pass through', behaviour: 'haze', stats: { power: 1, cooldown: 76, count: 2, damage: 27, speed: 8.5, width: 20, grow: 0.6, slow: 0.35, slowTicks: 70 } },
+    ],
+  },
+  {
+    id: 'sonic-horn', name: 'Sonic Horn', colour: 'blue', role: 'control', range: 700,
+    job: 'Sound waves that push back',
+    ranks: [
+      { text: 'A sound wave pushes machines back and shakes armour loose', stats: { power: 1, cooldown: 108, count: 1, damage: 17, speed: 9, width: 42, grow: 0.36, push: 22, shake: 0.3 } },
+      { text: 'Machines stay dizzy and slow for a moment', behaviour: 'dizzy', stats: { power: 1, cooldown: 108, count: 1, damage: 22, speed: 9, width: 42, grow: 0.36, push: 26, shake: 0.35, slow: 0.3, slowTicks: 60 } },
+      { text: 'Louder waves reach wider', stats: { power: 1, cooldown: 102, count: 1, damage: 30, speed: 9.5, width: 50, grow: 0.42, push: 30, shake: 0.4, slow: 0.3, slowTicks: 70 } },
+      { text: 'One more wave follows', behaviour: 'encore', stats: { power: 1, cooldown: 102, count: 2, damage: 30, speed: 9.5, width: 50, grow: 0.42, push: 30, shake: 0.5, slow: 0.35, slowTicks: 80 } },
+    ],
+  },
 ];
 
 /** Defaults shared by rank, trait, card and skill effects. */
@@ -124,6 +144,12 @@ export const COMBAT = {
   beamPeriod: 6, pullTicks: 90, echoTicks: 45, salvoDelay: 24,
   mineTicks: 60, mineRadius: 85, pullRadius: 110, jumpRange: 130, jumpShare: 0.5,
   freezeTicks: 45, slowTicks: 60, burnTicks: 90,
+  /** Ticks between two rings, or two sound waves, of one shot. */
+  ringDelay: 11, waveDelay: 14,
+  /** How far the ends of a sound wave hang back, as a share of its half width. */
+  waveCurve: 0.42,
+  /** A boss keeps at least this much of its armour, however much it is shaken. */
+  bossArmour: 0.5,
   bladeSpread: 0.055, boulderSpread: 0.3, boulderClimb: 0.7, rocketSpread: 0.4,
   /** Where helper shots circle while nothing is in reach, and for how many ticks in all before they fly off. */
   waiting: { ticks: 180, x: 270, y: 330, near: 90, step: 28, rings: 5, turn: 0.12 },

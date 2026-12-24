@@ -67,6 +67,11 @@ export interface SaveV5 {
   readonly opened: number;
   /** Prime chests since the last sure piece, see `SURE`. */
   readonly sinceEpic: number;
+  /** Prime chests since the last Legendary and since the last Mythic piece, see `WONDER`. Missing in older saves. */
+  readonly sinceLegend: number;
+  readonly sinceMyth: number;
+  /** Mixed from the seeds of all runs, so that two players never pull the same Legendary from the same chest. Missing in older saves. */
+  readonly luck: number;
   /** Milestone crates already paid, as "stage:wave". */
   readonly milestones: readonly string[];
   /** When the patrol was last emptied, in milliseconds, or 0 before it opens. */
@@ -77,10 +82,12 @@ export interface SaveV5 {
   readonly achievements: readonly string[];
   /** Lifetime counts that achievements read. */
   readonly counts: Readonly<Record<string, number>>;
-  /** The family every run starts with, once the first chapter is won. Missing in older saves. */
+  /** The family every run starts with, once stage 10 is won. Missing in older saves. */
   readonly colour: FamilyId | null;
   readonly ascension: number;
   readonly ascensionBest: number;
+  /** He had Ascension when it still opened after stage 30, and keeps it. Missing in older saves, where the wins decide. */
+  readonly ascensionKept?: boolean;
   /** Hints and unlock notices already shown. */
   /** Numbers of the last runs that were paid, newest first. */
   readonly paid: readonly number[];
