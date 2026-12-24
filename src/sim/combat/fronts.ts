@@ -67,7 +67,10 @@ export function flyFront(run: Battle, i: number, stats: Stats, sound: boolean) {
   // Only once every hit has burst, so all of them find their neighbours where they were.
   for (const j of pushed) if (e.hp[j]! > 0) lift(run, j, stats.push!);
   if (pushed.length) run.grid.rebuild();
-  if (flight.broken && flight.age && crown(run, x, y, size) ||
+  // The first machine it meets decides. Without room for a crown the ring flies on as any other.
+  const last = flight.broken && flight.age;
+  if (last) flight.broken = 0;
+  if (last && crown(run, x, y, size) ||
     y < -size || y > FIELD_H + size || x < -size || x > FIELD_W + size) {
     delete blades[id];
     run.removeShot(i);

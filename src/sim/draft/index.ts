@@ -80,6 +80,8 @@ function eligible({ state: s, build }: Run) {
       case 'fusion': return !s.fusions.includes(effect.colour);
       case 'weapon': {
         const stats = weaponStats(build, effect.weapon, ranks.get(effect.weapon)!);
+        // Shaking armour loose helps only while something still wears some.
+        if (effect.add?.shake && !hasArmour(s)) return false;
         return !effect.add?.pierce || (stats.pierce ?? 0) < TUNING.maxEnemies;
       }
       case 'stat': return (effect.stat !== 'energy' || !final) && (effect.stat !== 'skill-rate' || !!s.skill);

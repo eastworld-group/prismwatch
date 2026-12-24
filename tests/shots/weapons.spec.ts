@@ -6,7 +6,7 @@ import { at, fights, kit, listen, lost, open, outside, over, own, ready, saved, 
 
 /** The newest copy that is really on the device. */
 const stored = async (page: Page): Promise<Save> => {
-  const copies = await page.evaluate(() => ['prismwatch.v5.a', 'prismwatch.v5.b'].map((key) => localStorage.getItem(key)));
+  const copies = await page.evaluate(() => ['prismwatch.v6.a', 'prismwatch.v6.b'].map((key) => localStorage.getItem(key)));
   return copies.map(unpack).filter((s) => s !== null).sort((a, b) => b.revision - a.revision)[0]!;
 };
 
@@ -117,11 +117,11 @@ test('a higher unmatched parent cannot be spent by mistake', async ({ page }) =>
   await expect(page.locator('[data-set=rook] .pm-special-recipe')).toContainText('Match their tiers');
 });
 
-test('the newest v5 copy wins and a helper from the weapon set can fly', async ({ page }) => {
+test('the newest copy wins and a helper from the weapon set can fly', async ({ page }) => {
   const current = { ...newSave(), ...kit('rook', 3), revision: 5, runs: 20, stagesWon: STAGES.slice(0, 11).map(s => s.id), heroes: { rook: 1 }, partner: 'rook' } as const;
   await page.addInitScript(([a, b]) => {
-    localStorage.setItem('prismwatch.v5.a', a);
-    localStorage.setItem('prismwatch.v5.b', b);
+    localStorage.setItem('prismwatch.v6.a', a);
+    localStorage.setItem('prismwatch.v6.b', b);
   }, [pack({ ...current, revision: 4, partner: null }), pack(current)] as const);
   const errors = listen(page);
   await page.goto('./');
@@ -167,7 +167,7 @@ test('a save from the version before the items opens without errors and can play
   const save = await saved(page);
   // What was earned is still there: stages, levels, the robot, its weapon and the wall. Weapon levels came back as coins.
   expect(save).toMatchObject({
-    version: 5, runs: 24, stagesWon: [1, 2, 3], guns: ['bram-0', 'hive-0', 'nix-0', 'juno-1'], turrets: { 'cold-lamp': 4 }, crates: { salvage: 1 },
+    version: 6, runs: 24, stagesWon: [1, 2, 3], guns: ['bram-0', 'hive-0', 'nix-0', 'juno-1'], turrets: { 'cold-lamp': 4 }, crates: { salvage: 1 },
     levels: { gun: 9, pack: 7, armour: 8, core: 5, helmet: 4, glove: 3 }, worn: { gun: 'bram-0:4', armour: 'rook-armour:3', helmet: null }, settings: { track: 'neon', music: 0 },
   });
   expect(save.coins).toBeGreaterThan(V3.coins);

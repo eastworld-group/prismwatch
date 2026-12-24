@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { BOOST_IDS, FIELD_W, PROJECTILE_KINDS } from '../../contracts';
 import { BOOST, BOOST_TEXT, RICOCHET, SWARM, TUNING, WEAPONS } from '../../data';
+import { applyEffect } from '../build';
 import { addEnemy, arena, hook } from '../core/fixtures';
 import { step } from '../core/step';
 import { startBoss } from '../foes/boss';
@@ -186,4 +187,27 @@ it('keeps what a card has saved up when the power-up ends', () => {
   tickBoost(run);
   expect(s.boost).toBeNull();
   expect(run.combat.progress.carom[0]!.saved).toBe(saved);
+});
+
+it('adds up the bounces of glove and card, each at its own strength, whichever came first', () => {
+  const glove = { bounces: 1, share: 0.1 }, card = { bounces: 2, share: 0.5 };
+  for (const worn of [[glove, card], [card, glove]]) {
+    const run = arena('popgun'), e = run.state.enemies;
+    for (const params of worn) applyEffect(run.build, { kind: 'behaviour', hook: 'ricochet', params });
+    addEnemy(run, 100, 300, 1e6);
+    ricochet(run, 0, -1, 100, 300, 100);
+    // It hits one after the other. Four machines, so nobody is hit twice in a row.
+    for (const x of [180, 260, 340]) addEnemy(run, x, 300, 1e6);
+    const hits: number[] = [];
+    let before = e.hp.slice(0, 4).reduce((a, b) => a + b);
+    for (let i = 0; i < 400 && run.state.projectiles.count; i++) {
+      flyProjectiles(run);
+      const now = e.hp.slice(0, 4).reduce((a, b) => a + b);
+      if (now < before) hits.push(before - now);
+      before = now;
+    }
+    expect(hits).toHaveLength(3);
+    expect(hits[1]! / hits[0]!).toBeCloseTo(RICOCHET.keeps);
+    expect(hits[2]! / hits[1]!).toBeCloseTo(RICOCHET.keeps * 0.1 / 0.5);
+  }
 });

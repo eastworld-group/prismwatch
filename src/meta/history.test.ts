@@ -60,7 +60,7 @@ it('ignores denied reads and full writes, and makes room for progress first', ()
   expect(meta.exportText()).toBe(before);
   const write = box.setItem;
   box.setItem = (k, v) => {
-    if (k.startsWith('prismwatch.v5') && box.getItem('prismwatch.history')) denied();
+    if (k.startsWith('prismwatch.v6') && box.getItem('prismwatch.history')) denied();
     write(k, v);
   };
   meta.act({ kind: 'settings', settings: { speed: 4 } });

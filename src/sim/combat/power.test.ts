@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { RobotId } from '../../contracts';
 import { POWER, THREATS, TUNING, restingBoss, restingTrait } from '../../data';
+import { applyEffect } from '../build';
 import { createBattle, type Battle } from '../core/battle';
 import { addEnemy, config, hook } from '../core/fixtures';
 import { step } from '../core/step';
@@ -176,4 +177,31 @@ it('gives cards that change the shot', () => {
   for (const id of ['power-burn', 'power-echo'] as const) expect(shoot(id).hurt, id).toBeGreaterThan(plain.hurt * 1.2);
   expect(shoot('power-rush').rush).toBeGreaterThan(plain.rush);
   expect(shoot('power-chain').charge).toBeGreaterThan(plain.charge + 0.3);
+});
+
+it('pulls as far as the Magnet helmet says, and with the Black Hole card the farther reach counts', () => {
+  const card = { reach: 1.9, pull: 90 }, helmet = (n: number) => ({ radius: n, distance: n });
+  let blast = 0;
+  /** How far a machine to the right of the crowd has come closer. The crowd itself is one spot. */
+  const drawn = (away: number, ...worn: Record<string, number>[]) => {
+    const run = field();
+    for (const params of worn) applyEffect(run.build, { kind: 'behaviour', hook: 'power-pull', params });
+    crowd(run);
+    const i = addEnemy(run, 302 + away, 300, 1e6, 'hulk');
+    for (let t = 0; t < 200 && !count(run, 'power-hit'); t++) step(run);
+    const hit = run.events.find(e => e.kind === 'power-hit');
+    blast = hit?.kind === 'power-hit' ? hit.radius : 0;
+    expect(Number.isFinite(run.state.enemies.x[i]!)).toBe(true);
+    return 302 + away - run.state.enemies.x[i]!;
+  };
+  expect(drawn(110)).toBe(0);
+  expect(drawn(110, helmet(155))).toBeGreaterThan(50);
+  expect(drawn(110, helmet(40))).toBe(0);
+  // Either order gives the same, and neither takes anything from the other.
+  // Outside the blast itself. The shot goes off a little below the crowd.
+  const far = blast * 1.5;
+  expect(drawn(far, card)).toBeGreaterThan(50);
+  expect(drawn(far, helmet(40))).toBe(0);
+  expect(drawn(far, helmet(40), card)).toBeCloseTo(drawn(far, card));
+  expect(drawn(far, card, helmet(40))).toBeCloseTo(drawn(far, card));
 });

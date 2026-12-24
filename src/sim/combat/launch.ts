@@ -17,14 +17,15 @@ export function shotDamage(run: Battle, source: number, stats: Stats, amount: nu
   return amount;
 }
 
+/** `piece`: a part of a shot that has been fired already. Its damage is final, and it counts as no new shot. */
 export function launch(run: Battle, source: number, kind: ProjectileKind, enemy: number, amount: number,
-  rank: number, x: number, y: number, secondary = false, lives = 1, dirX = 0, dirY = 0) {
+  rank: number, x: number, y: number, secondary = false, lives = 1, dirX = 0, dirY = 0, piece = false) {
   const { projectiles: p, enemies: e, tick, weapons } = run.state;
   if (kind === 'drone' || kind === 'mini-missile') secondary = true;
   const wall = source >= WALL;
   const stats = wall ? run.turretStats[source - WALL]! : secondary ? weaponStats(run.build, kind === 'blade' ? 'buzz-blade' : 'seeker-missiles', 1) : statsOf(run, source, rank);
-  if (!wall && !secondary) amount = shotDamage(run, source, stats, amount);
-  if (!wall && kind !== 'bounce') run.emit({ tick, kind: 'fire', slot: source, weapon: weapons[source]!.weapon, target: e.id[enemy] ?? 0 });
+  if (!wall && !secondary && !piece) amount = shotDamage(run, source, stats, amount);
+  if (!wall && !piece && kind !== 'bounce') run.emit({ tick, kind: 'fire', slot: source, weapon: weapons[source]!.weapon, target: e.id[enemy] ?? 0 });
   if (p.count === p.capacity) {
     let newest = -1;
     for (let j = 0; j < p.count; j++) {
@@ -60,7 +61,7 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
   p.vy[i] = dy * scale;
   if (kind === 'boulder' || kind === 'ring' || kind === 'wave') run.combat.progress.blades[p.id[i]!] = { age: 0, turn: 0, dx: 0, dy: 0, hit: {} };
   missile(run, i, kind);
-  if (!source && !secondary && kind !== 'bounce') opposite(run, amount, dx, dy);
+  if (!source && !secondary && !piece && kind !== 'bounce') opposite(run, amount, dx, dy);
   if (kind === 'blade') run.combat.progress.blades[p.id[i]!] = throwBlade(p.vx[i]!, p.vy[i]!, stats);
 }
 

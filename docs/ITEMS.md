@@ -62,13 +62,15 @@ From stage 10 on both can come out of any chest, whatever tier is open (`WONDER`
 | Prime chest | 2.5% | 0.8% |
 | Certain within | 50 Prime chests | 150 Prime chests |
 
-The counters are saved (`sinceLegend`, `sinceMyth`) and shown beside the odds. A Mythic resets both. The pull is the biggest moment of the game: dark, light, name, power. A tap skips it.
+The counters are saved (`sinceLegend`, `sinceMyth`) and shown beside the odds. Only Prime chests move them on. A Mythic out of any chest resets both, a Legendary the first. The ordinary guarantee looks at what is really in the chest, so a Legendary or Mythic counts as SS or better.
+
+**Selling never pays for chests.** A spare Legendary brings 4,000 coins and a spare Mythic 10,000 (`SELL`): at every chest level, with all guarantees, what a chest holds sells for at most 70% of its price (`RESALE`). The pull is the biggest moment of the game: dark, light, name, power. A tap skips it.
 
 Every weapon has a Legendary form with a name and one power of its own (`src/data/legends.ts`, `src/sim/combat/legends.ts`, drawn in `src/render/game/legends.ts`). Special weapons have the powers of both parents. Damage of a power is a time, `seconds`: what all weapons together do in that time, so it is worth the same early and late. The other five places only go on with their one number.
 
 | Weapon | Name | Legendary | Mythic |
 | --- | --- | --- | --- |
-| Siege Rocket | **Old Faithful** | Every crater erupts three more times | Five more times, and wider |
+| Siege Rocket | **Old Faithful** | Every crater erupts three more times. Four craters at most, and each one finishes | Five more times, and wider |
 | Boulder Thrower | **The Landslide** | Rocks break in two at the first hit and at the walls | In three |
 | Lance Laser | **Broadway Star** | Every 4 seconds beams draw a star through the crowd | Eight points, and a flash in it |
 | Flame Jet | **The Firebird** | Every 6 seconds a bird of fire sweeps through the crowd | Two birds |

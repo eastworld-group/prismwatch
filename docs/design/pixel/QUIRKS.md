@@ -37,7 +37,7 @@ Asked for by the player: weapons and armour with character, and a real reward fo
 | Nix | Golden shots throw a spare blade | One city hit a wave was only a trick | Every 40th kill pulls energy out of the hat | The skill leaves a small black hole | Every 2nd shot also flies the other way |
 | Hive | Power Shots call 4 missiles | City hits send out 3 missiles | A drone brings 1 repair every 20 s | Each skill adds a drone until the wave ends | Every 10th missile is a giant |
 | Isla | Power Shots leave frost mist | The first city hit of a wave freezes everything near it | Every 20th frozen kill repairs 2 | The skill slows everything for 2 s | An icicle falls from the sky every 12 s |
-| Bram | Power Shots make the wall guns fire along | 20 wall gun kills put a shield on the city | Repairs speed up the wall guns for 5 s | The skill hardens the city for 3 s | A toolbox falls on the strongest machine every 15 s |
+| Bram | Power Shots make the wall guns fire along | 20 wall gun kills put a shield on the city | Repairs speed up the wall guns for 5 s | The skill hardens the city and its shield for 3 s | A toolbox falls on the strongest machine every 15 s |
 | Cosmo | Power Shots bounce once off the sky's edge | Low machines float for 1 s every 12 s | Every boss mark hit repairs 2 | The skill loads 25% faster against bosses | A comet crosses the sky every 20 s |
 
 ## Sets: 2, 4 and all 6

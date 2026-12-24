@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ITEM_TIERS, SETS, SLOTS, type CardEffect, type CardId, type MetaAction, type RunResult, type Save } from '../contracts';
-import { LESSON, lessonOf, ECONOMY, PLANS_FROM, SCAR, LOOT, slotCost, STAGES, starPay, STAR_FAMILY, STAR_GOALS, MILESTONES, SLOT_MAX, SLOT_DEFS, turretCost, TURRET_MAX, TURRETS } from '../data';
+import { LESSON, lessonOf, ECONOMY, PLANS_FROM, SCAR, LOOT, slotCost, STAGES, starPay, STAR_FAMILY, STAR_GOALS, MILESTONES, ORDERS, SLOT_MAX, SPECIAL_FROM, SLOT_DEFS, turretCost, TURRET_MAX, TURRETS } from '../data';
 import { Rng } from '../sim/rng';
 import { power } from './config';
 import { openCrate } from './rewards';
@@ -9,6 +9,8 @@ import { infoFor } from './info';
 import { clean, loadSave, newSave, pack, toText, type Box } from './save';
 
 const options = { stage: 1, endless: false, seed: 17 };
+/** The sets there were in version 5. */
+const OLD_SETS = ['rook', 'juno', 'nix', 'hive', 'isla', 'bram'] as const;
 const rich = (extra: Partial<Save> = {}): Save => ({ ...newSave(), runs: 6, coins: 100000, ...extra });
 function result(s: Save, wavesCleared: number, extra: Partial<RunResult> = {}): RunResult {
   return {
@@ -278,18 +280,50 @@ describe('storage', () => {
     expect(createMeta(box).save).toEqual(m.save);
   });
 
+  it('takes over everything of a version 5 save, and an open tab of that version cannot shorten the new one', () => {
+    const v5 = {
+      version: 5, revision: 912, coins: 48210, runs: 240, stagesWon: Array.from({ length: 30 }, (_, i) => i + 1), stars: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i + 1, i % 2 ? [0, 2] : [0, 1, 2]])),
+      bestWave: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i + 1, 15])), losses: {}, scars: {}, bossLeft: {}, bestEndless: 41, turrets: { 'cold-lamp': 9 }, pads: ['cold-lamp', null, null, null],
+      levels: { gun: 60, helmet: 41, armour: 38, glove: 35, core: 33, pack: 44 },
+      worn: { gun: 'hive-2:7', helmet: 'isla-helmet:7', armour: 'rook-armour:6', glove: 'juno-glove:5', core: 'bram-core:7', pack: 'nix-pack:4' },
+      bag: Object.fromEntries(OLD_SETS.flatMap((set, i) => ['0', '1', '2', 'helmet', 'armour', 'glove', 'core', 'pack'].flatMap(slot => ITEM_TIERS.slice(slot === '2' ? SPECIAL_FROM - 1 : 0, 7).map(tier => [`${set}-${slot}:${tier}`, 1 + (i + tier) % 3])))),
+      form: 7, guns: ['hive-0', 'hive-2', 'rook-0', 'rook-1', 'rook-2', 'juno-0', 'juno-1', 'juno-2', 'nix-0', 'nix-1', 'nix-2', 'hive-1', 'isla-0', 'isla-1', 'isla-2', 'bram-0', 'bram-1', 'bram-2'],
+      heroes: { rook: 4, hive: 5, isla: 2 }, partner: 'hive', goal: 'isla', crates: { salvage: 7, prime: 5 }, opened: 610, sinceEpic: 6, milestones: ['1:3', '30:15'], patrolSince: 1790000000000,
+      orders: ORDERS.slice(0, 3).map(o => ({ id: o.id, progress: 0 })), ordersDone: 88, achievements: ['slotMax-5'], counts: { kills: 91234, bosses: 77 }, colour: 'fire', ascension: 3, ascensionBest: 4,
+      paid: [11, 12, 13], seen: ['feature-crates', 'feature-ascension'], settings: { ...newSave().settings, speed: 4, music: 0 },
+    };
+    const box = memory(), text = pack(asSave(v5));
+    box.data.set('prismwatch.v5.b', text);
+    const m = createMeta(box), same = { ...v5, version: 6, revision: 1 };
+    expect(m.save).toEqual({ ...m.save, ...same });
+    expect(m.save.ascensionKept).toBe(true);
+    expect([m.info.features.ascension, m.save.sinceLegend, m.save.sinceMyth]).toEqual([true, 0, 0]);
+    // The text he may have copied out of the older game works too.
+    expect(createMeta(memory()).importText(toText(asSave(v5)))).toBe(true);
+    // Something only this version knows, then the older tab writes again with a much higher number.
+    const found = { ...m.save, revision: 2, bag: { ...m.save.bag, 'cosmo-0:9': 1 }, sinceMyth: 40 } as Save;
+    box.data.set('prismwatch.v6.a', pack(found));
+    expect(box.data.get('prismwatch.v5.b')).toBe(text);
+    box.data.set('prismwatch.v5.a', pack(asSave({ ...v5, revision: 5000, coins: 1 })));
+    m.act({ kind: 'seen', id: 'x' });
+    for (const s of [m.save, loadSave(box), createMeta(box).save]) {
+      expect(s).toMatchObject({ sinceMyth: 40, bag: { 'cosmo-0:9': 1, 'hive-2:7': 2 } });
+      expect(s.coins).toBeGreaterThanOrEqual(48210);
+    }
+  });
+
   it('falls back to the previous valid copy and rejects damaged, partial or foreign text', () => {
     const box = memory(), m = createMeta(box);
     m.act({ kind: 'seen', id: '⚙ é' });
     m.act(speed);
-    box.data.set('prismwatch.v5.a', box.data.get('prismwatch.v5.a')!.slice(0, -2));
+    box.data.set('prismwatch.v6.a', box.data.get('prismwatch.v6.a')!.slice(0, -2));
     expect(loadSave(box)).toMatchObject({ revision: 1, seen: ['⚙ é'] });
     const other = createMeta(memory());
     expect(other.importText(m.exportText())).toBe(true);
     expect(other.save).toEqual({ ...m.save, revision: 1 });
     const before = other.save;
     for (const text of ['', 'unknown', m.exportText().slice(3), toText(asSave({ version: 2 })),
-      toText(asSave({ ...m.save, version: 6 })), toText(asSave({ ...m.save, levels: {} }))]) {
+      toText(asSave({ ...m.save, version: 7 })), toText(asSave({ ...m.save, levels: {} }))]) {
       expect(other.importText(text)).toBe(false);
       expect(other.save).toBe(before);
     }
@@ -393,7 +427,7 @@ describe('save upgrades', () => {
         for (const fork of [0, 1]) {
           const set = fork && level >= 11 ? second : first;
           const s = clean({ ...old, path, paths: { [path]: level }, forks: { [path]: [fork] } })!;
-          expect(s).toMatchObject({ version: 5, revision: 4, coins: 120, form: tier, achievements: ['slotMax-5'],
+          expect(s).toMatchObject({ version: 6, revision: 4, coins: 120, form: tier, achievements: ['slotMax-5'],
             levels: { gun: 9, pack: 11, armour: 12, core: 13, helmet: 14, glove: 15 },
             worn: { gun: `${set}-0:${tier}`, pack: level >= 8 ? `${set}-pack:${tier - 1}` : 'hive-pack:3',
               armour: 'rook-armour:1', core: 'isla-core:4', helmet: 'bram-helmet:5', glove: 'juno-glove:2' } });
@@ -535,7 +569,7 @@ it('retains a damaged old save through storage and refunds weapon levels only on
   box.data.set('prismwatch.v2.b', pack({ version: 3, revision: 3, coins: 17, paths: { blade: 11 }, parts: { loader: null },
     weapons: { 'buzz-blade': { level: 3 } }, gear: { 'recycler:1': 2 }, settings: null, crates: false } as unknown as Save));
   const meta = createMeta(box);
-  expect(meta.save).toMatchObject({ version: 5, coins: 67, worn: { gun: 'nix-0:3' }, bag: { 'nix-core:1': 2 } });
+  expect(meta.save).toMatchObject({ version: 6, coins: 67, worn: { gun: 'nix-0:3' }, bag: { 'nix-core:1': 2 } });
   meta.act({ kind: 'seen', id: 'saved' });
   expect(loadSave(box)).toEqual(meta.save);
 });

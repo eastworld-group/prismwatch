@@ -47,28 +47,30 @@ export function openCrate(save: Save, crate: CrateId) {
   if (!Object.hasOwn(CRATES, crate) || !save.crates[crate]) return null;
   const def = CRATES[crate], level = chestLevel(save.stagesWon.length), best = SURE[level]!, rng = new Rng(save.opened), drops: ItemKey[] = [];
   const sets = setsAt(save.stagesWon.length + 1);
-  let sure = false;
+  const forced = !!def.pity && save.sinceEpic + 1 >= def.pity;
   for (let i = 0; i < def.pieces; i++) {
     let tier = rollTier(rng, def.odds[level]!);
-    if (def.pity && save.sinceEpic + 1 >= def.pity && !sure && i === def.pieces - 1) tier = Math.max(tier, best) as ItemTier;
-    sure ||= tier >= best;
+    if (forced && i === def.pieces - 1 && !drops.some(key => tierOf(key) >= best)) tier = Math.max(tier, best) as ItemTier;
     drops.push(drop(rng, save, sets[rng.int(sets.length)]!, tier, crate === CHEST_GUN.sure && !i ? 'gun' : undefined));
   }
-  const s: Draft = {
-    ...save, crates: { ...save.crates, [crate]: save.crates[crate] - 1 }, opened: save.opened + 1,
-    sinceEpic: crate === 'salvage' ? save.sinceEpic : sure ? 0 : save.sinceEpic + 1,
-  };
   if (wonders(save)) {
     const [legend, myth] = WONDER.odds[crate], luck = new Rng((save.luck ^ Math.imul(save.opened + 1, 0x9e3779b1)) >>> 0), roll = luck.float() * 100;
     const due = (since: number, i: 0 | 1) => crate === 'prime' && since + 1 >= WONDER.within[i];
     const tier = roll < myth || due(save.sinceMyth, 1) ? 9 : roll < myth + legend || due(save.sinceLegend, 0) ? 8 : null;
-    if (crate === 'prime') { s.sinceLegend = tier ? 0 : save.sinceLegend + 1; s.sinceMyth = tier === 9 ? 0 : save.sinceMyth + 1; }
     if (tier) {
       // A prime chest keeps its one weapon: a wonder of another kind takes the last place instead.
       const weapon = luck.int(100) < WONDER.weapon, others = places(save).filter(slot => slot !== 'gun');
       drops[weapon && crate === CHEST_GUN.sure ? 0 : drops.length - 1] = drop(luck, save, sets[luck.int(sets.length)]!, tier, weapon ? 'gun' : others[luck.int(others.length)]!);
     }
   }
+  // Only what is really in the chest counts. Prime chests move the counters on, a find resets them wherever it comes from.
+  const found = Math.max(...drops.map(tierOf)), prime = crate === 'prime', counts = prime && wonders(save);
+  const s: Draft = {
+    ...save, crates: { ...save.crates, [crate]: save.crates[crate] - 1 }, opened: save.opened + 1,
+    sinceEpic: !prime ? save.sinceEpic : found >= best ? 0 : save.sinceEpic + 1,
+    sinceLegend: found >= WONDER_TIER ? 0 : save.sinceLegend + Number(counts),
+    sinceMyth: found > WONDER_TIER ? 0 : save.sinceMyth + Number(counts),
+  };
   receive(s, drops);
   return { save: s, drops };
 }

@@ -4,7 +4,11 @@ import { gunWeapon, ITEMS, LEGENDS, powersOf, SET_DEFS, TUNING } from '../../dat
 import { applyEffect } from '../build';
 import type { Battle } from '../core/battle';
 import { addEnemy, arena } from '../core/fixtures';
+import { spawnEnemy } from '../core/spawning';
 import { step } from '../core/step';
+import { launch } from './launch';
+import { blastOff, breakRock, crater, crown, legends } from './legends';
+import { flyProjectiles } from './projectiles';
 
 const { gun } = TUNING;
 
@@ -192,4 +196,133 @@ it('starts more powers in a special weapon, and calls none without anything to h
   const empty = armed('juno', 0);
   empty.state.enemies.count = 0;
   expect(count(empty, 'star', 600)).toBe(0);
+});
+
+describe('what a second look found', () => {
+  const field = (weapon: Parameters<typeof arena>[0], set: SetId, build: 0 | 1, tier: 0 | 1 = 0) => {
+    const run = arena(weapon);
+    for (const p of powersOf({ set, slot: 'gun', build }, (8 + tier) as ItemTier)) applyEffect(run.build, p.effect);
+    run.state.weapons[0]!.cooldown = 1e9;
+    return run;
+  };
+
+  it('breaks rocks into pieces that are no new shots: no second critical hit, none used up', () => {
+    const run = field('siege-rocket', 'rook', 1), { projectiles: p } = run.state;
+    applyEffect(run.build, { kind: 'behaviour', hook: 'tenth-shot', params: { every: 2, multiplier: 10 } });
+    run.shotCount = 1;
+    launch(run, 0, 'boulder', -1, 100, 1, 270, 500, false, 1, 0, -1);
+    expect(p.damage[0]).toBe(1000);
+    const events = run.events.length;
+    breakRock(run, 0, 100);
+    breakRock(run, 0, 72);
+    expect(p.count).toBe(3);
+    // The shares of the pieces and of what is left add up to less than one rock and a half, never to ten.
+    for (let i = 0; i < 3; i++) expect(p.damage[i]).toBeLessThan(1000);
+    expect(run.shotCount).toBe(2);
+    expect(run.events.slice(events).filter(e => e.kind === 'fire')).toEqual([]);
+    for (let i = 1; i < 3; i++) expect(p.size[i]).toBeGreaterThan(0);
+  });
+
+  it('gives a new machine all its armour, whoever had its place before', () => {
+    const run = arena(), i = addEnemy(run, 100, 100);
+    run.state.enemies.shaken[i] = 1;
+    run.removeEnemy(i);
+    expect(run.state.enemies.shaken[spawnEnemy(run, 0, 100, 100)]).toBe(0);
+  });
+
+  it.each([['sonic-horn', 'cosmo', 'dance'], ['cryo-beam', 'isla', 'palace']] as const)('%s lets go of a machine that has left the field meanwhile', (weapon, set, kind) => {
+    const run = field(weapon, set, 1), { enemies: e } = run.state, y = kind === 'palace' ? LEGENDS.isla[1].effect[0]! : null;
+    const wall = y?.kind === 'behaviour' ? y.params.y! : 400, i = addEnemy(run, 200, wall, 1e6, 'hulk');
+    e.y[i] = e.prevY[i] = wall - 24;
+    if (kind === 'dance') run.combat.progress.clocks['legend-dance'] = 1e6; else run.combat.progress.clocks['legend-palace'] = 1e6;
+    if (kind === 'dance') blastOff(run);
+    // The third tick: held, but not yet cooled by the wall.
+    for (let t = 0; t < 40 && e.slow[i] !== 0; t++) { legends(run); run.state.tick++; }
+    expect(e.slow[i]).toBe(0);
+    e.cryoUntil[i] = 0;
+    // A push throws it off the top.
+    e.y[i] = e.prevY[i] = -40;
+    legends(run);
+    expect(e.slow[i]).toBe(1);
+    expect(run.combat.progress.stopped).toEqual([]);
+  });
+
+  it('keeps a frozen machine frozen when the dance is over', () => {
+    const run = field('sonic-horn', 'cosmo', 1), { enemies: e } = run.state, i = addEnemy(run, 200, 300, 1e6);
+    run.combat.progress.clocks['legend-dance'] = 1e6;
+    blastOff(run);
+    legends(run);
+    e.frozenUntil[i] = 500;
+    run.combat.progress.marvels.length = 0;
+    legends(run);
+    expect(e.slow[i]).toBe(0);
+  });
+
+  it('has four craters at most, and every one of them finishes its eruptions', () => {
+    for (const tier of [0, 1] as const) {
+      const run = field('siege-rocket', 'rook', 0, tier), { marvels } = run.combat.progress, born = new Map<number, number>(), power = LEGENDS.rook[0].effect[tier]!;
+      const { most, bursts } = power.kind === 'behaviour' ? power.params : {};
+      addEnemy(run, 100, 100, 1e9);
+      for (let n = 0; n < 6; n++) crater(run, 60 + n * 60, 300);
+      expect(marvels).toHaveLength(most!);
+      for (let t = 0; t < 400; t++) {
+        const from = run.events.length;
+        crater(run, 300, 400);
+        const now = run.combat.progress.marvels.filter(m => m.kind === 'geyser' && m.left > 0);
+        expect(now.length).toBeLessThanOrEqual(most!);
+        const ids = new Map(now.map(m => [`${m.x}:${m.y}`, m.id]));
+        legends(run);
+        run.state.tick++;
+        for (const e of run.events.slice(from)) if (e.kind === 'splash') { const id = ids.get(`${e.x}:${e.y}`); if (id !== undefined) born.set(id, (born.get(id) ?? 0) + 1); }
+      }
+      const done = [...born].filter(([id]) => !run.combat.progress.marvels.some(m => m.id === id));
+      expect(done.length).toBeGreaterThanOrEqual(most!);
+      // The ones that share a spot count together, so only the first four are looked at one by one.
+      for (const [, n] of done.slice(0, 4)) expect(n).toBe(bursts);
+    }
+  });
+
+  it('hurts both machines that bump into each other in the dance, whoever comes first', () => {
+    const power = LEGENDS.cosmo[1].effect[0]!, { reach, sway, beat } = (power.kind === 'behaviour' ? power.params : {}) as Record<string, number>;
+    for (const swap of [false, true]) {
+      const run = field('sonic-horn', 'cosmo', 1), { enemies: e } = run.state;
+      run.combat.progress.clocks['legend-dance'] = 1e6;
+      const a = addEnemy(run, 0, 300, 1e6), b = addEnemy(run, 0, 300, 1e6);
+      blastOff(run);
+      const m = run.combat.progress.marvels[0]!;
+      m.age = 2 * beat! - 1;
+      // Too far apart before this step, and near enough after it.
+      const step = e.id[a]! % 2 ? 1 : -1, gap = reach! + sway!;
+      expect(e.id[b]! % 2).not.toBe(e.id[a]! % 2);
+      e.x[a] = 270 - step * gap / 2;
+      e.x[b] = 270 + step * gap / 2;
+      if (swap) for (const column of [e.x, e.id]) [column[a], column[b]] = [column[b]!, column[a]!];
+      legends(run);
+      expect(Math.abs(e.x[a]! - e.x[b]!)).toBeLessThan(reach!);
+      expect(e.hp[a]).toBeLessThan(1e6);
+      expect(e.hp[b]).toBe(e.hp[a]);
+    }
+  });
+
+  it('decides about a crown at the first machine, and never sets one down in empty air', () => {
+    const run = field('ray-gun', 'cosmo', 0), { projectiles: p } = run.state;
+    crown(run, 100, 100, 50);
+    addEnemy(run, gun.x, 600, 1e6);
+    run.grid.rebuild();
+    launch(run, 0, 'ring', 0, 10, 1, gun.x, gun.y, false, 1, 0, -1);
+    run.combat.progress.blades[p.id[0]!]!.broken = 1;
+    while (p.count && p.y[0]! > 500) flyProjectiles(run);
+    expect(p.count).toBe(1);
+    // Now there is room again, but its chance is gone.
+    run.combat.progress.marvels.length = 0;
+    while (p.count) flyProjectiles(run);
+    expect(run.combat.progress.marvels).toHaveLength(0);
+  });
+
+  it('forgets a machine that fell out of a black hole once it is gone', () => {
+    const run = arena(), i = addEnemy(run, 100, 100), id = run.state.enemies.id[i]!;
+    run.combat.progress.vanished.add(id).add(999);
+    run.removeEnemy(i);
+    expect([...run.combat.progress.vanished]).toEqual([999]);
+  });
 });

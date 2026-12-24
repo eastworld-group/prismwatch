@@ -1,4 +1,4 @@
-import { cityHit, finishSkill, protect, repaired, skillQuirk, skillRate } from './quirks';
+import { cityHit, finishSkill, hardened, protect, repaired, skillQuirk, skillRate } from './quirks';
 import { gripOn } from '../foes/fall';
 import { FIELD_W } from '../../contracts';
 import { COMBAT, POWER, TUNING } from '../../data';
@@ -42,6 +42,7 @@ export const hitGrowth = (run: Battle) => 1 + TUNING.hitGrowth.step * Math.max(0
 /** What is left of a hit after the barrier. The barrier feels the full strength of late hits, or it would swallow whole waves. */
 export function absorb(run: Battle, amount: number, x: number): number {
   const { state: s, combat: { progress } } = run;
+  amount = hardened(run, amount);
   const b = s.barrier;
   if (!b || amount <= 0) return protect(run, amount, x);
   const blocked = Math.min(b.hp, amount);

@@ -124,9 +124,16 @@ const FORTRESS = steps([[0.3, 20], [0.5, 35], [0.75, 50], [1, 80], [1.3, 110], [
   ([p, hp]) => both(stat('turret-power', p), flat('base-hp', hp)));
 const VOLCANO = steps([[1, 44], [1, 56], [1, 70], [1, 90], [2, 90], [2, 108], [3, 120], [3, 132], [4, 132]] as PerTier<Pair>, ([n, w]) => `${many(n, 'burning rock')}, ${w} wide, with a huge blast`,
   ([n, w]) => gun('siege-rocket', { splash: 1.4 }, { roll: w, shove: 40 + w / 3, count: n - 1, burnDps: 14, burnTicks: 40 }));
-const RINGS = steps([[1, 0.8], [1, 1], [2, 1], [2, 1.2], [3, 1.25], [4, 1.3], [5, 1.45], [6, 1.55], [7, 1.7]] as PerTier<Pair>, ([n, w]) => `${many(n, 'ring')}, ${Math.round(150 * w)} wide at the top`,
+/** What the Ray Gun of Cosmo adds to the growth of its rings. */
+const GROWTH: PerTier<number> = [1.06, 1.12, 1.18, 1.25, 1.33, 1.42, 1.55, 1.7, 1.9];
+/** How wide a ring or a wave has become when it reaches the top of the field, with the numbers the battle uses. */
+function wideAtTop(weapon: WeaponId, w: number, growth = 1) {
+  const { width, grow, speed } = WEAPONS.find(d => d.id === weapon)!.ranks[0]!.stats;
+  return Math.round(2 * w * (width! + grow! * growth * TUNING.gun.y / speed!));
+}
+const RINGS = steps([[1, 0.8], [1, 1], [2, 1], [2, 1.2], [3, 1.25], [4, 1.3], [5, 1.45], [6, 1.55], [7, 1.7]] as PerTier<Pair>, ([n, w], t) => `${many(n, 'ring')}, ${wideAtTop('ray-gun', w, GROWTH[t - 1])} wide at the top`,
   ([n, w]) => gun('ray-gun', { width: w, grow: w }, { count: n - 1 }));
-const WAVES = steps([[1, 0.75], [1, 1], [1, 1.25], [2, 1.25], [2, 1.5], [3, 1.5], [4, 1.6], [5, 1.7], [6, 1.8]] as PerTier<Pair>, ([n, w]) => `${many(n, 'sound wave')}, ${Math.round(140 * w)} wide`,
+const WAVES = steps([[1, 0.75], [1, 1], [1, 1.25], [2, 1.25], [2, 1.5], [3, 1.5], [4, 1.6], [5, 1.7], [6, 1.8]] as PerTier<Pair>, ([n, w]) => `${many(n, 'sound wave')}, ${wideAtTop('sonic-horn', w)} wide at the top`,
   ([n, w]) => gun('sonic-horn', { width: w, grow: w }, { count: n - 1 }));
 const BIG_BANG = joined(RINGS, WAVES);
 const COMET = joined(LASER, FIRE), DOOMCALLER = joined(BLADE, GRAVITY), STORMCALLER = joined(SWARM, LIGHTNING), AURORA = joined(PRISM, FROST), STRONGHOLD = joined(SAW, FORTRESS);
@@ -252,7 +259,7 @@ const GUN_FOCUS: Readonly<Record<SetId, readonly [Focus, Focus]>> = {
     focus('Width', [1.05, 1.1, 1.15, 1.2, 1.27, 1.35, 1.45, 1.56, 1.7], n => `The saw is ${share(n - 1)} wider`, n => gun('buzz-blade', { width: n })),
     focus('Walls', [0.08, 0.15, 0.22, 0.3, 0.42, 0.56, 0.75, 1, 1.3], n => `Wall guns are ${share(n)} stronger`, n => stat('turret-power', n))],
   cosmo: [
-    focus('Growth', [1.06, 1.12, 1.18, 1.25, 1.33, 1.42, 1.55, 1.7, 1.9], n => `Rings grow ${share(n - 1)} faster`, n => gun('ray-gun', { grow: n })),
+    focus('Growth', GROWTH, n => `Rings grow ${share(n - 1)} faster`, n => gun('ray-gun', { grow: n })),
     focus('Echo', [0.15, 0.25, 0.35, 0.45, 0.6, 0.8, 1, 1.25, 1.5], n => `A last wave follows at ${share(n)} strength`, n => gun('sonic-horn', {}, { again: n }))],
 };
 /** A special weapon has what both of its parents are good at. */

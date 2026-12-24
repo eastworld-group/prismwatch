@@ -3,7 +3,7 @@ import { GUN_AT, STAGES, stageRules, STRETCHES, TUNING } from '../../data';
 import { createTurret, turretStats } from '../combat/turrets';
 import { Grid } from '../combat/grid';
 import { createCombat } from '../combat/state';
-import { crossroads, takeRoad } from './roads';
+import { crossroads, setRules, takeRoad } from './roads';
 import { Rng } from '../rng';
 import { skillOf } from '../build';
 import type { Draft, Run } from '../run';
@@ -113,7 +113,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
   Object.assign(combat.progress, { turretDamage });
   const twists = config.endless ? [] : stage.twists, rules = { ...stageRules(config.ascension, twists), couriers: 0 };
   const drop = remover(enemies);
-  return {
+  const run: Battle = {
     crossroads() { return crossroads(this); }, takeRoad(road) { takeRoad(this, road); },
     state, draft, build, combatRng, draftRng: new Rng(config.seed ^ 0x9e3779b9),
     events, emit(event) { events.push(event); }, commands: [],
@@ -130,4 +130,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
       source: new Uint16Array(enemies.capacity), secondary: new Uint8Array(enemies.capacity),
     },
   };
+  // What he wears can change the rules too, from the first wave on.
+  setRules(run);
+  return run;
 }

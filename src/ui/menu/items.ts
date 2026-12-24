@@ -6,7 +6,7 @@ import { ICONS } from '../game/icons';
 import { itemArt, living } from './art';
 import { emptyIcon, MERGE as MERGE_ICON } from './icons';
 import { mustChoose, unseen, unseenGuns } from './logic';
-import { bagRows, fitHint, itemDef, itemName, levelView, mergeView, pieceView, powersAt, saleView, setBonuses, setDef, sleepText, slotDef, suggestion, tierName, tierOf, tierText } from './inventory';
+import { bagRows, fitHint, itemDef, itemName, levelView, mergeView, pieceView, powersAt, saleView, setBonuses, setDef, sleepText, slotDef, suggestion, tierBadge, tierName, tierOf, tierText } from './inventory';
 import { merge, wearItem } from './moment';
 import { amount, buyButton, keyed, levelGate, refundButton, stageButton, type Ctx, type Screen, type Sheet } from './parts';
 
@@ -213,7 +213,7 @@ function recipe(key: ItemKey, plan: NonNullable<ReturnType<typeof mergeView>>) {
   const made = pieceView(plan.output);
   const sockets = Array.from({ length: MERGE }, (_, i) => {
     const input = plan.inputs[i];
-    return input ? itemArt(input) : h('span', 'pm-socket', tierName(tierOf(key)));
+    return input ? itemArt(input) : h('span', 'pm-socket', tierBadge(tierOf(key)));
   });
   const count = `${plan.inputs.length} of ${MERGE}`, full = plan.have >= MERGE;
   const need = `${slotDef(made.slot).name} · Tier ${tierName(tierOf(key))}`;

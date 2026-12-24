@@ -4,9 +4,9 @@ import { clean, cleanSettings, newSave, record } from './validate';
 export { clean, cleanSettings, newSave };
 export interface Box { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
-const KEYS = ['prismwatch.v5.a', 'prismwatch.v5.b'] as const;
-/** Newest first. Copied once and then left alone: an older game in another tab may still write here, and knows nothing of the weapons. */
-const BEFORE = [['prismwatch.v3.a', 'prismwatch.v3.b'], ['prismwatch.v2.a', 'prismwatch.v2.b']] as const;
+const KEYS = ['prismwatch.v6.a', 'prismwatch.v6.b'] as const;
+/** Newest first. Copied once and then left alone: an older game in another tab may still write here, and would throw away every item it does not know. */
+const BEFORE = [['prismwatch.v5.a', 'prismwatch.v5.b'], ['prismwatch.v3.a', 'prismwatch.v3.b'], ['prismwatch.v2.a', 'prismwatch.v2.b']] as const;
 const LEGACY = ['prismwatch.save.a', 'prismwatch.save.b'] as const;
 
 function sum(text: string) {

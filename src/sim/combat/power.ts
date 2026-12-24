@@ -87,8 +87,16 @@ function reward(run: Battle, kills: number) {
 /** What cards add to the place a shot lands. */
 function aftershock(run: Battle, x: number, y: number, radius: number, amount: number) {
   const { hooks } = run.build;
-  const fire = hooks.get('power-burn')?.params, pull = hooks.get('power-pull')?.params, echo = hooks.get('power-echo')?.params;
-  if (pull) drawIn(run, 0, x, y, radius * pull.reach!, pull.pull!, {});
+  const fire = hooks.get('power-burn')?.params, pulls = hooks.get('power-pull')?.each, echo = hooks.get('power-echo')?.params;
+  if (pulls) {
+    // The card reaches as far as the blast allows, the helmet always the same way. With both, the farther reach and the stronger pull count.
+    let reach = 0, distance = 0;
+    for (const p of pulls) {
+      reach = Math.max(reach, p.radius ?? radius * p.reach!);
+      distance = Math.max(distance, p.distance ?? p.pull!);
+    }
+    drawIn(run, 0, x, y, reach, distance, {});
+  }
   if (fire) ignite(run, 0, x, y, radius, amount * fire.share!, fire.ticks!);
   if (echo) plant(run, 0, x, y, radius, amount * echo.share!, COMBAT.echoTicks);
 }

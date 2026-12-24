@@ -262,6 +262,17 @@ it('skill leaves a pull and only one final blast, hardens the city and slows mac
   r.state.tick = Q.steel;
   expect(absorb(r, 10, 200)).toBe(10);
 });
+it('Tempered makes the shield last longer as well', () => {
+  const left = (keys: QuirkKey[]) => {
+    const r = arena(keys);
+    r.state.barrier = { hp: 70, maxHp: 70 };
+    skillQuirk(r, 290, 600);
+    expect(absorb(r, 50, 200)).toBe(0);
+    return r.state.barrier.hp;
+  };
+  expect(left(['last'])).toBe(20);
+  expect(left(['steel'])).toBeCloseTo(70 - 50 * (1 - Q.hard));
+});
 it('Deep Cold leaves the rest of a longer weapon slow intact', () => {
   const r = arena(['slow']);
   chill(r, 0, 0, { slow: 0.1, slowTicks: Q.slow + 60 });

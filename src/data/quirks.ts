@@ -55,7 +55,7 @@ const entries = {
     helmet: ['signal', 'Signal', 'Power Shots make the wall guns fire too.'],
     armour: ['plate', 'Rivets', 'Wall guns shield the city every 20 kills.'],
     glove: ['oil', 'Oil Can', 'Repairs speed up wall guns for 5 seconds.'],
-    core: ['steel', 'Tempered', 'The skill hardens the city for 3 seconds.'],
+    core: ['steel', 'Tempered', 'The skill hardens the city and its shield for 3 seconds.'],
     pack: ['box', 'Toolbox', 'A toolbox hits the strongest machine every 15 seconds.'],
   },
   cosmo: {
@@ -99,7 +99,7 @@ const stronger: Partial<Record<QuirkKey, string>> = {
   nurse: 'A drone brings 2 repairs every 20 seconds.',
   thaw: 'Every 20th frozen kill repairs 4.',
   slow: 'The skill slows everything for 4 seconds.',
-  steel: 'The skill hardens the city for 6 seconds.',
+  steel: 'The skill hardens the city and its shield for 6 seconds.',
   float: 'Low machines float for 2 seconds every 12 seconds.',
   mark: 'Each completed boss mark repairs 4.',
   boss: 'The skill loads 50% faster against bosses.',

@@ -4,6 +4,7 @@ import { STAGES } from '../../data';
 import { createMeta } from '../../meta';
 import { newSave, toText } from '../../meta/save';
 import { createCrates } from './crates';
+import { itemName } from './inventory';
 import { createItems, itemSheet } from './items';
 import { merge } from './moment';
 import type { Ctx } from './parts';
@@ -263,4 +264,18 @@ it('saves both aim choices and reflects the choice after a redraw', () => {
   expect(byKey('set-Aim-false')?.attrs['aria-pressed']).toBe('true');
   press('set-Aim-true');
   expect(meta.save.settings.autoAim).toBe(true);
+});
+
+it('names the weapon he holds, not a better copy of it', () => {
+  const { ctx } = menu({ stagesWon: STAGES.map(s => s.id), bag: { 'rook-0:1': 1, 'rook-0:8': 1 }, guns: ['rook-0'], worn: { ...newSave().worn, gun: 'rook-0:1' } });
+  weaponSheet(ctx).draw();
+  expect(byKey('held-copy')!.textContent).toBe(`In use · ${itemName('rook-0:1')} · Tier D`);
+  expect(byKey('held-copy')!.textContent).not.toContain('Old Faithful');
+});
+
+it('marks the missing parts of a Legendary recipe with a letter, and says the whole word aloud', () => {
+  const { ctx } = menu({ stagesWon: STAGES.map(s => s.id), bag: { 'rook-core:8': 1, 'hive-0:1': 1 }, worn: { ...newSave().worn, gun: 'hive-0:1' } });
+  itemSheet(ctx, 'core', 'rook-core:8').draw();
+  expect(byClass('pm-socket').map(el => el.textContent)).toEqual(['L', 'L']);
+  expect(byClass('pm-recipe')[0]!.attrs['aria-label']).toContain('Tier Legendary');
 });
