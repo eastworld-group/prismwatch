@@ -1,0 +1,150 @@
+# Card pictures
+
+One line a picture: file name, then the big word on the card and what it does.
+
+- `arc-coil-shock` New weapon: Lightning jumps twice
+- `arc-coil-up-shock` Level up: Raises this weapon by one rank
+- `bigboom-blast` Big boom: Bombs shot down explode 60% wider
+- `boss-force` Boss killer: +35% damage to bosses
+- `bounce-force` Bounce: Your shots bounce on to 2 more machines for 50%
+- `bounce-shock` Rebound: Popgun shots bounce to 1 more enemy
+- `burn-fire` Burn: Your shots set machines on fire / Burn: Laser burns targets for +8 damage per second
+- `burn-shock` Afterglow: Rings set machines on fire
+- `burst-blast` Burst: Your shots burst and hurt what is close, for 50% / Burst: Missiles also hurt what is close, for 60% / Burst: Popgun shots burst when they hit
+- `buzz-blade-and-arc-coil-none` Combo: Blade hits jump twice. Coil strikes slow enemies
+- `buzz-blade-and-rail-driver-none` Combo: Blades leave mines. Rail shots jump twice more
+- `buzz-blade-force` New weapon: Cuts through enemies twice, out and back
+- `buzz-blade-up-force` Level up: Raises this weapon by one rank
+- `cards-city` More cards: Kills give 30% more energy, so more cards
+- `cards-none` Card ×2: A card right now, and it counts double / Rare card: A card right now, Rare or better / Rare card ×2: Lose 20% of full health. A Rare card that counts double
+- `chain-swarm` Chain: Each kill by a shot fires a missile at the next
+- `cloud-ice` Cold cloud: Cryo hits spread cold in a wider area
+- `coins-none` 60 coins: 60 coins to take home
+- `crack-force` Crack: Whatever the gun points at loses all armour / Shake off: Waves shake off more armour
+- `critical-force` Critical: Every 10th weapon shot deals 8× damage / Critical: Every 5th popgun shot hits 4 times as hard / Critical: Every 4th missile deals triple damage
+- `critical-shock` Surge: Every 3rd bolt hits 4 times as hard / Critical: Every 4th ring hits 3 times as hard
+- `cryo-beam-and-scorch-jet-none` Combo: Cryo burns targets. Scorch freezes in 1 s bursts
+- `cryo-beam-and-seeker-missiles-none` Combo: Cryo hits fire a missile. Missiles spread cold
+- `cryo-beam-ice` New weapon: Slows its target by 45%
+- `cryo-beam-up-ice` Level up: Raises this weapon by one rank
+- `drone-swarm` Drone: A drone flies along and fires a missile every second / Hunt: Every 12th kill launches a hunter drone
+- `ember-fire` Embers: Each flame hit fires 1 more small missile / Fire ring: Shield bursts leave a ring of fire
+- `energy-city` Energy: Gain 8 Energy every 20 kills
+- `energy-shock` Twin bolt: Arc Coil fires 1 more bolt
+- `explode-blast` Explode: Kills in the gun’s sights explode for half their health
+- `fast-shock` Fast: +45% fire rate, but hits are 12% weaker
+- `finish-force` Finish: Hits finish non-bosses below 15% health
+- `firewall-fire` Fire wall: A wall of fire rises before the city every 7 s
+- `focus-force` Focus: What the gun points at takes 25% more damage
+- `freeze-ice` Freeze: A Power Shot freezes what it hits for 1.5 s. Not for bosses / Freeze: Cryo freezes enemies solid in bursts / Freeze trap: Gravity wells freeze trapped enemies in bursts
+- `freezeAll-ice` Freeze all: Every 30 kills freeze non-bosses for 1 s
+- `fusion-cyan-none` Fusion: Shots slow enemies and go through, for 60%
+- `fusion-magenta-none` Fusion: Shots jump twice, for 50% damage
+- `fusion-yellow-none` Fusion: What your shots destroy explodes, for 40%
+- `gravity-charge-blast` New weapon: Pulls a crowd together for 1.5 seconds
+- `gravity-charge-up-blast` Level up: Raises this weapon by one rank
+- `heavy-blast` Power: +20% damage
+- `heavy-city` Power: +20% damage
+- `heavy-fire` Power: +20% damage
+- `heavy-force` Heavy: +60% damage, but weapons fire 15% slower / Power: +20% damage
+- `heavy-ice` Power: +20% damage
+- `heavy-none` Power: +20% damage
+- `heavy-shock` Power: +20% damage
+- `heavy-swarm` Power: +20% damage
+- `hole-blast` Black hole: A Power Shot drags machines into its blast
+- `huge-blast` Huge: Power Shots are 35% wider and hit 25% harder
+- `jump-ice` Jump: Cryo jumps to 2 more enemies
+- `jump-shock` Jump: Your shots jump to 2 more machines for 40% / Jump: Blasts jump to 3 enemies for 25% damage / Jump: Missile hits jump to 1 more enemy
+- `lance-laser-and-arc-coil-none` Combo: Laser gains 2 jumps. Coil strikes ignite the area
+- `lance-laser-and-siege-rocket-none` Combo: Laser hits explode. Rockets split into 3 more missiles
+- `lance-laser-fire` New weapon: A beam that gets stronger the longer it hits
+- `lance-laser-up-fire` Level up: Raises this weapon by one rank
+- `last-city` Last stand: Below 30% city health, all damage doubles
+- `life-city` Second life: Survive one fatal hit with 20 health
+- `mines-blast` Mines: Rocket blasts leave 2 more timed mines / Mines: Each rail hit leaves 2 more mines / Mines: Gravity blasts leave 2 more mines
+- `mines-city` Mines: Shield bursts leave 3 more mines
+- `more-blast` More rockets: Fire 1 more rocket per volley / Double: Fire 1 more Gravity Charge
+- `more-swarm` More: 2 more missiles in every volley / Extra shot: The popgun fires 1 more shot / Extra blade: Throw one more blade
+- `napalm-fire` Napalm: A Power Shot leaves burning ground for 3 s
+- `opener-swarm` Opener: Start each wave with 10 missiles
+- `pierce-force` Pierce: Popgun shots go through 1 more enemy / Pierce: Missiles go through 2 more enemies / Pierce: The laser goes through 2 more enemies
+- `pierce-shock` Pierce: Arc Coil goes through 2 more enemies
+- `pinball-force` Pinball: Shots bounce 4 more times and hit harder each time
+- `plan-big-gun` Big gun: Double Power Shots. Weapons do 20% less
+- `plan-blast` Blast plan: Many more Blast cards. Each one also gives +12% damage
+- `plan-boss-hunter` Boss hunter: +130% damage to bosses and +15% to all damage
+- `plan-city` City plan: Many more City cards. Each one also gives +12% damage
+- `plan-collector` Collector: 1 more card in every choice, 3 rerolls, +20% damage
+- `plan-fire` Fire plan: Many more Fire cards. Each one also gives +12% damage
+- `plan-force` Force plan: Many more Force cards. Each one also gives +12% damage
+- `plan-fortress` Fortress: Double city health, and 8 repair a wave. 10% less damage
+- `plan-glass` Glass cannon: +80% damage. The city has half its health
+- `plan-ice` Ice plan: Many more Ice cards. Each one also gives +12% damage
+- `plan-shock` Shock plan: Many more Shock cards. Each one also gives +12% damage
+- `plan-swarm` Swarm plan: Many more Swarm cards. Each one also gives +12% damage
+- `plan-treasure` Scrap rush: +60% energy, so more cards. The city has 15% less health
+- `popgun-up-force` Level up: Raises this weapon by one rank
+- `pull-blast` Pull: Your hits pull enemies nearby closer / Pull: Rockets pull enemies together
+- `pull-fire` Pull: Scorch pulls enemies into its flames
+- `pulse-shock` Pulse: Every 5 s a pulse hits every machine at once / More rings: Ray Gun fires 1 more ring
+- `push-city` Push back: A hit on the city throws enemies back, every 8 s
+- `rail-driver-and-gravity-charge-none` Combo: Rail hits pull enemies in. Gravity blasts jump 4 times
+- `rail-driver-force` New weapon: Fires through every enemy in a line
+- `rail-driver-up-force` Level up: Raises this weapon by one rank
+- `ray-gun-and-arc-coil-none` Combo: Ring hits explode. Coil strikes slow enemies
+- `ray-gun-and-sonic-horn-none` Combo: Rings jump twice. Sound waves set machines on fire
+- `ray-gun-shock` New weapon: Fires a glowing ring that grows on its way
+- `ray-gun-up-shock` Level up: Raises this weapon by one rank
+- `recharge-fire` Stay hot: Laser kills keep the beam hot for 2 s
+- `recharge-shock` Recharge: The Power Shot charges 40% faster
+- `refill-shock` Refill: Every third Power Shot refills 70% of itself
+- `repair-city` Salvage: Every bomb shot down repairs 6 / Repair: +20 city health, and repairs 4 after every wave / Patch: Repair 8 after the first city hit each wave
+- `repair-none` Repair: Repairs 40% of the city
+- `revenge-swarm` Revenge: City hits fire 12 missiles, once per 6 s
+- `road-minefield` Minefield: Three times as many bombs
+- `road-nest` Nest: A small boss joins them
+- `road-patrol` Patrol: An elite leads every wave
+- `road-quiet` Quiet road: A third fewer machines
+- `road-racetrack` Racetrack: Machines fall 25% faster
+- `road-short-cut` Short cut: One wave less
+- `road-storm` Storm front: 50% more machines
+- `road-supply` Supply road: Couriers in every wave
+- `rush-shock` Rush: Every third Power Shot speeds weapons up by 70% for 3 s
+- `scatter-ice` Splinter: Frozen enemies your shots kill burst into 8 shards
+- `scatter-swarm` Scatter: Rockets scatter 5 more small missiles / Scatter: Each rail hit fires 3 more small missiles / Scatter: Gravity blasts fire 4 more small missiles
+- `scorch-jet-and-rail-driver-none` Combo: Scorch pierces 3 more targets. Rail hits leave fire
+- `scorch-jet-fire` New weapon: Scorches nearby enemies and sets them on fire
+- `scorch-jet-up-fire` Level up: Raises this weapon by one rank
+- `seeker-missiles-swarm` New weapon: Fires homing missiles one by one
+- `seeker-missiles-up-swarm` Level up: Raises this weapon by one rank
+- `shatter-ice` Shatter: Slowed enemies take 35% more damage / Thaw hit: Machines take a heavy hit when they thaw
+- `shield-pylon-and-arc-coil-none` Combo: Shield bursts jump 6 times. Coil strikes plant a mine
+- `shield-pylon-and-seeker-missiles-none` Combo: Shield bursts fire 12 missiles. Missiles slow enemies
+- `shield-pylon-city` New weapon: A shield for the city, up to 15. Bursts when broken
+- `shield-pylon-up-city` Level up: Raises this weapon by one rank
+- `shove-force` Push: Waves push machines farther back
+- `siege-rocket-and-gravity-charge-none` Combo: Rockets pull enemies in. Gravity wells erupt in fire
+- `siege-rocket-blast` New weapon: A heavy rocket with a big blast
+- `siege-rocket-up-blast` Level up: Raises this weapon by one rank
+- `skill-city` Skill up: +30% skill recharge rate
+- `slow-ice` Slow: Your shots slow what they hit by 25% / Slow: Rail hits slow targets
+- `sonic-horn-and-gravity-charge-none` Combo: Waves pull crowds together. Gravity wells jump 4 times
+- `sonic-horn-force` New weapon: A sound wave pushes machines back and shakes armour loose
+- `sonic-horn-up-force` Level up: Raises this weapon by one rank
+- `split-fire` Split: The laser hits one more target
+- `split-ice` More beams: Cryo gains 1 beam and 20% longer slows
+- `split-swarm` Split: Each missile releases 2 small ones
+- `spread-fire` More flames: Scorch fires 1 more flame / Spread: Scorch hits jump to 2 more targets
+- `sweep-fire` Sweep: The laser sweeps from side to side
+- `triple-swarm` Triple: A Power Shot fires 2 more to the sides, at 60% / Extra line: Rail Driver fires down 1 more line
+- `twice-blast` Twice: A Power Shot goes off again for 60% / Twice: Blasts repeat at 60% power after 0.75 s
+- `twice-city` Twice: Repeat shield bursts for 60% extra damage
+- `volley-swarm` Volley: 6 missiles at what the gun points at, every 5 s
+- `wave-force` More waves: Sonic Horn sends 1 more wave
+- `weaken-fire` Weaken: Burning machines take 30% more damage
+- `wideeye-force` Wide eye: The gun covers 70% more to the sides / Remember: The gun’s bonus stays 1 s after it turns away
+- `wider-blast` Wider: Weapon explosions are 40% wider
+- `wider-force` Wider: Blades cut a wider path / Wider: Sound waves are wider
+- `wreck-button` Gamble: 50%: a Rare card ×3. Otherwise 20% damage to the city
+- `wreck-carry` Heavy haul: The city takes 25% damage. A card that counts three times
+- `wreck-grab` Quick grab: A card right now, and 30 coins
