@@ -1,4 +1,6 @@
 [data-place=home] > .pm-scroll { gap: .6em; }
+.pm-where strong { white-space: nowrap; }
+.pm-play-two .pm-play { font-size: min(1.6em, 6.2cqw); }
 /* One suggestion, one line for the place, one big button. */
 .pm-ui .pm-where { display: flex; align-items: center; justify-content: center; gap: .5em; width: 100%; min-height: 44px; font-size: 1.05em; } .pm-where > span { color: var(--dim); } .pm-where > .pw-pic { font-size: .8em; opacity: .6; }
 .pm-hero { position: relative; flex: 1 0 9em; margin: 0 -.7em; overflow: hidden; }
@@ -64,8 +66,9 @@
 .pm-prize.new { padding: .6em .8em; background: #3a3020; box-shadow: inset 3px 0 0 var(--lamp); }
 .pm-prize.new > span { display: grid; }
 .pm-colours { display: grid; gap: .25em; line-height: 1.25; }
-.pm-colours > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25em; margin-top: .2em; }
-.pm-ui .pm-colour { display: grid; justify-items: center; align-content: center; gap: .15em; min-height: 3.6em; padding: .3em 0; background: var(--deep); color: var(--f, var(--bone)); }
+.pm-colours > div { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 3px; margin-top: .2em; }
+@container (max-width: 354px) { .pm-colours > div { grid-template-columns: repeat(4, minmax(44px, 1fr)); } }
+.pm-ui .pm-colour { display: grid; justify-items: center; align-content: center; gap: .15em; min-width: 44px; min-height: 3.6em; padding: .3em 0; background: var(--deep); color: var(--f, var(--bone)); }
 .pm-colour .pw-pic { font-size: 1.5em; } .pm-colour span { font-size: max(12px, .72em); }
 .pm-ui .pm-colour.on { background: #3a3020; box-shadow: inset 0 -3px 0 var(--f, var(--lamp)); }
 

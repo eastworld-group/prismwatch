@@ -1,0 +1,248 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Save } from '../../contracts';
+import { STAGES } from '../../data';
+import { createMeta } from '../../meta';
+import { newSave, toText } from '../../meta/save';
+import { createCrates } from './crates';
+import { createItems, itemSheet } from './items';
+import { merge } from './moment';
+import type { Ctx } from './parts';
+import { weaponSheet } from './rack';
+import { createSettings } from './settings';
+import { wallSheet } from './wall';
+
+// Keep the real buttons and their handlers. Only the browser's element tree is missing.
+class ElementStub {
+  className = '';
+  classList = { add: (name: string) => { this.className += ' ' + name; } };
+  disabled = false;
+  dataset: Record<string, string> = {};
+  attrs: Record<string, string> = {};
+  children: (string | ElementStub)[] = [];
+  style = { setProperty() {} };
+  onPress?: () => void;
+  append(...nodes: (string | ElementStub)[]) { this.children.push(...nodes); }
+  replaceChildren(...nodes: (string | ElementStub)[]) { this.children = nodes; }
+  setAttribute(name: string, value: string) { this.attrs[name] = value; }
+  getAttribute(name: string) { return this.attrs[name]; }
+  addEventListener() {}
+  get textContent(): string { return this.children.map(c => typeof c === 'string' ? c : c.textContent).join(' '); }
+  set textContent(text: string) { this.children = [text]; }
+}
+
+const nodes: ElementStub[] = [];
+beforeEach(() => {
+  nodes.length = 0;
+  vi.stubGlobal('document', { createElement() { const el = new ElementStub(); nodes.push(el); return el; } });
+});
+afterEach(() => { vi.unstubAllGlobals(); });
+const byKey = (key: string) => [...nodes].reverse().find(el => el.dataset.key === key);
+const press = (key: string) => byKey(key)!.onPress!();
+const byClass = (name: string) => nodes.filter(el => el.className.split(' ').includes(name));
+
+function menu(change: Partial<Save>) {
+  const meta = createMeta({ getItem: () => null, setItem() {} });
+  expect(meta.importText(toText({ ...newSave(), runs: 5, ...change }))).toBe(true);
+  const ask = vi.fn<Ctx['ask']>(), sheet = vi.fn(), guard = vi.fn();
+  const ctx = { meta, ask, sheet, guard, act: meta.act, sound() {}, refresh() {}, moment() {}, burst() {} } as unknown as Ctx;
+  return { ctx, meta, ask, sheet, guard, confirm: () => ask.mock.calls.at(-1)![1]() };
+}
+
+it('updates the bag badge and the sheet when Rusty changes weapon', () => {
+  const { ctx, meta } = menu({ bag: { 'hive-0:1': 1, 'hive-1:1': 1, 'juno-core:2': 1 }, worn: { ...newSave().worn, gun: 'hive-0:1' } });
+  const items = createItems(ctx);
+  items.draw();
+  expect(byKey('item-juno-core:2')!.attrs['aria-label']).toContain('Fits Swarm');
+  const head = () => itemSheet(ctx, 'core', 'juno-core:2').head!().line.textContent;
+  expect(head()).toContain('Fits Swarm');
+  meta.act({ kind: 'wear', slot: 'gun', item: 'hive-1:1' });
+  items.draw();
+  expect(byKey('item-juno-core:2')!.attrs['aria-label']).not.toContain('Fits');
+  expect(head()).not.toContain('Fits');
+});
+
+it('shows stages remaining for better odds and guards the new Open button', () => {
+  const { ctx, meta, guard } = menu({ coins: 500, stagesWon: [1, 2, 3, 4] });
+  createCrates(ctx).draw();
+  expect(byClass('pm-chest-level')[0]!.textContent).toContain('Win 1 more stage for better odds');
+  press('buy-salvage');
+  expect(meta.save.crates.salvage).toBe(1);
+  expect(guard).toHaveBeenCalled();
+});
+
+it('shows the next step for a sleeping weapon and the full unlock stage on tap', () => {
+  const gun = 'hive-0:6';
+  const { ctx } = menu({ stagesWon: [1, 2, 3], bag: { [gun]: 1 }, worn: { ...newSave().worn, gun } });
+  itemSheet(ctx, 'gun', gun).draw();
+  expect(byClass('pm-tier-lock')).toHaveLength(4);
+  expect(byKey('tier-SS')!.attrs['aria-current']).toBe('step');
+  expect(byKey('tier-SS')!.attrs['aria-label']).toContain('sleeping');
+  expect(byClass('pm-tier-note')[0]!.textContent).toBe('Sleeping: works like tier B until you win stage 6.');
+  const facts = byClass('pm-tier-facts')[0]!;
+  expect(facts.textContent).toContain('Now 4 missiles Next');
+  press('tier-A');
+  expect(facts.textContent).toContain('Opens after stage 6');
+  press('tier-SS');
+  expect(facts.textContent).toContain('Now 4 missiles Tier SS');
+  expect(facts.textContent).toContain('Opens after stage 17');
+  press('tier-SS');
+  expect(facts.textContent).not.toContain('Opens');
+});
+
+it('explains a sleeping weapon on equip instead of promising the locked bonus', () => {
+  const gun = 'hive-0:6';
+  const { ctx, meta } = menu({ bag: { 'rook-0:1': 1, [gun]: 1 }, worn: { ...newSave().worn, gun: 'rook-0:1' } });
+  const moment = vi.spyOn(ctx, 'moment');
+  itemSheet(ctx, 'gun', gun).draw();
+  press('wear');
+  expect(meta.save.worn.gun).toBe(gun);
+  expect(moment.mock.calls[0]![0].text).toBe('Sleeping: works like tier D until you win stage 1.');
+});
+
+it('marks sleeping copies on Rusty, in the bag and on the rack, with one dismissible tip', () => {
+  const gun = 'hive-0:6', core = 'rook-core:2';
+  const { ctx, meta } = menu({ bag: { [gun]: 2, [core]: 1 }, worn: { ...newSave().worn, gun, core } });
+  const items = createItems(ctx);
+  items.draw();
+  weaponSheet(ctx).draw();
+  expect(byClass('pm-sleep-mark')).toHaveLength(4);
+  for (const key of ['slot-gun', 'slot-core', 'item-' + gun, 'gun-hive-0']) expect(byKey(key)!.attrs['aria-label']).toContain('sleeping');
+  expect(byClass('pm-sleep-note')).toHaveLength(1);
+  expect(byClass('pm-sleep-note')[0]!.textContent).toContain('Your SS weapon is sleeping. It wakes up step by step as you win stages.');
+  press('dismiss-sleep');
+  nodes.length = 0;
+  items.draw();
+  expect(byClass('pm-sleep-note')).toHaveLength(0);
+  expect(meta.save.worn.gun).toBe(gun);
+  expect(meta.importText(toText({ ...meta.save, stagesWon: STAGES.slice(0, 17).map(s => s.id) }))).toBe(true);
+  items.draw();
+  expect(byKey('item-' + gun)!.attrs['aria-label']).not.toContain('sleeping');
+});
+
+it('keeps all three sockets full while the merge is locked, without a badge', () => {
+  const gun = 'hive-0:3';
+  const { ctx } = menu({ stagesWon: [1, 2, 3], bag: { [gun]: 3 }, worn: { ...newSave().worn, gun } });
+  createItems(ctx).draw();
+  itemSheet(ctx, 'gun', gun).draw();
+  expect(byClass('pm-recipe')[0]!.textContent).toContain('3 of 3');
+  expect(byClass('pm-can-merge')).toHaveLength(0);
+  expect(byKey('item-' + gun)!.attrs['aria-label']).not.toContain('merge');
+  expect(byKey('merge')).toMatchObject({ disabled: true, textContent: 'Opens after stage 6' });
+  expect(byKey('merge-all')).toBeUndefined();
+  expect(byKey('upgrade')).toBeUndefined();
+});
+
+it('distinguishes temporary limits from fully upgraded places and wall guns', () => {
+  const turret = 'missile-rack';
+  const draw = (core: number, wall: number) => {
+    const { ctx } = menu({ stagesWon: [1], levels: { ...newSave().levels, core }, turrets: { [turret]: wall }, pads: [turret, null, null, null] });
+    itemSheet(ctx, 'core', null).draw();
+    wallSheet(ctx, 0).draw();
+  };
+  draw(11, 5);
+  for (const key of ['level-core', 'upgrade']) expect(byKey(key)).toMatchObject({ disabled: true, textContent: 'Win stage 2 to go on' });
+  nodes.length = 0;
+  draw(60, 20);
+  expect(byKey('level-core')).toBeUndefined();
+  expect(byKey('upgrade')).toBeUndefined();
+  expect(byClass('pm-state')[0]!.textContent).toContain('Fully upgraded');
+});
+
+it('previews another tier without changing the current tier or the merge inputs', () => {
+  const gun = 'hive-0:2';
+  const { ctx, meta } = menu({ stagesWon: STAGES.map(s => s.id), bag: { [gun]: 1, 'rook-0:2': 1 }, worn: { ...newSave().worn, gun } });
+  itemSheet(ctx, 'gun', gun).draw();
+  expect(byClass('pm-tier').map(el => el.textContent)).toEqual(['D', 'C', 'B', 'A', 'S', 'SS', 'SSS']);
+  const facts = byClass('pm-tier-facts')[0]!;
+  expect(facts.textContent).toBe('Now 3 missiles Next 4 missiles');
+  press('tier-SSS');
+  expect(facts.textContent).toContain('Tier SSS 12 missiles');
+  expect(byKey('tier-C')?.attrs['aria-current']).toBe('step');
+  press('tier-C');
+  expect(facts.textContent).toBe('Now 3 missiles Next 4 missiles');
+  expect(byClass('pm-socket')).toHaveLength(1);
+  expect(byClass('pm-recipe')[0]!.textContent).toContain('2 of 3');
+  expect(byKey('merge')).toBeUndefined();
+  expect(byKey('sell-one')).toBeUndefined();
+  expect(meta.save.worn.gun).toBe(gun);
+});
+
+it('has no next step or sockets above SSS and confirms a last weapon sale', () => {
+  const { ctx, meta, ask, confirm, sheet } = menu({ stagesWon: STAGES.map(s => s.id), bag: { 'rook-0:7': 1, 'hive-0:1': 1 }, worn: { ...newSave().worn, gun: 'hive-0:1' } });
+  itemSheet(ctx, 'gun', 'rook-0:7').draw();
+  expect(byClass('pm-tier-facts')[0]!.children).toHaveLength(1);
+  expect(byClass('pm-recipe')).toHaveLength(0);
+  expect(byKey('sell-all')).toBeUndefined();
+  press('sell-one');
+  expect(ask.mock.calls[0]![0].text).toContain('last Siege Rocket');
+  expect(meta.save.bag['rook-0:7']).toBe(1);
+  confirm();
+  expect(meta.save.bag['rook-0:7']).toBeUndefined();
+  expect(sheet).toHaveBeenCalledWith(null);
+});
+
+it('sells one safely, then asks before losing a ready merge and keeps the worn copy', () => {
+  const core = 'rook-core:2';
+  const { ctx, meta, ask, confirm } = menu({ stagesWon: [1, 2, 3], bag: { [core]: 4 }, worn: { ...newSave().worn, core } });
+  const sheet = itemSheet(ctx, 'core', core);
+  sheet.draw();
+  expect(byKey('sell-one')!.textContent).toBe('Sell 1 · +15 coins');
+  press('sell-one');
+  expect(ask).not.toHaveBeenCalled();
+  expect(meta.save.bag[core]).toBe(3);
+  sheet.draw();
+  press('sell-all');
+  expect(ask.mock.calls[0]![0].text).toContain('ready merge');
+  expect(meta.save.bag[core]).toBe(3);
+  confirm();
+  expect(meta.save.bag[core]).toBe(1);
+  expect(meta.save.worn.core).toBe(core);
+});
+
+it('explains permanence on the first merge, including Merge all', () => {
+  const core = 'rook-core:1';
+  const { ctx, meta, ask, confirm } = menu({ stagesWon: [1], bag: { [core]: 6 } });
+  itemSheet(ctx, 'core', core).draw();
+  press('merge');
+  expect(ask.mock.calls[0]![0].text).toContain('permanent');
+  expect(meta.save.bag[core]).toBe(6);
+  confirm();
+  merge(ctx);
+  expect(ask).toHaveBeenCalledTimes(1);
+  expect(meta.save.bag['rook-core:2']).toBe(2);
+  const fresh = menu({ stagesWon: [1], bag: { [core]: 3 } });
+  merge(fresh.ctx);
+  expect(fresh.ask.mock.calls[0]![0].text).toContain('permanent');
+});
+
+it('offers refunds only for paid levels and asks before resetting either kind', () => {
+  const turret = 'missile-rack';
+  const { ctx, meta, ask, confirm } = menu({ levels: { ...newSave().levels, core: 11 }, turrets: { [turret]: 6 }, pads: [turret, null, null, null] });
+  itemSheet(ctx, 'pack', null).draw();
+  expect(byKey('refund-pack')).toBeUndefined();
+  itemSheet(ctx, 'core', null).draw();
+  const refund = meta.info.slots.core.refund;
+  press('refund-core');
+  expect(ask.mock.calls[0]![0].text).toBe(`You get ${refund.toLocaleString('en-US')} coins. The level goes to 1.`);
+  expect(meta.save.levels.core).toBe(11);
+  confirm();
+  expect(meta.save.levels.core).toBe(1);
+  wallSheet(ctx, 0).draw();
+  press('refund-missile-rack');
+  expect(meta.save.turrets[turret]).toBe(6);
+  confirm();
+  expect(meta.save.turrets[turret]).toBe(1);
+  expect(meta.save.pads[0]).toBe(turret);
+});
+
+it('saves both aim choices and reflects the choice after a redraw', () => {
+  const { ctx, meta } = menu({});
+  const settings = createSettings(ctx, () => {});
+  settings.draw();
+  press('set-Aim-false');
+  expect(meta.save.settings.autoAim).toBe(false);
+  settings.draw();
+  expect(byKey('set-Aim-false')?.attrs['aria-pressed']).toBe('true');
+  press('set-Aim-true');
+  expect(meta.save.settings.autoAim).toBe(true);
+});

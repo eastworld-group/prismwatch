@@ -37,7 +37,7 @@ export function createSettings(ctx: Ctx, onReset: () => void): Screen {
     return h('div', 'pm-setting', h('span', 'pm-setting-words', title, text ? h('span', 'pm-dim', text) : null), h('span', 'pm-slider', keyed(input, id), out));
   };
 
-  const choice = <T extends string | number>(label: string, now: T, options: readonly (readonly [T, string])[], pick: (v: T) => void) => {
+  const choice = <T extends string | number | boolean>(label: string, now: T, options: readonly (readonly [T, string])[], pick: (v: T) => void, help = '') => {
     // Long names need the whole line, with the label above them.
     const long = options.reduce((n, [, name]) => n + name.length, 0) > 18;
     const box = h('div', `pm-setting ${long ? 'long' : ''}`, h('span', 'pm-setting-words', h('strong', '', label)), h('span', 'pm-switch', ...options.map(([v, name]) => {
@@ -46,6 +46,7 @@ export function createSettings(ctx: Ctx, onReset: () => void): Screen {
       el.setAttribute('aria-label', `${label}: ${name}`);
       return el;
     })));
+    if (help) box.append(h('p', 'pm-dim', help));
     return box;
   };
 
@@ -144,7 +145,8 @@ export function createSettings(ctx: Ctx, onReset: () => void): Screen {
         body: [
           keyed(button('pw-plate pw-side pm-help', () => { ctx.sound('tap'); ctx.guide('items'); }, pic(ICONS.guide), 'How to play'), 'guide'),
           group('Battle',
-            choice('Speed', settings.speed, SPEEDS.map((v) => [v, `x${v}`] as const), (speed) => set({ speed }))),
+            choice('Speed', settings.speed, SPEEDS.map((v) => [v, `x${v}`] as const), (speed) => set({ speed })),
+            choice('Aim', settings.autoAim, [[true, 'Auto'], [false, 'By hand']], autoAim => set({ autoAim }), 'By hand, Rusty shoots where you last touched.')),
           group('Sound', slider('sound', 'Sounds', 0, 100), slider('music', 'Music', 0, 100), choice('Soundtrack', settings.track, TRACK_NAMES, (track) => set({ track })), toggle('vibration', 'Vibration')),
           group('Picture', slider('effects', 'Weapon effects', 30, 100, 'Lower makes warnings stand out'), toggle('shake', 'Screen shake'), toggle('flashes', 'Flashes')),
           group('Comfort',

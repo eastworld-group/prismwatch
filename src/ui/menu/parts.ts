@@ -1,6 +1,6 @@
 import type { CrateId, Goal, GunId, MenuActions, Meta, MetaAction, UiSound, WeaponId } from '../../contracts';
 import { bar, button, h, pic, type PressButton } from '../game/dom';
-import { weaponIcon } from '../game/icons';
+import { ICONS, weaponIcon } from '../game/icons';
 import { COIN, CRATE_ART } from './icons';
 import { weaponDef, type Tab } from './logic';
 import type { Chapter } from './guide';
@@ -56,6 +56,26 @@ export interface Sheet {
 
 export const keyed = <T extends HTMLElement>(el: T, key: string): T => { el.dataset['key'] = key; return el; };
 export const amount = (n: number) => n.toLocaleString('en-US');
+
+export function stageButton(key: string, text: string) {
+  const el = keyed(button('pw-plate pw-side pm-locked', () => {}, text), key);
+  el.disabled = true;
+  return el;
+}
+
+export const levelGate = (ctx: Ctx, key: string) => stageButton(key, `Win stage ${ctx.meta.save.stagesWon.length + 1} to go on`);
+
+export function refundButton(ctx: Ctx, what: Extract<MetaAction, { kind: 'refund' }>['what'], name: string, refund: number) {
+  if (refund <= 0) return null;
+  const el = keyed(button('pm-refund', () => {
+    ctx.sound('tap');
+    ctx.ask({ title: 'Take back all levels?', text: `You get ${amount(refund)} coins. The level goes to 1.`, yes: 'Take back', no: 'Keep levels' },
+      () => ctx.act({ kind: 'refund', what }, 'buy'));
+  }, pic(ICONS.reroll)), `refund-${'slot' in what ? what.slot : what.turret}`);
+  el.setAttribute('aria-label', `Take back ${name} levels for ${amount(refund)} coins`);
+  el.setAttribute('aria-haspopup', 'dialog');
+  return el;
+}
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Puts `next` into `parent`. What was already there stays untouched, so its animations go on. */

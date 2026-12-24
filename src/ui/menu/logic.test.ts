@@ -1,12 +1,12 @@
-import { gunInfo } from '../../meta/guns';
+import { buildDef, gunInfo } from '../../meta/guns';
 import { infoFor } from '../../meta/info';
 import { newSave } from '../../meta/save';
 import { apply } from '../../meta/actions';
 import { describe, expect, it } from 'vitest';
 import { type ItemKey, type MetaInfo, type Save } from '../../contracts';
 import { ITEMS, itemKey, SCAR, STAGES, tiersOf, TIER_NAMES } from '../../data';
-import { bagGains, bagRows, betterFind, huntStage, levelView, mergeView, newParts, pieceView, setBonuses, specialRecipe, suggestion } from './inventory';
-import { beatenBy, bossProgress, crateQueue, frontier, landing, openTabs, runTitle, seenId, stageBoss, stageBossTraits, stageName, unseenGuns, waits, type Known } from './logic';
+import { bagGains, bagRows, betterFind, fitHint, huntStage, levelView, mergeView, newParts, pieceView, saleView, setBonuses, specialRecipe, suggestion, tierText } from './inventory';
+import { beatenBy, bossProgress, crateQueue, frontier, landing, openTabs, runHeading, seenId, stageBoss, stageBossTraits, stageName, tierOpened, unseenGuns, waits, type Known } from './logic';
 
 const save = newSave(), empty = save.worn;
 const features = { crates: false, gun: false, orders: false, heroes: false, turrets: false, patrol: false, endless: false, colour: false, ascension: false };
@@ -19,10 +19,41 @@ function known(overrides: Partial<MetaInfo> = {}, progress: Partial<Save> = {}):
   return { save: state, info: { ...infoFor(state), slots, features, next: { text: 'Win stage 1', have: 0, need: 1 }, ...overrides } };
 }
 function inventory(bag: Save['bag'], gun: Save['worn']['gun'], worn: Partial<Save['worn']> = {}): Known {
-  const state = { ...save, runs: 4, coins: 500, bag, worn: { ...empty, ...worn, gun }, guns: ['rook-0'] } as const;
+  const state = { ...save, runs: 4, stagesWon: [1, 2, 3], coins: 500, bag, worn: { ...empty, ...worn, gun }, guns: ['rook-0'] } as const;
   return { save: state, info: infoFor(state) };
 }
 const entry = (item: ItemKey, count = 1, worn = false, merges = false) => ({ item, count, worn, spare: count - Number(worn), merges, price: 5 });
+
+describe('campaign limits', () => {
+  it('announces a new tier on the first win only', () => {
+    const trophy = (stage: number) => ({ kind: 'trophy', id: String(stage), title: 'Boss trophy', text: '' } as const);
+    const state = known({}, { stagesWon: [1, 2, 3] });
+    expect(tierOpened(state, [trophy(3)])).toBe('Tier B is open: merge again!');
+    expect(tierOpened(state, [])).toBeNull();
+    expect(tierOpened(known({}, { stagesWon: [1, 2] }), [trophy(2)])).toBeNull();
+  });
+
+  it('keeps the owned tier but uses the active bonus, text and perks', () => {
+    const { limits } = known({}, { stagesWon: [1, 2, 3] }).info;
+    const v = pieceView('rook-armour:6', null, limits), active = pieceView('rook-armour:3');
+    expect(v).toMatchObject({ tierName: 'SS', works: 3, bonus: active.bonus, text: active.text, next: active.next, perks: active.perks });
+  });
+
+  it('waits to suggest an upgrade or warn about a lost merge until the tier opens', () => {
+    const gun = 'rook-0:3';
+    const at = (wins: number) => {
+      const state: Save = { ...save, stagesWon: STAGES.slice(0, wins).map(s => s.id), runs: 6, coins: 0, bag: { [gun]: 3 }, worn: { ...empty, gun } };
+      return { save: state, info: infoFor(state) };
+    };
+    const before = at(5), after = at(6);
+    expect(mergeView(before, gun)).toMatchObject({ have: 3, canMerge: false, opensAt: 6, warning: null });
+    expect(suggestion(before).kind).toBe('wait');
+    expect(saleView(before.info, gun, 1)?.warning).toBe('');
+    expect(mergeView(after, gun)).toMatchObject({ have: 3, canMerge: true, opensAt: null });
+    expect(saleView(after.info, gun, 1)?.warning).toContain('ready merge');
+    expect(suggestion(after).kind).toBe('merge-all');
+  });
+});
 
 describe('the boss remembers', () => {
   it('celebrates the first meeting without a previous marker', () => {
@@ -82,6 +113,7 @@ describe('weapons and growth', () => {
       const item = ITEMS.find(i => i.kind === gun.gun)!;
       for (const tier of tiersOf(item)) {
         const v = pieceView(itemKey(gun.gun, tier));
+        expect(tierText(v, tier)).toBe(buildDef(gun.gun).steps[tier - 1]!.text);
         expect(v).toMatchObject({ name: gun.name, type: gun.type, word: gun.word.toUpperCase(), text: item.focus.text[tier - 1] });
         expect(v.next).toBe(tier === 7 ? null : `At ${TIER_NAMES.at(tier)}: ${item.focus.text.at(tier)}`);
         expect(v.perks.map(p => p.text)).toEqual(item.perks.map(p => p.text));
@@ -102,7 +134,7 @@ describe('weapons and growth', () => {
   });
   it('grows when a worn weapon merges and keeps the rank after a swap', () => {
     const before = inventory({ 'rook-0:1': 3, 'juno-0:1': 1 }, 'rook-0:1');
-    const after = apply({ ...before.save, stagesWon: [1] }, { kind: 'merge', item: 'rook-0:1' })!;
+    const after = apply(before.save, { kind: 'merge', item: 'rook-0:1' })!;
     expect(infoFor(after).form).toEqual({ name: 'Tin Rocket Rusty', form: 2, needs: 3 });
     const swapped = apply(after, { kind: 'wear', slot: 'gun', item: 'juno-0:1' })!;
     expect(infoFor(swapped).form).toEqual({ name: 'Tin Laser Rusty', form: 2, needs: 3 });
@@ -153,6 +185,39 @@ describe('one next step', () => {
 });
 
 describe('bag and sheet', () => {
+  it('uses the fitted backpack and the armour focus at each preview tier', () => {
+    for (const item of ITEMS.filter(i => i.slot !== 'gun')) {
+      const v = pieceView(itemKey(item.kind, 1), 'hive-0:2');
+      for (const tier of tiersOf(item)) {
+        expect(tierText(v, tier)).toBe(pieceView(itemKey(item.kind, tier), 'hive-0:2').text);
+      }
+    }
+  });
+  it('matches the held weapon, including either half of a special', () => {
+    const core = 'juno-core:1';
+    expect(fitHint(known().info, core)).toBeNull();
+    expect(fitHint(inventory({ 'hive-0:1': 1 }, 'hive-0:1').info, core)).toBe('Fits Swarm');
+    expect(fitHint(inventory({ 'hive-1:1': 1 }, 'hive-1:1').info, core)).toBeNull();
+    const both = inventory({ 'hive-2:4': 1 }, 'hive-2:4').info;
+    expect(fitHint(both, core)).toBe('Fits Stormcaller');
+    expect(fitHint(both, 'hive-helmet:2')).toBe('Fits Stormcaller');
+    expect(fitHint(both, 'hive-pack:1')).toBeNull();
+  });
+  it('prices only spares and warns when a sale costs a merge', () => {
+    const core = 'rook-core:2';
+    const { info } = inventory({ [core]: 4 }, null, { core });
+    expect(saleView(info, core, 1)).toEqual({ coins: info.bag[0]!.price, warning: '' });
+    expect(saleView(info, core, 3)).toEqual({ coins: info.bag[0]!.price * 3, warning: expect.stringContaining('merge') });
+    expect(saleView(info, core, 4)).toBeNull();
+    expect(saleView(inventory({ [core]: 1 }, null, { core }).info, core, 1)).toBeNull();
+  });
+  it('counts weapons across tiers and protects a ready special even at SSS', () => {
+    const gun = 'rook-0:7';
+    const sale = (rest: Save['bag']) => saleView(inventory({ [gun]: 2, ...rest }, null).info, gun, 2)!;
+    expect(sale({}).warning).toContain('last Siege Rocket');
+    expect(sale({ 'rook-0:2': 1 }).warning).toBe('');
+    expect(sale({ 'rook-0:2': 1, 'rook-1:7': 1 }).warning).toContain('merge');
+  });
   it('sorts spare copies by tier then place without changing info', () => {
     const bag = [entry('rook-glove:2'), entry('nix-core:7', 1, true), entry('juno-pack:2', 3, true), entry('rook-armour:5')];
     const rows = bagRows(known({ bag }).info);
@@ -170,7 +235,7 @@ describe('bag and sheet', () => {
   it('uses the exact two inputs from the rules and keeps the opened kind', () => {
     const state = inventory({ 'rook-0:1': 1, 'nix-core:1': 1, 'juno-core:1': 1, 'rook-core:1': 2 }, 'rook-0:1', { core: 'nix-core:1' });
     expect(mergeView(state, 'juno-core:1')).toEqual({
-      inputs: ['juno-core:1', 'rook-core:1', 'rook-core:1'], output: 'juno-core:2', canMerge: true, have: 4, warning: null,
+      inputs: ['juno-core:1', 'rook-core:1', 'rook-core:1'], output: 'juno-core:2', canMerge: true, have: 4, opensAt: null, warning: null,
     });
     expect(mergeView(state, 'rook-0:1')).toMatchObject({ canMerge: false, have: 1, warning: null });
     expect(mergeView(state, 'rook-0:7')).toBeNull();
@@ -218,9 +283,14 @@ describe('stages', () => {
     expect(stageBossTraits(11)).toEqual([{ name: 'Orbit', text: 'Never stands still' }]);
     expect(stageBossTraits(30).map((t) => t.name)).toEqual(['Learning', 'Countdown']);
   });
-  it('titles a loss by the wave it reached', () => {
-    expect(runTitle({ won: false, wavesCleared: 4, config: { endless: false } })).toBe('Wave 5');
-    expect(runTitle({ won: true, wavesCleared: 15, config: { endless: false } })).toBe('City saved');
+  it('reports the actual final boss health and leaves earlier and endless losses alone', () => {
+    const run = { won: false, wavesCleared: 14, config: { stage: 1, endless: false } };
+    expect(runHeading({ ...run, wavesCleared: 4 }).title).toBe('Wave 5');
+    expect(runHeading({ ...run, bossLeft: null }).title).toBe('Wave 15');
+    expect(runHeading({ ...run, bossLeft: .38 })).toEqual({ title: 'The city fell', line: 'Rivetmaw is still standing at 38%' });
+    expect(runHeading({ ...run, bossLeft: .001 }).line).toContain('at 1%');
+    expect(runHeading({ ...run, config: { stage: 1, endless: true }, wavesCleared: 29 }).title).toBe('Wave 30');
+    expect(runHeading({ ...run, won: true, wavesCleared: 15 })).toEqual({ title: 'City saved', line: 'Rivetmaw destroyed' });
   });
 });
 
