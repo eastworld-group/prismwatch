@@ -100,3 +100,5 @@ The coat moves back from the hip like the scarf, so he looks as if he flies even
 # The helpers: small, cute, never a second Rusty
 
 The robot that a full set builds is a **small flying gadget with a face**, about a third of Rusty's height: `src/art/steam/helpers.ts`. One round body, two big lamps or one big lens, no legs, one tiny red thing, a little gun on a ball joint. Six outlines: kettle (rook), signal lantern (hive), camera (juno), diving bell (isla), gyroscope (nix), tool box (bram). There is one hero on the screen, and wall guns stay on the wall: helpers hover.
+
+Helpers look to the right in three-quarter view and have a **face of light** with four moods (`faces`): calm, blink, happy (it flies in, or the city is saved) and worried (hit, city almost lost, or lost). No mouths and no tears.

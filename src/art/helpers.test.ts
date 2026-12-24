@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CharacterArt } from '../contracts/art';
+import { MOODS, type CharacterArt } from '../contracts/art';
 import { SETS } from '../contracts/ids';
 import { SET_DEFS } from '../data/items';
 import { getHelperArt } from './steam/helpers';
@@ -27,21 +27,28 @@ describe.each(SETS)('%s helper', set => {
     expect(art.id).toBe(`helper-${set}-${rank}`);
     expect(art.name).toBe(SET_DEFS.find(def => def.id === set)!.name);
     expect(art.author).toBe('codex');
-    expect(validateArt(art, MAX_ITEM_BYTES - 1)).toEqual([
-      'missing part: armBack', 'missing part: head', 'missing part: armFront',
-    ]);
-    expect(art.parts.map(p => p.name)).toEqual(['wings', 'body', 'prop', 'glow']);
-    expect(art.parts.map(p => p.z)).toEqual([0, 1, 2, 3]);
+    expect(art.parts.map(p => p.name)).toEqual(['wings', 'body', 'head', 'prop', 'glow']);
+    expect(art.parts.map(p => p.z)).toEqual([0, 1, 2, 3, 4]);
     expect(art.parts.every(p => !p.bleed)).toBe(true);
     expect([art.mounts, art.bolts, art.badge]).toEqual([undefined, undefined, undefined]);
     checkNumbers(art);
 
-    const prop = art.parts[2]!, glow = art.parts[3]!;
+    const head = art.parts[2]!, prop = art.parts[3]!, glow = art.parts[4]!;
+    const faces = art.faces!;
+    expect(head.svg).toBe(faces.calm);
+    expect(new Set(MOODS.map(mood => faces[mood])).size).toBe(4);
+    for (const mood of MOODS) {
+      const parts = art.parts.map(p => p === head ? { ...p, svg: faces[mood] } : p);
+      // Helpers share the character validator but carry the gun directly on the body.
+      expect(validateArt({ ...art, parts }, MAX_ITEM_BYTES - 1)).toEqual([
+        'missing part: armBack', 'missing part: armFront',
+      ]);
+    }
     expect(glow.blend).toBe('add');
     expect(glow.pivot).toEqual(prop.pivot);
     const { muzzle, racks } = art.sockets!;
     expect(racks).toEqual([muzzle]);
-    expect(Math.abs(muzzle.x - prop.pivot.x)).toBeLessThanOrEqual(6);
+    expect(muzzle.x).toBe(prop.pivot.x);
     expect(muzzle.y).toBeLessThan(prop.pivot.y);
     expect(prop.svg).toContain(`translate(${muzzle.x} ${muzzle.y})`);
     expect(glow.svg).toContain(`cx="${muzzle.x}" cy="${muzzle.y}"`);

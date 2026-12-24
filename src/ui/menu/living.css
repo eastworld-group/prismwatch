@@ -47,6 +47,17 @@
 .pm-living.slump [data-part=body] { transform: translateY(4px); }
 .pm-living.slump [data-part=wings] { transform: translateY(9px) scale(.55,.73); opacity: .75; }
 
+/* One face at a time. On its own a helper blinks now and then, and smiles once in a while. */
+.pm-flying [data-mood] { opacity: 0; }
+.pm-flying:not([data-mood]) [data-mood=calm], .pm-flying[data-mood=calm] [data-mood=calm], .pm-flying[data-mood=blink] [data-mood=blink],
+.pm-flying[data-mood=happy] [data-mood=happy], .pm-flying[data-mood=worried] [data-mood=worried] { opacity: 1; }
+.pm-flying:not([data-mood]) [data-mood=calm] { animation: pm-face-calm 9s step-end infinite; }
+.pm-flying:not([data-mood]) [data-mood=blink] { animation: pm-face-blink 9s step-end infinite; }
+.pm-flying:not([data-mood]) [data-mood=happy] { animation: pm-face-happy 9s step-end infinite; }
+@keyframes pm-face-calm { 0% { opacity: 1; } 30% { opacity: 0; } 31.5% { opacity: 1; } 70% { opacity: 0; } 86% { opacity: 1; } }
+@keyframes pm-face-blink { 0% { opacity: 0; } 30% { opacity: 1; } 31.5% { opacity: 0; } }
+@keyframes pm-face-happy { 0% { opacity: 0; } 70% { opacity: 1; } 86% { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .pm-living, .pm-living > svg, .pm-living [data-part], .pm-robot.hop { animation: none !important; }
+  .pm-living, .pm-living > svg, .pm-living [data-part], .pm-living [data-mood], .pm-robot.hop { animation: none !important; }
 }

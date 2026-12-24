@@ -566,6 +566,8 @@ describe('robot motion', () => {
       setDepth() { return this; }
       setAlpha() { return this; }
       setBlendMode() { return this; }
+      texture = '';
+      setTexture(key: string) { this.texture = key; return this; }
       add() {}
     }
     const images: ImageStub[] = [];
@@ -618,5 +620,18 @@ describe('robot motion', () => {
     // Without motion it holds still.
     const at = (time: number) => { helper.draw(time, 0, 0, 0, 'combat', 0, true); return { ...helper.muzzle }; };
     expect(at(1)).toEqual(at(2.3));
+    // Its face follows the fight.
+    const face = (phase: 'combat' | 'won' | 'lost', time = 1, calm = false) => {
+      helper.draw(time, 1, 0, 0, phase, 0, calm);
+      return images.map(i => i.texture).find(t => t.endsWith(':head'));
+    };
+    expect(face('won')).toBe('helper:happy:head');
+    expect(face('lost')).toBe('helper:worried:head');
+    helper.clear();
+    expect(face('combat')).toBe('helper:calm:head');
+    expect(face('combat', 3.75)).toBe('helper:blink:head');
+    expect(face('combat', 3.75, true)).toBe('helper:calm:head');
+    helper.worried = true;
+    expect(face('combat')).toBe('helper:worried:head');
   });
 });

@@ -2,7 +2,7 @@ import { SETS, SLOTS, type SetId } from '../../contracts';
 import { HERO, itemKey, OWN_SLOTS } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { helper, itemArt, living } from './art';
+import { flying, helper, itemArt, living } from './art';
 import { huntStage, setDef, slotDef, tierName } from './inventory';
 import { keyed, stepper, type Ctx, type Screen } from './parts';
 import { stageStars } from './stars';
@@ -38,7 +38,7 @@ export function createRobots(ctx: Ctx, stages: Stages): Screen {
         return tile;
       });
       const collect = () => ctx.act({ kind: 'goal', set }, 'tap');
-      const picture = own ? living(info.outfit) : helper(set, rank || 1, !rank);
+      const picture = own ? living(info.outfit) : rank ? flying(set, rank) : helper(set, 1, true);
       const stand = save.goal !== set ? keyed(button('pm-stand', collect, picture), 'collect') : h('div', 'pm-stand', picture);
       if (save.goal !== set) stand.setAttribute('aria-label', `Merge gear for ${name}`);
       const rack = h('div', 'pm-rack', stand, ...pieces);
@@ -50,7 +50,7 @@ export function createRobots(ctx: Ctx, stages: Stages): Screen {
           size: 'robot', eyebrow: `Rank ${built}`, title: rank ? `${name} grows stronger` : `${name} joins Rusty.`,
           text: `${meta.info.heroBonus} to all damage`, button: 'Continue', tier: HERO.tiers[built - 1],
           inputs: SLOTS.map(piece), before: helper(set, built, true),
-          art: h('span', 'pm-duo', living(meta.info.outfit), helper(set, built)),
+          art: h('span', 'pm-duo', living(meta.info.outfit), flying(set, built, 'happy')),
         });
       };
       const hunt = hunting ? keyed(button('pw-plate pw-side pm-hunt', () => {

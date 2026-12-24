@@ -1,3 +1,4 @@
+import { MOODS, type CharacterArt, type Mood } from '../../contracts/art';
 import type { GunId, HeroRank, ItemKey, ItemTier, Outfit, SetId } from '../../contracts';
 import { gunParts, itemKey } from '../../data';
 import { getHeroArt, getItemArt, getOutfitArt } from '../../art/registry';
@@ -51,8 +52,18 @@ export const portrait = (set: SetId, rank: HeroRank, silhouette = false) => stil
 export const helper = (set: SetId, rank: HeroRank, silhouette = false) => still(getHelperArt, 'pm-helper', set, rank, silhouette);
 
 /** Move each drawing around its own joints. A second Rusty can stand in front of the first. */
-export function living(outfit: Outfit, className = ''): HTMLElement {
-  const art = getOutfitArt(outfit), id = `living-${++serial}`;
+export const living = (outfit: Outfit, className = '') => moving(getOutfitArt(outfit), className);
+
+/** The helper in flight. Without a mood it looks about, blinks and smiles on its own. */
+export function flying(set: SetId, rank: HeroRank, mood?: Mood): HTMLElement {
+  const art = getHelperArt(set, rank), { faces } = art, el = moving(!faces ? art : { ...art, parts: art.parts.map(p => p.name !== 'head' ? p
+    : { ...p, svg: MOODS.map(m => `<g data-mood="${m}">${faces[m]}</g>`).join('') }) }, 'pm-flying');
+  if (mood) el.dataset.mood = mood;
+  return el;
+}
+
+function moving(art: CharacterArt, className: string): HTMLElement {
+  const id = `living-${++serial}`;
   const parts = sortedParts(art).map((p) => `<g data-part="${p.name}" style="transform-origin:${p.pivot.x}px ${p.pivot.y}px${p.blend === 'add' ? ';mix-blend-mode:screen' : ''}">${p.svg}</g>`);
   const el = h('span', `pm-living ${className}`);
   el.dataset.base = art.motion?.base ?? 'stand';

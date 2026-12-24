@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { ART_H, type CharacterArt } from '../../contracts/art';
+import { ART_H, MOODS, type CharacterArt, type Mood } from '../../contracts/art';
 import type { Phase } from '../../contracts/sim';
 import { loadArt, makePuppet, type Puppet } from '../artTextures';
 import { AIM_LIMIT } from './aim';
@@ -14,6 +14,7 @@ export class Helper {
   private readonly puppet: Puppet;
   private readonly gun: { x: number; y: number };
   private readonly barrel: number;
+  private readonly face: number;
   readonly muzzle = { x: 0, y: 0 };
   /** Where its gun points, in radians from straight up. */
   turn = 0;
@@ -22,10 +23,15 @@ export class Helper {
   private hurt = 0;
   private cheer = 0;
   private slump = 0;
+  private mood: Mood = 'calm';
+  /** The city is close to falling. */
+  worried = false;
 
   /** `key` names this drawing's textures: a helper looks different at every rank. */
   static async load(scene: Phaser.Scene, art: CharacterArt, key: string, ratio: number): Promise<Helper> {
-    await loadArt(scene, art, K * ratio, key);
+    const head = art.parts.find(p => p.name === 'head'), { faces } = art;
+    await Promise.all([loadArt(scene, art, K * ratio, key),
+      ...(head && faces ? MOODS.map(mood => loadArt(scene, { ...art, parts: [{ ...head, svg: faces[mood] }] }, K * ratio, `${key}:${mood}`)) : [])]);
     return new Helper(scene, art, key);
   }
 
@@ -34,15 +40,24 @@ export class Helper {
     const { x, y } = this.puppet.parts.get('prop')!;
     this.gun = { x, y };
     this.barrel = (art.parts.find(p => p.name === 'prop')!.pivot.y - art.sockets!.muzzle.y) * K;
+    this.face = this.puppet.parts.get('head')?.x ?? 0;
     this.draw(0, 0, 0, 0, 'combat');
   }
 
   destroy(): void {
     this.puppet.destroy();
     for (const part of this.art.parts) this.scene.textures.remove(`${this.key}:${part.name}`);
+    if (this.art.faces) for (const mood of MOODS) this.scene.textures.remove(`${this.key}:${mood}:head`);
   }
 
-  clear(): void { this.turn = this.lean = this.kick = this.hurt = this.cheer = this.slump = 0; }
+  /** What its face shows: the end of the run first, then pain, then an everyday blink. */
+  private feel(time: number, phase: Phase, entrance: number, calm: boolean): Mood {
+    if (phase === 'lost' || (phase !== 'won' && (this.hurt > 0.2 || this.worried))) return 'worried';
+    if (phase === 'won' || entrance > 0.02) return 'happy';
+    return !calm && time % 3.7 < 0.13 ? 'blink' : 'calm';
+  }
+
+  clear(): void { this.worried = false; this.turn = this.lean = this.kick = this.hurt = this.cheer = this.slump = 0; }
   shoot(force = 1): void { this.kick = Math.max(this.kick, Math.min(1.6, force)); }
   launch(): void { this.shoot(); }
   flinch(force: number): void { this.hurt = Math.max(this.hurt, force); }
@@ -71,6 +86,13 @@ export class Helper {
     puppet.rotation = tilt;
     const wings = puppet.parts.get('wings');
     if (wings) wings.rotation = Math.sin(time * 9) * 0.05 * alive * play;
+    const head = puppet.parts.get('head'), mood = this.feel(time, phase, entrance, calm);
+    if (head) {
+      if (mood !== this.mood && this.art.faces) head.setTexture(`${this.key}:${mood}:head`);
+      // It looks where it aims.
+      head.x = this.face + lean * 2.2 * alive;
+    }
+    this.mood = mood;
     // The gun keeps its line while the body tilts.
     const turn = aim - tilt, dx = Math.sin(turn), dy = -Math.cos(turn), back = kick * 3;
     for (const part of [prop, glow]) if (part) { part.setPosition(gun.x - dx * back, gun.y - dy * back); part.rotation = turn; }

@@ -294,6 +294,7 @@ export class BattleScene extends Phaser.Scene {
         else this.partnerTarget = 0;
       }
     }
+    partner.worried = state.phase === 'combat' && state.hp < state.maxHp * 0.3;
     partner.draw(this.clock, dt, aim, this.partnerBeams.heat, state.phase, this.entrance, this.calm);
   }
 

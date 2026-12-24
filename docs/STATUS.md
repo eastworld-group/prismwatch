@@ -20,7 +20,7 @@
 - Runs can be continued. Offline play. Nothing costs money, no ads, no energy, no daily chores
 
 ## Last full test (2026-12-24)
-- `npm run check`: types, lint, build and 1001 unit tests, and the speed test on its own
+- `npm run check`: types, lint, build and all unit tests, and the speed test on its own
 - Playwright: 118 browser tests passed in Chromium and WebKit, 4 skipped where an engine cannot do them
 - Simulated careers from an empty save: `docs/reports/career-human.md`
 - Reviews: `docs/reports/v9-review.md`

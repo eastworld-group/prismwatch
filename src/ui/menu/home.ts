@@ -1,7 +1,7 @@
 import { outfitKey } from '../../art/registry';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { helper, living } from './art';
+import { flying, living } from './art';
 import { itemDef, pieceView, setDef } from './inventory';
 import { mustChoose, stageLook, unseenGuns } from './logic';
 import { FLOAT_MS, amount, goalBar, keyed, replay, type Ctx, type Screen } from './parts';
@@ -65,18 +65,18 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
       floats.replaceChildren(text);
     },
     draw() {
-      const { info } = meta, partner = info.outfit.partner, key = `${info.road.name}-${info.outfit.form}-${outfitKey(info.outfit)}`, flying = partner ? `${partner.set}-${partner.rank}` : '', look = stageLook(stages.stage);
+      const { info } = meta, partner = info.outfit.partner, key = `${info.road.name}-${info.outfit.form}-${outfitKey(info.outfit)}`, beside = partner ? `${partner.set}-${partner.rank}` : '', look = stageLook(stages.stage);
       if (key !== wears) {
         wears = key;
         robot.replaceChildren(living(info.outfit));
       }
       buddy.hidden = !partner;
-      if (partner && flying !== mate) {
+      if (partner && beside !== mate) {
         const { name } = setDef(partner.set);
-        buddy.replaceChildren(helper(partner.set, partner.rank), h('span', '', name));
+        buddy.replaceChildren(flying(partner.set, partner.rank), h('span', '', name));
         buddy.setAttribute('aria-label', `${name}, Rusty’s helper`);
       }
-      mate = flying;
+      mate = beside;
       if (look !== seen) { seen = look; door.replaceChildren(sky(look, 0.9)); }
       robot.setAttribute('aria-label', 'See Rusty’s items');
       return { body: [hero, suggestion(), stages.line()], foot: playButtons() };
