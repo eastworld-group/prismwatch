@@ -19,7 +19,7 @@ const table: Record<FamilyId, Record<string, string>> = {
   },
   shock: {
     'shock-rounds': 'Jump', 'fast-loader': 'Fast', 'pressure-valve': 'Pulse', 'power-quick': 'Recharge', 'power-rush': 'Rush', 'power-chain': 'Refill', conductive: 'Jump',
-    'rubber-slugs': 'Bounce', static: 'Jump', 'razor-wire': 'Jump', 'twin-poles': 'Twin bolt', 'arc-fork': 'Long jump', 'spark-gap': 'Pierce', surge: 'Surge',
+    'rubber-slugs': 'Rebound', static: 'Jump', 'razor-wire': 'Jump', 'twin-poles': 'Twin bolt', 'arc-fork': 'Long jump', 'spark-gap': 'Pierce', surge: 'Surge',
   },
   blast: {
     'blast-rounds': 'Burst', 'wide-blast': 'Wider', 'power-big': 'Huge', 'power-echo': 'Twice', 'power-pull': 'Black hole', 'bomb-wide': 'Big boom', cluster: 'Burst', 'lock-blast': 'Explode',
@@ -30,7 +30,7 @@ const table: Record<FamilyId, Record<string, string>> = {
     'third-barrel': 'Extra shot', buckshot: 'Split', 'spare-disc': 'Extra blade', 'furnace-rain': 'Scatter', shrapnel: 'Scatter', satellites: 'Scatter', rebound: 'Scatter', crossfire: 'Extra line',
   },
   force: {
-    power: 'Heavy', 'sharp-lock': 'Focus', 'wide-lock': 'Wide eye', 'lock-echo': 'Remember', 'tenth-shot': 'Critical', 'armour-break': 'Crack', execute: 'Finish', 'giant-hunter': 'Boss killer',
+    ricochet: 'Bounce', pinball: 'Pinball', power: 'Heavy', 'sharp-lock': 'Focus', 'wide-lock': 'Wide eye', 'lock-echo': 'Remember', 'tenth-shot': 'Critical', 'armour-break': 'Crack', execute: 'Finish', 'giant-hunter': 'Boss killer',
     'big-nails': 'Pierce', 'lucky-shot': 'Critical', backfill: 'Critical', needle: 'Pierce', 'saw-teeth': 'Wider', 'heavy-disc': 'Critical', 'prism-scar': 'Pierce', 'flare-tip': 'Critical',
   },
   city: {

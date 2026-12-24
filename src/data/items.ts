@@ -18,6 +18,10 @@ const seven = <T>(list: Seven<number>, make: (n: number) => T): Seven<T> => list
 export const TIER_NAMES: Seven<string> = ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 export const MERGE = 3;
 export const SLOT_MAX = 60;
+/** How many stages must be won before each tier works and can be merged, D first. So every few stages bring a new tier, for everybody. */
+export const TIER_OPENS: Seven<number> = [0, 1, 3, 6, 11, 17, 24];
+/** The highest level of a place and of a wall gun: at the start, and what each won stage adds. */
+export const LEVELS_OPEN = { slot: 8, slotPerStage: 3, wall: 4, wallPerStage: 1 } as const;
 
 /** Six places on Rusty. What he wears there can change, the level of the place stays. */
 export const SLOT_DEFS: readonly SlotDef[] = [

@@ -102,7 +102,7 @@ describe('weapons and growth', () => {
   });
   it('grows when a worn weapon merges and keeps the rank after a swap', () => {
     const before = inventory({ 'rook-0:1': 3, 'juno-0:1': 1 }, 'rook-0:1');
-    const after = apply(before.save, { kind: 'merge', item: 'rook-0:1' })!;
+    const after = apply({ ...before.save, stagesWon: [1] }, { kind: 'merge', item: 'rook-0:1' })!;
     expect(infoFor(after).form).toEqual({ name: 'Tin Rocket Rusty', form: 2, needs: 3 });
     const swapped = apply(after, { kind: 'wear', slot: 'gun', item: 'juno-0:1' })!;
     expect(infoFor(swapped).form).toEqual({ name: 'Tin Laser Rusty', form: 2, needs: 3 });

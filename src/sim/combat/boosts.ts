@@ -1,0 +1,34 @@
+import { BOOST_IDS } from '../../contracts';
+import { BOOST } from '../../data';
+import type { Battle } from '../core/battle';
+import { salvo } from './launch';
+import { worth } from './power';
+import { isBoss } from './state';
+import { chill, freeze } from './statuses';
+
+/** Lets a capsule go. Only one at a time, so the sky stays readable. */
+export function dropBoost(run: Battle, x: number, y: number) {
+  const s = run.state;
+  if (s.boost || s.phase !== 'combat') return;
+  const boost = BOOST_IDS[run.threatRng.int(BOOST_IDS.length)]!;
+  s.boost = { boost, x, y, flight: BOOST.flight, wait: BOOST.flight, left: 0, total: BOOST.ticks[boost] };
+  run.emit({ tick: s.tick, kind: 'boost', boost, x, y, on: false });
+}
+
+export const boosted = (run: Battle, boost: (typeof BOOST_IDS)[number]) => run.state.boost?.boost === boost && run.state.boost.left > 0;
+
+/** Rusty catches it by himself, and then it runs out. */
+export function tickBoost(run: Battle) {
+  const s = run.state, b = s.boost, e = s.enemies;
+  if (!b) return;
+  if (b.wait > 0) {
+    if (--b.wait) return;
+    b.left = b.total;
+    run.emit({ tick: s.tick, kind: 'boost', boost: b.boost, x: b.x, y: b.y, on: true });
+    if (b.boost === 'freeze') for (let i = 0; i < e.count; i++) if (e.y[i]! >= 0 && !isBoss(run, i)) freeze(run, 0, i, BOOST.freeze.ticks);
+    return;
+  }
+  if (b.boost === 'freeze') for (let i = 0; i < e.count; i++) if (e.y[i]! >= 0) chill(run, 0, i, { slow: BOOST.freeze.slow, slowTicks: 12 });
+  if (b.boost === 'rain' && b.left % BOOST.rain.every === 0 && e.count) salvo(run, BOOST.rain.count, worth(run, BOOST.rain.seconds), false, 1, true);
+  if (!--b.left) s.boost = null;
+}

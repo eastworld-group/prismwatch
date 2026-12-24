@@ -144,7 +144,7 @@ function fromV3(v: Fields): Fields {
 
 /**
  * Version 4 had three paths, and one weapon that took the shape of any he had found. Now each weapon is an item of its own.
- * He keeps the one in his hands, and every other one he had found comes in the tier of that one, so nothing he could use is lost.
+ * He keeps the one in his hands. Every other one he had found comes two tiers lower: in the same tier, three of them would merge into the next one for nothing.
  */
 function fromV4(v: Fields): Fields {
   const path = paths.find(([id]) => id === v.way), bit = (n: unknown) => n === 1 ? 1 : 0;
@@ -163,7 +163,7 @@ function fromV4(v: Fields): Fields {
   const guns = [...new Set([...(held ? [held] : []), ...(Array.isArray(v.guns) ? array(v.guns).filter((gun): gun is GunId => RACK.includes(gun as GunId))
     : STAGES.filter(d => array(v.stagesWon).includes(d.id)).flatMap(d => GUN_STAGES[d.id] ?? []))])];
   for (const gun of guns) if (gun !== held) {
-    const key = `${gun}:${worn ? worn.at(-1) : 1}`;
+    const key = `${gun}:${Math.max(1, Number(worn?.at(-1) ?? 1) - 2)}`;
     bag[key] = (bag[key] ?? 0) + 1;
   }
   return { ...v, version: SAVE_VERSION, bag, guns, worn: { ...fields(v.worn), gun: worn } };

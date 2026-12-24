@@ -1,6 +1,7 @@
 import { FEATURES, SETS, SLOTS, type Feature, type Goal, type ItemKey, type MetaInfo, type Save, type StageId } from '../contracts';
 import { ACHIEVEMENTS, CHEST_STAGES, chestLevel, CRATES, HERO, MERGE, MILESTONES, SET_DEFS, SLOT_MAX, SLOT_DEFS, STAGES, SURE, STAR_GOALS, PROGRESSION, SELL, slotCost } from '../data';
 import { apply } from './actions';
+import { awake, limits, openTier } from './awake';
 import { arsenal, bonus, outfit, power, wornSets } from './config';
 import { achievementCount, orderById, orderPay } from './counts';
 import { bossGun, formInfo, gunInfo, heldGun, specialInfo } from './guns';
@@ -11,13 +12,15 @@ import { turretInfo } from './turrets';
 const milestones = (s: Save, stage: StageId) =>
   MILESTONES.map(m => ({ ...m, done: s.milestones.includes(`${stage}:${m.wave}`) }));
 
+const ready = (s: Save, item: ItemKey) => { const plan = mergeOf(s, item); return plan?.opensAt === null && plan.uses.length === MERGE - 1; };
+
 function inventory(s: Save) {
-  const wish = dressed(s), slots = bySlot(slot => {
-    const def = SLOT_DEFS.find(d => d.slot === slot)!, level = s.levels[slot], item = s.worn[slot], tier = tierOf(item);
+  const { levels } = awake(s), most = openTier(s), wish = dressed(s), slots = bySlot(slot => {
+    const def = SLOT_DEFS.find(d => d.slot === slot)!, level = s.levels[slot], item = s.worn[slot], tier = tierOf(item), works = Math.min(tier, most);
     const candidate = wish[slot];
     return {
       level, item, max: SLOT_MAX, cost: slotPrice(s, slot), better: tierOf(candidate) > tier ? candidate : null, refund: spent(slotCost, level),
-      now: bonus(def, level, tier), after: bonus(def, Math.min(level + 1, SLOT_MAX), tier), top: bonus(def, SLOT_MAX, tier),
+      now: bonus(def, levels[slot], works), after: bonus(def, Math.min(levels[slot] + 1, SLOT_MAX), works), top: bonus(def, SLOT_MAX, works),
     };
   });
   return { slots, form: formInfo(s), gun: heldGun(s), guns: gunInfo(s), specials: specialInfo(s), heroes: SETS.map(id => heroInfo(s, id)), merges: mergeCount(s) };
@@ -73,11 +76,11 @@ export function infoFor(s: Save): MetaInfo {
       const next = apply(s, action);
       return next && power(next);
     },
-    ...wall, ...items, mergeOf: item => mergeOf(s, item), outfit: look, sets: wornSets(s), loadout: arsenal(look).loadout,
+    limits: limits(s), ...wall, ...items, mergeOf: item => mergeOf(s, item), outfit: look, sets: wornSets(s), loadout: arsenal(look).loadout,
     heroBonus: `+${Math.round(ranks(s) * HERO.share * 100)}%`,
     bag: keys.map(item => {
       const count = s.bag[item]!, worn = s.worn[pieces.get(item)!.slot] === item;
-      return { item, count, worn, spare: count - Number(worn), merges: mergeOf(s, item)?.uses.length === MERGE - 1, price: SELL[tierOf(item) - 1]! };
+      return { item, count, worn, spare: count - Number(worn), merges: ready(s, item), price: SELL[tierOf(item) - 1]! };
     }),
     crateCost: { salvage: CRATES.salvage.cost[chest]!, prime: CRATES.prime.cost[chest]! },
     chests: { level: chest + 1, better: chest + 1 < CRATES.prime.odds.length ? (chest + 1) * CHEST_STAGES : null, odds: { salvage: CRATES.salvage.odds[chest]!, prime: CRATES.prime.odds[chest]! }, sure: SURE[chest]! },

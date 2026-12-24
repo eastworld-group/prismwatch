@@ -1,5 +1,6 @@
 import type { MetaInfo, RunConfig, Save, StageId, TurretId } from '../contracts';
 import { TURRET, TURRET_MAX, TURRETS, turretCost } from '../data';
+import { openWall } from './awake';
 import { hasFeature, spent, type Draft } from './progression';
 
 const byId = new Map(TURRETS.map(t => [t.id, t]));
@@ -13,7 +14,7 @@ const isPad = (s: Save, pad: number) => Number.isInteger(pad) && pad >= 0 && pad
 
 export function turretPrice(s: Save, id: TurretId): number | null {
   const level = s.turrets[id];
-  return level === undefined ? byId.get(id)?.cost ?? null : level < TURRET_MAX ? turretCost(level + 1) : null;
+  return level === undefined ? byId.get(id)?.cost ?? null : level < openWall(s) ? turretCost(level + 1) : null;
 }
 
 export function buyTurret(s: Draft, id: TurretId, pay: Pay): boolean {

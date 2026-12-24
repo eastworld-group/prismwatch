@@ -46,17 +46,16 @@ it('hits the first body by contact time and applies slug upgrades down the origi
   expect(run.state.projectiles.count).toBe(0);
 });
 
-it('fans seekers into empty sky, then acquires the only Locked enemy', () => {
+it('holds seekers under an empty sky, then fans them out at the only enemy', () => {
   const run = arena('seeker-missiles');
   const { enemies: e, projectiles: p } = run.state;
   step(run);
-  expect(p.vx[0]).toBeLessThan(0);
-  expect(p.vx[2]).toBeGreaterThan(0);
-  expect(p.y[1]).toBeLessThan(gun.y);
-  addEnemy(run, 100, 650);
-  const locked = addEnemy(run, gun.x, 300);
-  step(run);
-  expect([...p.target.slice(0, p.count)]).toEqual(Array(p.count).fill(e.id[locked]));
+  expect(p.count).toBe(0);
+  const only = addEnemy(run, gun.x, 300, 1e6);
+  for (let i = 0; i < 6; i++) step(run);
+  expect(p.count).toBe(3);
+  expect(Math.sign(p.vx[0]!)).toBe(-Math.sign(p.vx[1]!));
+  expect([...p.target.slice(0, p.count)]).toEqual(Array(p.count).fill(e.id[only]));
 });
 
 it('extends an empty beam to the boundary and pierces along aim even on a grazing hit', () => {

@@ -43,6 +43,7 @@ const scenes = {
   shatter: p('f', 'M8 12 26 6 22 30 6 34ZM36 6 56 14 54 32 34 26ZM10 42 24 38 28 58 14 54ZM36 36 56 42 48 58 36 56Z') + l('w', 'M30 4 26 30 34 36 30 60', 3),
   jump: foe(11, 46) + foe(32, 18) + foe(53, 46) + l('f', 'M12 32 20 28 18 22 24 18M40 18 46 22 44 28 52 32', 3.5),
   bounce: foe(14, 14) + foe(50, 26) + l('f', 'M30 60 14 28 42 36', 4) + shot(30, 56, .8),
+  pinball: l('s', 'M4 6V58M60 6V58', 4) + foe(20, 12) + foe(46, 24) + foe(19, 40) + l('f', 'M32 62 54 46 24 36 52 14 32 4', 4) + dot('w', 54, 46, 3.4) + dot('w', 32, 60, 5),
   fast: shot(14, 44, 1.1) + shot(32, 32, 1.1) + shot(50, 20, 1.1) + l('f', 'M14 56V62M32 44V56M50 32V48M8 24 14 16M20 16 26 8', 3),
   pulse: ring('f', 32, 32, 26, 3) + ring('f', 32, 32, 17, 4) + dot('w', 32, 32, 7) + foe(8, 32, .7) + foe(56, 32, .7),
   recharge: l('f', 'M32 8A24 24 0 1 1 11 20', 5) + p('f', 'M34 0V17L20 8.500Z') + bolt(32, 32, .9),
@@ -91,7 +92,7 @@ type Scene = keyof typeof scenes;
 const byWord: Record<string, Scene> = {
   Burn: 'burn', 'Fire wall': 'firewall', Weaken: 'weaken', Napalm: 'napalm', 'More flames': 'spread', Spread: 'spread', Pull: 'pull', Embers: 'ember', 'Fire ring': 'ember', 'Stay hot': 'recharge', Split: 'split', Sweep: 'sweep',
   Slow: 'slow', Freeze: 'freeze', Shatter: 'shatter', 'Freeze all': 'freezeAll', 'Thaw hit': 'shatter', Splinter: 'scatter', 'Cold cloud': 'cloud', Jump: 'jump', 'Long jump': 'jump', 'More beams': 'split', 'Freeze trap': 'freeze',
-  Fast: 'fast', Pulse: 'pulse', Recharge: 'recharge', Rush: 'rush', Refill: 'refill', Bounce: 'bounce', 'Twin bolt': 'energy', Pierce: 'pierce', Surge: 'critical',
+  Fast: 'fast', Pulse: 'pulse', Recharge: 'recharge', Rush: 'rush', Refill: 'refill', Bounce: 'bounce', Rebound: 'bounce', Pinball: 'pinball', 'Twin bolt': 'energy', Pierce: 'pierce', Surge: 'critical',
   Burst: 'burst', Wider: 'wider', Huge: 'huge', Twice: 'twice', 'Black hole': 'hole', 'Big boom': 'bigboom', Explode: 'explode', Mines: 'mines', 'More rockets': 'more', Double: 'more',
   Drone: 'drone', Triple: 'triple', More: 'more', Chain: 'chain', Volley: 'volley', Revenge: 'revenge', Hunt: 'drone', Opener: 'opener', 'Extra shot': 'more', 'Extra blade': 'more', Scatter: 'scatter', 'Extra line': 'triple',
   Heavy: 'heavy', Focus: 'focus', 'Wide eye': 'wideeye', Remember: 'wideeye', Critical: 'critical', Crack: 'crack', Finish: 'finish', 'Boss killer': 'boss',

@@ -1,5 +1,5 @@
 import { FIELD_W, PROJECTILE_KINDS, type ProjectileKind } from '../../contracts';
-import { COMBAT, TUNING } from '../../data';
+import { COMBAT, SWARM, TUNING } from '../../data';
 import { weaponStats } from '../build';
 import type { Battle } from '../core/battle';
 import { throwBlade } from './blade';
@@ -20,7 +20,7 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
   const wall = source >= WALL;
   const stats = wall ? run.turretStats[source - WALL]! : secondary ? weaponStats(run.build, 'seeker-missiles', 1) : statsOf(run, source, rank);
   if (!wall && !secondary) amount = shotDamage(run, source, stats, amount);
-  if (!wall) run.emit({ tick, kind: 'fire', slot: source, weapon: weapons[source]!.weapon, target: e.id[enemy] ?? 0 });
+  if (!wall && kind !== 'bounce') run.emit({ tick, kind: 'fire', slot: source, weapon: weapons[source]!.weapon, target: e.id[enemy] ?? 0 });
   if (p.count === p.capacity) {
     let newest = -1;
     for (let j = 0; j < p.count; j++) {
@@ -32,13 +32,13 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
   }
   if (!wall && kind === 'slug' && run.slugs) run.slugs.fired++;
   const i = p.count++;
-  const speed = kind === 'drone' ? COMBAT.droneSpeed : stats.speed!;
+  const speed = kind === 'drone' ? COMBAT.droneSpeed : stats.speed! * (!wall && (kind === 'missile' || kind === 'queen') ? SWARM.slow : 1);
   p.id[i] = run.nextId++;
   p.kind[i] = PROJECTILE_KINDS.indexOf(kind);
   p.source[i] = source;
   p.secondary[i] = Number(secondary);
   p.rank[i] = rank;
-  p.idle[i] = 0;
+  p.idle[i] = p.age[i] = p.last[i] = 0;
   run.combat.lives[i] = lives;
   p.damage[i] = amount;
   p.x[i] = p.prevX[i] = x;

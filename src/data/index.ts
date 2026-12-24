@@ -1,4 +1,5 @@
 export * from './ascension';
+export * from './boosts';
 export * from './bosses';
 export * from './cards';
 export * from './economy';

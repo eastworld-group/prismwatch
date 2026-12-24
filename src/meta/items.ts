@@ -1,5 +1,6 @@
 import { ITEM_TIERS, SETS, SLOTS, type Form, type GunId, type HeroInfo, type HeroRank, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type MergeInfo, type Save, type SetId } from '../contracts';
-import { gunId, HERO, ITEMS, itemKey, MERGE, SPECIAL_FROM, tiersOf } from '../data';
+import { gunId, HERO, ITEMS, itemKey, MERGE, SPECIAL_FROM, TIER_OPENS, tiersOf } from '../data';
+import { openTier } from './awake';
 import { gunTier } from './guns';
 import { bySlot, hasFeature, type Draft } from './progression';
 
@@ -142,7 +143,7 @@ export function mergeOf(s: Save, item: ItemKey): MergeInfo | null {
     take(bag, next);
     uses.push(next);
   }
-  return { item, result: higher(item), uses, have };
+  return { item, result: higher(item), uses, have, opensAt: tier < openTier(s) ? null : TIER_OPENS[tier]! };
 }
 
 function count(s: Draft, n: number) {
@@ -151,7 +152,7 @@ function count(s: Draft, n: number) {
 
 export function mergeOne(s: Draft, item: ItemKey): boolean {
   const plan = mergeOf(s, item);
-  if (!plan || plan.uses.length < MERGE - 1) return false;
+  if (!plan || plan.opensAt !== null || plan.uses.length < MERGE - 1) return false;
   const bag = { ...s.bag }, { slot } = pieces.get(item)!, worn = s.worn[slot];
   for (const key of [item, ...plan.uses]) take(bag, key);
   give(bag, plan.result);
@@ -166,7 +167,7 @@ export function mergeOne(s: Draft, item: ItemKey): boolean {
 function bulk(s: Save, bag: Bag, on: Record<ItemSlot, ItemKey | null>) {
   let total = 0;
   const keep = promised(s);
-  for (const slot of SLOTS) for (const keys of groups[slot].slice(0, -1)) for (;;) {
+  for (const slot of SLOTS) for (const keys of groups[slot].slice(0, openTier(s) - 1)) for (;;) {
     const half = (key: ItemKey) => slot === 'gun' && pieces.get(key)!.build !== 2 && paired(bag, setOf(key)!, tierOf(key) as ItemTier);
     // Half of a special weapon that is ready does not go up alone.
     const worn = on[slot], here = keys.filter(key => (bag[key] ?? 0) > Number(half(key)));

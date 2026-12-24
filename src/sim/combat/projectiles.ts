@@ -1,10 +1,12 @@
 import { FIELD_H, FIELD_W, PROJECTILE_KINDS, type ProjectileKind } from '../../contracts';
-import { COMBAT, TUNING } from '../../data';
+import { COMBAT, SWARM, TUNING } from '../../data';
 import { weaponStats } from '../build';
 import type { Battle } from '../core/battle';
 import { cuts, moveBlade } from './blade';
 import { damage } from './damage';
 import { trace } from './rays';
+import { flyBounce } from './ricochet';
+import { prey } from './swarm';
 import { directHit, fused } from './fusions';
 import { aftermath, blast, gravity } from './ground';
 import { wallImpact } from './turrets';
@@ -22,7 +24,7 @@ function trackedEnemy(run: Battle, i: number, retarget: boolean, aimed: boolean)
   }
   const outside = p.source[i]! >= WALL && (e.x[slot]! < 0 || e.x[slot]! > FIELD_W || e.y[slot]! > FIELD_H);
   if (slot < 0 || e.hp[slot]! <= 0 || e.y[slot]! < 0 || outside) {
-    slot = retarget ? target(run, seekers, undefined, 0, aimed) : -1;
+    slot = !retarget ? -1 : aimed ? prey(run, p.source[i]!, p.damage[i]!) : target(run, seekers);
     p.target[i] = slot < 0 ? 0 : e.id[slot]!;
   }
   if (slot >= 0) {
@@ -58,6 +60,7 @@ function impact(run: Battle, i: number, enemy: number, kind: ProjectileKind, sta
   }
   if (enemy >= 0) directHit(run, source, enemy, amount, stats, alignedHits);
   aftermath(run, source, x, y, enemy, amount, stats);
+  if (kind === 'queen') blast(run, source, x, y, SWARM.queen.radius * run.build.stats['splash-radius'], amount * SWARM.queen.share, 'green', enemy);
   const cluster = run.build.hooks.get('cluster-warheads')?.params;
   if (kind === 'missile' && cluster) {
     blast(run, source, x, y, cluster.radius! * run.build.stats['splash-radius'], amount * cluster.share!, 'green', enemy);
@@ -175,7 +178,7 @@ export function flyProjectiles(run: Battle) {
     const rank = p.rank[i]!, source = p.secondary[i] ? -1 : p.source[i]!;
     const lob = kind === 'rocket' || kind === 'charge';
     const drone = kind === 'drone';
-    const wait = drone || (source < 0 && kind === 'missile');
+    const homing = (kind === 'missile' || kind === 'queen') && p.source[i]! < WALL, wait = drone || homing;
     if (!stats || previous !== source || previousRank !== rank) {
       stats = source >= WALL ? run.turretStats[source - WALL]!
         : source < 0 ? weaponStats(run.build, 'seeker-missiles', 1) : statsOf(run, source, rank);
@@ -190,15 +193,22 @@ export function flyProjectiles(run: Battle) {
       boulder(run, i, stats);
       continue;
     }
+    if (kind === 'bounce') {
+      flyBounce(run, i);
+      continue;
+    }
     if (kind === 'slug') {
       slug(run, i, stats);
       continue;
     }
-    const aimed = source === 0 && kind === 'missile';
-    const searching = aimed && (!p.target[i] || rank >= 2);
-    const enemy = trackedEnemy(run, i, !lob && (source >= WALL || searching || wait || rank >= 2), aimed);
+    const age = homing ? ++p.age[i]! : 0, flown = Math.max(0, age - (p.secondary[i] ? 0 : SWARM.coast));
+    const enemy = trackedEnemy(run, i, !lob && (source >= WALL || wait || rank >= 2), homing);
+    if (homing && !flown) {
+      coast(run, i);
+      continue;
+    }
     if (enemy < 0 && !lob) {
-      if (searching || source >= WALL) coast(run, i);
+      if (source >= WALL) coast(run, i);
       else if (wait) circle(run, i, drone ? COMBAT.droneSpeed : stats.speed!);
       else run.removeShot(i);
       continue;
@@ -206,12 +216,12 @@ export function flyProjectiles(run: Battle) {
     const dx = p.aimX[i]! - p.x[i]!, dy = p.aimY[i]! - p.y[i]!;
     const distance = Math.sqrt(dx * dx + dy * dy);
     const radius = enemy < 0 ? 0 : radiusOf(e, enemy);
-    const speed = drone ? COMBAT.droneSpeed : stats.speed!;
+    const speed = drone ? COMBAT.droneSpeed : homing ? stats.speed! * (kind === 'queen' ? SWARM.queen.speed : 1) * Math.min(SWARM.fast, SWARM.slow + flown * SWARM.gain) : stats.speed!;
     if (distance <= radius + speed) {
       impact(run, i, enemy, kind, stats);
       continue;
     }
-    const scale = speed / distance, turn = drone ? COMBAT.droneTurn : stats.turn!;
+    const scale = speed / distance, turn = drone ? COMBAT.droneTurn : homing ? Math.min(SWARM.most, (SWARM.from + flown * SWARM.bend) * stats.turn! / SWARM.turn) : stats.turn!;
     p.vx[i]! += (dx * scale - p.vx[i]!) * turn;
     p.vy[i]! += (dy * scale - p.vy[i]!) * turn;
     p.prevX[i] = p.x[i]!;

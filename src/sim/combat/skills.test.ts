@@ -30,12 +30,12 @@ it('Barrage obeys combat, cooldown and skill rate, and sends a second salvo acro
   expect(skill!.cooldownMax).toBe(1000);
   expect(run.events.filter(e => e.kind === 'skill')).toHaveLength(1);
   const missiles = run.skill!.params.missiles!;
-  expect(p.count).toBe(missiles + 4);
+  expect(p.count).toBe(missiles);
   // They fly from the first tick on, even under an empty sky.
   expect(p.x[0]).toBeLessThan(20);
   expect(p.x[33]).toBeGreaterThan(FIELD_W - 20);
   for (let i = 1; i < COMBAT.salvoDelay; i++) step(run);
-  expect(p.count).toBe(2 * missiles + 4);
+  expect(p.count).toBe(2 * missiles);
   expect(skill!.cooldown).toBe(1000 - COMBAT.salvoDelay);
 });
 
@@ -46,8 +46,9 @@ it('Overdrive accelerates a live reload, amplifies hits and extends on a kill', 
   addEnemy(run, 200, 200, 100);
   useSkill(run);
   step(run);
+  expect(s.projectiles.count).toBe(0);
   step(run);
-  expect(s.projectiles.count).toBe(3);
+  expect(s.projectiles.count).toBe(1);
   damage(run, 0, 0, 80, false);
   resolveDeaths(run);
   expect(s.kills).toBe(1);

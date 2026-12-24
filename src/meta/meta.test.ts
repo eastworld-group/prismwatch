@@ -102,7 +102,9 @@ describe('stage stars', () => {
 
 describe('slot abilities', () => {
   it.each(SLOT_DEFS)('charges the shown price and equips each $name ability at its level', ({ slot, marks }) => {
-    let s = rich(), spent = 0, lastGain = 0;
+    // With the whole campaign won every level is open.
+    const start = rich({ stagesWon: STAGES.map(d => d.id) }), trophies = STAGES.map(d => d.trophy.effect);
+    let s = start, spent = 0, lastGain = 0;
     const action = { kind: 'level-slot', slot } as const;
     for (let to = 2; to <= SLOT_MAX; to++) {
       const before = infoFor(s);
@@ -114,13 +116,21 @@ describe('slot abilities', () => {
       const gain = after.power - before.power;
       if (marks.some(m => m.level === to)) expect(gain).toBeGreaterThan(lastGain);
       lastGain = gain;
-      expect(runConfig(s, options).effects.slice(1)).toEqual(marks.filter(m => m.level <= to).map(m => m.effect));
+      expect(runConfig(s, options).effects.filter(e => !trophies.includes(e)).slice(1)).toEqual(marks.filter(m => m.level <= to).map(m => m.effect));
     }
-    expect(s.coins).toBe(rich().coins - spent);
+    expect(s.coins).toBe(start.coins - spent);
     expect(infoFor(s).slots[slot].cost).toBeNull();
     const reset = act(s, { kind: 'refund', what: { slot } });
-    expect(reset.coins).toBe(rich().coins);
-    expect(runConfig(reset, options).effects).toEqual(runConfig(rich(), options).effects);
+    expect(reset.coins).toBe(start.coins);
+    expect(runConfig(reset, options).effects).toEqual(runConfig(start, options).effects);
+  });
+  it('opens more levels with every stage won', () => {
+    const slot = SLOT_DEFS[0]!.slot;
+    let s = rich();
+    while (infoFor(s).slots[slot].cost !== null) s = act(s, { kind: 'level-slot', slot });
+    expect(s.levels[slot]).toBe(infoFor(s).limits.level);
+    expect(apply(s, { kind: 'level-slot', slot })).toBeNull();
+    expect(infoFor({ ...s, stagesWon: [1] }).slots[slot].cost).toBe(slotCost(s.levels[slot] + 1));
   });
 });
 
@@ -492,7 +502,7 @@ it('hunts the stage set on half the drops, always from the boss, and never in En
 });
 
 it('suggests the next affordable step before a distant milestone and counts pieces still needed', () => {
-  const start = act(rich({ milestones: ['1:3'] }), { kind: 'first-gun', gun: 'rook-0' });
+  const start = act(rich({ milestones: ['2:3'], stagesWon: [1] }), { kind: 'first-gun', gun: 'rook-0' });
   const s = { ...start, bag: { ...start.bag, 'hive-core:3': 1, 'hive-armour:3': 1, 'hive-pack:1': 3 }, goal: 'hive' as const };
   expect(infoFor(s).next.text).toMatch(/Merge/);
   const merged = act(s, { kind: 'merge-all' });

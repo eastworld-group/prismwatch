@@ -6,6 +6,7 @@ import { worth } from './power';
 import { statsOf, type Stats } from './state';
 import { chill, refreshSlow, setAlight } from './statuses';
 import { trace } from './rays';
+import { ricochet } from './ricochet';
 import { definitions } from './targeting';
 
 const { cyan, magenta } = TUNING.fusion;
@@ -87,4 +88,5 @@ export function directHit(run: Battle, source: number, i: number, base: number, 
     stats.jumps, stats.jumpRange ?? COMBAT.jumpRange, definitions.get(run.state.weapons[source]!.weapon)!.colour, stats);
   if (fused(run, 'magenta')) jump(run, source, x, y, i, base * magenta.damageShare, magenta.jumps, magenta.range, 'magenta');
   rounds(run, source, i, x, y, base);
+  ricochet(run, source, i, x, y, base);
 }
