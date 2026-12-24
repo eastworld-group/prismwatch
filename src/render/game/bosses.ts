@@ -34,6 +34,19 @@ const attackOf = (boss: BossId, id: string): BossAttackDef | undefined => {
   return def && movesOf(def).find((a) => a.id === id);
 };
 
+/** Which way round this warning was laid out: -1 is mirrored. The battle picks the side when a warning begins and keeps it, even if the boss falls below half its health before the end. */
+export function facing(now: BossState, x: number, y: number): 1 | -1 {
+  const attack = now.attack, marks = attack && attackOf(now.boss, attack.id)?.marks;
+  if (!attack || !marks || !now.second) return now.second ? -1 : 1;
+  const size = now.mini ? BOSS.miniSize : 1, progress = attack.tick / attack.warnTicks, near = (a: number, b: number) => Math.abs(a - b) < 0.5;
+  const fits = (side: number) => attack.marks.length === marks.length && attack.marks.every((mark, i) => {
+    const m = marks[i]!, to = m.to ?? m;
+    return near(mark.x, x + (m.x + (to.x - m.x) * progress) * side * size) && near(mark.y, y + (m.y + (to.y - m.y) * progress) * size)
+      && (mark.path ?? []).every((p, k) => k === 0 || near(p.x - mark.x, m.path![k - 1]!.x * side * size));
+  });
+  return fits(1) && !fits(-1) ? 1 : -1;
+}
+
 /** Seconds: the name card, the burning before the end, and the end itself. */
 const CARD = 1.5, BURN = 1.25, END = 3.4;
 
@@ -80,6 +93,8 @@ export class Bosses {
   private jerkX = 1;
   private trail = 1;
   private barIn = 0;
+  /** It shows its second pose on the name card, until its first warning. */
+  private posing = false;
   private radius = 90;
   private sinceStop = 9;
   private caption = 0;
@@ -95,7 +110,7 @@ export class Bosses {
   private lastX = 0;
   private lastY = 0;
   private faces = 0;
-  /** -1 from half health on: the battle mirrors its targets then, so the picture turns round with them. */
+  /** -1 from the first warning below half health on: the battle mirrors its targets then. A sprite turns round at once with them, the older drawing swings round. */
   private side = 1;
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects: Effects, private readonly arcs: Arcs, private readonly text: Lettering, private readonly stage: Stage) {
@@ -131,7 +146,7 @@ export class Bosses {
   }
 
   private meet(boss: BossId, id: EntityId, y: number, small: boolean): void {
-    this.boss = boss; this.id = id; this.name = words(boss); this.end = -1; this.trail = 0; this.barIn = 0; this.knock = this.roll = this.caption = 0; this.sinceStop = 9; this.smoke = 0; this.attackId = null; this.faces = 0; this.side = 1;
+    this.boss = boss; this.id = id; this.name = words(boss); this.end = -1; this.trail = 0; this.barIn = 0; this.knock = this.roll = this.caption = 0; this.sinceStop = 9; this.smoke = 0; this.attackId = null; this.faces = 0; this.side = 1; this.posing = false;
     const def = bossDefs.find(d => d.id === boss);
     this.card = 9; this.escape = -1; this.move = def?.move; this.vx = this.vy = 0;
     this.under = this.measure(); this.broken.length = 0;
@@ -144,7 +159,7 @@ export class Bosses {
   }
 
   /** The pixel sprite, or the older drawing while there is none. */
-  private body(boss: BossId, calm: boolean): void { if (!paintPixelBoss(boss, this.rig, this.pose, calm, this.pose.strike > 0.3 || (this.card > 0.3 && this.card < 1.2 && !this.small))) paintBoss(boss, this.rig, this.pose); }
+  private body(boss: BossId, calm: boolean): void { if (!paintPixelBoss(boss, this.rig, this.pose, calm, this.pose.strike > 0.3 || (this.posing && this.card > 0.3 && this.card < 1.2))) paintBoss(boss, this.rig, this.pose); }
 
   get small(): boolean { return this.size < 1; }
 
@@ -152,11 +167,12 @@ export class Bosses {
   start(boss: BossId, id: EntityId, small: boolean): void {
     this.meet(boss, id, -200, small);
     if (small) return;
-    this.card = 0;
+    this.card = 0; this.posing = true;
     this.stage.jolt(0.5);
   }
 
   warning(): void {
+    this.posing = false;
     this.effects.pop(this.atlas.ring, this.rig.x, this.rig.y, 2.6, 1.2, 0.4, 0xff7a1e, 0.9, 0.2);
   }
 
@@ -194,7 +210,9 @@ export class Bosses {
   /** Stopped or not, this is the loudest moment of a fight. */
   struck(id: string, stopped: boolean, x: number, y: number, calm = false): void {
     const { effects, atlas, rig, stage } = this, at = this.warnings.centre() ?? { x, y };
+    this.posing = false;
     if (stopped) {
+      this.pose.strike = 0;
       this.ruin();
       const repeat = this.sinceStop < 3;
       this.sinceStop = 0;
@@ -270,6 +288,7 @@ export class Bosses {
     pose.t = time;
     if (now && now.id !== this.id && this.end < 0) {
       this.meet(now.boss, now.id, 0, now.mini);
+      if (now.second && !now.attack) this.side = -1;
       if (dt === 0) this.barIn = 1;
     }
     const seen = now && now.id === this.id ? enemies.find(now.id) : undefined;
@@ -282,8 +301,8 @@ export class Bosses {
       const position = seen ?? { x: pool.x[slot]!, y: pool.y[slot]!, flash: 0 };
       const share = slot < 0 ? 0 : clamp(pool.hp[slot]! / (pool.maxHp[slot]! || 1), 0, 1), cold = slot >= 0 && pool.slow[slot]! < 0.98, shield = slot < 0 ? 0 : pool.shield[slot]!;
       const attack = now.attack, stunned = now.stunned > 0;
-      if (attack && attack.id !== this.attackId) { this.attack = (attackOf(now.boss, attack.id)?.name ?? words(attack.id)).toUpperCase(); const side = now.second ? -1 : 1; this.faces = side === this.side ? 0 : 1; this.side = side; }
-      if (attack) this.last = attack;
+      if (attack && attack.id !== this.attackId) { this.attack = (attackOf(now.boss, attack.id)?.name ?? words(attack.id)).toUpperCase(); const side = facing(now, slot < 0 ? position.x : pool.x[slot]!, slot < 0 ? position.y : pool.y[slot]!); this.faces = side === this.side || dt === 0 || sprite(`boss/${now.boss}`) ? 0 : 1; this.side = side; }
+      if (attack) { this.last = attack; this.posing = false; }
       this.attackId = attack?.id ?? null;
       pose.attack = this.attackId; pose.wind = attack ? clamp(attack.tick / attack.warnTicks, 0, 1) : ease(pose.wind, 0, dt, 9);
       pose.strike = Math.max(0, pose.strike - dt * 2.2); pose.stun = ease(pose.stun, stunned ? 1 : 0, dt, 8); pose.health = share;

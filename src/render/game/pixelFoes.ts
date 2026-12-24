@@ -1,8 +1,9 @@
 import type Phaser from 'phaser';
 import { SPRITES } from '../../art/pixel/manifest';
 import type { PixelSprite } from '../../art/pixel/types';
+import { FIELD_H, FIELD_W } from '../../contracts/ids';
 import type { Atlas } from './atlas';
-import { clamp, FILL, type Layers, noise, type Painter, type Pic, TINT, WHITE } from './paint';
+import { clamp, extent, FILL, type Layers, noise, type Painter, type Pic, TINT, WHITE } from './paint';
 import { fine, grid, loadSheet, piece, snap, sprite, stamp } from './pixels';
 import type { Pose, Rig } from './rig';
 
@@ -43,27 +44,34 @@ export function slanted(m: Machine, turn: number): Pic {
   const n = Math.min(m.slants.length - 1, Math.round(Math.abs(turn) / (Math.PI / 12)));
   return (turn > 0 ? m.mirrored : m.slants)[n]!;
 }
+/** The pieces of a body, cut once for every picture. */
+const cuts = new WeakMap<Pic, (Pic | undefined)[]>();
+function cutOf(pic: Pic, slot: number, px: number, py: number, w: number, h: number, flip: boolean): Pic {
+  let all = cuts.get(pic);
+  if (!all) cuts.set(pic, all = []);
+  const { u0, v0, u1, v1 } = pic.uv, a = u0 + ((u1 - u0) * px) / pic.w, b = u0 + ((u1 - u0) * (px + w)) / pic.w;
+  return all[slot] ??= { uv: { u0: flip ? b : a, u1: flip ? a : b, v0: v0 + ((v1 - v0) * py) / pic.h, v1: v0 + ((v1 - v0) * (py + h)) / pic.h }, w, h, sheet: pic.sheet };
+}
 /** The body in its pieces: a propeller that flips over, wings that beat, and a slight lean when it slides sideways. All in whole sprite pixels. */
 export function machineBody(on: Painter, m: Machine, pic: Pic, x: number, y: number, step: number, lean: number, tint: number, alpha: number, mode: number): void {
   const { unit } = grid, { move } = m;
   if (!move && !lean) { on.sprite(pic, x, y, unit, unit, 0, tint, alpha, mode); return; }
-  const left = x - (pic.w * unit) / 2, top = y - (pic.h * unit) / 2, { u0, v0, u1, v1 } = pic.uv;
-  const part = (px: number, py: number, w: number, h: number, dx: number, dy: number, flip = false) => {
-    const a = u0 + ((u1 - u0) * px) / pic.w, b = u0 + ((u1 - u0) * (px + w)) / pic.w, uv = { u0: flip ? b : a, u1: flip ? a : b, v0: v0 + ((v1 - v0) * py) / pic.h, v1: v0 + ((v1 - v0) * (py + h)) / pic.h };
-    on.sprite({ uv, w, h, sheet: pic.sheet }, left + (px + dx + w / 2) * unit, top + (py + dy + h / 2) * unit, unit, unit, 0, tint, alpha, mode);
+  const left = x - (pic.w * unit) / 2, top = y - (pic.h * unit) / 2;
+  const part = (slot: number, px: number, py: number, w: number, h: number, dx: number, dy: number, flip = false) => {
+    on.sprite(cutOf(pic, slot, px, py, w, h, flip), left + (px + dx + w / 2) * unit, top + (py + dy + h / 2) * unit, unit, unit, 0, tint, alpha, mode);
   };
   if (move?.kind === 'flap') {
     // Wings: the outer thirds beat, the body in the middle stays.
     const side = Math.round(pic.w * 0.3), up = [0, -1, -2, -1][step & 3]!;
-    part(0, 0, side, pic.h, 0, up); part(pic.w - side, 0, side, pic.h, 0, up); part(side, 0, pic.w - side * 2, pic.h, 0, 0);
+    part(0, 0, 0, side, pic.h, 0, up); part(1, pic.w - side, 0, side, pic.h, 0, up); part(2, side, 0, pic.w - side * 2, pic.h, 0, 0);
     return;
   }
   const head = move ? Math.round(pic.h * move.at) : 0, mid = head + Math.round((pic.h - head) / 2);
   if (head) {
     // Seen from the side a propeller is wide, then narrow, then wide the other way round.
-    if (step & 1) { const w = Math.round(pic.w * 0.5), from = (pic.w - w) >> 1; part(from, 0, w, head, 0, 0); } else part(0, 0, pic.w, head, 0, 0, (step & 2) > 0);
+    if (step & 1) { const w = Math.round(pic.w * 0.5), from = (pic.w - w) >> 1; part(0, from, 0, w, head, 0, 0); } else { const back = (step & 2) > 0; part(back ? 1 : 2, 0, 0, pic.w, head, 0, 0, back); }
   }
-  part(0, head, pic.w, mid - head, lean, 0); part(0, mid, pic.w, pic.h - mid, 0, 0);
+  part(3, 0, head, pic.w, mid - head, lean, 0); part(4, 0, mid, pic.w, pic.h - mid, 0, 0);
 }
 const AROUND = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
 /** A hard line round a sprite, one sprite pixel wide. */
@@ -164,6 +172,8 @@ export function soot(on: Painter, solid: Pic, x: number, y: number, time: number
   for (let i = 0; i < 3; i++) if (Math.sin(time * 9 + i * 2.4) > -0.2) cell(-4 + i * 4, -2 + (i % 2) * 4, 1, 1, i % 2 ? 0xffb04a : 0xff7a3a, alpha);
 }
 
+/** The picture shakes by up to this much when something bursts, so a little more than the screen is drawn. */
+const SHAKEN = 16;
 /** It bursts along its pixel grid: every block flies on its own, tumbling down in whole pixels. */
 function shatter(r: Rig, s: PixelSprite, left: number, top: number, flip: boolean): void {
   const { bodies } = r.layers, { unit } = grid, [bx, by, w, h] = s.box as [number, number, number, number], [px, py] = s.pivot as [number, number], t = r.apart;
@@ -173,7 +183,9 @@ function shatter(r: Rig, s: PixelSprite, left: number, top: number, flip: boolea
   for (let y = 0; y < h; y += CHUNK) for (let x = 0; x < w; x += CHUNK) {
     const i = n++, wide = Math.min(CHUNK, w - x), tall = Math.min(CHUNK, h - y), at = flip ? w - x - wide : x, ox = at + wide / 2 - (flip ? w - px : px), oy = y + tall / 2 - py, d = Math.hypot(ox, oy) || 1;
     const v = 150 + noise(i) * 230, fly = t * v, dx = (ox / d) * fly + (noise(i + 40) - 0.5) * 70 * t, dy = (oy / d) * fly * 0.8 - 90 * t + 420 * t * t;
-    stamp(bodies, piece(s.sheet, bx + x, by + y, wide, tall, flip), fine(left + at * unit + dx), fine(top + y * unit + dy), t < 0.12 ? 0xffe2b8 : WHITE, alpha, t < 0.12 ? FILL : TINT);
+    const fx = left + at * unit + dx, fy = top + y * unit + dy;
+    if (fx > FIELD_W + SHAKEN || fx + wide * unit < -SHAKEN || fy > FIELD_H + SHAKEN || fy + tall * unit < -extent.sky - SHAKEN) continue;
+    stamp(bodies, piece(s.sheet, bx + x, by + y, wide, tall, flip), fine(fx), fine(fy), t < 0.12 ? 0xffe2b8 : WHITE, alpha, t < 0.12 ? FILL : TINT);
   }
 }
 
