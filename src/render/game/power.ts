@@ -7,10 +7,10 @@ import { LIGHTNING, type Arcs } from './arcs';
 import type { Atlas } from './atlas';
 import type { Effects } from './effects';
 import { drawBit } from './pixels';
-import { bladePic, rocketScale } from './shots';
+import { bladePic } from './shots';
 import { AMBER, arc, clamp, extent, FILL, ICE, type Layers, lerp, WHITE } from './paint';
 
-const GOLD = 0xffd34d, SHOT = { ball: 0xffb45a, rocket: 0xff6a4a, beam: 0xff5a47, disc: 0x74c8ff } as const;
+const GOLD = 0xffd34d, SHOT = { ball: 0xffb45a, rocket: 0x62d8ff, beam: 0xff5a47, disc: 0x74c8ff } as const;
 export const FAMILY: Readonly<Record<FamilyId, number>> = { fire: 0xff7a3c, ice: 0x8fe4ff, shock: 0xffe14d, blast: 0xff5f72, swarm: 0x7bea6a, force: 0xc79bff, city: 0x5fd6b4 };
 interface Ray { x0: number; y0: number; x1: number; y1: number; tint: number; wide: number; age: number }
 type Point = { readonly x: number; readonly y: number };
@@ -99,13 +99,20 @@ export class Power {
   }
 
   private flight(p: PowerState, f: PowerFlight, alpha: number, time: number): void {
-    const { shots, trails, fx } = this.layers, { soft, glow, rocket, disc } = this.atlas;
-    const x = lerp(f.prevX, f.x, alpha), y = lerp(f.prevY, f.y, alpha), tint = f.perfect ? GOLD : SHOT[p.kind], turn = Math.atan2(f.vx, -f.vy);
-    trails.line(soft, x - f.vx * 6, y - f.vy * 6, x, y, 4, 30, tint, 0, 0.9);
-    fx.sprite(glow, x, y, 0.95, 0.95, 0, tint, 0.9);
+    const { shots, trails, fx } = this.layers, { soft, glow, voltBomb, disc } = this.atlas;
+    const x = lerp(f.prevX, f.x, alpha), y = lerp(f.prevY, f.y, alpha), tint = f.perfect ? GOLD : SHOT[p.kind];
+    trails.line(soft, x - f.vx * 9, y - f.vy * 9, x, y, 3, 26, tint, 0, 0.9);
+    fx.sprite(glow, x, y, 0.7, 0.7, 0, tint, 0.7);
     if (p.kind === 'rocket') {
-      const k = rocketScale(f.radius);
-      shots.sprite(rocket, x, y, k, k, turn, WHITE, 1);
+      // A round bomb full of electricity. Short sparks jump round it, and a wide blast shows in its burst, not in its size.
+      const k = Math.min(1.1, 0.85 + f.radius / 900), beat = this.effects.calm ? 0 : Math.floor(time * 16), r = 15 * k;
+      shots.sprite(voltBomb, x, y, k, k, time * 5, WHITE, 1);
+      for (let n = 0; n < 4; n++) {
+        const a = n * 1.571 + beat * 2.4 + f.id, b = a + 0.9, m = (a + b) / 2 + 0.18, far = r * (1.55 + 0.25 * ((beat + n) % 3));
+        const x1 = x + Math.cos(a) * r, y1 = y + Math.sin(a) * r, x2 = x + Math.cos(m) * far, y2 = y + Math.sin(m) * far, x3 = x + Math.cos(b) * r, y3 = y + Math.sin(b) * r;
+        fx.line(soft, x1, y1, x2, y2, 5, 4, tint, 0.8, 0.8); fx.line(soft, x2, y2, x3, y3, 4, 5, tint, 0.8, 0.8);
+        fx.line(soft, x1, y1, x2, y2, 1.8, 1.4, WHITE, 1, 1); fx.line(soft, x2, y2, x3, y3, 1.4, 1.8, WHITE, 1, 1);
+      }
     } else if (p.kind === 'disc') {
       const k = f.radius / 24;
       shots.sprite(bladePic(this.atlas, f.radius * 2), x, y, k, k, time * 22, WHITE, 1);

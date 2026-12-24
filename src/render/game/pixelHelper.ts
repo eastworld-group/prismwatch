@@ -5,7 +5,7 @@ import type { Phase } from '../../contracts/sim';
 import { AIM_LIMIT } from './aim';
 import type { Atlas } from './atlas';
 import { PERCH } from './helper';
-import { clamp, FILL, WHITE } from './paint';
+import { clamp, WHITE } from './paint';
 import { grid, loadSheet, piece, snap, sprite, stamp } from './pixels';
 import { QuadLayer } from './quads';
 
@@ -51,11 +51,10 @@ export class PixelHelper {
     stamp(layer, piece(look.sheet, x, y, w, h, aim < -0.16), cx - px * unit, cy - py * unit, tint);
     this.muzzle.x = cx + dx * REACH;
     this.muzzle.y = cy + dy * REACH;
-    // One bright block and a small cross where the shot leaves.
+    // A soft flash where the shot leaves.
     if (lost || (this.flash > 0.08 && heat < 0.1)) return;
-    const big = this.flash < 0.04 ? 3 : 2, mx = snap(this.muzzle.x), my = snap(this.muzzle.y), k = unit / atlas.solid.w;
-    layer.sprite(atlas.solid, mx, my, big * 4 * k, 2 * k, 0, 0xffd45e, 1, FILL);
-    layer.sprite(atlas.solid, mx, my, 2 * k, big * 4 * k, 0, 0xffd45e, 1, FILL);
-    layer.sprite(atlas.solid, mx, my, 4 * k, 4 * k, 0, 0xfffbe0, 1, FILL);
+    const size = this.flash < 0.04 ? 0.5 : 0.34;
+    layer.sprite(atlas.glow, this.muzzle.x, this.muzzle.y, size, size, 0, 0xffd45e, 0.9);
+    layer.sprite(atlas.glow, this.muzzle.x, this.muzzle.y, size * 0.45, size * 0.45, 0, 0xfffbe0, 1);
   }
 }

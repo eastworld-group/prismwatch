@@ -19,8 +19,21 @@ const FONT = '"SF Pro Rounded", ui-rounded, "Arial Rounded MT Bold", system-ui, 
 /** What boss names, warnings and shouts may be written with. */
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-!.';
 
-// Squat enamel nose, cream casing, brass fins and a dark nozzle.
-function rocketShape(c: Ctx, nose: string, trim: string): void {
+// The rockets: a slim steel dart: a long sharp point, swept fins and one bright band. Never a round tip on a fat tube.
+function rocketShape(c: Ctx, tint: string, dark: string): void {
+  const hull = whole([[0, -16], [-1.8, -10], [-3, -4], [-3, 3], [-9, 11], [-9, 15], [-3, 11.5], [-2.2, 14], [0, 14]]);
+  c.lineJoin = 'round'; trace(c, hull); c.lineWidth = 2.2; c.strokeStyle = '#161320'; c.stroke();
+  c.fillStyle = '#46586a'; c.fill(); c.clip();
+  // Fins, lit from the right.
+  poly(c, [[-3, 3], [-9, 11], [-9, 15], [-3, 11.5]], 1, dark); poly(c, [[3, 3], [9, 11], [9, 15], [3, 11.5]], 1, tint);
+  poly(c, [[0, -16], [3, -4], [3, 14], [0, 14]], 1, '#9fb4c0'); poly(c, [[1.4, -8], [2.4, -3], [2.4, 10], [1.4, 10]], 1, '#e4f0f2');
+  // The point carries the colour of the weapon.
+  poly(c, [[0, -16], [-2.6, -6], [0, -4.5]], 1, dark); poly(c, [[0, -16], [2.6, -6], [0, -4.5]], 1, tint);
+  box(c, -3, 1, 6, 2.2, tint); box(c, -2.2, 12, 4.4, 2, '#ffe28c');
+}
+
+// The small missiles: squat enamel nose, cream casing, brass fins and a dark nozzle.
+function missileShape(c: Ctx, nose: string, trim: string): void {
   const hull = whole([[0, -14], [-4, -12], [-7, -7], [-7, 5], [-10, 10], [-10, 13], [-5, 11], [-4, 14], [0, 14]]);
   c.lineJoin = 'round'; trace(c, hull); c.lineWidth = 2.6; c.strokeStyle = '#211219'; c.stroke();
   c.fillStyle = '#5e3722'; c.fill(); c.clip();
@@ -35,7 +48,7 @@ function rocketShape(c: Ctx, nose: string, trim: string): void {
 
 export type PicName =
   | 'solid' | 'soft' | 'glow' | 'flare' | 'spark' | 'ring' | 'shock' | 'chunk' | 'smoke' | 'edge' | 'word'
-  | 'capsule' | 'saw' | 'cutter' | 'armouredRock' | 'missile' | 'mini-missile' | 'rocket' | 'charge' | 'drone' | 'bolt' | 'slug' | 'blade' | 'boulder' | 'scar' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
+  | 'capsule' | 'saw' | 'cutter' | 'armouredRock' | 'voltBomb' | 'missile' | 'mini-missile' | 'rocket' | 'charge' | 'drone' | 'bolt' | 'slug' | 'blade' | 'boulder' | 'scar' | 'lock0' | 'lock1' | 'lock2' | 'lock3' | 'nk'
   | 'flame' | 'swirl' | 'disc' | 'cell' | 'shard' | 'crystal' | 'mine' | 'frost' | 'corona' | 'shield' | 'star' | 'tick' | 'core' | 'plus' | 'bomb' | 'courier' | 'beacon'
   | EnemyPic | BossPic | `n${number}` | `b${number}` | `big:${string}` | `small:${string}`;
 export type Atlas = Readonly<Record<PicName, Pic>>;
@@ -256,9 +269,21 @@ function specs(measure: (font: string, text: string) => number, city: readonly S
       const at = c.getTransform();
       c.putImageData(image, at.e - 67.5, at.f - 120);
     } },
-    { name: 'missile', w: 24, h: 32, draw: c => rocketShape(c, '#4af28e', '#128369') },
-    { name: 'mini-missile', w: 24, h: 32, draw: c => rocketShape(c, '#afffa0', '#41b369') },
-    { name: 'rocket', w: 24, h: 32, draw: c => rocketShape(c, '#ff5632', '#b02227') },
+    // The charged bomb of a Power Shot: a dark steel ball, brass caps and a window full of light.
+    { name: 'voltBomb', w: 34, h: 34, draw: c => {
+      const ball = c.createRadialGradient(4, -5, 1, 0, 0, 15);
+      ball.addColorStop(0, '#8fa6b8'); ball.addColorStop(0.45, '#3f5266'); ball.addColorStop(1, '#141a2a');
+      c.beginPath(); c.arc(0, 0, 14, 0, 7); c.fillStyle = ball; c.fill(); c.lineWidth = 2.2; c.strokeStyle = '#10121f'; c.stroke();
+      c.save(); c.beginPath(); c.arc(0, 0, 13, 0, 7); c.clip();
+      box(c, -14, -3.2, 28, 6.4, '#c98a35'); box(c, -14, -3.2, 28, 1.6, '#ffd97a');
+      c.restore();
+      const light = c.createRadialGradient(0, 0, 0, 0, 0, 8);
+      light.addColorStop(0, '#ffffff'); light.addColorStop(0.45, '#b9f4ff'); light.addColorStop(1, '#2fa8ff');
+      c.beginPath(); c.arc(0, 0, 7.5, 0, 7); c.fillStyle = light; c.fill(); c.lineWidth = 1.8; c.strokeStyle = '#ffd97a'; c.stroke();
+    } },
+    { name: 'missile', w: 24, h: 32, draw: c => missileShape(c, '#4af28e', '#128369') },
+    { name: 'mini-missile', w: 24, h: 32, draw: c => missileShape(c, '#afffa0', '#41b369') },
+    { name: 'rocket', w: 24, h: 32, draw: c => rocketShape(c, '#ffb347', '#d65a24') },
   ];
   list.push(...shotShapes(), ...lightShapes(), ...enemySpecs(), ...machineParts(), ...city.filter(s => s.name === 'ghost'), ...lettering(measure));
   LOCK_SIZE.forEach((r, i) => list.push({ name: `lock${i as 0 | 1 | 2 | 3}`, w: r * 2 + 8, h: r * 2 + 8, draw: (c) => {

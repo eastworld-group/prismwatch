@@ -10,7 +10,7 @@ import { Effects } from './effects';
 import type { Enemies } from './enemies';
 import { Ground } from './ground';
 import type { Layers, Painter, Pic } from './paint';
-import { BLADE, BOULDER, BOUNCE, MINI, MISSILE, QUEEN, RING, ringLook, ROCKET, Shots } from './shots';
+import { BLADE, BOULDER, BOUNCE, MINI, MISSILE, QUEEN, RING, ringLook, ROCKET, Shots, rocketScale } from './shots';
 import { Lettering } from './text';
 
 const atlas = new Proxy({}, { get: (_, name) => ({ name, w: 24, h: 32 }) }) as Atlas;
@@ -32,13 +32,13 @@ function pool(...kinds: number[]): ProjectilePool {
 }
 
 describe('missiles', () => {
-  it('draws a fat queen, a smaller mini and a glowing trail that follows the curve and fades out', () => {
+  it('draws a larger queen, a smaller mini and a glowing trail that follows the curve and fades out', () => {
     const { draw, wipe, sprites, layers } = setup(), p = pool(MISSILE, MINI, QUEEN);
     draw(p);
     const [regular, queen] = sprites('shots', 'missile');
-    expect(queen![3]).toBeCloseTo(regular![3] * 2.2);
+    expect(queen![3]).toBeCloseTo(regular![3] * 1.5);
     expect(sprites('shots', 'mini-missile')[0]![3]).toBeLessThan(regular![3]);
-    expect(sprites('trails', 'glow')[2]![3]).toBeGreaterThan(sprites('trails', 'glow')[0]![3] * 2);
+    expect(sprites('trails', 'glow')[2]![3]).toBeGreaterThan(sprites('trails', 'glow')[0]![3] * 1.3);
     p.count = 1;
     for (let i = 1; i <= 14; i++) { wipe(); p.x[0] = 122 + i * i; p.y[0] = 300 - i * 10; draw(p); }
     const trail = () => layers.trails!.quad.mock.calls, light = trail().map(q => q[11] as number);
@@ -111,7 +111,7 @@ describe('missiles', () => {
 });
 
 describe('weapon sizes', () => {
-  it('scales the rock, teeth and rocket from the supplied stats', () => {
+  it('scales the rock and teeth from the supplied stats and keeps every rocket small', () => {
     const { shots, draw, sprites } = setup(), p = pool(BOULDER, BLADE, ROCKET);
     shots.roll = 44; shots.blade = 37; shots.splash = 54; draw(p);
     shots.roll = 120; shots.blade = 110; shots.splash = 129.6; draw(p);
@@ -120,7 +120,8 @@ describe('weapon sizes', () => {
     expect(sprites('shots', 'blade')[0]![3] * 48).toBeCloseTo(37);
     expect(sprites('shots', 'saw')[0]![3] * 48).toBeCloseTo(110);
     const [small, large] = sprites('shots', 'rocket');
-    expect(large![3] / small![3]).toBeCloseTo(129.6 / 54);
+    expect(large![3]).toBeGreaterThan(small![3]);
+    expect(rocketScale(5000)).toBeLessThanOrEqual(1.2);
   });
 
   it('keeps the pull and blast rims at their radius even under load', () => {

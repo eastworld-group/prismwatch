@@ -19,7 +19,8 @@ export const swarm = (kind: number) => kind === MISSILE || kind === MINI || kind
 const front = (kind: number) => kind === RING || kind === WAVE;
 
 export const bladePic = (atlas: Atlas, across: number): Pic => across >= 80 ? atlas.saw : across >= 49 ? atlas.cutter : atlas.blade;
-export const rocketScale = (radius: number): number => radius / 51;
+/** A stronger rocket burns longer and bursts wider. The rocket itself stays small. */
+export const rocketScale = (radius: number): number => Math.min(1.2, 0.8 + radius / 500);
 
 // The live sim exposes the firing slot. Staged previews have only kind and position.
 type SourcedPool = ProjectilePool & { readonly source?: Uint16Array; readonly previewWidth?: Float32Array };
@@ -210,7 +211,7 @@ export class Shots {
         const heavy = v.kind === ROCKET, big = v.kind === QUEEN;
         // Wall guns have their own blasts and never inherit the handheld rocket's size.
         const wall = source && source[i]! >= WEAPONS.length;
-        const size = heavy && !wall ? rocketScale(width || this.splash) : v.kind === MINI ? 0.52 : big ? WORLD * 2.2 : WORLD;
+        const size = heavy && !wall ? rocketScale(width || this.splash) : v.kind === MINI ? 0.52 : big ? WORLD * 1.5 : WORLD;
         const flame = size * flick, back = size * 19;
         const bx = x - Math.sin(v.turn) * back, by = y + Math.cos(v.turn) * back;
         if (heavy) {

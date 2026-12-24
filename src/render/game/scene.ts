@@ -29,7 +29,7 @@ import { Marvels } from './legends';
 import { Banner, DamageNumbers } from './numbers';
 import { AMBER, BLUE, clamp, extent, GREEN, ICE, type Layers, LIGHT, RED, settings, WHITE, WORLD } from './paint';
 import { floorShadow, loadBossSheets } from './pixelFoes';
-import { fine, grid, keepBosses, loadSheet, setGrid, snap } from './pixels';
+import { fine, keepBosses, loadSheet, setGrid } from './pixels';
 import { PixelRusty, sheetsOf } from './pixelRusty';
 import { FAMILY as FAMILY_TINT, Power } from './power';
 import { makeMarks } from './pixelMarks';
@@ -776,20 +776,14 @@ export class BattleScene extends Phaser.Scene {
   private wallLine(health: number, dt: number): void {
     // A beaten base has no power left.
     if (health <= 0) return;
-    const { under, ground } = this.layers, { soft, solid } = this.atlas, y = TUNING.baseLine, weak = health < 0.3;
+    const { under } = this.layers, { soft } = this.atlas, y = TUNING.baseLine, weak = health < 0.3;
     const tint = weak ? RED : health < 0.6 ? AMBER : 0x55d0d8;
     const glow = 0.3 + (weak ? 0.2 + 0.2 * Math.sin(this.clock * 7) : 0) + this.wall * 0.7;
-    if (this.place) {
-      // On a painted platform the line is a quiet row of lamps behind him. It speaks up when the city is hit.
-      const size = grid.unit * (this.wall > 0.3 ? 3 : 2) / solid.w, on = 0.34 + (weak ? 0.3 + 0.25 * Math.sin(this.clock * 7) : 0) + this.wall;
-      for (let x = 9; x < FIELD_W; x += 18) ground.sprite(solid, snap(x), snap(y), size * 2, size, 0, this.wall > 0.3 ? 0xffb09a : tint, Math.min(1, on));
-      if (this.wall > 0.02 || weak) under.line(soft, -20, y, FIELD_W + 20, y, 40, 40, RED, glow * 0.6, glow * 0.6);
-      this.wall = Math.max(0, this.wall - dt * 3.2);
-      this.stage();
-      return;
-    }
-    under.line(soft, -20, y, FIELD_W + 20, y, (22 + this.wall * 40) * WORLD, (22 + this.wall * 40) * WORLD, this.wall > 0.3 ? RED : tint, glow, glow);
-    under.line(soft, -20, y, FIELD_W + 20, y, 3 * WORLD, 3 * WORLD, this.wall > 0.3 ? 0xffd0c4 : tint, 0.4 + glow, 0.4 + glow);
+    // On a painted platform it stays a thin quiet light behind him, and speaks up when the city is hit.
+    const calm = this.place ? 0.55 : 1, line = this.wall > 0.3 ? 0xffd0c4 : tint, a = Math.min(1, (0.4 + glow) * calm + this.wall);
+    under.line(soft, -20, y, FIELD_W + 20, y, (22 + this.wall * 40) * WORLD, (22 + this.wall * 40) * WORLD, this.wall > 0.3 ? RED : tint, glow * calm, glow * calm);
+    under.line(soft, -20, y, FIELD_W + 20, y, 3 * WORLD, 3 * WORLD, line, a, a);
+    if (this.place) this.stage();
     this.wall = Math.max(0, this.wall - dt * 3.2);
   }
 
