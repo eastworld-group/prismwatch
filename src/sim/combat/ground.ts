@@ -125,7 +125,9 @@ export function burn(run: Battle) {
     if (f.kind[i] === fire) {
       if (tick >= f.nextHit[i]!) {
         const duration = Math.min(BEAM_PERIOD, f.remaining[i]!);
+        run.combat.steady = true;
         splash(run, source, x, y, radius, amount * duration / TICKS_PER_SECOND, colour, -1, true);
+        run.combat.steady = false;
         f.nextHit[i]! += duration;
       }
     } else if (f.kind[i] === pull) {

@@ -62,13 +62,17 @@ export interface EnemyPool extends Pool {
   readonly slow: Float64Array;
   /** Sideways speed in units a tick, for enemies that fall at a slant. 0 for the rest. */
   readonly vx: Float64Array;
-  /** What a machine counts for itself, such as the ticks since a Blinker's last jump. 1 once a Sandbag has dropped its ballast, a Brake Star has opened its sail or a Jumper Plug has used its wire, and on the shadow of an Echo. A Pip counts its hops, and half of one while it is on its way. */
+  /** What a machine counts for itself, such as the ticks since a Blinker's last jump. 1 once a Sandbag has dropped its ballast, a Brake Star has opened its sail or a Jumper Plug has used its wire, and on the shadow of an Echo. A Pip counts its hops, and half of one while it is on its way. How many shells a Nest Egg has lost, how often a Rag Picker has eaten, and the ticks a Drummer, a Shutter or a Soap Blower has been there. Ticks left on the way up for a Spring Box and for a dart from a Pinwheel, and -1 on a Spring Box that has jumped. */
   readonly timer: Float64Array;
   /** 1 while Locked: inside the narrow cone the gun points along. */
   readonly lit: Uint8Array;
   readonly elite: Uint8Array;
-  /** The machine a Jumper Plug is wired to, or the next one of Triplets on their wire. 0 for none. */
+  /** The machine a Jumper Plug is wired to, or the next one of Triplets on their wire, or the link in front in a Crawler: its head has none. 0 for none. */
   readonly link: Uint32Array;
+  /** The Soap Blower whose bubble is around it, 0 without a bubble. */
+  readonly wrap: Uint32Array;
+  /** 1 while a Drummer makes it fall faster. */
+  readonly drummed: Uint8Array;
 }
 
 /** `kind` is an index into PROJECTILE_KINDS. */

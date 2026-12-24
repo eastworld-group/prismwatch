@@ -301,6 +301,7 @@ describe('what beat the player', () => {
   it('names the worst threat and what answers it, and counts every boss as one', () => {
     expect(beatenBy({ hurtBy: { hulk: 60, scout: 30, bomb: 10 } })).toEqual({ name: 'Hulks', percent: 60, helps: ['force', 'fire'] });
     expect(beatenBy({ hurtBy: { rivetmaw: 40, boss: 20, scout: 40 } })).toMatchObject({ name: 'Boss attacks', percent: 60 });
+    expect((['spring-box', 'triplets', 'nest-egg'] as const).map(id => beatenBy({ hurtBy: { [id]: 9 } })!.name)).toEqual(['Spring Boxes', 'Triplets', 'Nest Eggs']);
     expect([beatenBy({ hurtBy: {} }), beatenBy({})]).toEqual([null, null]);
   });
 });

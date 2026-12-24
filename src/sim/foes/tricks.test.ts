@@ -4,13 +4,15 @@ import { ELITE, ENEMIES, FOES, restingBoss, restingTrait, TUNING } from '../../d
 import { damage } from '../combat/damage';
 import { resolveDeaths } from '../combat/deaths';
 import { freeze, setAlight } from '../combat/statuses';
-import { definitions, radiusOf, seekers, target } from '../combat/targeting';
+import { updateAim } from '../combat/aim';
+import { definitions, radiusOf, seekers, shut, target } from '../combat/targeting';
 import { createBattle, type Battle } from '../core/battle';
 import { addEnemy, arena, config, stub } from '../core/fixtures';
 import { hash } from '../core/hash';
-import { kinds, spawnEnemy, type Spawn } from '../core/spawning';
+import { kinds, spawnDue, spawnEnemy, type Spawn } from '../core/spawning';
 import { step } from '../core/step';
-import { hatch, shelter, trio, unload, wire } from './tricks';
+import { fallSpeed } from './fall';
+import { hatch, lather, line, shelter, trio, unload, wire } from './tricks';
 
 /** Nothing shoots here. */
 function quiet() {
@@ -479,13 +481,386 @@ describe('echo', () => {
   });
 });
 
-it('plays all fourteen the same way twice, elites too, with every number finite and everybody landing', () => {
+describe('drummer', () => {
+  const { radius, faster } = FOES.drummer;
+  it('drives on what is near, once however many drum, but no other drummer and no boss, and only while it is there', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    const near = put(run, 'scout', 200, 300, 1000), far = put(run, 'scout', 200 + radius + 20, 300, 1000), first = put(run, 'drummer', 200, 320, 1000), second = put(run, 'drummer', 210, 320, 1000), big = put(run, 'rivetmaw', 200, 260, 1000);
+    run.state.boss = boss(e.id[big]!);
+    shelter(run);
+    expect([near, far, first, second, big].map(i => e.drummed[i])).toEqual([1, 0, 0, 0, 0]);
+    expect(fallSpeed(run, near) / fallSpeed(run, far)).toBeCloseTo(faster);
+    for (const i of [first, second]) damage(run, 0, i, 1e6, false);
+    resolveDeaths(run);
+    shelter(run);
+    expect(Array.from(e.drummed.subarray(0, e.count))).toEqual([0, 0, 0]);
+  });
+
+  it('lets a warhead land where it would land without it', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'warhead', 200, 100);
+    put(run, 'drummer', 200, 120, 1000);
+    const to = e.landingX[0]!;
+    for (let n = 0; n < 2000 && !run.hurtBy.warhead; n++) step(run);
+    expect(run.events.find(event => event.kind === 'base-hit')).toMatchObject({ enemy: 'warhead', x: to });
+  });
+});
+
+describe('nest egg', () => {
+  const { share, size } = FOES.nestEgg;
+  const crackAll = (elite = false) => {
+    const run = quiet(), { enemies: e } = run.state, seen: { hp: number; radius: number; points: number; speed: number }[] = [];
+    put(run, 'nest-egg', 200, 300, 1000, elite);
+    while (e.count) {
+      expect(e.count).toBe(1);
+      seen.push({ hp: e.hp[0]!, radius: radiusOf(e, 0), points: e.points[0]!, speed: fallSpeed(run, 0) });
+      damage(run, 0, 0, 1e6, false);
+      resolveDeaths(run);
+    }
+    return { run, seen };
+  };
+  it('is three in one, with the health and the points of one, each smaller and faster', () => {
+    const { run, seen } = crackAll();
+    expect(share.reduce((a: number, b) => a + b, 0)).toBeCloseTo(1);
+    expect(seen.map(s => s.hp / 1000)).toEqual(share.map(n => expect.closeTo(n)));
+    expect(seen.map(s => s.points)).toEqual([1, 0, 0]);
+    expect(seen.map(s => s.radius / seen[0]!.radius)).toEqual(size.map(n => expect.closeTo(n)));
+    expect(seen[1]!.speed).toBeGreaterThan(seen[0]!.speed);
+    expect(seen[2]!.speed).toBeGreaterThan(seen[1]!.speed);
+    expect(run.state.kills).toBe(3);
+    expect(foes(run, 'nest-egg')).toHaveLength(2);
+  });
+
+  it('gives one prize as an elite, and leaves nothing in the field when it lands', () => {
+    const { run } = crackAll(true);
+    expect([run.elites, run.state.cores]).toEqual([1, 1]);
+    const other = quiet(), { enemies: e } = other.state;
+    put(other, 'nest-egg', 200, TUNING.baseLine, 1000);
+    put(other, 'nest-egg', 200, TUNING.baseLine, 1000);
+    e.timer[1] = 2;
+    step(other);
+    expect(e.count).toBe(0);
+    expect(other.hurtBy['nest-egg']).toBeCloseTo(ENEMIES[kinds.get('nest-egg')!]!.contactDamage * (1 + FOES.nestEgg.bite[2]));
+  });
+
+  it('counts what a place does to children once, and finds room in a full field', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    run.rules.childHp = 2;
+    put(run, 'nest-egg', 200, 300, 1000);
+    while (e.count < e.capacity) addEnemy(run, 300, -20);
+    const inside: number[] = [];
+    for (let n = 0; n < 2; n++) {
+      damage(run, 0, Array.from(e.kind).indexOf(kinds.get('nest-egg')!), 1e6, false);
+      resolveDeaths(run);
+      expect(e.count).toBe(e.capacity);
+      inside.push(e.hp[Array.from(e.kind).indexOf(kinds.get('nest-egg')!)]!);
+    }
+    expect(inside).toEqual([expect.closeTo(2000 * share[1]), expect.closeTo(2000 * share[2])]);
+  });
+});
+
+describe('shutter', () => {
+  const { open, closed, share } = FOES.shutter;
+  it('is open, then closed, by the ticks alone, and lets little through while closed', () => {
+    const run = quiet(), { enemies: e } = run.state, states: boolean[] = [];
+    put(run, 'shutter', 200, 0, 1e6);
+    freeze(run, 0, 0, 30);
+    for (let n = 0; n < open + closed + 1; n++) { states.push(shut(e, 0)); step(run); }
+    expect(states.filter(Boolean)).toHaveLength(closed);
+    expect([states[0], states[open - 1], states[open], states[open + closed - 1], states[open + closed]]).toEqual([false, false, true, true, false]);
+    const lost = (timer: number, plain = false) => { const before = e.hp[0]!; e.timer[0] = timer; damage(run, 0, 0, 100, true, undefined, plain); return before - e.hp[0]!; };
+    expect([lost(0), lost(open), lost(open, true)]).toEqual([100, expect.closeTo(100 * share), expect.closeTo(100 * share)]);
+  });
+
+  it('is left alone while closed if there is anything else, but not when it is all there is', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    const low = put(run, 'shutter', 260, 600, 1e6), high = put(run, 'scout', 290, 200, 1e6);
+    e.lit[low] = 1;
+    const popgun = definitions.get('popgun')!, picks = () => [seekers, popgun].map(def => target(run, def));
+    expect(picks()).toEqual([low, low]);
+    e.timer[low] = open;
+    expect(picks()).toEqual([high, high]);
+    run.state.aim.auto = true;
+    const aimedAt = () => { run.grid.rebuild(); updateAim(run); return run.combat.progress.tracking.target; };
+    expect(aimedAt()).toBe(e.id[high]);
+    e.timer[low] = 0;
+    expect(aimedAt()).toBe(e.id[low]);
+    e.timer[low] = open;
+    run.removeEnemy(high);
+    expect(picks()).toEqual([low, low]);
+    expect(aimedAt()).toBe(e.id[low]);
+  });
+});
+
+describe('spring box', () => {
+  const { up, aside, ticks } = FOES.springBox;
+  it.each([[100, 500], [500, 500], [270, 120]])('jumps up and aside once at half health, on an arc, from %i,%i, and never above the field', (x, y) => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'spring-box', x, y, 1000);
+    e.hp[0] = 501;
+    step(run);
+    expect(foes(run, 'spring-box')).toHaveLength(0);
+    e.hp[0] = 500;
+    step(run);
+    const from = e.y[0]!, radius = radiusOf(e, 0);
+    let last = Infinity;
+    for (let n = 0; n < ticks; n++) {
+      const before = e.y[0]!;
+      step(run);
+      // A step the drawing follows, each shorter than the one before.
+      expect(before - e.y[0]!).toBeLessThan(20);
+      expect(before - e.y[0]!).toBeLessThanOrEqual(last + 1e-9);
+      expect(e.y[0]).toBeGreaterThanOrEqual(radius);
+      last = before - e.y[0]!;
+    }
+    expect(e.y[0]).toBeCloseTo(Math.max(radius, from - up));
+    expect(Math.abs(e.x[0]! - x)).toBeCloseTo(aside);
+    const top = e.y[0]!;
+    e.hp[0] = 1000;
+    step(run);
+    e.hp[0] = 100;
+    for (let n = 0; n < 60; n++) step(run);
+    expect(e.y[0]).toBeGreaterThan(top);
+    expect(foes(run, 'spring-box')).toHaveLength(1);
+  });
+
+  it('stops in the air while frozen, but not for good', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'spring-box', 200, 600, 1000);
+    e.hp[0] = 400;
+    for (let n = 0; n < 5; n++) step(run);
+    let landed = 0;
+    for (let n = 0; n < 6000 && !landed; n++) { if (e.count) freeze(run, 0, 0, 30); step(run); landed = run.hurtBy['spring-box'] ?? 0; }
+    expect(landed).toBeGreaterThan(0);
+  });
+});
+
+describe('rag picker', () => {
+  const { reach, share, grow, most } = FOES.ragpicker;
+  it('grows a little with everything shot down near it, a limited number of times', () => {
+    const run = quiet(), { enemies: e } = run.state, id = e.id[put(run, 'ragpicker', 200, 300, 1000)]!;
+    const at = () => e.id.indexOf(id), size = radiusOf(e, 0);
+    const kill = (x: number) => { damage(run, 0, put(run, 'scout', x, 300, 10), 1e6, false); resolveDeaths(run); };
+    kill(200 + reach + 5);
+    expect(e.maxHp[at()]).toBe(1000);
+    e.hp[at()] = 400;
+    kill(200 + reach - 5);
+    expect([e.hp[at()], e.maxHp[at()]]).toEqual([expect.closeTo(400 + 1000 * share), expect.closeTo(1000 + 1000 * share)]);
+    for (let n = 0; n < most + 3; n++) kill(210);
+    expect(e.maxHp[at()]).toBeCloseTo(1000 * (1 + share * most));
+    expect(radiusOf(e, at())).toBeCloseTo(size * (1 + grow * most));
+    expect(foes(run, 'ragpicker')).toHaveLength(most);
+    expect(foes(run, 'ragpicker')[0]).toMatchObject({ toX: 200, toY: 300 });
+  });
+
+  it('does not eat when it falls to the same Keg, and gets nothing from what lands', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'keg', 200, 300, 1000);
+    put(run, 'ragpicker', 230, 300, 10);
+    run.grid.rebuild();
+    damage(run, 0, 0, 1e6, false);
+    resolveDeaths(run);
+    expect(e.count).toBe(0);
+    expect(run.state.kills).toBe(2);
+    put(run, 'ragpicker', 200, 800, 1000);
+    put(run, 'scout', 200, TUNING.baseLine, 10);
+    step(run);
+    expect([e.count, e.timer[0]]).toEqual([1, 0]);
+  });
+});
+
+describe('pinwheel', () => {
+  const { count, share, up, ticks } = FOES.pinwheel, darts = kinds.get('dart')!;
+  it('throws three darts up and apart when it is shot down, and they fall and pay nothing', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'pinwheel', 270, 400, 1000);
+    damage(run, 0, 0, 1e6, false);
+    resolveDeaths(run);
+    expect(Array.from(e.kind.subarray(0, e.count))).toEqual(Array(count).fill(darts));
+    expect(Array.from(e.points.subarray(0, e.count))).toEqual(Array(count).fill(0));
+    expect(e.hp[0]).toBeCloseTo(1000 * share);
+    for (let n = 0; n < ticks; n++) step(run);
+    for (let i = 0; i < count; i++) expect(e.y[i]).toBeCloseTo(400 - up);
+    expect(e.x[0]).toBeLessThan(e.x[1]!);
+    expect(e.x[1]).toBeLessThan(e.x[2]!);
+    for (let n = 0; n < 2000 && e.count; n++) step(run);
+    const hits = run.events.flatMap(event => event.kind === 'base-hit' ? [event.x] : []);
+    expect(hits.sort((a, b) => a - b)).toEqual([-1, 0, 1].map(n => expect.closeTo(270 + n * FOES.pinwheel.side)));
+    expect(run.state.light).toBe(1);
+  });
+
+  it('throws nothing when it lands, stays on the field at an edge and near the top, and takes only the room there is', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'pinwheel', 270, TUNING.baseLine, 1000);
+    step(run);
+    expect(e.count).toBe(0);
+    put(run, 'pinwheel', 10, 20, 1000);
+    while (e.count < e.capacity - 1) addEnemy(run, 200, -20);
+    damage(run, 0, 0, 1e6, false);
+    resolveDeaths(run);
+    const thrown = Array.from({ length: e.count }, (_, i) => i).filter(i => e.kind[i] === darts);
+    expect(thrown).toHaveLength(2);
+    for (let n = 0; n < ticks; n++) { step(run); for (const i of thrown) { expect(e.y[i]).toBeGreaterThanOrEqual(radiusOf(e, i)); expect(e.x[i]).toBeGreaterThanOrEqual(0); } }
+  });
+});
+
+describe('crawler', () => {
+  const { links, wide } = FOES.crawler;
+  const crawl = (points = 6, elite = false, y?: number) => {
+    const run = quiet();
+    line(run, { tick: 0, kind: kinds.get('crawler')!, hp: 4000, x: 30, points, elite, ...(y === undefined ? {} : { y }) });
+    return run;
+  };
+  it('is a line of links with the health and the points of one, and the elite is its head', () => {
+    const { enemies: e } = crawl(12, true).state, all = Array.from({ length: links }, (_, i) => i);
+    expect(e.count).toBe(links);
+    expect(all.reduce((sum, i) => sum + e.points[i]!, 0)).toBe(12);
+    expect(all.reduce((sum, i) => sum + e.maxHp[i]!, 0)).toBe(4000);
+    expect(all.map(i => e.elite[i])).toEqual([1, 0, 0, 0]);
+    expect(all.map(i => e.link[i])).toEqual([0, e.id[0], e.id[1], e.id[2]]);
+  });
+
+  it('winds down one path, every link through the same places, on the field, and lands', () => {
+    const run = crawl(), { enemies: e } = run.state, places = Array.from({ length: links }, () => new Map<number, number>()), first = e.id[0]!;
+    let least = Infinity, most = -Infinity;
+    for (let n = 0; n < 3000 && e.count; n++) {
+      step(run);
+      for (let i = 0; i < e.count; i++) {
+        least = Math.min(least, e.x[i]!);
+        most = Math.max(most, e.x[i]!);
+        const at = Math.round(e.y[i]!);
+        if (at > 0 && at % 50 === 0) places[e.id[i]! - first]!.set(at, e.x[i]!);
+      }
+    }
+    expect(e.count).toBe(0);
+    expect(least).toBeGreaterThanOrEqual(ENEMIES[kinds.get('crawler')!]!.radius - 1e-6);
+    expect(most - least).toBeGreaterThan(1.8 * wide);
+    for (const [y, x] of places[0]!) for (const other of places) if (other.has(y)) expect(Math.abs(other.get(y)! - x)).toBeLessThan(3);
+  });
+
+  it('closes up when a link falls, and the next one is the head when the head does', () => {
+    const run = crawl(6, false, 200), { enemies: e } = run.state, ids = Array.from(e.id.subarray(0, links)), at = (id: number) => e.id.indexOf(id);
+    const kill = (id: number) => { damage(run, 0, at(id), 1e6, false); resolveDeaths(run); };
+    kill(ids[1]!);
+    expect(e.link[at(ids[2]!)]).toBe(ids[0]);
+    const gap = () => e.y[at(ids[0]!)]! - e.y[at(ids[2]!)]!, wideGap = gap(), size = 2 * radiusOf(e, 0);
+    for (let n = 0; n < 200; n++) step(run);
+    expect(wideGap).toBeCloseTo(2 * size);
+    expect(gap()).toBeLessThan(size * 1.1);
+    kill(ids[0]!);
+    expect([e.link[at(ids[2]!)], e.link[at(ids[3]!)]]).toEqual([0, ids[2]]);
+    kill(ids[2]!);
+    expect(e.link[at(ids[3]!)]).toBe(0);
+    expect(run.state.light).toBeCloseTo(5);
+  });
+
+  it('goes on when the head is held back, and waits whole in the plan while the field is full', () => {
+    const run = crawl(6, false, 300), { enemies: e } = run.state;
+    e.y[0]! -= 250;
+    const y = e.y[1]!;
+    for (let n = 0; n < 60; n++) step(run);
+    expect(e.y[1]).toBeGreaterThan(y);
+    const full = quiet(), { enemies } = full.state;
+    while (enemies.count < enemies.capacity - links + 1) addEnemy(full, 200, -20);
+    full.plan.push({ tick: 0, kind: kinds.get('crawler')!, hp: 40, x: 200, points: 6, elite: false });
+    spawnDue(full);
+    expect([full.cursor, enemies.count]).toEqual([0, enemies.capacity - links + 1]);
+    full.removeEnemy(0);
+    spawnDue(full);
+    expect([full.cursor, enemies.count]).toEqual([1, enemies.capacity]);
+  });
+});
+
+describe('soap blower', () => {
+  const { ticks, most, soak } = FOES.soapBlower;
+  const blow = (run: Battle, i: number) => { run.state.enemies.timer[i] = Math.floor(run.state.enemies.timer[i]! / ticks) * ticks + ticks - 1; lather(run, i); };
+  it('wraps the nearest machine without a bubble, never a boss or another blower, a fixed number of times', () => {
+    const run = quiet(), { enemies: e } = run.state, blower = put(run, 'soap-blower', 200, 300);
+    put(run, 'soap-blower', 205, 300);
+    run.state.boss = boss(e.id[put(run, 'rivetmaw', 200, 280)]!);
+    blow(run, blower);
+    // Nobody there: it keeps the bubble.
+    expect(foes(run, 'soap-blower')).toHaveLength(0);
+    const row = Array.from({ length: most + 2 }, (_, n) => put(run, 'scout', 220 + n * 20, 300));
+    for (let n = 0; n < most; n++) {
+      if (n) blow(run, blower); else lather(run, blower);
+      expect(row.map(i => !!e.wrap[i])).toEqual(row.map((_, k) => k <= n));
+    }
+    for (let n = 0; n < 3 * ticks; n++) lather(run, blower);
+    expect(foes(run, 'soap-blower')).toHaveLength(most);
+    expect([e.wrap[1], e.wrap[2]]).toEqual([0, 0]);
+  });
+
+  const wrapped = (hp = 1000) => {
+    const run = quiet(), { enemies: e } = run.state;
+    put(run, 'soap-blower', 200, 300);
+    put(run, 'scout', 240, 300, hp);
+    blow(run, 0);
+    expect(e.wrap[1]).toBe(e.id[0]);
+    return run;
+  };
+  it('swallows one hit, however big and whatever makes it, and the next one counts', () => {
+    const run = wrapped(), { enemies: e } = run.state;
+    run.build.hooks.set('ambush', { copies: 1, params: { share: 0.3 }, each: [{ share: 0.3 }] });
+    run.build.hooks.set('execute', { copies: 1, params: { share: 2 }, each: [{ share: 2 }] });
+    damage(run, 0, 1, 1e9, false);
+    expect([e.hp[1], e.wrap[1], run.deaths.count]).toEqual([1000, 0, 0]);
+    run.build.hooks.clear();
+    damage(run, 0, 1, 10, false);
+    expect(e.hp[1]).toBe(990);
+    blow(run, 0);
+    damage(run, 0, 1, 500, true, undefined, true);
+    expect(e.hp[1]).toBe(990);
+    expect(foes(run, 'soap-blower').filter(event => event.x === event.toX)).toHaveLength(2);
+  });
+
+  it('lets flames eat through it in a while, and a flame before that does no harm', () => {
+    const run = wrapped(), { enemies: e } = run.state;
+    setAlight(run, 0, 1, { burnDps: 60, burnTicks: 600 });
+    let n = 0;
+    for (; e.wrap[1] && n < 600; n++) { expect(e.hp[1]).toBe(1000); step(run); }
+    expect(n).toBeGreaterThanOrEqual(soak);
+    expect(n).toBeLessThan(soak + 15);
+    for (let k = 0; k < 12; k++) step(run);
+    expect(e.hp[1]).toBeLessThan(1000);
+    // A new bubble has its full time again.
+    blow(run, 0);
+    const hp = e.hp[1];
+    for (let k = 0; k < soak - 7; k++) step(run);
+    expect([!!e.wrap[1], e.hp[1]]).toEqual([true, hp]);
+  });
+
+  it('takes its bubbles with it, shot down or landed, and leaves those of another', () => {
+    for (const lands of [true, false]) {
+      const run = wrapped(), { enemies: e } = run.state, other = put(run, 'soap-blower', 400, 300), far = put(run, 'scout', 420, 300);
+      blow(run, other);
+      const ids = [1, far].map(i => e.id[i]!);
+      if (lands) run.removeEnemy(0); else { damage(run, 0, 0, 1e6, false); resolveDeaths(run); }
+      expect(ids.map(id => !!e.wrap[e.id.indexOf(id)])).toEqual([false, true]);
+    }
+  });
+
+  it('holds back a Keg and what goes over the wire of Triplets', () => {
+    const run = quiet(), { enemies: e } = run.state;
+    trio(run, { tick: 0, kind: kinds.get('triplets')!, hp: 3000, x: 270, y: 300, points: 5, elite: false });
+    e.wrap[0] = 99;
+    damage(run, 0, 0, 100, false);
+    expect([0, 1, 2].map(i => e.hp[i])).toEqual([1000, 1000, 1000]);
+    e.wrap[1] = 99;
+    damage(run, 0, 0, 100, false);
+    expect([0, 1, 2].map(i => e.hp[i])).toEqual([900, 1000, 975]);
+    expect(e.wrap[1]).toBe(0);
+  });
+});
+
+it('plays all twenty-two the same way twice, elites too, with every number finite and everybody landing', () => {
   const play = () => {
     const run = createBattle({ ...config, loadout: ['seeker-missiles', 'lance-laser'] }, stub), { enemies: e } = run.state;
     run.empty = true;
     run.state.hp = run.state.maxHp = 1e9;
-    for (const id of ['keg', 'skipper', 'blinker', 'parasol', 'lodestone', 'carrier', 'sandbag', 'jumper-plug', 'brake-star', 'flashbulb', 'pip', 'hatch-pod', 'triplets', 'echo'] as const)
-      for (let k = 0; k < 8; k++) (id === 'triplets' ? trio : (r: Battle, s: Spawn) => spawnEnemy(r, s.kind, s.hp, s.x, s.points, s.elite, s.y))(run, { tick: 0, kind: kinds.get(id)!, hp: 400, x: FOES.margin + k * 60, y: -20 - 10 * k, points: 1, elite: k === 0 });
+    for (const id of ['keg', 'skipper', 'blinker', 'parasol', 'lodestone', 'carrier', 'sandbag', 'jumper-plug', 'brake-star', 'flashbulb', 'pip', 'hatch-pod', 'triplets', 'echo',
+      'drummer', 'nest-egg', 'shutter', 'spring-box', 'ragpicker', 'pinwheel', 'crawler', 'soap-blower'] as const)
+      for (let k = 0; k < 8; k++) (id === 'triplets' ? trio : id === 'crawler' ? line : (r: Battle, s: Spawn) => spawnEnemy(r, s.kind, s.hp, s.x, s.points, s.elite, s.y))(run, { tick: 0, kind: kinds.get(id)!, hp: 400, x: FOES.margin + k * 60, y: -20 - 10 * k, points: 1, elite: k === 0 });
     const hashes: number[] = [];
     let least = Infinity, most = -Infinity;
     for (let n = 0; n < 900; n++) {

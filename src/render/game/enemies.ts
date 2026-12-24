@@ -1,23 +1,28 @@
 import type { EnemyPool } from '../../contracts/sim';
 import type { EntityId } from '../../contracts/ids';
-import { ELITE, ENEMIES, FOES } from '../../data/enemies';
+import { bodyShare, ELITE, ENEMIES, FOES, isShut } from '../../data/enemies';
 import { LOCK_SIZE, type Atlas, type PicName } from './atlas';
 import { PAINTED, RADIUS, SHAPES, type EnemyShape } from './drawEnemies';
 import type { Effects } from './effects';
 import { DOME, Folds, machineDeath } from './foeEffects';
 import { CLOSE, Fallers } from './fallers';
 import { grid, fine } from './pixels';
-import { machineBody, machineOf, machinePicture, outline, scorch, slanted, ticked, type Machine } from './pixelFoes';
+import { bubbleOf, machineBody, machineOf, machinePicture, outline, pictureOf, scorch, slanted, ticked, type Machine } from './pixelFoes';
 import { AMBER, clamp, extent, FILL, ICE, type Layers, type Pic, RED, TINT, WHITE } from './paint';
 import { STAND_IN_FOE } from './standIns';
 import { TUNING } from '../../data/tuning';
 
 const WARHEAD = SHAPES.indexOf('warhead'), DART = SHAPES.indexOf('dart'), SCOUT = SHAPES.indexOf('scout'), SWARMER = SHAPES.indexOf('swarmer'), HULK = SHAPES.indexOf('hulk'), WARDEN = SHAPES.indexOf('warden'), MENDER = SHAPES.indexOf('mender'), WEAVER = SHAPES.indexOf('weaver'), BOMBER = SHAPES.indexOf('bomber');
 const KEG = SHAPES.indexOf('keg'), SKIPPER = SHAPES.indexOf('skipper'), BLINKER = SHAPES.indexOf('blinker'), PARASOL = SHAPES.indexOf('parasol'), LODESTONE = SHAPES.indexOf('lodestone'), CARRIER = SHAPES.indexOf('carrier');
+const kindOf = (id: string) => ENEMIES.findIndex((e) => e.id === id), DRUMMER = kindOf('drummer'), SHUTTER = kindOf('shutter');
+/** Those that change while they live. */
+const CHANGE = ENEMIES.map(({ id }) => id === 'nest-egg' || id === 'ragpicker' || id === 'crawler');
 /** Drawings nearly fill the circle that can be hit, and nothing is drawn smaller than a phone can show. */
 const DRAWN = 0.95, SMALLEST = 10;
 /** Seconds of game time in which an enemy drops through the sky above the field. */
 const DROP = 0.9, DIVE = 1.5;
+/** A Shutter that is closed, while there is no picture of that. */
+const SHADE = 0x241d2c;
 /** Seconds a bomber waits between shots. For the look only. */
 const FUSE = 3;
 
@@ -36,6 +41,8 @@ export const BLOOD: readonly number[] = LOOKS.map((l) => l[3]);
 /** What the picture remembers about one enemy, found by its id and never by its slot. */
 export interface EnemyView {
   id: EntityId;
+  /** Its place in ENEMIES. `shape` is only the older drawing it borrows. */
+  foe: number;
   shape: number;
   elite: boolean;
   boss: boolean;
@@ -68,6 +75,10 @@ export interface EnemyView {
   pixel: Machine | null;
   /** Which way it slides: -1, 0 or 1, for the lean of its picture. */
   lean: number;
+  /** What `pictureOf` made its picture and size from: its timer, or whether something is in front of it. */
+  form: number;
+  /** A Shutter that is closed now. */
+  shut: boolean;
   /** Health it has lost. */
   missing: number;
 }
@@ -151,19 +162,46 @@ export class Enemies {
   }
 
   private meet(pool: EnemyPool, i: number, time: number, boss: boolean): EnemyView {
-    const v = this.spare.pop() ?? { id: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, falls: false, small: false, trailX: 0, trailY: 0, born: 0, fuse: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]!, pixel: null, lean: 0, missing: 0 };
+    const v = this.spare.pop() ?? { id: 0, foe: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, falls: false, small: false, trailX: 0, trailY: 0, born: 0, fuse: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]!, pixel: null, lean: 0, form: 0, shut: false, missing: 0 };
     const def = ENEMIES[pool.kind[i]!];
-    v.seen = -1; v.id = pool.id[i]!; v.elite = pool.elite[i] === 1; v.boss = boss; v.size = (def?.radius ?? 15) * (v.elite ? ELITE.radius : 1);
+    v.seen = -1; v.id = pool.id[i]!; v.foe = pool.kind[i]!; v.elite = pool.elite[i] === 1; v.boss = boss; v.size = (def?.radius ?? 15) * (v.elite ? ELITE.radius : 1);
     // Anything without a drawing borrows the closest one by size.
     const named = SHAPES.indexOf((def && STAND_IN_FOE[def.id] ? STAND_IN_FOE[def.id] : def?.id) as EnemyShape);
     v.shape = named >= 0 ? named : v.size > 20 ? HULK : v.size < 11 ? SWARMER : SCOUT;
     v.falls = v.shape === WARHEAD || v.shape === DART; v.small = v.shape === DART;
     v.flash = v.lock = v.shield = 0; v.dead = false; v.fuse = v.shape === CARRIER ? -9 : time; v.trailX = v.trailY = 0;
     v.turn = v.falls ? Math.atan2(-pool.vx[i]!, ((def?.speed ?? 50) * FOES.fallFrom) / 60) : 0;
-    v.pixel = boss ? null : machineOf(def?.id ?? '', this.coat, v.elite);
+    v.pixel = null; v.shut = false;
+    if (!boss) this.dress(v, pool, i);
     v.born = pool.y[i]! < 40 ? time : -9;
     this.views.set(v.id, v);
     return v;
+  }
+
+  /** The picture and the size it has now. */
+  private dress(v: EnemyView, pool: EnemyPool, i: number): void {
+    const kind = pool.kind[i]!, def = ENEMIES[kind], timer = pool.timer[i]!, id = def?.id ?? '', name = pictureOf(id, timer, pool.link[i]!);
+    v.form = id === 'crawler' ? Number(pool.link[i]! > 0) : timer;
+    v.size = (def?.radius ?? 15) * bodyShare(kind, timer) * (v.elite ? ELITE.radius : 1);
+    v.pixel = machineOf(name, this.coat, v.elite) ?? (name === id ? null : machineOf(id, this.coat, v.elite));
+  }
+
+  /** What the newer machines do, for as long as it lasts: the beat of a Drummer, those it drives on, and a bubble. */
+  private tricks(v: EnemyView, pool: EnemyPool, i: number, x: number, y: number, beat: number, calm: boolean): void {
+    const { atlas, layers } = this;
+    if (pool.kind[i] === DRUMMER && y > 0) {
+      // One ring runs out to where its beat reaches, once a beat.
+      const f = calm ? 1 : (pool.timer[i]! % FOES.drummer.beat) / FOES.drummer.beat, k = FOES.drummer.radius * (0.2 + 0.8 * f) / 80;
+      layers.ground.sprite(atlas.ring, x, y, k, k, 0, AMBER, calm ? 0.25 : 0.55 * (1 - f * 0.7));
+    }
+    if (pool.drummed[i]) layers.under.line(atlas.soft, x, y - v.size * 3, x, y - v.size * 0.5, v.size * 0.2, v.size * 0.9, AMBER, 0, 0.6);
+    if (!pool.wrap[i]) return;
+    const reach = v.size * 1.25 + 4, drawn = bubbleOf(reach), { unit } = grid, bob = calm ? 0 : Math.round(Math.sin(beat * 3 + v.id));
+    if (drawn) layers.foes.sprite(drawn.slants[0]!, fine(x), fine(y) + bob * unit, unit, unit, 0, WHITE, 0.95);
+    else {
+      layers.foes.sprite(atlas.disc, x, y + bob, reach / 80, reach / 80, 0, 0xa8e8ff, 0.2);
+      layers.foes.sprite(atlas.ring, x, y + bob, reach / 80, reach / 80, 0, 0xd8f6ff, 0.95);
+    }
   }
 
   /** Reads the pool and draws it. `flash` is how white a hit turns an enemy. The boss is only followed: it has its own drawing. */
@@ -187,10 +225,13 @@ export class Enemies {
         // A known id carries its own last position. Anything that jumped far was moved by a rule, not by walking.
         if (Math.abs(x - px) + Math.abs(y - py) < 40) { x = px + (x - px) * alpha; y = py + (y - py) * alpha; }
       } else v = this.meet(pool, i, time, id === boss);
+      const kind = pool.kind[i]!;
+      if (CHANGE[kind] && !v.boss && v.form !== (pool.link[i]! > 0 ? 1 : pool.timer[i]!)) this.dress(v, pool, i);
+      v.shut = kind === SHUTTER && isShut(pool.timer[i]!);
       const fresh = 1 - (time - v.born) / (v.boss ? 1.5 : v.falls ? DIVE : DROP), drop = fresh > 0 && extent.sky > 0 ? fresh * fresh * (v.falls ? 1 : fresh) * (extent.sky + (v.boss ? 60 : 30)) : 0;
       // How it moved in the last tick. The nose of a missile follows its path.
       const vx = pool.x[i]! - px, vy = pool.y[i]! - py;
-      if (v.falls && vy > 0.01) v.turn = Math.atan2(-vx, vy);
+      if (v.falls && (vy > 0.01 || pool.timer[i]! > 0)) v.turn = Math.atan2(-vx, vy);
       if (drop > 0) { y -= drop; if (v.falls) x += Math.tan(v.turn) * drop; }
       if (v.shape === SKIPPER && v.seen === frame - 1 && pool.slow[i]! > 0.01) {
         const travel = x - v.x;
@@ -273,9 +314,11 @@ export class Enemies {
       if (cold) layers.bodies.sprite(body, x, y, sx, sy, turn, frozen ? 0xd6f4ff : 0x4fb4ff, frozen ? 0.66 : clamp(0.24 + (1 - slow) * 0.34, 0, 0.55), FILL);
       if (v.elite || cold) layers.bodies.sprite(this.rims[s]!, x, y, sx, sy, turn, v.elite ? 0xff9933 : ICE, v.elite ? opacity : 0.85);
       if (share > CLOSE && !cold) layers.bodies.sprite(body, x, y, sx, sy, turn, 0xff3a22, 0.2, FILL);
+      if (v.shut) layers.bodies.sprite(body, x, y, sx, sy, turn, SHADE, 0.6, FILL);
       if (v.flash > 0.02) layers.bodies.sprite(body, x, y, sx, sy, turn, WHITE, v.flash * flash, FILL);
       }
 
+      this.tricks(v, pool, i, x, y, beat, calm);
       const shield = pool.shield[i]!;
       if (shield > 0) {
         v.shield = Math.max(v.shield, shield);
@@ -317,8 +360,8 @@ export class Enemies {
   /** One machine as a sprite of true pixels: upright, on the pixels of the screen, bobbing by whole sprite pixels. */
   private stand(v: EnemyView, m: Machine, x: number, y: number, health: number, slow: number, wobble: number, share: number, flash: number, calm: boolean, crowded: boolean, pulse: number): void {
     const { atlas, layers: { bodies, under } } = this, { unit } = grid, cold = slow < 0.98, frozen = slow <= 0.01, look = LOOKS[v.shape]!;
-    // The second picture stands on the same point as the first. What has none moves by its parts.
-    const still = frozen || calm, second = !v.falls && m.moved && machinePicture(this.clock, v.id, still) ? m.moved : null, first = v.body = v.falls ? slanted(m, v.turn) : m.slants[0]!, pic = second ?? first, bob = v.falls || still ? 0 : Math.round(wobble * (v.shape === SKIPPER ? 2.4 : 1.2)) * unit, px = fine(x), py = fine(y) + bob;
+    // The second picture stands on the same point as the first. On a Shutter it is the closed one and no movement. What has none moves by its parts.
+    const still = frozen || calm, shows = v.foe === SHUTTER ? v.shut : machinePicture(this.clock, v.id, still) === 1, second = !v.falls && m.moved && shows ? m.moved : null, first = v.body = v.falls ? slanted(m, v.turn) : m.slants[0]!, pic = second ?? first, bob = v.falls || still ? 0 : Math.round(wobble * (v.shape === SKIPPER ? 2.4 : 1.2)) * unit, px = fine(x), py = fine(y) + bob;
     const move = still || v.falls || m.moved ? undefined : m.move, step = move ? Math.floor(this.clock * 6 + v.id) : 0, bx = second ? px + m.ox * unit : px, by = second ? py + m.oy * unit : py;
     const body = (tint: number, alpha: number, mode: number) => machineBody(bodies, m, pic, bx, by, step, v.lean, tint, alpha, mode);
     if (v.elite) { under.sprite(atlas.glow, x, y, v.size / 26, v.size / 26, 0, RED, 0.28 * pulse + 0.1); outline(bodies, pic, bx, by, cold ? ICE : 0xffa033, 1); }
@@ -328,6 +371,7 @@ export class Enemies {
     const far = v.falls ? 0 : clamp(1 - (y + extent.sky - 40) / 170, 0, 1);
     body(WHITE, 1, TINT);
     if (far > 0.02) body(this.haze, far * 0.5, FILL);
+    if (v.shut && !second) body(SHADE, 0.6, FILL);
     if (health < 0.7 && !crowded) scorch(bodies, atlas, px, py, first.w, first.h, v.id, health < 0.34 ? 4 : 2);
     if (cold) body(frozen ? 0xd6f4ff : 0x4fb4ff, frozen ? 0.62 : clamp(0.24 + (1 - slow) * 0.34, 0, 0.55), FILL);
     else if (share > CLOSE) body(0xff3a22, 0.2, FILL);

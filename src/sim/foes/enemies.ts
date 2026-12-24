@@ -5,7 +5,7 @@ import { kinds, spawnEnemy } from '../core/spawning';
 import { dropBoost, frozenBirth } from '../combat/boosts';
 import { radiusOf } from '../combat/targeting';
 import { shootBolt } from './bolts';
-import { blink, hatch, rise, shed, skip, unload, unplug, wire } from './tricks';
+import { blink, crack, hatch, lather, rise, shed, skip, spring, throwDarts, unload, unplug, wire } from './tricks';
 
 export function triangle(t: number, period: number) {
   return 1 - 4 * Math.abs(((t / period + 0.25) % 1) - 0.5);
@@ -37,10 +37,12 @@ export function removeFoe(run: Battle, i: number, drop: (i: number) => void) {
     s.boss = null;
     run.bossClock.jamSlot = -1;
   }
-  const { id } = ENEMIES[e.kind[i]!]!, split = id === 'splitter', shadow = id === 'echo' && !e.timer[i], life = e.maxHp[i]!;
+  const { id } = ENEMIES[e.kind[i]!]!, split = id === 'splitter', shadow = id === 'echo' && !e.timer[i], life = e.maxHp[i]!, shells = e.timer[i]!;
   const hp = e.maxHp[i]! * FOES.childShare * run.rules.childHp;
   drop(i);
   if (shadow) rise(run, x, y, life);
+  if (id === 'nest-egg') crack(run, x, y, life, shells + 1);
+  if (id === 'pinwheel') throwDarts(run, x, y, life);
   if (!split) return;
   const kind = kinds.get('swarmer')!;
   const radius = ENEMIES[kind]!.radius;
@@ -103,6 +105,10 @@ export function moveFoes(run: Battle) {
       case 'carrier': unload(run, i); break;
       case 'sandbag': shed(run, i); break;
       case 'jumper-plug': wire(run, i); break;
+      case 'spring-box': spring(run, i); break;
+      case 'soap-blower': lather(run, i); break;
+      // Their beat goes on, cold or not. A Shutter that froze shut would stay shut.
+      case 'drummer': case 'shutter': e.timer[i]!++; break;
       case 'bomber': {
         const line = run.state.boss ? FOES.bomberYUnderBoss : FOES.bomberY;
         if (e.y[i]! >= line) {

@@ -1,7 +1,7 @@
 import { FIELD_W, type EnemyId, type StageDef, type WaveShape } from '../../contracts';
 import { ELITE, ENDLESS_RHYTHM, ENEMIES, FOES, RHYTHM, STAGES, TUNING, WAVE, waveBudget } from '../../data';
 import { fallVelocity } from '../foes/fall';
-import { shelter, trio } from '../foes/tricks';
+import { line, shelter, trio } from '../foes/tricks';
 import type { Rng } from '../rng';
 import type { Battle } from './battle';
 
@@ -139,6 +139,8 @@ export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, poi
   const i = e.count++;
   const def = ENEMIES[kind]!;
   if (def.id === 'lodestone') hp *= FOES.lodestoneHp;
+  // The rest is in the shells inside.
+  else if (def.id === 'nest-egg') hp *= FOES.nestEgg.share[0];
   e.id[i] = run.nextId++;
   e.kind[i] = kind;
   e.elite[i] = Number(elite);
@@ -150,6 +152,7 @@ export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, poi
   e.y[i] = e.prevY[i] = y;
   e.slow[i] = e.cryoSlow[i] = 1;
   e.vx[i] = e.lockUntil[i] = 0;
+  e.lit[i] = e.cryoUntil[i] = e.frozenUntil[i] = e.cyanUntil[i] = e.timer[i] = e.held[i] = e.sheltered[i] = e.link[i] = e.shaken[i] = e.wrap[i] = e.soaked[i] = e.drummed[i] = 0;
   e.landingX[i] = x;
   if (def.id === 'warhead' || def.id === 'dart') {
     const left = Math.max(FOES.margin, x - FOES.slant);
@@ -160,7 +163,6 @@ export function spawnEnemy(run: Battle, kind: number, hp: number, x: number, poi
     // The side it goes to first.
     e.landingX[i] = run.combatRng.int(2) * FIELD_W;
   }
-  e.lit[i] = e.cryoUntil[i] = e.frozenUntil[i] = e.cyanUntil[i] = e.timer[i] = e.held[i] = e.sheltered[i] = e.link[i] = e.shaken[i] = 0;
   run.emit({ kind: 'spawn', tick, id: e.id[i]!, enemy: def.id });
   return i;
 }
@@ -170,8 +172,12 @@ export function spawnDue(run: Battle) {
   while (e.count < e.capacity && run.cursor < run.plan.length) {
     const entry = run.plan[run.cursor]!;
     if (entry.tick > tick) break;
+    const { id } = ENEMIES[entry.kind]!;
+    // A Crawler comes whole or waits.
+    if (id === 'crawler' && e.count + FOES.crawler.links > e.capacity) break;
     run.cursor++;
-    if (ENEMIES[entry.kind]!.id === 'triplets') trio(run, entry);
+    if (id === 'triplets') trio(run, entry);
+    else if (id === 'crawler') line(run, entry);
     else spawnEnemy(run, entry.kind, entry.hp, entry.x, entry.points, entry.elite, entry.y);
   }
   shelter(run);

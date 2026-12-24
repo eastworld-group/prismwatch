@@ -63,7 +63,9 @@ describe('content', () => {
   });
 
   it('brings in the new machines one at a time, each leading an elite, then mixes them', () => {
-    const fresh = ['keg', 'skipper', 'blinker', 'carrier', 'parasol', 'lodestone', 'sandbag', 'jumper-plug', 'pip', 'hatch-pod', 'brake-star', 'triplets', 'flashbulb', 'echo'], stages = [2, 4, 6, 8, 10, 12, 31, 35, 36, 38, 41, 43, 45, 47], met = STAGES.map(s => fresh.filter(id => s.waves.some(w => id in w.enemies)));
+    const fresh = ['keg', 'skipper', 'blinker', 'carrier', 'parasol', 'lodestone', 'sandbag', 'jumper-plug', 'pip', 'hatch-pod', 'brake-star', 'triplets', 'flashbulb', 'echo',
+      'spring-box', 'pinwheel', 'nest-egg', 'drummer', 'shutter', 'crawler', 'ragpicker', 'soap-blower'],
+    stages = [2, 4, 6, 8, 10, 12, 31, 35, 36, 38, 41, 43, 45, 47, 5, 13, 16, 19, 22, 28, 32, 39], met = STAGES.map(s => fresh.filter(id => s.waves.some(w => id in w.enemies)));
     expect(fresh.map(id => met.findIndex(ids => ids.includes(id)) + 1)).toEqual(stages);
     fresh.forEach((id, i) => {
       const { waves } = STAGES[stages[i]! - 1]!;

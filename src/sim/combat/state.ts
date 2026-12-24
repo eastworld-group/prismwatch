@@ -60,6 +60,8 @@ export function createCombat(quirks = false) {
     worth: { tick: -1, value: 0 },
     /** This tick's hit events by enemy and colour. A crowd in a blast reports one number each, not hundreds. */
     hits: { tick: -1, seen: new Map<number, Hit>() },
+    /** True while flames or a beam do their damage, which comes in many small bites. */
+    steady: false,
     /** Damage on its way to each machine, counted once a tick. */
     reserve: { tick: -1, by: new Map<number, number>() }, taken: new Uint8Array(n),
     // Scratch arrays are reused for every shot.

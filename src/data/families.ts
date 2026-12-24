@@ -56,5 +56,6 @@ export const ANSWERS: Readonly<Record<Exclude<HurtBy, BossId>, readonly [FamilyI
   warhead: ['swarm', 'ice'], dart: ['shock', 'blast'], scout: ['shock', 'swarm'], swarmer: ['blast', 'shock'], hulk: ['force', 'fire'], warden: ['fire', 'force'],
   splitter: ['blast', 'fire'], mender: ['force', 'blast'], weaver: ['ice', 'swarm'], bomber: ['swarm', 'force'], keg: ['blast', 'shock'], skipper: ['ice', 'swarm'], blinker: ['shock', 'fire'], parasol: ['force', 'blast'], lodestone: ['fire', 'force'], carrier: ['force', 'swarm'],
   sandbag: ['force', 'ice'], 'jumper-plug': ['shock', 'blast'], 'brake-star': ['shock', 'swarm'], flashbulb: ['blast', 'fire'],
-  pip: ['swarm', 'ice'], 'hatch-pod': ['force', 'shock'], triplets: ['blast', 'shock'], echo: ['fire', 'force'], bolt: ['swarm', 'force'], bomb: ['blast', 'city'], boss: ['city', 'force'],
+  pip: ['swarm', 'ice'], 'hatch-pod': ['force', 'shock'], triplets: ['blast', 'shock'], echo: ['fire', 'force'],
+  drummer: ['force', 'ice'], 'nest-egg': ['blast', 'swarm'], shutter: ['fire', 'swarm'], 'spring-box': ['force', 'ice'], ragpicker: ['force', 'fire'], pinwheel: ['blast', 'shock'], crawler: ['shock', 'blast'], 'soap-blower': ['swarm', 'shock'], bolt: ['swarm', 'force'], bomb: ['blast', 'city'], boss: ['city', 'force'],
 };

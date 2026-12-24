@@ -34,6 +34,37 @@ export function foeEffect(e: Extract<SimEvent, { kind: 'foe' }>, enemies: Enemie
       fx.pop(a.canopy, x, y, (radius || DOME) / 80, 0.04, 0.55, 0x69ffef, 0.95);
       fx.shatter(x, y, 8, 230, 0.6, ICE);
       break;
+    // The shell falls off, and the smaller one stands there.
+    case 'nest-egg':
+      fx.squares(x, y, 6, 170, 0xffc98a);
+      fx.pop(a.ring, x, y, (radius * 1.5) / 80, radius / 80, 0.25, 0xffe2b0, 1);
+      break;
+    case 'spring-box':
+      // It kicks off: dust under it, and a ring that stays behind.
+      fx.pop(a.ring, x, y + radius, 0.08, 0.32, 0.3, AMBER, 1);
+      fx.jet(x, y + radius, 6, 210, 0.35, 4, AMBER, Math.PI / 2, 1.2);
+      break;
+    case 'ragpicker': {
+      // Crumbs run from what fell to the one that eats it.
+      const dx = toX - x, dy = toY - y, life = 0.32;
+      fx.jet(x, y, 5, Math.sqrt(dx * dx + dy * dy) / life * 1.15, life, 4.5, 0xffd08a, Math.atan2(dy, dx), 0.16);
+      fx.pop(a.ring, toX, toY, (radius + 12) / 80, radius / 80, 0.3, 0xffb45a, 0.9, 0, undefined, 0, undefined, 0.12);
+      break;
+    }
+    case 'pinwheel':
+      fx.pop(a.swirl, x, y, 0.2, 0.55, 0.3, 0xffd86a, 1);
+      fx.squares(x, y, 5, 200, 0xff8a6a);
+      break;
+    case 'soap-blower':
+      if (x === toX && y === toY) {
+        // The bubble bursts: one ring and a few drops.
+        fx.pop(a.ring, x, y, (radius + 6) / 80, (radius + 16) / 80, 0.2, 0xe0f8ff, 1);
+        fx.burst(x, y, 5, 150, 0.28, 3.5, 0xbfefff);
+      } else {
+        fx.jet(x, y, 3, 190, 0.32, 4, 0xd8f6ff, Math.atan2(toY - y, toX - x), 0.4);
+        fx.pop(a.ring, toX, toY, 0.05, (radius + 6) / 80, 0.25, 0xd8f6ff, 1);
+      }
+      break;
   }
 }
 

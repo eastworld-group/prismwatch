@@ -7,7 +7,7 @@ import { fallSpeed } from '../foes/fall';
 import { statsOf } from './state';
 import { damage } from './damage';
 import { launchFromRack } from './launch';
-import { radiusOf } from './targeting';
+import { radiusOf, shut } from './targeting';
 import { atLeast } from './power';
 
 const { gun, lock } = TUNING;
@@ -99,7 +99,8 @@ function steer(run: Battle, auto: boolean) {
       const kind = ENEMIES[e.kind[i]!]!.id;
       const missile = kind === 'warhead' || kind === 'dart';
       const vy = fallSpeed(run, i);
-      wait = kind === 'bomber' ? Infinity : landingTicks(TUNING.baseLine - e.y[i]!, vy, missile);
+      // A closed Shutter waits until there is nothing else, or until it opens.
+      wait = kind === 'bomber' || shut(e, i) ? Infinity : landingTicks(TUNING.baseLine - e.y[i]!, vy, missile);
       if (slugSpeed) {
         const vx = missile ? e.vx[i]! : e.x[i]! - e.prevX[i]!;
         const fall = kind === 'bomber' && e.y[i] === e.prevY[i] ? 0 : vy;
