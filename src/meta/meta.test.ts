@@ -454,7 +454,8 @@ it('pays a chest even on a short first run, then offers the first weapon before 
   const next = finishRun(first.save, result(first.save, 6));
   expect(next.rewards.items.some(k => /-([012]|pack):/.test(k))).toBe(false);
   for (let opened = 0; opened < 60; opened++) expect(openCrate({ ...first.save, opened }, 'salvage')!.drops.some(k => /-([012]|pack):/.test(k))).toBe(false);
-  expect(next.rewards.next.text).toMatch(/Open/);
+  expect(next.rewards.next.text).toMatch(/Choose/);
+  expect(infoFor(act(next.save, { kind: 'first-gun', gun: 'rook-0' })).next.text).toMatch(/Open/);
   const armed = act({ ...next.save, crates: s.crates }, { kind: 'first-gun', gun: 'rook-0' });
   expect(infoFor({ ...next.save, crates: s.crates }).next.text).toMatch(/Choose/);
   expect(infoFor(armed).next.text).toMatch(/wave 7/);

@@ -1,9 +1,8 @@
-import type { ItemKey, ItemTier, SetId, SpecialInfo } from '../../contracts';
+import type { ItemKey, ItemSlot, ItemTier, Outfit, FormInfo, SetId, SpecialInfo } from '../../contracts';
 import { FORMS, MERGE } from '../../data';
 import { button, dialog, h } from '../game/dom';
 import { itemArt, living } from './art';
 import { bagGains, itemDef, pieceView, specialRecipe, tierOf } from './inventory';
-import { gunSeen } from './logic';
 import { keyed, type Ctx } from './parts';
 
 export interface Moment {
@@ -17,6 +16,20 @@ export interface Moment {
   readonly inputs?: readonly ItemKey[];
   readonly tier?: ItemTier;
   readonly button: string;
+}
+
+const growth = (was: Outfit, from: FormInfo, now: Outfit, to: FormInfo) => h('div', 'pm-growth',
+  h('div', '', living(was), h('strong', '', from.name)), h('div', '', living(now), h('strong', '', to.name)));
+
+/** Puts something on. A weapon of a tier he never held makes him grow, and that is worth a moment. */
+export function wearItem(ctx: Ctx, slot: ItemSlot, item: ItemKey): boolean {
+  const { outfit, form } = ctx.meta.info;
+  if (!ctx.act({ kind: 'wear', slot, item }, 'unlock', true)) return false;
+  ctx.sheet(null);
+  const { info } = ctx.meta, v = pieceView(item);
+  if (info.form.form > form.form) ctx.moment({ size: 'growth', eyebrow: `Tier ${v.tierName} · ${v.name}`, title: info.form.name,
+    text: FORMS[info.form.form - 1]!.text, art: h('div', 'pm-upgrade', growth(outfit, form, info.outfit, info.form)), tier: v.tier, button: 'Continue' });
+  return true;
 }
 
 /** Single merges and the whole bag share the reveal. Read both sides of the
@@ -53,8 +66,7 @@ export function merge(ctx: Ctx, item?: ItemKey) {
     row.style.setProperty('--cols', String(Math.max(4, Math.ceil(Math.sqrt(gains.length)))));
   }
   if (grew) {
-    const compare = h('div', 'pm-growth', h('div', '', living(outfit), h('strong', '', form.name)),
-      h('div', '', living(info.outfit), h('strong', '', info.form.name)));
+    const compare = growth(outfit, form, info.outfit, info.form);
     ctx.moment({ size: 'growth', eyebrow: `Tier ${v.tierName} · ${v.name}`, title: info.form.name,
       text: FORMS[info.form.form - 1]!.text, art: h('div', 'pm-upgrade', row, compare), inputs, tier: v.tier, button: 'Continue' });
     return;
@@ -64,12 +76,11 @@ export function merge(ctx: Ctx, item?: ItemKey) {
 }
 
 export function fuse(ctx: Ctx, special: SpecialInfo) {
-  const { set, ready: tier, gun } = special, { inputs, output } = specialRecipe(special);
+  const { set, ready: tier } = special, was = ctx.meta.info.form.form, { inputs, output } = specialRecipe(special);
   if (!tier || !output || !ctx.act({ kind: 'fuse', set, tier }, 'evolve', true)) return;
-  ctx.act({ kind: 'seen', id: gunSeen(gun) }, undefined, true);
   const v = pieceView(output), { outfit, form } = ctx.meta.info;
   ctx.moment({ size: 'special', set, tier, inputs, eyebrow: `Tier ${v.tierName} · ${v.word}`,
-    title: v.name, text: form.name, art: h('div', 'pm-fused', itemArt(output), living(outfit)), button: 'Continue' });
+    title: v.name, text: form.form > was ? `${form.name}. ${FORMS[form.form - 1]!.text}` : form.name, art: h('div', 'pm-fused', itemArt(output), living(outfit)), button: 'Continue' });
 }
 
 export function createMoment(sound: () => void, closed: () => void) {

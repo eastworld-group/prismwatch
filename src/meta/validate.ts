@@ -231,7 +231,7 @@ export function clean(v: unknown): Save | null {
     s.ascension = whole(v.ascension, Math.min(ASCENSION.length, s.ascensionBest + 1));
   }
   s.paid = array(v.paid).filter((n): n is number => Number.isSafeInteger(n)).slice(0, PAID);
-  s.seen = [...new Set(array(v.seen))].filter((x): x is string => typeof x === 'string').slice(0, 500);
+  s.seen = [...new Set(array(v.seen))].filter((x): x is string => typeof x === 'string').slice(0, 800);
   s.settings = cleanSettings(v.settings);
   return s;
 }

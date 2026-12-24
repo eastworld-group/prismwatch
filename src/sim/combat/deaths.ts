@@ -62,10 +62,10 @@ export function resolveDeaths(run: Battle) {
     }
     const wild = hooks.get('wildfire')?.params;
     if (wild && alight(run, i) && run.fires.count < wild.most!) ignite(run, 0, e.x[i]!, e.y[i]!, wild.radius! * run.build.stats['splash-radius'], worth(run, wild.share!), wild.ticks!);
-    const { drones } = run.combat.progress;
+    const { drones } = run.combat.progress, owed = drones.length;
     for (const hunter of hooks.get('hunter')?.each ?? []) if (state.kills % hunter.every! === 0) drones.push(hunter.damage!);
     // Only a direct kill launches it, so drones cannot feed themselves. One that is owed waits for the next.
-    if (drones.length && !deaths.secondary[j]) salvo(run, 1, atLeast(run, drones.shift()!, source), true, 1, false, source);
+    if (!deaths.secondary[j]) for (let k = Math.max(1, drones.length - owed); k && drones.length; k--) salvo(run, 1, atLeast(run, drones.shift()!, source), true, 1, false, source);
     if (e.elite[i]) run.elites++;
     run.draft.gainEnergy(run, points);
     run.emit({

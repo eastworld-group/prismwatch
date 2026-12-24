@@ -8,6 +8,7 @@ import { COIN, CRATE_ART } from './icons';
 import { beatenBy, mustChoose, runTitle, stageLook, stageName, wantsColour, WAVES } from './logic';
 import { amount, calm, counter, cratePic, goalBar, group, keyed, weaponPic, type Ctx } from './parts';
 import { betterFind, itemDef, pieceView } from './inventory';
+import { wearItem } from './moment';
 import { turretPic } from './wall';
 import { starGoals } from './stars';
 import { bossBar, sign, sky, waveLine } from './stage';
@@ -39,17 +40,16 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
   const stop = () => { timers.forEach((t) => clearTimeout(t)); timers = []; finish = null; };
   const leave = (run: () => void) => () => { stop(); run(); };
 
+  const choose = leave(() => { onHome(); ctx.chooseWeapon(); });
+
   function advise(): void {
     const better = betterFind(meta, finds);
     const wear = better ? keyed(button('pw-plate pw-side pm-wear-find', () => {
       finish?.();
       if (ctx.act({ kind: 'wear', slot: itemDef(better).slot, item: better }, 'unlock')) ctx.guard();
     }, h('span', '', pieceView(better).name), h('strong', '', 'Wear it')), 'wear-it') : null;
-    const choose = mustChoose(meta) ? keyed(button('pw-plate pw-side pm-choose', leave(() => {
-      onHome(); ctx.chooseWeapon();
-    }), 'Choose your first weapon'), 'first-gun') : null;
-    advice.replaceChildren(...[wear, choose].filter(b => b !== null));
-    advice.hidden = !wear && !choose;
+    advice.replaceChildren(...wear ? [wear] : []);
+    advice.hidden = !wear;
   }
 
   function drawFind(row: HTMLElement, key: ItemKey) {
@@ -63,13 +63,14 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       finish?.();
       // A chest opened on this page may already have upgraded the prize.
       const copy = meta.save.bag[item] ? item : meta.info.guns.find(g => g.gun === gun.gun)?.best;
-      if (!copy || !ctx.act({ kind: 'wear', slot: 'gun', item: copy }, 'unlock', true)) return;
+      if (mustChoose(meta)) { choose(); return; }
+      if (!copy || !wearItem(ctx, 'gun', copy)) return;
       ctx.refresh();
       ctx.guard();
     }, 'Try it'), 'use-it');
     refreshPrize = () => {
       const current = meta.info.guns.find(g => g.gun === gun.gun)!;
-      use.disabled = current.held || !current.best;
+      use.disabled = current.held || !current.best || (!meta.save.worn.gun && !mustChoose(meta));
       use.textContent = current.held ? 'In use' : current.best ? 'Try it' : 'Merged away';
     };
     refreshPrize();
@@ -158,7 +159,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       scroll.setAttribute('role', 'region');
       scroll.setAttribute('aria-label', 'Run report');
       el.className = `pm-results ${endless ? 'endless' : 'campaign'} ${result.won ? 'won' : 'lost'}`;
-      const again = wantsColour(meta) ? button('pw-plate pw-main', leave(() => { onHome(); ctx.chooseColour(); }), 'Choose your colour') : opened ? button('pw-plate pw-main', leave(() => onPlay(Number(opened.id), false)), 'Next stage') : button('pw-plate pw-main', leave(() => onPlay(stage, endless)), 'Play again');
+      const again = mustChoose(meta) ? keyed(button('pw-plate pw-main', choose, 'Choose your first weapon'), 'first-gun') : wantsColour(meta) ? button('pw-plate pw-main', leave(() => { onHome(); ctx.chooseColour(); }), 'Choose your colour') : opened ? button('pw-plate pw-main', leave(() => onPlay(Number(opened.id), false)), 'Next stage') : button('pw-plate pw-main', leave(() => onPlay(stage, endless)), 'Play again');
       el.replaceChildren(
         h('header', 'pm-result-head', sky(stageLook(stage)), robot, h('div', '', h('p', 'pm-eyebrow', endless ? 'Endless' : `Stage ${stage}, ${stageName(stage)}`), heading, progress ? null : h('p', '', line), rewards.newBest && !progress ? h('span', 'pm-new', 'New best') : null)),
         scroll, advice, h('div', 'pm-foot-row pm-ways', button('pw-plate pw-side', leave(onHome), 'Home'), again));

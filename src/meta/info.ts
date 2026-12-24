@@ -4,7 +4,7 @@ import { apply } from './actions';
 import { arsenal, bonus, outfit, power, wornSets } from './config';
 import { achievementCount, orderById, orderPay } from './counts';
 import { bossGun, formInfo, gunInfo, heldGun, specialInfo } from './guns';
-import { best, heroInfo, mergeCount, mergeOf, pieces, ranks, tierOf } from './items';
+import { dressed, heroInfo, mergeCount, mergeOf, pieces, ranks, tierOf } from './items';
 import { bySlot, hasFeature, slotPrice, patrol } from './progression';
 import { turretInfo } from './turrets';
 
@@ -12,9 +12,9 @@ const milestones = (s: Save, stage: StageId) =>
   MILESTONES.map(m => ({ ...m, done: s.milestones.includes(`${stage}:${m.wave}`) }));
 
 function inventory(s: Save) {
-  const slots = bySlot(slot => {
+  const wish = dressed(s), slots = bySlot(slot => {
     const def = SLOT_DEFS.find(d => d.slot === slot)!, level = s.levels[slot], item = s.worn[slot], tier = tierOf(item);
-    const candidate = best(s, slot);
+    const candidate = wish[slot];
     return {
       level, item, max: SLOT_MAX, cost: slotPrice(s, slot), better: tierOf(candidate) > tier ? candidate : null,
       now: bonus(def, level, tier), after: bonus(def, Math.min(level + 1, SLOT_MAX), tier), top: bonus(def, SLOT_MAX, tier),
@@ -24,10 +24,10 @@ function inventory(s: Save) {
 }
 
 export function nextGoal(s: Save, { slots, specials, guns, heroes, merges } = inventory(s)): Goal {
+  if (hasFeature(s, 'gun') && !s.worn.gun) return { text: 'Choose your first weapon', have: 1, need: 1 };
   const crate = Object.values(CRATES).find(c => s.crates[c.id]);
   if (crate) return { text: `Open a ${crate.name}`, have: 1, need: 1 };
-  if (hasFeature(s, 'gun') && !s.worn.gun) return { text: 'Choose your first weapon', have: 1, need: 1 };
-  const special = specials.find(x => x.ready);
+  const special = specials.find(x => x.wanted);
   if (special) return { text: `Merge two weapons into ${guns.find(g => g.gun === special.gun)!.name}`, have: 2, need: 2, now: true };
   const goal = heroes.find(h => h.set === s.goal)!;
   const ready = goal.ready ? goal : heroes.find(h => h.ready);

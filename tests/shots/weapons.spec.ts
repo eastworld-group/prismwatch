@@ -85,7 +85,10 @@ test('a special uses both parents once and only after confirmation', async ({ pa
   await page.screenshot(shot(info, 'special-confirm'));
   expect(await outside(page)).toEqual([]);
   await tap(page, 'cancel');
-  expect(await saved(page)).toEqual(before);
+  // It only remembers that he keeps both, so the main button moves on.
+  const { revision, seen, ...kept } = await saved(page);
+  expect(seen).toContain('kept-rook-4');
+  expect(before).toMatchObject({ ...kept, revision: revision - 1 });
   await tap(page, 'fuse-rook');
   await twice(page, at(page, 'confirm'));
   await expect(page.locator('.pm-moment[data-size=special] .pm-incoming .pm-item')).toHaveCount(2);

@@ -1,11 +1,11 @@
 import type { GunId, GunInfo, SpecialInfo } from '../../contracts';
-import { SPECIAL_FROM } from '../../data';
+import { keepsBoth, seenItem, SPECIAL_FROM } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { gunArt, itemArt } from './art';
 import { setDef, specialRecipe, tierName, tierOf } from './inventory';
 import { itemSheet, levelPanel } from './items';
-import { gunSeen, mustChoose, unseenGuns } from './logic';
+import { mustChoose, unseenGuns } from './logic';
 import { fuse } from './moment';
 import { keyed, type Ctx, type Sheet } from './parts';
 
@@ -21,7 +21,7 @@ export function weaponSheet(ctx: Ctx, preview?: GunId): Sheet {
   const { guns, specials } = meta.info;
   const worn = meta.save.worn.gun, held = guns.find(g => g.held);
   const lower = worn && held && worn !== held.best;
-  for (const g of unseenGuns(meta)) ctx.act({ kind: 'seen', id: gunSeen(g.gun) }, undefined, true);
+  for (const g of unseenGuns(meta)) ctx.act({ kind: 'seen', id: seenItem(g.gun) }, undefined, true);
   const backTo = (gun: GunId) => keyed(button('pm-quiet', () => ctx.weapons(gun), 'Back to weapons'), 'back-rack');
   function tile(g: GunInfo, special = false) {
     const inUse = lower ? `Using tier ${tierName(tierOf(worn))}` : 'In use';
@@ -48,8 +48,9 @@ export function weaponSheet(ctx: Ctx, preview?: GunId): Sheet {
     const plan = specialRecipe(s), tier = s.ready;
     const make = tier ? keyed(button('pw-plate pw-main pm-fuse', () => {
       ctx.sound('tap');
-      ctx.ask({ title: `Make ${setDef(s.set).builds[2].gun}?`, text: `Uses up both weapons at tier ${tierName(tier)}.`, yes: 'Merge', no: 'Keep both', primary: true },
-        () => fuse(ctx, s));
+      const name = setDef(s.set).builds[2].gun, swaps = worn && held?.set !== s.set && tierOf(worn) <= tier;
+      ctx.ask({ title: `Make ${name}?`, text: `Uses up both weapons at tier ${tierName(tier)}.${swaps ? ` Rusty will hold ${name}.` : ''}`, yes: 'Merge', no: 'Keep both', primary: true },
+        () => fuse(ctx, s), () => ctx.act({ kind: 'seen', id: keepsBoth(s.set, tier) }));
     }, 'Merge'), `fuse-${s.set}`) : null;
     const mismatch = !tier && s.have.every(t => t >= SPECIAL_FROM);
     return h('div', 'pm-special-recipe', h('div', '', h('strong', '', plan.labels.join(' + ')),

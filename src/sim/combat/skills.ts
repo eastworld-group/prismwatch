@@ -64,9 +64,12 @@ export function mend(run: Battle, amount: number) {
 export function onBaseHit(run: Battle) {
   const { state: s, combat: { progress }, build: { hooks } } = run;
   const heart = hooks.get('spare-heart');
-  if (s.hp <= 0 && heart && progress.saves < heart.copies) {
+  if (s.hp <= 0 && heart && progress.saves.length < heart.copies) {
     // The strongest first.
-    s.hp = Math.min(s.maxHp, heart.each.map(p => p.hp!).sort((a, b) => b - a)[progress.saves++]!);
+    const left = heart.each.map((_, i) => i).filter(i => !progress.saves.includes(i));
+    const next = left.reduce((a, b) => heart.each[b]!.hp! > heart.each[a]!.hp! ? b : a);
+    progress.saves.push(next);
+    s.hp = Math.min(s.maxHp, heart.each[next]!.hp!);
   }
   const weld = hooks.get('emergency-weld');
   if (weld && progress.weldedWave !== s.wave && s.hp > 0) {

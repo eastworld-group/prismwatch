@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { type ItemKey, type MetaInfo, type Save } from '../../contracts';
 import { ITEMS, itemKey, SCAR, STAGES, tiersOf, TIER_NAMES } from '../../data';
 import { bagGains, bagRows, betterFind, huntStage, levelView, mergeView, newParts, pieceView, setBonuses, specialRecipe, suggestion } from './inventory';
-import { beatenBy, bossProgress, crateQueue, frontier, itemSeen, landing, openTabs, runTitle, seenId, stageBoss, stageBossTraits, stageName, unseenGuns, waits, type Known } from './logic';
+import { beatenBy, bossProgress, crateQueue, frontier, landing, openTabs, runTitle, seenId, stageBoss, stageBossTraits, stageName, unseenGuns, waits, type Known } from './logic';
 
 const save = newSave(), empty = save.worn;
 const features = { crates: false, gun: false, orders: false, heroes: false, turrets: false, patrol: false, endless: false, colour: false, ascension: false };
@@ -55,7 +55,7 @@ describe('pages', () => {
   it('marks new items until inspected without marking things that only cost coins', () => {
     const bag = [entry('rook-0:1')];
     expect(waits(known({ bag }), 'rusty', 0)).toBe(true);
-    expect(waits(known({ bag, affordable: { slots: ['gun'], turrets: [] } }, { seen: [itemSeen('rook-0:1')] }), 'rusty', 0)).toBe(false);
+    expect(waits(known({ bag, affordable: { slots: ['gun'], turrets: [] } }, { seen: ['gun-rook-0'] }), 'rusty', 0)).toBe(false);
   });
   it('keeps weapon news separate from bag pieces', () => {
     const progress = { ...save, guns: ['rook-0', 'isla-1', 'nix-1'], bag: { 'rook-0:1': 1, 'isla-1:1': 1 }, seen: ['gun-rook-0'] } as const;
@@ -123,15 +123,16 @@ describe('one next step', () => {
     armour: { ...max, level: 5, cost: 32, now: '+40', after: '+48' } };
   const powerAfter: MetaInfo['powerAfter'] = a => a.kind !== 'level-slot' || a.slot === 'pack' ? null : a.slot === 'gun' ? 104 : 108;
 
-  it('orders first weapon, special, safe merges, better items, manual weapon merge, then levels', () => {
+  it('orders first weapon, safe merges, better items, special, levels, then a merge that costs a last copy', () => {
     const gun = 'rook-0:2';
     const state = inventory({ [gun]: 1, 'rook-1:2': 1, 'juno-0:2': 1 }, gun);
     const info = { ...state.info, slots: better, merges: 4, specials: inventory({ 'rook-0:4': 1, 'rook-1:4': 1 }, 'rook-0:4').info.specials };
     expect(suggestion(known(info)).kind).toBe('first-gun');
-    expect(suggestion({ ...state, info })).toMatchObject({ kind: 'special', title: 'Make Volcano' });
-    expect(suggestion({ ...state, info: { ...info, specials: [] } }).kind).toBe('merge-all');
+    expect(suggestion({ ...state, info })).toMatchObject({ kind: 'merge-all' });
     expect(suggestion({ ...state, info: { ...state.info, slots: better } }).title).toBe('Wear 2 better items');
-    expect(suggestion(state)).toMatchObject({ kind: 'upgrade', title: 'Upgrade Siege Rocket to B' });
+    expect(suggestion({ ...state, info: { ...info, slots: state.info.slots, merges: 0 } })).toMatchObject({ kind: 'special', title: 'Make Volcano' });
+    expect(suggestion(state).kind).toBe('level-slot');
+    expect(suggestion({ ...state, save: { ...state.save, coins: 0 } })).toMatchObject({ kind: 'upgrade', title: 'Upgrade Siege Rocket to B' });
     expect(suggestion(inventory({ [gun]: 1 }, gun)).kind).toBe('level-slot');
   });
   it('chooses the cheapest useful level and skips refused actions', () => {

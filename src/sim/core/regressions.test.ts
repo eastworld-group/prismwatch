@@ -96,6 +96,33 @@ it('gives every spare heart its own health, the strongest first', () => {
   expect(left).toEqual([80, 20]);
 });
 
+it('gives a second life that came later its own health', () => {
+  const run = arena('shield-pylon');
+  run.state.weapons[0]!.cooldown = 1e9;
+  const left = [10, 20].map(hp => {
+    applyEffect(run.build, behaviour('spare-heart', { hp }));
+    run.state.hp = 1;
+    addEnemy(run, 300, 849.9, 1e6);
+    step(run);
+    return run.state.hp;
+  });
+  expect(left).toEqual([10, 20]);
+});
+
+it('launches every hunter drone that one direct kill earns', () => {
+  const run = arena('shield-pylon');
+  for (const damage of [5, 9]) applyEffect(run.build, behaviour('hunter', { every: 1, damage }));
+  run.state.weapons[0]!.cooldown = 1e9;
+  addEnemy(run, 100, 300, 1e6);
+  const i = addEnemy(run, 200, 300, 1);
+  run.state.enemies.hp[i] = 0;
+  Object.assign(run.deaths, { count: 1 });
+  run.deaths.enemy[0] = i; run.deaths.source[0] = 0; run.deaths.secondary[0] = 0;
+  step(run);
+  expect(run.combat.progress.drones).toEqual([]);
+  expect(run.state.projectiles.count).toBe(2);
+});
+
 it('lets two clocks of the same kind run side by side', () => {
   const run = arena('shield-pylon');
   run.state.weapons[0]!.cooldown = 1e9;

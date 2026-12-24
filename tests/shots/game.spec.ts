@@ -302,7 +302,7 @@ test('home shows one suggestion, one place and Play, and never scrolls', async (
   const always = ['settings', 'robot', 'map', 'play', 'tab-rusty', 'tab-home', 'tab-rewards'];
   const cases = [
     ['a first weapon', { runs: 4, coins: 60 }, 'Choose your first weapon'],
-    ['a chest', { crates: { salvage: 1, prime: 0 } }, 'Open a'],
+    ['a chest', { ...kit('hive', 1), seen: ['gun-hive-0'], crates: { salvage: 1, prime: 0 } }, 'Open a'],
     ['a special weapon', { crates: { salvage: 0, prime: 0 }, ...kit('hive', 5), bag: { ...kit('hive', 5).bag, 'hive-1:5': 1 }, seen: ['gun-hive-0', 'gun-hive-1'] }, 'Merge two weapons into Stormcaller'],
     ['nothing to press', { ...kit('hive', 1), seen: ['gun-hive-0'], coins: 0, crates: { salvage: 0, prime: 0 }, partner: 'rook', heroes: { rook: 1 }, runs: 30 }, null],
   ] as const;

@@ -48,7 +48,7 @@ export const SLOT_DEFS: readonly SlotDef[] = [
       { level: 40, text: 'Every wave starts with a shield of 10%', effect: hook('guard', { share: 0.1 }) },
       { level: 55, text: 'Below 40% city health, damage is 60% higher', effect: hook('last-stand', { below: 0.4, multiplier: 1.6 }) },
     ] },
-  { slot: 'core', name: 'Core', stat: 'Energy', text: 'More card picks, and a faster suit skill', step: '+3%', perLevel: both(stat('energy', 0.03), stat('skill-rate', 0.03)),
+  { slot: 'core', name: 'Core', stat: 'Energy', text: 'More card picks, and a faster weapon skill', step: '+3%', perLevel: both(stat('energy', 0.03), stat('skill-rate', 0.03)),
     perTier: seven([0.04, 0.08, 0.14, 0.22, 0.32, 0.45, 0.6], (n) => both(stat('energy', n), stat('skill-rate', n))), tierText: seven([4, 8, 14, 22, 32, 45, 60], (n) => `+${n}% energy and skill speed`),
     marks: [
       { level: 5, text: 'Every 30 kills give 6 energy', effect: hook('salvage', { every: 30, energy: 6 }) },
@@ -287,6 +287,9 @@ export function fitted<T extends Pick<ItemDef, 'slot' | 'set' | 'focus' | 'perks
   const [, focus, perks] = packItem(set, pack);
   return { ...item, focus, perks };
 }
+/** The mark in a save that he has seen a kind of item, and that he keeps both halves of a special weapon. */
+export const seenItem = (kind: ItemKind): string => /-[012]$/.test(kind) ? `gun-${kind}` : `item-${kind}`;
+export const keepsBoth = (set: SetId, tier: ItemTier): string => `kept-${set}-${tier}`;
 export const itemKey = (kind: ItemKind, tier: ItemTier): ItemKey => `${kind}:${tier}`;
 /** A special weapon starts at tier A. */
 export const tiersOf = ({ build }: ItemDef): readonly ItemTier[] => ([1, 2, 3, 4, 5, 6, 7] as const).filter((t) => build !== 2 || t >= SPECIAL_FROM);

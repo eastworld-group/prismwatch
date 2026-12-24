@@ -1,12 +1,12 @@
 import { SLOTS, type ItemKey, type ItemSlot } from '../../contracts';
-import { MERGE } from '../../data';
+import { MERGE, seenItem } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { itemArt, living } from './art';
 import { emptyIcon, MERGE as MERGE_ICON } from './icons';
-import { itemSeen, unseenGuns } from './logic';
+import { mustChoose, unseen, unseenGuns } from './logic';
 import { bagRows, itemDef, levelView, mergeView, pieceView, setBonuses, setDef, slotDef, suggestion, tierName, tierOf } from './inventory';
-import { merge } from './moment';
+import { merge, wearItem } from './moment';
 import { amount, buyButton, keyed, type Ctx, type Screen, type Sheet } from './parts';
 
 function label(key: ItemKey) {
@@ -53,7 +53,7 @@ export function createItems(ctx: Ctx): Screen {
   bag.setAttribute('role', 'region');
   const inspect = (slot: ItemSlot, key: ItemKey | null) => {
     ctx.sound('tap');
-    if (key && !meta.save.seen.includes(itemSeen(key))) ctx.act({ kind: 'seen', id: itemSeen(key) }, undefined, true);
+    if (key && unseen(meta.save, key)) ctx.act({ kind: 'seen', id: seenItem(itemDef(key).kind) }, undefined, true);
     ctx.sheet(itemSheet(ctx, slot, key));
     ctx.guard();
   };
@@ -77,7 +77,7 @@ export function createItems(ctx: Ctx): Screen {
     draw() {
       const { info, save } = meta, rows = bagRows(info);
       const tiles = rows.map(({ item, spare, merges }) => {
-        const fresh = !save.seen.includes(itemSeen(item)), id = `${item} ${spare} ${fresh} ${merges}`, old = drawn.get(id);
+        const fresh = unseen(save, item), id = `${item} ${spare} ${fresh} ${merges}`, old = drawn.get(id);
         if (old) return old;
         const tile = keyed(button('pm-tile', () => inspect(itemDef(item).slot, item), itemArt(item),
           merges ? pic(MERGE_ICON, 'pm-can-merge') : null,
@@ -147,8 +147,10 @@ export function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null, back?: 
     draw() {
       const { item, better } = meta.info.slots[slot], target = key ?? better;
       const plan = key && mergeView(meta, key);
-      const wear = target && target !== item ? keyed(button(`pw-plate ${plan?.canMerge ? 'pw-side' : 'pw-main'} pm-wear`, () => {
-        if (ctx.act({ kind: 'wear', slot, item: target }, 'unlock', true)) { ctx.sheet(null); ctx.guard(); }
+      // Before the first choice his hands stay empty.
+      const closed = slot === 'gun' && !item && !mustChoose(meta);
+      const wear = target && target !== item && !closed ? keyed(button(`pw-plate ${plan?.canMerge ? 'pw-side' : 'pw-main'} pm-wear`, () => {
+        if (slot === 'gun' && mustChoose(meta)) { ctx.sheet(null); ctx.chooseWeapon(); } else if (wearItem(ctx, slot, target)) ctx.guard();
       }, key ? 'Wear' : `Wear ${itemDef(target).name}`), 'wear') : null;
       const combine = key && plan?.canMerge ? keyed(button('pw-plate pw-main', () => merge(ctx, key), 'Merge'), 'merge') : null;
       const more = list ? keyed(button('pm-perk-toggle', () => {

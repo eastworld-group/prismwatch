@@ -58,15 +58,15 @@ export function newParts(before: Save['worn'], { worn, seen }: Save) {
 export function suggestion(known: Known) {
   const { info, save } = known;
   if (mustChoose(known)) return { kind: 'first-gun', title: 'Choose your first weapon' } as const;
-  const special = info.specials.find(s => s.ready);
-  if (special) return { kind: 'special', gun: special.gun, title: `Make ${setDef(special.set).builds[2].gun}` } as const;
   if (info.merges) return { kind: 'merge-all', title: `Merge all · ${info.merges}` } as const;
   const better = SLOTS.filter(s => info.slots[s].better).length;
   if (better) return { kind: 'wear-best', title: `Wear ${better} better item${better === 1 ? '' : 's'}` } as const;
+  const special = info.specials.find(s => s.wanted);
+  if (special) return { kind: 'special', gun: special.gun, title: `Make ${setDef(special.set).builds[2].gun}` } as const;
+  // If it costs him the last copy of another weapon, it waits until there is nothing else to do.
   const gun = save.worn.gun, plan = gun && info.mergeOf(gun);
-  if (plan && plan.have >= MERGE) return {
-    kind: 'upgrade', item: plan.item, title: `Upgrade ${itemDef(plan.item).name} to ${tierName(tierOf(plan.result))}`,
-  } as const;
+  const upgrade = gun && plan && plan.have >= MERGE ? { kind: 'upgrade', item: plan.item, title: `Upgrade ${itemDef(gun).name} to ${tierName(tierOf(plan.result))}` } as const : null;
+  if (upgrade && !mergeView(known, gun!)?.warning) return upgrade;
 
   let soon: ItemSlot | null = null, least = Infinity;
   for (const slot of [...SLOTS].sort((a, b) => (info.slots[a].cost ?? Infinity) - (info.slots[b].cost ?? Infinity))) {
@@ -76,6 +76,7 @@ export function suggestion(known: Known) {
     const after = info.powerAfter({ kind: 'level-slot', slot });
     if (after !== null && after > info.power) return { kind: 'level-slot', ...levelView(info, slot) } as const;
   }
+  if (upgrade) return upgrade;
   if (soon) return { kind: 'wait', title: levelView(info, soon).title, text: `${least - save.coins} more coins` } as const;
   return { kind: 'wait', title: info.next.text, text: `${info.next.have} of ${info.next.need}` } as const;
 }
@@ -123,6 +124,6 @@ export function betterFind({ info, save }: Known, items: readonly ItemKey[]) {
     if (slot === 'gun' && !save.worn.gun) return false;
     const { item: worn, better } = info.slots[slot];
     return info.bag.some(b => b.item === item && b.spare > 0) &&
-      (item === better || !worn || tierOf(item) > tierOf(worn));
+      (item === better || !worn || (slot === 'gun' && tierOf(item) > tierOf(worn)));
   });
 }

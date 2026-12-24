@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SETS, SLOTS, type GunId, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type Save, type SetId } from '../contracts';
-import { CHEST_GUN, CRATES, EVEN, FIRST_GUNS, FORMS, GUN_STAGES, gunParts, gunWeapon, HERO, itemKey, lessonOf, PACK_POWER, PAIRS, SET_DEFS, SPECIAL_FROM, STAGES, SURE } from '../data';
+import { CHEST_GUN, CRATES, EVEN, FIRST_GUNS, FORMS, GUN_STAGES, gunParts, gunWeapon, HERO, itemKey, keepsBoth, lessonOf, PACK_POWER, PAIRS, SET_DEFS, SPECIAL_FROM, STAGES, SURE } from '../data';
 import { power } from './config';
 import { gunTier, heldGun, isSpecial, RACK } from './guns';
 import { kindOf, mergeOf, tierOf } from './items';
@@ -185,16 +185,40 @@ describe('merging everything', () => {
 
   it('never breaks up a special weapon, a pair that is ready for one, or a helper that is ready', () => {
     const special = apply(bag({ 'rook-0:6': 1, 'juno-2:4': 1, 'hive-0:4': 2 }, { gun: 'rook-0:6' }), { kind: 'merge-all' });
-    expect(special).toBeNull();
+    // It goes up itself, with the two others.
+    expect(special!.bag).toEqual({ 'rook-0:6': 1, 'juno-2:5': 1 });
     const pair = bag({ 'rook-0:4': 1, 'rook-1:4': 1, 'rook-1:6': 1, 'juno-0:4': 2 }, { gun: 'rook-0:4' });
     expect(infoFor(pair).specials[0]!.ready).toBe(4);
     expect(infoFor(apply(pair, { kind: 'merge-all' }) ?? pair).specials[0]!.ready).toBe(4);
     // With a third copy the pair stays and his own still goes up.
     expect(apply({ ...pair, bag: { ...pair.bag, 'rook-0:4': 2, 'juno-0:4': 3 } }, { kind: 'merge-all' })).toMatchObject({ bag: { 'rook-0:4': 1, 'rook-1:4': 1 }, worn: { gun: 'rook-0:5' } });
+    // A piece that went up on the way is still promised to the helper.
+    const risen = bag({ ...full('juno', 3), 'juno-core:3': 3, 'rook-core:4': 2 }, { gun: 'juno-0:3', core: 'rook-core:4' });
+    expect(infoFor(apply(risen, { kind: 'merge-all' })!).heroes.find(h => h.set === 'juno')!.ready).toBe(true);
     const helper = bag({ ...full('juno', 3), 'hive-core:3': 2 }, { gun: 'juno-0:3', core: 'hive-core:3' });
     expect(infoFor(helper).heroes.find(h => h.set === 'juno')!.ready).toBe(true);
     const after = apply(helper, { kind: 'merge-all' }) ?? helper;
     expect(infoFor(after).heroes.find(h => h.set === 'juno')!.ready).toBe(true);
+  });
+
+  it('finds a safe merge even when the first choice has nothing to use up', () => {
+    const s = bag({ 'rook-0:5': 1, 'hive-0:5': 1, 'hive-0:4': 2, 'juno-0:4': 1 }, { gun: 'rook-0:5' });
+    expect(infoFor(s).merges).toBe(1);
+    expect(apply(s, { kind: 'merge-all' })!.bag).toEqual({ 'rook-0:5': 1, 'hive-0:5': 1, 'juno-0:5': 1 });
+  });
+
+  it('puts on at once everything that it promises', () => {
+    const s = bag({ 'rook-0:1': 1, 'juno-armour:2': 1, 'juno-core:2': 1, 'juno-helmet:2': 1, 'rook-armour:3': 1, 'rook-core:3': 1 }, { gun: 'rook-0:1', armour: 'juno-armour:2', core: 'juno-core:2', helmet: 'juno-helmet:2' });
+    const better = SLOTS.flatMap(slot => infoFor(s).slots[slot].better ?? []), after = apply(s, { kind: 'wear-best' })!;
+    expect(better.length).toBeGreaterThan(0);
+    for (const key of better) expect(Object.values(after.worn)).toContain(key);
+    expect(SLOTS.every(slot => infoFor(after).slots[slot].better === null)).toBe(true);
+  });
+
+  it('leaves the first choice open even if a special weapon can be made', () => {
+    const made = apply(bag({ 'rook-0:4': 1, 'rook-1:4': 1 }), { kind: 'fuse', set: 'rook', tier: 4 })!;
+    expect(made).toMatchObject({ bag: { 'rook-2:4': 1 }, worn: { gun: null } });
+    expect(apply(made, { kind: 'first-gun', gun: 'juno-0' })!.worn.gun).toBe('juno-0:1');
   });
 
   it('keeps a set bonus until something two tiers better comes', () => {
@@ -233,7 +257,7 @@ describe('special weapons', () => {
     const [a, b] = [`${set}-0`, `${set}-1`] as const;
     for (const tier of [1, 2, 3, 4, 5, 6, 7] as const) {
       const s = armed(a, tier, { bag: { [`${a}:${tier}`]: 1, [`${b}:${tier}`]: 1 } }), special = infoFor(s).specials.find(x => x.set === set)!;
-      expect(special).toEqual({ set, gun: `${set}-2`, have: [tier, tier], ready: tier >= SPECIAL_FROM ? tier : null });
+      expect(special).toEqual({ set, gun: `${set}-2`, have: [tier, tier], ready: tier >= SPECIAL_FROM ? tier : null, wanted: tier >= SPECIAL_FROM });
       const out = apply(s, { kind: 'fuse', set, tier });
       if (tier < SPECIAL_FROM) { expect(out).toBeNull(); continue; }
       expect(out).toMatchObject({ bag: { [`${set}-2:${tier}`]: 1 }, worn: { gun: `${set}-2:${tier}` }, guns: [a, `${set}-2`], form: tier });
@@ -248,6 +272,21 @@ describe('special weapons', () => {
       expect(run.effects).toContainEqual({ kind: 'weapon', weapon: run.loadout[1], mul: { power: EVEN[set][2][tier - 1] } });
     }
   });
+  it('is suggested until he keeps both, and never when he has a better one', () => {
+    const s = armed('rook-0', 4, { bag: { 'rook-0:4': 1, 'rook-1:4': 1 } }), wanted = (x: Save) => infoFor(x).specials[0]!.wanted;
+    expect(wanted(s)).toBe(true);
+    const kept = apply(s, { kind: 'seen', id: keepsBoth('rook', 4) })!;
+    expect(infoFor(kept).specials[0]).toMatchObject({ ready: 4, wanted: false });
+    expect(wanted({ ...kept, bag: { 'rook-0:5': 1, 'rook-1:5': 1 } })).toBe(true);
+    expect(wanted({ ...s, bag: { ...s.bag, 'rook-2:5': 1 } })).toBe(false);
+  });
+
+  it('remembers what he has worn, so that nothing old is called new', () => {
+    const s = bag({ 'rook-0:1': 1, 'nix-0:1': 1, 'isla-core:1': 1 }, { gun: 'rook-0:1' });
+    const after = apply(apply(s, { kind: 'wear', slot: 'gun', item: 'nix-0:1' })!, { kind: 'wear', slot: 'core', item: 'isla-core:1' })!;
+    expect(after.seen).toEqual(['gun-nix-0', 'item-isla-core']);
+  });
+
   it('needs the same tier, grows like any weapon, and never replaces a better one in his hands', () => {
     const uneven = armed('nix-0', 5, { bag: { 'nix-0:5': 1, 'nix-1:4': 1 } });
     expect(infoFor(uneven).specials.find(x => x.set === 'nix')).toMatchObject({ have: [5, 4], ready: null });

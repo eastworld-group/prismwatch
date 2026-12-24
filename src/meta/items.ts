@@ -13,7 +13,7 @@ const groups = bySlot(slot => ITEM_TIERS.map(tier => ITEMS.filter(item => item.s
 type Bag = Partial<Record<ItemKey, number>>;
 
 const descending = [...ITEM_TIERS].reverse();
-const ARMOUR_SLOTS = SLOTS.filter(slot => slot !== 'gun' && slot !== 'pack');
+const ARMOUR_SLOTS: readonly ItemSlot[] = SLOTS.filter(slot => slot !== 'gun' && slot !== 'pack');
 const ANY: readonly ItemSlot[] = ['gun', 'pack'];
 function bestTier(bag: Bag, slot: ItemSlot, set: SetId) {
   return descending.find(tier => groups[slot][tier - 1]!.some(key => bag[key] && (ANY.includes(slot) || setOf(key) === set))) ?? 0;
@@ -67,8 +67,20 @@ export function put(s: Draft, slot: ItemSlot, item: ItemKey | null) {
   s.worn = { ...s.worn, [slot]: item };
   if (slot === 'gun') grow(s);
 }
+/** Everything that is better, put on. One piece can free another from its set bonus, so it goes round until nothing changes. */
+export function dressed(s: Save): Save['worn'] {
+  let { worn } = s;
+  for (let last = null as Save['worn'] | null; last !== worn;) {
+    last = worn;
+    for (const slot of SLOTS) {
+      const item = best({ ...s, worn }, slot);
+      if (item !== worn[slot]) worn = { ...worn, [slot]: item };
+    }
+  }
+  return worn;
+}
 export function wearBest(s: Draft) {
-  for (const slot of SLOTS) s.worn = { ...s.worn, [slot]: best(s, slot) };
+  s.worn = dressed(s);
   grow(s);
 }
 
@@ -101,20 +113,18 @@ const higher = (key: ItemKey) => itemKey(kindOf(key), (tierOf(key) + 1) as ItemT
 const paired = (bag: Bag, set: SetId, tier: ItemTier) => tier >= SPECIAL_FROM && gunTier({ bag }, gunId(set, 2)) < tier
   && ([0, 1] as const).every(build => bag[itemKey(gunId(set, build), tier)]);
 
-/** The armour of helpers he could build right now. */
-function promised(s: Save): ReadonlySet<ItemKey> {
-  return new Set(SETS.filter(set => heroInfo(s, set).ready).flatMap(set => ARMOUR_SLOTS.map(slot => itemKey(`${set}-${slot}` as ItemKind, bestTier(s.bag, slot, set) as ItemTier))));
-}
+/** The helpers he could build right now. Their armour must stay, in whatever tier it is by then. */
+const promised = (s: Save): readonly SetId[] => SETS.filter(set => heroInfo(s, set).ready);
 
 /**
  * How many of this item are free to be used up. Never the worn one or one that a helper needs, and never a weapon he may still want:
  * half of a special weapon that is ready, the best special one of its kind, or the best copy of one that is nearly as good as his own or belongs to the same set.
  */
-function spare(bag: Bag, on: Save['worn'], key: ItemKey, keep?: ReadonlySet<ItemKey>) {
+function spare(bag: Bag, on: Save['worn'], key: ItemKey, keep: readonly SetId[]) {
   const { slot, set, kind, tier, build } = pieces.get(key)!, count = bag[key] ?? 0;
   const wanted = slot === 'gun' && ((build !== 2 && paired(bag, set, tier))
     || ((build === 2 || set === setOf(on.gun) || tier >= tierOf(on.gun) - 1) && gunTier({ bag }, kind as GunId) === tier));
-  return Math.max(0, count - Number(wanted || on[slot] === key || !!keep?.has(key)));
+  return Math.max(0, count - Number(wanted || on[slot] === key || (keep.includes(set) && ARMOUR_SLOTS.includes(slot) && bestTier(bag, slot, set) === tier)));
 }
 
 /** This item goes up. The two others: more of the same, then what is spare, then what there is most of, the worn one last. */
@@ -161,24 +171,21 @@ function bulk(s: Save, bag: Bag, on: Record<ItemSlot, ItemKey | null>) {
     // Half of a special weapon that is ready does not go up alone.
     const worn = on[slot], here = keys.filter(key => (bag[key] ?? 0) > Number(half(key)));
     if (!here.length) break;
-    const most = (list: readonly ItemKey[]) => list.reduce<ItemKey | null>((a, b) => !a || bag[b]! > bag[a]! ? b : a, null);
-    // After his own weapon comes the other one of its set: the two make the special weapon.
-    const twin = slot === 'gun' && worn ? here.find(key => setOf(key) === setOf(worn) && kindOf(key) !== kindOf(worn) && pieces.get(key)!.build !== 2) : undefined;
-    const target = worn && here.includes(worn) ? worn
-      : slot === 'gun' ? twin ?? most(here) : here.find(key => setOf(key) === s.goal && bag[key]! > 1) ?? most(here)!;
-    // The one that goes up is not used up, so it may be the only copy.
-    const free = (key: ItemKey) => key === target ? bag[key]! - 1 - Number(half(key)) : spare(bag, on, key, keep);
-    const uses: ItemKey[] = [], left = new Map(here.map(key => [key, free(key)]));
-    while (uses.length < MERGE - 1) {
-      const next = [...left].filter(([, n]) => n > 0).sort((a, b) => Number(b[0] === target) - Number(a[0] === target) || b[1] - a[1])[0];
-      if (!next) break;
-      left.set(next[0], next[1] - 1);
-      uses.push(next[0]);
+    // After his own weapon comes the other one of its set: the two make the special weapon. Then the set he collects, then what there is most of.
+    const wish = (key: ItemKey) => key === worn ? 3 : slot !== 'gun' ? Number(setOf(key) === s.goal && bag[key]! > 1) * 2
+      : worn && setOf(key) === setOf(worn) && kindOf(key) !== kindOf(worn) && pieces.get(key)!.build !== 2 ? 2 : 0;
+    let target: ItemKey | undefined, uses: ItemKey[] = [];
+    for (const key of [...here].sort((a, b) => wish(b) - wish(a) || bag[b]! - bag[a]!)) {
+      // The one that goes up is not used up, so it may be the only copy.
+      const left = keys.filter(k => bag[k]).map(k => [k, k === key ? bag[k]! - 1 - Number(half(k)) : spare(bag, on, k, keep)] as const)
+        .sort((a, b) => Number(b[0] === key) - Number(a[0] === key) || b[1] - a[1]);
+      uses = left.flatMap(([k, n]) => Array<ItemKey>(Math.max(0, Math.min(n, MERGE - 1))).fill(k)).slice(0, MERGE - 1);
+      if (uses.length === MERGE - 1) { target = key; break; }
     }
-    if (uses.length < MERGE - 1) break;
-    for (const key of [target!, ...uses]) take(bag, key);
-    give(bag, higher(target!));
-    if (worn === target) on[slot] = higher(target!);
+    if (!target) break;
+    for (const key of [target, ...uses]) take(bag, key);
+    give(bag, higher(target));
+    if (worn === target) on[slot] = higher(target);
     total++;
   }
   return total;
@@ -207,7 +214,8 @@ export function fuse(s: Draft, set: SetId, tier: ItemTier): boolean {
   s.bag = bag;
   found(s, [result]);
   const { gun } = s.worn;
-  if (!gun || !bag[gun] || tierOf(gun) <= tier) put(s, 'gun', result); else grow(s);
+  // His first weapon he still chooses himself.
+  if (gun && (!bag[gun] || tierOf(gun) <= tier)) put(s, 'gun', result); else grow(s);
   count(s, 1);
   return true;
 }

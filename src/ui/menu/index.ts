@@ -66,7 +66,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   const focused = () => document.activeElement instanceof HTMLElement ? document.activeElement.dataset['key'] ?? '' : '';
   const moment = createMoment(() => sound('tap'), () => { settle(200); draw(); focusKey(pressed); });
   const ask = dialog('pm-ask', 'pm-ask-title', '');
-  let answer: (() => void) | null = null;
+  let answer: (() => void) | null = null, otherwise: (() => void) | undefined;
   const askText = h('p'), no = button('pw-plate pw-main', () => closeAsk(false)), yes = button('pw-plate pw-side pw-danger', () => closeAsk(true));
   ask.el.append(h('div', 'pm-ask-box', ask.heading, askText, h('div', 'pm-two', no, yes)));
   const closeAsk = (sure: boolean) => {
@@ -74,14 +74,14 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     answer = null;
     ask.el.hidden = true;
     settle();
-    if (sure) run?.(); else sound('back');
+    if (sure) run?.(); else { sound('back'); otherwise?.(); }
   };
 
   const ctx: Ctx = {
     meta, sound,
     act(action, name, quiet = false) {
       const { power } = meta.info, ok = meta.act(action), gain = meta.info.power - power;
-      if (!ok) { sound('refuse'); bursts = []; }
+      if (!ok) { if (action.kind !== 'seen') sound('refuse'); bursts = []; }
       else if (name) { sound(name); if (name === 'level-up' || name === 'buy' || name === 'merge') buzz(12); }
       if (ok && (action.kind === 'first-gun' || (action.kind === 'wear' && action.slot === 'gun')) && results.el.hidden) armed = true;
       if (!quiet) draw();
@@ -105,7 +105,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       moment.show(m);
       settle(MOMENT_PAUSE);
     },
-    ask(question, run) {
+    ask(question, run, not) {
       ask.heading.textContent = question.title;
       askText.textContent = question.text;
       no.textContent = question.no;
@@ -115,6 +115,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       keyed(yes, 'confirm');
       keyed(no, 'cancel');
       answer = run;
+      otherwise = not;
       ask.el.hidden = false;
       settle(200);
     },

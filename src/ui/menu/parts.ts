@@ -22,7 +22,7 @@ export interface Ctx {
   resume(): void;
   moment(m: Moment): void;
   /** A small question. `yes` runs only on a clear yes. */
-  ask(question: { readonly title: string; readonly text: string; readonly yes: string; readonly no: string; readonly primary?: boolean }, yes: () => void): void;
+  ask(question: { readonly title: string; readonly text: string; readonly yes: string; readonly no: string; readonly primary?: boolean }, yes: () => void, no?: () => void): void;
   /** Slides up over the lower half. Null closes it. */
   sheet(sheet: Sheet | null): void;
   /** `opened` hears how many of the queue, from its front, were opened. */

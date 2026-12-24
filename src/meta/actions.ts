@@ -1,7 +1,7 @@
 import { FAMILY_IDS, SETS, SLOTS, type MetaAction, type Save } from '../contracts';
-import { ASCENSION, chestLevel, CRATES, FIRST_GUNS, itemKey, slotCost, turretCost } from '../data';
+import { ASCENSION, chestLevel, CRATES, FIRST_GUNS, itemKey, seenItem, slotCost, turretCost } from '../data';
 import { fillOrders } from './counts';
-import { buildHero, fuse, mergeAll, mergeOne, pieces, put, receive, wearBest } from './items';
+import { buildHero, fuse, kindOf, mergeAll, mergeOne, pieces, put, receive, wearBest } from './items';
 import { hasFeature, slotPrice, patrol, type Draft } from './progression';
 import { cleanSettings, newSave } from './save';
 import { buyTurret, levelTurret, place } from './turrets';
@@ -105,6 +105,9 @@ export function apply(save: Save, action: MetaAction): Save | null {
     case 'reset': return { ...newSave(), revision: save.revision, settings: save.settings };
     default: return null;
   }
+  // What he wears he has seen.
+  const news = SLOTS.flatMap(slot => s.worn[slot] ? [seenItem(kindOf(s.worn[slot]))] : []).filter(id => !s.seen.includes(id));
+  if (news.length) s.seen = [...s.seen, ...news];
   fillOrders(s);
   return s;
 }

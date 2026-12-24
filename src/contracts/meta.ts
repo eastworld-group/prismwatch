@@ -115,6 +115,8 @@ export interface SpecialInfo {
   readonly have: readonly [ItemTier | 0, ItemTier | 0];
   /** The highest tier that he owns both in and that is high enough, or null. */
   readonly ready: ItemTier | null;
+  /** Worth telling him: it is ready, better than what he has of it, and he has not said that he keeps both. */
+  readonly wanted: boolean;
 }
 /** How far Rusty is from growing again. */
 export interface FormInfo {

@@ -33,13 +33,13 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
 
   function suggestion(): HTMLElement | null {
     const { info, save } = meta;
-    const unseen = unseenGuns(meta), fresh = unseen.find(g => !g.held) ?? unseen[0];
+    const first = mustChoose(meta), [fresh] = first ? [] : unseenGuns(meta);
     if (fresh) return keyed(button('pw-plate pw-side pm-offer', () => {
       ctx.sound('tap'); ctx.weapons(fresh.gun);
     }, h('strong', '', `New weapon: ${fresh.name}`), pic(ICONS.right)), 'offer');
     const chests = info.features.crates && Object.values(save.crates).some(Boolean);
     const robotReady = info.features.heroes && info.heroes.some(h => h.ready);
-    const open = chests ? () => ctx.go('crates') : mustChoose(meta) ? () => ctx.chooseWeapon()
+    const open = first ? () => ctx.chooseWeapon() : chests ? () => ctx.go('crates')
       : info.next.now ? () => ctx.go('items') : robotReady ? () => ctx.go('robots') : null;
     if (!open) return goalBar(info.next);
     const text = info.next.text;

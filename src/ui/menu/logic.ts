@@ -1,4 +1,4 @@
-import type { CrateId, Feature, GunId, HurtBy, Meta, Rewards, RunResult, Save, StageDef, StageId, TurretId, WeaponId } from '../../contracts';
+import type { CrateId, Feature, HurtBy, ItemKey, ItemKind, Meta, Rewards, RunResult, Save, StageDef, StageId, TurretId, WeaponId } from '../../contracts';
 import * as data from '../../data';
 
 export type Tab = 'items' | 'robots' | 'wall' | 'home' | 'crates' | 'goals';
@@ -21,17 +21,21 @@ export function unexplained({ save, info }: Known, tab: Tab): { feature: Feature
 
 export const mustChoose = ({ save, info }: Known): boolean => info.features.gun && !save.worn.gun;
 export const wantsColour = ({ save, info }: Known): boolean => info.features.colour && !save.colour;
-export const itemSeen = (key: string) => `item-${key}`;
-
-export const gunSeen = (gun: GunId) => `gun-${gun}`;
-export const unseenGuns = ({ save, info }: Known) => info.guns.filter(g => g.best && !save.seen.includes(gunSeen(g.gun)));
+/** A kind of item he has never opened or worn. Up to version 9 the mark also named the tier. */
+export const unseen = (save: Save, key: ItemKey) => {
+  const id = data.seenItem(key.split(':')[0] as ItemKind);
+  return !save.seen.some(x => x === id || x.startsWith(`${id}:`));
+};
+/** The latest find first. */
+export const unseenGuns = ({ save, info }: Known) => info.guns.filter(g => g.best && !g.held && unseen(save, g.best))
+  .sort((a, b) => save.guns.indexOf(b.gun) - save.guns.indexOf(a.gun));
 
 /** Dots signal news or something to collect, never a price within reach. */
 export function calls(known: Known, tab: Tab, now: number): boolean {
   const { save, info } = known;
   if (unexplained(known, tab)) return true;
   switch (tab) {
-    case 'items': return info.specials.some(s => s.ready) || mustChoose(known) || unseenGuns(known).length > 0 || info.bag.some(b => b.spare && !save.seen.includes(itemSeen(b.item)));
+    case 'items': return info.specials.some(s => s.wanted) || mustChoose(known) || info.bag.some(b => b.spare && unseen(save, b.item));
     case 'robots': return info.heroes.some(h => h.ready);
     case 'crates': return Object.values(save.crates).some(Boolean);
     case 'goals': return info.features.patrol && info.patrol(now).full;

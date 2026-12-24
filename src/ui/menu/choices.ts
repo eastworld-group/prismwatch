@@ -2,7 +2,6 @@ import type { GunId } from '../../contracts';
 import { FIRST_GUNS } from '../../data';
 import { button, dialog, h } from '../game/dom';
 import { gunArt } from './art';
-import { gunSeen } from './logic';
 import { keyed, type Ctx } from './parts';
 
 const pitch: Partial<Record<GunId, string>> = {
@@ -21,7 +20,6 @@ export function createChoices(ctx: Ctx, closed: () => void) {
     let selected: GunId | null = null;
     const take = keyed(button('pw-plate pw-main', () => {
       if (!selected || !ctx.act({ kind: 'first-gun', gun: selected }, 'unlock', true)) return;
-      ctx.act({ kind: 'seen', id: gunSeen(selected) }, undefined, true);
       hide();
       closed();
     }, 'Take it'), 'take');
