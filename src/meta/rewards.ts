@@ -1,12 +1,12 @@
-import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type SetId, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
-import { CHAPTERS, CHEST_GUN, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, GUN_STAGES, LESSON, LOOT, SURE, dropOdds, gunId, huntOf, itemKey, MERGE, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION, SCAR } from '../data';
+import { FEATURES, ITEM_TIERS, SLOTS, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type SetId, type CrateId, type OrderState, type Rewards, type RunResult, type Save, type Unlock } from '../contracts';
+import { CHAPTERS, CHEST_GUN, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, GUN_STAGES, LESSON, LOOT, SURE, dropOdds, gunId, huntOf, itemKey, MERGE, MILESTONES, setsAt, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION, SCAR, WONDER, WONDER_TIER } from '../data';
 import { countRun, fillOrders, orderById, orderPay, payAchievements, waveReached } from './counts';
 import { Rng } from '../sim/rng';
 import { openTier } from './awake';
 import { pieces, receive, tierOf } from './items';
 import { bossGun, heldGun, isSpecial } from './guns';
 import { nextGoal } from './info';
-import { bySlot, hasFeature, type Draft } from './progression';
+import { bySlot, hasFeature, wonders, type Draft } from './progression';
 
 function rollTier(rng: Rng, odds: readonly number[]): ItemTier {
   let roll = rng.float() * 100;
@@ -14,7 +14,8 @@ function rollTier(rng: Rng, odds: readonly number[]): ItemTier {
     roll -= odds[tier - 1]!;
     if (roll < 0) return tier;
   }
-  return ITEM_TIERS.at(-1)!;
+  // A rounding error may fall through. It must never be a free Legendary.
+  return odds.length as ItemTier;
 }
 
 /** Before he has chosen a weapon he finds neither another one nor a backpack: he starts bare. */
@@ -45,27 +46,39 @@ function behind(s: Save) {
 export function openCrate(save: Save, crate: CrateId) {
   if (!Object.hasOwn(CRATES, crate) || !save.crates[crate]) return null;
   const def = CRATES[crate], level = chestLevel(save.stagesWon.length), best = SURE[level]!, rng = new Rng(save.opened), drops: ItemKey[] = [];
+  const sets = setsAt(save.stagesWon.length + 1);
   let sure = false;
   for (let i = 0; i < def.pieces; i++) {
     let tier = rollTier(rng, def.odds[level]!);
     if (def.pity && save.sinceEpic + 1 >= def.pity && !sure && i === def.pieces - 1) tier = Math.max(tier, best) as ItemTier;
     sure ||= tier >= best;
-    drops.push(drop(rng, save, SETS[rng.int(SETS.length)]!, tier, crate === CHEST_GUN.sure && !i ? 'gun' : undefined));
+    drops.push(drop(rng, save, sets[rng.int(sets.length)]!, tier, crate === CHEST_GUN.sure && !i ? 'gun' : undefined));
   }
   const s: Draft = {
     ...save, crates: { ...save.crates, [crate]: save.crates[crate] - 1 }, opened: save.opened + 1,
     sinceEpic: crate === 'salvage' ? save.sinceEpic : sure ? 0 : save.sinceEpic + 1,
   };
+  if (wonders(save)) {
+    const [legend, myth] = WONDER.odds[crate], luck = new Rng((save.luck ^ Math.imul(save.opened + 1, 0x9e3779b1)) >>> 0), roll = luck.float() * 100;
+    const due = (since: number, i: 0 | 1) => crate === 'prime' && since + 1 >= WONDER.within[i];
+    const tier = roll < myth || due(save.sinceMyth, 1) ? 9 : roll < myth + legend || due(save.sinceLegend, 0) ? 8 : null;
+    if (crate === 'prime') { s.sinceLegend = tier ? 0 : save.sinceLegend + 1; s.sinceMyth = tier === 9 ? 0 : save.sinceMyth + 1; }
+    if (tier) {
+      // A prime chest keeps its one weapon: a wonder of another kind takes the last place instead.
+      const weapon = luck.int(100) < WONDER.weapon, others = places(save).filter(slot => slot !== 'gun');
+      drops[weapon && crate === CHEST_GUN.sure ? 0 : drops.length - 1] = drop(luck, save, sets[luck.int(sets.length)]!, tier, weapon ? 'gun' : others[luck.int(others.length)]!);
+    }
+  }
   receive(s, drops);
   return { save: s, drops };
 }
 
 function looseItems(s: Save, r: RunResult, stage: number) {
   const rng = new Rng(r.config.seed), odds = dropOdds(stage), hunt = huntOf(stage);
-  const others = SETS.filter(set => set !== hunt);
+  const sets = setsAt(stage), others = sets.filter(set => set !== hunt);
   const amount = Math.floor(r.wavesCleared / LOOT.wavesPerPiece) + Math.min(r.elites, LOOT.fromElites);
   const items = Array.from({ length: amount }, (_, i) => {
-    const set = r.config.endless ? SETS[rng.int(SETS.length)]! : rng.int(100) < LOOT.hunt ? hunt : others[rng.int(others.length)]!;
+    const set = r.config.endless ? sets[rng.int(sets.length)]! : rng.int(100) < LOOT.hunt ? hunt : others[rng.int(others.length)]!;
     return drop(rng, s, set, rollTier(rng, odds), i ? undefined : behind(s));
   });
   if (r.won && !r.config.endless) items.push(drop(rng, s, hunt, Math.min(LOOT.bossBest, rollTier(rng, odds) + LOOT.bossBetter) as ItemTier));
@@ -73,7 +86,7 @@ function looseItems(s: Save, r: RunResult, stage: number) {
 }
 
 export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewards } {
-  const s: Draft = { ...save, runs: save.runs + 1 };
+  const s: Draft = { ...save, runs: save.runs + 1, luck: (Math.imul(save.luck ^ r.config.seed, 0x85ebca6b) + save.runs + 1) >>> 0 };
   const unlocks: Unlock[] = [], parts: { label: string; amount: number }[] = [], crates: { crate: CrateId; why: string }[] = [];
   const { stage, endless, ascension } = r.config;
   const firstWin = r.won && !endless && !save.stagesWon.includes(stage);
@@ -111,7 +124,7 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
   // A boss gives his weapon up once. Who got it in another way takes a chest instead.
   const gun = firstWin ? bossGun(save, stage) : null;
   // It comes in the tier of the one he holds, so that he can try it at once.
-  const prize = gun ? [itemKey(gun, Math.max(1, Math.min(openTier(s), tierOf(s.worn.gun))) as ItemTier)] : [];
+  const prize = gun ? [itemKey(gun, Math.max(1, Math.min(openTier(s), WONDER_TIER - 1, tierOf(s.worn.gun))) as ItemTier)] : [];
   if (!gun && firstWin && GUN_STAGES[stage]) award('prime', 'You have the boss’s weapon');
 
   const items = [...looseItems(s, r, payingStage), ...prize];

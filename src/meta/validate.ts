@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, FAMILY_IDS, SAVE_VERSION, SETS, SLOTS, SPEEDS, TRACKS, type Form, type GunId, type HeroRank, type ItemKey, type ItemSlot, type ItemTier, type Save, type SetId, type Settings } from '../contracts';
-import { ACHIEVEMENTS, ASCENSION, CRATES, FORMS, gunId, GUN_STAGES, HERO, MILESTONES, ORDERS, SCAR, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS } from '../data';
+import { ACHIEVEMENTS, ASCENSION, CRATES, FORMS, gunId, GUN_STAGES, HERO, MILESTONES, ORDERS, SCAR, SLOT_MAX, STAGES, STAR_GOALS, WEAPONS, WONDER } from '../data';
 import { arsenal, outfit } from './config';
 import { isSpecial, ownSet, RACK } from './guns';
 import { fillOrders, orderById } from './counts';
@@ -15,7 +15,7 @@ export function newSave(): Save {
     version: SAVE_VERSION, revision: 0, coins: 0, runs: 0, stagesWon: [], stars: {}, bestWave: {}, losses: {}, scars: {}, bossLeft: {}, bestEndless: 0,
     turrets: {}, pads: [null, null, null, null], levels: bySlot(() => 1), worn: bySlot(() => null),
     bag: {}, form: 1, guns: [], heroes: {}, partner: null, goal: SETS[0], crates: { salvage: 0, prime: 0 },
-    opened: 0, sinceEpic: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
+    opened: 0, sinceEpic: 0, sinceLegend: 0, sinceMyth: 0, luck: 0, milestones: [], patrolSince: 0, orders: [], ordersDone: 0, achievements: [],
     counts: {}, colour: null, ascension: 0, ascensionBest: 0, paid: [], seen: [], settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -208,6 +208,9 @@ export function clean(v: unknown): Save | null {
   s.crates = { salvage: whole(fields(v.crates).salvage), prime: whole(fields(v.crates).prime) };
   s.opened = whole(v.opened);
   s.sinceEpic = whole(v.sinceEpic, CRATES.prime.pity! - 1);
+  s.sinceLegend = whole(v.sinceLegend, WONDER.within[0] - 1);
+  s.sinceMyth = whole(v.sinceMyth, WONDER.within[1] - 1);
+  s.luck = whole(v.luck, 0xffffffff);
   const valid = new Set(STAGES.flatMap(d => MILESTONES.map(m => `${d.id}:${m.wave}`)));
   s.milestones = [...new Set(array(v.milestones))].filter((id): id is string => typeof id === 'string' && valid.has(id));
   s.patrolSince = hasFeature(s, 'patrol') ? whole(v.patrolSince, Number.MAX_SAFE_INTEGER) : 0;

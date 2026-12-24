@@ -14,7 +14,7 @@ const GLASS = 0x93ebff, MINT = 0x65ffbe;
 const icons = {
   popgun: 'slug', 'seeker-missiles': 'missile', 'siege-rocket': 'rocket', 'buzz-blade': 'blade',
   'lance-laser': 'flare', 'cryo-beam': 'crystal', 'scorch-jet': 'flame', 'rail-driver': 'bolt',
-  'arc-coil': 'star', 'gravity-charge': 'charge', 'shield-pylon': 'shield',
+  'arc-coil': 'star', 'gravity-charge': 'charge', 'shield-pylon': 'shield', 'ray-gun': 'ring', 'sonic-horn': 'shock',
 } as const satisfies Record<WeaponId, PicName>;
 const colours = new Map(WEAPONS.map(w => [w.id, LIGHT[w.colour]]));
 const machines = ENEMIES.map(e => e.id !== 'warhead' && e.id !== 'dart');

@@ -40,6 +40,8 @@ const WEAPON_ICONS: Record<WeaponId, string> = {
   'gravity-charge': svg('<circle class="e" cx="16" cy="16" r="5"/>' + line('s', 'M16 5A11 11 0 0 1 27 16M16 27A11 11 0 0 1 5 16', 3) + p('b', 'M21 3 27 9 20 11ZM11 29 5 23 12 21Z')),
   'buzz-blade': svg(p('e', 'M21.1 3 19.9 8.3 28.8 10.4 24.2 13.3 29 21.1 23.7 19.9 21.6 28.8 18.7 24.2 10.9 29 12.1 23.7 3.2 21.6 7.8 18.7 3 10.9 8.3 12.1 10.4 3.2 13.3 7.8Z') + '<circle class="b" cx="16" cy="16" r="7.500"/><circle class="d" cx="16" cy="16" r="3.600"/>' + line('s', 'M2 12A15 15 0 0 1 8 3.500M30 20A15 15 0 0 1 24 28.500', 2.2)),
   'shield-pylon': svg(line('e', 'M4 20A12 12 0 0 1 28 20', 3.4) + p('b', 'M13 14H19L21 26H11Z') + p('d', 'M14.500 17h3v5h-3Z') + p('s', 'M7 26H25V30H7Z')),
+  'ray-gun': svg(line('e', 'M16 3A9 9 0 1 1 15.900 3M16 8A4 4 0 1 1 15.900 8', 2.6) + p('b', 'M13 21H19V27H13Z') + p('s', 'M9 26H23V30H9Z')),
+  'sonic-horn': svg(line('e', 'M9 5Q16 1 23 5M6 10Q16 4 26 10', 2.6) + p('b', 'M8 13H24L18 24H14Z') + p('s', 'M13 23H19V30H13Z')),
 };
 
 const LOCK_MARK = p('e', 'M16 10 22 16 16 22 10 16Z');
@@ -71,7 +73,7 @@ const STAT_ICONS: Record<StatId, string> = {
 const HOOK_ICONS: Record<HookId, string> = {
   'power-fan': POWER, 'power-freeze': POWER, 'power-burn': POWER, 'power-pull': POWER, 'power-echo': POWER, 'power-rush': POWER, 'power-chain': POWER, 'bomb-wide': POWER, 'bomb-heal': POWER,
   'burn-rounds': POWER, 'ice-rounds': POWER, 'shock-rounds': POWER, 'blast-rounds': POWER, kindling: POWER, 'fire-line': POWER, escort: POWER,
-  ricochet: POWER, pinball: POWER, wildfire: POWER, frost: POWER, thunder: POWER, airstrike: POWER, wingmen: POWER, ambush: POWER, guard: POWER,
+  ricochet: POWER, pinball: POWER, wildfire: POWER, frost: POWER, thunder: POWER, airstrike: POWER, wingmen: POWER, ambush: POWER, guard: POWER, 'low-gravity': POWER,
   'lock-echo': svg(BRACKETS + LOCK_MARK + line('e', 'M16 6 26 16 16 26 6 16Z', 1.6)),
   'reserve-rack': svg(at(9, 14, .85, MISSILE) + at(23, 14, .85, MISSILE) + at(16, 12, .85, MISSILE) + p('b', 'M3 24H29V30H3Z') + p('d', 'M6 26h4v2H6ZM14 26h4v2h-4ZM22 26h4v2h-4Z')),
   conductive: svg(at(9, 10, .7, BLAST) + line('e', 'M14 13 19 14 17 19 23 21', 2.6) + at(24, 24, .5, BLAST)),
@@ -112,6 +114,7 @@ const FLAT_ICONS: Record<FlatId, string> = {
 };
 
 const SKILL_ICONS: Record<SkillId, string> = {
+  moonrise: svg(p('e', 'M20 2A11 11 0 1 0 27 20 9 9 0 0 1 20 2Z') + line('s', 'M5 30H27', 3)),
   barrage: svg(at(6, 21, .8, MISSILE) + at(16, 13, 1.150, MISSILE) + at(26, 21, .8, MISSILE)),
   overdrive: svg(line('s', 'M4 24A13 13 0 1 1 28 24', 3.4) + p('e', 'M22 6 18 20A3 3 0 1 1 13.500 17Z') + p('b', 'M9 26H23V30H9Z')),
   swarm: svg(at(16, 8, .8, DRONE) + at(9, 19, .62, DRONE) + at(23, 19, .62, DRONE) + at(16, 28, .5, DRONE)),

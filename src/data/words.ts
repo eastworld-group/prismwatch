@@ -5,7 +5,7 @@ import { ROADS } from './roads';
 /** The one word a card leads with, and its family. */
 export const WEAPON_FAMILY: Readonly<Record<WeaponId, FamilyId>> = {
   popgun: 'force', 'seeker-missiles': 'swarm', 'buzz-blade': 'force', 'lance-laser': 'fire', 'siege-rocket': 'blast', 'cryo-beam': 'ice',
-  'scorch-jet': 'fire', 'rail-driver': 'force', 'arc-coil': 'shock', 'gravity-charge': 'blast', 'shield-pylon': 'city',
+  'scorch-jet': 'fire', 'rail-driver': 'force', 'arc-coil': 'shock', 'gravity-charge': 'blast', 'shield-pylon': 'city', 'ray-gun': 'shock', 'sonic-horn': 'force',
 };
 
 const table: Record<FamilyId, Record<string, string>> = {
@@ -19,7 +19,7 @@ const table: Record<FamilyId, Record<string, string>> = {
   },
   shock: {
     'shock-rounds': 'Jump', 'fast-loader': 'Fast', 'pressure-valve': 'Pulse', 'power-quick': 'Recharge', 'power-rush': 'Rush', 'power-chain': 'Refill', conductive: 'Jump',
-    'rubber-slugs': 'Rebound', static: 'Jump', 'razor-wire': 'Jump', 'twin-poles': 'Twin bolt', 'arc-fork': 'Long jump', 'spark-gap': 'Pierce', surge: 'Surge',
+    'rubber-slugs': 'Rebound', static: 'Jump', 'razor-wire': 'Jump', 'twin-poles': 'Twin bolt', 'arc-fork': 'Long jump', 'spark-gap': 'Pierce', surge: 'Surge', 'moon-rings': 'More rings', 'glow-paint': 'Afterglow', 'ring-static': 'Jump', 'radio-star': 'Critical',
   },
   blast: {
     'blast-rounds': 'Burst', 'wide-blast': 'Wider', 'power-big': 'Huge', 'power-echo': 'Twice', 'power-pull': 'Black hole', 'bomb-wide': 'Big boom', cluster: 'Burst', 'lock-blast': 'Explode',
@@ -31,7 +31,7 @@ const table: Record<FamilyId, Record<string, string>> = {
   },
   force: {
     ricochet: 'Bounce', pinball: 'Pinball', power: 'Heavy', 'sharp-lock': 'Focus', 'wide-lock': 'Wide eye', 'lock-echo': 'Remember', 'tenth-shot': 'Critical', 'armour-break': 'Crack', execute: 'Finish', 'giant-hunter': 'Boss killer',
-    'big-nails': 'Pierce', 'lucky-shot': 'Critical', backfill: 'Critical', needle: 'Pierce', 'saw-teeth': 'Wider', 'heavy-disc': 'Critical', 'prism-scar': 'Pierce', 'flare-tip': 'Critical',
+    'big-nails': 'Pierce', 'lucky-shot': 'Critical', backfill: 'Critical', needle: 'Pierce', 'saw-teeth': 'Wider', 'heavy-disc': 'Critical', 'prism-scar': 'Pierce', 'flare-tip': 'Critical', 'brass-section': 'More waves', 'big-bell': 'Wider', megaphone: 'Push', 'loose-screws': 'Shake off',
   },
   city: {
     repair: 'Repair', repulse: 'Push back', 'last-stand': 'Last stand', 'emergency-weld': 'Patch', 'spare-heart': 'Second life', 'bomb-heal': 'Salvage', scavenger: 'More cards', salvage: 'Energy',

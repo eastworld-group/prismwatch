@@ -3,6 +3,7 @@ import { FIELD_W } from '../../contracts';
 import { COMBAT, POWER, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { damage } from './damage';
+import { lift } from './fronts';
 import { aftermath } from './ground';
 import { salvo } from './launch';
 import { atLeast, dropSkill } from './power';
@@ -104,6 +105,17 @@ export function onWaveStart(run: Battle) {
   if (wave) raiseBarrier(run, wave, wave);
 }
 
+/** Everything hangs lighter for a moment and is lifted back up. */
+function tide(run: Battle) {
+  const { enemies: e } = run.state, p = run.skill!.params;
+  for (let i = 0; i < e.count; i++) {
+    if (e.y[i]! < 0) continue;
+    damage(run, 0, i, p.damage!, true);
+    if (e.hp[i]! > 0) lift(run, i, p.push!);
+  }
+  run.grid.rebuild();
+}
+
 function cooldown(run: Battle) {
   return Math.ceil(run.skill!.cooldown / run.build.stats['skill-rate']);
 }
@@ -142,6 +154,10 @@ export function useSkill(run: Battle, at: { readonly x?: number; readonly y?: nu
       progress.temporaryHp += p.hp!;
       break;
     }
+    case 'moonrise':
+      tide(run);
+      for (let i = 1; i < p.tides!; i++) progress.salvos.push(s.tick + i * COMBAT.salvoDelay);
+      break;
     // Overdrive and Eclipse are read live by weapons, damage and fusions.
   }
 }
@@ -163,6 +179,7 @@ export function tickSkill(run: Battle) {
   }
   while (progress.salvos.length && s.tick + 1 >= progress.salvos[0]!) {
     progress.salvos.shift();
+    if (skill.id === 'moonrise') { tide(run); continue; }
     salvo(run, p.missiles!, p.damage!, false, 1, true);
   }
   if (skill.active && !--skill.active && skill.id === 'bulwark') {

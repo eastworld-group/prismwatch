@@ -2,7 +2,7 @@ import type { ItemKey, ItemSlot, ItemTier, Outfit, FormInfo, MetaInfo, SetId, Sp
 import { FORMS, MERGE } from '../../data';
 import { button, dialog, h } from '../game/dom';
 import { itemArt, living } from './art';
-import { bagGains, itemDef, mergeView, pieceView, sleepText, specialRecipe, tierName, tierOf } from './inventory';
+import { bagGains, itemDef, itemName, mergeView, pieceView, sleepText, specialRecipe, tierName, tierOf } from './inventory';
 import { keyed, type Ctx } from './parts';
 
 export interface Moment {
@@ -40,7 +40,7 @@ export function merge(ctx: Ctx, item?: ItemKey) {
   const plan = item && mergeView(ctx.meta, item), notice = mergeNotice(ctx);
   if (item && !plan?.canMerge) return;
   if (!notice && !plan?.warning) { doMerge(ctx, item); return; }
-  const title = plan ? `Make tier ${tierName(tierOf(plan.output))} ${itemDef(plan.output).name}?` : 'Merge all?';
+  const title = plan ? `Make tier ${tierName(tierOf(plan.output))} ${itemName(plan.output)}?` : 'Merge all?';
   const use = plan?.warning ? `${plan.warning}.` : plan ? 'Three items become one.' : 'Rusty will merge items and wear better gear.';
   ctx.sound('tap');
   ctx.ask({ title, text: [use, notice].filter(Boolean).join(' '), yes: 'Merge', no: 'Keep items', primary: !plan?.warning }, () => doMerge(ctx, item));

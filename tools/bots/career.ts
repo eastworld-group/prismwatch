@@ -1,5 +1,5 @@
 import { ITEM_TIERS, SETS, SLOTS, type CreateSim, type GunId, type ItemTier, type Meta, type MetaAction, type RunResult, type Save, type Speed, type WeaponId } from '../../src/contracts';
-import { FIRST_GUNS, FORMS, gunId, gunParts, HERO, itemKey, MERGE, STAGES, TIER_NAMES } from '../../src/data';
+import { FIRST_GUNS, FORMS, gunId, gunParts, HERO, itemKey, MERGE, setsAt, STAGES, TIER_NAMES } from '../../src/data';
 import { createMeta } from '../../src/meta';
 import { pieces, tierOf } from '../../src/meta/items';
 import { buildDef, heldGun } from '../../src/meta/guns';
@@ -8,7 +8,7 @@ import { simulate, type Bot, type Trace } from './play';
 /** The weapon a simulated player likes best, and the one to start with. */
 export interface Plan { readonly first: GunId; readonly gun: GunId }
 export const planOf = (player: number): Plan => {
-  const n = player - 1, set = SETS[n % SETS.length]!, gun = gunId(set, (Math.floor(n / SETS.length) % 2) as 0 | 1);
+  const n = player - 1, sets = setsAt(1), set = sets[n % sets.length]!, gun = gunId(set, (Math.floor(n / sets.length) % 2) as 0 | 1);
   return { gun, first: FIRST_GUNS.find(g => gunParts(g)[0] === set) ?? FIRST_GUNS[n % FIRST_GUNS.length]! };
 };
 

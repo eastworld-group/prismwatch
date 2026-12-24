@@ -5,7 +5,7 @@ import { ICONS } from '../game/icons';
 import { itemArt, living } from './art';
 import { emptyIcon, MERGE as MERGE_ICON } from './icons';
 import { mustChoose, unseen, unseenGuns } from './logic';
-import { bagRows, fitHint, itemDef, levelView, mergeView, pieceView, saleView, setBonuses, setDef, sleepText, slotDef, suggestion, tierName, tierOf, tierText } from './inventory';
+import { bagRows, fitHint, itemDef, itemName, levelView, mergeView, pieceView, saleView, setBonuses, setDef, sleepText, slotDef, suggestion, tierName, tierOf, tierText } from './inventory';
 import { merge, wearItem } from './moment';
 import { amount, buyButton, keyed, levelGate, refundButton, stageButton, type Ctx, type Screen, type Sheet } from './parts';
 
@@ -192,7 +192,7 @@ function recipe(key: ItemKey, plan: NonNullable<ReturnType<typeof mergeView>>) {
   const preview = h('div', 'pm-recipe', ...sockets, pic(ICONS.right), itemArt(plan.output),
     h('span', 'pm-merge-count', h('strong', '', count), full ? null : h('span', 'pm-dim', need)));
   preview.setAttribute('role', 'img');
-  preview.setAttribute('aria-label', full ? `${count}. ${plan.inputs.map(k => itemDef(k).name).join(', ')} make ${made.tierName} ${made.name}` : `${count}. ${need}`);
+  preview.setAttribute('aria-label', full ? `${count}. ${plan.inputs.map(itemName).join(', ')} make ${made.tierName} ${made.name}` : `${count}. ${need}`);
   return h('div', 'pm-combine', preview, plan.warning ? h('strong', 'pm-warning', plan.warning) : null);
 }
 
@@ -237,7 +237,7 @@ export function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null, back?: 
       const closed = slot === 'gun' && !item && !mustChoose(meta);
       const wear = target && target !== item && !closed ? keyed(button(`pw-plate ${plan?.canMerge ? 'pw-side' : 'pw-main'} pm-wear`, () => {
         if (slot === 'gun' && mustChoose(meta)) { ctx.sheet(null); ctx.chooseWeapon(); } else if (wearItem(ctx, slot, target)) ctx.guard();
-      }, key ? 'Wear' : `Wear ${itemDef(target).name}`), 'wear') : null;
+      }, key ? 'Wear' : `Wear ${itemName(target)}`), 'wear') : null;
       const combine = key && plan?.canMerge ? keyed(button('pw-plate pw-main', () => merge(ctx, key), 'Merge'), 'merge')
         : plan && plan.have >= MERGE && plan.opensAt !== null ? stageButton('merge', `Opens after stage ${plan.opensAt}`) : null;
       const more = list ? keyed(button('pm-perk-toggle', () => {

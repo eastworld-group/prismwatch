@@ -29,7 +29,7 @@ import { QuadLayer } from './quads';
 import { Helper } from './helper';
 import { Robot, STAND } from './robot';
 import { Scars } from './scars';
-import { BLADE, BOLT, BOULDER, CHARGE, DRONE, QUEEN, ROCKET, Shots, SLUG, swarm } from './shots';
+import { BLADE, BOLT, BOULDER, CHARGE, DRONE, QUEEN, RING, ROCKET, Shots, SLUG, swarm, WAVE } from './shots';
 import { Cores, SKILL_TINT, Skills } from './skills';
 import { Lettering } from './text';
 import { Turrets } from './turrets';
@@ -482,6 +482,8 @@ export class BattleScene extends Phaser.Scene {
       case 'buzz-blade': robot.shoot(1.6); effects.pop(atlas.star, x, y, 1.2 * W, 2.4 * W, 0.1, 0xe6f8ff, 1, 0.3, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.6 * W, 1.4 * W, 0.16, BLUE, 1, 0.2); break;
       case 'arc-coil': robot.shoot(0.6); effects.pop(atlas.star, x, y, 1.4 * W, 2.6 * W, 0.12, 0xd6ffe0, 1, 0.3, undefined, Math.random() * 3); effects.pop(atlas.glow, x, y, 0.6 * W, 1.2 * W, 0.16, GREEN, 1, 0.2); break;
       case 'gravity-charge': robot.shoot(1.3); effects.pop(atlas.ring, x, y, 0.9 * W, 0.12 * W, 0.26, GREEN, 1, 0.4); effects.pop(atlas.glow, x, y, 0.6 * W, 1.3 * W, 0.2, GREEN, 1, 0.2); break;
+      case 'ray-gun': robot.shoot(1.4); effects.pop(atlas.ring, x, y, 0.1, 0.7 * W, 0.22, 0x7dffc4, 1, 0.3); effects.pop(atlas.glow, x, y, 0.8 * W, 1.7 * W, 0.18, GREEN, 1, 0.2); effects.pop(atlas.star, x, y, W, 2 * W, 0.1, 0xe9fff2, 1, 0.3, undefined, Math.random() * 3); break;
+      case 'sonic-horn': robot.shoot(2); effects.pop(atlas.shock, x, y, 0.2, 1.1 * W, 0.28, BLUE, 1, 0.2); effects.pop(atlas.glow, x, y, 0.7 * W, 1.8 * W, 0.2, BLUE, 1, 0.2); break;
       case 'shield-pylon':
         if (robot === this.partner) { robot.shoot(); effects.pop(atlas.shock, x, y, 0.3, 2.4, 0.5, BLUE, 0.7, 0.1); }
         else effects.pop(atlas.shock, STAND.x, STAND.y - 40, 0.3, 2.4, 0.5, BLUE, 0.7, 0.1);
@@ -614,7 +616,7 @@ export class BattleScene extends Phaser.Scene {
   private readonly launched = (x: number, y: number, kind: number, partner = false): void => {
     if (kind === BOLT) { this.enemies.fired(x, y); this.effects.pop(this.atlas.glow, x, y, 1.6, 0.4, 0.25, 0xff5a2a, 1, 0.2); return; }
     // Only what leaves the robot. Small missiles are born in the sky. A slug's flash comes with its shot.
-    if ((!partner && y < TUNING.gun.y - 40) || kind === SLUG || kind === BLADE || kind === BOULDER) return;
+    if ((!partner && y < TUNING.gun.y - 40) || kind === SLUG || kind === BLADE || kind === BOULDER || kind === RING || kind === WAVE) return;
     const turret = partner ? null : this.turrets.muzzleAt(x, y);
     if (turret) { x = turret.x; y = turret.y; }
     if (!turret && swarm(kind)) {

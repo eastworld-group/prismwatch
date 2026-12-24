@@ -3,6 +3,7 @@ import { BOOST, COMBAT, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { isJammed } from '../foes/boss';
 import { directHit, fused } from './fusions';
+import { isFront, sendFronts } from './fronts';
 import { edge, trace } from './rays';
 import { aftermath } from './ground';
 import { launch, launchFromRack, shotDamage } from './launch';
@@ -50,7 +51,7 @@ function volleyTarget(run: Battle, def: WeaponDef, radius: number, main: boolean
   const { enemies: e } = run.state;
   // With no lock, the entire main volley converges on the enemy nearest the aim line.
   if (main && shot && (first < 0 || !e.lit[first])) return first;
-  const spread = def.id !== 'popgun' && def.id !== 'buzz-blade';
+  const spread = def.id !== 'popgun' && def.id !== 'buzz-blade' && !isFront(def.id);
   const i = target(run, def, spread ? run.selected : undefined, radius, main);
   if (!spread || !shot || (i >= 0 && (!main || e.lit[i]))) return i;
   run.selected.fill(0, 0, e.count);
@@ -72,7 +73,7 @@ function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats
   const count = stats.count!;
   const radius = (stats.splash ?? 0) * run.build.stats['splash-radius'];
   const { enemies: e, aim } = run.state;
-  const main = slot === 0 && (def.id === 'rail-driver' || def.id === 'popgun' || def.id === 'buzz-blade');
+  const main = slot === 0 && (def.id === 'rail-driver' || def.id === 'popgun' || def.id === 'buzz-blade' || isFront(def.id));
   run.selected.fill(0, 0, e.count);
   let first = -1;
   for (let j = 0; j < count; j++) {
@@ -98,6 +99,9 @@ function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats
     } else if (def.id === 'buzz-blade') {
       const fan = Math.ceil(j / 2) * (j % 2 ? 1 : -1) * COMBAT.bladeSpread;
       launch(run, slot, 'blade', i, stats.damage!, w.rank, gun.x, gun.y, false, 1, dx - dy * fan, dx || dy ? dy + dx * fan : -1);
+    } else if (isFront(def.id)) {
+      sendFronts(run, slot, w.rank, def.id === 'sonic-horn', i, stats, dx, dy);
+      break;
     } else if (def.id === 'rail-driver' || def.id === 'arc-coil') {
       const fan = main ? Math.ceil(j / 2) * (j % 2 ? 1 : -1) * TUNING.lock.halfWidth : 0;
       instant(run, slot, i, stats, def, dx - dy * fan, dy + dx * fan);

@@ -8,7 +8,7 @@ const whistleLine = TUNING.baseLine * 2 / 3;
 
 function cue(e: SimEvent, counting: boolean): Effect | undefined {
   switch (e.kind) {
-    case 'fire': return e.weapon === 'shield-pylon' ? undefined : e.weapon;
+    case 'fire': return e.weapon === 'shield-pylon' ? undefined : e.weapon === 'ray-gun' ? 'gravity-charge' : e.weapon === 'sonic-horn' ? 'courier' : e.weapon;
     case 'arc': return e.rail ? 'rail-driver' : 'arc-coil';
     case 'barrier': return e.broke ? 'break' : 'barrier';
     case 'splash': return e.radius < 55 ? 'small' : e.radius < 90 ? 'medium' : 'large';
@@ -25,7 +25,7 @@ function cue(e: SimEvent, counting: boolean): Effect | undefined {
     case 'bounce': return 'hit';
     case 'foe': return e.foe === 'keg' ? 'medium' : e.foe === 'parasol' ? 'break' : undefined;
     case 'run-end': return e.won ? 'win' : 'loss';
-    case 'skill': return e.skill;
+    case 'skill': return e.skill === 'moonrise' ? 'eclipse' : e.skill;
     case 'power-fire': return e.perfect ? 'power-gold' : 'power-shot';
     case 'power-hit': return e.shot === 'ball' || e.shot === 'rocket' || e.kills ? 'power-hit' : undefined;
     case 'threat': return e.threat === 'courier' ? 'courier' : 'threat';
