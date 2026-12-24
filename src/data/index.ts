@@ -5,6 +5,7 @@ export * from './cards';
 export * from './economy';
 export * from './enemies';
 export * from './items';
+export * from './legends';
 export { BOSS_TRAITS } from './lateBosses';
 export { NEVER_SMALL, REMATCHES } from './skyBosses';
 export * from './plans';

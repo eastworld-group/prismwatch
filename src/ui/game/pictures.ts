@@ -85,6 +85,8 @@ const scenes = {
   cloud: p('f', 'M14 46A11 11 0 0 1 14 25 16 16 0 0 1 43 19 13 13 0 0 1 52 46Z') + foe(22, 35, .8) + foe(42, 35, .8) + l('w', 'M16 54V60M32 52V60M48 54V60', 3),
   bigboom: at(32, 32, 2.2, p('f', STAR)) + dot('k', 32, 34, 12) + l('k', 'M32 22 38 13', 4) + dot('w', 28, 30, 3.5),
   opener: [8, 20, 32, 44, 56].map((x) => shot(x, 40, 1, 'f')).join('') + p('w', 'M22 6 44 16 22 26Z') + l('w', 'M22 4V28', 3),
+  wave: foe(18, 11, .9) + foe(46, 11, .9) + l('f', 'M6 32Q32 14 58 32', 5) + l('f', 'M13 43Q32 29 51 43', 4) + l('w', 'M20 53Q32 44 44 53', 3.5),
+  shove: foe(32, 12, 1.2) + l('f', 'M10 37Q32 22 54 37', 5) + arrow(16, 51, 0, 1, 'w') + arrow(32, 47, 0, 1.2, 'w') + arrow(48, 51, 0, 1, 'w'),
 } as const;
 type Scene = keyof typeof scenes;
 
@@ -98,6 +100,7 @@ const byWord: Record<string, Scene> = {
   Heavy: 'heavy', Focus: 'focus', 'Wide eye': 'wideeye', Remember: 'wideeye', Critical: 'critical', Crack: 'crack', Finish: 'finish', 'Boss killer': 'boss',
   Repair: 'repair', 'Push back': 'push', 'Last stand': 'last', Patch: 'repair', 'Second life': 'life', Salvage: 'repair', 'More cards': 'cards', Energy: 'energy', 'Skill up': 'skill',
   Power: 'heavy', 'Card ×2': 'cards', 'Card ×3': 'cards', 'Rare card': 'cards', 'Rare card ×2': 'cards', '60 coins': 'coins',
+  'More rings': 'pulse', Afterglow: 'burn', 'More waves': 'wave', Push: 'shove', 'Shake off': 'crack',
 };
 /** A weapon's own icon inside a scene, in the colour of its family. */
 const place = (id: WeaponId, x: number, y: number, size: number) => {

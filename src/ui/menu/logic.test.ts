@@ -4,7 +4,7 @@ import { newSave } from '../../meta/save';
 import { apply } from '../../meta/actions';
 import { describe, expect, it } from 'vitest';
 import { type ItemKey, type MetaInfo, type Save } from '../../contracts';
-import { ITEMS, itemKey, SCAR, STAGES, tiersOf, TIER_NAMES } from '../../data';
+import { ITEMS, itemKey, nameAt, SCAR, STAGES, tiersOf, TIER_NAMES } from '../../data';
 import { bagGains, bagRows, betterFind, fitHint, huntStage, levelView, mergeView, newParts, pieceView, saleView, setBonuses, specialRecipe, suggestion, tierText } from './inventory';
 import { beatenBy, bossProgress, crateQueue, frontier, landing, openTabs, runHeading, seenId, stageBoss, stageBossTraits, stageName, tierOpened, unseenGuns, waits, type Known } from './logic';
 
@@ -91,7 +91,7 @@ describe('pages', () => {
   it('keeps weapon news separate from bag pieces', () => {
     const progress = { ...save, guns: ['rook-0', 'isla-1', 'nix-1'], bag: { 'rook-0:1': 1, 'isla-1:1': 1 }, seen: ['gun-rook-0'] } as const;
     const info = { guns: gunInfo(progress) };
-    expect(unseenGuns(known(info, progress)).map(g => g.name)).toEqual(['Frost Lamp']);
+    expect(unseenGuns(known(info, progress)).map(g => g.name)).toEqual(['Icebox Lamp']);
     expect(waits(known(info, progress), 'rusty', 0)).toBe(true);
     expect(waits(known(info, { seen: [...progress.seen, 'gun-isla-1'] }), 'rusty', 0)).toBe(false);
   });
@@ -105,17 +105,17 @@ describe('pages', () => {
 });
 
 describe('weapons and growth', () => {
-  it('uses the kind of each key, keeping all eighteen types distinct', () => {
+  it('uses the kind of each key, keeping all types distinct', () => {
     const guns = gunInfo(save);
-    expect(guns).toHaveLength(18);
-    expect(new Set(guns.map(g => g.type)).size).toBe(18);
+    expect(guns).toHaveLength(21);
+    expect(new Set(guns.map(g => g.type)).size).toBe(21);
     for (const gun of guns) {
       const item = ITEMS.find(i => i.kind === gun.gun)!;
       for (const tier of tiersOf(item)) {
         const v = pieceView(itemKey(gun.gun, tier));
         expect(tierText(v, tier)).toBe(buildDef(gun.gun).steps[tier - 1]!.text);
-        expect(v).toMatchObject({ name: gun.name, type: gun.type, word: gun.word.toUpperCase(), text: item.focus.text[tier - 1] });
-        expect(v.next).toBe(tier === 7 ? null : `At ${TIER_NAMES.at(tier)}: ${item.focus.text.at(tier)}`);
+        expect(v).toMatchObject({ name: nameAt(item, tier), type: gun.type, word: gun.word.toUpperCase(), text: item.focus.text[tier - 1] });
+        expect(v.next).toBe(tier === 9 ? null : `At ${TIER_NAMES.at(tier)}: ${item.focus.text.at(tier)}`);
         expect(v.perks.map(p => p.text)).toEqual(item.perks.map(p => p.text));
       }
     }
@@ -165,7 +165,7 @@ describe('one next step', () => {
     expect(suggestion({ ...state, info: { ...state.info, slots: better } }).title).toBe('Wear 2 better items');
     expect(suggestion({ ...state, info: { ...info, slots: state.info.slots, merges: 0 } })).toMatchObject({ kind: 'special', title: 'Make Volcano' });
     expect(suggestion(state).kind).toBe('level-slot');
-    expect(suggestion({ ...state, save: { ...state.save, coins: 0 } })).toMatchObject({ kind: 'upgrade', title: 'Upgrade Siege Rocket to B' });
+    expect(suggestion({ ...state, save: { ...state.save, coins: 0 } })).toMatchObject({ kind: 'upgrade', title: 'Upgrade Pipe Rocket to B' });
     expect(suggestion(inventory({ [gun]: 1 }, gun)).kind).toBe('level-slot');
   });
   it('chooses the cheapest useful level and skips refused actions', () => {
@@ -215,7 +215,7 @@ describe('bag and sheet', () => {
   it('counts weapons across tiers and protects a ready special even at SSS', () => {
     const gun = 'rook-0:7';
     const sale = (rest: Save['bag']) => saleView(inventory({ [gun]: 2, ...rest }, null).info, gun, 2)!;
-    expect(sale({}).warning).toContain('last Siege Rocket');
+    expect(sale({}).warning).toContain('last Thunder Rocket');
     expect(sale({ 'rook-0:2': 1 }).warning).toBe('');
     expect(sale({ 'rook-0:2': 1, 'rook-1:7': 1 }).warning).toContain('merge');
   });
@@ -230,7 +230,9 @@ describe('bag and sheet', () => {
       const v = pieceView(itemKey(item.kind, tier));
       expect(v.perks).toEqual(item.perks.map(p => ({ letter: TIER_NAMES[p.tier - 1], open: p.tier <= tier, text: p.text })));
     }
-    expect(pieceView('rook-armour:3')).toMatchObject({ name: 'Castle Plate', bonus: '+45 city health' });
+    expect(pieceView('rook-armour:3')).toMatchObject({ name: 'Brick Vest', bonus: '+45 city health' });
+    expect(pieceView('rook-armour:4').name).toBe('Castle Plate');
+    expect(['rook-0:3', 'rook-0:4', 'rook-0:7', 'rook-0:8', 'rook-0:9'].map(k => pieceView(k as ItemKey).name)).toEqual(['Pipe Rocket', 'Siege Rocket', 'Thunder Rocket', 'Old Faithful', 'Old Faithful']);
     expect(levelView(known({ slots: { ...slots, armour: { ...max, level: 5 } } }).info, 'armour').next?.level).toBe(15);
   });
   it('uses the exact two inputs from the rules and keeps the opened kind', () => {

@@ -5,6 +5,7 @@ import type { Battle } from '../core/battle';
 import { cuts, moveBlade } from './blade';
 import { damage } from './damage';
 import { flyFront } from './fronts';
+import { anotherRound, breakRock, crater, finale } from './legends';
 import { trace } from './rays';
 import { flyBounce } from './ricochet';
 import { arrived, prey } from './swarm';
@@ -39,7 +40,7 @@ function trackedEnemy(run: Battle, i: number, retarget: boolean, aimed: boolean)
 function impact(run: Battle, i: number, enemy: number, kind: ProjectileKind, stats: Stats, alignedHits = 0) {
   const { projectiles: p } = run.state;
   const x = p.aimX[i]!, y = p.aimY[i]!, rank = p.rank[i]!;
-  const amount = p.damage[i]!, source = p.source[i]!;
+  const amount = p.damage[i]!, source = p.source[i]!, last = kind !== 'charge' && !!p.size[i];
   if (source >= WALL) {
     wallImpact(run, source, enemy, x, y, amount, alignedHits);
     run.removeShot(i);
@@ -62,6 +63,8 @@ function impact(run: Battle, i: number, enemy: number, kind: ProjectileKind, sta
   }
   if (enemy >= 0) directHit(run, source, enemy, amount, stats, alignedHits);
   aftermath(run, source, x, y, enemy, amount, stats);
+  if (kind === 'rocket') crater(run, x, y);
+  if (last) finale(run, x, y);
   if (kind === 'queen') blast(run, source, x, y, SWARM.queen.radius * run.build.stats['splash-radius'], amount * SWARM.queen.share, 'green', enemy);
   const cluster = run.build.hooks.get('cluster-warheads')?.params;
   if ((kind === 'missile' || kind === 'queen') && cluster) {
@@ -120,14 +123,14 @@ function slug(run: Battle, i: number, stats: Stats) {
 function blade(run: Battle, i: number, stats: Stats) {
   const { projectiles: p, enemies: e } = run.state;
   const { blades } = run.combat.progress;
-  const id = p.id[i]!, flight = blades[id]!;
+  const id = p.id[i]!, flight = blades[id]!, width = p.size[i] || stats.width!;
   moveBlade(p, i, flight);
   for (let j = 0; j < e.count; j++) {
-    if (!cuts(p, i, flight, stats.width!, e, j)) continue;
+    if (!cuts(p, i, flight, width, e, j)) continue;
     directHit(run, p.source[i]!, j, p.damage[i]!, stats);
     aftermath(run, p.source[i]!, e.x[j]!, e.y[j]!, j, p.damage[i]!, stats);
   }
-  if (flight.age === 2 * flight.turn) {
+  if (flight.age === 2 * flight.turn && !anotherRound(run, i, width)) {
     delete blades[id];
     run.removeShot(i);
   }
@@ -137,11 +140,12 @@ const pushed: number[] = [];
 /** Rolls on through everything it meets and bounces off the sides. The first hit bursts, and a boss breaks it. */
 function boulder(run: Battle, i: number, stats: Stats) {
   const { projectiles: p, enemies: e } = run.state, { blades } = run.combat.progress;
-  const id = p.id[i]!, flight = blades[id]!, source = p.source[i]!, amount = p.damage[i]!;
-  let x = p.x[i]! + p.vx[i]!;
+  const id = p.id[i]!, flight = blades[id]!, source = p.source[i]!, amount = p.damage[i]!, width = p.size[i] || stats.roll!;
+  let breaks = false, x = p.x[i]! + p.vx[i]!;
   if (x < 0 || x > FIELD_W) {
     p.vx[i] = -p.vx[i]!;
     x = p.x[i]! + p.vx[i]!;
+    breaks = true;
   }
   p.prevX[i] = p.x[i]!;
   p.prevY[i] = p.y[i]!;
@@ -150,9 +154,10 @@ function boulder(run: Battle, i: number, stats: Stats) {
   pushed.length = 0;
   let broken = p.y[i]! < 0 || p.y[i]! > FIELD_H;
   for (let j = 0; j < e.count && !broken; j++) {
-    if (!cuts(p, i, flight, stats.roll!, e, j)) continue;
+    if (!cuts(p, i, flight, width, e, j)) continue;
     const boss = isBoss(run, j);
     directHit(run, source, j, amount, stats);
+    if (!flight.age) { breaks = true; crater(run, e.x[j]!, e.y[j]!); }
     if (!flight.age++ || boss) aftermath(run, source, e.x[j]!, e.y[j]!, j, amount, stats);
     if (boss) broken = true;
     else if (e.hp[j]! > 0) pushed.push(j);
@@ -167,7 +172,7 @@ function boulder(run: Battle, i: number, stats: Stats) {
   if (broken) {
     delete blades[id];
     run.removeShot(i);
-  }
+  } else if (breaks) breakRock(run, i, width);
 }
 
 export function flyProjectiles(run: Battle) {

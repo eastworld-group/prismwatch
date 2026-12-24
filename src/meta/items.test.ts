@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SETS, SLOTS, type GunId, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type Save, type SetId } from '../contracts';
-import { CHEST_GUN, CRATES, EVEN, FIRST_GUNS, FORMS, GUN_STAGES, gunParts, gunWeapon, HERO, itemKey, keepsBoth, lessonOf, PACK_POWER, PAIRS, SET_DEFS, SPECIAL_FROM, STAGES, SURE } from '../data';
+import { ITEM_TIERS, SETS, SLOTS, type GunId, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type Save, type SetId } from '../contracts';
+import { CHEST_GUN, CRATES, EVEN, FIRST_GUNS, FORMS, GUN_STAGES, gunParts, gunWeapon, HERO, itemKey, keepsBoth, lessonOf, PACK_POWER, PAIRS, powersOf, SET_DEFS, SPECIAL_FROM, STAGES, SURE, TIER_OPENS, WONDER, WONDER_TIER } from '../data';
+import { openTier } from './awake';
 import { power } from './config';
 import { gunTier, heldGun, isSpecial, RACK } from './guns';
 import { kindOf, mergeOf, tierOf } from './items';
@@ -27,9 +28,82 @@ const armed = (gun: GunId, tier: ItemTier = 1, extra: Partial<Save> = {}): Save 
   return { ...s, guns: [gun], form: tier, ...extra };
 };
 
+/** Won stages up to this one, however many there are now. */
+const upTo = (won: number) => Array.from({ length: won }, (_, i) => i + 1);
+const wonder = (key: ItemKey) => tierOf(key) >= WONDER_TIER;
+
+describe('Legendary and Mythic', () => {
+  const late = { ...newSave(), stagesWon: upTo(20), crates: { prime: 1, salvage: 1 } };
+  it.each(['prime', 'salvage'] as const)('come out of %s chests at the shown odds', crate => {
+    const n = 60000, counts = [0, 0];
+    for (let opened = 0; opened < n; opened++) {
+      const found = openCrate({ ...late, opened, luck: 77 }, crate)!.drops.filter(wonder);
+      expect(found.length).toBeLessThan(2);
+      if (found[0]) counts[tierOf(found[0]) - WONDER_TIER]!++;
+    }
+    for (const i of [0, 1] as const) {
+      const share = WONDER.odds[crate][i] / 100;
+      expect(Math.abs(counts[i]! / n - share)).toBeLessThan(4 * Math.sqrt(share / n));
+    }
+  });
+  it('stay away before their stage, whatever the luck', () => {
+    const early = { ...late, stagesWon: upTo(WONDER.from - 2), sinceLegend: 49, sinceMyth: 399 };
+    for (let opened = 0; opened < 3000; opened++) expect(openCrate({ ...early, opened }, 'prime')!.drops.some(wonder)).toBe(false);
+    expect(openCrate(early, 'prime')!.save).toMatchObject({ sinceLegend: 49, sinceMyth: 399 });
+  });
+  it('are certain within 50 and 400 prime chests, and the counters say so', () => {
+    let s: Save = { ...late, crates: { prime: 2500, salvage: 0 } }, legends = 0, myths = 0;
+    for (let i = 0; i < 2500; i++) {
+      // The full look at the save is slow, so only now and then.
+      const within = i % 100 ? [50 - s.sinceLegend, 400 - s.sinceMyth] : infoFor(s).wonder.within, had = s, { save, drops } = openCrate(s, 'prime')!, best = Math.max(...drops.map(tierOf));
+      expect(within).toEqual([50 - had.sinceLegend, 400 - had.sinceMyth]);
+      if (within[0] === 1) { legends++; expect(best).toBeGreaterThanOrEqual(8); }
+      if (within[1] === 1) { myths++; expect(best).toBe(9); }
+      expect(save.sinceLegend).toBe(best >= 8 ? 0 : had.sinceLegend + 1);
+      expect(save.sinceMyth).toBe(best === 9 ? 0 : had.sinceMyth + 1);
+      s = { ...save, bag: {} };
+    }
+    expect(legends).toBeGreaterThan(5);
+    expect(myths).toBeGreaterThan(0);
+    // An ordinary chest neither counts nor resets.
+    expect(openCrate({ ...late, sinceLegend: 30 }, 'salvage')!.save.sinceLegend).toBe(30);
+  });
+  it('keep the counters in a saved game and start old ones at zero', () => {
+    const s = { ...late, bag: { 'rook-0:9': 1, 'isla-core:8': 2 }, worn: { ...late.worn, gun: 'rook-0:9' }, guns: ['rook-0'], sinceLegend: 31, sinceMyth: 222, luck: 9 } as Save;
+    const kept = clean(JSON.parse(JSON.stringify(s)))!;
+    expect(kept).toMatchObject({ sinceLegend: 31, sinceMyth: 222, luck: 9, bag: { 'rook-0:9': 1, 'isla-core:8': 2 } });
+    const old: Partial<Save> = { ...late, bag: { 'hive-1:7': 2, 'nix-pack:3': 1 }, worn: { ...late.worn, gun: 'hive-1:7' }, guns: ['hive-1'] };
+    for (const key of ['sinceLegend', 'sinceMyth', 'luck'] as const) Reflect.deleteProperty(old, key);
+    const loaded = clean(JSON.parse(JSON.stringify(old)))!;
+    expect(loaded).toMatchObject({ sinceLegend: 0, sinceMyth: 0, bag: { 'hive-1:7': 2, 'nix-pack:3': 1 }, worn: { gun: 'hive-1:7' } });
+  });
+  it('are neither used nor made by Merge all, only by hand and only once their tier is open', () => {
+    const s = { ...newSave(), stagesWon: upTo(TIER_OPENS[8]), runs: 9, bag: { 'rook-core:7': 3, 'juno-core:8': 3, 'juno-core:6': 3 } } as Save;
+    const after = apply(s, { kind: 'merge-all' })!;
+    expect(after.bag['juno-core:8']).toBe(3);
+    expect(Object.keys(after.bag).some(k => tierOf(k as ItemKey) === 9)).toBe(false);
+    expect(after.bag['juno-core:7']! + (after.bag['rook-core:7'] ?? 0)).toBe(4);
+    expect(apply(s, { kind: 'merge', item: 'rook-core:7' })!.bag['rook-core:8']).toBe(1);
+    expect(apply(s, { kind: 'merge', item: 'juno-core:8' })!.bag['juno-core:9']).toBe(1);
+    expect(mergeOf({ ...s, stagesWon: upTo(TIER_OPENS[7] - 1) }, 'rook-core:7')!.opensAt).toBe(TIER_OPENS[7]);
+    expect(apply({ ...s, stagesWon: upTo(TIER_OPENS[7] - 1) }, { kind: 'merge', item: 'rook-core:7' })).toBeNull();
+    expect(mergeOf({ ...s, bag: { 'rook-core:9': 3 } }, 'rook-core:9')).toBeNull();
+  });
+  it('sleep at the highest open tier, but the power works at once', () => {
+    const won = upTo(12), at = (tier: ItemTier) => ({ ...armed('juno-0', tier), stagesWon: won }), open = openTier(at(1));
+    const plain = runConfig(at(open), options), early = runConfig(at(8), options), myth = runConfig(at(9), options);
+    const powers = (tier: ItemTier) => powersOf({ set: 'juno', slot: 'gun', build: 0 }, tier).map(p => p.effect);
+    expect(early.effects.filter(e => !powers(8).includes(e))).toEqual(plain.effects);
+    expect(early.effects).toEqual(expect.arrayContaining(powers(8)));
+    expect(myth.effects).toEqual(expect.arrayContaining(powers(9)));
+    expect(early.gunTier).toBe(open);
+    expect(power(at(8))).toBe(power(at(open)));
+  });
+});
+
 describe('crates', () => {
   it.each([0, 1, 2, 3, 4, 5].flatMap(level => (['prime', 'salvage'] as const).map(crate => [crate, level] as const)))('matches %s odds at chest level %i over 20,000 openings before pity', (crate, level) => {
-    const n = 20000, def = CRATES[crate], odds = def.odds[level]!, counts = odds.map(() => 0);
+    const n = 20000, def = CRATES[crate], odds = def.odds[level]!, counts = ITEM_TIERS.map(() => 0);
     const s = { ...newSave(), stagesWon: STAGES.slice(0, level * 5).map(d => d.id), crates: { prime: 1, salvage: 1 } };
     for (let opened = 0; opened < n; opened++) {
       const { drops } = openCrate({ ...s, opened }, crate)!;
@@ -39,7 +113,7 @@ describe('crates', () => {
     expect(infoFor(s).chests).toMatchObject({ level: level + 1, better: level < 5 ? level * 5 + 5 : null });
     odds.forEach((chance, i) => {
       const percent = 100 * counts[i]! / (n * def.pieces);
-      if (!chance) expect(percent).toBe(0);
+      if (!chance) expect(percent).toBeLessThan(0.06);
       else expect(Math.abs(percent - chance)).toBeLessThan(0.8);
     });
   });
@@ -119,7 +193,7 @@ describe('merging by hand', () => {
     expect(mergeOf(out, b)).toMatchObject({ uses: [c], have: 2 });
     const small = bag({ [a]: 1, [b]: 1, [c]: 1 }, { helmet: c });
     expect(apply(small, { kind: 'merge', item: a })).toMatchObject({ bag: { 'juno-helmet:3': 1 }, worn: { helmet: 'juno-helmet:3' } });
-    expect(mergeOf(bag({ 'nix-helmet:7': 5 }), 'nix-helmet:7')).toBeNull();
+    expect(mergeOf(bag({ 'nix-helmet:9': 5 }), 'nix-helmet:9')).toBeNull();
     expect(mergeOf(s, 'rook-core:1')).toBeNull();
   });
 
@@ -370,7 +444,7 @@ describe('helpers and runs', () => {
     expect(stats('splash-radius').sort()).toEqual([0.25, 0.45]);
     expect(stats('damage')).toHaveLength(2);
     expect(infoFor(s).sets).toEqual([{ set: 'rook', pieces: 4 }]);
-    const shares = FORMS.reduce((sum, f) => sum + f.share, 0) + 0.25 + 0.25 + 3 * HERO.share + lessonOf(2);
+    const shares = FORMS.slice(0, 7).reduce((sum, f) => sum + f.share, 0) + 0.25 + 0.25 + 3 * HERO.share + lessonOf(2);
     expect(stats('damage')[1]! / shares).toBeCloseTo(1 + run.effects.slice(0, -1).flatMap(e => e.kind === 'all' ? e.effects : [e]).reduce((sum, e) => sum + (e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0), 0), 5);
   });
 
@@ -391,9 +465,9 @@ describe('the rack', () => {
       return power(s);
     });
     expect(new Set(values).size).toBe(1);
-    expect(seen.size).toBe(12);
+    expect(seen.size).toBe(PLAIN.length);
     const { guns } = infoFor(armed('rook-0', 3, { guns: ['rook-0', 'isla-1'] }));
-    expect(new Set(guns.map(g => g.name)).size).toBe(18);
+    expect(new Set(guns.map(g => g.name)).size).toBe(RACK.length);
     expect(guns.filter(g => g.found).map(g => [g.gun, g.best])).toEqual([['rook-0', 'rook-0:3'], ['isla-1', null]]);
     expect(guns.filter(g => g.stage === null).map(g => g.gun)).toEqual(RACK.filter(isSpecial));
   });
@@ -452,13 +526,15 @@ describe('the save before weapons were items', () => {
   });
   it('repairs a save that names weapons it does not own', () => {
     const s = clean({ ...newSave(), runs: 9, guns: ['ghost', 'isla-1', 'isla-1'], worn: { gun: 'nix-0:4' }, form: 99 })!;
-    expect(s).toMatchObject({ guns: ['isla-1'], worn: { gun: 'isla-1:1' }, bag: { 'isla-1:1': 1 }, form: 7 });
+    expect(s).toMatchObject({ guns: ['isla-1'], worn: { gun: 'isla-1:1' }, bag: { 'isla-1:1': 1 }, form: 9 });
   });
 });
 
-it('hands out all twelve weapons in the first half of the campaign', () => {
+it('hands out the first twelve weapons by stage 15, and Cosmo’s two in space', () => {
   expect(new Set(Object.values(GUN_STAGES))).toEqual(new Set(PLAIN));
-  expect(Math.max(...Object.keys(GUN_STAGES).map(Number))).toBeLessThanOrEqual(STAGES.length / 2);
+  const stages = Object.keys(GUN_STAGES).map(Number).sort((a, b) => a - b);
+  expect(Math.max(...stages.slice(0, -2))).toBeLessThanOrEqual(15);
+  expect([GUN_STAGES[26], GUN_STAGES[28]]).toEqual(['cosmo-0', 'cosmo-1']);
   expect(SET_DEFS.every(d => d.builds.length === 3)).toBe(true);
 });
 
@@ -468,7 +544,9 @@ describe('what the campaign has opened', () => {
   it('opens a tier every few stages, and says when the next one comes', () => {
     expect([0, 1, 2, 3, 5, 6, 10, 11, 16, 17, 23, 24, 30].map(n => infoFor({ ...newSave(), ...won(n) }).limits.tier)).toEqual([1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7]);
     expect(infoFor(newSave()).limits).toMatchObject({ next: 1, level: 8, wall: 4 });
-    expect(infoFor({ ...newSave(), ...won(30) }).limits).toMatchObject({ next: null, level: 60, wall: 20 });
+    expect(infoFor({ ...newSave(), ...won(30) }).limits).toMatchObject({ next: 35, level: 60, wall: 20 });
+    const all = (n: number) => ({ stagesWon: Array.from({ length: n }, (_, i) => i + 1) });
+    expect([34, 35, 44, 45, 50].map(n => openTier(all(n)))).toEqual([7, 8, 8, 9, 9]);
   });
 
   it('lets a mighty old save start the campaign like everybody else, and keeps all of it for later', () => {

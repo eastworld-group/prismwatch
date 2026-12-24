@@ -6,6 +6,7 @@ import { splash, strength } from './damage';
 import { jump } from './fusions';
 import { ricochet } from './ricochet';
 import { launch } from './launch';
+import { vanish } from './legends';
 import { isBoss, statsOf, type Stats } from './state';
 import { BEAM_PERIOD, chill } from './statuses';
 import { definitions, seekers, target } from './targeting';
@@ -128,6 +129,7 @@ export function burn(run: Battle) {
       if (f.remaining[i] === 1) {
         run.removeFire(i);
         aftermath(run, source, x, y, -1, amount, stats, radius, true);
+        vanish(run, x, y, radius);
         continue;
       }
     } else if (f.kind[i] === mine) {

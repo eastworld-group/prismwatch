@@ -9,8 +9,12 @@ import { at, dist, on, outer, r } from './steam/kit';
 import { SOCKETS } from './kit';
 import { device } from './steam/mounts';
 import { fitting, getHeroArt, getItemArt, getMountArt, getOutfitArt, outfitKey } from './registry';
+import { STAND_IN } from './standIn';
 import { toSvg } from './svg';
 import { MAX_BYTES, MAX_ITEM_BYTES, validateArt } from './validate';
+
+/** Sets with pictures of their own. The others borrow some for now. */
+const DRAWN = SETS.filter(set => !STAND_IN[set]);
 
 const good: CharacterArt = {
   id: 't', name: 'T', author: 'claude', idea: 'test',
@@ -98,7 +102,7 @@ function check(o: Outfit) {
   expect(!!wing).toBe(o.form >= 4);
   if (wing) {
     expect(wing.z).toBe(Math.min(...art.parts.map(p => p.z)));
-    expect(wing.bleed ?? 0).toBe([0, 24, 36, 45][o.form - 4]);
+    expect(wing.bleed ?? 0).toBe([0, 24, 36, 45][Math.min(o.form, 7) - 4]);
   }
   return art;
 }
@@ -215,16 +219,18 @@ describe('Rusty', () => {
     for (const tier of tiers) {
       const icon = getItemArt(itemKey(kind, tier), 't');
       checkPiece(icon, 't');
+      // Legendary and Mythic pieces wear the SSS drawing until they have their own.
+      if (tier > 7) continue;
       const art = check({ ...outfit({ ...empty, [slot]: { set, tier } }), build });
       icons.add(outline(icon).replace(/<g transform="translate\(50 50\)[^>]+>/, ''));
       worn.add(outline(drawing(art)));
       if (slot === 'pack') expect(part(art, 'back')).toContain(device(SET_DEFS.find(s => s.id === set)!.pack, art.mounts!.left));
     }
-    expect(icons.size).toBe(tiers.length);
-    expect(worn.size).toBe(tiers.length);
+    expect(icons.size).toBe(tiers.filter(t => t <= 7).length);
+    expect(worn.size).toBe(icons.size);
   });
 
-  it('unfolds eighteen different machines over four steps', () => {
+  it('unfolds a different machine for every weapon over four steps', () => {
     const finals = new Set<string>();
     for (const robot of SETS) for (const build of [0, 1, 2] as const) {
       const steps = [4, 5, 6, 7].map(t => {
@@ -235,7 +241,8 @@ describe('Rusty', () => {
       expect(new Set(steps).size).toBe(4);
       finals.add(steps[3]!);
     }
-    expect(finals.size).toBe(18);
+    // Stand-ins share their outlines with the set they borrow from.
+    expect(finals.size).toBe(3 * DRAWN.length);
   });
 
   it('keeps the style of each piece while his hands are empty', () => {
@@ -290,8 +297,8 @@ describe('Rusty', () => {
       tiles.add(outline(tile));
       props.add(outline(part(check({ ...suit(set, tier), form: tier, build }), 'prop')));
     }
-    expect(tiles.size).toBe(SETS.length * builds.length);
-    expect(props.size).toBe(SETS.length * builds.length);
+    expect(tiles.size).toBe(DRAWN.length * builds.length);
+    expect(props.size).toBe(DRAWN.length * builds.length);
   });
 
   it('switches only the weapon and muzzle light before form 5, even with advanced gear', () => {
@@ -308,7 +315,7 @@ describe('Rusty', () => {
     }
   });
 
-  it('gives all 18 finals their own drawing, and each weapon its own outline', () => {
+  it('gives every final its own drawing, and each weapon its own outline', () => {
     const keys = new Set<string>(), drawings = new Set<string>();
     for (const robot of SETS) for (const name of ['prop', 'wings'] as const) {
       const outlines = ([0, 1, 2] as const).map(build => {
@@ -319,8 +326,8 @@ describe('Rusty', () => {
       });
       expect(new Set(outlines).size, robot).toBe(3);
     }
-    expect(keys.size).toBe(18);
-    expect(drawings.size).toBe(18);
+    expect(keys.size).toBe(3 * SETS.length);
+    expect(drawings.size).toBe(3 * SETS.length);
   });
 
   it('keys every slot, set, tier and mount independently of object order or partner', () => {

@@ -2,8 +2,8 @@
 //   node tools/outfits.mjs --check-finals   (check texture bounds and compare black silhouettes)
 //   node tools/outfits.mjs shots/outfits.png 300 3 000000 r1r1r1r1r1r1 r5j5n5h5i5b5:right hero:rook:3 item:rook-1:5
 //   node tools/outfits.mjs shots/helpers.png 220 3 helper:hive:3 helper:hive:3:happy helper:hive:3:sil
-// An outfit is six items in the order gun, pack, armour, core, helmet, glove: the first letter of the set (rook, juno, nix, hive, isla, bram) and the tier, or 0 for nothing. `r3` alone is a full set.
-// Add @1 through @7 for the form (r3@4) and .0, .1 or .2 for which weapon of the set (r7@7.2, 2 is the special one), then :sil, :left or :right for a silhouette or a pose. The backpack brings its weapon, and a weapon from tier 5 its third.
+// An outfit is six items in the order gun, pack, armour, core, helmet, glove: the first letter of the set (rook, juno, nix, hive, isla, bram, cosmo) and the tier, or 0 for nothing. `r3` alone is a full set.
+// Add @1 through @9 for the form (r3@4) and .0, .1 or .2 for which weapon of the set (r7@7.2, 2 is the special one), then :sil, :left or :right for a silhouette or a pose. The backpack brings its weapon, and a weapon from tier 5 its third.
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -23,10 +23,10 @@ const pose = (art, t) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-45 -
 const L = { head: -14, armFront: -6, prop: -7, glow: -7, back: -6 }, R = { head: 14, armFront: 6, prop: 7, glow: 7, armBack: 112, back: 0 };
 const set = (letter) => SET_DEFS.find((s) => s.id[0] === letter);
 function outfit(text) {
-  let list = text.split('@')[0].match(/[rjnhib][1-7]|0/g) ?? [];
+  let list = text.split('@')[0].match(/[rjnhibc][1-9]|0/g) ?? [];
   if (list.length === 1 && list[0] !== '0') list = Array(6).fill(list[0]);
   const items = Object.fromEntries(SLOTS.map((slot, i) => [slot, !list[i] || list[i] === '0' ? null : { set: set(list[i][0]).id, tier: +list[i][1] }]));
-  const [, form = '1', build = '0'] = text.match(/@([1-7])(?:\.([012]))?$/) ?? [], gun = items.gun && { ...items.gun, build: +build };
+  const [, form = '1', build = '0'] = text.match(/@([1-9])(?:\.([012]))?$/) ?? [], gun = items.gun && { ...items.gun, build: +build };
   return { form: +form, robot: gun?.set ?? null, build: gun?.build ?? null, items, weapons: carried(gun, items.pack?.set ?? null), partner: null };
 }
 // Test each texture separately, with space to see any pixels that would be lost.

@@ -4,6 +4,7 @@ import { baseHits, resolveDeaths, hurt } from '../combat/deaths';
 import { aimCommand, periodicEffects, updateAim } from '../combat/aim';
 import { burn } from '../combat/ground';
 import { burnCraters, fireTurrets } from '../combat/turrets';
+import { legends } from '../combat/legends';
 import { flyProjectiles } from '../combat/projectiles';
 import { advanceEnemies } from '../foes/fall';
 import { expireSlows } from '../combat/statuses';
@@ -156,6 +157,7 @@ export function step(run: Battle) {
   tickPower(run);
   if (s.turrets.length && run.fires.count) burnCraters(run);
   burn(run);
+  legends(run);
   const hadBoss = bossWave && !!s.boss;
   resolveDeaths(run);
   if (!hadBoss || s.boss) {

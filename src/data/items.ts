@@ -1,5 +1,6 @@
 import type { CardEffect, Focus, FormDef, ItemDef, ItemPerk, Look, PerTier, SetDef, SlotDef, StatId } from '../contracts/content';
 import { ITEM_TIERS, SETS, type CrateId, type GunBuild, type GunId, type ItemKey, type ItemKind, type ItemSlot, type ItemTier, type SetId, type StageId, type WeaponId } from '../contracts/ids';
+import { LEGENDS } from './legends';
 import { ROBOTS } from './robots';
 import { TRAITS } from './traits';
 import { TUNING } from './tuning';
@@ -181,7 +182,7 @@ export const SET_FROM: Partial<Readonly<Record<SetId, StageId>>> = { cosmo: SPAC
 const firstSets = SETS.filter(set => !SET_FROM[set]);
 /** What can be found when this stage is the newest one he has reached. */
 export const setsAt = (stage: StageId): readonly SetId[] => stage < SPACE ? firstSets : SETS;
-/** Strength of the main gun by weapon and tier. Measured with simulated runs on the stages where each tier is worn, so that all twelve weapons are equally strong and the choice is a matter of taste. Special weapons are stronger on purpose, and start at tier A. */
+/** Strength of the main gun by weapon and tier. Measured with simulated runs on the stages where each tier is worn, so that all fourteen weapons are equally strong and the choice is a matter of taste. Special weapons are stronger on purpose, and start at tier A. */
 export const EVEN: Readonly<Record<SetId, readonly [PerTier<number>, PerTier<number>, PerTier<number>]>> = {
   rook: [[1.33, 2.4, 1.76, 2.14, 1.34, 0.65, 1.34, 1.54, 1.74], [0.83, 1.23, 1.18, 1.7, 1.62, 1.88, 3.71, 4.27, 4.82], [1, 1, 1, 1.31, 1.28, 1.23, 2.34, 2.69, 3.04]],
   juno: [[0.97, 1.32, 1.3, 1.55, 1.45, 1.27, 1.92, 2.21, 2.5], [0.47, 0.52, 0.59, 0.6, 0.75, 0.88, 1.22, 1.4, 1.59], [1, 1, 1, 0.87, 0.94, 0.8, 1.11, 1.28, 1.44]],
@@ -189,10 +190,10 @@ export const EVEN: Readonly<Record<SetId, readonly [PerTier<number>, PerTier<num
   hive: [[0.84, 1.04, 1.24, 1.54, 1.7, 2.12, 4.22, 4.85, 5.49], [0.44, 0.47, 0.69, 1.04, 0.7, 1.16, 2.27, 2.61, 2.95], [1, 1, 1, 1.21, 1.48, 1.91, 2.52, 2.9, 3.28]],
   isla: [[1.28, 1.57, 1.29, 1.34, 1.57, 1.77, 2.17, 2.5, 2.82], [0.58, 0.33, 0.38, 0.58, 0.7, 0.98, 2.39, 2.75, 3.11], [1, 1, 1, 0.82, 0.95, 1.06, 1.23, 1.41, 1.6]],
   bram: [[1.59, 0.43, 0.37, 0.67, 1.56, 1.78, 8.18, 9.41, 10.6], [1.72, 0.46, 0.4, 0.79, 1.04, 2.41, 13.89, 16, 18.1], [1, 1, 1, 1.15, 1.63, 2.24, 4.96, 5.7, 6.45]],
-  cosmo: [[1, 1, 1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1]],
+  cosmo: [[0.9, 1.1, 1.25, 1.4, 1.75, 2.4, 4.1, 4.7, 5.3], [1.3, 1.5, 1.65, 2.1, 2.5, 3.6, 6.5, 7.5, 8.5], [1, 1, 1, 1.6, 2.3, 2.5, 4.5, 5.2, 5.9]],
 };
 /** Strength of the backpack's weapon, by set, and of the third weapon. Nix’s own weapons are light, and a full rail gun beside them would make them look like toys. */
-export const PACK_POWER: Readonly<Record<SetId, number>> = { rook: 0.87, juno: 0.82, nix: 2.2, hive: 1.27, isla: 1.07, bram: 0.6, cosmo: 1 };
+export const PACK_POWER: Readonly<Record<SetId, number>> = { rook: 0.87, juno: 0.82, nix: 2.2, hive: 1.27, isla: 1.07, bram: 0.6, cosmo: 2.4 };
 export const THIRD_POWER: Partial<Readonly<Record<SetId, number>>> = { nix: 0.35 };
 /** What a backpack brings if Rusty holds its weapon already. */
 export const SPARE_PACK: readonly WeaponId[] = ['seeker-missiles', 'rail-driver'];
@@ -382,14 +383,15 @@ const NAMES: Readonly<Record<SetId, { readonly guns: readonly [Names, Names, Nam
     pack: ['Air Bottles', 'Cosmo Pack', 'Moon Tanks'], armour: ['Diving Suit', 'Pressure Suit', 'Moon Suit'], core: ['Lamp Battery', 'Moon Battery', 'Star Battery'],
     helmet: ['Glass Helmet', 'Moon Helmet', 'Eclipse Helmet'], glove: ['Rubber Glove', 'Moon Glove', 'Comet Glove'] },
 };
-/** The Legendary form of each weapon. Special weapons keep their grand name and have the powers of both parents. */
-const LEGENDS: Readonly<Record<SetId, readonly [string, string]>> = {
-  rook: ['Old Faithful', 'The Landslide'], juno: ['Broadway Star', 'The Firebird'], nix: ['The Carousel', 'The Vanishing Act'], hive: ['Fourth of July', 'Saint Elmo'],
-  isla: ['The Mirror Ball', 'The Winter Palace'], bram: ['The Big Dipper', 'The Night Train'], cosmo: ['Saturn’s Crown', 'The Charleston'],
-};
 const called = ([plain, fine, grand]: Names): Pick<ItemDef, 'name' | 'names'> => ({ name: fine, names: { plain, fine, grand } });
 /** What a piece is called at this tier. */
-export const nameAt = ({ names, legend }: Pick<ItemDef, 'names' | 'legend'>, tier: ItemTier): string => tier >= WONDER_TIER && legend ? legend : names[lookOf(tier)];
+export const nameAt = ({ names, legend }: Pick<ItemDef, 'names' | 'legend'>, tier: ItemTier): string => tier >= WONDER_TIER && legend ? legend.name : names[lookOf(tier)];
+/** The powers of a weapon of this tier. A special one has those of both its parents. */
+export const powersOf = ({ set, slot, build }: Pick<ItemDef, 'set' | 'slot' | 'build'>, tier: ItemTier): readonly { readonly name: string; readonly text: string; readonly effect: CardEffect }[] => {
+  if (slot !== 'gun' || build === null || tier < WONDER_TIER) return [];
+  const at = tier === WONDER_TIER ? 0 : 1;
+  return (build === 2 ? LEGENDS[set] : [LEGENDS[set][build]]).map(({ name, text, effect }) => ({ name, text: text[at], effect: effect[at] }));
+};
 /** 56 kinds of items: for each of the seven sets two weapons, a special one, a backpack and four pieces of armour. */
 export const ITEMS: readonly ItemDef[] = SET_DEFS.flatMap((set): ItemDef[] => {
   const own = GUN_FOCUS[set.id], names = NAMES[set.id], [, bonus, perks] = packItem(set);

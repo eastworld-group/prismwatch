@@ -7,7 +7,7 @@ import { getHelperArt } from '../../art/steam/helpers';
 import { sortedParts, svgDataUri, toSvg, wrapSvg } from '../../art/svg';
 import { h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { tierName, tierOf } from './inventory';
+import { tierOf, tierBadge } from './inventory';
 import { pixelRusty } from './pixelRusty';
 
 let serial = 0;
@@ -19,7 +19,7 @@ function itemPicture(key: ItemKey) {
 
 export function itemArt(key: ItemKey, sleeping = false): HTMLElement {
   const tier = tierOf(key);
-  const el = h('span', 'pm-item', itemPicture(key), h('strong', 'pm-letter', tierName(tier)),
+  const el = h('span', 'pm-item', itemPicture(key), h('strong', 'pm-letter', tierBadge(tier)),
     sleeping ? h('span', 'pm-sleep-mark', pic(ICONS.padlock)) : null);
   el.dataset['tier'] = String(tier);
   return el;

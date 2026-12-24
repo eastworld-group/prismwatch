@@ -50,7 +50,10 @@ export const HOOKS = ['extra-missiles', 'cluster-warheads', 'laser-split', 'tent
   // Shots that bounce from machine to machine.
   'ricochet', 'pinball',
   // Only on armour of the seventh set.
-  'low-gravity'] as const;
+  'low-gravity',
+  // The powers of Legendary weapons, one each, in the order of the rack.
+  'legend-geyser', 'legend-split', 'legend-star', 'legend-bird', 'legend-carousel', 'legend-vanish', 'legend-finale', 'legend-orb',
+  'legend-mirror', 'legend-palace', 'legend-dipper', 'legend-train', 'legend-crown', 'legend-dance'] as const;
 export type HookId = (typeof HOOKS)[number];
 
 export interface DealEffect { readonly kind: 'deal'; readonly heal?: number; readonly hurt?: number; readonly max?: number; readonly coins?: number; readonly picks?: number; readonly rare?: number }
@@ -121,6 +124,8 @@ export interface Focus {
 }
 /** One small habit of a piece, said in one line of at most twelve words and seen in battle. It wakes at tier `from`. */
 export interface Quirk { readonly name: string; readonly text: string; readonly from: ItemTier; readonly effect: CardEffect }
+/** The Legendary form of a weapon: its name, and its one power as a Legendary and as a Mythic piece. */
+export interface Legend { readonly name: string; readonly text: readonly [legendary: string, mythic: string]; readonly effect: readonly [legendary: CardEffect, mythic: CardEffect] }
 /** How a piece looks as it grows: plain up to tier B, fine up to SS, grand from SSS on. */
 export const LOOKS = ['plain', 'fine', 'grand'] as const;
 export type Look = (typeof LOOKS)[number];
@@ -135,8 +140,8 @@ export interface ItemDef {
   readonly name: string;
   /** Its own name for each look. */
   readonly names: Readonly<Record<Look, string>>;
-  /** What a weapon is called from Legendary on. */
-  readonly legend?: string;
+  /** What a weapon becomes at Legendary. */
+  readonly legend?: Legend;
   readonly quirk?: Quirk;
   readonly focus: Focus;
   /** What weapons and backpacks learn on the way, lowest tier first. Armour has only its focus. */

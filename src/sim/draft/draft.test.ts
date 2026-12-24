@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { RunConfig, SimEvent, SimState, WeaponId } from '../../contracts';
 import { HOOKS } from '../../contracts';
 import { applyEffect, weaponStats } from '../build';
-import { CARDS, ENEMIES, FAMILIES, kindOf, PAIRS, TUNING, WEAPONS } from '../../data';
+import { CARDS, ENEMIES, FAMILIES, ITEMS, kindOf, PAIRS, TUNING, WEAPONS } from '../../data';
 import { Rng } from '../rng';
 import type { Run } from '../run';
 import { draft as real } from './index';
@@ -297,7 +297,9 @@ it('stacks hooks and adds the new health and lock damage immediately', () => {
 it('covers all hooks and gives every weapon four personal choices beyond builds and ranks', () => {
   expect(CARDS.length).toBeGreaterThanOrEqual(85);
   expect(CARDS.filter(c => c.text.length >= 60)).toEqual([]);
-  const hooks = [...CARDS.map(c => c.effect), ...FAMILIES.flatMap(f => f.steps.map(s => s.effect))].flatMap(e => e.kind === 'all' ? e.effects : [e]).flatMap(e => e.kind === 'behaviour' ? [e.hook] : []);
+  // The rest are only on items.
+  const worn = ITEMS.flatMap(i => [...i.focus.effect, ...i.perks.flatMap(p => p.effect ?? []), ...(i.legend?.effect ?? [])]);
+  const hooks = [...CARDS.map(c => c.effect), ...worn, ...FAMILIES.flatMap(f => f.steps.map(s => s.effect))].flatMap(e => e.kind === 'all' ? e.effects : [e]).flatMap(e => e.kind === 'behaviour' ? [e.hook] : []);
   expect(new Set(hooks)).toEqual(new Set(HOOKS));
   expect(CARDS.filter(c => ['weapon', 'behaviour', 'all'].includes(c.effect.kind)).length).toBeGreaterThanOrEqual(50);
   for (const { id: w } of WEAPONS) {

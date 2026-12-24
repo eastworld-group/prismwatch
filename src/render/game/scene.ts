@@ -25,6 +25,7 @@ import { Effects } from './effects';
 import { Enemies } from './enemies';
 import { foeEffect } from './foeEffects';
 import { Ground } from './ground';
+import { Marvels } from './legends';
 import { Banner, DamageNumbers } from './numbers';
 import { AMBER, BLUE, clamp, extent, GREEN, ICE, type Layers, LIGHT, RED, settings, WHITE, WORLD } from './paint';
 import { coatOf, floorShadow, loadBossSheets } from './pixelFoes';
@@ -82,6 +83,7 @@ export class BattleScene extends Phaser.Scene {
   private scars!: Scars;
   private arcs!: Arcs;
   private ground!: Ground;
+  private marvels!: Marvels;
   private barrier!: Barrier;
   private skills!: Skills;
   private power!: Power;
@@ -175,6 +177,7 @@ export class BattleScene extends Phaser.Scene {
     this.arcs = new Arcs(atlas, layers);
     this.power = new Power(atlas, layers, this.effects, this.arcs, (force) => this.jolt(force));
     this.ground = new Ground(atlas, layers);
+    this.marvels = new Marvels(atlas, layers);
     this.barrier = new Barrier(atlas, layers, this.effects);
     this.skills = new Skills(atlas, layers, this.effects, (tint, force) => this.flood(tint, force));
     this.cores = new Cores(atlas, layers, this.effects, () => { this.flood(AMBER, 0.35); });
@@ -596,6 +599,7 @@ export class BattleScene extends Phaser.Scene {
       this.power.draw(state.power, state.threats, robot.muzzle, HEART, frame.alpha, field, quick);
       this.boost.draw(state.boost, this.clock, dt, calm);
     }
+    this.marvels.draw(state.marvels, frame.alpha, field, calm);
     this.arcs.draw(quick);
     this.barrier.draw(state.barrier, state.skill?.id === 'bulwark' && state.skill.active > 0, this.clock, dt);
     this.cores.draw(this.clock, dt);

@@ -10,11 +10,11 @@
 //       skill&skill=eclipse
 //       swarm&count=2..12 (freeze=0.8), ricochet, boost&boost=overdrive|ricochet|freeze|rain (catch at 1s), sizes
 // &turrets=missile-rack:20,cold-lamp:5 puts guns on the wall, from the left. In play they shoot.  &main=buzz-blade&blades=2&width=60 throws saws in play
-import type { EnemyId, EnemyPool, ProjectileKind, ProjectilePool, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, TurretId, WeaponId } from '../../contracts';
+import type { EnemyId, EnemyPool, Marvel, ProjectileKind, ProjectilePool, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, TurretId, WeaponId } from '../../contracts';
 import { BOOST_IDS, GROUND_KINDS, PROJECTILE_KINDS } from '../../contracts/sim';
 import { BOSS, restingBoss, restingTrait } from '../../data/bosses';
 import { ENEMIES } from '../../data/enemies';
-import { SET_DEFS, TIER_NAMES } from '../../data/items';
+import { powersOf, SET_DEFS, TIER_NAMES } from '../../data/items';
 import { ROADS } from '../../data/roads';
 import { TUNING } from '../../data/tuning';
 import { TURRET, TURRETS } from '../../data/turrets';
@@ -33,12 +33,14 @@ const query = new URLSearchParams(location.search), scene = query.get('scene') ?
 const PLAY = ['play', 'fall', 'landing', 'burst', 'volley', 'beam', 'elite', 'crowd', 'stress', 'fusion'];
 const count = Math.max(2, Math.min(12, Math.round(num('count', 9)) || 9));
 if (scene === 'swarm' && !query.has('items')) query.set('items', 'h' + (count >= 12 ? 7 : count >= 9 ? 6 : Math.min(5, count - 1)));
-const outfit = previewOutfit(query), live = scene === 'play' && !!outfit.partner;
+const outfit = previewOutfit(query), arms = outfit.items.gun, live = scene === 'play' && (!!outfit.partner || (arms?.tier ?? 0) >= 8);
+/** From tier 8 on a preview fights like the real weapon, with its power: items=r8&build=1. */
+const steps = live && arms && outfit.build !== null ? [SET_DEFS.find(s => s.id === arms.set)!.builds[outfit.build].steps[arms.tier - 1]!.effect, ...powersOf({ set: arms.set, slot: 'gun', build: outfit.build }, arms.tier).map(p => p.effect)] : [];
 const WEAPON = (query.get('w') ?? 'scorch-jet') as WeaponId, main = (query.get('main') ?? previewMain(outfit)) as WeaponId;
 const loadout: WeaponId[] = scene === 'fall' || scene === 'landing' || scene === 'burst' ? [] : scene === 'beam' ? ['lance-laser', 'cryo-beam'] : scene === 'weapon' ? [WEAPON] : scene === 'stress' || scene === 'crowd' ? ['lance-laser', 'seeker-missiles', 'cryo-beam'] : [main];
 const ready = previewLoadout(outfit, loadout);
 const turrets = (query.get('turrets') ?? '').split(',').filter(Boolean).map((text, pad) => { const [id, level] = text.split(':'); return { turret: id as TurretId, level: Number(level ?? 1), pad }; });
-const config: RunConfig = { seed: num('seed', 7), stage: 1, robot: outfit.items.gun?.set ?? 'rusty', ready, loadout, turrets, effects: query.has('width') ? [{ kind: 'weapon', weapon: 'buzz-blade', add: { width: num('width', 48) } }] : [], endless: false, gunTier: outfit.items.gun?.tier ?? 0, ascension: 0 };
+const config: RunConfig = { seed: num('seed', 7), stage: 1, robot: outfit.items.gun?.set ?? 'rusty', ready, loadout, turrets, effects: query.has('width') ? [{ kind: 'weapon', weapon: 'buzz-blade', add: { width: num('width', 48) } }] : steps, endless: false, gunTier: outfit.items.gun?.tier ?? 0, ascension: 0 };
 
 const kindOf = (id: EnemyId) => ENEMIES.findIndex((e) => e.id === id), shotOf = (id: ProjectileKind) => PROJECTILE_KINDS.indexOf(id);
 
@@ -50,6 +52,10 @@ if (!live) state.turrets = turrets.map((t) => { const { x, y } = TURRET.pads[t.p
 const E = state.enemies, P = state.projectiles, G = state.ground;
 const lean = (num('aim', 0) * Math.PI) / 180;
 Object.assign(state.aim, { x: TUNING.gun.x + Math.sin(lean) * 700, y: TUNING.gun.y - Math.cos(lean) * 700 });
+// marvel=bird,orb: the pictures of legendary powers side by side, at age= ticks. `n` is how many points, blades, beams or wagons.
+const marvels = (query.get('marvel') ?? '').split(',').filter(Boolean) as Marvel['kind'][];
+if (marvels.length) state.marvels = marvels.map((kind, i) => ({ id: i + 1, kind, x: 270, y: 200 + i * 260, dx: 0.6, dy: -0.8, n: num('n', 5), age: num('age', 60), left: 60,
+  size: { geyser: 78, star: 150, bird: 50, carousel: 72, portal: 80, finale: 74, orb: 210, mirror: 220, palace: 70, train: 62, crown: 84, dance: 540 }[kind] }));
 let nextId = 500_000, paused = false;
 const rnd = Math.random;
 
@@ -239,7 +245,7 @@ function sizes(): void {
     el.style.cssText = `position:absolute;z-index:1;left:${x / 5.4}%;bottom:calc(var(--field-h) * ${1 - y / 960});transform:translate(-50%,50%);font:bold calc(var(--field-h) * .021) system-ui;color:#fff0bc;text-shadow:0 2px 3px #10151b`;
     stage.append(el);
   };
-  const rows = [98, 161, 238, 332, 437, 551, 687];
+  const rows = [80, 130, 192, 264, 346, 440, 544, 656, 780];
   TIER_NAMES.forEach((name, i) => label(name, 36, rows[i]!));
   for (const [name, x, kind, weapon, key] of [
     ['Boulder', 141, 'boulder', 'siege-rocket', 'roll'], ['Blade', 257, 'blade', 'buzz-blade', 'width'],

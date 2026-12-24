@@ -68,6 +68,8 @@ function fire(run: Battle, slot: number, w: WeaponState, stats: Stats, rack: Rac
   const fan = big ? 0 : (k % 2 ? 1 : -1) * (SWARM.near + (SWARM.far - SWARM.near) * step);
   const { count } = p;
   launch(run, slot, big ? 'queen' : 'missile', i, amount, w.rank, from.x, from.y, false, 1, dx - dy * fan, dy + dx * fan);
+  // The last one of a volley is marked, for the fireworks of a Legendary launcher.
+  if (p.count > count && volley.next >= volley.size) p.size[count] = 1;
   // A card can make this one stronger than `prey` thought.
   const { by } = run.combat.reserve, id = e.id[i]!;
   if (i >= 0 && p.count > count) by.set(id, by.get(id)! + (p.damage[count]! - amount) * strength(run, slot));

@@ -129,7 +129,7 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: 'sonic-horn', name: 'Sonic Horn', colour: 'blue', role: 'control', range: 700,
     job: 'Sound waves that push back',
     ranks: [
-      { text: 'A broad sound wave pushes machines back and shakes armour loose', stats: { power: 1, cooldown: 108, count: 1, damage: 17, speed: 9, width: 42, grow: 0.36, push: 22, shake: 0.3 } },
+      { text: 'A sound wave pushes machines back and shakes armour loose', stats: { power: 1, cooldown: 108, count: 1, damage: 17, speed: 9, width: 42, grow: 0.36, push: 22, shake: 0.3 } },
       { text: 'Machines stay dizzy and slow for a moment', behaviour: 'dizzy', stats: { power: 1, cooldown: 108, count: 1, damage: 22, speed: 9, width: 42, grow: 0.36, push: 26, shake: 0.35, slow: 0.3, slowTicks: 60 } },
       { text: 'Louder waves reach wider', stats: { power: 1, cooldown: 102, count: 1, damage: 30, speed: 9.5, width: 50, grow: 0.42, push: 30, shake: 0.4, slow: 0.3, slowTicks: 70 } },
       { text: 'One more wave follows', behaviour: 'encore', stats: { power: 1, cooldown: 102, count: 2, damage: 30, speed: 9.5, width: 50, grow: 0.42, push: 30, shake: 0.5, slow: 0.35, slowTicks: 80 } },

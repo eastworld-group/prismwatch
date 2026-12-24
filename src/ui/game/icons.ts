@@ -74,6 +74,7 @@ const HOOK_ICONS: Record<HookId, string> = {
   'power-fan': POWER, 'power-freeze': POWER, 'power-burn': POWER, 'power-pull': POWER, 'power-echo': POWER, 'power-rush': POWER, 'power-chain': POWER, 'bomb-wide': POWER, 'bomb-heal': POWER,
   'burn-rounds': POWER, 'ice-rounds': POWER, 'shock-rounds': POWER, 'blast-rounds': POWER, kindling: POWER, 'fire-line': POWER, escort: POWER,
   ricochet: POWER, pinball: POWER, wildfire: POWER, frost: POWER, thunder: POWER, airstrike: POWER, wingmen: POWER, ambush: POWER, guard: POWER, 'low-gravity': POWER,
+  'legend-geyser': POWER, 'legend-split': POWER, 'legend-star': POWER, 'legend-bird': POWER, 'legend-carousel': POWER, 'legend-vanish': POWER, 'legend-finale': POWER, 'legend-orb': POWER, 'legend-mirror': POWER, 'legend-palace': POWER, 'legend-dipper': POWER, 'legend-train': POWER, 'legend-crown': POWER, 'legend-dance': POWER,
   'lock-echo': svg(BRACKETS + LOCK_MARK + line('e', 'M16 6 26 16 16 26 6 16Z', 1.6)),
   'reserve-rack': svg(at(9, 14, .85, MISSILE) + at(23, 14, .85, MISSILE) + at(16, 12, .85, MISSILE) + p('b', 'M3 24H29V30H3Z') + p('d', 'M6 26h4v2H6ZM14 26h4v2h-4ZM22 26h4v2h-4Z')),
   conductive: svg(at(9, 10, .7, BLAST) + line('e', 'M14 13 19 14 17 19 23 21', 2.6) + at(24, 24, .5, BLAST)),

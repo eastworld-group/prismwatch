@@ -190,7 +190,7 @@ export class Shots {
       if (dx * dx + dy * dy >= look.gap * look.gap * WORLD * WORLD) this.remember(v, x, y);
 
       this.trail(v, 1, step, light, quiet);
-      const body = this.bodies[v.kind]!, width = previewWidth?.[i];
+      const body = this.bodies[v.kind]!, width = previewWidth?.[i] || (v.kind === BLADE || v.kind === BOULDER ? pool.size?.[i] || undefined : undefined);
       const flick = this.calm ? 1 : 0.88 + 0.12 * Math.sin(v.age * 49 + id);
       if (swarm(v.kind) || v.kind === ROCKET) {
         const heavy = v.kind === ROCKET, big = v.kind === QUEEN;
@@ -211,7 +211,7 @@ export class Shots {
         layers.shots.sprite(body, x, y, 0.95, 0.95, v.age * 29 + id, WHITE, 1);
         layers.fx.sprite(atlas.glow, x, y, 0.45, 0.45, 0, AMBER, 0.78);
       } else if (v.kind === RING || v.kind === WAVE) {
-        const size = width ?? pool.size?.[i] ?? 0;
+        const size = previewWidth?.[i] || (pool.size?.[i] ?? 0);
         if (size && v.kind === RING) this.ring(v, x, y, size, light);
         else if (size) this.wave(v, x, y, size, light);
       } else if (v.kind === BOLT) {
@@ -231,7 +231,7 @@ export class Shots {
       } else if (v.kind === BOULDER) {
         // It rolls the way it goes, and shakes dust off.
         const across = width || this.roll, k = across / 96, side = vx < 0 ? -1 : 1, puff = v.age * 5 % 1;
-        if (!quiet && !width) layers.ground.sprite(atlas.smoke, x - Math.sin(id + Math.floor(v.age * 5)) * 26 * k, y + (46 + puff * 34) * k, (0.9 + puff) * k, (0.9 + puff) * k, id, 0xb79a7e, 0.55 * (1 - puff) * settings.effects);
+        if (!quiet && !previewWidth) layers.ground.sprite(atlas.smoke, x - Math.sin(id + Math.floor(v.age * 5)) * 26 * k, y + (46 + puff * 34) * k, (0.9 + puff) * k, (0.9 + puff) * k, id, 0xb79a7e, 0.55 * (1 - puff) * settings.effects);
         const pixel = shotPic(sized('boulder', BOULDERS, across * 0.85), 0);
         if (pixel) layers.shots.sprite(pixel, x, y, grid.unit, grid.unit, turned(side * v.age * 7), WHITE, 1);
         else layers.shots.sprite(across >= 86 ? atlas.armouredRock : body, x, y, k, k, side * v.age * 7, WHITE, 1);

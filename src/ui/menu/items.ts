@@ -5,7 +5,7 @@ import { ICONS } from '../game/icons';
 import { itemArt, living } from './art';
 import { emptyIcon, MERGE as MERGE_ICON } from './icons';
 import { mustChoose, unseen, unseenGuns } from './logic';
-import { bagRows, fitHint, itemDef, itemName, levelView, mergeView, pieceView, saleView, setBonuses, setDef, sleepText, slotDef, suggestion, tierName, tierOf, tierText } from './inventory';
+import { bagRows, fitHint, itemDef, itemName, levelView, mergeView, pieceView, powersAt, saleView, setBonuses, setDef, sleepText, slotDef, suggestion, tierName, tierOf, tierText } from './inventory';
 import { merge, wearItem } from './moment';
 import { amount, buyButton, keyed, levelGate, refundButton, stageButton, type Ctx, type Screen, type Sheet } from './parts';
 
@@ -133,7 +133,7 @@ function setSheet(ctx: Ctx): Sheet {
   };
 }
 
-function ladder(ctx: Ctx, v: ReturnType<typeof pieceView>) {
+function ladder(ctx: Ctx, key: ItemKey, v: ReturnType<typeof pieceView>) {
   const { limits } = ctx.meta.info;
   const opens = (tier: ItemTier) => `Opens after stage ${limits.opens[tier - 1]}`;
   const line = (label: string, tier: ItemTier) => h('p', '', h('strong', '', label), h('span', '', tierText(v, tier)));
@@ -156,10 +156,12 @@ function ladder(ctx: Ctx, v: ReturnType<typeof pieceView>) {
     facts.replaceChildren(line('Now', v.works));
     if (selected) facts.append(line(`Tier ${tierName(selected)}`, selected));
     else if (next) facts.append(line('Next', next));
+    // The power works at once, even while the strength sleeps.
+    for (const p of powersAt(key, selected ?? v.tier)) facts.append(h('p', 'pm-tier-power', h('strong', '', p.name), h('span', '', p.text)));
     if (selected && selected > limits.tier) facts.append(h('div', 'pm-tier-note', opens(selected)));
   }
   preview(null);
-  const sleeping = v.works < v.tier ? h('div', 'pm-tier-note', sleepText(limits, v)) : null;
+  const sleeping = v.works < v.tier ? h('div', 'pm-tier-note', sleepText(limits, v) + (powersAt(key).length ? ' Its power works now.' : '')) : null;
   return h('div', 'pm-ladder', h('div', 'pm-tier-strip', ...buttons), sleeping, facts);
 }
 
@@ -220,7 +222,7 @@ function sellButtons(ctx: Ctx, item: ItemKey) {
 
 export function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null, back?: HTMLElement): Sheet {
   const { meta } = ctx, def = slotDef(slot), v = key && pieceView(key, meta.save.worn.gun, meta.info.limits);
-  const tiers = v && ladder(ctx, v), hint = key && fitHint(meta.info, key);
+  const tiers = v && ladder(ctx, key, v), hint = key && fitHint(meta.info, key);
   const list = v?.perks.length ? perks(v) : null;
   let expanded = false;
   return {

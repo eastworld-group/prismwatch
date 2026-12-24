@@ -222,7 +222,7 @@ test('375 × 667 weapon workshop from first pick to the special recipe', async (
   await expect(at(page, 'merge')).toBeInViewport({ ratio: 1 });
   await capture('merge');
   await merge(page);
-  await expect(page.locator('.pm-moment[data-size=merge] h2')).toHaveText('Siege Rocket');
+  await expect(page.locator('.pm-moment[data-size=merge] h2')).toHaveText('Pipe Rocket');
   await tap(page, 'continue');
   await tap(page, 'slot-gun');
   await expect(at(page, 'gun-rook-1')).toContainText('Find it again in chests.');
@@ -261,7 +261,7 @@ test('375 × 667 weapon workshop from first pick to the special recipe', async (
   await tap(page, 'settings');
   await tap(page, 'guide');
   await expect(at(page, 'chapter-items')).toHaveText('Weapons');
-  await expect(page.locator('.pm-tier-scale li')).toHaveText(['D', 'C', 'B', 'A', 'S', 'SS', 'SSS']);
+  await expect(page.locator('.pm-tier-scale li')).toHaveText(['D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'Legendary', 'Mythic']);
   await expect(page.locator('.pm-weapon-guide')).toBeInViewport({ ratio: 1 });
   await capture('guide');
   expect(errors).toEqual([]);
