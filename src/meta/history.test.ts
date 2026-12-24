@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { GameView, RunResult } from '../contracts';
+import type { GameView, RunResult, Speed } from '../contracts';
 import { Session } from '../game/session';
 import { createSim } from '../sim';
 import { createMeta } from './index';
@@ -69,11 +69,12 @@ it('ignores denied reads and full writes, and makes room for progress first', ()
   expect(loadHistory(box)).toEqual([]);
 });
 
-function game(storage: Box) {
+function game(storage: Box, speed: Speed = 2) {
+  let settings = { speed, autoAim: true };
   const meta = createMeta(storage), results: RunResult[] = [];
   const session = new Session({
     storage, createSim, newRun: () => meta.runConfig({ stage: 1, endless: false, seed: 79 }),
-    settings: () => ({ speed: 2 }), onResult(result) { meta.finish(result); results.push(result); }, onLeave() {},
+    settings: () => settings, onSettings(next) { settings = { ...settings, ...next }; }, onResult(result) { meta.finish(result); results.push(result); }, onLeave() {},
     onSnapshot(snapshot) { if (snapshot && snapshot.tick) storeRun(storage, { ...snapshot, outfit: meta.info.outfit }); },
   });
   const view: GameView = { fps: 60, onFrame: null, ready: Promise.resolve(), reset() {}, destroy() {}, prepare: () => Promise.resolve() };
@@ -98,7 +99,7 @@ it('replays draft history and replaces a leave once after a verified reload, eve
   expect(loadHistory(box)).toMatchObject([{ left: true, speed: 4, seconds: 10, taken: [card], passed: [...old, banned, ...passed] }]);
   const saved = loadRun(box)!;
   expect(first.meta.importText(toText({ ...first.meta.save, levels: { ...first.meta.save.levels, gun: 12 } }))).toBe(true);
-  const next = game(box);
+  const next = game(box, 4);
   expect(next.meta.info.power).toBeGreaterThan(power);
   expect(await next.session.resume({ ...saved, hash: saved.hash ^ 1 })).toBe(false);
   expect(loadHistory(box)).toHaveLength(1);
