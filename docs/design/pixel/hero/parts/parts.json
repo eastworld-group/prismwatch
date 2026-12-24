@@ -1,0 +1,408 @@
+{
+  "bodies": {
+    "plain-shoulder-side": {
+      "grip": [
+        34,
+        49
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 19,
+      "soles": 118
+    },
+    "plain-shoulder-side-fire": {
+      "grip": [
+        34,
+        48
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 22,
+      "soles": 118
+    },
+    "plain-shoulder-up": {
+      "grip": [
+        51,
+        56
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 36,
+      "soles": 118
+    },
+    "plain-shoulder-up-fire": {
+      "grip": [
+        51,
+        58
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 39,
+      "soles": 118
+    },
+    "plain-hands-side": {
+      "grip": [
+        70,
+        65
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 19,
+      "soles": 118
+    },
+    "plain-hands-side-fire": {
+      "grip": [
+        66,
+        57
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 20,
+      "soles": 118
+    },
+    "plain-hands-up": {
+      "grip": [
+        60,
+        59
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 30,
+      "soles": 118
+    },
+    "plain-hands-up-fire": {
+      "grip": [
+        59,
+        64
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 35,
+      "soles": 118
+    },
+    "plain-throw-side": {
+      "grip": [
+        21,
+        64
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 19,
+      "soles": 118
+    },
+    "plain-throw-wind": {
+      "grip": [
+        85,
+        40
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 40,
+      "soles": 118
+    },
+    "plain-throw-release": {
+      "grip": [
+        51,
+        11
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 35,
+      "soles": 118
+    },
+    "plain-swing-side": {
+      "grip": [
+        46,
+        46
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 19,
+      "soles": 118
+    },
+    "plain-swing-wind": {
+      "grip": [
+        72,
+        81
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 37,
+      "soles": 118
+    },
+    "plain-swing-release": {
+      "grip": [
+        47,
+        45
+      ],
+      "turn": 0,
+      "feet": [
+        64,
+        118
+      ],
+      "crown": 33,
+      "soles": 118
+    }
+  },
+  "weapons": {
+    "rocket-side": {
+      "grip": [
+        24,
+        41
+      ],
+      "muzzle": [
+        11,
+        13
+      ]
+    },
+    "laser-side": {
+      "grip": [
+        56,
+        30
+      ],
+      "muzzle": [
+        4,
+        5
+      ]
+    },
+    "ray-side": {
+      "grip": [
+        57,
+        30
+      ],
+      "muzzle": [
+        1,
+        3
+      ]
+    },
+    "swarm-side": {
+      "grip": [
+        52,
+        34
+      ],
+      "muzzle": [
+        10,
+        13
+      ]
+    },
+    "rocket-side-fire": {
+      "grip": [
+        24,
+        41
+      ],
+      "muzzle": [
+        11,
+        13
+      ]
+    },
+    "laser-side-fire": {
+      "grip": [
+        56,
+        30
+      ],
+      "muzzle": [
+        4,
+        5
+      ]
+    },
+    "ray-side-fire": {
+      "grip": [
+        57,
+        30
+      ],
+      "muzzle": [
+        1,
+        3
+      ]
+    },
+    "swarm-side-fire": {
+      "grip": [
+        52,
+        34
+      ],
+      "muzzle": [
+        10,
+        13
+      ]
+    },
+    "rocket-up": {
+      "grip": [
+        13,
+        51
+      ],
+      "muzzle": [
+        11,
+        6
+      ]
+    },
+    "laser-up": {
+      "grip": [
+        16,
+        52
+      ],
+      "muzzle": [
+        5,
+        3
+      ]
+    },
+    "ray-up": {
+      "grip": [
+        17,
+        58
+      ],
+      "muzzle": [
+        3,
+        1
+      ]
+    },
+    "swarm-up": {
+      "grip": [
+        17,
+        60
+      ],
+      "muzzle": [
+        10,
+        9
+      ]
+    },
+    "rocket-up-fire": {
+      "grip": [
+        13,
+        51
+      ],
+      "muzzle": [
+        11,
+        6
+      ]
+    },
+    "laser-up-fire": {
+      "grip": [
+        16,
+        52
+      ],
+      "muzzle": [
+        5,
+        3
+      ]
+    },
+    "ray-up-fire": {
+      "grip": [
+        17,
+        58
+      ],
+      "muzzle": [
+        3,
+        1
+      ]
+    },
+    "swarm-up-fire": {
+      "grip": [
+        17,
+        60
+      ],
+      "muzzle": [
+        10,
+        9
+      ]
+    },
+    "blade-side": {
+      "grip": [
+        4,
+        25
+      ],
+      "muzzle": [
+        21,
+        22
+      ]
+    },
+    "blade-wind": {
+      "grip": [
+        10,
+        21
+      ],
+      "muzzle": [
+        22,
+        22
+      ]
+    },
+    "blade-release": {
+      "grip": [
+        22,
+        39
+      ],
+      "muzzle": [
+        23,
+        21
+      ]
+    },
+    "hammer-side": {
+      "grip": [
+        24,
+        21
+      ],
+      "muzzle": [
+        22,
+        79
+      ]
+    },
+    "hammer-wind": {
+      "grip": [
+        17,
+        16
+      ],
+      "muzzle": [
+        73,
+        14
+      ]
+    },
+    "hammer-release": {
+      "grip": [
+        41,
+        56
+      ],
+      "muzzle": [
+        20,
+        17
+      ]
+    }
+  }
+}

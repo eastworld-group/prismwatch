@@ -1,0 +1,466 @@
+{
+  "plain/rook-rocket-up.png": {
+    "x": 419,
+    "y": 48
+  },
+  "plain/rook-rocket-up-fire.png": {
+    "x": 424,
+    "y": 74
+  },
+  "plain/juno-laser-up.png": {
+    "x": 396,
+    "y": 56
+  },
+  "plain/juno-laser-up-fire.png": {
+    "x": 399,
+    "y": 93
+  },
+  "plain/hive-swarm-up.png": {
+    "x": 614,
+    "y": 139
+  },
+  "plain/hive-swarm-up-fire.png": {
+    "x": 609,
+    "y": 176
+  },
+  "plain/nix-blade-wind.png": {
+    "x": 781,
+    "y": 291
+  },
+  "plain/nix-blade-up-fire.png": {
+    "x": 400,
+    "y": 135
+  },
+  "plain/bram-hammer-wind.png": {
+    "x": 842,
+    "y": 764
+  },
+  "plain/bram-hammer-up-fire.png": {
+    "x": 336,
+    "y": 289
+  },
+  "tiers/d-up.png": {
+    "x": 563,
+    "y": 193
+  },
+  "tiers/d-up-fire.png": {
+    "x": 569,
+    "y": 238
+  },
+  "tiers/c-up.png": {
+    "x": 543,
+    "y": 108
+  },
+  "tiers/c-up-fire.png": {
+    "x": 549,
+    "y": 153
+  },
+  "plain/rook-boulder-wind.png": {
+    "x": 263,
+    "y": 201
+  },
+  "plain/rook-boulder-up-fire.png": {
+    "x": 715,
+    "y": 90
+  },
+  "plain/juno-flame-up.png": {
+    "x": 388,
+    "y": 114
+  },
+  "plain/juno-flame-up-fire.png": {
+    "x": 386,
+    "y": 140
+  },
+  "plain/nix-void-wind.png": {
+    "x": 377,
+    "y": 282
+  },
+  "plain/nix-void-up-fire.png": {
+    "x": 727,
+    "y": 142
+  },
+  "plain/hive-lightning-up.png": {
+    "x": 698,
+    "y": 91
+  },
+  "plain/hive-lightning-up-fire.png": {
+    "x": 694,
+    "y": 122
+  },
+  "plain/isla-prism-up.png": {
+    "x": 439,
+    "y": 136
+  },
+  "plain/isla-prism-up-fire.png": {
+    "x": 444,
+    "y": 169
+  },
+  "plain/isla-frost-up.png": {
+    "x": 387,
+    "y": 130
+  },
+  "plain/isla-frost-up-fire.png": {
+    "x": 392,
+    "y": 156
+  },
+  "plain/bram-saw-wind.png": {
+    "x": 839,
+    "y": 231
+  },
+  "plain/bram-saw-up-fire.png": {
+    "x": 416,
+    "y": 143
+  },
+  "plain/cosmo-ray-up.png": {
+    "x": 372,
+    "y": 27
+  },
+  "plain/cosmo-ray-up-fire.png": {
+    "x": 377,
+    "y": 53
+  },
+  "plain/cosmo-sonic-up.png": {
+    "x": 396,
+    "y": 169
+  },
+  "plain/cosmo-sonic-up-fire.png": {
+    "x": 401,
+    "y": 195
+  },
+  "outfits/rook-up.png": {
+    "x": 547,
+    "y": 234
+  },
+  "outfits/rook-up-fire.png": {
+    "x": 553,
+    "y": 265
+  },
+  "outfits/juno-up.png": {
+    "x": 609,
+    "y": 141
+  },
+  "outfits/juno-up-fire.png": {
+    "x": 615,
+    "y": 174
+  },
+  "outfits/nix-wind.png": {
+    "x": 979,
+    "y": 381
+  },
+  "outfits/nix-up-fire.png": {
+    "x": 495,
+    "y": 250
+  },
+  "outfits/hive-up.png": {
+    "x": 782,
+    "y": 130
+  },
+  "outfits/hive-up-fire.png": {
+    "x": 776,
+    "y": 162
+  },
+  "outfits/isla-up.png": {
+    "x": 444,
+    "y": 257
+  },
+  "outfits/isla-up-fire.png": {
+    "x": 451,
+    "y": 292
+  },
+  "outfits/bram-wind.png": {
+    "x": 322,
+    "y": 190
+  },
+  "outfits/bram-up-fire.png": {
+    "x": 461,
+    "y": 96
+  },
+  "outfits/cosmo-up.png": {
+    "x": 353,
+    "y": 37
+  },
+  "outfits/cosmo-up-fire.png": {
+    "x": 358,
+    "y": 63
+  },
+  "weapons/rook-boulder-wind.png": {
+    "x": 267,
+    "y": 729
+  },
+  "weapons/rook-boulder-up-fire.png": {
+    "x": 935,
+    "y": 254
+  },
+  "weapons/rook-volcano-up.png": {
+    "x": 519,
+    "y": 184
+  },
+  "weapons/rook-volcano-up-fire.png": {
+    "x": 525,
+    "y": 214
+  },
+  "weapons/juno-flame-up.png": {
+    "x": 557,
+    "y": 203
+  },
+  "weapons/juno-flame-up-fire.png": {
+    "x": 563,
+    "y": 235
+  },
+  "weapons/juno-comet-up.png": {
+    "x": 573,
+    "y": 130
+  },
+  "weapons/juno-comet-up-fire.png": {
+    "x": 564,
+    "y": 162
+  },
+  "weapons/nix-void-wind.png": {
+    "x": 458,
+    "y": 532
+  },
+  "weapons/nix-void-up-fire.png": {
+    "x": 559,
+    "y": 386
+  },
+  "weapons/nix-doom-wind.png": {
+    "x": 873,
+    "y": 548
+  },
+  "weapons/nix-doom-up-fire.png": {
+    "x": 551,
+    "y": 544
+  },
+  "weapons/hive-lightning-up.png": {
+    "x": 990,
+    "y": 46
+  },
+  "weapons/hive-lightning-up-fire.png": {
+    "x": 990,
+    "y": 78
+  },
+  "weapons/hive-storm-up.png": {
+    "x": 731,
+    "y": 229
+  },
+  "weapons/hive-storm-up-fire.png": {
+    "x": 728,
+    "y": 265
+  },
+  "weapons/isla-frost-up.png": {
+    "x": 453,
+    "y": 260
+  },
+  "weapons/isla-frost-up-fire.png": {
+    "x": 458,
+    "y": 293
+  },
+  "weapons/isla-aurora-up.png": {
+    "x": 509,
+    "y": 442
+  },
+  "weapons/isla-aurora-up-fire.png": {
+    "x": 492,
+    "y": 474
+  },
+  "weapons/bram-hammer-wind.png": {
+    "x": 282,
+    "y": 1104
+  },
+  "weapons/bram-hammer-up-fire.png": {
+    "x": 596,
+    "y": 407
+  },
+  "weapons/bram-stronghold-up.png": {
+    "x": 565,
+    "y": 293
+  },
+  "weapons/bram-stronghold-up-fire.png": {
+    "x": 572,
+    "y": 328
+  },
+  "weapons/cosmo-sonic-up.png": {
+    "x": 387,
+    "y": 105
+  },
+  "weapons/cosmo-sonic-up-fire.png": {
+    "x": 392,
+    "y": 141
+  },
+  "weapons/cosmo-bigbang-up.png": {
+    "x": 388,
+    "y": 98
+  },
+  "weapons/cosmo-bigbang-up-fire.png": {
+    "x": 390,
+    "y": 132
+  },
+  "legendary/rook-up.png": {
+    "x": 532,
+    "y": 316
+  },
+  "legendary/rook-up-fire.png": {
+    "x": 538,
+    "y": 347
+  },
+  "legendary/juno-up.png": {
+    "x": 588,
+    "y": 281
+  },
+  "legendary/juno-up-fire.png": {
+    "x": 594,
+    "y": 314
+  },
+  "legendary/nix-wind.png": {
+    "x": 978,
+    "y": 311
+  },
+  "legendary/nix-up-fire.png": {
+    "x": 489,
+    "y": 230
+  },
+  "legendary/hive-up.png": {
+    "x": 761,
+    "y": 245
+  },
+  "legendary/hive-up-fire.png": {
+    "x": 759,
+    "y": 277
+  },
+  "legendary/isla-up.png": {
+    "x": 418,
+    "y": 337
+  },
+  "legendary/isla-up-fire.png": {
+    "x": 425,
+    "y": 372
+  },
+  "legendary/bram-wind.png": {
+    "x": 341,
+    "y": 328
+  },
+  "legendary/bram-up-fire.png": {
+    "x": 459,
+    "y": 101
+  },
+  "legendary/cosmo-up.png": {
+    "x": 383,
+    "y": 99
+  },
+  "legendary/cosmo-up-fire.png": {
+    "x": 388,
+    "y": 132
+  },
+  "legendary/rook-boulder-wind.png": {
+    "x": 880,
+    "y": 423
+  },
+  "legendary/rook-boulder-up-fire.png": {
+    "x": 928,
+    "y": 286
+  },
+  "legendary/rook-volcano-up.png": {
+    "x": 517,
+    "y": 96
+  },
+  "legendary/rook-volcano-up-fire.png": {
+    "x": 522,
+    "y": 129
+  },
+  "legendary/juno-flame-up.png": {
+    "x": 600,
+    "y": 124
+  },
+  "legendary/juno-flame-up-fire.png": {
+    "x": 603,
+    "y": 156
+  },
+  "legendary/juno-comet-up.png": {
+    "x": 623,
+    "y": 115
+  },
+  "legendary/juno-comet-up-fire.png": {
+    "x": 624,
+    "y": 152
+  },
+  "legendary/nix-void-wind.png": {
+    "x": 576,
+    "y": 444
+  },
+  "legendary/nix-void-up-fire.png": {
+    "x": 517,
+    "y": 330
+  },
+  "legendary/nix-doom-wind.png": {
+    "x": 947,
+    "y": 323
+  },
+  "legendary/nix-doom-up-fire.png": {
+    "x": 551,
+    "y": 266
+  },
+  "legendary/hive-lightning-up.png": {
+    "x": 744,
+    "y": 30
+  },
+  "legendary/hive-lightning-up-fire.png": {
+    "x": 745,
+    "y": 59
+  },
+  "legendary/hive-storm-up.png": {
+    "x": 761,
+    "y": 127
+  },
+  "legendary/hive-storm-up-fire.png": {
+    "x": 755,
+    "y": 170
+  },
+  "legendary/isla-frost-up.png": {
+    "x": 458,
+    "y": 117
+  },
+  "legendary/isla-frost-up-fire.png": {
+    "x": 463,
+    "y": 150
+  },
+  "legendary/isla-aurora-up.png": {
+    "x": 485,
+    "y": 436
+  },
+  "legendary/isla-aurora-up-fire.png": {
+    "x": 481,
+    "y": 464
+  },
+  "legendary/bram-hammer-wind.png": {
+    "x": 362,
+    "y": 1086
+  },
+  "legendary/bram-hammer-up-fire.png": {
+    "x": 469,
+    "y": 284
+  },
+  "legendary/bram-stronghold-up.png": {
+    "x": 572,
+    "y": 362
+  },
+  "legendary/bram-stronghold-up-fire.png": {
+    "x": 577,
+    "y": 394
+  },
+  "legendary/cosmo-sonic-up.png": {
+    "x": 272,
+    "y": 257
+  },
+  "legendary/cosmo-sonic-up-fire.png": {
+    "x": 270,
+    "y": 279
+  },
+  "legendary/cosmo-bigbang-up.png": {
+    "x": 453,
+    "y": 62
+  },
+  "legendary/cosmo-bigbang-up-fire.png": {
+    "x": 453,
+    "y": 97
+  }
+}
