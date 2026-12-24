@@ -58,7 +58,7 @@ export function expireSlows(run: Battle) {
     if (e.cryoUntil[i] === tick || e.frozenUntil[i] === tick || e.cyanUntil[i] === tick) refreshSlow(run, i);
     if (tick && e.frozenUntil[i] === tick) {
       const debt = run.build.hooks.get('thermal-debt');
-      if (debt) damage(run, b.thawSource[i]!, i, atLeast(run, debt.params.damage!) * debt.copies, true);
+      if (debt) damage(run, b.thawSource[i]!, i, atLeast(run, debt.params.damage!, b.thawSource[i]!) * debt.copies, true);
     }
   }
 }

@@ -11,7 +11,9 @@ import { draft as real } from './index';
 vi.mock('../../data', async original => {
   const data = await original<typeof import('../../data')>();
   const gated = { ...data.CARDS.find(c => c.id === 'power')!, id: 'after-repair', needs: { cards: ['repair'] } };
-  return { ...data, CARDS: [...data.CARDS, gated] };
+  // What `exhaust` takes out of the pool was never picked, so it completes no family.
+  const familyCounts = (cards: readonly string[]) => data.familyCounts(cards.slice((cards as { gone?: number }).gone ?? 0));
+  return { ...data, familyCounts, CARDS: [...data.CARDS, gated] };
 });
 
 const loadout: WeaponId[] = ['seeker-missiles', 'lance-laser', 'cryo-beam', 'siege-rocket', 'arc-coil'];
@@ -59,7 +61,29 @@ function exhaust(run: Run, ...except: string[]) {
   for (const c of CARDS) {
     if (!except.includes(c.id)) run.state.cards.push(...Array<string>(c.maxCopies).fill(c.id));
   }
+  Object.assign(run.state.cards, { gone: run.state.cards.length });
 }
+
+it('stops offering a family once its last step is reached, also from a plan or a copier', () => {
+  const swarm = CARDS.filter(c => c.family === 'swarm' && !c.spare && !c.visitor).map(c => c.id);
+  const shown = (held: number) => {
+    let n = 0;
+    for (let seed = 0; seed < 60; seed++) {
+      const r = makeRun(seed, loadout, 8, 4);
+      r.state.plan = 'swarm';
+      r.state.cards.push(...Array<string>(held).fill('escort'));
+      real.open(r, 'copier');
+      n += r.state.draft!.offers.filter(id => swarm.includes(id)).length;
+      r.state.draft = null;
+      draft.open(r);
+      expect(offers(r)).toHaveLength(3);
+      n += offers(r).filter(id => swarm.includes(id)).length;
+    }
+    return n;
+  };
+  expect(shown(5)).toBeGreaterThan(60);
+  expect(shown(6)).toBe(0);
+});
 
 it('applies passive and permanent stats additively and pays several levels without opening', () => {
   const run = makeRun(1, loadout, 1, 0);

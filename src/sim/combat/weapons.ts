@@ -135,8 +135,10 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
   const split = run.build.hooks.get('laser-split');
   const count = (stats.beams ?? 1) + (laser && split ? split.params.beams! * split.copies : 0);
   const aimed = laser && slot === 0;
-  const previous = w.targets[0], range = def.range + (stats.far ?? 0);
+  const { heated } = run.combat.progress, range = def.range + (stats.far ?? 0);
   const hot = laser && tick < run.combat.progress.hotUntil;
+  // Off its target a beam cools as fast as it heats, so a short look away costs little.
+  const cool = () => { if (laser && !hot) w.ramp = Math.max(0, w.ramp - 1 / stats.rampTicks!); };
   run.selected.fill(0, 0, e.count);
   w.targets.length = 0;
   const wait = run.combat.progress.beamWait;
@@ -147,14 +149,15 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
   for (let j = 0; j < count; j++) {
     const hits = aimed && !j ? aimedBeam(run, w, stats) : 0;
     if (aimed && !j && !hits) {
-      if (!hot) w.ramp = 0;
+      cool();
       continue;
     }
     const i = hits ? run.combat.line[0]! : target(run, def, run.selected, 0, aimed, range);
     if (i < 0) break;
     const id = e.id[i]!;
     if (laser && j === 0) {
-      if (id !== previous && !hot) w.ramp *= Math.min(1, stats.keep!);
+      if (id !== heated[slot] && !hot) w.ramp *= Math.min(1, stats.keep!);
+      heated[slot] = id;
       w.ramp = Math.min(1, w.ramp + 1 / stats.rampTicks!);
     }
     const ramp = laser ? 1 + w.ramp * (stats.rampMax! - 1) : 1;
@@ -183,7 +186,7 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
       beamTarget(run, slot, k, stats, fire, amount);
     }
   }
-  if (!w.targets.length && !hot) w.ramp = 0;
+  if (!w.targets.length && !aimed) cool();
 }
 
 export function fireWeapons(run: Battle) {

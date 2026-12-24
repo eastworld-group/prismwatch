@@ -2,7 +2,7 @@ import { ITEM_TIERS, type Command, type Outfit, type RunConfig } from '../contra
 import type { Box } from './save';
 
 // Raise this whenever the simulation or its data changes a replay's outcome.
-export const REPLAY_VERSION = 2;
+export const REPLAY_VERSION = 3;
 const KEY = 'prismwatch.run';
 
 export interface StoredRun {

@@ -64,6 +64,7 @@
 .pw-road-chip .pw-pic { font-size: 1.3em; }
 .pw-road-chip, .pw-road.calm { --f: #85e4ee; }
 .pw-road-chip.hard, .pw-road.hard { --f: #ffa277; }
+.pw-fury { flex: none; background: #7d2015; color: #fff1e4 !important; font-weight: 700; white-space: nowrap; }
 .pw-label { color: var(--dim); }
 .pw-city strong { color: var(--bone); font-size: 1.16em; }
 .pw-barrier { margin-left: .14em; font-size: max(12px, .88em); color: var(--blue); }

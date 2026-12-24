@@ -132,6 +132,8 @@ export interface BossState {
     /** Which mark is the real one, for `true-one`. The renderer shows it twice at the start. */
     readonly real: number;
   } | null;
+  /** The last boss only: ticks until it next hits the wall itself, and how hard on this stage, before any barrier. Stands still while the boss is stunned. Null before it has landed. */
+  fury?: { in: number; hit: number } | null;
   /** What its traits are doing now, for the picture. All zero without the trait. */
   readonly trait: {
     /** 1 while its shell is shut. */

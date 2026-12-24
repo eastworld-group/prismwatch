@@ -24,7 +24,11 @@ it('regrows only the Warden shield after three continuous seconds without a hit'
   hit(12);
   for (let i = 0; i < 170; i++) step(run);
   hit(40);
-  for (let i = 0; i < 180; i++) step(run);
+  // Healing on the same tick cannot hide a hit.
+  e.hp[0]! += 60;
+  damage(run, 0, 0, 60 / (run.build.stats.damage = 1), false);
+  run.build.stats.damage = 0;
+  for (let i = 0; i < 179; i++) step(run);
   expect(e.shield[0]).toBe(0);
   step(run);
   expect([e.hp[0], e.shield[0]]).toEqual([48, 50]);

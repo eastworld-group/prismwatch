@@ -30,6 +30,9 @@ function merge(hook: HookId, old: { copies: number; params: Readonly<Record<stri
   return { copies: old.copies + 1, params: next };
 }
 
+/** Two ways to freeze: the one that comes more often, and the one that lasts longer. Everything else adds up. */
+const join = (key: string, a: number | undefined, b: number) => a === undefined ? b : key === 'freezeEvery' ? Math.min(a, b) : key === 'freezeTicks' ? Math.max(a, b) : a + b;
+
 /** Adds one card or permanent upgrade to a build. Weapons, ranks and fusions change the run itself, so the draft handles those. */
 export function applyEffect(build: Build, effect: CardEffect): void {
   switch (effect.kind) {
@@ -39,7 +42,7 @@ export function applyEffect(build: Build, effect: CardEffect): void {
     case 'weapon': {
       let mods = build.weapons.get(effect.weapon);
       if (!mods) build.weapons.set(effect.weapon, (mods = { add: {}, mul: {} }));
-      for (const [k, v] of Object.entries(effect.add ?? {})) mods.add[k] = (mods.add[k] ?? 0) + v;
+      for (const [k, v] of Object.entries(effect.add ?? {})) mods.add[k] = join(k, mods.add[k], v);
       for (const [k, v] of Object.entries(effect.mul ?? {})) mods.mul[k] = (mods.mul[k] ?? 1) * v;
       build.cache.clear();
       break;
@@ -88,7 +91,7 @@ export function weaponStats(build: Build, weapon: WeaponId, rank: number): Reado
     // Every weapon has a power of 1 unless its data says otherwise, so levels can add to it.
     const next: Record<string, number> = { power: 1, ...key };
     if (mods) {
-      for (const [k, v] of Object.entries(mods.add)) next[k] = (next[k] ?? 0) + v;
+      for (const [k, v] of Object.entries(mods.add)) next[k] = join(k, next[k], v);
       for (const [k, v] of Object.entries(mods.mul)) if (next[k] !== undefined) next[k] *= v;
     }
     build.cache.set(key, (stats = next));

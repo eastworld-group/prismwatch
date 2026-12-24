@@ -89,7 +89,7 @@ Weapon (damage), backpack (fire rate), armour (city health), core (energy and sk
 - Colours still mix: red + green, green + blue, red + blue, each a fusion that changes every hit.
 
 ## Stage stars
-Three on every stage: win, win with 8 cards of one colour, win with the city at full health. They can come from different runs. Each pays coins once, and all three a Prime crate. The second asks for a plan: a simulated player who does not plan for it has it in about half of the wins, one who does in nearly all.
+Three on every stage: win, win with 6 cards of one colour, which completes it, win with the city at full health. They can come from different runs. Each pays coins once, and all three a Prime crate. The second asks for a plan: a simulated player who does not plan for it has it in about half of the wins, one who does in nearly all.
 
 ## What opens when
 Items: at once. Chests: run 1. Path and first weapon: after run 2. Missions: run 4. Helpers that fly beside Rusty: run 15. Wall guns: stage 2. Patrol (coins while away, up to 8 h, then it waits): stage 1. Endless: stage 3. Your colour: stage 10. Ascension: stage 30. Whoever cleared an Ascension level when the campaign had ten stages keeps it.

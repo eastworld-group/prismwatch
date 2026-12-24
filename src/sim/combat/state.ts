@@ -31,6 +31,8 @@ export function createCombat() {
       blades: {} as Record<number, Flight>,
       tracking: { hand: null as { x: number; y: number } | null, target: 0, speed: 1, aligned: false },
       counters: new Uint32Array(WEAPONS.length), beamWait: new Float64Array(WEAPONS.length),
+      /** What each beam last heated up. */
+      heated: new Uint32Array(WEAPONS.length),
       rackTicks: 0, valveTicks: 0, counterReady: 0, hotUntil: 0,
       weldedWave: 0, saves: 0, drones: 0, wave: 0, salvos: [] as number[], temporaryHp: 0,
       /** Ticks since each family attack last went off. */

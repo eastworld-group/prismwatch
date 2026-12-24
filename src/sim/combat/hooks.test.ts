@@ -149,6 +149,7 @@ it('hot-swap preserves laser heat through a kill and a short gap', () => {
   addEnemy(run, 300, 300, 1);
   const w = run.state.weapons[0]!;
   w.targets.push(1);
+  run.combat.progress.heated[0] = 1;
   w.ramp = 0.8;
   step(run);
   step(run);

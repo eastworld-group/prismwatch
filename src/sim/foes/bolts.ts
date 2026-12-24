@@ -33,6 +33,12 @@ export function parkBolts(run: Battle) {
   run.moveShots(p.capacity, p.count, run.bolts);
 }
 
+/** Those still in the air when the last boss comes go with the machines that shot them. Only while they are parked. */
+export function dropBolts(run: Battle) {
+  run.state.projectiles.capacity += run.bolts;
+  run.bolts = 0;
+}
+
 export function flyBolts(run: Battle, hitBase: (run: Battle, amount: number, x: number, by: HurtBy) => void) {
   const p = run.state.projectiles;
   for (let i = p.capacity; i < TUNING.maxProjectiles; i++) {

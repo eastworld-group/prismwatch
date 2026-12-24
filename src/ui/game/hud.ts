@@ -3,7 +3,7 @@ import { ROADS, ROBOTS, TUNING } from '../../data';
 import { bar, button, h, memo, pic, setClass, setShown, setText } from './dom';
 import { ICONS, planIcon, shapeSvg, skillIcon, weaponIcon } from './icons';
 import { roadIcon } from './pictures';
-import { barSteps, cityIsLow, displayName, nextWorth, planOf, shortNumber, shownHp, skillView, waveMarks, weaponDef } from './logic';
+import { barSteps, cityIsLow, displayName, furyText, nextWorth, planOf, shortNumber, shownHp, skillView, waveMarks, weaponDef } from './logic';
 
 export interface Hud {
   readonly top: HTMLElement;
@@ -89,6 +89,7 @@ export function createHud(actions: UiActions): Hud {
     chip.classList.toggle('hard', road.hard);
     chip.replaceChildren(pic(roadIcon(road.id)), road.name);
   });
+  const fury = h('span', 'pw-road-chip hard pw-fury'), setFury = setText(fury), showFury = setShown(fury);
   const hp = h('strong'), shield = h('span', 'pw-barrier');
   const city = bar('city'), barrier = bar('barrier');
   city.el.append(barrier.el);
@@ -100,7 +101,7 @@ export function createHud(actions: UiActions): Hud {
   const coins = h('span');
   coins.setAttribute('role', 'img');
   const consoleBox = h('div', 'pw-console pw-plate',
-    h('div', 'pw-wave', wave, track.el, chip),
+    h('div', 'pw-wave', wave, track.el, chip, fury),
     h('div', 'pw-city', h('span', 'pw-label', 'City ', hp, shield), city.el),
     h('div', 'pw-energy', h('span', 'pw-label', picks, core), energy.el),
     h('div', 'pw-coins', pic(ICONS.coins), coins));
@@ -181,6 +182,9 @@ export function createHud(actions: UiActions): Hud {
 
       energy.set(barSteps(state.light, state.lightNeeded));
       setRoad(state.road?.id);
+      const warning = state.phase === 'combat' ? furyText(state.boss) : '';
+      setFury(warning);
+      showFury(!!warning);
       setPicks(nextWorth(state.picksOwed));
       showCore(state.cores > 0);
       setCoins(state.coins);

@@ -78,10 +78,8 @@ export function moveFoes(run: Battle) {
     const def = ENEMIES[e.kind[i]!]!;
     switch (def.id) {
       case 'warden': {
-        const total = e.hp[i]! + e.shield[i]!;
-        if (total < e.durability[i]!) e.timer[i] = 0;
-        else if (++e.timer[i]! >= rules.shieldTicks) e.shield[i] = Math.max(e.shield[i]!, e.maxHp[i]! * def.shieldShare / (1 - def.shieldShare));
-        e.durability[i] = e.hp[i]! + e.shield[i]!;
+        // Every hit starts it over, see `damage`.
+        if (++e.timer[i]! >= rules.shieldTicks) e.shield[i] = Math.max(e.shield[i]!, e.maxHp[i]! * def.shieldShare / (1 - def.shieldShare));
         break;
       }
       case 'weaver': {

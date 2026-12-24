@@ -291,6 +291,11 @@ export const barSteps = (value: number, of: number, steps = 200): number => Math
 
 export const cityIsLow = (hp: number, maxHp: number): boolean => share(hp, maxHp) < 0.3;
 /** Never shows 0 while the city still stands. */
+/** From this long before the boss hits the wall itself, the player sees the seconds and the damage. */
+const FURY_TICKS = 15 * 60;
+export const furyText = (boss: SimState['boss']): string => boss?.fury && boss.fury.in <= FURY_TICKS
+  ? `Hits city in ${Math.ceil(boss.fury.in / 60)}: −${shownHp(boss.fury.hit)}` : '';
+
 export const shownHp = (hp: number): number => Math.max(0, Math.ceil(hp));
 
 /** 950, 1.2k, 34k, 1.2m */

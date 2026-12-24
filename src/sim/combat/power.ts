@@ -3,7 +3,7 @@ import { COMBAT, POWER, SET_DEFS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { markTargetX } from '../foes/boss';
 import { popThreat, threatRadius } from '../foes/threats';
-import { damage } from './damage';
+import { damage, strength } from './damage';
 import { drawIn, ignite, plant } from './ground';
 import { isBoss, statsOf } from './state';
 import { freeze } from './statuses';
@@ -15,8 +15,8 @@ const colourStat = { red: 'damage-red', green: 'damage-green', blue: 'damage-blu
 const REACH = 1200;
 export const shotKind = (robot: RobotId): PowerKind => SET_DEFS.find(s => s.id === robot)?.shot ?? 'ball';
 
-/** A fixed amount from a card or part, which keeps up with the robot: it never falls below its share of what the weapons do. */
-export const atLeast = (run: Battle, amount: number) => Math.max(amount, worth(run, amount * COMBAT.flatSeconds));
+/** A fixed amount from a card or part, which keeps up with the robot: it never falls below its share of what the weapons do. `source` is the weapon that deals it, so a helper's light gun does not make a card weak. */
+export const atLeast = (run: Battle, amount: number, source = 0) => Math.max(amount, worth(run, amount * COMBAT.flatSeconds) * (source ? strength(run, 0) / strength(run, source) : 1));
 
 /** What all weapons together do in this many seconds, in the terms `damage` takes for the main gun. It grows with every rank, card and upgrade. */
 export function worth(run: Battle, seconds: number) {

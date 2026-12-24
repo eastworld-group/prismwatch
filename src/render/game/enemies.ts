@@ -12,8 +12,8 @@ const WARHEAD = SHAPES.indexOf('warhead'), DART = SHAPES.indexOf('dart'), SCOUT 
 const DRAWN = 0.95, SMALLEST = 10;
 /** Seconds of game time in which an enemy drops through the sky above the field. */
 const DROP = 0.9, DIVE = 1.5;
-/** Seconds a bomber waits between shots, and how far a mender reaches. For the look only. */
-const FUSE = 3, REACH = 165;
+/** Seconds a bomber waits between shots. For the look only. */
+const FUSE = 3;
 
 /** How each shape moves and burns: sway speed, sway angle, engine light, spark colour. */
 const LOOK: Readonly<Record<EnemyShape, readonly [number, number, number, number]>> = {
@@ -56,6 +56,8 @@ export interface EnemyView {
   dead: boolean;
   seen: number;
   body: Pic;
+  /** Health it has lost. */
+  missing: number;
 }
 
 export class Enemies {
@@ -111,7 +113,7 @@ export class Enemies {
   }
 
   private meet(pool: EnemyPool, i: number, time: number, boss: boolean): EnemyView {
-    const v = this.spare.pop() ?? { id: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, falls: false, small: false, trailX: 0, trailY: 0, born: 0, fuse: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]! };
+    const v = this.spare.pop() ?? { id: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, falls: false, small: false, trailX: 0, trailY: 0, born: 0, fuse: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]!, missing: 0 };
     const def = ENEMIES[pool.kind[i]!];
     v.id = pool.id[i]!; v.elite = pool.elite[i] === 1; v.boss = boss; v.size = (def?.radius ?? 15) * (v.elite ? ELITE.radius : 1);
     // Anything without a drawing borrows the closest one by size.
@@ -196,7 +198,9 @@ export class Enemies {
       } else if (v.shield > 0) { v.shield = 0; this.onShieldBreak?.(v); }
       v.flash = Math.max(0, v.flash - dt * 11);
 
-      if (s === MENDER && !frozen) menders.push(v); else if (health < 0.995) hurt.push(v);
+      if (s === MENDER && !frozen) menders.push(v);
+      v.missing = pool.maxHp[i]! - pool.hp[i]!;
+      if (v.missing > 0) hurt.push(v);
       if (lit) this.litCount++;
       v.lock = lit ? Math.min(1, v.lock + dt * 9) : Math.max(0, v.lock - dt * 12);
       if (v.lock > 0) {
@@ -219,13 +223,14 @@ export class Enemies {
     }
   }
 
-  /** A pink line to the one it heals, with crosses running along it. */
+  /** A pink line to the one it heals, with crosses running along it. The same choice as in the rules: the most health lost, within reach. */
   private tether(m: EnemyView, time: number): void {
     const { foes, foeLight } = this.layers, { soft, plus, glow } = this.atlas;
-    let best: EnemyView | null = null, near = REACH * REACH;
+    let best: EnemyView | null = null, most = 0;
     for (const v of this.hurt) {
+      if (v === m) continue;
       const d = (v.x - m.x) * (v.x - m.x) + (v.y - m.y) * (v.y - m.y);
-      if (d < near) { best = v; near = d; }
+      if (d <= FOES.healRadius * FOES.healRadius && (v.missing > most || (v.missing === most && best && v.id < best.id))) { best = v; most = v.missing; }
     }
     foeLight.sprite(glow, m.x, m.y, 0.42, 0.42, 0, 0xff7ac0, 0.5 + 0.2 * Math.sin(time * 5 + m.id));
     if (!best) return;

@@ -60,6 +60,7 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   const hit = Math.max(raw - armour, TUNING.minHitShare * raw);
   const absorbed = Math.min(e.shield[i]!, hit);
   e.shield[i]! -= absorbed;
+  if (ENEMIES[e.kind[i]!]!.shieldShare) e.timer[i] = 0;
   const before = e.hp[i]!;
   // The first hit takes a share of the machine, whatever fired it.
   const ambush = hooks.get('ambush'), { struck } = run.combat.progress;

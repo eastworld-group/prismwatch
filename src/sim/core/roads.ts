@@ -30,6 +30,7 @@ export function takeRoad(run: Battle, id: RoadId) {
   const s = run.state, from = s.wave + 1;
   s.road = { id, from, until: s.wave + stretch(from)!.until - stretch(from)!.from + 1 };
   run.roads.push(id);
+  run.nested = false;
   setRules(run);
   run.emit({ tick: s.tick, kind: 'road', road: id });
 }
@@ -52,5 +53,5 @@ export function leaveRoad(run: Battle) {
 
 const ruleOf = (run: Battle) => run.state.road && roads.get(run.state.road.id)!.rules;
 export const skips = (run: Battle, wave: number) => !!ruleOf(run)?.skip && stretch(wave)?.skip === (wave - 1) % TUNING.waves + 1;
-/** The first wave of the road without a small boss of its own. */
-export const hasNest = (run: Battle, wave: number) => !!ruleOf(run)?.mini && wave === run.state.road!.from + Number(run.state.road!.from % TUNING.waves === 8);
+/** From the first wave of the road without a small boss of its own. If one is still there, the nest waits for the next wave. */
+export const hasNest = (run: Battle, wave: number) => !!ruleOf(run)?.mini && !run.nested && wave >= run.state.road!.from + Number(run.state.road!.from % TUNING.waves === 8);

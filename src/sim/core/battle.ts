@@ -30,10 +30,12 @@ export interface Battle extends Run {
   empty?: boolean;
   /** Roads taken so far. */
   roads: RoadId[];
+  /** The small boss of this road has come. */
+  nested: boolean;
   growth: number;
   /** Health the city lost, by what took it. */
   hurtBy: { [K in HurtBy]?: number };
-  bossClock: { start: number; next: number; rest: number; sway: number; jamSlot: number; jamUntil: number; traits?: TraitClock };
+  bossClock: { start: number; /** How often it has hit the wall itself. */ blows: number; next: number; rest: number; sway: number; jamSlot: number; jamUntil: number; traits?: TraitClock };
   bolts: number;
   moveShots: ReturnType<typeof moveShots>;
   nextId: number;
@@ -113,7 +115,7 @@ export function createBattle(config: RunConfig, draft: Draft): Battle {
     state, draft, build, combatRng, draftRng: new Rng(config.seed ^ 0x9e3779b9),
     events, emit(event) { events.push(event); }, commands: [],
     plan: [], cursor: 0, nextId: 1,
-    rules, twists, roads: [], growth: config.endless ? TUNING.stageHp[config.stage - 1]! * TUNING.endlessStart : 1, hurtBy: {}, bossClock: { start: 0, next: 0, rest: 0, sway: 0, jamSlot: -1, jamUntil: 0 },
+    rules, twists, roads: [], nested: false, growth: config.endless ? TUNING.stageHp[config.stage - 1]! * TUNING.endlessStart : 1, hurtBy: {}, bossClock: { start: 0, blows: 0, next: 0, rest: 0, sway: 0, jamSlot: -1, jamUntil: 0 },
     bolts: 0, moveShots: moveShots(projectiles),
     shotCount: 0, repulseReady: 0, damage: {}, turretDamage, turretStats: turrets.map(turretStats),
     skill, metBoss: false, elites: 0, bosses: [], blocked: 0, bombs: { popped: 0, landed: 0 }, perfects: 0, threatRng: new Rng(config.seed ^ 0x51ed270b), threatPlan: [],

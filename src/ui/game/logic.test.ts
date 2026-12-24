@@ -3,7 +3,7 @@ import type { WeaponId } from '../../contracts';
 import { CARDS, PLANS, TUNING, WEAPONS } from '../../data';
 import { cardIcon, effectIcon, weaponIcon } from './icons';
 import { hasPicture } from './pictures';
-import { PressGuard, planMark, waveMarks, copiesOf, familyProgress, nextWorth, roadLength, spareDamage, barSteps, cityIsLow, cardView, damageRows, fusionProgress, resultText, shortNumber, shownHp, skillView, takenCards } from './logic';
+import { PressGuard, planMark, waveMarks, copiesOf, familyProgress, furyText, nextWorth, roadLength, spareDamage, barSteps, cityIsLow, cardView, damageRows, fusionProgress, resultText, shortNumber, shownHp, skillView, takenCards } from './logic';
 import { gambleResult } from './gamble';
 import { createTips } from './tips';
 
@@ -193,6 +193,10 @@ describe('readouts', () => {
   it('raises the alarm below 30% and never shows 0 while the city stands', () => {
     expect([cityIsLow(30, 100), cityIsLow(29.9, 100), cityIsLow(0, 0)]).toEqual([false, true, true]);
     expect([shownHp(0.2), shownHp(0), shownHp(-3)]).toEqual([1, 0, 0]);
+  });
+  it('counts down the last fifteen seconds before a boss hits the city', () => {
+    const at = (ticks: number) => furyText({ fury: { in: ticks, hit: 20 } } as Parameters<typeof furyText>[0]);
+    expect([furyText(null), at(901), at(900), at(61)]).toEqual(['', '', 'Hits city in 15: −20', 'Hits city in 2: −20']);
   });
   it('keeps bars between empty and full', () => {
     expect([barSteps(5, 0), barSteps(-1, 10), barSteps(30, 10), barSteps(5, 10)]).toEqual([0, 0, 1, 0.5]);

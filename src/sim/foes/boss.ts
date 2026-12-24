@@ -2,6 +2,8 @@ import { FIELD_W, type BossAttackDef, type BossDef, type WeaponId } from '../../
 import { BOSS, BOSSES, restingTrait, STAGES, TUNING, WAVE } from '../../data';
 import type { Battle } from '../core/battle';
 import { hasNest } from '../core/roads';
+import { hitGrowth } from '../combat/skills';
+import { dropBolts } from './bolts';
 import { kinds, spawnEnemy } from '../core/spawning';
 import { escorts, scarOf, tickTraits, traitScale, type HitBase } from './bossTraits';
 import { triangle } from './enemies';
@@ -43,8 +45,12 @@ export function startBoss(run: Battle) {
     for (let n = TUNING.waves; n < s.wave; n++) hp *= WAVE.endlessGrowth;
   } else hp *= TUNING.stageHp[s.config.stage - 1]!;
   // The last boss fights alone: what is left of the crowd pulls back. Otherwise the crowd is the wall, and nobody ever scratches the boss.
-  if (final && !mini) for (let j = s.enemies.count - 1; j >= 0; j--) run.removeEnemy(j);
+  if (final && !mini) {
+    for (let j = s.enemies.count - 1; j >= 0; j--) run.removeEnemy(j);
+    dropBolts(run);
+  }
   const i = spawnEnemy(run, kinds.get(def.id)!, hp, FIELD_W / 2, 0, mini, -def.radius * (mini ? BOSS.miniSize : 1));
+  if (nest) run.nested = true;
   const id = s.enemies.id[i]!;
   // What earlier tries broke stays broken. Full health does not change, so the bar shows it.
   if (final && !mini) { s.enemies.hp[i]! *= 1 - scarOf(run); run.metBoss = true; }
@@ -52,7 +58,7 @@ export function startBoss(run: Battle) {
   const clock = run.bossClock;
   clock.start = s.tick;
   clock.traits = undefined;
-  clock.rest = clock.sway = clock.next = 0;
+  clock.rest = clock.sway = clock.next = clock.blows = 0;
   run.emit({ tick: s.tick, kind: 'boss-start', boss: def.id, id });
 }
 
@@ -117,6 +123,17 @@ function resolve(run: Battle, i: number, def: BossDef, stopped: boolean, hitBase
   boss.attack = null;
 }
 
+// No fight lasts forever. A stopped attack buys time, so nobody loses to a boss that lies still.
+function tickFury(run: Battle, i: number, hitBase: HitBase) {
+  const { boss, enemies } = run.state, clock = run.bossClock, step = BOSS.rageDamage;
+  const fury = boss!.fury ??= { in: run.rules.overtime + BOSS.rage - BOSS.arrival, hit: step * hitGrowth(run) };
+  if (boss!.stunned || --fury.in > 0) return;
+  const blow = step * ++clock.blows;
+  fury.in = BOSS.escortInterval;
+  fury.hit = (blow + step) * hitGrowth(run);
+  hitBase(run, blow, enemies.x[i]!, 'boss');
+}
+
 // Advance after deaths so a killing shot on the last warning tick cancels the attack.
 // Warning tick zero is shown to the player before the first tick of aim is counted.
 export function tickBoss(run: Battle, hitBase: HitBase) {
@@ -147,6 +164,7 @@ export function tickBoss(run: Battle, hitBase: HitBase) {
     e.y[i] = age >= BOSS.arrival ? def.y : -radius + (def.y + radius) * age / BOSS.arrival;
   }
   if (age < BOSS.arrival) return;
+  if (!boss.mini) tickFury(run, i, hitBase);
 
   const overtime = boss.mini ? -1 : age - run.rules.overtime;
   const warning = boss.attack;
@@ -154,8 +172,6 @@ export function tickBoss(run: Battle, hitBase: HitBase) {
     m.lit >= m.need || (warning.rule === 'true-one' && j !== warning.real));
   if (!boss.mini && def.traits) tickTraits(run, i, def, overtime >= 0, stopped, hitBase);
   if (overtime >= 0 && overtime % BOSS.escortInterval === 0) escorts(run, i, BOSS.escort, BOSS.escortCount);
-  const rage = overtime - BOSS.rage;
-  if (rage >= 0 && rage % BOSS.escortInterval === 0) hitBase(run, BOSS.rageDamage * (1 + rage / BOSS.escortInterval), e.x[i]!, 'boss');
   if (boss.stunned) boss.stunned--;
   if (clock.rest > 0 && --clock.rest > 0) return;
   const attack = current(def, clock.next);
