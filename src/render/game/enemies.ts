@@ -56,8 +56,6 @@ export interface EnemyView {
   born: number;
   /** Start of the bomber glow, blinker clock or carrier drop. */
   fuse: number;
-  /** Estimated jump period, measured from first sight or the last jump. */
-  interval: number;
   /** The largest shield seen, and whether it is up. */
   shield: number;
   dead: boolean;
@@ -121,7 +119,7 @@ export class Enemies {
   }
 
   /** Foe events give a position, not an id. Match it before reading the new pool. */
-  signal(kind: 'blinker' | 'carrier', x: number, y: number, time: number): void {
+  signal(kind: 'carrier', x: number, y: number, time: number): void {
     let best: EnemyView | undefined, near = Infinity;
     for (const v of this.views.values()) {
       if (v.dead || SHAPES[v.shape] !== kind) continue;
@@ -129,9 +127,6 @@ export class Enemies {
       if (d < near) { best = v; near = d; }
     }
     if (!best) return;
-    if (kind === 'blinker') {
-      best.interval = Math.max(0, time - best.fuse);
-    }
     best.fuse = time;
   }
 
@@ -142,14 +137,14 @@ export class Enemies {
   }
 
   private meet(pool: EnemyPool, i: number, time: number, boss: boolean): EnemyView {
-    const v = this.spare.pop() ?? { id: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, falls: false, small: false, trailX: 0, trailY: 0, born: 0, fuse: 0, interval: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]!, missing: 0 };
+    const v = this.spare.pop() ?? { id: 0, shape: 0, elite: false, boss: false, size: 0, x: 0, y: 0, turn: 0, flash: 0, lock: 0, falls: false, small: false, trailX: 0, trailY: 0, born: 0, fuse: 0, shield: 0, dead: false, seen: 0, body: this.bodies[0]![0]!, missing: 0 };
     const def = ENEMIES[pool.kind[i]!];
     v.seen = -1; v.id = pool.id[i]!; v.elite = pool.elite[i] === 1; v.boss = boss; v.size = (def?.radius ?? 15) * (v.elite ? ELITE.radius : 1);
     // Anything without a drawing borrows the closest one by size.
     const named = SHAPES.indexOf(def?.id as EnemyShape);
     v.shape = named >= 0 ? named : v.size > 20 ? HULK : v.size < 11 ? SWARMER : SCOUT;
     v.falls = v.shape === WARHEAD || v.shape === DART; v.small = v.shape === DART;
-    v.flash = v.lock = v.shield = 0; v.dead = false; v.fuse = v.shape === CARRIER ? -9 : time; v.interval = 0; v.trailX = v.trailY = 0;
+    v.flash = v.lock = v.shield = 0; v.dead = false; v.fuse = v.shape === CARRIER ? -9 : time; v.trailX = v.trailY = 0;
     v.turn = v.falls ? Math.atan2(-pool.vx[i]!, ((def?.speed ?? 50) * FOES.fallFrom) / 60) : 0;
     v.born = pool.y[i]! < 40 ? time : -9;
     this.views.set(v.id, v);
@@ -229,8 +224,7 @@ export class Enemies {
       } else if (s === SKIPPER) {
         squash += 0.17 * wobble;
       } else if (s === BLINKER && !frozen) {
-        // Let the clock learn the cadence from successive jumps.
-        const period = v.interval > 0.55 ? v.interval : 2, left = period - (time - v.fuse) % period;
+        const left = (FOES.blinker.ticks - pool.timer[i]!) / 60;
         if (left < 0.55) {
           opacity = calm ? 0.75 : 0.63 + 0.32 * Math.sin(left * 27);
           layers.foeLight.sprite(atlas.ring, x, y, left * 0.54, left * 0.54, 0, 0xf0caff, 0.7);

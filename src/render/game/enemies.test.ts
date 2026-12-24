@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BOSSES } from '../../data/bosses';
-import { ENEMIES } from '../../data/enemies';
+import { ENEMIES, FOES } from '../../data/enemies';
 import { STAGES } from '../../data/stages';
 import { enemyPool } from '../../sim/core/pools';
 import { loadBosses, loadEnemies, makeAtlas, type Atlas } from './atlas';
@@ -116,10 +116,11 @@ describe('new machines', () => {
   });
 
   it('flashes at both ends of a jump and flickers before the next one', () => {
-    const { draw, seen, event } = board(['blinker']);
+    const { draw, seen, event, pool } = board(['blinker']);
     draw(0); event('blinker'); draw(1);
     expect(seen('ring').map(q => q.slice(1, 3))).toEqual([[100, 240], [200, 340]]);
-    event('blinker', 150); draw(2.5); draw(3.8);
+    expect(seen('blinker0')[0]![7]).toBe(1);
+    pool.timer[0] = FOES.blinker.ticks - 14; draw(1.5);
     expect(seen('blinker0')[0]![7]).toBeLessThan(1);
   });
 

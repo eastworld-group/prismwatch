@@ -40,7 +40,7 @@ function board() {
 }
 const f = () => new Float64Array(8);
 const base = () => ({ count: 0, capacity: 8, id: new Uint32Array(8), kind: new Uint16Array(8), x: f(), y: f(), prevX: f(), prevY: f() });
-const enemyPool = (): EnemyPool => ({ ...base(), hp: f().fill(10), maxHp: f().fill(10), shield: f(), slow: f().fill(1), vx: f(), lit: new Uint8Array(8), elite: new Uint8Array(8) });
+const enemyPool = (): EnemyPool => ({ ...base(), hp: f().fill(10), maxHp: f().fill(10), shield: f(), slow: f().fill(1), timer: f(), vx: f(), lit: new Uint8Array(8), elite: new Uint8Array(8) });
 const shotPool = (): ProjectilePool => ({ ...base(), vx: f(), vy: f().fill(-5), target: new Uint32Array(8), damage: f() });
 
 type Attack = NonNullable<BossState['attack']>;

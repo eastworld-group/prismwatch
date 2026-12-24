@@ -1,12 +1,13 @@
 import type { SimEvent } from '../../contracts/events';
+import { FOES } from '../../data/enemies';
 import type { Atlas } from './atlas';
 import type { Effects } from './effects';
 import type { Enemies, EnemyView } from './enemies';
 import { RADIUS, SHAPES } from './drawEnemies';
 import { AMBER, ICE, TINT, WHITE, type Layers } from './paint';
 
-// The live pool has no protection radius. Use the normal canopy span until the break gives us one.
-export const DOME = RADIUS.parasol * 4.5;
+/** The dome is drawn as wide as it shelters. */
+export const DOME = FOES.parasol.radius;
 
 export function foeEffect(e: Extract<SimEvent, { kind: 'foe' }>, enemies: Enemies, fx: Effects, a: Atlas): void {
   const { x, y, toX, toY, radius } = e;
@@ -19,7 +20,6 @@ export function foeEffect(e: Extract<SimEvent, { kind: 'foe' }>, enemies: Enemie
       break;
     }
     case 'blinker':
-      enemies.signal(e.foe, x, y, e.tick / 60);
       fx.pop(a.blinker0, x, y, 0.65, 0.15, 0.4, 0xf8bcff, 0.9);
       fx.pop(a.ring, x, y, 0.36, 0.04, 0.26, 0xe890ff, 1);
       fx.pop(a.ring, toX, toY, 0.02, 0.42, 0.42, ICE, 1);

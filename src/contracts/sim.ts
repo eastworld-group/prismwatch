@@ -55,6 +55,8 @@ export interface EnemyPool extends Pool {
   readonly slow: Float64Array;
   /** Sideways speed in units a tick, for enemies that fall at a slant. 0 for the rest. */
   readonly vx: Float64Array;
+  /** What a machine counts for itself, such as the ticks since a Blinker's last jump. */
+  readonly timer: Float64Array;
   /** 1 while Locked: inside the narrow cone the gun points along. */
   readonly lit: Uint8Array;
   readonly elite: Uint8Array;
