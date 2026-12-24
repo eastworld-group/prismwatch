@@ -1,17 +1,22 @@
 import type Phaser from 'phaser';
 import { SPRITES } from '../../art/pixel/manifest';
-import { throwsIt } from '../../art/pixel/looks';
+import { strikes, throwsIt } from '../../art/pixel/looks';
 import { lenses, mouth, opal, OPAL_LIGHT, pieces, POSES, REST, trail, type Move, type Piece } from '../../art/pixel/pose';
 import type { PixelSprite } from '../../art/pixel/types';
-import type { Phase } from '../../contracts/sim';
+import type { Phase, PowerState, ProjectilePool } from '../../contracts/sim';
+import { TUNING } from '../../data/tuning';
+import { JOIN } from './aim';
 import type { Atlas } from './atlas';
 import { FILL, TINT, WHITE, type Pic } from './paint';
 import { flipped, grid, loadSheet, slice, snap, sprite, stamp } from './pixels';
 import { QuadLayer } from './quads';
 import { type Robot, STAND } from './robot';
+import { BLADE, BOULDER, CHARGE, MISSILE, QUEEN, RING, ROCKET, SLUG, WAVE } from './shots';
 
 /** He looks the other way only when the aim has clearly crossed over, in radians. */
 const TURN = 0.16;
+/** Switch at 28 degrees, with a six-degree band in which the last choice wins. */
+const RADIANS = Math.PI / 180, AIM = 28, BAND = 3, MIN_HOLD = 0.15;
 /** Seconds between two flashes that a steady beam draws at the muzzle. */
 const FLICKER = 0.06;
 /** The flash of a shot, in sprite pixels: a core and a cross that grows and breaks up. */
@@ -22,15 +27,101 @@ const FLASH: readonly (readonly (readonly [number, number, number, number])[])[]
 ];
 const FLASH_LIFE = 0.11;
 /** How long the pose of a shot holds. */
-const SHOT = 0.14;
+const SHOT = 2 / POSES;
 /** Shots closer together than this make him rattle, and before slower ones than `CALM` he gets ready for `WIND` seconds. */
 const RAPID = 0.22, CALM = 0.45, WIND = 0.17;
-/** Some throw what they hold: the hand stays empty a little longer, and then full for at least as long as `FULL`. */
+/** A throw leaves the hand empty a little longer. In rapid volleys give him time to refill it. */
 const EMPTY = 0.26, FULL = 0.5;
+
+interface Pictures {
+  rest: PixelSprite;
+  fire: PixelSprite | null;
+  raised: PixelSprite | null;
+  follow: PixelSprite | null;
+}
+
+/** All the battle sheets, including any loose scarves. */
+export function sheetsOf(name: string | null): string[] {
+  const sheets = new Set<string>();
+  if (name) for (const suffix of ['', '!', '^', '^!']) {
+    const look = SPRITES[name + suffix];
+    if (look) sheets.add(look.sheet);
+    if (look?.scarf) sheets.add(look.scarf.sheet);
+  }
+  return [...sheets];
+}
+
+/** Only the first stretch of a shot is displaced. Remember the barrel at release, so turning
+ * or bringing the hand back cannot pull a projectile sideways once it is in flight. */
+const HAND = new Set([SLUG, BLADE, BOULDER, MISSILE, QUEEN, ROCKET, CHARGE, RING, WAVE]);
+type LivePool = ProjectilePool & { readonly source?: Uint16Array; readonly secondary?: Uint8Array; readonly previewWidth?: Float32Array };
+interface Shift { dx: number; dy: number }
+interface Origin extends Shift { start: number; seen: number }
+
+class Launches {
+  private readonly origins = new Map<number, Origin>();
+  private frame = 0;
+  private readonly shift: Shift = { dx: 0, dy: 0 };
+  private positions?: Pick<ProjectilePool, 'x' | 'y' | 'prevX' | 'prevY'>;
+
+  constructor(private readonly muzzle: { x: number; y: number }) {}
+
+  clear(): void { this.origins.clear(); }
+
+  private offset(id: number, x: number, y: number): Shift | undefined {
+    const distance = Math.hypot(x - TUNING.gun.x, y - TUNING.gun.y);
+    let origin = this.origins.get(id);
+    if (!origin) {
+      // A restored run can start with shots already far from the barrel.
+      if (distance > JOIN / 2) return;
+      origin = { dx: this.muzzle.x - x, dy: this.muzzle.y - y, start: distance, seen: this.frame };
+      this.origins.set(id, origin);
+    }
+    origin.seen = this.frame;
+    // A returning blade must not acquire a new origin on the way back.
+    if (distance >= JOIN) origin.start = JOIN;
+    if (origin.start === JOIN) return;
+    const remaining = Math.min(1, (JOIN - distance) / (JOIN - origin.start));
+    this.shift.dx = origin.dx * remaining;
+    this.shift.dy = origin.dy * remaining;
+    return this.shift;
+  }
+
+  /** A drawing view only. Leave the live pool, shoulder racks, wall guns and partner alone. */
+  shots(pool: LivePool): ProjectilePool {
+    for (const [id, origin] of this.origins) if (origin.seen !== this.frame) this.origins.delete(id);
+    this.frame++;
+    if (!pool.count || !pool.source || pool.previewWidth) return pool;
+    const n = pool.capacity;
+    if (this.positions?.x.length !== n) this.positions = {
+      x: new Float64Array(n), y: new Float64Array(n), prevX: new Float64Array(n), prevY: new Float64Array(n),
+    };
+    const { x, y, prevX, prevY } = this.positions;
+    for (let i = 0; i < pool.count; i++) {
+      x[i] = pool.x[i]!; y[i] = pool.y[i]!; prevX[i] = pool.prevX[i]!; prevY[i] = pool.prevY[i]!;
+      if (pool.source[i] !== 0 || pool.secondary?.[i] || !HAND.has(pool.kind[i]!)) continue;
+      if ((pool.kind[i] === RING || pool.kind[i] === WAVE) && !pool.size?.[i]) continue;
+      const off = this.offset(pool.id[i]!, x[i]!, y[i]!);
+      if (!off) continue;
+      x[i]! += off.dx; y[i]! += off.dy; prevX[i]! += off.dx; prevY[i]! += off.dy;
+    }
+    return { ...pool, ...this.positions };
+  }
+
+  power(power: PowerState): PowerState {
+    if (!power.flights.length) return power;
+    const flights = power.flights.map((f) => {
+      const off = !f.back && this.offset(f.id, f.prevX, f.prevY);
+      return off ? { ...f, x: f.x + off.dx, y: f.y + off.dy, prevX: f.prevX + off.dx, prevY: f.prevY + off.dy } : f;
+    });
+    return { ...power, flights };
+  }
+}
 
 /** Rusty as one sprite of true pixels. All he does is a row of clear poses in whole sprite pixels, see `posture`. */
 export class PixelRusty {
   readonly muzzle = { x: 0, y: 0 };
+  readonly launches = new Launches(this.muzzle);
   turn = 0;
   /** The weapons he carries besides are part of the picture. */
   readonly mounts: Pick<Robot['mounts'], 'carry' | 'clear'> = { carry() {}, clear() {} };
@@ -46,6 +137,9 @@ export class PixelRusty {
   /** Seconds the hand of a thrower stays empty, and seconds since it was. */
   private empty = 0;
   private full = 9;
+  /** Which angle he has settled on, and for how long. */
+  private raised: boolean | null = null;
+  private held = 0;
   /** The rhythm of the weapon he wears: seconds since its last shot, between the last two, and between the two before. */
   private beat = 9;
   private gap = 9;
@@ -63,46 +157,92 @@ export class PixelRusty {
   private readonly layer: QuadLayer;
 
   static async load(scene: Phaser.Scene, name: string, atlas: Atlas, atlasKey: string, calm: () => boolean, shimmers = false): Promise<PixelRusty | null> {
-    const look = SPRITES[name];
-    if (!look || !await loadSheet(scene, look.sheet)) return null;
-    if (look.scarf && !await loadSheet(scene, look.scarf.sheet)) return null;
-    const fire = SPRITES[`${name}!`];
-    if (fire) { await loadSheet(scene, fire.sheet); if (fire.scarf) await loadSheet(scene, fire.scarf.sheet); }
-    return new PixelRusty(scene, sprite(name)!, sprite(`${name}!`), throwsIt(name), atlas, atlasKey, calm, shimmers);
+    const sheets = sheetsOf(name);
+    const loaded = await Promise.all(sheets.map((sheet) => loadSheet(scene, sheet)));
+    const have = (sheet: string) => loaded[sheets.indexOf(sheet)];
+    const get = (suffix: string) => {
+      const s = sprite(name + suffix);
+      return s && have(s.sheet) && (!s.scarf || have(s.scarf.sheet)) ? s : null;
+    };
+    const rest = get('');
+    if (!rest) return null;
+    const pictures = { rest, fire: get('!'), raised: get('^'), follow: get('^!') };
+    return new PixelRusty(scene, pictures, throwsIt(name), strikes(name) || !!pictures.raised?.wind, atlas, atlasKey, calm, shimmers);
   }
 
-  private constructor(scene: Phaser.Scene, private readonly rest: PixelSprite, private readonly fire: PixelSprite | null, private readonly throws: boolean, private readonly atlas: Atlas, atlasKey: string, private readonly calm: () => boolean, private readonly shimmers: boolean) {
+  private constructor(scene: Phaser.Scene, private readonly pictures: Pictures, private readonly throws: boolean, private readonly strikes: boolean, private readonly atlas: Atlas, atlasKey: string, private readonly calm: () => boolean, private readonly shimmers: boolean) {
     this.layer = new QuadLayer(scene, atlasKey, 200, 6, false);
     this.draw(0, 0, 0, 0, 'combat');
+    this.raised = null;
   }
 
   destroy(): void { this.layer.destroy(); }
   clear(): void {
+    this.launches.clear();
     const { move } = this;
     move.cheer = move.slump = move.hurt = move.force = this.turn = this.beam = this.lit = this.empty = 0;
     move.since = move.leap = this.flash = this.full = this.beat = this.gap = this.blink = 9;
     this.before = 0;
-    move.rapid = false;
+    move.rapid = move.up = false;
+    this.raised = null;
+    this.held = 0;
   }
   /** Comes just before `shoot` when it is the weapon in his hands that fires. Only that one gives him his rhythm and leaves his hand. */
   main(): void {
     const { move } = this;
     if (this.beat > 0.02) { this.before = this.gap; this.gap = this.beat; this.beat = 0; move.rapid = this.gap < RAPID; }
-    if (this.throws && this.empty <= 0 && this.full > FULL) { this.empty = EMPTY; this.full = 0; }
+    if (this.throws && this.empty <= 0 && (this.gap > CALM || this.full > FULL)) { this.empty = EMPTY; this.full = 0; }
   }
   shoot(force = 1): void {
     const { move } = this;
     // A second weapon does not make a strong kick smaller.
     if (move.since > 0.05 || force > move.force) move.force = force;
     move.since = this.flash = 0;
+    this.lit = 1;
     if (force > 2.4) move.leap = 0;
   }
   launch(heavy: boolean): void { this.shoot(heavy ? 1.6 : 0.8); }
   skill(): void { this.shoot(2.8); }
   flinch(force: number): void { this.move.hurt = Math.max(this.move.hurt, 0.75 + force * 0.25); }
 
-  draw(time: number, dt: number, aim: number, heat: number, phase: Phase): void {
-    const { layer, parts, move, throws } = this, won = phase === 'won', lost = phase === 'lost', combat = phase === 'combat';
+  /** Select once per frame. Recoil, light and the muzzle all use this same picture. */
+  private picture(aim: number, dt: number, phase: Phase): PixelSprite {
+    const { move, pictures: { rest, fire, raised, follow } } = this;
+    const frame = Math.floor(move.time * POSES + 1e-6);
+    move.up = false;
+    if (phase !== 'combat') {
+      const joy = phase === 'won' && !move.calm && !this.throws && move.cheer > 0.5 && frame % 8 < 6;
+      return joy && fire ? fire : rest;
+    }
+    if (this.throws || this.strikes) {
+      if (move.calm) return rest;
+      const releasing = this.throws ? this.empty > 0 : this.beat < SHOT;
+      if (releasing) {
+        const age = this.throws ? EMPTY - this.empty : this.beat;
+        return age < SHOT && follow ? follow : fire ?? rest;
+      }
+      return move.ready && raised ? raised : rest;
+    }
+
+    const angle = Math.abs(aim) / RADIANS;
+    this.held += dt;
+    if (this.raised === null) { this.raised = angle < AIM; this.held = 0; }
+    else if (this.held >= MIN_HOLD && (this.raised ? angle > AIM + BAND : angle < AIM - BAND)) {
+      this.raised = !this.raised;
+      this.held = 0;
+    }
+    const firing = !move.calm && (move.beam || (move.rapid ? frame % 2 === 1 : move.since < SHOT) || move.leap < 0.4);
+    // With just the raised rest, kick that drawing. Never swap angles just to get a firing pose.
+    if (this.raised && raised) {
+      move.up = true;
+      return firing && follow ? follow : raised;
+    }
+    return firing && fire ? fire : rest;
+  }
+
+  draw(time: number, dt: number, aim: number, heat: number, phase: Phase, alert = false): void {
+    const { layer, parts, move } = this, won = phase === 'won', lost = phase === 'lost', combat = phase === 'combat';
+    move.alert = alert;
     move.time = time;
     move.calm = this.calm();
     move.since += dt; move.leap += dt; this.beat += dt; this.flash += dt; this.blink += dt;
@@ -113,12 +253,8 @@ export class PixelRusty {
     move.cheer += ((won ? 1 : 0) - move.cheer) * (1 - Math.exp(-7 * dt));
     move.slump += ((lost ? 1 : 0) - move.slump) * (1 - Math.exp(-3.2 * dt));
     move.hurt *= Math.exp(-7 * dt);
-    this.lit *= Math.exp(-9 * dt);
-    const odd = Math.floor(time * POSES + 1e-6) % 2 === 1;
-    const firing = throws ? this.empty > 0 : move.beam || (move.rapid ? odd : move.since < SHOT) || move.leap < 0.4;
-    // In his joy he fires into the air at the top of each jump.
-    const joy = won && !throws && move.cheer > 0.5 && Math.floor(time * POSES + 1e-6) % 8 < 6;
-    const look = this.fire && ((combat && firing) || joy) ? this.fire : this.rest, faces = look.faces ?? -1;
+    this.lit = Math.max(heat, this.lit * Math.exp(-9 * dt));
+    const look = this.picture(aim, dt, phase), faces = look.faces ?? -1;
     this.turn = aim;
     if (Math.abs(aim) > TURN && !lost) this.facing = Math.sign(aim) === faces ? 1 : -1;
     if (move.beam && (this.beam += dt) > FLICKER * 2) { this.beam = 0; this.flash = Math.min(this.flash, FLASH_LIFE / 3); }

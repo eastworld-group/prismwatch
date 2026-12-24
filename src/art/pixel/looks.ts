@@ -35,6 +35,22 @@ export const opalOf = ({ items }: Wears, look: string | null): boolean => (items
 /** Looks whose weapon leaves the hand with the shot. */
 export const throwsIt = (look: string): boolean => /^rusty\/(?:plain-|legendary-|mythic-)?(?:nix(?:-blade|-void)?|rook-boulder|bram(?:-saw)?)$/.test(look);
 
+/** A hammer strikes without leaving his hand. A wind-up drawing also identifies a strike. */
+export const strikes = (look: string): boolean => /^rusty\/(?:plain-|legendary-)?bram-hammer$/.test(look);
+
+/** The left edge of the legs on drawings where a weapon hangs beside them down to the boots. */
+const GRIP = new Map<PixelSprite, number>();
+for (const [name, width] of Object.entries({
+  bram: 26, 'legendary-bram': 28, 'mythic-bram': 28, 'plain-bram-saw': 22,
+  'bram-hammer': 36, 'bram-hammer!': 34, 'plain-bram-hammer': 27, 'plain-bram-hammer!': 25,
+  'legendary-bram-hammer': 35, 'legendary-bram-hammer!': 35,
+  isla: 14, 'legendary-isla': 14, 'mythic-isla': 14, 'plain-isla-prism': 17,
+})) {
+  const sprite = SPRITES[`rusty/${name}`];
+  if (sprite) GRIP.set(sprite, width);
+}
+export const gripOf = (sprite: PixelSprite): number => GRIP.get(sprite) ?? 0;
+
 /** Rusty's sprite for what he wears, `rusty/…`, or null while there is no picture at all. */
 export function lookOf(outfit: Wears, have: Readonly<Record<string, PixelSprite>> = SPRITES): string | null {
   const look = wishes(outfit).find((name) => `rusty/${name}` in have);

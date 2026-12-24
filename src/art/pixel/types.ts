@@ -12,6 +12,8 @@ export interface PixelSprite {
   readonly belt?: number;
   /** Where shots leave. */
   readonly muzzle?: readonly number[];
+  /** A wind-up in the raised picture slot. */
+  readonly wind?: boolean;
   /** The middle of Rusty's two lenses. */
   readonly lens?: readonly number[];
   /** The light of a boss that comes on in a warning. */
