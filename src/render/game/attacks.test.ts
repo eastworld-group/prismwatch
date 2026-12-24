@@ -1,0 +1,179 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { BoostState, ProjectilePool, WeaponState } from '../../contracts/sim';
+import { BOOST_IDS } from '../../contracts/sim';
+import { TUNING } from '../../data/tuning';
+import { Arcs } from './arcs';
+import type { Atlas } from './atlas';
+import { Beams } from './beams';
+import { BOOST, Boost } from './boost';
+import { Effects } from './effects';
+import type { Enemies } from './enemies';
+import { Ground } from './ground';
+import type { Layers, Painter, Pic } from './paint';
+import { BLADE, BOULDER, BOUNCE, MINI, MISSILE, QUEEN, ROCKET, Shots } from './shots';
+import { Lettering } from './text';
+
+const atlas = new Proxy({}, { get: (_, name) => ({ name, w: 24, h: 32 }) }) as Atlas;
+const name = (pic: Pic) => (pic as Pic & { name: string }).name;
+const paint = () => ({ sprite: vi.fn<Painter['sprite']>(), line: vi.fn<Painter['line']>(), quad: vi.fn<Painter['quad']>() });
+function setup() {
+  const layers = { ground: paint(), shots: paint(), fx: paint(), trails: paint(), marks: paint(), under: paint() };
+  const board = layers as unknown as Layers;
+  const effects = new Effects(atlas, board.fx, board.ground), shots = new Shots(atlas, board, effects);
+  const draw = (pool: ProjectilePool) => shots.draw(pool, 1, 1 / 60, vi.fn());
+  const sprites = (layer: keyof typeof layers, key: string) => layers[layer].sprite.mock.calls.filter(([pic]) => name(pic) === key);
+  const wipe = () => { for (const painter of Object.values(layers)) for (const f of Object.values(painter)) f.mockClear(); };
+  return { layers, board, effects, shots, draw, sprites, wipe };
+}
+function pool(...kinds: number[]): ProjectilePool {
+  const count = kinds.length, f = (v = 0) => new Float64Array(count).fill(v);
+  return { count, capacity: count, id: Uint32Array.from(kinds, (_, i) => i + 1), kind: Uint16Array.from(kinds),
+    x: f(122), y: f(300), prevX: f(122), prevY: f(300), vx: f(), vy: f(-8), damage: f(1), target: new Uint32Array(count).fill(19) };
+}
+
+describe('missiles', () => {
+  it('draws a fat queen, a smaller mini and a fading curved chain of puffs', () => {
+    const { draw, wipe, sprites } = setup(), p = pool(MISSILE, MINI, QUEEN);
+    draw(p);
+    const [regular, queen] = sprites('shots', 'missile');
+    expect(queen![3]).toBeCloseTo(regular![3] * 2.2);
+    expect(sprites('shots', 'mini-missile')[0]![3]).toBeLessThan(regular![3]);
+    expect(sprites('trails', 'flame')[2]![3]).toBeGreaterThan(sprites('trails', 'flame')[0]![3] * 2.2);
+    p.count = 1;
+    for (let i = 1; i <= 14; i++) { wipe(); p.x[0] = 122 + i * i; p.y[0] = 300 - i * 10; draw(p); }
+    const smoke = sprites('ground', 'smoke');
+    expect(smoke.length).toBeGreaterThan(5);
+    for (const [, x, y] of smoke) expect(x).toBe(122 + ((300 - y) / 10) ** 2);
+    expect(smoke[0]![7]).toBeLessThan(smoke.at(-1)![7]);
+    p.count = 0;
+    for (let i = 0; i < 10; i++) { wipe(); draw(p); }
+    expect(sprites('ground', 'smoke')).toHaveLength(0);
+  });
+
+  it('replaces a group of hits with one larger round pop and leaves later beats separate', () => {
+    const { draw, effects, sprites, wipe } = setup(), p = pool(...Array(20).fill(MISSILE));
+    draw(p); effects.beginFrame(1);
+    for (let i = 0; i < 20; i++) effects.hit(124, 291, 1, false, 19);
+    p.count = 0; draw(p); effects.draw(0.08);
+    expect(sprites('fx', 'shock')).toHaveLength(1);
+    expect(sprites('fx', 'flare')).toHaveLength(0);
+    expect(sprites('fx', 'disc')[0]![3]).toBeGreaterThan(30 / 80);
+    wipe(); effects.hit(124, 291, 1, false, 19); effects.missile(124, 291, 19, false); effects.draw(0);
+    expect(sprites('fx', 'shock')).toHaveLength(2);
+  });
+
+  it('retains bodies and queen impacts at x4 and in a full pool even with all new ids', () => {
+    const { draw, shots, effects, wipe, sprites } = setup();
+    for (const n of [2, 200, TUNING.maxProjectiles]) {
+      const p = pool(...Array(n).fill(MISSILE));
+      effects.beginFrame(n === 2 ? 4 : 1, 0, false, n > 160);
+      shots.quiet = effects.quiet;
+      for (let i = 0; i < 3; i++) {
+        wipe(); draw(p); effects.draw(0.016);
+        expect(sprites('shots', 'missile')).toHaveLength(n);
+        expect(sprites('ground', 'smoke')).toHaveLength(0);
+        expect(sprites('fx', 'shock')).toHaveLength(0);
+        for (let j = 0; j < n; j++) p.id[j]! += n;
+      }
+      shots.clear();
+    }
+    const p = pool(QUEEN); draw(p); p.count = 0; draw(p); effects.draw(0);
+    expect(sprites('fx', 'shock')).toHaveLength(1);
+  });
+
+  it('keeps a queen shock on the true splash centre and skips discarded missiles', () => {
+    const { sprites, wipe, effects, draw } = setup(), p = pool(MISSILE, QUEEN);
+    effects.beginFrame(2); draw(p);
+    effects.splash(138, 276, 102, 1);
+    p.count = 0; draw(p); effects.draw(0.2);
+    wipe(); effects.draw(0);
+    expect(sprites('fx', 'shock')).toHaveLength(1);
+    expect(sprites('fx', 'shock')[0]!.slice(1, 4)).toEqual([138, 276, 102 / 80]);
+  });
+
+  it('spins a bouncing slug without another launch and sparks exactly three times', () => {
+    const { shots, effects, layers, sprites } = setup(), p = pool(BOUNCE), launch = vi.fn();
+    for (let i = 0; i < 2; i++) shots.draw(p, 1, 0.02, launch);
+    expect(launch).not.toHaveBeenCalled();
+    const [a, b] = sprites('shots', 'slug');
+    expect(a![5]).not.toBe(b![5]);
+    expect(layers.trails.line.mock.calls[0]![2]).toBe(334);
+    effects.bounce(100, 120, 1); effects.draw(0);
+    expect(sprites('fx', 'star')).toHaveLength(1);
+    expect(sprites('fx', 'ring')).toHaveLength(1);
+    expect(layers.fx.line).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('weapon sizes', () => {
+  it('scales the rock, teeth and rocket from the supplied stats', () => {
+    const { shots, draw, sprites } = setup(), p = pool(BOULDER, BLADE, ROCKET);
+    shots.roll = 44; shots.blade = 37; shots.splash = 54; draw(p);
+    shots.roll = 120; shots.blade = 110; shots.splash = 129.6; draw(p);
+    expect(sprites('shots', 'boulder')[0]![3] * 96).toBeCloseTo(44);
+    expect(sprites('shots', 'armouredRock')[0]![3] * 96).toBeCloseTo(120);
+    expect(sprites('shots', 'blade')[0]![3] * 48).toBeCloseTo(37);
+    expect(sprites('shots', 'saw')[0]![3] * 48).toBeCloseTo(110);
+    const [small, large] = sprites('shots', 'rocket');
+    expect(large![3] / small![3]).toBeCloseTo(129.6 / 54);
+  });
+
+  it('keeps the pull and blast rims at their radius even under load', () => {
+    const { board, effects, sprites, wipe } = setup();
+    const f = Float64Array.of(120);
+    new Ground(atlas, board).draw({ count: 1, capacity: 1, kind: Uint16Array.of(2), x: f, y: f, radius: f, remaining: Uint16Array.of(90) }, 0, 0.2);
+    expect(sprites('fx', 'ring')[0]![3]).toBe(1.5);
+    wipe(); effects.beginFrame(4, 30); effects.splash(120, 120, 120, 1); effects.draw(0.146);
+    wipe(); effects.draw(0);
+    expect(sprites('fx', 'ring')[0]![3] * 80).toBeCloseTo(120, 0);
+  });
+
+  it('narrows each lightning jump and starts a fresh bolt at full width', () => {
+    const { layers, board } = setup(), arcs = new Arcs(atlas, board);
+    for (let i = 0; i < 4; i++) arcs.lightning(10, i * 40, 100, i * 40 + 40, 100, 1, i % 3 === 0);
+    arcs.draw(0);
+    const widths = layers.fx.line.mock.calls.filter((_, i) => i % 6 === 0).map(c => c[5]);
+    expect(widths[0]).toBeGreaterThan(widths[1]!);
+    expect(widths[1]).toBeGreaterThan(widths[2]!);
+    expect(widths[3]).toBe(widths[0]);
+  });
+
+  it('draws the full flame reach and follows a fourth target when a card adds a cone', () => {
+    const { board, layers, effects } = setup(), beams = new Beams(atlas, board, effects);
+    const w: WeaponState = { weapon: 'scorch-jet', rank: 1, ramp: 0, cooldown: 0, targets: [1, 2, 3, 4], end: null };
+    const enemies = { find: (id: number) => ({ x: 302 + (id - 2.5) * 100, y: 690 }) } as unknown as Enemies;
+    beams.jets = 4; beams.half = 0.3; beams.far = 460;
+    beams.draw([w], enemies, TUNING.gun, 0, 0.016);
+    expect(layers.fx.quad).toHaveBeenCalledTimes(12);
+    const [, , , , , x, y] = layers.fx.quad.mock.calls[0]!;
+    expect(Math.hypot(x - TUNING.gun.x, y - TUNING.gun.y)).toBeCloseTo(790);
+  });
+
+  it('keeps the aimed beam, splits to other targets and grows with tier', () => {
+    const { board, layers, effects, wipe } = setup(), beams = new Beams(atlas, board, effects);
+    const w: WeaponState = { weapon: 'lance-laser', rank: 1, ramp: 1, cooldown: 0, targets: [1, 2, 3], end: { x: 302, y: 250 } };
+    const enemies = { find: (id: number) => ({ x: id === 1 ? 302 : id * 50, y: 250, size: 10 }) } as unknown as Enemies;
+    const draw = (tier: number) => {
+      wipe(); beams.tier = tier; beams.draw([w], enemies, TUNING.gun, 0, 0);
+      expect(layers.fx.line).toHaveBeenCalledTimes(9);
+      return layers.fx.line.mock.calls[0]![5];
+    };
+    expect(draw(7)).toBeGreaterThan(draw(1));
+  });
+});
+
+it.each(BOOST_IDS)('flies, announces and expires %s, including a paused catch', id => {
+  const { board, effects, sprites, wipe, layers } = setup();
+  const heart = { x: 270, y: 860 }, boost = new Boost(atlas, board, new Lettering(atlas), heart);
+  const b: BoostState = { boost: id, x: 400, y: 200, wait: 60, flight: 60, left: 120, total: 120 };
+  boost.draw(b, 0, 0, false);
+  expect(sprites('marks', 'capsule')[0]!.slice(1, 3)).toEqual([400, 200]);
+  b.wait = 30; wipe(); boost.draw(b, 0, 0, false);
+  expect(sprites('marks', 'capsule')[0]![2]).toBeLessThan(530);
+  b.wait = 0; wipe(); boost.catch(id, effects, false); boost.draw(b, 0, 0, false);
+  expect(layers.marks.sprite.mock.calls.slice(1).map(([pic]) => name(pic).slice(4)).join('')).toBe(BOOST[id].name.replace(' ', ''));
+  expect(sprites('fx', 'glow')[0]![6]).toBe(BOOST[id].tint);
+  boost.draw(b, 0, 2, false); b.left = 0; wipe(); boost.draw(b, 0, 0, false);
+  expect(layers.marks.sprite).not.toHaveBeenCalled();
+  expect(layers.fx.sprite).not.toHaveBeenCalled();
+});

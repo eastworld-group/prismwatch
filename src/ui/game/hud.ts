@@ -1,3 +1,5 @@
+import { BOOST } from '../../render/game/boost';
+import type { BoostId, BoostState } from '../../contracts/sim';
 import { SPEEDS, type SimState, type SkillId, type UiActions, type UiInfo, type WeaponId } from '../../contracts';
 import { ROADS, ROBOTS, TUNING } from '../../data';
 import { bar, button, h, memo, pic, setClass, setShown, setText } from './dom';
@@ -79,6 +81,45 @@ function skillButton(onPress: () => void) {
   };
 }
 
+const SYMBOL: Record<BoostId, string> = {
+  overdrive: 'M3 4l7 8-7 8M12 4l7 8-7 8',
+  ricochet: 'M3 18l8-13 5 13 5-8M15 11l6-1 1 6',
+  freeze: 'M12 2v20M3 7l18 10M3 17L21 7M8 4l4 3 4-3M8 20l4-3 4 3',
+  rain: 'M5 3v10m-3-3 3 4 3-4M12 8v12m-3-3 3 4 3-4M19 3v10m-3-3 3 4 3-4',
+};
+const LEVELS = Array.from({ length: 101 }, (_, i) => `scaleX(${i / 100})`);
+
+/** Just above the Power Shot arc. The same pill is used on the test page. */
+export function boostPill() {
+  const icon = h('span'), fill = h('i'), track = h('span', '', fill);
+  const el = h('span', 'pw-boost', icon, track);
+  el.style.cssText = 'position:absolute;left:50%;bottom:calc(var(--field-h) * .205 - var(--sb, 0px) - .4em);transform:translateX(-50%);align-items:center;gap:.32em;padding:.14em .48em .14em .32em;width:clamp(72px,23%,120px);border:1px solid currentColor;border-radius:2em;background:#0a181df2;pointer-events:none;z-index:1';
+  icon.style.cssText = 'display:flex;width:1.15em;height:1.15em';
+  track.style.cssText = 'flex:1;height:.38em;border-radius:1em;overflow:hidden;background:#36515a';
+  fill.style.cssText = 'display:block;height:100%;background:currentColor;transform-origin:left';
+  el.setAttribute('role', 'meter');
+  el.setAttribute('aria-valuemin', '0');
+  el.setAttribute('aria-valuemax', '100');
+  const show = memo((id: BoostId | null) => {
+    el.hidden = !id;
+    el.style.display = id ? 'flex' : 'none';
+    if (!id) return;
+    el.setAttribute('aria-label', BOOST[id].name);
+    el.style.color = '#' + BOOST[id].tint.toString(16);
+    icon.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 24 24" aria-hidden="true"><path d="${SYMBOL[id]}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  });
+  const level = memo((percent: number) => {
+    fill.style.transform = LEVELS[percent]!;
+    el.setAttribute('aria-valuenow', String(percent));
+  });
+  show(null);
+  return { el, update(state: BoostState | null) {
+    if (!state || state.wait > 0 || state.left <= 0) { show(null); return; }
+    show(state.boost);
+    level(Math.min(100, Math.ceil(100 * state.left / Math.max(1, state.total))));
+  } };
+}
+
 export function createHud(actions: UiActions): Hud {
   const wave = h('span', 'pw-label'), track = waveTrack();
   const chip = h('span', 'pw-road-chip');
@@ -137,7 +178,8 @@ export function createHud(actions: UiActions): Hud {
   const skill = skillButton(useSkill);
   const tools = h('div', 'pw-tools', speed);
   const showSkill = memo((show: boolean) => { if (show) tools.append(skill.el); else skill.el.remove(); });
-  const bottom = h('div', 'pw-bottom', h('div', 'pw-loadout', plan, slots), tools);
+  const boost = boostPill();
+  const bottom = h('div', 'pw-bottom', boost.el, h('div', 'pw-loadout', plan, slots), tools);
   const alarm = h('div', 'pw-alarm');
   alarm.setAttribute('role', 'status');
 
@@ -162,6 +204,7 @@ export function createHud(actions: UiActions): Hud {
   return {
     top, pause, bottom, alarm, scar, useSkill,
     update(state, info) {
+      boost.update(state.boost);
       setWave(`${state.boss && !state.boss.mini ? 'Boss' : 'Wave'} ${state.wave}`);
       track.setWave(state.stops, state.wave);
       setPlan(state.plan);
@@ -213,6 +256,7 @@ export function createHud(actions: UiActions): Hud {
       }
     },
     reset() {
+      boost.update(null);
       ready = false;
       showSkill(false);
       setPlan(null);

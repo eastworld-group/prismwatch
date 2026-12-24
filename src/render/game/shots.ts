@@ -7,25 +7,32 @@ import { WEAPONS } from '../../data/weapons';
 import type { CardEffect } from '../../contracts/content';
 import { JOIN } from './aim';
 import type { Atlas } from './atlas';
-import { AMBER, BLUE, GREEN, type Layers, type Pic, WHITE, WORLD } from './paint';
+import type { Effects } from './effects';
+import { AMBER, BLUE, GREEN, type Layers, type Pic, settings, WHITE, WORLD } from './paint';
 
 export const CHARGE = PROJECTILE_KINDS.indexOf('charge'), DRONE = PROJECTILE_KINDS.indexOf('drone'), BOLT = PROJECTILE_KINDS.indexOf('bolt'), SLUG = PROJECTILE_KINDS.indexOf('slug'), BLADE = PROJECTILE_KINDS.indexOf('blade'), BOULDER = PROJECTILE_KINDS.indexOf('boulder'), ROCKET = PROJECTILE_KINDS.indexOf('rocket');
 
+export const MISSILE = PROJECTILE_KINDS.indexOf('missile'), MINI = PROJECTILE_KINDS.indexOf('mini-missile'), QUEEN = PROJECTILE_KINDS.indexOf('queen'), BOUNCE = PROJECTILE_KINDS.indexOf('bounce');
+export const swarm = (kind: number) => kind === MISSILE || kind === MINI || kind === QUEEN;
+
+export const bladePic = (atlas: Atlas, across: number): Pic => across >= 80 ? atlas.saw : across >= 49 ? atlas.cutter : atlas.blade;
+export const rocketScale = (radius: number): number => radius / 51;
+
 // The live sim exposes the firing slot. Staged previews have only kind and position.
-type SourcedPool = ProjectilePool & { readonly source?: Uint16Array };
+type SourcedPool = ProjectilePool & { readonly source?: Uint16Array; readonly previewWidth?: Float32Array };
 const PARTNER_KIND: Partial<Record<WeaponId, number>> = {
   'seeker-missiles': PROJECTILE_KINDS.indexOf('missile'), 'siege-rocket': PROJECTILE_KINDS.indexOf('rocket'),
   'gravity-charge': CHARGE, 'buzz-blade': BLADE,
 };
 
 function fromPartner(pool: SourcedPool, i: number, slot: number, weapon: WeaponId): boolean {
-  if (pool.kind[i] !== PARTNER_KIND[weapon]) return false;
+  if (pool.kind[i] !== PARTNER_KIND[weapon] && !(pool.kind[i] === QUEEN && weapon === 'seeker-missiles')) return false;
   if (pool.source) return pool.source[i] === slot;
   const origin = pool.kind[i] === BLADE ? TUNING.gun : TUNING.racks[0]!;
   return Math.abs(pool.prevX[i]! - origin.x) < 65 && Math.abs(pool.prevY[i]! - origin.y) < 65;
 }
 
-const POINTS = 10;
+const POINTS = 12;
 /** Trails that may go on glowing after their missile is gone. */
 const EMBERS = 120;
 const FADE = 0.14;
@@ -41,9 +48,13 @@ const LOOK = [
   { gap: 9, width: 9, tint: AMBER, hot: 0xfff0c0, flame: 0.3 },
   { gap: 9, width: 0, tint: BLUE, hot: 0xd6f1ff, flame: 0 },
   { gap: 12, width: 34, tint: 0xc98a4a, hot: 0xffd9a0, flame: 0 },
+  { gap: 6, width: 7, tint: AMBER, hot: 0xfffbd6, flame: 0 },
+  { gap: 12, width: 14, tint: GREEN, hot: 0xffedac, flame: 0.7 },
 ] as const;
 
 const DEFS = new Map(WEAPONS.map((w) => [w.id, w])), CARD = new Map(CARDS.map((c) => [c.id, c.effect]));
+const ROCKET_RADIUS = DEFS.get('siege-rocket')!.ranks[0]!.stats['splash']!;
+const GRAVITY = DEFS.get('gravity-charge')!.ranks[0]!.stats['splash']!;
 /** One number of a weapon as the rules use it now, with everything from gear and cards: all additions first, then the factors. */
 export function weaponNumber({ weapons, config, cards }: Readonly<SimState>, weapon: WeaponId, key: string): number {
   const held = weapons.find((w) => w.weapon === weapon);
@@ -58,58 +69,98 @@ export function weaponNumber({ weapons, config, cards }: Readonly<SimState>, wea
   return sum * mul;
 }
 
-interface ShotView { id: EntityId; kind: number; x: number; y: number; turn: number; seen: number; age: number; fade: number; /** From the robot's gun, not from the wall. */ own: boolean; partner: boolean; offsetX: number; offsetY: number; n: number; head: number; readonly tx: Float32Array; readonly ty: Float32Array }
+interface ShotView { id: EntityId; target: EntityId; kind: number; x: number; y: number; turn: number; age: number; fade: number; /** From the robot's gun, not from the wall. */ own: boolean; partner: boolean; offsetX: number; offsetY: number; n: number; head: number; readonly tx: Float32Array; readonly ty: Float32Array }
 
 export class Shots {
-  private readonly views = new Map<EntityId, ShotView>();
-  private readonly embers: ShotView[] = [];
-  private readonly spare: ShotView[] = [];
+  // Reindex the previous frame by id. The sim swaps slots as shots land.
+  private readonly heads = new Int32Array(TUNING.maxProjectiles);
+  private readonly next = new Int32Array(TUNING.maxProjectiles);
+  private readonly views: (ShotView | undefined)[] = new Array(TUNING.maxProjectiles);
+  private readonly live: ShotView[] = new Array(TUNING.maxProjectiles);
+  private count = 0;
+  private readonly embers: ShotView[] = new Array(EMBERS);
+  private fading = 0;
+  private readonly spare: ShotView[] = Array.from({ length: TUNING.maxProjectiles + EMBERS }, () => ({
+    id: 0, target: 0, kind: 0, x: 0, y: 0, turn: 0, age: 0, fade: 1, own: false, partner: false,
+    offsetX: 0, offsetY: 0, n: 0, head: 0, tx: new Float32Array(POINTS), ty: new Float32Array(POINTS),
+  }));
   private readonly bodies: readonly Pic[];
-  private frame = 0;
-  /** Across the teeth, in field units. */
   blade = 48;
+  roll = 96;
+  splash = ROCKET_RADIUS;
+  gravity = GRAVITY;
+  quiet = false;
+  calm = false;
   // Working copy of one trail, tail first.
   private readonly px = new Float32Array(POINTS + 1);
   private readonly py = new Float32Array(POINTS + 1);
 
-  constructor(private readonly atlas: Atlas, private readonly layers: Layers) {
+  constructor(private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects?: Effects) {
     this.bodies = PROJECTILE_KINDS.map((k) => k === 'bounce' ? atlas.slug : k === 'queen' ? atlas.missile : atlas[k]);
   }
 
+  sizeFrom(state: Readonly<SimState>): void {
+    this.blade = weaponNumber(state, 'buzz-blade', 'width') || 48;
+    this.roll = weaponNumber(state, 'siege-rocket', 'roll') || 96;
+    this.splash = weaponNumber(state, 'siege-rocket', 'splash') || ROCKET_RADIUS;
+    this.gravity = weaponNumber(state, 'gravity-charge', 'splash') || GRAVITY;
+  }
+
   clear(): void {
-    this.views.clear();
-    this.embers.length = 0;
+    for (let i = 0; i < this.count; i++) this.spare.push(this.live[i]!);
+    for (let i = 0; i < this.fading; i++) this.spare.push(this.embers[i]!);
+    this.fading = this.count = 0;
   }
 
   get tracked(): number {
-    return this.views.size;
+    return this.count;
+  }
+
+  private match(pool: ProjectilePool): void {
+    const { heads, next, views } = this;
+    heads.fill(-1);
+    for (let i = 0; i < pool.count; i++) {
+      const key = pool.id[i]! % heads.length;
+      next[i] = heads[key]!;
+      heads[key] = i;
+      views[i] = undefined;
+    }
+    for (let i = 0; i < this.count; i++) {
+      const v = this.live[i]!;
+      let slot = heads[v.id % heads.length]!;
+      while (slot >= 0 && pool.id[slot] !== v.id) slot = next[slot]!;
+      if (slot >= 0) { views[slot] = v; continue; }
+      if (swarm(v.kind)) this.effects?.missile(v.x, v.y, v.target, v.kind === QUEEN);
+      if (this.fading < EMBERS && v.kind !== BOUNCE && v.kind !== BLADE) this.embers[this.fading++] = v;
+      else this.spare.push(v);
+    }
+    this.count = pool.count;
   }
 
   draw(pool: ProjectilePool, alpha: number, dt: number, launched: (x: number, y: number, kind: number, partner?: boolean) => void, muzzle?: Point, partnerSlot = -1, partnerMuzzle?: Point, partnerWeapon?: WeaponId): void {
-    const frame = ++this.frame, { views, layers, atlas } = this;
+    this.match(pool);
+    const { views, layers, atlas } = this, { source, previewWidth } = pool as SourcedPool;
+    const quiet = this.quiet || pool.count > 160;
     // Past a few hundred, trails are drawn with fewer pieces. In such a crowd nobody can tell.
     const step = pool.count > 380 ? 3 : pool.count > 160 ? 2 : 1;
     // Many trails lie on top of each other and add up, so each one gets dimmer.
     const light = pool.count > 60 ? Math.max(0.42, 1 - (pool.count - 60) / 260) : 1;
     for (let i = 0; i < pool.count; i++) {
       const id = pool.id[i]!, px = pool.prevX[i]!, py = pool.prevY[i]!, vx = pool.vx[i]!, vy = pool.vy[i]!;
-      let x = pool.x[i]!, y = pool.y[i]!, v = views.get(id), fresh = false;
+      let x = pool.x[i]!, y = pool.y[i]!, v = views[i], fresh = false;
       if (v) {
         if (Math.abs(x - px) + Math.abs(y - py) < 90) { x = px + (x - px) * alpha; y = py + (y - py) * alpha; }
       } else {
-        v = this.spare.pop() ?? { id: 0, kind: 0, x: 0, y: 0, turn: 0, seen: 0, age: 0, fade: 1, own: false, partner: false, offsetX: 0, offsetY: 0, n: 0, head: 0, tx: new Float32Array(POINTS), ty: new Float32Array(POINTS) };
-        v.id = id; v.kind = pool.kind[i]!; v.n = v.head = 0; v.age = 0; v.fade = 1;
-        // Without its source, as in staged previews: its path leads back to the gun. A wall gun stands beside that line.
-        const { source } = pool as SourcedPool;
+        v = this.spare.pop()!;
+        v.id = id; v.kind = pool.kind[i]!; v.n = v.head = 0; v.age = v.turn = 0; v.fade = 1;
         v.own = source ? source[i] === 0 : Math.abs((x - TUNING.gun.x) * vy - (y - TUNING.gun.y) * vx) < 14 * Math.hypot(vx, vy);
-        views.set(id, v);
         v.partner = false;
         if (partnerMuzzle && partnerWeapon && fromPartner(pool, i, partnerSlot, partnerWeapon)) {
           v.partner = true;
           v.offsetX = partnerMuzzle.x - x;
           v.offsetY = partnerMuzzle.y - y;
           launched(partnerMuzzle.x, partnerMuzzle.y, v.kind, true);
-        } else launched(x, y, v.kind);
+        } else if (v.kind !== BOUNCE && !previewWidth && dt > 0) launched(x, y, v.kind);
         fresh = true;
       }
       if (v.partner) {
@@ -117,66 +168,78 @@ export class Shots {
         const remaining = Math.max(0, 1 - v.age / 0.1);
         x += v.offsetX * remaining * remaining;
         y += v.offsetY * remaining * remaining;
-      } else if ((v.kind === SLUG || v.kind === BLADE || v.kind === BOULDER) && v.own && muzzle) {
+      } else if (!previewWidth && (v.kind === SLUG || v.kind === BLADE || v.kind === BOULDER || v.kind === MISSILE || v.kind === QUEEN) && v.own && muzzle) {
         const dx = x - TUNING.gun.x, dy = y - TUNING.gun.y, off = 1 - Math.sqrt(dx * dx + dy * dy) / JOIN;
         if (off > 0) { x += (muzzle.x - TUNING.gun.x) * off; y += (muzzle.y - TUNING.gun.y) * off; }
       }
       if (fresh) this.remember(v, x, y);
-      v.seen = frame; v.x = x; v.y = y; v.age += dt;
+      this.live[i] = v; v.target = pool.target[i]!; v.x = x; v.y = y; v.age += dt;
       if (vx !== 0 || vy !== 0) v.turn = Math.atan2(vy, vx) + Math.PI / 2;
       const look = LOOK[v.kind]!, last = (v.head + POINTS - 1) % POINTS, dx = x - v.tx[last]!, dy = y - v.ty[last]!;
       if (dx * dx + dy * dy >= look.gap * look.gap * WORLD * WORLD) this.remember(v, x, y);
 
-      this.trail(v, 1, step, light);
-      const body = this.bodies[v.kind]!, back = body.h * 0.46 * WORLD, bx = x - Math.sin(v.turn) * back, by = y + Math.cos(v.turn) * back;
-      const flick = 0.85 + 0.15 * Math.sin(v.age * 70 + id);
-      if (v.kind === BOLT) {
+      this.trail(v, 1, step, light, quiet);
+      const body = this.bodies[v.kind]!, width = previewWidth?.[i];
+      const flick = this.calm ? 1 : 0.88 + 0.12 * Math.sin(v.age * 49 + id);
+      if (swarm(v.kind) || v.kind === ROCKET) {
+        const heavy = v.kind === ROCKET, big = v.kind === QUEEN;
+        // Wall guns have their own blasts and never inherit the handheld rocket's size.
+        const wall = source && source[i]! >= WEAPONS.length;
+        const size = heavy && !wall ? rocketScale(width || this.splash) : v.kind === MINI ? 0.52 : big ? WORLD * 2.2 : WORLD;
+        const flame = size * flick, back = size * 19;
+        const bx = x - Math.sin(v.turn) * back, by = y + Math.cos(v.turn) * back;
+        layers.trails.sprite(atlas.flame, bx, by, (big ? 0.66 : 0.5) * size, 0.4 * flame, v.turn + Math.PI, 0xffad35, 1);
+        if (!quiet || big || heavy) layers.trails.sprite(atlas.glow, bx, by, 0.28 * flame, 0.47 * flame, v.turn, 0xfff7b0, 0.92);
+        layers.shots.sprite(body, x, y, size, size, v.turn, WHITE, 1);
+      } else if (v.kind === BOUNCE) {
+        const tx = x - Math.sin(v.turn) * 34, ty = y + Math.cos(v.turn) * 34;
+        layers.trails.line(atlas.soft, tx, ty, x, y, 3, 16, 0xff8d2c, 0, 1);
+        layers.trails.line(atlas.soft, tx, ty, x, y, 1, 7, look.hot, 0, 1);
+        layers.shots.sprite(body, x, y, 0.95, 0.95, v.age * 29 + id, WHITE, 1);
+        layers.fx.sprite(atlas.glow, x, y, 0.45, 0.45, 0, AMBER, 0.78);
+      } else if (v.kind === BOLT) {
         // Hostile: over every weapon effect, and never faded.
         const beat = 1 + 0.12 * Math.sin(v.age * 26 + id);
         layers.foeLight.sprite(atlas.glow, x, y, 0.5 * beat, 0.5 * beat, 0, 0xff3a2a, 0.8);
         layers.foes.sprite(body, x, y, beat * WORLD, beat * WORLD, v.turn, WHITE, 1);
       } else if (v.kind === BLADE) {
         // Its path is straight, so its trail is one streak: long when it is fast, gone where it turns round.
-        const k = this.blade / 48, speed = Math.hypot(vx, vy) || 1, tail = Math.min(110, speed * 4.5), tx = x - (vx / speed) * tail, ty = y - (vy / speed) * tail, spin = v.age * 26 + id;
+        const across = width || this.blade, k = across / 48, speed = Math.hypot(vx, vy) || 1, tail = Math.min(110, speed * 4.5), tx = x - (vx / speed) * tail, ty = y - (vy / speed) * tail, spin = v.age * 26 + id;
         layers.trails.line(atlas.soft, tx, ty, x, y, 26 * k, 62 * k, look.tint, 0, 0.8); layers.trails.line(atlas.soft, tx, ty, x, y, 14 * k, 30 * k, look.hot, 0, 0.6);
         layers.trails.sprite(atlas.glow, x, y, 0.95 * k, 0.95 * k, 0, look.tint, 0.7);
-        layers.shots.sprite(body, x, y, k, k, spin, WHITE, 1);
+        layers.shots.sprite(bladePic(atlas, across), x, y, k, k, spin, WHITE, 1);
         layers.fx.sprite(atlas.ring, x, y, 0.3 * k, 0.3 * k, 0, look.hot, 0.6);
       } else if (v.kind === BOULDER) {
         // It rolls the way it goes, and shakes dust off.
-        const side = vx < 0 ? -1 : 1, puff = v.age * 5 % 1;
-        layers.shots.sprite(atlas.smoke, x - Math.sin(id + Math.floor(v.age * 5)) * 26, y + 46 + puff * 34, 0.9 + puff, 0.9 + puff, id, 0xb79a7e, 0.55 * (1 - puff));
-        layers.shots.sprite(body, x, y, 1, 1, side * v.age * 7, WHITE, 1);
+        const across = width || this.roll, k = across / 96, side = vx < 0 ? -1 : 1, puff = v.age * 5 % 1;
+        if (!quiet && !width) layers.ground.sprite(atlas.smoke, x - Math.sin(id + Math.floor(v.age * 5)) * 26 * k, y + (46 + puff * 34) * k, (0.9 + puff) * k, (0.9 + puff) * k, id, 0xb79a7e, 0.55 * (1 - puff) * settings.effects);
+        layers.shots.sprite(across >= 86 ? atlas.armouredRock : body, x, y, k, k, side * v.age * 7, WHITE, 1);
       } else if (v.kind === CHARGE && v.own) {
         // The main gun throws a black hole: a dark ball in a bright rim, with two rings that turn against each other.
-        const beat = 1 + 0.06 * Math.sin(v.age * 14);
+        const k = this.gravity / GRAVITY, beat = k * (1 + 0.06 * Math.sin(v.age * 14));
         layers.trails.sprite(atlas.glow, x, y, 1.5 * beat, 1.5 * beat, 0, 0x9a5cff, 0.9);
-        layers.shots.sprite(atlas.glow, x, y, 0.75, 0.75, 0, 0x0a0418, 1); layers.shots.sprite(atlas.glow, x, y, 0.6, 0.6, 0, 0x0a0418, 1);
+        layers.shots.sprite(atlas.glow, x, y, 0.75 * k, 0.75 * k, 0, 0x0a0418, 1); layers.shots.sprite(atlas.glow, x, y, 0.6 * k, 0.6 * k, 0, 0x0a0418, 1);
         layers.fx.sprite(atlas.ring, x, y, 0.36 * beat, 0.36 * beat, 0, 0xf0dcff, 0.95);
-        layers.fx.sprite(atlas.ring, x, y, 0.78, 0.2, v.age * 5, 0xc79bff, 0.9); layers.fx.sprite(atlas.ring, x, y, 0.72, 0.16, 1.2 - v.age * 4, 0x8fd8ff, 0.8);
+        layers.fx.sprite(atlas.ring, x, y, 0.78 * k, 0.2 * k, v.age * 5, 0xc79bff, 0.9); layers.fx.sprite(atlas.ring, x, y, 0.72 * k, 0.16 * k, 1.2 - v.age * 4, 0x8fd8ff, 0.8);
       } else if (v.kind === CHARGE) {
         layers.trails.sprite(atlas.glow, x, y, 0.7 * WORLD * flick, 0.7 * WORLD * flick, 0, BLUE, 0.9);
-        layers.shots.sprite(body, x, y, WORLD, WORLD, v.age * 9, WHITE, 1);
+        layers.shots.sprite(body, x, y, WORLD * this.gravity / GRAVITY, WORLD * this.gravity / GRAVITY, v.age * 9, WHITE, 1);
       } else {
+        const back = body.h * 0.46 * WORLD, bx = x - Math.sin(v.turn) * back, by = y + Math.cos(v.turn) * back;
         layers.trails.sprite(atlas.glow, bx, by, look.flame * 0.62 * WORLD * flick, look.flame * WORLD * flick, v.turn, look.hot, 0.95);
         const bank = v.kind === DRONE ? Math.sin(v.age * 9 + id) * 0.25 : 0;
-        // Fired from his own gun it is the giant one.
-        const size = v.kind === ROCKET && v.own ? 3 * WORLD : WORLD;
-        layers.shots.sprite(body, x, y, size, size, v.turn + bank, WHITE, 1);
+        layers.shots.sprite(body, x, y, WORLD, WORLD, v.turn + bank, WHITE, 1);
       }
     }
-    for (const [id, v] of views) if (v.seen !== frame) {
-      views.delete(id);
-      if (this.embers.length < EMBERS) this.embers.push(v); else this.spare.push(v);
-    }
     let kept = 0;
-    for (const v of this.embers) {
+    for (let i = 0; i < this.fading; i++) {
+      const v = this.embers[i]!;
       v.fade -= dt / FADE;
       if (v.fade <= 0) { this.spare.push(v); continue; }
-      this.trail(v, v.fade, step, light);
+      this.trail(v, v.fade, step, light, quiet);
       this.embers[kept++] = v;
     }
-    this.embers.length = kept;
+    this.fading = kept;
   }
 
   private remember(v: ShotView, x: number, y: number): void {
@@ -186,8 +249,23 @@ export class Shots {
   }
 
   /** One ribbon from tail to nose. Neighbouring pieces share their corners, so curves show no gaps. */
-  private trail(v: ShotView, fade: number, step: number, light: number): void {
-    if (v.kind === BLADE) return;
+  private trail(v: ShotView, fade: number, step: number, light: number, quiet: boolean): void {
+    if (v.kind === BLADE || v.kind === BOUNCE) return;
+    if (swarm(v.kind)) {
+      const { trails, ground } = this.layers, { smoke, soft } = this.atlas;
+      const size = v.kind === QUEEN ? 1.65 : v.kind === MINI ? 0.72 : 1;
+      // A short hot wake, then soft puffs left at turns along the path.
+      const last = (v.head + POINTS - 1) % POINTS;
+      const back = Math.min(24 * size, 12 * v.n);
+      trails.line(soft, v.tx[last]! - Math.sin(v.turn) * back, v.ty[last]! + Math.cos(v.turn) * back, v.x, v.y, 4 * size, 12 * size, 0xffbc61, 0, 0.68 * fade * light);
+      if (quiet) return;
+      for (let k = v.n; k > 0; k--) {
+        const at = (v.head + POINTS - k) % POINTS, f = (POINTS + 1 - k) / POINTS;
+        const scale = (0.64 - 0.34 * f + 0.2 * (1 - fade)) * size;
+        ground.sprite(smoke, v.tx[at]!, v.ty[at]!, scale, scale, at * 2, 0xdde8d9, f * fade * light * settings.effects * 0.72);
+      }
+      return;
+    }
     const { px, py } = this, { soft } = this.atlas, trails = v.kind === BOLT ? this.layers.foeLight : this.layers.trails, look = LOOK[v.kind]!;
     let n = 0;
     for (let k = v.n; k > 0; k -= step) {

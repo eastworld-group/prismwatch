@@ -1,4 +1,4 @@
-import { AMBER, clamp, lerp, type Painter, type Pic, TINT, WHITE, WORLD } from './paint';
+import { AMBER, clamp, lerp, type Painter, type Pic, settings, TINT, WHITE, WORLD } from './paint';
 import type { Atlas } from './atlas';
 
 export const SPARKS = 420, CHUNKS = 150, POPS = 220;
@@ -7,10 +7,10 @@ interface Spark { x: number; y: number; vx: number; vy: number; age: number; lif
 /** `hot` pieces burn as they fall. */
 interface Chunk { hot: boolean; pic: Pic; layer: Painter; tint: number; fall: number; x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; turn: number; spin: number }
 /** A picture that grows and fades: a flash, a ring, a puff, or the white ghost of something just destroyed. */
-interface Pop { pic: Pic; layer: Painter; x: number; y: number; from: number; to: number; age: number; life: number; tint: number; alpha: number; turn: number; mode: number; hold: number }
+interface Pop { exact: boolean; pic: Pic; layer: Painter; x: number; y: number; from: number; to: number; age: number; life: number; tint: number; alpha: number; turn: number; mode: number; hold: number }
 
 /**
- * Every short-lived bit of light and scrap. Three fixed pools: when one is full the oldest is reused,
+ * Every short-lived bit of light and scrap. Fixed pools: when one is full the oldest is reused,
  * so no number of explosions can slow a phone down.
  */
 export class Effects {
@@ -20,8 +20,15 @@ export class Effects {
   private nextSpark = 0;
   private nextChunk = 0;
   private nextPop = 0;
-  /** What small hits may still add this frame. Deaths and splashes always show. */
+  // Hold ordinary hit flashes until missiles have claimed their impacts.
+  private readonly hits = Array.from({ length: 48 }, () => ({ x: 0, y: 0, target: 0, tint: 0, focused: false, claimed: false }));
+  private hitCount = 0;
   private budget = 0;
+  private readonly beats = Array.from({ length: 24 }, () => ({ x: 0, y: 0, age: 1, radius: 0 }));
+  private beat = 0;
+  private readonly splashes = Array.from({ length: 16 }, () => ({ x: 0, y: 0, radius: 0 }));
+  private splashCount = 0;
+  quiet = false;
   private pace = 1;
   private live = 0;
   private patches = 0;
@@ -36,35 +43,40 @@ export class Effects {
   /** 0 to 1: how fast things are dying. A build that runs wild throws more sparks. */
   wild = 0;
 
-  constructor(private readonly atlas: Atlas, private readonly fx: Painter, private readonly debris: Painter) {
+  constructor(private readonly atlas: Atlas, private readonly fx: Painter, private readonly debris: Painter, private readonly front: Painter = fx) {
     this.chunks = Array.from({ length: CHUNKS }, () => ({ hot: false, pic: atlas.chunk, layer: debris, tint: WHITE, fall: 420, x: 0, y: 0, vx: 0, vy: 0, age: 1, life: 0, size: 0, turn: 0, spin: 0 }));
-    this.pops = Array.from({ length: POPS }, () => ({ pic: atlas.glow, layer: fx, x: 0, y: 0, from: 0, to: 0, age: 1, life: 0, tint: 0, alpha: 0, turn: 0, mode: 0, hold: 0 }));
+    this.pops = Array.from({ length: POPS }, () => ({ exact: false, pic: atlas.glow, layer: fx, x: 0, y: 0, from: 0, to: 0, age: 1, life: 0, tint: 0, alpha: 0, turn: 0, mode: 0, hold: 0 }));
   }
 
   clear(): void {
-    this.live = this.patches = 0;
+    this.live = this.patches = this.hitCount = this.splashCount = 0;
+    for (const b of this.beats) b.age = 1;
     for (const list of [this.sparks, this.chunks, this.pops]) for (const e of list) e.age = e.life = 0;
   }
 
-  beginFrame(pace: number, patches = 0, calm = false): void {
+  beginFrame(pace: number, patches = 0, calm = false, crowded = false): void {
+    this.quiet = crowded || pace >= 3;
+    this.hitCount = this.splashCount = 0;
     this.patches = patches; this.calm = calm;
     this.pace = pace;
     this.blasts = pace < 1.5 ? 8 : 4;
-    this.budget = pace < 1.5 ? 12 : pace < 3 ? 9 : 6;
+    this.budget = this.quiet ? 3 : pace < 1.5 ? 12 : 9;
   }
 
   /** `hold` is the share of its life a pop stays at full strength before it fades. `wait` delays it, in seconds. */
-  pop(pic: Pic, x: number, y: number, from: number, to: number, life: number, tint: number, alpha: number, hold = 0, layer: Painter = this.fx, turn = 0, mode = TINT, wait = 0): void {
+  pop(pic: Pic, x: number, y: number, from: number, to: number, life: number, tint: number, alpha: number, hold = 0, layer: Painter = this.fx, turn = 0, mode = TINT, wait = 0, exact = false): void {
+    if (this.quiet && layer === this.debris && pic === this.atlas.smoke) return;
     const p = this.pops[this.nextPop]!;
     this.nextPop = (this.nextPop + 1) % POPS;
     if (layer === this.fx || layer === this.debris) {
       const strength = this.strength, scale = 0.52 + 0.48 * strength;
-      from *= scale; to *= scale;
-      alpha *= strength * (this.calm ? 0.36 : pic === this.atlas.glow ? 0.42 : 0.76);
+      if (!exact) { from *= scale; to *= scale; }
+      if (layer === this.debris && pic === this.atlas.smoke) alpha *= settings.effects;
+      alpha *= (exact ? Math.max(0.5, strength) : strength) * (this.calm ? 0.36 : pic === this.atlas.glow ? 0.42 : 0.76);
       life *= 0.55 + 0.25 * strength;
     }
     if (p.age >= p.life) this.live++;
-    p.pic = pic; p.layer = layer; p.x = x; p.y = y; p.from = from; p.to = to; p.age = -wait; p.life = life; p.tint = tint; p.alpha = alpha; p.turn = turn; p.mode = mode; p.hold = hold;
+    p.exact = exact; p.pic = pic; p.layer = layer; p.x = x; p.y = y; p.from = from; p.to = to; p.age = -wait; p.life = life; p.tint = tint; p.alpha = alpha; p.turn = turn; p.mode = mode; p.hold = hold;
   }
 
   burst(x: number, y: number, count: number, speed: number, life: number, size: number, tint: number): void {
@@ -106,19 +118,86 @@ export class Effects {
     }
   }
 
-  hit(x: number, y: number, tint: number, focused: boolean): void {
-    if (this.budget <= 0) return;
-    this.budget--;
+  hit(x: number, y: number, tint: number, focused: boolean, target = 0): void {
+    if (this.hitCount >= this.hits.length) return;
+    const h = this.hits[this.hitCount++]!;
+    h.x = x; h.y = y; h.tint = tint; h.focused = focused; h.target = target; h.claimed = false;
+  }
+
+  private flash(x: number, y: number, tint: number, focused: boolean): void {
     this.pop(this.atlas.flare, x, y, (focused ? 0.55 : 0.42) * WORLD, (focused ? 1 : 0.75) * WORLD, 0.11, tint, 1, 0.3, this.fx, Math.random() * 1.5);
     this.burst(x, y, focused ? 4 : 2, 230 * WORLD, 0.22, 3.4 * WORLD, tint);
   }
 
   splash(x: number, y: number, radius: number, tint: number): void {
     // One rim and a soft centre leave the target visible.
-    const k = radius / 80;
-    this.pop(this.atlas.ring, x, y, k * 0.55, k, 0.26, tint, 0.78, 0.15);
+    const at = this.splashes[this.splashCount++ % this.splashes.length]!;
+    at.x = x; at.y = y; at.radius = radius;
+    this.rim(this.atlas.ring, x, y, radius, tint, 0.29);
     this.pop(this.atlas.glow, x, y, radius / 92, radius / 54, 0.19, tint, 0.75, 0.1);
     this.burst(x, y, 7, radius * 4.2, 0.26, 4.5 * WORLD, tint);
+  }
+
+  // A splash can dim in a crowd, but its outer edge still shows what it hit.
+  private rim(pic: Pic, x: number, y: number, radius: number, tint: number, life: number): void {
+    this.pop(pic, x, y, radius / 240, radius / 80, life, tint, 0.9, 0.35, this.fx, 0, TINT, 0, true);
+  }
+
+  bounce(x: number, y: number, tint: number): void {
+    if (!this.calm) this.pop(this.atlas.star, x, y, 1.8, 0.6, 0.15, 0xfff4c4, settings.effects, 0.22, this.front, 0.32);
+    this.rim(this.atlas.ring, x, y, 22, tint, 0.23);
+    this.burst(x, y, 3, 270, 0.28, 4, tint);
+  }
+
+  missile(x: number, y: number, target: number, queen: boolean): void {
+    // The last picture can be several ticks short of contact at high speed.
+    let contact = false;
+    for (let i = 0; i < this.hitCount; i++) {
+      const h = this.hits[i]!;
+      if (h.target !== target || Math.abs(h.x - x) + Math.abs(h.y - y) > 140) continue;
+      contact = true; x = h.x; y = h.y;
+      if (!h.claimed) { h.claimed = true; break; }
+    }
+    if (queen) {
+      let radius = 74, nearest = 90 * 90, cx = x, cy = y;
+      for (let i = 0; i < Math.min(this.splashCount, this.splashes.length); i++) {
+        const s = this.splashes[i]!, d = (s.x - x) ** 2 + (s.y - y) ** 2;
+        if (d < nearest) { nearest = d; radius = s.radius; cx = s.x; cy = s.y; }
+      }
+      x = cx; y = cy;
+      this.rim(this.atlas.shock, x, y, radius, 0xffcd67, 0.48);
+      this.pop(this.atlas.disc, x, y, 0.16, radius / 110, 0.26, 0xff762d, 0.92, 0.12);
+      this.pop(this.atlas.glow, x, y, 0.72, 1.6, 0.28, 0xffebad, 1, 0.18);
+      this.burst(x, y, 14, 385, 0.46, 5, AMBER);
+      return;
+    }
+    // Shots also disappear when a target is lost or a wave clears.
+    if (!contact || this.quiet) return;
+    for (const b of this.beats) {
+      if (b.age >= 0.07 || (b.x - x) ** 2 + (b.y - y) ** 2 > 32 * 32) continue;
+      b.radius = Math.min(39, b.radius + 4);
+      return;
+    }
+    const b = this.beats[this.beat]!;
+    this.beat = (this.beat + 1) % this.beats.length;
+    b.age = 0; b.x = x; b.y = y; b.radius = 17;
+  }
+
+  private impacts(dt: number): void {
+    for (let i = 0; i < this.hitCount && this.budget > 0; i++) {
+      const h = this.hits[i]!;
+      if (!h.claimed) { this.budget--; this.flash(h.x, h.y, h.tint, h.focused); }
+    }
+    this.hitCount = 0;
+    for (const b of this.beats) {
+      if (b.age >= 0.18) continue;
+      const f = b.age / 0.18, k = b.radius / 80, a = (1 - f) * (this.calm ? 0.35 : 0.9);
+      b.age += dt;
+      if (this.quiet) continue;
+      const size = k * (0.55 + 0.55 * Math.sqrt(f));
+      this.fx.sprite(this.atlas.shock, b.x, b.y, size, size, 0, 0xffab48, a);
+      this.front.sprite(this.atlas.disc, b.x, b.y, k * (1 - f), k * (1 - f), 0, 0xffefac, a * settings.effects);
+    }
   }
 
   /** `size` is the enemy's radius. The white ghost, gone in a few frames, is what makes the kill land. */
@@ -215,10 +294,11 @@ export class Effects {
   launch(x: number, y: number, big: boolean, tint: number): void {
     this.pop(this.atlas.glow, x, y, 0.3 * WORLD, (big ? 1 : 0.5) * WORLD, 0.13, tint, 0.9, 0.2);
     if (big) { this.pop(this.atlas.flare, x, y, 0.7 * WORLD, 1.5 * WORLD, 0.12, 0xffe2b0, 1, 0.3); this.jet(x, y + 10, 7, 330 * WORLD, 0.3, 5 * WORLD, 0xff9a4a, Math.PI / 2, 1.3); }
-    this.pop(this.atlas.smoke, x, y + 4, 0.2 * WORLD, (big ? 0.8 : 0.45) * WORLD, 0.4, 0x9fb4bb, 0.45, 0, this.debris);
+    if (!this.quiet) this.pop(this.atlas.smoke, x, y + 4, 0.2 * WORLD, (big ? 0.8 : 0.45) * WORLD, 0.4, 0x9fb4bb, 0.45, 0, this.debris);
   }
 
   draw(dt: number): void {
+    this.impacts(dt);
     const drag = Math.exp(-4.2 * dt), slow = Math.exp(-1.8 * dt), { atlas } = this;
     for (const s of this.sparks) {
       if (s.age >= s.life) continue;
@@ -241,7 +321,8 @@ export class Effects {
       const p = this.pops[(this.nextPop + i) % POPS]!;
       if (p.age >= p.life) continue;
       if (p.age < 0) { p.age += dt; this.live++; continue; }
-      const f = p.age / p.life, open = 1 - (1 - f) * (1 - f) * (1 - f), size = p.from + (p.to - p.from) * open;
+      const f = p.age / p.life, t = p.exact ? Math.min(1, f * 2) : f;
+      const open = 1 - (1 - t) * (1 - t) * (1 - t), size = p.from + (p.to - p.from) * open;
       const fade = f < p.hold ? 1 : 1 - (f - p.hold) / (1 - p.hold);
       p.layer.sprite(p.pic, p.x, p.y, size, size, p.turn, p.tint, p.alpha * fade, p.mode);
       p.age += dt;

@@ -7,24 +7,30 @@
 //       boss&trait=shell|plates|countdown|adapt|blink|descend|helpers|brood|engine|orbit (&main=weapon for adapt)
 //       road&road=quiet|storm (or another RoadId). Add &calm to preview reduced motion.
 //       skill&skill=eclipse
+//       swarm&count=2..12 (freeze=0.8), ricochet, boost&boost=overdrive|ricochet|freeze|rain (catch at 1s), sizes
 // &turrets=missile-rack:20,cold-lamp:5 puts guns on the wall, from the left. In play they shoot.  &main=buzz-blade&blades=2&width=60 throws saws in play
 import type { EnemyId, EnemyPool, ProjectileKind, ProjectilePool, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, TurretId, WeaponId } from '../../contracts';
-import { GROUND_KINDS, PROJECTILE_KINDS } from '../../contracts/sim';
+import { BOOST_IDS, GROUND_KINDS, PROJECTILE_KINDS } from '../../contracts/sim';
 import { BOSS, restingBoss, restingTrait } from '../../data/bosses';
 import { ENEMIES } from '../../data/enemies';
+import { SET_DEFS, TIER_NAMES } from '../../data/items';
 import { ROADS } from '../../data/roads';
 import { TUNING } from '../../data/tuning';
 import { TURRET, TURRETS } from '../../data/turrets';
 import { createFakeSim } from '../../dev/fakeSim';
 import { createSim } from '../../sim';
+import { boostPill } from '../../ui/game/hud';
 import { FixedClock } from '../clock';
 import { bossDefs } from './bosses';
 import { createGameView, setViewSettings } from './index';
 import { previewLoadout, previewMain, previewOutfit } from './preview';
+import { weaponNumber } from './shots';
 
 const query = new URLSearchParams(location.search), scene = query.get('scene') ?? 'play', num = (key: string, or: number) => Number(query.get(key) ?? or);
 /** Partner play uses the live sim for the full arsenal. Other previews use the fake sim or hand-staged scenes. */
 const PLAY = ['play', 'fall', 'landing', 'burst', 'volley', 'beam', 'elite', 'crowd', 'stress', 'fusion'];
+const count = Math.max(2, Math.min(12, Math.round(num('count', 9)) || 9));
+if (scene === 'swarm' && !query.has('items')) query.set('items', 'h' + (count >= 12 ? 7 : count >= 9 ? 6 : Math.min(5, count - 1)));
 const outfit = previewOutfit(query), live = scene === 'play' && !!outfit.partner;
 const WEAPON = (query.get('w') ?? 'scorch-jet') as WeaponId, main = (query.get('main') ?? previewMain(outfit)) as WeaponId;
 const loadout: WeaponId[] = scene === 'fall' || scene === 'landing' || scene === 'burst' ? [] : scene === 'beam' ? ['lance-laser', 'cryo-beam'] : scene === 'weapon' ? [WEAPON] : scene === 'stress' || scene === 'crowd' ? ['lance-laser', 'seeker-missiles', 'cryo-beam'] : [main];
@@ -157,6 +163,97 @@ function weapon(t: number): void {
   }
 }
 
+// ---------- Attack close-ups ----------
+const pill = scene === 'boost' ? boostPill() : null;
+const boost = BOOST_IDS.find(id => id === query.get('boost')) ?? 'overdrive';
+const stage = document.querySelector<HTMLElement>('#stage')!;
+if (pill) stage.append(pill.el);
+
+function capsule(t: number): void {
+  const tick = state.tick, age = (t - 1) % 300;
+  if (age === 0) {
+    state.boost = { boost, x: 411, y: 245, flight: 60, wait: 60, total: 210, left: 210 };
+    emit({ tick, kind: 'boost', boost, x: 411, y: 245, on: false });
+  } else if (state.boost) {
+    const b = state.boost;
+    if (b.wait > 0) {
+      if (!--b.wait) emit({ tick, kind: 'boost', boost, x: gun.x, y: gun.y, on: true });
+    } else if (!--b.left) state.boost = null;
+  }
+}
+
+function swarm(t: number): void {
+  const tick = state.tick, age = (t - 1) % 140, gap = 3, flight = 76;
+  const n = age / gap;
+  if (n < count && Number.isInteger(n)) {
+    const queen = count >= 7 && n === count - 1;
+    const i = put(P, shotOf(queen ? 'queen' : 'missile'), gun.x, gun.y);
+    P.target[i] = E.id[n]!;
+    emit({ tick, kind: 'fire', slot: 0, weapon: 'seeker-missiles', target: P.target[i]! });
+  }
+  for (let i = P.count - 1; i >= 0; i--) {
+    const j = E.id.indexOf(P.target[i]!), f = (age - j * gap) / flight;
+    const x = E.x[j]!, y = E.y[j]!, side = j % 2 ? 1 : -1;
+    if (f >= 1) {
+      hurtAt(j, 16, 'green');
+      if (P.kind[i] === shotOf('queen')) emit({ tick, kind: 'splash', x, y, radius: 94, colour: 'green' });
+      drop(P, i);
+      continue;
+    }
+    // A separate curved path to each machine, alternating sides.
+    const bow = side * (160 - 110 * j / count);
+    P.prevX[i] = P.x[i]!; P.prevY[i] = P.y[i]!;
+    P.x[i] = gun.x + (x - gun.x) * f + bow * 4 * f * (1 - f);
+    P.y[i] = gun.y + (y - gun.y) * f;
+    P.vx[i] = (x - gun.x + bow * 4 * (1 - 2 * f)) / flight;
+    P.vy[i] = (y - gun.y) / flight;
+  }
+}
+
+const chain = [[104, 584], [404, 476], [170, 364], [444, 206], [76, 133]] as const;
+function ricochet(t: number): void {
+  const tick = state.tick, age = (t - 1) % 114, leg = Math.floor(age / 18);
+  if (age % 18 === 0 && leg <= chain.length) {
+    P.count = 0;
+    const from = chain[leg - 1], to = chain[leg], x = from?.[0] ?? gun.x, y = from?.[1] ?? gun.y;
+    if (from) hurtAt(leg - 1, 12, 'green');
+    if (!to) return;
+    if (from) emit({ tick, kind: 'bounce', x, y, colour: 'green' });
+    else emit({ tick, kind: 'fire', slot: 0, weapon: 'popgun', target: E.id[0]! });
+    const i = put(P, shotOf(from ? 'bounce' : 'slug'), x, y);
+    P.vx[i] = (to[0] - x) / 18; P.vy[i] = (to[1] - y) / 18;
+    P.target[i] = E.id[leg]!;
+  }
+  fly();
+}
+
+/** Compare actual rank-one stats from the seven item steps, including the two kinds of blade. */
+function sizes(): void {
+  const widths = new Float32Array(P.capacity);
+  Object.assign(P, { previewWidth: widths });
+  const label = (text: string, x: number, y: number) => {
+    const el = document.createElement('span');
+    el.textContent = text;
+    el.style.cssText = `position:absolute;z-index:1;left:${x / 5.4}%;bottom:calc(var(--field-h) * ${1 - y / 960});transform:translate(-50%,50%);font:bold calc(var(--field-h) * .021) system-ui;color:#fff0bc;text-shadow:0 2px 3px #10151b`;
+    stage.append(el);
+  };
+  const rows = [98, 161, 238, 332, 437, 551, 687];
+  TIER_NAMES.forEach((name, i) => label(name, 36, rows[i]!));
+  for (const [name, x, kind, weapon, key] of [
+    ['Boulder', 141, 'boulder', 'siege-rocket', 'roll'], ['Blade', 257, 'blade', 'buzz-blade', 'width'],
+    ['Saw', 363, 'blade', 'buzz-blade', 'width'], ['Rocket', 480, 'rocket', 'siege-rocket', 'splash'],
+  ] as const) {
+    label(name, x, 38);
+    const build = SET_DEFS.flatMap(set => set.builds).find(b => b.name === name)!;
+    build.steps.forEach(({ effect }, row) => {
+      const i = put(P, shotOf(kind), x, rows[row]!);
+      const weapons = [{ weapon, rank: 1, cooldown: 0, targets: [], ramp: 0, end: null }];
+      widths[i] = weaponNumber({ ...state, weapons, config: { ...config, effects: [effect] } }, weapon, key);
+      P.vy[i] = -0.1;
+    });
+  }
+}
+
 // ---------- The wall and the saws ----------
 /** What a gun can do at its level, from the numbers the rules use. */
 const numbers = ({ turret, level }: { turret: TurretId; level: number }) => { const def = TURRETS.find((d) => d.id === turret)!; return def.steps.reduce<Record<string, number>>((all, s) => (level >= s.level ? { ...all, ...s.stats } : all), { ...def.stats }); };
@@ -268,6 +365,15 @@ function bossTick(t: number): void {
 }
 
 const start = () => {
+  if (scene === 'swarm') for (let j = 0; j < count; j++) {
+    const side = j % 2 ? 1 : -1, pair = Math.floor(j / 2);
+    enemy(j === count - 1 ? H : S, 270 + side * (164 - pair * 26), 152 + pair * 40 + side * 24, 100);
+  }
+  if (scene === 'ricochet') {
+    for (const [x, y] of chain) enemy(S, x, y, 100);
+    state.aim.x = chain[0][0]; state.aim.y = chain[0][1];
+  }
+  if (scene === 'sizes') { sizes(); state.aim.auto = true; }
   if (scene === 'volley') for (let i = 0; i < 9; i++) enemy(i % 4 === 3 ? H : i % 3 === 1 ? M : S, 60 + i * 52, 120 + (i % 3) * 70, 40);
   if (scene === 'beam') { enemy(H, 300, 230, 1e6, true, 0.7); enemy(H, 400, 330, 1e6); for (let i = 0; i < 12; i++) enemy(i % 2 ? M : S, 40 + i * 42, 90 + (i % 4) * 45, 1e6); }
   if (scene === 'elite' || scene === 'core') { enemy(H, 270, 380, 100, true, 0.3); for (let i = 0; i < 8; i++) enemy(i % 2 ? M : S, 60 + i * 60, 200 + (i % 3) * 60, 1e6); }
@@ -296,6 +402,9 @@ function direct(): void {
       emit({ tick, kind: 'wave-start', wave: 4 });
     } else if (t % 240 === 135) emit({ tick, kind: 'road-paid', road: road.id });
   }
+  else if (scene === 'swarm') swarm(t);
+  else if (scene === 'ricochet') ricochet(t);
+  else if (scene === 'boost') capsule(t);
   else if (scene === 'weapon') weapon(t);
   else if (scene === 'ground') { fly(); march(0.2, 120, 600); }
   else if (scene === 'drones') { if (t % 5 === 0 && P.count < 40) { const i = put(P, shotOf('drone'), 238, 784); P.vx[i] = rnd() * 6 - 3; P.vy[i] = -3 - rnd() * 3; } fly(); for (let i = 0; i < P.count; i++) { P.vx[i]! += Math.sin(t * 0.08 + i) * 0.4; } march(0.3, 60, 640); }
@@ -309,7 +418,7 @@ function direct(): void {
   else bossTick(t);
 }
 
-const view = createGameView(document.querySelector<HTMLElement>('#stage')!);
+const view = createGameView(stage);
 const extra = (kind: string) => {
   const tick = state.tick;
   if (kind === 'elite') {
@@ -322,7 +431,7 @@ const extra = (kind: string) => {
   else if (kind === 'wave') events.push({ tick, kind: 'wave-start', wave: 5 });
   else if (kind === 'splash') events.push({ tick, kind: 'splash', x: 270, y: 300, radius: 72, colour: 'red' });
 };
-const still = scene === 'kinds' || scene === 'foes' || scene === 'won' || scene === 'lost', freeze = num('freeze', Infinity);
+const still = scene === 'sizes' || scene === 'kinds' || scene === 'foes' || scene === 'won' || scene === 'lost', freeze = num('freeze', Infinity);
 let queued = false, spent = 0, open = false;
 view.onFrame = (seconds) => {
   events.length = events.length && queued ? events.length : 0;
@@ -344,6 +453,7 @@ view.onFrame = (seconds) => {
     return true;
   });
   if (still && !paused) state.tick++;
+  pill?.update(state.boost);
   if (!paused) spent += Math.min(seconds, 0.05);
   const frame = { state, alpha: clock.alpha, events, speed: clock.speed, paused };
   if (!paused && spent >= freeze) { paused = true; requestAnimationFrame(() => requestAnimationFrame(() => { document.documentElement.dataset['frozen'] = 'true'; })); }
