@@ -135,7 +135,19 @@ export function createHud(actions: UiActions): Hud {
   const speed = button('pw-plate pw-tool', () => actions.setSpeed(SPEEDS[(SPEEDS.indexOf(speedNow) + 1) % SPEEDS.length]!), speedText, h('span', 'pw-pips', ...speedPips));
   const useSkill = () => { if (ready) actions.send({ kind: 'skill' }); };
   const skill = skillButton(useSkill);
-  const tools = h('div', 'pw-tools', speed);
+  let auto = true;
+  const aim = button('pw-plate pw-tool pw-aim', () => {
+    auto = !auto;
+    actions.send({ kind: 'auto-aim', enabled: auto });
+    setAim(auto);
+  });
+  aim.setAttribute('aria-label', 'Auto aim');
+  const setAim = memo((enabled: boolean) => {
+    auto = enabled;
+    aim.textContent = enabled ? 'Auto' : 'Hand';
+    aim.setAttribute('aria-pressed', String(enabled));
+  });
+  const tools = h('div', 'pw-tools', aim, speed);
   const showSkill = memo((show: boolean) => { if (show) tools.append(skill.el); else skill.el.remove(); });
   const bottom = h('div', 'pw-bottom', h('div', 'pw-loadout', plan, slots), tools);
   const alarm = h('div', 'pw-alarm');
@@ -203,6 +215,7 @@ export function createHud(actions: UiActions): Hud {
         skill.setUses(`${state.skill.uses}/${state.skill.usesMax}`);
       }
       setSpeed(info.speed);
+      setAim(state.aim.auto);
       for (const {weapon, rank} of state.weapons) {
         if (!ranks.has(weapon)) {
           const slot = weaponSlot(weapon);

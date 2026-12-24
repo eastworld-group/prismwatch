@@ -1,5 +1,6 @@
 import type { PressButton } from './dom';
-import { PressGuard } from './logic';
+import type { SimState, UiActions } from '../../contracts';
+import { BattleTouches, fieldPoint, PressGuard } from './logic';
 
 export const PRESS_DELAY_MS = 400;
 
@@ -97,6 +98,94 @@ export function wirePresses(root: HTMLElement, options: PressOptions): Presses {
       root.removeEventListener('click', click);
       root.removeEventListener('keydown', key);
       root.removeEventListener('contextmenu', noMenu);
+    },
+  };
+}
+
+/** One quiet rising tone shared by all the fingers on charging cores. */
+function coreHum(volume: () => number) {
+  let context: AudioContext | undefined, voice: OscillatorNode | undefined, gain: GainNode | undefined;
+  const stop = () => {
+    if (!voice || !context || !gain) return;
+    gain.gain.setTargetAtTime(0, context.currentTime, 0.012);
+    voice.stop(context.currentTime + 0.06);
+    voice = undefined;
+  };
+  return {
+    start() {
+      if (voice || !volume() || typeof AudioContext === 'undefined') return;
+      try {
+        context ??= new AudioContext();
+        if (context.state !== 'running') void context.resume().catch(() => {});
+        const t = context.currentTime;
+        voice = context.createOscillator();
+        voice.type = 'triangle';
+        voice.frequency.value = 115;
+        gain = context.createGain();
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(volume() * 0.09, t + 0.06);
+        voice.connect(gain).connect(context.destination);
+        voice.start();
+      } catch { voice = undefined; }
+    },
+    pitch(share: number) {
+      if (voice && context) voice.frequency.setTargetAtTime(115 + share * 160, context.currentTime, 0.04);
+    },
+    stop,
+    destroy() { stop(); void context?.close().catch(() => {}); },
+  };
+}
+
+export function wireBattle(sky: HTMLElement, actions: UiActions, volume: () => number) {
+  const touches = new BattleTouches(actions.send), hum = coreHum(volume);
+  let live: Readonly<SimState> | null = null;
+  const sound = () => {
+    const charge = touches.charge;
+    if (charge === null || !volume()) hum.stop();
+    else { hum.start(); hum.pitch(charge); }
+  };
+  const point = (e: PointerEvent) => fieldPoint(sky.getBoundingClientRect(), e.clientX, e.clientY);
+  const down = (e: PointerEvent) => {
+    if (!live || live.phase !== 'combat' || e.button !== 0 || sky.closest('[inert]')) return;
+    e.preventDefault();
+    sky.setPointerCapture(e.pointerId);
+    const { x, y } = point(e);
+    touches.down(e.pointerId, x, y, live);
+    sound();
+  };
+  const move = (e: PointerEvent) => {
+    if (!live || !sky.hasPointerCapture(e.pointerId)) return;
+    const { x, y } = point(e);
+    touches.move(e.pointerId, x, y);
+    sound();
+  };
+  const up = (e: PointerEvent) => { touches.up(e.pointerId); sound(); };
+  const reset = () => { live = null; touches.clear(); hum.stop(); };
+  const hidden = () => { if (document.hidden) reset(); };
+  sky.addEventListener('pointerdown', down);
+  sky.addEventListener('pointermove', move);
+  sky.addEventListener('pointerup', up);
+  sky.addEventListener('pointercancel', up);
+  sky.addEventListener('lostpointercapture', up);
+  window.addEventListener('blur', reset);
+  document.addEventListener('visibilitychange', hidden);
+  return {
+    update(state: Readonly<SimState> | null) {
+      if (!state || state.phase !== 'combat') { if (live) reset(); return; }
+      live = state;
+      touches.update(state);
+      sound();
+    },
+    reset,
+    destroy() {
+      reset(); hum.destroy();
+      sky.removeEventListener('pointerdown', down);
+      sky.removeEventListener('pointermove', move);
+      sky.removeEventListener('pointerup', up);
+      sky.removeEventListener('pointercancel', up);
+      sky.removeEventListener('lostpointercapture', up);
+      window.removeEventListener('blur', reset);
+      document.removeEventListener('visibilitychange', hidden);
     },
   };
 }

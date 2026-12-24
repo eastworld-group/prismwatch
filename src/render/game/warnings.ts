@@ -1,20 +1,21 @@
-import type { AimState, BossState } from '../../contracts/sim';
+import type { SimEvent } from '../../contracts/events';
+import type { AimState, BossState, Gesture } from '../../contracts/sim';
 import { TUNING } from '../../data/tuning';
 import type { Atlas } from './atlas';
 import type { Effects } from './effects';
-import { arc, clamp, type Layers, lerp, WHITE } from './paint';
+import { arc, clamp, type Layers, lerp, settings, WHITE } from './paint';
 import type { Lettering } from './text';
 
 const TOP = -Math.PI / 2, ROUND = Math.PI * 2;
-/** Danger is orange, and the aim's own pale blue fills it. The same for every boss. */
-const DANGER = 0xff7a1e, URGENT = 0xff2f2f, FILL = 0x9fe2ff, INK = 0x05070d, SHUT = 0x93a3b8;
+/** Danger is red, and the aim's own pale blue fills it. The same for every boss. */
+const DANGER = 0xff3243, URGENT = 0xff4935, FILL = 0x9fe2ff, INK = 0x05070d, SHUT = 0x93a3b8;
 /** Ticks in which the real one of several marks shows itself: two flashes. */
 const SHOWN = 56;
 
 interface Mark {
   x: number; y: number; radius: number; lit: number; glow: number; full: number;
   /** 0 to 1: how far it has opened, and whether it ever was open. */
-  open: number; seen: boolean;
+  open: number; seen: boolean; squash: number;
   /** Its way in one tick, apart from the boss's own. */
   vx: number; vy: number; fromX: number; fromY: number;
 }
@@ -24,19 +25,39 @@ export class Warnings {
   private open = 0;
   private count = 0;
   private tick = 0;
-  private readonly marks: Mark[] = Array.from({ length: 6 }, () => ({ x: 0, y: 0, radius: 0, lit: 0, glow: 0, full: 0, open: 0, seen: false, vx: 0, vy: 0, fromX: 0, fromY: 0 }));
+  private readonly marks: Mark[] = Array.from({ length: 6 }, () => ({ x: 0, y: 0, radius: 0, lit: 0, glow: 0, full: 0, open: 0, seen: false, squash: 0, vx: 0, vy: 0, fromX: 0, fromY: 0 }));
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects: Effects) {}
 
   clear(): void { this.open = this.count = 0; }
 
+  tap(x: number, y: number): void {
+    let best = Infinity, hit: Mark | undefined;
+    for (let i = 0; i < this.count; i++) {
+      const m = this.marks[i]!, d = Math.hypot(m.x - x, m.y - y);
+      if (m.open && !m.full && d < best) { best = d; hit = m; }
+    }
+    if (hit) hit.squash = 1;
+  }
+
   /** `x` and `y` are the drawn boss, `middle` its true middle. `dx` and `dy` move the marks with it, between two ticks. */
   draw(boss: BossState | null, aim: Pick<AimState, 'x' | 'y'>, x: number, y: number, radius: number, middle: number, dx: number, dy: number, time: number, dt: number, calm = false): void {
+    if (boss && boss.stunned > 0) for (const spot of boss.spots) {
+      if (spot.left <= 0) continue;
+      const sx = spot.x + dx, sy = spot.y + dy, r = Math.max(spot.radius, 25);
+      const left = clamp(spot.left / spot.total, 0, 1);
+      const { warn } = this.layers, { ring, solid, glow } = this.atlas;
+      const size = (r + 8) / 80;
+      warn.sprite(glow, sx, sy, 1.5, 1.5, 0, 0xff692b, calm ? 0.7 : 0.72 + Math.sin(time * 9) * 0.2);
+      warn.sprite(ring, sx, sy, size, size, 0, INK, 1);
+      arc(warn, solid, sx, sy, r + 2, r + 7, TOP, TOP + ROUND * left, Math.ceil(27 * left), left < 0.25 ? DANGER : 0xffde78, 1);
+      this.bolt(sx, sy, r, 0, 1);
+    }
     const attack = boss?.attack;
     if (!attack) { this.open = this.count = 0; return; }
-    const fresh = this.open === 0;
-    if (fresh) for (const m of this.marks) { m.lit = m.glow = m.full = m.open = m.vx = m.vy = 0; m.seen = false; }
-    this.open = Math.min(1, this.open + dt * 5);
+    const fresh = this.open === 0 || attack.tick < this.tick;
+    if (fresh) for (const m of this.marks) { m.squash = m.lit = m.glow = m.full = m.open = m.vx = m.vy = 0; m.seen = false; }
+    this.open = dt === 0 && fresh ? 1 : Math.min(1, this.open + dt * 7);
     const { warn } = this.layers, { solid } = this.atlas, left = clamp(1 - attack.tick / attack.warnTicks, 0, 1), hurry = left < 0.34;
     const tint = hurry ? (!calm && Math.sin(time * 26) > 0.2 ? 0xffc9a0 : URGENT) : DANGER, r = radius + 20 + (1 - this.open) * 60;
     // The clock: a ring round the boss that burns down.
@@ -49,19 +70,21 @@ export class Warnings {
     const ran = attack.tick - this.tick, choice = attack.rule === 'true-one', mirror = attack.rule === 'mirror', showing = choice && attack.tick < SHOWN;
     this.tick = attack.tick;
     let hint = -1;
+    const next = attack.marks.findIndex(m => m.gesture === 'order' && m.lit < m.need);
     for (let i = 0; i < this.count; i++) {
       const from = attack.marks[i]!, m = this.marks[i]!, ox = from.x + dx - middle;
       m.glow = from.lit > m.lit ? 1 : Math.max(0, m.glow - dt * 6);
       if (fresh || ran < 0) { m.fromX = ox; m.fromY = from.y; }
       else if (ran > 0) { m.vx = lerp(m.vx, (ox - m.fromX) / ran, 0.3); m.vy = lerp(m.vy, (from.y - m.fromY) / ran, 0.3); m.fromX = ox; m.fromY = from.y; }
-      m.x = from.x + dx; m.y = from.y + dy; m.radius = from.radius; m.lit = from.lit;
-      if (from.open) {
+      m.x = from.x + dx; m.y = from.y + dy; m.radius = Math.max(34, from.radius * 1.15); m.lit = from.lit;
+      m.squash = calm ? 0 : Math.max(0, m.squash - dt * 6);
+      if (from.open && (from.gesture !== 'order' || i === next)) {
         // It opens with a bang, so the eye goes there.
         if (m.open === 0 && !fresh) { this.effects.pop(this.atlas.ring, m.x, m.y, 1.1, 0.4, 0.3, WHITE, 1, 0.3, warn); this.effects.pop(this.atlas.flare, m.x, m.y, 3.4, 1.2, 0.3, WHITE, 1, 0.2, warn); }
-        m.open = Math.min(1, m.open + dt * 6); m.seen = true;
+        m.open = dt === 0 ? 1 : Math.min(1, m.open + dt * 8); m.seen = true;
       } else m.open = 0;
-      if (from.lit >= from.need) { if (m.full === 0) { this.effects.pop(this.atlas.ring, m.x, m.y, 0.3, 0.95, 0.35, FILL, 1, 0.2, warn); this.effects.shatter(m.x, m.y, 6, 240, 0.7, FILL, warn); } m.full = Math.min(1, m.full + dt * 6); }
-      else if (from.open && hint < 0) hint = i;
+      if (from.lit >= from.need) { if (m.full === 0) { this.effects.pop(this.atlas.ring, m.x, m.y, 0.3, 0.95, 0.35, FILL, 1, 0.2, warn); this.effects.shatter(m.x, m.y, 6, 240, 0.7, FILL, warn); } m.full = dt === 0 ? 1 : Math.min(1, m.full + dt * 6); }
+      else { m.full = 0; if (m.open && hint < 0) hint = i; }
     }
     // Marks that stand close together are drawn smaller, so each ring can still be read.
     for (let i = 0; i < this.count; i++) for (let k = 0; k < this.count; k++) if (k !== i) {
@@ -71,29 +94,106 @@ export class Warnings {
     if (mirror && hint >= 0) this.reflect(aim, middle, this.marks[hint]!, time);
     for (let i = 0; i < this.count; i++) {
       const from = attack.marks[i]!, m = this.marks[i]!, share = clamp(from.lit / from.need, 0, 1), beat = time + (choice ? 0 : i * 0.4);
+      if (from.gesture === 'slide' && from.path && from.path.length > 1 && (m.open || m.full)) {
+        this.slide(m, from.path, share, dx, dy, time, calm);
+      }
       if (showing) this.show(m, i === attack.real, calm ? SHOWN / 4 : attack.tick, tint);
-      else if (m.full === 0 && !from.open) this.shut(m);
-      else {
-        if (m.full === 0) this.arrows(m, tint, time);
+      else if (!m.full && !m.open) {
+        if (from.gesture === 'order') {
+          const scale = m.radius / 80;
+          warn.sprite(this.atlas.disc, m.x, m.y, scale * 1.2, scale * 1.2, 0, INK, this.open);
+          warn.sprite(this.atlas.ring, m.x, m.y, scale, scale, 0, SHUT, this.open * 0.6);
+          this.number(m, i + 1, SHUT);
+        } else this.shut(m);
+      } else {
+        if (m.full === 0 && from.gesture === 'tap') this.arrows(m, tint, time);
         if (attack.rule === 'part' && m.full === 0) this.gauge(m, share, tint);
-        else this.mark(m, share, tint, beat);
+        else this.mark(m, share, DANGER, calm ? 0 : beat, from.gesture, i + 1);
       }
     }
   }
 
-  private mark(m: Mark, share: number, tint: number, time: number): void {
-    const { warn } = this.layers, { solid, disc, lock2, tick } = this.atlas, { x, y } = m, a = this.open, pulse = Math.sin(time * 7), r = m.radius * (1.5 - 0.5 * a) * (m.full > 0 ? 1 : 1.35 - 0.35 * m.open);
+  /** The same cracked brass head spins away on a hit. */
+  bolt(x: number, y: number, radius: number, turn: number, alpha: number): void {
+    const { warn } = this.layers, { solid, cell } = this.atlas, c = Math.cos(turn), s = Math.sin(turn);
+    for (const [k, tint] of [[1, INK], [0.88, 0xffedac], [0.74, 0xb66325], [0.61, 0xffbb48]] as const) {
+      const r = radius * k, u = r * 0.866;
+      for (const side of [-1, 1]) {
+        const l = side * u;
+        warn.quad(solid, x + s*r, y - c*r, x - s*r, y + c*r, x + c*l - s*r/2, y + s*l + c*r/2, x + c*l + s*r/2, y + s*l - c*r/2, tint, alpha, alpha);
+      }
+    }
+    warn.sprite(cell, x, y, radius / 29, radius / 29, turn, WHITE, alpha);
+    for (const [x0, y0, x1, y1] of [[0.4, -0.74, -0.2, 0], [-0.2, 0, 0.18, 0.08], [0.18, 0.08, -0.34, 0.8], [-0.14, 0, -0.58, -0.26]] as const) {
+      warn.line(solid, x + (x0*c - y0*s)*radius, y + (x0*s + y0*c)*radius, x + (x1*c - y1*s)*radius, y + (x1*s + y1*c)*radius, 5, 4, INK, alpha, alpha);
+    }
+  }
+
+  private number(m: Mark, n: number, tint: number): void {
+    const size = Math.min(1, m.radius / 40);
+    this.layers.warn.sprite(this.atlas[`big:${n}`]!, m.x, m.y, size, size, 0, tint, this.open);
+  }
+
+  /** Measure the whole rail so short segments take only their share of the charge. */
+  private slide(m: Mark, path: readonly { x: number; y: number }[], share: number, dx: number, dy: number, time: number, calm: boolean): void {
+    const { warn } = this.layers, { solid, soft, spark, ring } = this.atlas, a = this.open;
+    let length = 0;
+    for (let i = 1; i < path.length; i++) length += Math.hypot(path[i]!.x - path[i-1]!.x, path[i]!.y - path[i-1]!.y);
+    let left = share * length, ahead = true;
+    const end = path[path.length - 1]!;
+    warn.sprite(ring, end.x + dx, end.y + dy, 0.25, 0.25, 0, WHITE, a);
+    for (let i = 1; i < path.length; i++) {
+      const p = path[i-1]!, q = path[i]!, x = p.x + dx, y = p.y + dy, u = q.x - p.x, v = q.y - p.y, d = Math.hypot(u, v);
+      if (!d) continue;
+      const f = clamp(left / d, 0, 1), hx = x + u*f, hy = y + v*f;
+      warn.line(solid, x, y, x + u, y + v, 23, 23, INK, a, a);
+      warn.line(soft, x, y, x + u, y + v, 46, 46, DANGER, a, a);
+      warn.line(solid, x, y, x + u, y + v, 7, 7, DANGER, a, a);
+      if (f > 0) warn.line(solid, x, y, hx, hy, 12, 12, FILL, a, a);
+      if (ahead && left <= d) {
+        m.x = hx; m.y = hy;
+        ahead = false;
+        const lead = Math.min(d - left, 70);
+        warn.line(solid, hx, hy, hx + u/d*lead, hy + v/d*lead, 9, 7, WHITE, a, a * 0.15);
+        if (share < 1) this.chevron(hx, hy, u/d, v/d, 17, WHITE, a);
+      }
+      if (!calm) for (let j = 0; j < 5; j++) {
+        const at = left - ((time * 1.8 + j / 5) % 1) * 84;
+        if (at > 0 && at <= d) warn.sprite(spark, x + u/d*at, y + v/d*at + Math.sin(j*7 + time*17)*8, 1.5, 1.5, 0, WHITE, a);
+      }
+      left -= d;
+    }
+  }
+
+  private mark(m: Mark, share: number, tint: number, time: number, gesture: Gesture, n: number): void {
+    const { warn } = this.layers, { solid, disc, lock2, tick } = this.atlas, { x, y } = m, a = this.open, pulse = Math.sin(time * 7), r = m.radius * (1.25 - 0.25 * a) * (m.full > 0 ? 1 : 1.2 - 0.2 * m.open) * (1 - m.squash * 0.22);
     warn.sprite(disc, x, y, (r + 13) / 80, (r + 13) / 80, 0, INK, 0.42 * a);
     arc(warn, solid, x, y, r - 7.5, r + 2.5, 0, ROUND, 30, INK, 0.95 * a);
     if (m.full > 0) {
-      arc(warn, solid, x, y, r - 6, r + 1, 0, ROUND, 30, FILL, a);
+      const done = gesture === 'order' ? 0.52 * a : a;
+      arc(warn, solid, x, y, r - 6, r + 1, 0, ROUND, 30, FILL, done);
       const size = (1.1 + (1 - m.full) * 0.8) * Math.min(1, r / 24);
-      warn.sprite(tick, x, y, size, size, 0, FILL, a);
+      warn.sprite(tick, x, y, size, size, 0, FILL, done);
       return;
     }
-    // Empty is orange. What is filled is pale blue and runs clockwise from the top.
+    const halo = (r + 8 + pulse * 5) / 80;
+    warn.sprite(this.atlas.ring, x, y, halo, halo, 0, tint, (0.76 + pulse * 0.22) * a);
+    if (gesture !== 'slide') {
+      const size = (r - 3) / 80;
+      warn.sprite(disc, x, y, size * (1 + m.squash * 0.25), size * (1 - m.squash * 0.3), 0, 0xd41126, a);
+    }
+    // Pale blue runs clockwise from the top.
     if (share < 1) arc(warn, solid, x, y, r - 6, r + 1, TOP + ROUND * share, TOP + ROUND, Math.max(2, Math.round(30 * (1 - share))), tint, a);
     if (share > 0) { arc(warn, solid, x, y, r - 8.5, r + 3.5, TOP, TOP + ROUND * share, Math.max(2, Math.round(30 * share)), m.glow > 0.5 ? WHITE : FILL, a); const tip = TOP + ROUND * share; warn.sprite(this.atlas.spark, x + Math.cos(tip) * (r - 2.5), y + Math.sin(tip) * (r - 2.5), 2.1, 2.1, 0, WHITE, a); }
+    if (gesture === 'order') { this.number(m, n, WHITE); return; }
+    if (gesture === 'slide') return;
+    if (gesture === 'hold') {
+      const core = r / 30 * (0.64 + 0.6 * share + 0.06 * pulse);
+      warn.sprite(this.atlas.charge, x, y, core, core, time * (1 + share), WHITE, a);
+      const wave = r / 80 * (0.45 + 0.23 * pulse);
+      warn.sprite(this.atlas.ring, x, y, wave, wave, 0, WHITE, a * 0.85);
+      return;
+    }
     // Brackets that close in and open again: point here.
     const grip = ((r + 11 + pulse * 3 - m.glow * 4) / 36), fill = m.glow > 0.3 ? FILL : WHITE;
     warn.sprite(lock2, x, y, grip, grip, 0, fill, a);
@@ -123,7 +223,7 @@ export class Warnings {
 
   /** A tank that fills from below, with a line at the half that already counts. */
   private gauge(m: Mark, share: number, tint: number): void {
-    const { warn } = this.layers, { solid, disc, tick } = this.atlas, { x, y } = m, a = this.open, r = m.radius * (1.5 - 0.5 * a), turn = Math.PI * share, half = share >= 0.5, bars = 16, level = y + r * (1 - 2 * share), line = half ? FILL : WHITE, long = r + 13;
+    const { warn } = this.layers, { solid, disc, tick } = this.atlas, { x, y } = m, a = this.open, r = m.radius * (1.5 - 0.5 * a) * (1 - m.squash * 0.22), turn = Math.PI * share, half = share >= 0.5, bars = 16, level = y + r * (1 - 2 * share), line = half ? FILL : WHITE, long = r + 13;
     warn.sprite(disc, x, y, (r + 13) / 80, (r + 13) / 80, 0, INK, 0.6 * a);
     for (let i = 0; i < bars; i++) {
       const top = Math.max(level, y - r + (2 * r * i) / bars), end = y - r + (2 * r * (i + 1)) / bars, mid = (top + end) / 2;
@@ -190,5 +290,61 @@ export class Shout {
     this.age += dt;
     warn.line(this.atlas.soft, 270 - 290 * slam, this.y, 270, this.y, 76, 84, INK, 0, 0.8 * alpha); warn.line(this.atlas.soft, 270, this.y, 270 + 290 * slam, this.y, 84, 76, INK, 0.8 * alpha, 0);
     this.words.write(warn, this.text, 270, this.y, size, this.tint, alpha);
+  }
+}
+
+const STEPS = [0xffe077, 0x6fffee, 0xff8fe1] as const;
+
+/** Tap numbers stay above the hull, separate from the ordinary gun damage. */
+export class TapFeedback {
+  private readonly hits = Array.from({ length: 12 }, () => ({ age: 1, x: 0, y: 0, side: 1, label: '', bolt: false }));
+  private next = 0;
+  private bounce = 0;
+  private colour = WHITE;
+  private count = 0;
+  private fade = 0;
+
+  constructor(private readonly warnings: Warnings, private readonly words: Lettering) {}
+
+  clear(): void {
+    for (const h of this.hits) h.age = 1;
+    this.count = this.bounce = this.fade = 0;
+    this.colour = WHITE;
+  }
+
+  tap(e: Extract<SimEvent, { kind: 'boss-tap' }>): void {
+    if (e.combo <= 1) this.colour = WHITE;
+    this.count = e.combo;
+    this.bounce = this.fade = 1;
+    const h = this.hits[this.next]!;
+    this.next = (this.next + 1) % this.hits.length;
+    h.age = 0; h.x = e.x; h.y = e.y; h.side = this.next % 2 ? 1 : -1;
+    h.bolt = e.on === 'spot';
+    h.label = e.amount >= 10000 ? Math.round(e.amount / 1000) + 'K' : String(Math.round(e.amount));
+    if (!h.bolt) this.warnings.tap(e.x, e.y);
+  }
+
+  prize(step: 0 | 1 | 2): number { return this.colour = STEPS[step]; }
+
+  draw(on: Layers['warn'], combo: BossState['combo'] | undefined, x: number, y: number, dt: number, calm: boolean): void {
+    for (const h of this.hits) {
+      if (h.age >= 0.8) continue;
+      const t = h.age;
+      h.age += dt;
+      if (h.bolt) this.warnings.bolt(h.x + h.side * t * 175, h.y - 270 * t + 720 * t * t, 20 - t * 10, h.side * t * 11, clamp((0.8 - t) * 4, 0, 1));
+      if (t > 0.48) continue;
+      const size = 0.62 + (calm ? 0 : 0.28 * Math.max(0, 1 - t * 6)), width = this.words.width(h.label, size) / 2;
+      this.words.write(on, h.label, clamp(h.x + h.side * (20 + t * 90), width + 4, 536 - width), Math.max(140, h.y - 42 - t * 105), size, 0xffed9a, Math.min(1, (0.48 - t) * 6));
+    }
+    if (combo && combo.left > 0) { this.fade = 1; this.count = combo.count; }
+    else this.fade = Math.max(0, this.fade - dt * 5);
+    this.bounce = Math.max(0, this.bounce - dt * 5);
+    if (!this.fade || !this.count) { this.colour = WHITE; return; }
+    const kick = calm ? 0 : this.bounce, size = 0.82 + kick * 0.36;
+    const jitter = settings.shake ? kick * 4 * Math.sin(kick * 16) : 0;
+    const label = String(this.count), width = this.words.width(label, size);
+    const at = clamp(x + jitter, 34 + width / 2, 514 - width / 2);
+    this.words.write(on, 'X', at - width / 2 - 12, y + 5, size * 0.64, this.colour, this.fade);
+    this.words.write(on, label, at, y, size, this.colour, this.fade);
   }
 }

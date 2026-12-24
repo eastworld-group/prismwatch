@@ -13,7 +13,8 @@ import { Arcs } from './arcs';
 import type { Atlas } from './atlas';
 import { Beams } from './beams';
 import { previewLoadout, previewMain, previewOutfit } from './preview';
-import { Bosses } from './bosses';
+import { Bosses, bossDefs } from './bosses';
+import { Rig } from './rig';
 import { CHUNKS, Effects, POPS, SPARKS } from './effects';
 import { Enemies } from './enemies';
 import { PUFFS } from './fallers';
@@ -81,6 +82,25 @@ describe('boss warnings', () => {
     expect(ghost.x).toBe(2 * middle - gun.x);
     expect(dots.length).toBeGreaterThan(20);
     for (const d of dots) expect((d.x - ghost.x) / (gun.y - d.y)).toBeCloseTo((mark.x - ghost.x) / (gun.y - mark.y), 3);
+  });
+
+  it('moves the arrow by length along a slide and lights only the next number', () => {
+    const { warnings, seen, wipe } = setup();
+    const draw = (marks: AttackMark[]) => { wipe(); warnings.draw(warned(marks), ahead, 270, 210, 92, 270, 0, 0, 1, 0.2); };
+    draw([spot(90, { gesture: 'slide', lit: 15, path: [{ x: 90, y: 260 }, { x: 190, y: 260 }, { x: 190, y: 460 }] })]);
+    expect(warnings.centre()).toEqual({ x: 190, y: 310 });
+    expect(seen['warn']!.some(q => q.pic === 'spark' && q.y >= 250)).toBe(true);
+    const marks = [120, 270, 420].map(x => spot(x, { gesture: 'order' }));
+    draw(marks);
+    expect(seen['warn']!.filter(q => q.pic.startsWith('big:')).map(q => q.pic)).toEqual(['big:1', 'big:2', 'big:3']);
+    expect(seen['warn']!.filter(q => q.pic === 'ring' && q.x === 120)).toHaveLength(1);
+    marks[0]!.lit = 30;
+    draw(marks);
+    expect(seen['warn']!.some(q => q.pic === 'tick' && q.x === 120)).toBe(true);
+    expect(seen['warn']!.some(q => q.pic === 'big:2')).toBe(true);
+    expect(seen['warn']!.length).toBeLessThan(1600);
+    draw([spot(270, { gesture: 'hold' })]);
+    expect(seen['warn']!.some(q => q.pic === 'charge')).toBe(true);
   });
 
   it('show the real one only at the start, and give nothing away after that', () => {
@@ -245,6 +265,102 @@ describe('bosses', () => {
       expect(seen['bodies']!.length, `${def.id} ${attack.id}`).toBeGreaterThan(30);
       for (const list of Object.values(seen)) expect(list.every((q) => Number.isFinite(q.x) && Number.isFinite(q.y)), `${def.id} ${attack.id}`).toBe(true);
     }
+  });
+
+  it.each(['dash', 'stomp'] as const)('brakes once at the end of a %s and respects reduced motion', move => {
+    const index = bossDefs.findIndex(d => d.id === 'rivetmaw'), def = bossDefs[index]!;
+    bossDefs[index] = { ...def, move };
+    try {
+      for (const calm of [false, true]) {
+        const { stage, bosses, enemies } = setup();
+        const state = field({ ...restingBoss(), boss: def.id, id: 1, mini: false, second: false, stunned: 0, trait: restingTrait(), attack: null }, 240);
+        enemies.draw(state.enemies, 1, 0, 0.05, 1, 1);
+        const axis = move === 'dash' ? state.enemies.prevX : state.enemies.prevY;
+        axis[0]! -= 10;
+        bosses.draw(state, enemies, 1, 0.05, calm);
+        axis[0]! += 10;
+        bosses.draw(state, enemies, 1.05, 0.05, calm);
+        bosses.draw(state, enemies, 1.1, 0.05, calm);
+        expect(stage.jolt).toHaveBeenCalledTimes(calm ? 0 : 1);
+      }
+    } finally { bossDefs[index] = def; }
+  });
+
+  it('lands each broad piece once and caps the horizon impacts', () => {
+    const rig = new Rig(atlas, board().layers), crash = vi.fn();
+    rig.crash = crash; rig.x = 270; rig.y = 160;
+    const pic = { ...atlas.ram, w: 78, h: 130 };
+    for (let i = 1; i <= 43; i++) {
+      rig.apart = i / 20; rig.begin();
+      for (let j = 0; j < 12; j++) rig.put(pic, (j - 6) * 12, 5);
+    }
+    expect(crash).toHaveBeenCalledTimes(6);
+    for (const [x, y] of crash.mock.calls) {
+      expect(x).toBeGreaterThan(0); expect(x).toBeLessThan(540);
+      expect(y).toBeGreaterThanOrEqual(755); expect(y).toBeLessThanOrEqual(825);
+    }
+  });
+
+  it('shows a timed weak bolt, tap damage, fading combo and the burning last phase', () => {
+    const { seen, wipe, enemies, bosses, stage } = setup();
+    const boss = { ...restingBoss(), id: 1, boss: 'rivetmaw', mini: false, second: true, stunned: 60, attack: null, trait: restingTrait() } satisfies BossState;
+    boss.spots.push({ x: 230, y: 248, id: 3, left: 10, total: 40, radius: 25 });
+    const state = field(boss, 240);
+    enemies.draw(state.enemies, 1, 0, 0.05, 1, 1);
+    const draw = () => {
+      wipe(); bosses.draw(state, enemies, 1, 0.05);
+      return seen['warn']!.filter(q => q.pic.startsWith('big:')).map(q => q.pic.slice(4)).join('');
+    };
+    draw();
+    expect(seen['warn']!.some(q => q.pic === 'cell' && q.x === 230)).toBe(true);
+    boss.spots.length = 0;
+    boss.combo.count = 7; boss.combo.left = 10;
+    bosses.tap({ kind: 'boss-tap', tick: 1, x: 230, y: 248, combo: 7, amount: 63, on: 'spot' }, false);
+    bosses.combo(1); draw();
+    expect(draw()).toContain('63X7SUPER');
+    expect(seen['warn']!.some(q => q.pic === 'cell' && q.x !== 230)).toBe(true);
+    expect(stage.wash).toHaveBeenCalled();
+    boss.combo.left = 0;
+    for (let i = 0; i < 20; i++) draw();
+    expect(draw()).toBe('');
+    boss.last = true;
+    bosses.overheat(); draw();
+    expect(draw()).toContain('OVERHEATED');
+    expect(seen['warn']!.some(q => q.pic === 'flame')).toBe(true);
+    expect(seen['ground']!.some(q => q.pic === 'solid')).toBe(true);
+  });
+
+  it.each([true, false])('darkens the wall left to right and shows only a lethal boss (%s)', lethal => {
+    const { seen, wipe, enemies, bosses } = setup();
+    const state = field({ ...restingBoss(), boss: 'rivetmaw', id: 1, mini: false, second: false, stunned: 0, trait: restingTrait(), attack: null }, 240);
+    state.phase = 'lost'; state.hp = 0;
+    if (!lethal) state.boss = null;
+    const draw = () => { wipe(); bosses.draw(state, enemies, 0, 0.05); };
+    for (let i = 0; i < 10; i++) draw();
+    const lit = seen['foes']!.filter(q => q.pic === 'solid');
+    expect(lit.length).toBeGreaterThan(0);
+    expect(lit.every(q => q.x > 140)).toBe(true);
+    expect(seen['bodies']!.length > 0).toBe(lethal);
+    for (let i = 0; i < 40; i++) draw();
+    const letters = seen['warn']!.map(q => q.pic.split(':')[1]).join('');
+    expect(letters).toContain('THECITYFELL');
+    expect(letters.includes('BOSSHP10LEFT')).toBe(lethal);
+    expect(seen['foes']).toHaveLength(0);
+    expect(seen['bodies']).toHaveLength(0);
+  });
+
+  it('flies the small boss away on engines and clears it before play continues', () => {
+    const { seen, wipe, enemies, bosses } = setup();
+    const state = field({ ...restingBoss(), boss: 'rivetmaw', id: 1, mini: true, second: false, stunned: 0, trait: restingTrait(), attack: null }, 240);
+    state.boss = null;
+    bosses.leave('rivetmaw', 270, 240);
+    const draw = () => { wipe(); bosses.draw(state, enemies, 1, 0.05); };
+    for (let i = 0; i < 10; i++) draw();
+    expect(seen['foeLight']!.some(q => q.pic === 'flame')).toBe(true);
+    expect(seen['warn']!.map(q => q.pic.split(':')[1]).join('')).toBe('GOTAWAY');
+    for (let i = 0; i < 18; i++) draw();
+    expect(bosses.ending).toBe(false);
+    expect(seen['bodies']).toHaveLength(0);
   });
 
   it('let the small one come without a card, and end with a small bang', () => {

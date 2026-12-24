@@ -1,7 +1,87 @@
-import { TICKS_PER_SECOND, type CardDef, type Colour, type FamilyId, type FusionColour, type Rarity, type RoadDef, type Visitor, type RunResult, type SimState, type TurretId, type WeaponDef, type WeaponId, type WeaponState } from '../../contracts';
+import { FIELD_H, FIELD_W, TICKS_PER_SECOND, type BossState, type UiActions, type CardDef, type Colour, type FamilyId, type FusionColour, type Rarity, type RoadDef, type Visitor, type RunResult, type SimState, type TurretId, type WeaponDef, type WeaponId, type WeaponState } from '../../contracts';
 import { CARDS, FAMILIES, PLAN_FAMILY, PLANS, roadCoins, roadHeal, STAGES, STRETCHES, stageRules, TUNING, TURRETS, WEAPON_FAMILY, WEAPONS } from '../../data';
 
 /** Everything here is free of the page, so it can be tested on its own. */
+
+/** Extra sky is above the field, including on a tall phone. */
+export function fieldPoint(box: { left: number; bottom: number; width: number }, x: number, y: number) {
+  const scale = FIELD_W / box.width;
+  return {
+    x: Math.max(0, Math.min(FIELD_W, Math.round((x - box.left) * scale))),
+    y: Math.max(0, Math.min(FIELD_H, Math.round(FIELD_H + (y - box.bottom) * scale))),
+  };
+}
+
+type Mark = NonNullable<BossState['attack']>['marks'][number];
+type Spot = BossState['spots'][number];
+
+function distance(mark: Mark | Spot, x: number, y: number) {
+  if (!('gesture' in mark) || mark.gesture !== 'slide' || !mark.path?.length) return Math.hypot(x - mark.x, y - mark.y);
+  let a = mark.path[0]!, best = Math.hypot(x - a.x, y - a.y);
+  for (let i = 1; i < mark.path.length; i++) {
+    const b = mark.path[i]!, dx = b.x - a.x, dy = b.y - a.y;
+    const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(x - a.x - t * dx, y - a.y - t * dy));
+    a = b;
+  }
+  return best;
+}
+
+export function targetAt(boss: BossState | null, x: number, y: number): Mark | Spot | null {
+  if (!boss) return null;
+  let best = Infinity, target: Mark | Spot | null = null;
+  for (const parts of [boss.attack?.marks ?? [], boss.spots]) for (const part of parts) {
+    if ('open' in part ? !part.open || part.lit >= part.need : part.left <= 0) continue;
+    const d = distance(part, x, y);
+    if (d <= Math.max(part.radius * 1.5, 34) && d < best) { best = d; target = part; }
+  }
+  return target;
+}
+
+/** A finger keeps its job until lifted. A broken bolt never turns into a drag. */
+export class BattleTouches {
+  private readonly fingers = new Map<number, { x: number; y: number; tick: number; attack: BossState['attack']; core: Mark | null }>();
+  constructor(private readonly send: UiActions['send']) {}
+
+  down(id: number, x: number, y: number, { boss, tick }: Pick<SimState, 'boss' | 'tick'>) {
+    const target = targetAt(boss, x, y);
+    this.fingers.delete(id);
+    if (!target || 'gesture' in target) {
+      const core = target?.gesture === 'hold' ? target : null;
+      this.fingers.set(id, { x, y, tick, attack: target ? boss!.attack : null, core });
+    }
+    this.send(target ? { kind: 'tap', x, y } : { kind: 'aim', x, y });
+  }
+
+  move(id: number, x: number, y: number) {
+    const finger = this.fingers.get(id);
+    if (!finger || (x === finger.x && y === finger.y)) return;
+    finger.x = x; finger.y = y;
+    if (!finger.attack) this.send({ kind: 'aim', x, y });
+  }
+
+  update({ boss, tick }: Pick<SimState, 'boss' | 'tick'>) {
+    if (!this.fingers.size) return;
+    for (const [id, finger] of this.fingers) {
+      if (!finger.attack) continue;
+      if (finger.attack !== boss?.attack) { this.up(id); continue; }
+      if (tick - finger.tick < 3) continue;
+      finger.tick = tick;
+      this.send({ kind: 'tap', x: finger.x, y: finger.y, drag: true });
+    }
+  }
+
+  get charge(): number | null {
+    if (!this.fingers.size) return null;
+    for (const { x, y, core } of this.fingers.values()) {
+      if (core?.open && core.lit < core.need && distance(core, x, y) <= Math.max(34, core.radius * 1.5)) return core.lit / core.need;
+    }
+    return null;
+  }
+
+  up(id: number) { this.fingers.delete(id); }
+  clear() { this.fingers.clear(); }
+}
 
 // ---------- Presses ----------
 

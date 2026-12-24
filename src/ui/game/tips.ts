@@ -1,8 +1,8 @@
 import type { Save, SimState } from '../../contracts';
 import { familyCounts, TUNING } from '../../data';
 
-type Playing = Pick<SimState, 'phase' | 'cards' | 'draft'> & Partial<Pick<SimState, 'spared' | 'waveTick'>> & { readonly threats: readonly { readonly kind: string }[] };
-type Tip = 'tip-pick' | 'tip-watch' | 'tip-family' | 'tip-bomb';
+type Playing = Pick<SimState, 'phase' | 'cards' | 'draft'> & Partial<Pick<SimState, 'boss' | 'spared' | 'waveTick'>> & { readonly threats: readonly { readonly kind: string }[] };
+type Tip = 'tip-pick' | 'tip-watch' | 'tip-family' | 'tip-bomb' | 'tip-boss' | 'tip-slide' | 'tip-hold' | 'tip-order';
 
 interface TipMemory {
   readonly save: Pick<Save, 'seen'>;
@@ -15,8 +15,9 @@ const SPARE_TICKS = 420;
 export function createTips(memory?: TipMemory) {
   const learned = new Set<Tip>();
   const known = (id: Tip) => learned.has(id) || memory?.save.seen.includes(id);
-  let line = '', until = 0;
+  let line = '', until = 0, bossTip: Tip | null = null;
   function say(id: Tip, text: string, now: number) {
+    bossTip = id === 'tip-boss' || id === 'tip-slide' || id === 'tip-hold' || id === 'tip-order' ? id : null;
     learned.add(id);
     memory?.act({ kind: 'seen', id });
     line = text;
@@ -36,6 +37,19 @@ export function createTips(memory?: TipMemory) {
       }
       if (line === FAMILY) line = '';
       if (state.phase !== 'combat') return '';
+      if (state.boss) {
+        const marks = state.boss.attack?.marks;
+        if (!known('tip-boss')) return say('tip-boss', 'Tap the red circles for combos', now);
+        for (const m of marks ?? []) {
+          if (!m.open || m.lit >= m.need) continue;
+          if (m.gesture === 'slide' && !known('tip-slide')) return say('tip-slide', 'Slide along the line', now);
+          if (m.gesture === 'hold' && !known('tip-hold')) return say('tip-hold', 'Hold the core', now);
+          if (m.gesture === 'order' && !known('tip-order')) return say('tip-order', 'Tap 1, 2, 3', now);
+        }
+        if (bossTip !== 'tip-boss' && !marks?.some(m => 'tip-' + m.gesture === bossTip)) return '';
+        return bossTip && now < until ? line : '';
+      }
+      if (bossTip) { line = ''; bossTip = null; }
       if (state.spared && (state.waveTick ?? 0) < SPARE_TICKS) return `${state.spared} spare ${state.spared === 1 ? 'card' : 'cards'}: +${Math.round(100 * state.spared * TUNING.spareCard)}% damage`;
       if (now < until && line) return line;
       if (!known('tip-watch')) return say('tip-watch', 'Rusty fights by himself. You choose his upgrades', now);

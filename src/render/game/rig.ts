@@ -42,10 +42,13 @@ export class Rig {
   /** Seconds since it came apart, 0 while whole. */
   apart = 0;
   private piece = 0;
+  /** A heavy piece throws sparks once, on the way down. */
+  private readonly fallen = new Set<number>();
+  crash?: (x: number, y: number) => void;
 
   constructor(readonly atlas: Atlas, readonly layers: Layers) {}
 
-  begin(): void { this.piece = 0; }
+  begin(): void { this.piece = 0; if (!this.apart) this.fallen.clear(); }
 
   put(pic: Pic, x: number, y: number, rotation = 0, sx = 1, sy = 1, tint = WHITE): void {
     const n = this.piece++, { bodies } = this.layers, k = this.scale;
@@ -53,10 +56,24 @@ export class Rig {
     if (this.apart > 0) {
       const t = this.apart, a = Math.atan2(y, x) + (noise(n) - 0.5) * 1.6, v = 130 + noise(n + 9) * 210;
       c = Math.cos(a); s = Math.sin(a);
-      px += c * v * t; py += s * v * t + 210 * t * t; turn += (noise(n + 5) - 0.5) * 6 * t; alpha = clamp(1.7 - t, 0, 1);
+      const heavy = Math.max(pic.w * Math.abs(sx), pic.h * Math.abs(sy)) >= 62;
+      if (heavy) {
+        const horizon = 755 + noise(n + 2) * 70;
+        px += clamp(c * v, -px * 0.45, (540 - px) * 0.45) * t;
+        py += (s * 170 - 110) * t + 425 * t * t;
+        if (py >= horizon) {
+          if (!this.fallen.has(n) && this.fallen.size < 6) { this.fallen.add(n); this.crash?.(px, horizon); }
+          return;
+        }
+      } else {
+        px += c * v * t; py += s * v * t + 210 * t * t;
+        alpha = clamp(1.7 - t, 0, 1);
+      }
+      turn += (noise(n + 5) - 0.5) * 6 * t;
     }
     if (alpha <= 0) return;
-    bodies.sprite(pic, px, py, sx * k, sy * k, turn, tint === WHITE ? this.shade : tint, alpha, TINT);
+    const depth = this.apart > 0 ? Math.max(0.22, 1 - this.apart * 0.44) : 1;
+    bodies.sprite(pic, px, py, sx * k * depth, sy * k * depth, turn, tint === WHITE ? this.shade : tint, alpha, TINT);
     const white = Math.max(this.flash * 0.34, this.heat);
     if (white > 0.02) bodies.sprite(pic, px, py, sx * k, sy * k, turn, this.heat > 0.1 ? 0xffe2b8 : WHITE, white * alpha, FILL);
   }
