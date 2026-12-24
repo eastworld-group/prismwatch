@@ -5,14 +5,13 @@ import './screens.css';
 import './moments.css';
 import './living.css';
 import './items.css';
-import './evolution.css';
-import './road.css';
+import './rack.css';
 import type { Menu, MenuActions, Meta } from '../../contracts';
 import { button, dialog, h, pic, watchSafeArea } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { wirePresses } from '../game/presses';
 import { createChoices } from './choices';
-import { formLights, snapParts } from './evolution';
+import { snapParts } from './snap';
 import { createCrates } from './crates';
 import { COIN, CRATE_ART } from './icons';
 import { createGoals } from './goals';
@@ -22,7 +21,8 @@ import { calls, groupOf, GROUPS, landing, mustChoose, openTabs, seenId, unexplai
 import { createMoment } from './moment';
 import { createOpening } from './opening';
 import { FLOAT_MS, amount, counter, fill, keyed, replay, type Ctx, type Screen } from './parts';
-import { createItems, weaponSheet } from './items';
+import { createItems } from './items';
+import { weaponSheet } from './rack';
 import { createRobots } from './robots';
 import { createResults } from './results';
 import { createSettings } from './settings';
@@ -64,7 +64,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   // A moment takes the focus. What was pressed gets it back.
   let pressed = '', opener = '';
   const focused = () => document.activeElement instanceof HTMLElement ? document.activeElement.dataset['key'] ?? '' : '';
-  const moment = createMoment(() => sound('tap'), () => { settle(200); draw(); focusKey(pressed); }, () => presses.rearm(MOMENT_PAUSE));
+  const moment = createMoment(() => sound('tap'), () => { settle(200); draw(); focusKey(pressed); });
   const ask = dialog('pm-ask', 'pm-ask-title', '');
   let answer: (() => void) | null = null;
   const askText = h('p'), no = button('pw-plate pw-main', () => closeAsk(false)), yes = button('pw-plate pw-side pw-danger', () => closeAsk(true));
@@ -83,9 +83,9 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       const { power } = meta.info, ok = meta.act(action), gain = meta.info.power - power;
       if (!ok) { sound('refuse'); bursts = []; }
       else if (name) { sound(name); if (name === 'level-up' || name === 'buy' || name === 'merge') buzz(12); }
-      if (ok && action.kind === 'arm' && results.el.hidden) armed = true;
+      if (ok && (action.kind === 'first-gun' || (action.kind === 'wear' && action.slot === 'gun')) && results.el.hidden) armed = true;
       if (!quiet) draw();
-      if (ok && gain > 0 && action.kind !== 'evolve' && !root.hidden && results.el.hidden) { if (place === 'home') home.cheer(gain); else float(gain); }
+      if (ok && gain > 0 && !['merge', 'merge-all', 'fuse'].includes(action.kind) && !root.hidden && results.el.hidden) { if (place === 'home') home.cheer(gain); else float(gain); }
       return ok;
     },
     refresh: () => draw(),
@@ -100,10 +100,9 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     moment(m) {
       if (root.hidden) return;
       if (moment.el.hidden) pressed = focused();
-      if (m.size === 'evolve') { choice.hide(); pressed = 'form-bar'; }
-      if (m.size === 'merge' || m.size === 'evolve') sheet.show(null);
+      sheet.show(null);
       buzz(30);
-      moment.show(m, meta.save.build);
+      moment.show(m);
       settle(MOMENT_PAUSE);
     },
     ask(question, run) {
@@ -111,10 +110,9 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       askText.textContent = question.text;
       no.textContent = question.no;
       yes.textContent = question.yes;
-      yes.disabled = !!question.disabled;
-      yes.className = question.change ? 'pw-btn pw-plate pw-main' : 'pw-btn pw-plate pw-side pw-danger';
-      no.className = question.change ? 'pw-btn pw-plate pw-side' : 'pw-btn pw-plate pw-main';
-      keyed(yes, question.change ? 'change' : 'confirm');
+      yes.className = question.primary ? 'pw-btn pw-plate pw-main' : 'pw-btn pw-plate pw-side pw-danger';
+      no.className = question.primary ? 'pw-btn pw-plate pw-side' : 'pw-btn pw-plate pw-main';
+      keyed(yes, 'confirm');
       keyed(no, 'cancel');
       answer = run;
       ask.el.hidden = false;
@@ -137,8 +135,8 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       ctx.guard();
     },
     chooseColour() { ctx.sheet(stages.map()); },
-    chooseRoad() {
-      if (root.hidden || !choice.el.hidden || !(mustChoose(meta) || (meta.info.form.ready && meta.info.form.asks))) return;
+    chooseWeapon() {
+      if (root.hidden || !choice.el.hidden || !mustChoose(meta)) return;
       if (!sheet.id) opener = focused();
       sheet.show(null); choice.show(); settle(CRATE_PAUSE);
     },
@@ -163,7 +161,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
   /** A tap on nothing in particular, or Escape: one step on or back. */
   function step(key: boolean): void {
     if (!ask.el.hidden) { if (key) closeAsk(false); }
-    else if (!moment.el.hidden) moment.next(key);
+    else if (!moment.el.hidden) moment.next();
     else if (!opening.el.hidden) opening.next();
     else if (!choice.el.hidden) { if (key) choice.back(); }
     else if (!results.el.hidden) results.skip();
@@ -262,7 +260,6 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
     const screen = screens[place], { body: parts, foot: action } = screen.draw();
     frame.dataset['place'] = place;
     title.textContent = pages.hidden || isSide(place) ? screen.title : GROUP_NAMES[groupOf(place)];
-    if (place === 'home') title.append(formLights(meta.info.form));
     coins.to(meta.save.coins);
     purse.setAttribute('aria-label', `${amount(meta.save.coins)} coins`);
     fill(body, parts.filter((p) => p !== null));
@@ -322,7 +319,7 @@ export function createMenu(parent: HTMLElement, meta: Meta, actions: MenuActions
       clear();
       const next = rewards.unlocks.find((u) => u.kind === 'stage');
       stages.choose(next ? Number(next.id) : result.config.stage, result.config.endless);
-      results.show(result, rewards, worn);
+      results.show(result, rewards);
       draw();
       settle(RESULT_PAUSE);
     },

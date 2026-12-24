@@ -2,7 +2,7 @@
 .pm-foot-slot:empty { display: none; }
 [data-place=items] > .pm-scroll {
   display: grid; grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(152px, 3fr) auto auto auto auto minmax(66px, 2fr);
+  grid-template-rows: minmax(152px, 3fr) auto auto auto minmax(66px, 2fr);
   gap: .38em;
 }
 .pm-rack {
@@ -61,7 +61,7 @@
 @container (max-height: 700px) {
   .pm-frame:is([data-place=items], [data-place=robots]) { gap: .32em; }
   .pm-vacant .pw-pic { font-size: 3.4cqh; }
-  [data-place=items] > .pm-scroll { grid-template-rows: minmax(150px, 1.7fr) auto auto auto auto minmax(60px, 1fr); gap: .28em; }
+  [data-place=items] > .pm-scroll { grid-template-rows: minmax(150px, 1.7fr) auto auto auto minmax(60px, 1fr); gap: .28em; }
   [data-place=items] .pm-power { font-size: .92em; }
   [data-place=items] .pm-power span:not(.pw-pic) { font-size: max(12px, .85em); }
   [data-place=items] .pm-rack { row-gap: 3px; }
@@ -70,6 +70,9 @@
 
 /* Item inspection and a single merge. */
 .pm-item-sheet { --sheet: min(88cqh, 40em); }
+.pm-item-sheet .pm-sheet-head { flex: none; }
+.pm-item-sheet:not(:has(.pm-perk-toggle)) { height: auto; max-height: min(88cqh, 40em); }
+.pm-item-sheet:not(:has(.pm-perk-toggle)) .pm-scroll { flex: 0 1 auto; }
 .pm-item-sheet .pm-sheet-head > span { margin-right: .55em; }
 .pm-perks, .pm-combine { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4em; }
 .pm-perks li { display: grid; grid-template-columns: 2.3em minmax(0, 1fr); gap: .6em; line-height: 1.25; align-items: baseline; }
@@ -79,7 +82,6 @@
 .pm-slot-info > div { display: grid; }
 .pm-slot-info p { grid-column: 1 / -1; }
 .pm-slot-info .pm-buy { flex-direction: column; gap: .1em; min-height: 3.35em; }
-.pm-wear, .pm-combine > button { font-size: 1.12em; }
 .pm-recipe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto minmax(0, 1.25fr); gap: .4em; align-items: center; justify-items: center; }
 .pm-recipe .pm-item { width: 100%; }
 
@@ -96,48 +98,64 @@
 .pm-hunt { display: flex; justify-content: center; align-items: center; gap: .5em; }
 .pm-build { font-size: 1.25em; }
 
-/* A weapon has one shared tier. Use the path colours for the rack itself. */
+/* What the worn sets give: names here, the words one tap away. */
+.pm-ui .pm-power { display: flex; align-items: center; justify-content: space-between; gap: .5em; min-height: 44px; }
+.pm-power > span { display: flex; align-items: center; gap: .35em; }
+.pm-ui button.pm-set-chip { display: flex; align-items: center; gap: .5em; min-height: 44px; padding: 0 .2em; color: var(--dim); background: none; box-shadow: none; }
+.pm-set-chip strong { color: #ffe1a6; }
+.pm-set-info { display: grid; gap: .3em; }
+[data-place=home] h1 { text-align: center; font-size: min(1.4em, 5.3cqw); max-width: 48cqw; overflow-wrap: anywhere; text-wrap: balance; }
+[data-place=home] .pm-coins { font-size: min(1.35em, 4.9cqw); }
+.pm-ui .pm-form-name { text-align: center; line-height: 1.1; font-size: min(1.22em, 4.65cqw); text-wrap: balance; }
+[data-place=items] .pm-stand { display: grid; grid-template-rows: auto minmax(0, 1fr); padding-top: .28em; }
+[data-place=items] .pm-stand .pm-living { position: relative; inset: auto; justify-self: center; }
+/* New parts never take focus or a press. */
+.pm-part-note, .pm-snap-preview { position: absolute; left: 50%; translate: -50% 0; z-index: 6; pointer-events: none; }
+.pm-part-note {
+  top: calc(var(--st) + 3.5em); padding: .35em .7em; max-width: 98%; text-align: center;
+  background: #061419f5; color: #fff6de; box-shadow: inset 0 -2px var(--lamp);
+  text-wrap: balance; animation: pm-rise .92s both;
+}
+.pm-results .pm-part-note { top: calc(var(--st) + .4em); }
+.pm-frame:has(.pm-part-note) .pm-float { display: none; }
+.enter > .pm-scroll > .pm-rack:has(.pm-snap-on) { animation: none; }
+.pm-ui .pm-snap-preview { top: 20%; width: 10em; height: 12em; background: radial-gradient(closest-side, #0c1e25, transparent); }
+.pm-ui .pm-living.pm-snap-on { transform-origin: 50% 95%; animation: pm-fit-bounce .38s .28s; }
+.pm-ui .pm-living.pm-snap-on .pm-fit-part { animation: pm-fit-in .31s cubic-bezier(.5,0,.9,.6) backwards; }
+.pm-ui [data-part=head].pm-fit-part { --from-y: -62px; }
+.pm-ui :is([data-part=armBack], [data-part=back]).pm-fit-part { --from-x: -72px; --from-y: -28px; }
+.pm-ui :is([data-part=prop], [data-part=glow], [data-part=armFront]).pm-fit-part { --from-x: 72px; --from-y: -28px; }
+[data-flashes=on] .pm-living.pm-snap-on .pm-fit-part { animation: pm-fit-in .31s ease-in backwards, pm-fit-spark .23s .3s; }
+.pm-living.pm-snap-on svg.pm-fit-part { opacity: 0; }
+@keyframes pm-fit-in {
+  from { transform: translate(var(--from-x, 0px), var(--from-y, 62px)); opacity: 0; }
+  40%, 100% { opacity: 1; }
+}
+@keyframes pm-fit-spark { 20% { filter: brightness(2.2) drop-shadow(0 0 6px white); opacity: 1; } }
+@keyframes pm-fit-bounce { 15% { scale: 1.05 .93; } 46% { translate: 0 -5%; scale: .97 1.04; } 75% { scale: 1.02 .98; } }
+
+.pm-identity { display: grid; gap: .15em; text-align: center; }
+.pm-identity .pm-dim { font-size: clamp(12px, 3.6cqw, .93em); }
 .pm-slot .pm-dot { left: auto; right: .34em; top: .34em; box-shadow: 0 0 0 2px #07161a; }
 .pm-slot:has(.pm-better) .pm-dot { top: 45%; }
-.pm-weapon-sheet { --sheet: min(96cqh, 54em); }
-.pm-weapon-sheet .pm-sheet-head { min-height: 44px; }
-.pm-ui .pm-weapon-sheet .pm-sheet-head h2 { font-size: 1.45em; }
-.pm-weapon-sheet .pm-scroll { gap: min(.65em, 1.2cqh); }
-.pm-gun-preview {
-  display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr); gap: .5em;
-  align-items: center; padding: .4em .65em .4em 0; line-height: 1.22;
-  background: radial-gradient(ellipse 65% 120% at 20% 55%, #345b64, #0a1d24);
-}
-.pm-gun-preview .pm-living { height: min(23cqh, 12.5em); }
-.pm-gun-preview strong, .pm-new-weapon .pm-eyebrow { color: var(--path); }
-.pm-ui .pm-gun-preview h3 { color: #fff1cf; font-size: min(1.65em, 6.4cqw); line-height: 1.04; margin: .12em 0 .3em; }
-.pm-gun-row {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25em .42em;
-}
-.pm-gun-row > strong { grid-column: 1 / -1; display: flex; align-items: center; color: var(--path); gap: .6em; line-height: 1.1; }
-.pm-gun-row > strong::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .4; }
-.pm-ui .pm-gun-tile {
-  position: relative; height: clamp(58px, 10cqh, 22cqw); min-width: 44px; background: #0c2129;
-  box-shadow: inset 0 0 0 1px #41606a;
-}
-.pm-gun-art { width: 100%; border: none; background: none; }
-.pm-gun-tile .pm-gun-art { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
-.pm-gun-tile > .pw-pic { position: absolute; top: .15em; right: .15em; --c: var(--green); background: var(--deep); }
-.pm-ui .pm-gun-tile.missing { background: #0b1b21; box-shadow: inset 0 0 0 1px #28434c; }
-.pm-gun-tile .pm-gun-art .pw-pic { inset: 2% 2% 28%; transform: scale(1.16); }
-.missing .pm-gun-art .pw-pic { inset: 4% 5% 30%; filter: brightness(0) drop-shadow(0 0 1px #c1e6e9); opacity: .9; }
-.pm-gun-tile strong { position: absolute; inset: auto 0 .25em; color: #bbced1; font-size: clamp(12px, .87em, 4cqw); }
-.pm-gun-tile:not(.missing) strong { color: var(--bone); }
-.pm-gun-tile[aria-pressed=true] strong { color: var(--path); }
-.pm-ui .pm-gun-tile[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--path); background: radial-gradient(#34535c, #10232a); }
-.pm-arm-gun { min-height: max(48px, 2.8em); font-size: 1.2em; margin-block: .2em; }
-.pm-ui .pm-arm-gun:disabled { color: #c3d6d7; --edge: #41606a; }
-.pm-weapon-sheet .pm-combine { padding-top: .4em; }
-.pm-weapon-sheet .pm-perks { padding-bottom: 1em; }
-@container (max-height: 650px) {
-  .pm-weapon-sheet { --sheet: 98cqh; padding-top: .3em; gap: .3em; }
-  .pm-weapon-sheet .pm-gun-preview { font-size: .92em; min-height: 9.8em; }
-  .pm-gun-preview .pm-living { height: 23cqh; }
-  .pm-gun-row { gap: .17em .35em; }
-  .pm-weapon-sheet .pm-scroll { gap: .4em; }
+.pm-can-merge { position: absolute; bottom: 2px; left: 2px; padding: .1em; background: var(--ink); --t: var(--green); }
+.pm-ui .pm-power { flex-wrap: wrap; }
+.pm-ui .pm-power:has(> :only-child) { justify-content: center; min-height: 2.1em; }
+.pm-set-chip { flex-wrap: wrap; justify-content: end; }
+.pm-ui .pm-item-sheet .pm-sheet-head .pm-item { width: min(23cqw, 6.2em); font-size: 1em; margin: 0; }
+.pm-item-sheet .pm-sheet-head p { margin-top: .35em; }
+.pm-ui .pm-item-sheet h2 { font-size: min(1.65em, 6.2cqw); text-wrap: balance; }
+.pm-focus { display: grid; gap: .25em; background: #10262d; box-shadow: inset 3px 0 var(--ochre); padding: .65em .85em; line-height: 1.28; }
+.pm-focus h3 { color: var(--lamp); font-size: 1.4em; letter-spacing: .04em; }
+.pm-focus .pm-dim { color: #b3cbcd; }
+.pm-short { text-align: center; padding: .4em 0; }
+.pm-warning { color: #ffac85; text-align: center; }
+.pm-item-actions > button { min-height: 3em; font-size: 1.14em; }
+.pm-ui .pm-perk-toggle { display: flex; align-items: center; justify-content: space-between; padding: 0 .7em; background: #20404a; color: #ffe1a6; }
+.pm-perk-toggle > .pw-pic { rotate: 90deg; }
+.pm-perk-toggle[aria-expanded=true] > .pw-pic { rotate: -90deg; }
+.pm-item-sheet .pm-perks { gap: .75em; padding-bottom: .5em; }
+@container (max-width: 370px) {
+  .pm-ui .pm-power { font-size: 13px; }
+  .pm-slot-info .pm-buy { padding-inline: .55em; }
 }

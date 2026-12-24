@@ -1,14 +1,13 @@
-import type { CrateId, Goal, GunInfo, ItemKey, Rewards, RunResult, Save, StageId, TurretId, Unlock, WeaponId } from '../../contracts';
+import type { CrateId, Goal, GunInfo, ItemKey, Rewards, RunResult, StageId, TurretId, Unlock, WeaponId } from '../../contracts';
 import { CRATES, FAMILIES, LESSON, lessonOf } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { damageRows } from '../game/logic';
-import { shaped } from '../../meta/items';
-import { gunArt, itemArt, living } from './art';
+import { itemArt, living } from './art';
 import { COIN, CRATE_ART } from './icons';
 import { beatenBy, mustChoose, runTitle, stageLook, stageName, wantsColour, WAVES } from './logic';
 import { amount, calm, counter, cratePic, goalBar, group, keyed, weaponPic, type Ctx } from './parts';
-import { betterFind, formProgress, itemDef, pieceView, tierOf } from './inventory';
+import { betterFind, itemDef, pieceView } from './inventory';
 import { turretPic } from './wall';
 import { starGoals } from './stars';
 import { bossBar, sign, sky, waveLine } from './stage';
@@ -18,7 +17,7 @@ const ROW_ICONS: Record<Unlock['kind'], string> = { trophy: ICONS.goals, stage: 
 
 export interface Results {
   readonly el: HTMLElement;
-  show(result: RunResult, rewards: Rewards, before: Save['worn']): void;
+  show(result: RunResult, rewards: Rewards): void;
   /** Coins or items have changed since. */
   refresh(): void;
   /** Tap anywhere: everything still counting is counted. */
@@ -32,7 +31,8 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
   el.hidden = true;
   const heading = h('h1');
   let finds: readonly ItemKey[] = [];
-  let started = meta.save.worn, worn = started;
+  let worn = meta.save.worn;
+  let refreshPrize: (() => void) | null = null;
   heading.tabIndex = -1;
   let timers: number[] = [], finish: (() => void) | null = null, robot: HTMLElement | null = null, crateRow: HTMLElement | null = null, drawCrates: (() => void) | null = null;
   const later = (ms: number, run: () => void) => { timers.push(window.setTimeout(run, ms)); };
@@ -44,39 +44,39 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
     const wear = better ? keyed(button('pw-plate pw-side pm-wear-find', () => {
       finish?.();
       if (ctx.act({ kind: 'wear', slot: itemDef(better).slot, item: better }, 'unlock')) ctx.guard();
-    }, h('span', '', pieceView(better, meta.info).name), h('strong', '', 'Wear it')), 'wear-it') : null;
+    }, h('span', '', pieceView(better).name), h('strong', '', 'Wear it')), 'wear-it') : null;
     const choose = mustChoose(meta) ? keyed(button('pw-plate pw-side pm-choose', leave(() => {
-      onHome(); ctx.chooseRoad();
-    }), 'Choose your path'), 'choose-way') : null;
-    const progress = formProgress(meta, finds, started);
-    advice.replaceChildren(...[progress ? h('strong', 'pm-form-progress', progress) : null, wear, choose].filter(b => b !== null));
-    advice.hidden = !wear && !choose && !progress;
+      onHome(); ctx.chooseWeapon();
+    }), 'Choose your first weapon'), 'first-gun') : null;
+    advice.replaceChildren(...[wear, choose].filter(b => b !== null));
+    advice.hidden = !wear && !choose;
   }
 
   function drawFind(row: HTMLElement, key: ItemKey) {
-    const v = pieceView(key, meta.info);
-    row.replaceChildren(itemArt(key, meta.save.build), h('strong', 'pm-tier-name', v.name));
+    const v = pieceView(key);
+    row.replaceChildren(itemArt(key), h('strong', 'pm-tier-name', v.name));
     row.dataset['tier'] = String(v.tier);
   }
 
-  function prize(gun: GunInfo) {
-    const { worn, way } = meta.save;
+  function prize(gun: GunInfo, item: ItemKey) {
     const use = keyed(button('pw-plate pw-main', () => {
       finish?.();
-      if (!ctx.act({ kind: 'arm', gun: gun.gun }, 'unlock', true)) return;
-      use.disabled = true;
-      use.textContent = 'In use';
-      // Swapping reshapes every gun and backpack in the bag, including today's drops.
-      finds = finds.map(item => shaped(item, meta.info.road.set));
-      el.querySelectorAll<HTMLElement>('.pm-find').forEach((row, i) => drawFind(row, finds[i]!));
+      // A chest opened on this page may already have upgraded the prize.
+      const copy = meta.save.bag[item] ? item : meta.info.guns.find(g => g.gun === gun.gun)?.best;
+      if (!copy || !ctx.act({ kind: 'wear', slot: 'gun', item: copy }, 'unlock', true)) return;
       ctx.refresh();
       ctx.guard();
-    }, gun.held ? 'In use' : 'Use it'), 'use-it');
-    use.disabled = gun.held || !way;
-    const card = h('section', 'pm-new-weapon', gunArt(gun.gun, worn.gun ? tierOf(worn.gun) : 1),
-      h('div', '', h('strong', 'pm-eyebrow', 'New weapon'), h('h2', '', gun.name), h('p', '', gun.text)),
-      way ? null : h('p', 'pm-dim', 'Choose your path after two runs to use it.'), use);
-    card.dataset['way'] = gun.way;
+    }, 'Try it'), 'use-it');
+    refreshPrize = () => {
+      const current = meta.info.guns.find(g => g.gun === gun.gun)!;
+      use.disabled = current.held || !current.best;
+      use.textContent = current.held ? 'In use' : current.best ? 'Try it' : 'Merged away';
+    };
+    refreshPrize();
+    const card = h('section', 'pm-new-weapon', itemArt(item),
+      h('div', '', h('strong', 'pm-eyebrow', `New weapon · ${gun.type}`), h('h2', '', gun.name),
+        h('strong', 'pm-focus-word', gun.word.toUpperCase()), h('p', '', gun.text)), use);
+    card.dataset.set = gun.set;
     return card;
   }
 
@@ -89,10 +89,10 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
 
   return {
     el,
-    show(result, rewards, before) {
+    show(result, rewards) {
       stop();
-      started = before;
       worn = meta.save.worn;
+      refreshPrize = null;
       const { config } = result, { stage, endless } = config, opened = rewards.unlocks.find((u) => u.kind === 'stage');
       heading.textContent = runTitle(result);
       const total = h('strong', 'pm-total-number'), count = counter(total, 0, 0.16);
@@ -111,7 +111,10 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       };
       drawCrates();
       const gun = meta.info.guns.find(g => g.gun === rewards.gun);
-      finds = rewards.items;
+      // The boss copy is last. Keep any other drops of that kind.
+      const prizeIndex = gun ? rewards.items.length - 1 : -1;
+      const prizeKey = rewards.items[prizeIndex];
+      finds = rewards.items.filter((_, i) => i !== prizeIndex);
       const items = finds.map((key, i) => {
         const boss = !gun && result.won && !endless && i === finds.length - 1;
         const li = h('li', `pm-find wait${boss ? ' boss' : ''}`);
@@ -134,7 +137,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       }, closed);
       more.setAttribute('aria-expanded', 'false');
       const scroll = h('div', 'pm-scroll',
-        gun ? prize(gun) : null,
+        gun && prizeKey ? prize(gun, prizeKey) : null,
         progress ? bossBar(stage, progress) : null,
         h('section', 'pm-pay', h('div', 'pm-total', pic(COIN), total, h('span', '', 'coins')), endless ? null : more, h('ul', 'pm-parts', ...parts)),
         crateRow || items.length ? h('ul', 'pm-found-list', ...items, crateRow) : null,
@@ -179,6 +182,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
     },
     refresh() {
       drawCrates?.();
+      refreshPrize?.();
       if (worn !== meta.save.worn) {
         worn = meta.save.worn;
         const fresh = living(meta.info.outfit, 'cheer');
@@ -190,7 +194,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       if (key) advice.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });
     },
     skip() { finish?.(); },
-    stop() { stop(); finds = []; robot = crateRow = drawCrates = null; el.hidden = true; el.replaceChildren(); },
+    stop() { stop(); finds = []; robot = crateRow = drawCrates = refreshPrize = null; el.hidden = true; el.replaceChildren(); },
     focus() { heading.focus({ preventScroll: true }); },
   };
 }

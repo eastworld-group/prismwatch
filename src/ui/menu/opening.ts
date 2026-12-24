@@ -8,7 +8,7 @@ import { calm, cratePic, replay, type Ctx } from './parts';
 
 /** From this tier on a piece stops the show for a moment. */
 const RARE = 3;
-const FIRST_MS = 520, STEP_MS = 210, RARE_MS = 950;
+const FIRST_MS = 520, STEP_MS = 340, RARE_MS = 950;
 
 export interface Opening {
   readonly el: HTMLElement;
@@ -43,14 +43,16 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
 
   /** The loot is in the save before anything moves, so closing the game here loses nothing. */
   function open(count: number): void {
-    const last = queue[0]!, pieces: ItemKey[] = [], { worn } = ctx.meta.save;
+    const last = queue[0]!, pieces: ItemKey[] = [], { worn, guns } = ctx.meta.save;
     for (const id of queue.splice(0, count)) pieces.push(...(ctx.meta.openCrate(id) ?? []));
     tell?.(count);
     if (!pieces.length) { done(); return; }
     opened = true;
     ctx.sound('crate');
     // The best comes last.
-    pieces.sort((a, b) => tierOf(a) - tierOf(b));
+    const weapon = (key: ItemKey) => itemDef(key).slot === 'gun';
+    pieces.sort((a, b) => tierOf(a) - tierOf(b) || Number(weapon(a)) - Number(weapon(b)));
+    const seen = new Set<string>(guns);
     const { bag } = ctx.meta.info, now = ctx.meta.save.worn;
     const places = pieces.map((k, i) => {
       const { slot } = itemDef(k);
@@ -58,11 +60,17 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
       return bag.find(b => b.item === k)?.merges ? 'Can merge' : 'In the bag';
     });
     const tiles = pieces.map((key, i) => {
-      const v = pieceView(key, ctx.meta.info), li = h('li', 'wait', itemArt(key, ctx.meta.save.build), h('strong', 'pm-tier-name', v.name), h('span', '', v.tierName), h('em', places[i] === 'Worn now' ? 'worn' : '', places[i]!));
+      const v = pieceView(key), { kind } = itemDef(key), gun = weapon(key);
+      const fresh = gun && !seen.has(kind);
+      seen.add(kind);
+      const li = h('li', gun ? 'pm-loot-gun wait' : 'wait', itemArt(key),
+        h('div', '', gun ? h('span', 'pm-eyebrow', fresh ? h('strong', 'pm-new', 'NEW') : null, v.type) : null,
+          h('strong', 'pm-tier-name', v.name), gun ? h('em', 'pm-focus-word', v.word) : null,
+          h('span', places[i] === 'Worn now' ? 'worn' : 'pm-dim', places[i]!)));
       li.dataset['tier'] = String(v.tier);
       return li;
     });
-    const grid = h('ul', `pm-loot ${pieces.length > 6 ? 'many' : ''}`, ...tiles), scroll = h('div', 'pm-scroll', grid), foot = h('div', 'pm-foot-row wait', ...buttons());
+    const grid = h('ul', `pm-loot ${pieces.some(weapon) ? 'with-guns' : ''} ${pieces.length > 6 ? 'many' : ''}`, ...tiles), scroll = h('div', 'pm-scroll', grid), foot = h('div', 'pm-foot-row wait', ...buttons());
     // Not to be pressed before it can be seen.
     foot.inert = true;
     heading.textContent = count > 1 ? `${count} chests` : CRATES[last].name;

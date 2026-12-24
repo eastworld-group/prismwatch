@@ -1,26 +1,21 @@
-import { ITEM_TIERS, SETS, SLOTS, type Form, type GunInfo, type ItemKey, type ItemSlot, type ItemTier, type MetaInfo, type Save, type SetId } from '../../contracts';
-import { FORMS, gunParts, huntOf, ITEMS, itemKey, MERGE, OWN_SLOTS, perksOf, SET_DEFS, SLOT_DEFS, TIER_NAMES } from '../../data';
-import { named } from '../../meta/road';
-import { TITLES } from './road';
+import { SLOTS, type ItemKey, type ItemSlot, type ItemTier, type MetaInfo, type Save, type SetId, type SpecialInfo } from '../../contracts';
+import { gunId, huntOf, ITEMS, itemKey, MERGE, SET_DEFS, SLOT_DEFS, SPECIAL_FROM, TIER_NAMES } from '../../data';
 import { mustChoose, type Known } from './logic';
 
 export const setDef = (id: SetId) => SET_DEFS.find(s => s.id === id)!;
 export const slotDef = (slot: ItemSlot) => SLOT_DEFS.find(s => s.slot === slot)!;
 export const tierOf = (key: ItemKey) => Number(key.split(':')[1]) as ItemTier;
 export const tierName = (tier: ItemTier) => TIER_NAMES[tier - 1]!;
-export const itemDef = (key: ItemKey) => {
-  const [set, slot] = key.split(/[-:]/);
-  return ITEMS.find(i => i.set === set && i.slot === slot)!;
-};
+const byKind = new Map(ITEMS.map(def => [def.kind as string, def]));
+export const itemDef = (key: ItemKey) => byKind.get(key.split(':')[0]!)!;
 
-/** Ordinary items use the held weapon. The rack can preview any of the twelve. */
-export function pieceView(key: ItemKey, source?: MetaInfo | GunInfo) {
-  const gun = source && 'guns' in source ? source.guns.find(g => g.held) : source;
-  const def = itemDef(key), { set, slot } = def, tier = tierOf(key);
-  const name = slot === 'gun' && gun ? gun.name : def.name;
-  const perks = perksOf(def, gun ? gunParts(gun.gun)[1] : null);
+export function pieceView(key: ItemKey) {
+  const { set, slot, name, focus, perks, build } = itemDef(key), tier = tierOf(key);
   return {
     set, slot, name, tier, tierName: tierName(tier), bonus: slotDef(slot).tierText[tier - 1]!,
+    type: build === null ? slotDef(slot).name : setDef(set).builds[build].name,
+    word: focus.word.toUpperCase(), text: focus.text[tier - 1]!,
+    next: focus.text.at(tier) ? `At ${TIER_NAMES.at(tier)}: ${focus.text.at(tier)}` : null,
     perks: perks.map(p => ({ text: p.text, letter: tierName(p.tier), open: p.tier <= tier })),
   };
 }
@@ -45,32 +40,6 @@ export function levelView(info: MetaInfo, slot: ItemSlot) {
   };
 }
 
-export function formView({ info, save }: Known) {
-  const { form, needs, done, ready, asks } = info.form;
-  const next = FORMS[form];
-  const target = asks ? TITLES[asks] : next ? named(save, (form + 1) as Form) : info.road.name;
-  if (!needs) return { next, target, bar: `${target} · Final form` };
-  if (ready) return { next, target, bar: asks ? 'Evolve' : `Evolve into ${target}` };
-  const count = `${done} of ${SLOTS.length}`, tier = tierName(needs);
-  const progress = target.length > 13 ? `${count} at ${tier}` : `${count} items at tier ${tier}`;
-  return { next, target, bar: `${target}: ${progress}` };
-}
-
-/** Count each place once. Drops into empty places can already be worn when the report opens. */
-export function formProgress(known: Known, finds: readonly ItemKey[], before: Save['worn']) {
-  const { met, needs, done, asks } = known.info.form;
-  if (!needs) return null;
-  const gained = new Set<ItemSlot>();
-  for (const key of finds) {
-    const { slot } = itemDef(key), old = before[slot];
-    if (tierOf(key) >= needs && (!old || tierOf(old) < needs)) gained.add(slot);
-  }
-  if (!gained.size) return null;
-  const extra = [...gained].filter(s => !met[s]).length;
-  const target = asks ? `a ${TITLES[asks].toLowerCase()}` : formView(known).target;
-  return `${done + extra} of ${SLOTS.length} for ${target}${extra ? ' if worn' : ''}`;
-}
-
 export const REAL_TIER = TIER_NAMES.indexOf('B') + 1;
 
 /** Remember the first upgrade to each real tier in each place, even across swaps and reloads. */
@@ -86,48 +55,53 @@ export function newParts(before: Save['worn'], { worn, seen }: Save) {
 
 export function suggestion(known: Known) {
   const { info, save } = known;
-  if (info.form.ready) return { kind: 'evolve', title: formView(known).bar } as const;
-  if (mustChoose(known)) return { kind: 'choose', title: 'Choose your path' } as const;
-  if (info.merges) return { kind: 'merge-all', title: `Merge ${info.merges}` } as const;
+  if (mustChoose(known)) return { kind: 'first-gun', title: 'Choose your first weapon' } as const;
+  const special = info.specials.find(s => s.ready);
+  if (special) return { kind: 'special', gun: special.gun, title: `Make ${setDef(special.set).builds[2].gun}` } as const;
+  if (info.merges) return { kind: 'merge-all', title: `Merge all · ${info.merges}` } as const;
   const better = SLOTS.filter(s => info.slots[s].better).length;
   if (better) return { kind: 'wear-best', title: `Wear ${better} better item${better === 1 ? '' : 's'}` } as const;
+  const gun = save.worn.gun, plan = gun && info.mergeOf(gun);
+  if (plan && plan.have >= MERGE) return {
+    kind: 'upgrade', item: plan.item, title: `Upgrade ${itemDef(plan.item).name} to ${tierName(tierOf(plan.result))}`,
+  } as const;
 
-  let best: ItemSlot | null = null, value = -Infinity, soon: ItemSlot | null = null, least = Infinity;
-  for (const slot of SLOTS) {
+  let soon: ItemSlot | null = null, least = Infinity;
+  for (const slot of [...SLOTS].sort((a, b) => (info.slots[a].cost ?? Infinity) - (info.slots[b].cost ?? Infinity))) {
     const { cost } = info.slots[slot];
     if (cost === null) continue;
-    if (cost > save.coins) {
-      if (cost < least) { least = cost; soon = slot; }
-      continue;
-    }
+    if (cost > save.coins) { soon = slot; least = cost; break; }
     const after = info.powerAfter({ kind: 'level-slot', slot });
-    if (after === null) continue;
-    const gain = (after - info.power) / cost;
-    if (gain > value) { best = slot; value = gain; }
+    if (after !== null && after > info.power) return { kind: 'level-slot', ...levelView(info, slot) } as const;
   }
-  if (best) return { kind: 'level-slot', ...levelView(info, best) } as const;
   if (soon) return { kind: 'wait', title: levelView(info, soon).title, text: `${least - save.coins} more coins` } as const;
   return { kind: 'wait', title: info.next.text, text: `${info.next.have} of ${info.next.need}` } as const;
 }
 
-/** Show the selected spare first, then the most plentiful spares before using a worn copy. */
+/** The selected kind survives. Only warn when the other two really take the
+ * worn copy or the last weapon of its kind, counting copies across tiers. */
 export function mergeView({ info, save }: Known, key: ItemKey) {
-  const { slot } = itemDef(key), tier = tierOf(key), next = ITEM_TIERS.at(tier);
-  if (!next) return null;
-  const alike = info.bag.filter(b => tierOf(b.item) === tier && itemDef(b.item).slot === slot)
-    .map(b => ({ ...b }))
-    .sort((a, b) => SETS.indexOf(itemDef(a.item).set) - SETS.indexOf(itemDef(b.item).set));
-  const selected = alike.find(b => b.item === key);
-  const inputs: ItemKey[] = [];
-  while (inputs.length < MERGE) {
-    const most = alike.reduce<typeof selected>((a, b) => !a || b.spare > a.spare ? b : a, undefined);
-    const take = !inputs.length && selected?.spare ? selected : most?.spare ? most : alike.find(b => b.worn);
-    if (!take) break;
-    inputs.push(take.item);
-    if (take.spare) take.spare--; else take.worn = false;
-  }
-  const set = OWN_SLOTS.includes(slot) ? info.road.set ?? save.goal : save.goal;
-  return { inputs, canMerge: !!selected?.merges, output: itemKey(set, slot, next) };
+  const plan = info.mergeOf(key);
+  if (!plan) return null;
+  const { uses, have, result } = plan, canMerge = have >= MERGE;
+  const lost = [...new Set(uses)].filter(k => k !== key && save.bag[k] === uses.filter(u => u === k).length);
+  const worn = lost.some(k => save.worn[itemDef(k).slot] === k);
+  const last = lost.some(k => itemDef(k).slot === 'gun' && !info.bag.some(b => b.item !== k && itemDef(b.item) === itemDef(k)));
+  const warning = !canMerge ? null : worn && last ? 'Uses your equipped weapon and last copy'
+    : worn ? 'Uses an item Rusty wears' : last ? 'Uses your last copy of a weapon' : null;
+  return { inputs: [key, ...uses], output: result, have, canMerge, warning };
+}
+
+/** Best owned tiers describe the collection. Only the matching tier in
+ * ready can be spent, even when one parent also has a stronger copy. */
+export function specialRecipe({ set, have, ready }: SpecialInfo) {
+  const parents = ([0, 1] as const).map(i => gunId(set, i));
+  return {
+    labels: parents.map((_, i) => `${setDef(set).builds[i]!.name} ${have[i] ? tierName(have[i]) : '–'}`),
+    needs: `Both at tier ${tierName(SPECIAL_FROM)} or better`,
+    inputs: ready ? parents.map(gun => itemKey(gun, ready)) : [],
+    output: ready ? itemKey(gunId(set, 2), ready) : null,
+  };
 }
 
 /** Read actual changes after a merge. Intermediate items used up in a chain stay out of the reveal. */
@@ -144,7 +118,7 @@ export const huntStage = (info: MetaInfo, set: SetId) => info.stages
 export function betterFind({ info, save }: Known, items: readonly ItemKey[]) {
   return [...items].sort((a, b) => tierOf(b) - tierOf(a)).find(item => {
     const { slot } = itemDef(item);
-    if (slot === 'gun' && !save.way) return false;
+    if (slot === 'gun' && !save.guns.length) return false;
     const { item: worn, better } = info.slots[slot];
     return info.bag.some(b => b.item === item && b.spare > 0) &&
       (item === better || !worn || tierOf(item) > tierOf(worn));

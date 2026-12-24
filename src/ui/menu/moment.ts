@@ -1,13 +1,14 @@
-import type { ItemKey, ItemTier, Save } from '../../contracts';
-import { MERGE } from '../../data';
+import type { ItemKey, ItemTier, SetId, SpecialInfo } from '../../contracts';
+import { FORMS, MERGE } from '../../data';
 import { button, dialog, h } from '../game/dom';
-import { itemArt } from './art';
-import { bagGains, itemDef, pieceView, tierOf } from './inventory';
-import { evolutionScene, type Evolution } from './evolution';
-import { calm, keyed, type Ctx } from './parts';
+import { itemArt, living } from './art';
+import { bagGains, itemDef, pieceView, specialRecipe, tierOf } from './inventory';
+import { gunSeen } from './logic';
+import { keyed, type Ctx } from './parts';
 
 export interface Moment {
-  readonly size: 'robot' | 'thing' | 'merge';
+  readonly size: 'robot' | 'thing' | 'merge' | 'growth' | 'special';
+  readonly set?: SetId;
   readonly eyebrow: string;
   readonly title: string;
   readonly text: string;
@@ -21,22 +22,28 @@ export interface Moment {
 /** Single merges and the whole bag share the reveal. Read both sides of the
  * transaction so even a different choice of spare pieces flies in correctly. */
 export function merge(ctx: Ctx, item?: ItemKey) {
-  const before = ctx.meta.info.bag;
+  const { bag: before, outfit, form } = ctx.meta.info;
+  const plan = item && ctx.meta.info.mergeOf(item);
   if (!ctx.act(item ? { kind: 'merge', item } : { kind: 'merge-all' }, 'merge', true)) return;
   const after = ctx.meta.info.bag;
   const gains = bagGains(before, after), spent = bagGains(after, before);
+  const { info } = ctx.meta, grew = info.form.form > form.form;
+  // In a batch the weapon that made Rusty grow gets the largest picture.
+  const gun = grew ? info.slots.gun.item : null;
+  if (gun) gains.sort((a, b) => Number(a.item === gun) - Number(b.item === gun));
   const best = gains.at(-1);
   if (!best) { ctx.sheet(null); return; }
-  const v = pieceView(best.item, ctx.meta.info);
-  const inputs: ItemKey[] = [];
+  const v = pieceView(gun ?? best.item);
+  const inputs: ItemKey[] = plan ? [plan.item, ...plan.uses] : [];
   // For a chain, the first step in this place has three real inputs in the old bag.
-  const first = spent.find(b => itemDef(b.item).slot === v.slot);
+  const slot = itemDef(best.item).slot;
+  const first = spent.find(b => itemDef(b.item).slot === slot);
   for (const b of spent) {
-    if (!first || itemDef(b.item).slot !== v.slot || tierOf(b.item) !== tierOf(first.item)) continue;
+    if (!first || itemDef(b.item).slot !== slot || tierOf(b.item) !== tierOf(first.item)) continue;
     for (let i = 0; i < b.count && inputs.length < MERGE; i++) inputs.push(b.item);
   }
   const row = h('span', 'pm-merged', ...gains.map(({ item, count }, i) => {
-    const tile = itemArt(item, ctx.meta.save.build);
+    const tile = itemArt(item);
     if (count > 1) tile.append(h('span', 'pm-count', `×${count}`));
     tile.style.setProperty('--delay', `${i * 400 / gains.length}ms`);
     return tile;
@@ -45,39 +52,40 @@ export function merge(ctx: Ctx, item?: ItemKey) {
     row.classList.add('many');
     row.style.setProperty('--cols', String(Math.max(4, Math.ceil(Math.sqrt(gains.length)))));
   }
-  const news = v.perks.filter(p => p.letter === v.tierName).map(p => p.text);
-  ctx.moment({ size: 'merge', eyebrow: `Tier ${v.tierName}`, title: v.name, text: [v.bonus, ...news].join(' · '),
+  if (grew) {
+    const compare = h('div', 'pm-growth', h('div', '', living(outfit), h('strong', '', form.name)),
+      h('div', '', living(info.outfit), h('strong', '', info.form.name)));
+    ctx.moment({ size: 'growth', eyebrow: `Tier ${v.tierName} · ${v.name}`, title: info.form.name,
+      text: FORMS[info.form.form - 1]!.text, art: h('div', 'pm-upgrade', row, compare), inputs, tier: v.tier, button: 'Continue' });
+    return;
+  }
+  ctx.moment({ size: 'merge', eyebrow: `Tier ${v.tierName}`, title: v.name, text: v.text,
     art: row, inputs, tier: v.tier, button: 'Continue' });
 }
 
-/** `shown`: a button has just appeared, so the tap that brought it must not press it. */
-export function createMoment(sound: () => void, closed: () => void, shown: () => void) {
+export function fuse(ctx: Ctx, special: SpecialInfo) {
+  const { set, ready: tier, gun } = special, { inputs, output } = specialRecipe(special);
+  if (!tier || !output || !ctx.act({ kind: 'fuse', set, tier }, 'evolve', true)) return;
+  ctx.act({ kind: 'seen', id: gunSeen(gun) }, undefined, true);
+  const v = pieceView(output), { outfit, form } = ctx.meta.info;
+  ctx.moment({ size: 'special', set, tier, inputs, eyebrow: `Tier ${v.tierName} · ${v.word}`,
+    title: v.name, text: form.name, art: h('div', 'pm-fused', itemArt(output), living(outfit)), button: 'Continue' });
+}
+
+export function createMoment(sound: () => void, closed: () => void) {
   const { el, heading } = dialog('pm-moment', 'pm-moment-title', '');
-  let timer = 0, skip: (() => void) | null = null;
-  const hide = () => { clearTimeout(timer); skip = null; el.hidden = true; el.replaceChildren(); };
-  const close = () => { if (!el.hidden) { sound(); hide(); closed(); } };
-  const next = (escape = false) => {
-    if (skip) skip();
-    else if (escape || el.dataset['size'] !== 'evolve') close();
-  };
+  const hide = () => { el.hidden = true; el.replaceChildren(); };
+  const next = () => { if (!el.hidden) { sound(); hide(); closed(); } };
   return {
     el, hide, next,
-    show(m: Moment | Evolution, build: Save['build']) {
+    show(m: Moment) {
       hide();
-      el.dataset['size'] = m.size;
-      if (m.size === 'evolve') {
-        el.dataset['tier'] = String(m.after.form);
-        const { scene, finish } = evolutionScene(m, heading, close);
-        el.replaceChildren(scene);
-        el.hidden = false;
-        skip = () => { clearTimeout(timer); skip = null; finish(); shown(); };
-        if (calm()) skip(); else timer = window.setTimeout(skip, 3000);
-        return;
-      }
+      el.dataset.size = m.size;
+      el.dataset.set = m.set ?? '';
       heading.textContent = m.title;
       el.dataset['tier'] = String(m.tier ?? '');
       const incoming = m.inputs?.map((item, i) => {
-        const tile = itemArt(item, build);
+        const tile = itemArt(item);
         tile.style.setProperty('--i', String(i));
         return tile;
       });

@@ -5,7 +5,6 @@ import { COIN, CRATE_ART } from './icons';
 import { weaponDef, type Tab } from './logic';
 import type { Chapter } from './guide';
 import type { Moment } from './moment';
-import type { Evolution } from './evolution';
 
 /** What every screen can do. Owned by index.ts. */
 export interface Ctx {
@@ -21,17 +20,16 @@ export interface Ctx {
   /** The run that was left in the middle, or null. */
   waiting(): ReturnType<MenuActions['waiting']>;
   resume(): void;
-  moment(m: Moment | Evolution): void;
+  moment(m: Moment): void;
   /** A small question. `yes` runs only on a clear yes. */
-  ask(question: { readonly title: string; readonly text: string; readonly yes: string; readonly no: string; readonly change?: boolean; readonly disabled?: boolean }, yes: () => void): void;
+  ask(question: { readonly title: string; readonly text: string; readonly yes: string; readonly no: string; readonly primary?: boolean }, yes: () => void): void;
   /** Slides up over the lower half. Null closes it. */
   sheet(sheet: Sheet | null): void;
-  /** One after the other. */
   /** `opened` hears how many of the queue, from its front, were opened. */
   openCrates(queue: readonly CrateId[], opened?: (count: number) => void): void;
   /** What lies under the thumb has just changed, so a second tap must not count yet. */
   guard(): void;
-  chooseRoad(): void;
+  chooseWeapon(): void;
   weapons(preview?: GunId): void;
   /** The map, where the colour is chosen. */
   chooseColour(): void;

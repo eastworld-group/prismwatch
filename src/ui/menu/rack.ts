@@ -1,0 +1,85 @@
+import type { GunId, GunInfo, SpecialInfo } from '../../contracts';
+import { SPECIAL_FROM } from '../../data';
+import { button, h, pic } from '../game/dom';
+import { ICONS } from '../game/icons';
+import { gunArt, itemArt } from './art';
+import { setDef, specialRecipe, tierName, tierOf } from './inventory';
+import { itemSheet, levelPanel } from './items';
+import { gunSeen, mustChoose, unseenGuns } from './logic';
+import { fuse } from './moment';
+import { keyed, type Ctx, type Sheet } from './parts';
+
+function source(g: GunInfo, special: boolean) {
+  if (g.found) return special ? 'Merged away. Make it again.' : 'Merged away. Find it in chests.';
+  if (special) return 'Merge both weapons in this set.';
+  return g.stage ? `Boss of stage ${g.stage}` : 'From chests';
+}
+
+/** The collection stays in set order. Opening from an offer brings that set into view. */
+export function weaponSheet(ctx: Ctx, preview?: GunId): Sheet {
+  const { meta } = ctx;
+  const { guns, specials } = meta.info;
+  const worn = meta.save.worn.gun, held = guns.find(g => g.held);
+  const lower = worn && held && worn !== held.best;
+  for (const g of unseenGuns(meta)) ctx.act({ kind: 'seen', id: gunSeen(g.gun) }, undefined, true);
+  const backTo = (gun: GunId) => keyed(button('pm-quiet', () => ctx.weapons(gun), 'Back to weapons'), 'back-rack');
+  function tile(g: GunInfo, special = false) {
+    const inUse = lower ? `Using tier ${tierName(tierOf(worn))}` : 'In use';
+    const note = g.best ? (g.held ? inUse : '') : source(g, special);
+    const art = g.best ? itemArt(g.best) : gunArt(g.gun, special ? SPECIAL_FROM : 1);
+    const el = keyed(button(`pm-gun-tile${g.best ? '' : ' missing'}${g.held ? ' held' : ''}`, () => {
+      ctx.sound('tap');
+      const back = backTo(g.gun);
+      if (g.best) ctx.sheet(itemSheet(ctx, 'gun', g.best, back));
+      else ctx.sheet({
+        id: 'item-preview', title: g.name,
+        head: () => ({ art: gunArt(g.gun, special ? SPECIAL_FROM : 1), line: h('p', '', g.type) }),
+        draw: () => [h('div', 'pm-focus', h('h3', '', g.word.toUpperCase()), h('p', '', g.text)),
+          special ? recipe(specials.find(s => s.gun === g.gun)!) : h('p', 'pm-state', note), back],
+      });
+      ctx.guard();
+    }, art, h('span', 'pm-gun-label', h('strong', '', g.type), h('em', '', g.word.toUpperCase())),
+    note && (!special || g.found) ? h('span', 'pm-source', note) : null,
+    g.held ? pic(ICONS.check) : null), `gun-${g.gun}`);
+    el.setAttribute('aria-label', [g.name, g.type, g.word, g.best ? `Tier ${tierName(tierOf(g.best))}` : '', note].filter(Boolean).join(', '));
+    return el;
+  }
+  function recipe(s: SpecialInfo) {
+    const plan = specialRecipe(s), tier = s.ready;
+    const make = tier ? keyed(button('pw-plate pw-main pm-fuse', () => {
+      ctx.sound('tap');
+      ctx.ask({ title: `Make ${setDef(s.set).builds[2].gun}?`, text: `Uses up both weapons at tier ${tierName(tier)}.`, yes: 'Merge', no: 'Keep both', primary: true },
+        () => fuse(ctx, s));
+    }, 'Merge'), `fuse-${s.set}`) : null;
+    const mismatch = !tier && s.have.every(t => t >= SPECIAL_FROM);
+    return h('div', 'pm-special-recipe', h('div', '', h('strong', '', plan.labels.join(' + ')),
+      h('p', 'pm-dim', plan.needs),
+      mismatch ? h('p', 'pm-warning', 'Match their tiers to merge.') : null,
+      tier ? h('p', 'pm-ready', `Ready at tier ${tierName(tier)}`) : null), make);
+  }
+  const groups = specials.map(s => {
+    const [one, two, special] = guns.filter(g => g.set === s.set);
+    const group = h('section', 'pm-gun-row', h('h3', '', setDef(s.set).name),
+      tile(one!), tile(two!), h('div', 'pm-special', tile(special!, true), recipe(s)));
+    group.dataset.set = s.set;
+    if (preview && guns.find(g => g.gun === preview)?.set === s.set) {
+      group.querySelector(`[data-key="gun-${preview}"]`)?.classList.add('highlight');
+      requestAnimationFrame(() => { if (group.isConnected) group.scrollIntoView({ block: 'start' }); });
+    }
+    return group;
+  });
+  return {
+    id: 'weapons', title: 'Weapons',
+    head: () => ({ art: h('span'), line: h('p', 'pm-dim', `${guns.filter(g => g.found).length} of ${guns.length} found`) }),
+    draw: () => [
+      mustChoose(meta) ? keyed(button('pw-plate pw-main', () => ctx.chooseWeapon(), 'Choose your first weapon'), 'first-gun') : null,
+      !worn ? levelPanel(ctx, 'gun', true) : null,
+      lower ? keyed(button('pw-plate pw-side', () => {
+        ctx.sound('tap');
+        ctx.sheet(itemSheet(ctx, 'gun', worn, backTo(held.gun)));
+        ctx.guard();
+      }, `In use · ${held.name} · Tier ${tierName(tierOf(worn))}`), 'held-copy') : null,
+      ...groups,
+    ],
+  };
+}

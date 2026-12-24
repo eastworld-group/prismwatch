@@ -19,19 +19,19 @@ export function unexplained({ save, info }: Known, tab: Tab): { feature: Feature
   return feature ? { feature, ...data.FEATURE_UNLOCK[feature] } : null;
 }
 
-export const mustChoose = ({ save, info }: Known): boolean => info.features.gun && !save.way;
+export const mustChoose = ({ save, info }: Known): boolean => info.features.gun && !save.guns.length;
 export const wantsColour = ({ save, info }: Known): boolean => info.features.colour && !save.colour;
 export const itemSeen = (key: string) => `item-${key}`;
 
 export const gunSeen = (gun: GunId) => `gun-${gun}`;
-export const unseenGuns = ({ save, info }: Known) => info.guns.filter(g => g.found && !save.seen.includes(gunSeen(g.gun)));
+export const unseenGuns = ({ save, info }: Known) => info.guns.filter(g => g.best && !save.seen.includes(gunSeen(g.gun)));
 
 /** Dots signal news or something to collect, never a price within reach. */
 export function calls(known: Known, tab: Tab, now: number): boolean {
   const { save, info } = known;
   if (unexplained(known, tab)) return true;
   switch (tab) {
-    case 'items': return info.form.ready || mustChoose(known) || unseenGuns(known).length > 0 || info.bag.some(b => b.spare && !save.seen.includes(itemSeen(b.item)));
+    case 'items': return info.specials.some(s => s.ready) || mustChoose(known) || unseenGuns(known).length > 0 || info.bag.some(b => b.spare && !save.seen.includes(itemSeen(b.item)));
     case 'robots': return info.heroes.some(h => h.ready);
     case 'crates': return Object.values(save.crates).some(Boolean);
     case 'goals': return info.features.patrol && info.patrol(now).full;

@@ -2,7 +2,7 @@ import { outfitKey } from '../../art/registry';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
 import { flying, living } from './art';
-import { itemDef, pieceView, setDef } from './inventory';
+import { setDef } from './inventory';
 import { mustChoose, stageLook, unseenGuns } from './logic';
 import { FLOAT_MS, amount, goalBar, keyed, replay, type Ctx, type Screen } from './parts';
 import { sky, type Stages } from './stage';
@@ -39,12 +39,10 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
     }, h('strong', '', `New weapon: ${fresh.name}`), pic(ICONS.right)), 'offer');
     const chests = info.features.crates && Object.values(save.crates).some(Boolean);
     const robotReady = info.features.heroes && info.heroes.some(h => h.ready);
-    const open = chests ? () => ctx.go('crates') : mustChoose(meta) ? () => ctx.chooseRoad()
-      : info.form.ready ? () => ctx.go('items') : robotReady ? () => ctx.go('robots') : info.next.now ? () => ctx.go('items') : null;
+    const open = chests ? () => ctx.go('crates') : mustChoose(meta) ? () => ctx.chooseWeapon()
+      : info.next.now ? () => ctx.go('items') : robotReady ? () => ctx.go('robots') : null;
     if (!open) return goalBar(info.next);
-    // The prewritten goal names the first gun of the suit, even with its other weapon in hand.
-    const { better } = info.slots.gun;
-    const text = better && info.next.text === `Wear ${itemDef(better).name}` ? `Wear ${pieceView(better, info).name}` : info.next.text;
+    const text = info.next.text;
     return keyed(button('pw-plate pw-side pm-offer', () => { ctx.sound('tap'); open(); },
       h('strong', '', text), pic(ICONS.right)), 'offer');
   }
@@ -57,7 +55,7 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
   }
 
   return {
-    get title() { return meta.info.road.name; },
+    get title() { return meta.info.form.name; },
     cheer(gain) {
       replay(robot, 'hop');
       const text = h('i', '', `+${amount(gain)} Power`);
@@ -65,7 +63,7 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
       floats.replaceChildren(text);
     },
     draw() {
-      const { info } = meta, partner = info.outfit.partner, key = `${info.road.name}-${info.outfit.form}-${outfitKey(info.outfit)}`, beside = partner ? `${partner.set}-${partner.rank}` : '', look = stageLook(stages.stage);
+      const { info } = meta, partner = info.outfit.partner, key = `${info.form.name}-${info.outfit.form}-${outfitKey(info.outfit)}`, beside = partner ? `${partner.set}-${partner.rank}` : '', look = stageLook(stages.stage);
       if (key !== wears) {
         wears = key;
         robot.replaceChildren(living(info.outfit));

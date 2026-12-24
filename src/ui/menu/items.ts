@@ -1,19 +1,17 @@
-import { SLOTS, type GunId, type GunInfo, type ItemKey, type ItemSlot, type MetaInfo } from '../../contracts';
-import { gunParts, itemKey, MERGE, OWN_SLOTS, WAY_DEFS } from '../../data';
+import { SLOTS, type ItemKey, type ItemSlot } from '../../contracts';
+import { MERGE } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS } from '../game/icons';
-import { gunArt, itemArt, living } from './art';
-import { evolve, formBar } from './evolution';
-import { emptyIcon } from './icons';
-import { gunSeen, itemSeen, mustChoose, unseenGuns } from './logic';
+import { itemArt, living } from './art';
+import { emptyIcon, MERGE as MERGE_ICON } from './icons';
+import { itemSeen, unseenGuns } from './logic';
 import { bagRows, itemDef, levelView, mergeView, pieceView, setBonuses, setDef, slotDef, suggestion, tierName, tierOf } from './inventory';
 import { merge } from './moment';
-import { gunOutfit } from './road';
 import { amount, buyButton, keyed, type Ctx, type Screen, type Sheet } from './parts';
 
-function label(key: ItemKey, info: MetaInfo) {
-  const v = pieceView(key, info);
-  return [v.name, v.tierName, OWN_SLOTS.includes(v.slot) ? null : setDef(v.set).name].filter(Boolean).join(', ');
+function label(key: ItemKey) {
+  const v = pieceView(key);
+  return `${v.name}, tier ${v.tierName}, ${setDef(v.set).name}`;
 }
 
 function raise(ctx: Ctx, slot: ItemSlot) {
@@ -35,14 +33,16 @@ function bestButton(ctx: Ctx): HTMLElement {
     return el;
   }
   return keyed(button('pw-plate pw-main pm-best-action', () => {
-    if (pick.kind === 'evolve') evolve(ctx);
-    else if (pick.kind === 'choose') { ctx.sound('tap'); ctx.chooseRoad(); }
+    if (pick.kind === 'first-gun') { ctx.sound('tap'); ctx.chooseWeapon(); }
+    else if (pick.kind === 'special') { ctx.sound('tap'); ctx.weapons(pick.gun); }
+    else if (pick.kind === 'upgrade') { ctx.sound('tap'); ctx.sheet(itemSheet(ctx, 'gun', pick.item)); ctx.guard(); }
     else if (pick.kind === 'merge-all') merge(ctx);
     else {
       ctx.burst(...SLOTS.filter(s => ctx.meta.info.slots[s].better).map(s => `slot-${s}`));
       ctx.act({ kind: 'wear-best' }, 'unlock');
+      ctx.guard();
     }
-  }, pick.title), pick.kind === 'choose' ? 'choose-way' : pick.kind);
+  }, pick.title), pick.kind);
 }
 
 export function createItems(ctx: Ctx): Screen {
@@ -55,6 +55,7 @@ export function createItems(ctx: Ctx): Screen {
     ctx.sound('tap');
     if (key && !meta.save.seen.includes(itemSeen(key))) ctx.act({ kind: 'seen', id: itemSeen(key) }, undefined, true);
     ctx.sheet(itemSheet(ctx, slot, key));
+    ctx.guard();
   };
   function place(slot: ItemSlot) {
     const { item, level, better } = meta.info.slots[slot], { name } = slotDef(slot);
@@ -63,9 +64,9 @@ export function createItems(ctx: Ctx): Screen {
       if (slot === 'gun') { ctx.sound('tap'); ctx.weapons(); }
       else inspect(slot, item);
     },
-      item ? itemArt(item, meta.save.build) : h('span', 'pm-vacant', pic(emptyIcon(slot)), h('strong', '', name)),
+      item ? itemArt(item) : h('span', 'pm-vacant', pic(emptyIcon(slot)), h('strong', '', name)),
       fresh ? h('span', 'pm-dot') : null, h('strong', 'pm-slot-level', `Lv ${level}`), better ? h('span', 'pm-better', pic(ICONS.right)) : null), `slot-${slot}`);
-    const worn = item ? label(item, meta.info) : 'empty';
+    const worn = item ? label(item) : 'empty';
     el.setAttribute('aria-label', `${name} level ${level}, ${worn}${fresh ? ', new weapon' : ''}${better ? ', better item in bag' : ''}`);
     return el;
   }
@@ -75,12 +76,13 @@ export function createItems(ctx: Ctx): Screen {
     enter() { bag.scrollTop = 0; },
     draw() {
       const { info, save } = meta, rows = bagRows(info);
-      const tiles = rows.map(({ item, spare }) => {
-        const fresh = !save.seen.includes(itemSeen(item)), id = `${item} ${spare} ${fresh} ${save.build}`, old = drawn.get(id);
+      const tiles = rows.map(({ item, spare, merges }) => {
+        const fresh = !save.seen.includes(itemSeen(item)), id = `${item} ${spare} ${fresh} ${merges}`, old = drawn.get(id);
         if (old) return old;
-        const tile = keyed(button('pm-tile', () => inspect(itemDef(item).slot, item), itemArt(item, save.build),
+        const tile = keyed(button('pm-tile', () => inspect(itemDef(item).slot, item), itemArt(item),
+          merges ? pic(MERGE_ICON, 'pm-can-merge') : null,
           h('span', 'pm-count', `×${spare}`), fresh ? h('span', 'pm-dot') : null), `item-${item}`);
-        tile.setAttribute('aria-label', `${itemDef(item).slot === 'gun' ? 'Weapon part, ' : ''}${label(item, info)}, ${spare} in bag${fresh ? ', new' : ''}`);
+        tile.setAttribute('aria-label', `${label(item)}, ${spare} in bag${merges ? ', can merge' : ''}${fresh ? ', new' : ''}`);
         drawn.set(id, tile);
         return tile;
       });
@@ -88,12 +90,13 @@ export function createItems(ctx: Ctx): Screen {
       const top = bag.scrollTop;
       bag.replaceChildren(...(tiles.length ? tiles : [h('p', 'pm-dim', 'Find items in battle and in chests.')]));
       bag.scrollTop = top;
-      const name = h('h2', 'pm-form-name', info.road.name);
+      const name = h('div', 'pm-identity', h('h2', 'pm-form-name', info.form.name),
+        info.form.needs ? h('p', 'pm-dim', `Grows at weapon tier ${tierName(info.form.needs)}`) : null);
       const display = h('div', 'pm-rack', h('div', 'pm-stand', name, living(info.outfit)), ...SLOTS.map(place));
       const sets = setBonuses(info);
       const power = h('div', 'pm-power', h('span', '', pic(ICONS.energy), h('strong', '', `Power ${amount(info.power)}`)),
         sets.length ? keyed(button('pm-set-chip', () => { ctx.sound('tap'); ctx.sheet(setSheet(ctx)); }, 'Set bonus', ...sets.map(s => h('strong', '', s.label)), pic(ICONS.right)), 'sets') : null);
-      return { body: [display, formBar(ctx), power, bestButton(ctx), h('h2', 'pm-bag-title', 'Bag'), bag] };
+      return { body: [display, power, bestButton(ctx), h('h2', 'pm-bag-title', 'Bag'), bag] };
     },
   };
 }
@@ -101,7 +104,7 @@ export function createItems(ctx: Ctx): Screen {
 function setSheet(ctx: Ctx): Sheet {
   return {
     id: 'sets', title: 'Set bonus',
-    draw: () => [h('p', 'pm-dim', 'Wear gear of one suit together.'), ...setBonuses(ctx.meta.info).map(s => h('section', 'pm-set-info',
+    draw: () => [h('p', 'pm-dim', 'Match armour, core, helmet or glove from one set.'), ...setBonuses(ctx.meta.info).map(s => h('section', 'pm-set-info',
       h('h3', '', s.name), h('ul', 'pm-perks', ...s.bonuses.map(b => h('li', b.on ? '' : 'locked', h('strong', '', String(b.pieces)), h('span', '', b.text))))))],
   };
 }
@@ -111,7 +114,7 @@ function perks(v: ReturnType<typeof pieceView>) {
     h('strong', '', p.letter), h('span', '', p.text))));
 }
 
-function levelPanel(ctx: Ctx, slot: ItemSlot, secondary: boolean) {
+export function levelPanel(ctx: Ctx, slot: ItemSlot, secondary: boolean) {
   const { info } = ctx.meta, { level } = info.slots[slot], { cost, gain, next } = levelView(info, slot);
   const { name } = slotDef(slot);
   const buy = cost === null ? null : buyButton(ctx, 'Raise', `Raise ${name}`, cost, () => {
@@ -121,115 +124,46 @@ function levelPanel(ctx: Ctx, slot: ItemSlot, secondary: boolean) {
     next ? h('p', 'pm-dim', `Level ${next.level} · ${next.text}`) : null);
 }
 
-function recipe(ctx: Ctx, key: ItemKey | null, plan = key && mergeView(ctx.meta, key)) {
-  if (!key || !plan) return null;
-  if (!plan.canMerge) return h('p', 'pm-dim', `Merge · ${plan.inputs.length} of ${MERGE} at tier ${tierName(tierOf(key))}`);
-  const { build } = ctx.meta.save, made = pieceView(plan.output, ctx.meta.info);
-  const preview = h('div', 'pm-recipe', ...plan.inputs.map(input => itemArt(input, build)), pic(ICONS.right), itemArt(plan.output, build));
+function recipe(key: ItemKey, plan: NonNullable<ReturnType<typeof mergeView>>) {
+  const made = pieceView(plan.output);
+  if (!plan.canMerge) return h('p', 'pm-dim pm-short', `${slotDef(made.slot).name} · ${plan.have} of ${MERGE} at tier ${tierName(tierOf(key))}`);
+  const preview = h('div', 'pm-recipe', ...plan.inputs.map(input => itemArt(input)), pic(ICONS.right), itemArt(plan.output));
   preview.setAttribute('role', 'img');
-  preview.setAttribute('aria-label', `${plan.inputs.map(k => pieceView(k, ctx.meta.info).name).join(', ')} make ${made.tierName} ${made.name}`);
-  const go = keyed(button(`pw-plate ${made.slot === 'gun' ? 'pw-side' : 'pw-main'}`, () => merge(ctx, key), 'Merge'), 'merge');
-  return h('div', 'pm-combine', h('strong', '', `Makes ${made.name}${OWN_SLOTS.includes(made.slot) ? '' : ' · ' + setDef(made.set).name}`), preview, go);
+  preview.setAttribute('aria-label', `${plan.inputs.map(k => itemDef(k).name).join(', ')} make ${made.tierName} ${made.name}`);
+  return h('div', 'pm-combine', preview, plan.warning ? h('strong', 'pm-warning', plan.warning) : null);
 }
 
-function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null): Sheet {
-  const { meta } = ctx, def = slotDef(slot), { build } = meta.save, v = key && pieceView(key, meta.info);
-  const part = slot === 'gun';
+export function itemSheet(ctx: Ctx, slot: ItemSlot, key: ItemKey | null, back?: HTMLElement): Sheet {
+  const { meta } = ctx, def = slotDef(slot), v = key && pieceView(key);
+  const list = v?.perks.length ? perks(v) : null;
+  let expanded = false;
   return {
     id: `item-${slot}`,
-    title: part ? 'Weapon part' : v ? v.name : def.name,
+    title: v ? v.name : def.name,
     head: () => ({
-      art: key ? itemArt(key, build) : pic(ICONS.skip),
-      line: h('p', '', v ? `${part ? v.name : OWN_SLOTS.includes(slot) ? def.name : setDef(v.set).name} · ${v.tierName} · ${v.bonus}` : def.text),
+      art: key ? itemArt(key) : pic(emptyIcon(slot)),
+      line: h('p', 'pm-dim', v ? `${setDef(v.set).name} · Tier ${v.tierName} · ${v.bonus}` : def.text),
     }),
     draw() {
       const { item, better } = meta.info.slots[slot], target = key ?? better;
-      const upgrade = !part || (meta.save.way && target && (!item || tierOf(target) > tierOf(item)));
-      const wear = upgrade && target && target !== item ? keyed(button('pw-plate pw-side pm-wear', () => {
+      const plan = key && mergeView(meta, key);
+      const wear = target && target !== item ? keyed(button(`pw-plate ${plan?.canMerge ? 'pw-side' : 'pw-main'} pm-wear`, () => {
         if (ctx.act({ kind: 'wear', slot, item: target }, 'unlock', true)) { ctx.sheet(null); ctx.guard(); }
       }, key ? 'Wear' : `Wear ${itemDef(target).name}`), 'wear') : null;
-      const plan = key && mergeView(meta, key);
+      const combine = key && plan?.canMerge ? keyed(button('pw-plate pw-main', () => merge(ctx, key), 'Merge'), 'merge') : null;
+      const more = list ? keyed(button('pm-perk-toggle', () => {
+        expanded = !expanded;
+        ctx.sound('tap');
+        ctx.refresh();
+        if (expanded) list.scrollIntoView({ block: 'nearest' });
+      }, 'Tier perks', pic(ICONS.right)), 'perks') : null;
+      more?.setAttribute('aria-expanded', String(expanded));
       return [
-        part ? h('p', '', 'Merge three parts of the same tier. All weapons share the new tier.') : v ? perks(v) : null,
-        levelPanel(ctx, slot, part || !!plan?.canMerge),
-        wear, recipe(ctx, key, plan),
+        v ? h('div', 'pm-focus', h('h3', '', v.word), h('p', '', v.text), v.next ? h('p', 'pm-dim', v.next) : null) : null,
+        key && plan ? recipe(key, plan) : null,
+        wear || combine ? h('div', 'pm-two pm-item-actions', wear, combine) : null,
+        levelPanel(ctx, slot, !!(wear || combine)), more, expanded ? list : null, back ?? null,
       ];
     },
-  };
-}
-
-/** Looking never changes what Rusty holds. Only the big button can do that. */
-export function weaponSheet(ctx: Ctx, preview?: GunId): Sheet {
-  const { meta } = ctx, { guns } = meta.info;
-  let selected = guns.find(g => g.gun === preview) ?? guns.find(g => g.held) ?? guns.find(g => g.found) ?? guns[0]!;
-  for (const g of unseenGuns(meta)) ctx.act({ kind: 'seen', id: gunSeen(g.gun) }, undefined, true);
-  const key = meta.save.worn.gun, tier = key ? tierOf(key) : 1;
-  const hero = h('section', 'pm-gun-preview'), words = h('div'), list = h('div');
-  words.setAttribute('aria-live', 'polite');
-  const use = keyed(button('pw-plate pw-main pm-arm-gun', () => {
-    if (!meta.save.way) { ctx.sound('tap'); ctx.chooseRoad(); return; }
-    if (selected.held || !selected.found) return;
-    if (ctx.act({ kind: 'arm', gun: selected.gun }, 'unlock', true)) {
-      ctx.toTop(); ctx.sheet(null); ctx.guard();
-    }
-  }), 'arm');
-  const more = keyed(button('pm-quiet', () => {
-    ctx.sound('tap');
-    list.hidden = !list.hidden;
-    more.setAttribute('aria-expanded', String(!list.hidden));
-    if (!list.hidden) {
-      showPerks();
-      more.scrollIntoView({ block: 'start' });
-    }
-    ctx.guard();
-  }, 'What tiers add'), 'gun-perks');
-  list.hidden = true;
-  more.setAttribute('aria-expanded', 'false');
-  function showPerks() {
-    const [set] = gunParts(selected.gun);
-    list.replaceChildren(perks(pieceView(itemKey(set, 'gun', tier), selected)));
-  }
-  const tiles = new Map<GunInfo, HTMLButtonElement>();
-  const rows = WAY_DEFS.map(way => {
-    const row = h('section', 'pm-gun-row', h('strong', '', way.name), ...guns.filter(g => g.way === way.id).map(g => {
-      const tile = keyed(button(`pm-gun-tile${g.found ? '' : ' missing'}`, () => {
-        if (g !== selected) {
-          ctx.sound('tap'); select(g);
-          hero.scrollIntoView({ block: 'nearest' });
-        }
-      }, gunArt(g.gun, tier), h('strong', '', g.found ? g.type : `Stage ${g.stage}`), g.held ? pic(ICONS.check) : null), `gun-${g.gun}`);
-      tile.setAttribute('aria-label', `${g.name}${g.held ? ', in use' : g.found ? '' : ', stage ' + g.stage}`);
-      tiles.set(g, tile);
-      return tile;
-    }));
-    row.dataset['way'] = way.id;
-    return row;
-  });
-  function select(g: GunInfo) {
-    selected = g;
-    for (const [gun, tile] of tiles) tile.setAttribute('aria-pressed', String(gun === g));
-    words.replaceChildren(h('strong', '', g.type), h('h3', '', g.name), h('p', '', g.text));
-    hero.dataset['way'] = g.way;
-    // The words stay in place, or a screen reader misses the change.
-    const portrait = living(gunOutfit(meta.save, g.gun));
-    if (words.parentElement === hero) hero.firstElementChild!.replaceWith(portrait);
-    else hero.replaceChildren(portrait, words);
-    if (!meta.save.way) {
-      use.disabled = !mustChoose(meta);
-      use.textContent = use.disabled ? 'Choose after two runs' : 'Choose your path';
-    } else {
-      use.disabled = g.held || !g.found;
-      use.textContent = g.held ? 'In use' : g.found ? 'Use this weapon' : `Beat stage ${g.stage}`;
-    }
-    if (!list.hidden) showPerks();
-  }
-  select(selected);
-  return {
-    id: 'weapons', title: 'Weapons',
-    head: () => ({
-      art: h('span'),
-      line: h('p', 'pm-dim', `${guns.filter(g => g.found).length} of ${guns.length} found · ${key ? 'Shared tier ' + tierName(tier) : 'Preview weapons'}`),
-    }),
-    draw: () => [hero, ...rows, use, levelPanel(ctx, 'gun', true), recipe(ctx, key), more, list],
   };
 }

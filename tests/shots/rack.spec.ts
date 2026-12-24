@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DEFAULT_SETTINGS, type RunResult } from '../../src/contracts';
-import { RACK } from '../../src/meta/road';
+import { RACK } from '../../src/meta/guns';
 import { at, kit, open, outside, own, ready, saved, settled, tap, twice } from './help';
 
-const base = { runs: 10, coins: 500, way: 'missile', robot: 0, build: 0, form: 1 } as const;
+const base = { runs: 10, coins: 500, form: 1 } as const;
 const close = async (page: Page) => { await page.locator('.pm-sheet .pm-close').tap(); await settled(page); };
 const picture = async (page: Page, name: string) => {
-  await page.screenshot({ path: `shots/v9-rack-${page.viewportSize()!.width}-${name}.png` });
+  await page.screenshot({ path: `shots/v10-rack-${page.viewportSize()!.width}-${name}.png` });
   expect(await outside(page)).toEqual([]);
 };
 
@@ -23,9 +23,9 @@ async function win(page: Page) {
   await expect(page.locator('.pm-results .revealed')).toBeVisible({ timeout: 10_000 });
 }
 
-test('preview is free, a missing weapon stays locked and a double tap swaps once', async ({ page }) => {
-  const errors = await open(page);
-  await own(page, { ...base, ...kit('rook', 5), guns: ['rook-0', 'isla-1'], seen: ['gun-rook-0'] });
+test('preview is free, a missing weapon stays locked and a double tap wears the best copy once', async ({ page }) => {
+  const errors = await open(page), gear = kit('rook', 5);
+  await own(page, { ...base, ...gear, bag: { ...gear.bag, 'isla-1:2': 1, 'isla-1:4': 1 }, guns: ['rook-0', 'isla-1'], seen: ['gun-rook-0'] });
   await settled(page);
   await expect(at(page, 'offer')).toContainText('Frost Lamp');
   await tap(page, 'tab-rusty');
@@ -33,22 +33,24 @@ test('preview is free, a missing weapon stays locked and a double tap swaps once
   await tap(page, 'slot-gun');
   const before = await saved(page);
   expect(before.seen).toContain('gun-isla-1');
-  await expect(at(page, 'arm')).toBeDisabled();
+  await expect(at(page, 'gun-rook-0')).toContainText('In use');
   await tap(page, 'gun-rook-1');
-  await expect(at(page, 'arm')).toHaveText('Beat stage 12');
-  await expect(at(page, 'arm')).toBeDisabled();
-  await twice(page, at(page, 'arm'));
+  await expect(at(page, 'sheet')).toContainText('Boss of stage 12');
+  await expect(at(page, 'wear')).toHaveCount(0);
+  await twice(page, at(page, 'back-rack'));
+  await settled(page);
   await tap(page, 'gun-isla-1');
-  await expect(page.locator('.pm-gun-preview h3')).toHaveText('Frost Lamp');
-  await expect(at(page, 'arm')).toHaveText('Use this weapon');
+  await expect(page.locator('.pm-sheet h2')).toHaveText('Frost Lamp');
+  await expect(page.locator('.pm-sheet-head')).toContainText('Tier A');
+  await expect(at(page, 'wear')).toHaveText('Wear');
   expect(await saved(page)).toEqual(before);
-  await twice(page, at(page, 'arm'));
+  await twice(page, at(page, 'wear'));
   await expect(page.locator('.pm-sheet')).toBeHidden();
   await expect(at(page, 'slot-gun')).toHaveAccessibleName(/Frost Lamp/);
   await expect(at(page, 'slot-gun').locator('.pm-dot')).toHaveCount(0);
   expect(await saved(page)).toMatchObject({
-    revision: before.revision + 1, coins: before.coins, levels: before.levels,
-    way: 'laser', robot: 1, build: 1, worn: { gun: 'isla-gun:5', pack: 'isla-pack:5' },
+    revision: before.revision + 1, coins: before.coins, levels: before.levels, bag: before.bag,
+    form: 5, worn: { gun: 'isla-1:4', pack: 'rook-pack:5' },
   });
   await settled(page);
   await tap(page, 'tab-home');
@@ -56,13 +58,17 @@ test('preview is free, a missing weapon stays locked and a double tap swaps once
   expect(errors).toEqual([]);
 });
 
-test('a boss prize can be used on results and stays equipped after reload', async ({ page, browserName }) => {
+test('a boss prize appears once, can be tried and stays equipped after reload', async ({ page, browserName }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   const errors = await open(page);
   await own(page, { ...base, ...kit('rook', 1) });
   await win(page);
   await expect(page.locator('.pm-new-weapon')).toHaveCount(1);
   await expect(page.locator('.pm-new-weapon h2')).toHaveText('Swarm Launcher');
+  await expect(page.locator('.pm-new-weapon')).toContainText('Swarm');
+  await expect(page.locator('.pm-new-weapon')).toContainText('POWER SHOT');
+  await expect(page.locator('.pm-find').filter({ hasText: 'Swarm Launcher' })).toHaveCount(0);
+  await expect(at(page, 'use-it')).toHaveText('Try it');
   await expect(at(page, 'use-it')).toBeInViewport({ ratio: 1 });
   if (browserName === 'webkit') await picture(page, 'results');
   await twice(page, at(page, 'use-it'));
@@ -70,77 +76,109 @@ test('a boss prize can be used on results and stays equipped after reload', asyn
   await expect(at(page, 'use-it')).toBeDisabled();
   await page.reload();
   await ready(page);
-  expect(await saved(page)).toMatchObject({ way: 'missile', robot: 1, build: 0, worn: { gun: 'hive-gun:1' } });
+  expect(await saved(page)).toMatchObject({ guns: expect.arrayContaining(['hive-0']), worn: { gun: 'hive-0:1' } });
   expect(await page.evaluate(() => window.meta.info.guns.find(g => g.held)?.gun)).toBe('hive-0');
   expect(errors).toEqual([]);
 });
 
-test('same suit swaps update spare parts and the merge without offering a downgrade', async ({ page }) => {
-  await open(page);
-  const { worn, bag } = kit('rook', 4);
-  await own(page, { ...base, worn, bag: { ...bag, 'rook-gun:2': 3, 'rook-gun:4': 2 }, guns: ['rook-0', 'rook-1'] });
+test('a stronger spare leaves the worn weapon available for a hand merge', async ({ page }) => {
+  const errors = await open(page), gear = kit('rook', 1);
+  await own(page, { ...base, ...gear, bag: { ...gear.bag, 'rook-0:1': 3, 'rook-0:2': 1 } });
   await settled(page);
   await tap(page, 'tab-rusty');
   await tap(page, 'slot-gun');
+  await expect(at(page, 'gun-rook-0')).toHaveAccessibleName(/Tier C, Using tier D/);
+  await tap(page, 'gun-rook-0');
+  await expect(page.locator('.pm-sheet-head')).toContainText('Tier C');
+  await expect(at(page, 'wear')).toBeEnabled();
+  await tap(page, 'back-rack');
+  await tap(page, 'held-copy');
+  await expect(page.locator('.pm-sheet-head')).toContainText('Tier D');
+  await expect(at(page, 'wear')).toHaveCount(0);
+  await tap(page, 'merge');
+  expect(await saved(page)).toMatchObject({ worn: { gun: 'rook-0:2' }, bag: { 'rook-0:2': 2 } });
+  expect(errors).toEqual([]);
+});
+
+test('each copy keeps its own name, tier and merge after a swap', async ({ page }) => {
+  const errors = await open(page), gear = kit('rook', 4);
+  await own(page, { ...base, ...gear, bag: { ...gear.bag, 'rook-0:2': 3, 'rook-1:4': 1 }, guns: ['rook-0', 'rook-1', 'isla-1'] });
+  await settled(page);
+  await tap(page, 'tab-rusty');
+  await tap(page, 'slot-gun');
+  await expect(at(page, 'gun-isla-1')).toContainText('Merged away. Find it in chests.');
   await tap(page, 'gun-rook-1');
-  await tap(page, 'arm');
+  await tap(page, 'wear');
   for (const tier of [2, 4]) {
-    const key = `item-rook-gun:${tier}`;
-    await expect(at(page, key)).toHaveAccessibleName(/Weapon part, Boulder Thrower/);
+    const key = `item-rook-0:${tier}`;
+    await expect(at(page, key)).toHaveAccessibleName(/Siege Rocket/);
     await tap(page, key);
-    await expect(page.locator('.pm-sheet h2')).toHaveText('Weapon part');
-    await expect(at(page, 'wear')).toHaveCount(0);
-    if (tier === 2) await expect(page.locator('.pm-recipe')).toHaveAccessibleName(/Boulder Thrower/);
+    await expect(page.locator('.pm-sheet h2')).toHaveText('Siege Rocket');
+    await expect(at(page, 'wear')).toHaveText('Wear');
+    if (tier === 2) await expect(page.locator('.pm-recipe')).toHaveAccessibleName(/make B Siege Rocket/);
+    else await expect(at(page, 'sheet')).toContainText('Weapon · 2 of 3 at tier A');
     await close(page);
   }
+  await expect(at(page, 'slot-gun')).toHaveAccessibleName(/Boulder Thrower/);
+  expect(errors).toEqual([]);
 });
 
 for (const [width, height] of [[390, 844], [320, 568]] as const) {
-  test(`the rack fits ${width}x${height} with ${width === 320 ? 'large' : 'normal'} text`, async ({ page, browserName }) => {
+  const settings = { ...DEFAULT_SETTINGS, textSize: width === 320 ? 'large' : 'normal' } as const;
+  test(`the rack fits ${width}x${height} with ${settings.textSize} text`, async ({ page, browserName }) => {
     const errors = await open(page);
     await page.setViewportSize({ width, height });
-    const settings = { ...DEFAULT_SETTINGS, textSize: width === 320 ? 'large' : 'normal' } as const;
-    for (const [count, tier] of [[1, 1], [5, 3], [12, 5]] as const) {
-      await own(page, { ...base, ...kit('rook', tier), form: tier, settings, guns: RACK.slice(0, count) });
+    for (const [count, tier] of [[1, 1], [5, 3], [12, 5], [18, 7]] as const) {
+      const guns = (count === 18 ? RACK : RACK.filter(g => !g.endsWith('-2'))).slice(0, count);
+      const gear = kit('rook', tier);
+      const bag = { ...gear.bag, ...Object.fromEntries(guns.map(g => [`${g}:${tier}`, 1])) };
+      await own(page, { ...base, ...gear, settings, guns, bag });
       await settled(page);
       await tap(page, 'tab-rusty');
       await tap(page, 'slot-gun');
-      await expect(page.locator('.pm-gun-row')).toHaveCount(3);
-      await expect(page.locator('.pm-gun-tile')).toHaveCount(12);
+      await expect(page.locator('.pm-gun-row')).toHaveCount(6);
+      await expect(page.locator('.pm-gun-tile')).toHaveCount(18);
       await expect(page.locator('.pm-gun-tile:not(.missing)')).toHaveCount(count);
-      if (count > 1) await tap(page, count === 5 ? 'gun-hive-1' : 'gun-bram-1');
       if (browserName === 'webkit') await picture(page, `${count}-found`);
-      if (count === 5) {
-        await tap(page, 'gun-isla-1');
-        await expect(at(page, 'arm')).toHaveText('Beat stage 5');
-        if (browserName === 'webkit') await picture(page, 'missing');
-      }
       const scroll = page.locator('.pm-weapon-sheet .pm-scroll');
-      await expect(at(page, 'gun-perks')).toHaveAttribute('aria-expanded', 'false');
-      await tap(page, 'gun-perks');
-      await expect(scroll.locator('.pm-perks')).toBeInViewport();
-      const preview = await scroll.locator('.pm-gun-preview p').innerText();
-      await expect(scroll.locator('.pm-perks li').first()).toContainText(preview);
-      expect(await outside(page)).toEqual([]);
       expect(await scroll.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       expect(await page.locator('.pm-weapon-sheet button').evaluateAll(all =>
         all.filter(b => b.clientWidth < 44 || b.clientHeight < 44).map(b => b.outerHTML.slice(0, 80)))).toEqual([]);
-      if (count === 12 && browserName === 'webkit') await picture(page, 'perks');
+      if (count === 5) {
+        await tap(page, 'gun-isla-1');
+        await expect(at(page, 'sheet')).toContainText('Boss of stage 5');
+        await expect(at(page, 'wear')).toHaveCount(0);
+        if (browserName === 'webkit') await picture(page, 'missing');
+        await tap(page, 'back-rack');
+      }
+      const gun = guns.at(-1)!;
+      await tap(page, `gun-${gun}`);
+      await expect(at(page, 'perks')).toHaveAttribute('aria-expanded', 'false');
+      await tap(page, 'perks');
+      await expect(at(page, 'perks')).toHaveAttribute('aria-expanded', 'true');
+      const perks = page.locator('.pm-sheet .pm-perks');
+      await perks.scrollIntoViewIfNeeded();
+      await expect(perks).toBeInViewport();
+      const preview = await page.evaluate(id => window.meta.info.guns.find(g => g.gun === id)!.text, gun);
+      await expect(perks.locator('li').first()).toContainText(preview);
+      expect(await outside(page)).toEqual([]);
+      if (count === 18 && browserName === 'webkit') await picture(page, 'perks');
     }
     expect(errors).toEqual([]);
   });
 
-  test(`map, tree and weapon choices at ${width}x${height}`, async ({ page, browserName }) => {
+  test(`map and weapon choices at ${width}x${height}`, async ({ page, browserName }) => {
     const errors = await open(page);
     await page.setViewportSize({ width, height });
-    const settings = { ...DEFAULT_SETTINGS, textSize: width === 320 ? 'large' : 'normal' } as const;
     const snap = async (name: string) => { if (browserName === 'webkit') await picture(page, name); };
     await own(page, { runs: 3, settings });
     await settled(page);
     await tap(page, 'offer');
-    await expect(at(page, 'way-missile')).toContainText('Siege Rocket');
-    await snap('paths');
-    await tap(page, 'way-missile');
+    await expect(at(page, 'first-rook-0')).toContainText('Rocket');
+    await expect(at(page, 'first-rook-0')).toContainText('BLAST');
+    await snap('pick');
+    await tap(page, 'first-rook-0');
+    await tap(page, 'take');
     await tap(page, 'map');
     await expect(at(page, 'stage-5')).toContainText('Boss has: Frost Lamp');
     await snap('map');
@@ -152,28 +190,12 @@ for (const [width, height] of [[390, 844], [320, 568]] as const) {
     await tap(page, 'map');
     await expect(at(page, 'stage-1')).toContainText('Drops Rook pieces');
     await close(page);
-    await own(page, { ...base, form: 5, ...kit('rook', 5) });
-    await settled(page);
-    await tap(page, 'tab-rusty');
-    for (const [node, gun] of [['way', 'juno-0'], ['robot', 'hive-0'], ['build', 'rook-1']]) {
-      await tap(page, 'form-bar');
-      if (node === 'way') await snap('tree');
-      await tap(page, `road-${node}-1`);
-      await expect(at(page, `gun-${gun}`)).toHaveAttribute('aria-pressed', 'true');
-      await close(page);
-    }
-    for (const [form, tier, name] of [[1, 2, 'suit'], [2, 3, 'side'], [4, 5, 'build']] as const) {
-      await own(page, { ...base, form, ...kit('rook', tier), guns: ['rook-0', 'hive-0'] });
-      await settled(page);
-      await tap(page, 'tab-rusty');
-      await tap(page, 'evolve');
-      if (name !== 'side') {
-        await expect(at(page, 'choice-0')).toContainText('Keep the Siege Rocket');
-        await expect(at(page, 'choice-1')).toContainText(name === 'suit' ? 'Get the Lightning Coil' : 'Get the Boulder Thrower');
-      }
-      await snap(name);
-      await tap(page, 'choice-back');
-    }
+    await tap(page, 'offer');
+    await expect(at(page, 'gun-hive-0')).toBeInViewport({ ratio: 1 });
+    await tap(page, 'gun-hive-0');
+    await expect(at(page, 'wear')).toBeEnabled();
+    await tap(page, 'wear');
+    await expect(at(page, 'slot-gun')).toHaveAccessibleName(/Swarm Launcher/);
     expect(errors).toEqual([]);
   });
 }

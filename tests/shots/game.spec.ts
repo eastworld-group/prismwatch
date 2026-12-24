@@ -69,14 +69,14 @@ test('a finger held through the end of a wave cannot pick a card', async ({ page
 });
 
 const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).first().tap();
-/** Pays out made-up runs, so the later screens have something to show. Two losses open the path, then one win for each stage. */
+/** Pays out made-up runs, so the later screens have something to show. Two losses open the rack, then one win for each stage. */
 const winStages = (page: Page, count: number) => page.evaluate((n) => {
   const { meta } = window, common = { bombs: { popped: 0, landed: 0 }, perfects: 0, powerDamage: 0, damageByTurret: {} };
   for (let i = 0; i < 2; i++) {
     const config = meta.runConfig({ stage: 1, endless: false, seed: i });
     meta.finish({ ...common, won: false, wavesCleared: 14, ticks: 9000, level: 5, kills: 90, hp: 0, maxHp: 85, damageByWeapon: {}, fusions: [], cards: [], elites: 1, bosses: [], blocked: 0, coins: 20, config });
   }
-  if (!meta.act({ kind: 'choose-way', way: 'missile' })) throw new Error('no path after two runs');
+  if (!meta.act({ kind: 'first-gun', gun: 'rook-0' })) throw new Error('no weapon after two runs');
   for (let stage = 1; stage <= n; stage++) {
     const config = meta.runConfig({ stage, endless: false, seed: stage });
     const result: RunResult = { ...common, won: true, wavesCleared: 15, ticks: 20000, level: 12, kills: 300, hp: 60, maxHp: 85, damageByWeapon: { 'seeker-missiles': 9000 }, fusions: ['yellow'], cards: ['power'], elites: 2, bosses: ['rivetmaw'], blocked: 3, coins: 45, config };
@@ -159,7 +159,7 @@ test('every menu opens once the campaign has gone far enough, nothing sticks out
       }
     }
     await tap(page, 'page-items');
-    for (const [key, name] of [['form-bar', 'road'], ['slot-gun', 'item']] as const) {
+    for (const [key, name] of [['slot-gun', 'rack'], ['slot-core', 'item']] as const) {
       await tap(page, key);
       await expect(at(page, 'sheet')).toBeVisible();
       await look(name + suffix);
@@ -252,7 +252,8 @@ test('a robot that fails to load leaves the player in the menu, and settings mad
   await page.evaluate(() => {
     window.session.actions.setPaused(true);
     window.menu.showHome();
-    if (!window.meta.act({ kind: 'arm', gun: 'hive-0' })) throw new Error('no other weapon');
+    const copy = window.meta.info.guns.find(g => g.gun === 'hive-0')?.best;
+    if (!copy || !window.meta.act({ kind: 'wear', slot: 'gun', item: copy })) throw new Error('no other weapon');
     window.meta.act({ kind: 'settings', settings: { speed: 4 } });
     const real = Image.prototype.decode;
     Image.prototype.decode = () => Promise.reject(new Error('broken'));
@@ -268,11 +269,9 @@ test('a robot that fails to load leaves the player in the menu, and settings mad
   expect(await page.evaluate(() => window.session.replay().commands.slice(0, 2).map((c) => c.kind))).toEqual(['speed', 'auto-aim']);
 });
 
-test('a path chosen in a hurry leaves a menu that still works, and so does an evolution', async ({ page }, info) => {
+test('choosing a weapon and merging in a hurry leaves the menu usable', async ({ page }, info) => {
   const errors = await open(page);
-  // A path away from three equal weapons, and with those one press away from Tin.
-  const tin = kit('rook', 2);
-  await own(page, { runs: 3, coins: 5000, worn: { ...tin.worn, gun: null }, bag: { ...tin.bag, 'rook-gun:2': 0, 'rook-gun:1': 2 } });
+  await own(page, { runs: 3, coins: 5000, bag: { 'rook-core:1': 3 } });
   await settled(page);
   await page.evaluate(() => {
     // As fast as nobody can tap: each press before the last one has been drawn.
@@ -281,18 +280,19 @@ test('a path chosen in a hurry leaves a menu that still works, and so does an ev
       if (!el?.onPress || (el as unknown as HTMLButtonElement).disabled) throw new Error(key);
       el.onPress();
     };
-    for (const key of ['tab-rusty', 'choose-way', 'way-missile', 'merge-all', 'continue', 'evolve', 'choice-1', 'choose']) hit(key);
+    for (const key of ['tab-rusty', 'first-gun', 'first-rook-0', 'take', 'merge-all']) hit(key);
   });
   await expect(page.locator('.pm-choices')).toBeHidden();
-  await tap(page, 'nice');
+  await settled(page);
+  await tap(page, 'continue');
   await expect(page.locator('.pm-moment')).toBeHidden();
-  expect(await saved(page)).toMatchObject({ way: 'missile', robot: 1, form: 2, worn: { gun: 'hive-gun:2' } });
+  expect(await saved(page)).toMatchObject({ form: 1, worn: { gun: 'rook-0:1', core: 'rook-core:2' } });
   // Both choices were free.
   expect((await saved(page)).coins).toBeGreaterThanOrEqual(5000);
   await tap(page, 'tab-home');
   await tap(page, 'tab-rusty');
   await expect(page.locator('.pm-frame')).toHaveAttribute('data-place', 'items');
-  await page.screenshot(shot(info, 'after-path'));
+  await page.screenshot(shot(info, 'after-first-weapon'));
   expect(errors).toEqual([]);
 });
 
@@ -301,10 +301,10 @@ test('home shows one suggestion, one place and Play, and never scrolls', async (
   await open(page);
   const always = ['settings', 'robot', 'map', 'play', 'tab-rusty', 'tab-home', 'tab-rewards'];
   const cases = [
-    ['a path to choose', { runs: 4, coins: 60 }, 'Choose your path'],
+    ['a first weapon', { runs: 4, coins: 60 }, 'Choose your first weapon'],
     ['a chest', { crates: { salvage: 1, prime: 0 } }, 'Open a'],
-    ['an evolution', { crates: { salvage: 0, prime: 0 }, way: 'missile', robot: 1, side: 1, form: 5, build: 1, seen: ['gun-hive-1'], ...kit('hive', 6) }, 'Evolve into Blazing Stormcaller'],
-    ['nothing to press', { crates: { salvage: 0, prime: 0 }, form: 6, partner: 'rook', heroes: { rook: 1 }, runs: 30 }, null],
+    ['a special weapon', { crates: { salvage: 0, prime: 0 }, ...kit('hive', 5), bag: { ...kit('hive', 5).bag, 'hive-1:5': 1 }, seen: ['gun-hive-0', 'gun-hive-1'] }, 'Merge two weapons into Stormcaller'],
+    ['nothing to press', { ...kit('hive', 1), seen: ['gun-hive-0'], coins: 0, crates: { salvage: 0, prime: 0 }, partner: 'rook', heroes: { rook: 1 }, runs: 30 }, null],
   ] as const;
   for (const [name, change, offer] of cases) {
     await own(page, change);
@@ -330,7 +330,7 @@ test('a double tap on the results wears one item', async ({ page }) => {
   await open(page);
   // Two better drops: after the first is worn, the button for the second lies under the same finger.
   const { worn, bag } = kit('rook', 1);
-  await own(page, { runs: 3, way: 'missile', worn, bag: { ...bag, 'rook-helmet:3': 1, 'rook-armour:3': 1 } });
+  await own(page, { runs: 3, worn, bag: { ...bag, 'rook-helmet:3': 1, 'rook-armour:3': 1 } });
   await lost(page, ['rook-helmet:3', 'rook-armour:3']);
   await page.waitForTimeout(3500);
   const better = async () => Object.values((await saved(page)).worn).filter((key) => key?.endsWith(':3')).length;
@@ -343,18 +343,18 @@ test('a double tap on the results wears one item', async ({ page }) => {
 test('a double tap merges once', async ({ page }) => {
   await open(page);
   const { worn, bag } = kit('rook', 1);
-  await own(page, { runs: 3, way: 'missile', worn, bag: { ...bag, 'rook-core:1': 7 } });
+  await own(page, { runs: 3, worn, bag: { ...bag, 'rook-core:1': 7 } });
   await settled(page);
   await tap(page, 'tab-rusty');
   await tap(page, 'slot-core');
   await twice(page, at(page, 'merge'));
-  expect((await saved(page)).bag).toMatchObject({ 'rook-core:1': 4, 'hive-core:2': 1 });
+  expect((await saved(page)).bag).toMatchObject({ 'rook-core:1': 4, 'rook-core:2': 1 });
   await expect(at(page, 'continue')).toBeVisible();
 });
 
 test('a double tap buys one level', async ({ page }) => {
   await open(page);
-  await own(page, { runs: 3, coins: 500, way: 'missile', ...kit('rook', 1) });
+  await own(page, { runs: 3, coins: 500, ...kit('rook', 1) });
   await settled(page);
   await tap(page, 'tab-rusty');
   await twice(page, page.locator('.pm-frame [data-key^="raise-"]'));
@@ -365,7 +365,7 @@ test('a double tap buys one level', async ({ page }) => {
 
 test('a double tap buys one chest', async ({ page }) => {
   await open(page);
-  await own(page, { runs: 3, coins: 5000, way: 'missile', ...kit('rook', 1) });
+  await own(page, { runs: 3, coins: 5000, ...kit('rook', 1) });
   await settled(page);
   await tap(page, 'tab-rewards');
   await twice(page, at(page, 'buy-salvage'));
@@ -402,16 +402,16 @@ test('results open only the crates of this run, and one at a time is fine', asyn
   expect(errors).toEqual([]);
 });
 
-test('the three paths fit, also with large text on a short phone', async ({ page }, info) => {
+test('the three weapon cards fit, also with large text on a short phone', async ({ page }, info) => {
   await open(page);
   await own(page, { runs: 3, coins: 200 });
   await settled(page);
-  const cards = page.locator('.pm-choices .pm-way-card');
+  const cards = page.locator('.pm-choices .pm-first-card');
   const fits = async () => {
     await expect(cards).toHaveCount(3);
     expect(await cards.evaluateAll((all) => all.map((c) => c.scrollHeight - c.clientHeight <= 1))).toEqual([true, true, true]);
     expect(await outside(page)).toEqual([]);
-    expect(await over(page, '.pm-choices .pm-way-card')).toEqual([0, 0, 0]);
+    expect(await over(page, '.pm-choices .pm-first-card')).toEqual([0, 0, 0]);
   };
   await tap(page, 'offer');
   await page.screenshot(shot(info, 'choice'));

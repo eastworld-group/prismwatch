@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { SLOTS, WAYS, type ItemKey, type ItemSlot, type ItemTier, type Menu, type Meta, type RunResult, type Save, type SetId } from '../../src/contracts';
-import { SET_DEFS, WAY_DEFS } from '../../src/data';
+import { SLOTS, type GunBuild, type ItemKey, type ItemSlot, type ItemTier, type Menu, type Meta, type RunResult, type Save, type SetId } from '../../src/contracts';
+import { SET_DEFS, gunId, itemKey } from '../../src/data';
 import type { Session } from '../../src/game/session';
 import { toText } from '../../src/meta/save';
 
@@ -50,16 +50,13 @@ export const twice = async (page: Page, target: Locator) => {
   await page.touchscreen.tap(...spot);
 };
 
-type Kit = Pick<Save, 'worn' | 'bag'>;
-/** All six items at one tier. The gear can be of another set than the weapon and backpack. */
-export function kit(own: SetId, tier: ItemTier, gear: SetId = own): Kit {
-  const worn = Object.fromEntries(SLOTS.map((slot): [ItemSlot, ItemKey] => [slot, `${slot === 'gun' || slot === 'pack' ? own : gear}-${slot}:${tier}`])) as Record<ItemSlot, ItemKey>;
-  return { worn, bag: Object.fromEntries(Object.values(worn).map((key) => [key, 1])) };
-}
-/** Where on the road a robot stands. */
-export function roadTo(set: SetId): Pick<Save, 'way' | 'robot'> {
-  const way = WAYS.find((id) => WAY_DEFS.find((d) => d.id === id)!.sets.includes(set))!;
-  return { way, robot: WAY_DEFS.find((d) => d.id === way)!.sets.indexOf(set) as 0 | 1 };
+type Kit = Pick<Save, 'worn' | 'bag' | 'guns' | 'form'>;
+/** Six items at one tier. The armour can be from another set. */
+export function kit(own: SetId, tier: ItemTier, gear: SetId = own, build: GunBuild = 0): Kit {
+  const gun = gunId(own, build);
+  const worn = Object.fromEntries(SLOTS.map((slot): [ItemSlot, ItemKey] =>
+    [slot, itemKey(slot === 'gun' ? gun : `${slot === 'pack' ? own : gear}-${slot}`, tier)])) as Record<ItemSlot, ItemKey>;
+  return { worn, bag: Object.fromEntries(Object.values(worn).map((key) => [key, 1])), guns: [gun], form: tier };
 }
 export const setDef = (set: SetId) => SET_DEFS.find((d) => d.id === set)!;
 

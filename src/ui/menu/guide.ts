@@ -1,17 +1,16 @@
-import { CARDS, CHAPTERS as JOURNEY, FAMILIES, HERO, MERGE, PLANS_FROM, PLAN_FAMILY, SCAR, STAGES, STRETCHES, TUNING, TURRET_MAX, itemKey } from '../../data';
+import { CARDS, CHAPTERS as JOURNEY, FAMILIES, MERGE, SPECIAL_FROM, TIER_NAMES, PLANS_FROM, PLAN_FAMILY, SCAR, STAGES, STRETCHES, TUNING, TURRET_MAX } from '../../data';
 import { button, h, pic } from '../game/dom';
 import { ICONS, shapeSvg } from '../game/icons';
 import { familySign } from '../game/pictures';
-import { formPortrait, helper, itemArt, portrait } from './art';
+import { itemArt } from './art';
 import { MERGE as MERGE_ICON, COIN } from './icons';
-import { FINALS } from './road';
 import { tierName } from './inventory';
 import { chapterOf, frontier, mark, stageBoss, stageName, turretDef, WAVES } from './logic';
 import { group, keyed, type Ctx, type Screen } from './parts';
 import { turretPic } from './wall';
 
 export type Chapter = 'run' | 'items' | 'guns' | 'cards';
-const CHAPTERS: readonly (readonly [Chapter, string])[] = [['items', 'Items'], ['run', 'A run'], ['guns', 'Wall'], ['cards', 'Cards']];
+const CHAPTERS: readonly (readonly [Chapter, string])[] = [['items', 'Weapons'], ['run', 'A run'], ['guns', 'Wall'], ['cards', 'Cards']];
 
 export interface Guide extends Screen { open(chapter: Chapter): void }
 
@@ -29,7 +28,7 @@ export function createGuide(ctx: Ctx): Guide {
         fact(pic(ICONS.robots), 'Rusty fights by himself', 'He aims, fires and uses his skill. You decide what he becomes.'),
         fact(pic(ICONS.reroll), 'One stop after every wave', 'A card, a guest or a road. Cards last for one run.'),
         fact(pic(ICONS.mechanic), 'Guests change every run', 'The bar at the top shows who comes and when.'),
-        fact(pic(ICONS.planner), 'Pick a plan', `After ${PLANS_FROM} runs and a path choice, pick a plan after wave 1. Choose a family to see more of its cards and gain +${Math.round(100 * PLAN_FAMILY.damage)}% damage per card. Or take a trade for the whole run.`),
+        fact(pic(ICONS.planner), 'Pick a plan', `After ${PLANS_FROM} runs and your first weapon, pick a plan after wave 1. Choose a family to see more of its cards and gain +${Math.round(100 * PLAN_FAMILY.damage)}% damage per card. Or take a trade for the whole run.`),
         fact(pic(ICONS.boss), 'The boss remembers', `Until you win a stage, ${Math.round(SCAR.keeps * 100)}% of the damage you deal to its boss stays broken. The stripes show what’s gone, up to ${Math.round(SCAR.most * 100)}% of full health. The mark shows your previous best.`),
         fact(pic(ICONS.crossroads), 'Pick a road', `After waves ${STRETCHES.map((s) => s.from - 1).join(', ')}, take the calm road or face a harder fight for a bigger prize.`)),
       group('Families: three of one colour',
@@ -50,22 +49,17 @@ export function createGuide(ctx: Ctx): Guide {
   }
 
   function items(): HTMLElement[] {
-    return [group('Rusty’s road',
-      fact(formPortrait(meta.info.outfit, false), 'Path', 'After two runs, pick a path and get its first weapon.'),
-      fact(itemArt(meta.save.worn.gun ?? itemKey('rook', 'gun', 1), meta.save.build), 'Weapons', 'Bosses hold twelve weapons. Beat them to get theirs. Swap for free, the tier stays.'),
-      fact(portrait('rook', 1), 'Suit', 'Your weapon sets your path, suit and backpack. At C, choose a suit and its weapon.'),
-      fact(pic(ICONS.weapons), 'Side path', 'At B, add a weapon from another path. Change it for coins.'),
-      fact(pic(ICONS.crossroads), 'Final build', 'At S, pick a weapon. Your final build follows it.'),
-      fact(pic(ICONS.ascension), `${FINALS} final forms`, 'Your weapon and side path decide your final form.')),
-    group('Items',
-      fact(pic(ICONS.ascension), 'Evolution', 'Get all six items to the next tier. Rusty evolves.'),
-      fact(itemArt(itemKey('rook', 'pack', 2)), 'Wear', 'Tap a bag item to wear it. Weapon parts raise the tier for all weapons.'),
-      fact(itemArt(itemKey('rook', 'armour', 3)), 'Gear', 'Armour, core, helmet and glove have sets. Match 2 or 4 for a bonus.'),
-      fact(pic(COIN), 'Levels', 'Coins raise a place. Its level stays when you swap items.')),
-    group('Merging',
-      fact(pic(MERGE_ICON), 'Merge', `${MERGE} for the same place and tier make one tier higher. Choose the gear set in Crew.`)),
-    group('Helper',
-      fact(helper('hive', 1), 'Small robot', `It flies beside Rusty and fires its own weapon. Collect another set’s four pieces of gear, plus any weapon and backpack. All six need ${tierName(HERO.tiers[0])} or better. You keep them.`))];
+    const tiers = h('ol', 'pm-tier-scale', ...TIER_NAMES.map((name, i) => {
+      const badge = h('li', '', h('strong', '', name));
+      badge.dataset.tier = String(i + 1);
+      return badge;
+    }));
+    return [tiers, h('div', 'pm-weapon-guide',
+      fact(itemArt(meta.save.worn.gun ?? 'rook-0:1'), 'Rusty grows with his weapon', 'Choose one after two runs. Wear a higher tier to grow for good.'),
+      fact(pic(MERGE_ICON), `Merge ${MERGE} items`, 'Match the place and tier. The item you tap goes up one tier.'),
+      fact(itemArt('rook-2:4'), 'Make a special weapon', `Merge both weapons of a set at the same tier, ${tierName(SPECIAL_FROM)} or higher.`),
+      fact(itemArt('rook-armour:3'), 'Each armour piece boosts one thing', 'Match two or four pieces for a set bonus.'),
+      fact(pic(COIN), 'Raise a place', 'Spend coins to level it up. Swap gear for free and keep the level.'))];
   }
 
   function guns(): HTMLElement[] {

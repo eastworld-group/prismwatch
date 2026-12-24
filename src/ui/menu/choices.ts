@@ -1,65 +1,48 @@
-import { forkGun } from '../../meta/road';
-import { WAY_DEFS } from '../../data';
+import type { GunId } from '../../contracts';
+import { FIRST_GUNS } from '../../data';
 import { button, dialog, h } from '../game/dom';
-import { living, portrait } from './art';
-import { evolve } from './evolution';
-import { choiceLabel, roadOutfit, roadRows, TITLES } from './road';
+import { gunArt } from './art';
+import { gunSeen } from './logic';
 import { keyed, type Ctx } from './parts';
 
+const pitch: Partial<Record<GunId, string>> = {
+  'rook-0': 'Blast a whole crowd.',
+  'juno-0': 'Burn through a line.',
+  'nix-0': 'Throw blades in pairs.',
+};
+
 export function createChoices(ctx: Ctx, closed: () => void) {
-  const { el, heading } = dialog('pm-choices', 'pm-choice-title', '');
+  const { el, heading } = dialog('pm-choices', 'pm-choice-title', 'Choose your first weapon');
   const hide = () => { el.hidden = true; el.replaceChildren(); };
   const back = () => { ctx.sound('back'); hide(); closed(); };
   const cancel = keyed(button('pm-quiet', back, 'Back'), 'choice-back');
 
-  function paths() {
-    heading.textContent = 'Choose your path';
-    const cards = roadRows(ctx.meta.info.road)[0]!.nodes.map(({ action }, i) => {
-      const way = WAY_DEFS[i]!;
-      const gun = ctx.meta.info.guns.find(g => g.way === way.id)!;
-      const rusty = living(roadOutfit(ctx.meta.save, 1, action));
-      const ends = h('span', 'pm-way-ends', ...way.sets.map(set => portrait(set, 1, true)));
-      const card = keyed(button('pm-way-card pw-plate', () => {
-        if (ctx.act({ kind: 'choose-way', way: way.id }, 'unlock', true)) { hide(); closed(); }
-      }, rusty, h('span', '', h('strong', '', way.name), h('strong', 'pm-way-gun', gun.name), h('span', '', gun.text), ends)), `way-${way.id}`);
-      card.dataset['way'] = way.id;
-      return card;
-    });
-    el.replaceChildren(heading, h('p', 'pm-dim', 'Swap weapons for free. Keep your tier.'), h('div', 'pm-ways-list', ...cards), cancel);
-  }
-
-  function fork() {
-    const { info, save } = ctx.meta, ask = info.form.asks!;
-    heading.textContent = `Choose your ${TITLES[ask].toLowerCase()}`;
-    const row = roadRows(info.road).find(r => r.ask === ask)!;
-    let selected: 0 | 1 | null = null;
-    const confirm = keyed(button('pw-plate pw-main', () => {
-      if (selected !== null) evolve(ctx, selected, info.form.form);
-    }, 'Choose one'), 'choose');
-    confirm.disabled = true;
-    const cards = row.nodes.map(({ name, text, action }, i) => {
-      const id = forkGun(save, ask, i as 0 | 1), gun = info.guns.find(g => g.gun === id);
-      const prize = gun ? h('strong', 'pm-fork-gun', `${gun.held ? 'Keep' : gun.found ? 'Use' : 'Get'} the ${gun.name}`) : null;
-      const grown = ask === 'robot' ? info.road.forks[0].options[i]!.set : null;
-      const look = roadOutfit(save, row.form, action);
-      const card = keyed(button('pm-fork-card pw-plate', () => {
-        selected = i as 0 | 1;
+  function show() {
+    let selected: GunId | null = null;
+    const take = keyed(button('pw-plate pw-main', () => {
+      if (!selected || !ctx.act({ kind: 'first-gun', gun: selected }, 'unlock', true)) return;
+      ctx.act({ kind: 'seen', id: gunSeen(selected) }, undefined, true);
+      hide();
+      closed();
+    }, 'Take it'), 'take');
+    take.disabled = true;
+    const cards = FIRST_GUNS.map(id => {
+      const gun = ctx.meta.info.guns.find(g => g.gun === id)!;
+      const card = keyed(button('pm-first-card pw-plate', () => {
+        selected = id;
         ctx.sound('tap');
-        cards.forEach((other, j) => other.setAttribute('aria-pressed', String(j === i)));
-        confirm.disabled = false;
-        confirm.textContent = choiceLabel(ask, name);
-      }, h('span', 'pm-fork-looks', living(look), grown ? h('span', 'pm-dim', 'grows into') : null, grown ? portrait(grown, 4) : null), h('strong', '', name), h('span', '', prize, gun?.text ?? text)), `choice-${i}`);
+        cards.forEach(other => other.setAttribute('aria-pressed', String(other === card)));
+        take.disabled = false;
+      }, gunArt(id, 1), h('span', 'pm-first-copy', h('strong', '', gun.type),
+        h('em', '', gun.word.toUpperCase()), h('span', '', pitch[id] ?? gun.text))), `first-${id}`);
+      card.dataset.set = gun.set;
+      card.setAttribute('aria-label', `${gun.type}, ${gun.name}. ${gun.word}. ${pitch[id] ?? gun.text}`);
       card.setAttribute('aria-pressed', 'false');
       return card;
     });
-    el.replaceChildren(heading, h('p', 'pm-dim', ask === 'side' ? 'Change it later for coins.' : 'Swap weapons for free.'), h('div', 'pm-fork-cards', ...cards), confirm, cancel);
+    el.replaceChildren(heading, h('p', 'pm-dim', 'Win more from bosses and chests. Swap for free.'),
+      h('div', 'pm-first-list', ...cards), take, cancel);
+    el.hidden = false;
   }
-
-  return {
-    el, hide, back, focus() { heading.focus({ preventScroll: true }); },
-    show() {
-      if (!ctx.meta.info.road.way) paths(); else fork();
-      el.hidden = false;
-    },
-  };
+  return { el, hide, back, show, focus() { heading.focus({ preventScroll: true }); } };
 }

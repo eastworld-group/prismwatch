@@ -1,5 +1,5 @@
 import type { CrateId, ItemTier } from '../../contracts';
-import { CRATES, MILESTONES } from '../../data';
+import { CHEST_GUN, CRATES, MILESTONES } from '../../data';
 import { button, h } from '../game/dom';
 import { tierName } from './inventory';
 import { crateQueue, unexplained } from './logic';
@@ -25,8 +25,9 @@ export function createCrates(ctx: Ctx): Screen {
       ? keyed(button(total === 1 ? 'pw-plate pw-main' : 'pw-plate pw-side', () => { ctx.sound('tap'); ctx.openCrates(Array<CrateId>(have).fill(id)); }, 'Open'), `open-${id}`)
       : buyButton(ctx, 'Buy', `Buy a ${def.name}`, cost, () => { ctx.burst(`crate-${id}`); ctx.act({ kind: 'buy-crate', crate: id }, 'buy'); }, `buy-${id}`, 'pw-side');
     if (have) open.setAttribute('aria-label', `Open ${have} ${def.name}${have > 1 ? 's' : ''}`);
+    const weapon = id === CHEST_GUN.sure ? h('strong', 'pm-guarantee', save.guns.length ? 'One weapon inside' : 'One weapon inside after your first pick') : null;
     return keyed(h('section', `pm-crate ${have ? 'have' : ''}`, h('h2', '', def.name), h('div', 'pm-crate-art', cratePic(id), have ? h('span', 'pm-count', `x${have}`) : null),
-      h('p', '', `${def.pieces} items`), odds, h('p', 'pm-pity', def.pity === null ? '' : info.pity <= 1 ? `Tier ${tierName(info.chests.sure)} or better next` : `Tier ${tierName(info.chests.sure)} or better within ${info.pity}`), open), `crate-${id}`);
+      h('p', 'pm-contents', `${def.pieces} items`, weapon), odds, h('p', 'pm-pity', def.pity === null ? '' : info.pity <= 1 ? `Tier ${tierName(info.chests.sure)} or better next` : `Tier ${tierName(info.chests.sure)} or better within ${info.pity}`), open), `crate-${id}`);
   }
 
   return {
@@ -36,7 +37,8 @@ export function createCrates(ctx: Ctx): Screen {
       const queue = crateQueue(meta.save), { chests } = meta.info;
       return {
         body: [introLine(intro), h('p', 'pm-chest-level', h('strong', '', `Chest level ${chests.level}`), chests.better ? ` Better after ${chests.better} stages` : ' The best there are'), h('div', 'pm-crates', ...(Object.keys(CRATES) as CrateId[]).map(id => crateCard(id, queue.length))),
-          h('p', 'pm-dim', `Every stage gives a chest the first time you hold waves ${WAVES_TEXT}. Missions give some too.`)],
+          meta.info.gun ? h('p', 'pm-weapon-odds', meta.info.outfit.build === 2 ? 'Special weapons come from merging.' : `${CHEST_GUN.held}% of weapons match the one you hold.`) : null,
+          h('p', 'pm-dim', `Earn chests on waves ${WAVES_TEXT} of each stage and from missions.`)],
         foot: queue.length > 1 ? h('div', 'pm-foot pm-foot-row', keyed(button('pw-plate pw-main', () => { ctx.sound('tap'); ctx.openCrates(queue); }, `Open all ${queue.length}`), 'open-all')) : null,
       };
     },

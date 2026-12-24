@@ -4,8 +4,8 @@
 .next > .pm-road-node { background: var(--lamp); color: var(--ink); box-shadow: 0 0 1em rgb(255 200 115 / .7); font-size: 1.05em; }
 /* ---------- Crates ---------- */
 .pm-crates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5em; }
-.pm-crate { display: grid; grid-template-rows: auto auto auto auto minmax(2.4em, auto) auto; justify-items: center; gap: .3em; padding: .6em .6em .65em; background: linear-gradient(#1a343d, #0f242b); box-shadow: inset 0 2px 0 var(--edge); text-align: center; line-height: 1.2; } .pm-crate.have { box-shadow: inset 0 2px 0 var(--lamp), inset 0 0 2em rgb(255 200 115 / .16); }
-.pm-ui .pm-crate h2 { font-size: 1.2em; } .pm-crate-art { position: relative; font-size: 6.2em; line-height: 0; } .pm-crate-art .pm-count { right: -.6em; top: 0; font-size: .22em; } .pm-crate:not(.have) .pm-crate-pic { opacity: .7; }
+.pm-crate { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(2.4em, auto) auto minmax(2.4em, auto) auto; justify-items: center; gap: .3em; padding: .6em .6em .65em; background: linear-gradient(#1a343d, #0f242b); box-shadow: inset 0 2px 0 var(--edge); text-align: center; line-height: 1.2; } .pm-crate.have { box-shadow: inset 0 2px 0 var(--lamp), inset 0 0 2em rgb(255 200 115 / .16); }
+.pm-ui .pm-crate h2 { font-size: 1.2em; } .pm-crate-art { position: relative; font-size: min(5.8em, 12cqh); line-height: 0; } .pm-crate-art .pm-count { right: -.6em; top: 0; font-size: .22em; } .pm-crate:not(.have) .pm-crate-pic { opacity: .7; }
 .pm-crate.have .pm-crate-pic { animation: pm-jiggle 2.6s ease-in-out infinite; } @keyframes pm-jiggle { 0%, 78%, 100% { transform: none; } 82%, 90% { transform: rotate(-4deg); } 86%, 94% { transform: rotate(4deg); } }
 .pm-pity { color: var(--tier-5); font-size: .95em; } .pm-crate > .pw-btn { width: 100%; font-size: 1.12em; }
 .pm-rows { display: grid; gap: .35em; }
@@ -58,7 +58,45 @@
 .pm-turret-grows { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .3em; text-align: center; } .pm-turret-grows > span { display: grid; justify-items: center; gap: .2em; padding: .3em 0; background: #0f242b; opacity: .6; } .pm-turret-grows > .has { opacity: 1; background: #24444e; } .pm-turret-grows .pm-turret { font-size: 3.5em; } .pm-turret-grows em { font-style: normal; font-size: max(12px, .85em); color: var(--dim); }
 .pm-turret-steps { display: grid; gap: .25em; margin: 0; padding: 0; list-style: none; } .pm-turret-steps li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); padding: .3em .6em; background: #0f242b; line-height: 1.25; } .pm-turret-steps li.done { color: var(--lamp); }
 .pm-damage { display: grid; gap: .25em; margin: 0; padding: 0; list-style: none; } .pm-damage li { display: grid; grid-template-columns: 1.8em 8em minmax(0, 1fr) 3em; align-items: center; gap: .5em; } .pm-damage .pw-pic { font-size: 1.6em; } .pm-damage i { height: .6em; width: calc(var(--bar) * 100%); background: var(--lamp); } .pm-damage strong { text-align: right; }
-.pm-odds { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr); gap: 1px; }
-.pm-odds li { display: flex; justify-content: space-between; color: var(--t); background: var(--deep); padding: .1em .6em; }
-.pm-fact .pm-item, .pm-fact .pm-portrait { width: 100%; }
+.pm-odds { display: grid; width: 100%; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; font-size: clamp(12px, 3.55cqw, 1em); }
+.pm-odds li { display: grid; justify-items: center; gap: .12em; color: var(--t); background: var(--deep); padding: .32em 0; }
+.pm-fact .pm-item { width: 100%; }
 .pm-sheet .pm-text { -webkit-touch-callout: default; }
+.pm-ui [data-key=goal][aria-pressed=true] { --edge: var(--ochre); color: #ffe1a6; }
+.pm-ui .pm-ask .pw-btn { padding: .45em; }
+
+@container (max-width: 480px) {
+  .pm-setting.long { grid-template-columns: minmax(0, 1fr); gap: .25em; }
+}
+/* Keep long names and controls inside the phone with large text enabled. */
+@container (max-width: 370px) {
+  [data-place=home] .pm-head { grid-template-columns: auto minmax(0, 1fr) auto; }
+  [data-place=home] h1 { justify-self: center; }
+  .pm-setting:has(.pm-switch) { grid-template-columns: minmax(0, 1fr); gap: .25em; }
+  .pm-setting .pm-switch { grid-auto-columns: minmax(0, 1fr); }
+  .pm-setting .pm-mode { padding: .2em; }
+  .pm-fell { flex-wrap: wrap; gap: .5em .8em; }
+  .pm-fell > span:first-child { flex: 1 0 100%; }
+  .pm-ui .pm-vacant { font-size: 12px; }
+  .pm-ui .pm-damage li { grid-template-columns: 1.8em minmax(0, 7em) minmax(0, 1fr) 3em; }
+}
+
+
+.pm-tier-scale { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3em; }
+.pm-tier-scale li { background: linear-gradient(150deg, var(--t-deep), var(--deep)); text-align: center; padding: .52em 0; color: var(--t); box-shadow: inset 0 2px var(--t); }
+.pm-weapon-guide { display: grid; gap: .5em; }
+.pm-weapon-guide .pm-fact { grid-template-columns: 3.35em minmax(0, 1fr); }
+.pm-weapon-guide .pm-fact > div > strong { color: #ffe1a6; font-size: 1.08em; }
+@container (max-height: 700px) {
+  .pm-weapon-guide { font-size: clamp(13px, 3.8cqw, 1em); }
+  .pm-weapon-guide .pm-fact { padding-block: .45em; }
+}
+.pm-chest-level strong, .pm-guarantee { color: #ffe1a6; }
+.pm-contents { display: grid; align-content: center; }
+.pm-weapon-odds { text-align: center; color: #ffe1a6; font-size: min(1em, 4cqw); }
+@container (max-height: 700px) {
+  [data-place=crates] > .pm-scroll { gap: .55em; }
+  .pm-ui .pm-crate-art { font-size: 4.35em; }
+  .pm-crate { padding: .55em .4em; }
+  .pm-crate .pm-buy { padding: 0 .35em; gap: .4em; }
+}

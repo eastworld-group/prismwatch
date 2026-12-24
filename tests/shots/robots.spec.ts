@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { SETS, type Save } from '../../src/contracts';
-import { kit, open, over, own, roadTo, setDef, settled, tap } from './help';
+import { kit, open, over, own, setDef, settled, tap } from './help';
 
 type Look = readonly [name: string, change: Partial<Save>];
 const LOOKS: readonly Look[] = [
-  ['rusty', { form: 1, way: null, worn: { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null }, bag: {} }],
+  ['rusty', { form: 1, guns: [], worn: { gun: null, pack: null, armour: null, core: null, helmet: null, glove: null }, bag: {} }],
   ...SETS.flatMap((set): Look[] => [
-    [`${set}-tin`, { ...roadTo(set), form: 2, side: null, build: null, ...kit(set, 2) }],
-    ...([0, 1] as const).map((build): Look => [`${set}-prism-${build}`, { ...roadTo(set), form: 7, side: build, build, ...kit(set, 7) }]),
+    [`${set}-tin`, kit(set, 2)],
+    ...([0, 1, 2] as const).map((build): Look => [`${set}-prism-${build}`, kit(set, 7, set, build)]),
   ]),
 ];
 
@@ -29,11 +29,11 @@ test('all robots fit on the home screen', async ({ page }, info) => {
   expect(errors).toEqual([]);
 });
 
-for (const set of SETS) test(`${set} shows all four final forms on the items page`, async ({ page }, info) => {
+for (const set of SETS) test(`${set} shows all three weapons at S and SSS on the items page`, async ({ page }, info) => {
   const errors = await open(page), names: string[] = [];
-  for (const side of [0, 1] as const) for (const build of [0, 1] as const) {
-    const name = setDef(set).builds[build].finals[side]!;
-    await own(page, { runs: 30, ...roadTo(set), form: 5, side, build, ...kit(set, 5) });
+  for (const tier of [5, 7] as const) for (const build of [0, 1, 2] as const) {
+    const name = `${tier === 5 ? 'Golden' : 'Prism'} ${setDef(set).builds[build].name} Rusty`;
+    await own(page, { runs: 30, ...kit(set, tier, set, build) });
     await settled(page);
     // Opens the page of the three that has news, so go to the items by name.
     await tap(page, 'tab-rusty');
@@ -49,6 +49,6 @@ for (const set of SETS) test(`${set} shows all four final forms on the items pag
     await expect(page.locator('.pm-rack .pm-slot .pm-item'), name).toHaveCount(6);
     await page.screenshot({ path: `shots/${info.project.name}-final-${name.toLowerCase().replaceAll(' ', '-')}.png` });
   }
-  expect(new Set(names).size).toBe(4);
+  expect(new Set(names).size).toBe(6);
   expect(errors).toEqual([]);
 });

@@ -14,7 +14,7 @@
 
 
 .pm-level-words { display: grid; gap: .1em; line-height: 1.2; font-family: system-ui, sans-serif; font-weight: 400; } .pm-level-words strong { font-size: 1.2em; }
-.pm-ui .pm-choose { display: grid; align-content: center; width: 100%; min-height: 3.9em; line-height: 1.2; } .pm-choose strong { font-size: 1.4em; } .pm-choose::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 40%, rgb(255 255 255 / .55) 50%, transparent 60%) -12em 0 / 12em 100% no-repeat; animation: pm-shine 2.4s infinite; } @keyframes pm-shine { 60%, 100% { background-position: 32em 0; } }
+.pm-ui .pm-choose { display: grid; align-content: center; width: 100%; min-height: 3.9em; line-height: 1.2; } .pm-choose::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 40%, rgb(255 255 255 / .55) 50%, transparent 60%) -12em 0 / 12em 100% no-repeat; animation: pm-shine 2.4s infinite; } @keyframes pm-shine { 60%, 100% { background-position: 32em 0; } }
 
 .pm-step { display: grid; place-items: center; font-size: 1.2em; } .pm-step:disabled { opacity: .25; }
 /* Fifteen waves, four crates. */
