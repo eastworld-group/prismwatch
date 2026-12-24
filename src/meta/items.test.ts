@@ -47,16 +47,16 @@ describe('Legendary and Mythic', () => {
     }
   });
   it('stay away before their stage, whatever the luck', () => {
-    const early = { ...late, stagesWon: upTo(WONDER.from - 2), sinceLegend: 49, sinceMyth: 399 };
+    const early = { ...late, stagesWon: upTo(WONDER.from - 2), sinceLegend: 49, sinceMyth: 149 };
     for (let opened = 0; opened < 3000; opened++) expect(openCrate({ ...early, opened }, 'prime')!.drops.some(wonder)).toBe(false);
-    expect(openCrate(early, 'prime')!.save).toMatchObject({ sinceLegend: 49, sinceMyth: 399 });
+    expect(openCrate(early, 'prime')!.save).toMatchObject({ sinceLegend: 49, sinceMyth: 149 });
   });
-  it('are certain within 50 and 400 prime chests, and the counters say so', () => {
+  it('are certain within 50 and 150 prime chests, and the counters say so', () => {
     let s: Save = { ...late, crates: { prime: 2500, salvage: 0 } }, legends = 0, myths = 0;
     for (let i = 0; i < 2500; i++) {
       // The full look at the save is slow, so only now and then.
-      const within = i % 100 ? [50 - s.sinceLegend, 400 - s.sinceMyth] : infoFor(s).wonder.within, had = s, { save, drops } = openCrate(s, 'prime')!, best = Math.max(...drops.map(tierOf));
-      expect(within).toEqual([50 - had.sinceLegend, 400 - had.sinceMyth]);
+      const within = i % 100 ? [50 - s.sinceLegend, 150 - s.sinceMyth] : infoFor(s).wonder.within, had = s, { save, drops } = openCrate(s, 'prime')!, best = Math.max(...drops.map(tierOf));
+      expect(within).toEqual([50 - had.sinceLegend, 150 - had.sinceMyth]);
       if (within[0] === 1) { legends++; expect(best).toBeGreaterThanOrEqual(8); }
       if (within[1] === 1) { myths++; expect(best).toBe(9); }
       expect(save.sinceLegend).toBe(best >= 8 ? 0 : had.sinceLegend + 1);
@@ -69,9 +69,9 @@ describe('Legendary and Mythic', () => {
     expect(openCrate({ ...late, sinceLegend: 30 }, 'salvage')!.save.sinceLegend).toBe(30);
   });
   it('keep the counters in a saved game and start old ones at zero', () => {
-    const s = { ...late, bag: { 'rook-0:9': 1, 'isla-core:8': 2 }, worn: { ...late.worn, gun: 'rook-0:9' }, guns: ['rook-0'], sinceLegend: 31, sinceMyth: 222, luck: 9 } as Save;
+    const s = { ...late, bag: { 'rook-0:9': 1, 'isla-core:8': 2 }, worn: { ...late.worn, gun: 'rook-0:9' }, guns: ['rook-0'], sinceLegend: 31, sinceMyth: 122, luck: 9 } as Save;
     const kept = clean(JSON.parse(JSON.stringify(s)))!;
-    expect(kept).toMatchObject({ sinceLegend: 31, sinceMyth: 222, luck: 9, bag: { 'rook-0:9': 1, 'isla-core:8': 2 } });
+    expect(kept).toMatchObject({ sinceLegend: 31, sinceMyth: 122, luck: 9, bag: { 'rook-0:9': 1, 'isla-core:8': 2 } });
     const old: Partial<Save> = { ...late, bag: { 'hive-1:7': 2, 'nix-pack:3': 1 }, worn: { ...late.worn, gun: 'hive-1:7' }, guns: ['hive-1'] };
     for (const key of ['sinceLegend', 'sinceMyth', 'luck'] as const) Reflect.deleteProperty(old, key);
     const loaded = clean(JSON.parse(JSON.stringify(old)))!;

@@ -436,7 +436,7 @@ export const SURE: readonly ItemTier[] = [3, 4, 5, 5, 6, 6];
  * The gamble: once for every chest, from this stage on, whatever tier is open. `odds`: chance of a Legendary and of a Mythic in percent. `within`: Prime chests after which each is certain.
  * It takes the place of one piece. `weapon`: how often it is a weapon, in percent, because only weapons have a power of their own.
  */
-export const WONDER = { from: 10, odds: { salvage: [0.3, 0.02], prime: [2.5, 0.25] }, within: [50, 400], weapon: 60 } as const;
+export const WONDER = { from: 10, odds: { salvage: [0.3, 0.06], prime: [2.5, 0.8] }, within: [50, 150], weapon: 60 } as const;
 /** Every stage pays a chest the first time the player gets this far. */
 export const MILESTONES: readonly { readonly wave: number; readonly crate: CrateId }[] = [
   { wave: 3, crate: 'salvage' }, { wave: 7, crate: 'salvage' }, { wave: 11, crate: 'salvage' }, { wave: 15, crate: 'prime' },

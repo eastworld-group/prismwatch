@@ -58,9 +58,9 @@ From stage 10 on both can come out of any chest, whatever tier is open (`WONDER`
 
 | | Legendary | Mythic |
 | --- | --- | --- |
-| Ordinary chest | 0.3% | 0.02% |
-| Prime chest | 2.5% | 0.25% |
-| Certain within | 50 Prime chests | 400 Prime chests |
+| Ordinary chest | 0.3% | 0.06% |
+| Prime chest | 2.5% | 0.8% |
+| Certain within | 50 Prime chests | 150 Prime chests |
 
 The counters are saved (`sinceLegend`, `sinceMyth`) and shown beside the odds. A Mythic resets both. The pull is the biggest moment of the game: dark, light, name, power. A tap skips it.
 
