@@ -1,12 +1,13 @@
 import { registerCanvas } from '../artTextures';
 import Phaser from 'phaser';
 import { getHelperArt } from '../../art/steam/helpers';
-import { picture, worldFile } from '../../art/pixel/files';
+import { inTime, picture, worldFile } from '../../art/pixel/files';
 import { worldOf } from '../../art/pixel/looks';
+import { SPRITES } from '../../art/pixel/manifest';
 import type { World } from '../../art/pixel/types';
 import type { CharacterArt } from '../../contracts/art';
 import type { SimEvent } from '../../contracts/events';
-import { FIELD_H, FIELD_W } from '../../contracts/ids';
+import { FIELD_H, FIELD_W, type BossId } from '../../contracts/ids';
 import type { Phase } from '../../contracts/sim';
 import type { Outfit, RenderFrame } from '../../contracts/view';
 import { ROADS } from '../../data/roads';
@@ -29,7 +30,7 @@ import { Marvels } from './legends';
 import { Banner, DamageNumbers } from './numbers';
 import { AMBER, BLUE, clamp, extent, GREEN, ICE, type Layers, LIGHT, RED, settings, WHITE, WORLD } from './paint';
 import { coatOf, floorShadow, loadBossSheets } from './pixelFoes';
-import { fine, grid, loadSheet, setGrid, snap } from './pixels';
+import { fine, grid, keepBosses, loadSheet, setGrid, snap } from './pixels';
 import { PixelRusty } from './pixelRusty';
 import { FAMILY as FAMILY_TINT, Power } from './power';
 import { makeMarks } from './pixelMarks';
@@ -48,6 +49,10 @@ const ATLAS = 'battle-atlas';
 /** How long the picture is held when an elite dies. */
 const HIT_STOP = 0.06;
 const HIT_STOP_GAP = 0.5;
+/** How long the battle waits for the picture of its world, in milliseconds. */
+const GRACE = 1200;
+/** The sheets a look of Rusty is cut from, with its scarf and its firing pose. */
+const sheetsOf = (look: string | null): string[] => look ? [...new Set([SPRITES[look], SPRITES[`${look}!`]].flatMap((s) => s ? [s.sheet, ...(s.scarf ? [s.scarf.sheet] : [])] : []))] : [];
 const FIREWORKS = [RED, GREEN, 0x5ab8ff, AMBER];
 /** White with a little of a colour in it, to lay over sprites. */
 const lay = (tint: number, share: number) => [16, 8, 0].reduce((sum, at) => sum | (Math.round(255 - (255 - ((tint >> at) & 255)) * share) << at), 0);
@@ -103,6 +108,9 @@ export class BattleScene extends Phaser.Scene {
   private robot!: Robot | PixelRusty;
   private world: Phaser.GameObjects.Image | null = null;
   private place: World | null = null;
+  /** The world asked for last. A picture of another one comes too late. */
+  private bound = '';
+  private asked: Costume | null = null;
   private partner: Helper | PixelHelper | null = null;
   private partnerKey = '';
   private partnerSlot = -1;
@@ -112,8 +120,10 @@ export class BattleScene extends Phaser.Scene {
   private partnerArc = false;
   private partnerBeams!: Beams;
   private turrets!: Turrets;
-  private city!: Phaser.GameObjects.Image;
-  private windows!: Phaser.GameObjects.Image;
+  private city: Phaser.GameObjects.Image | null = null;
+  private windows: Phaser.GameObjects.Image | null = null;
+  /** The look of the painted city that stands there now, or nothing. */
+  private painted = '';
   private worn: { key: string; look: string } = { key: '', look: '' };
   private dressing: Promise<void> = Promise.resolve();
   private running = false;
@@ -194,46 +204,54 @@ export class BattleScene extends Phaser.Scene {
     this.banner = new Banner(atlas, layers.marks);
     this.turrets = new Turrets(this, this.ratio, atlas, layers, this.effects, layer(80, 4.5, false));
     this.enemies.onShieldBreak = (v) => { this.effects.shatter(v.x, v.y + v.size * 0.6, 9, 330, 0.9, 0x9fd4ff); this.effects.pop(atlas.ring, v.x, v.y, v.size / 80, v.size / 38, 0.3, 0x86c6ff, 1, 0.2); };
-    this.dress(this.first).then(() => {
+    this.dress(this.first, true).then(() => {
       this.running = true;
       this.hooks.ready();
     }).catch((error: unknown) => this.hooks.failed(error));
   }
 
-  /** Changes the robot, the sky, or neither. Calls wait for each other. */
-  dress(next: Costume): Promise<void> {
+  /**
+   * Changes the robot, the sky, or neither. Calls wait for each other, but never for long for a picture: the battle opens with the older drawings.
+   * `early`: nobody is looking yet and no stage is chosen, so there is no sky.
+   */
+  dress(next: Costume, early = false, again = false): Promise<void> {
+    this.asked = next;
     const change = async () => {
-      await loadSheet(this, 'battle');
-      if (next.stage !== null) await this.travel(next.stage);
-      if (this.place && next.look !== this.worn.look) { loadEnemies(next.look); this.worn.look = next.look; }
-      else if (next.look !== this.worn.look) {
-        const key = `city-${next.look}`, lights = `lights-${next.look}`, old = this.worn.look;
-        const painted = paintCity(next.look, this.ratio);
-        registerCanvas(this, key, painted.city); registerCanvas(this, lights, painted.lights);
-        if (this.city) { this.city.setTexture(key); this.windows.setTexture(lights); this.textures.remove(`city-${old}`); this.textures.remove(`lights-${old}`); }
-        else {
-          this.city = this.add.image(-OVERSCAN, PAINT_TOP, key).setOrigin(0).setScale(1 / this.ratio).setDepth(0);
-          this.windows = this.add.image(-OVERSCAN, LIGHTS_TOP, lights).setOrigin(0).setScale(1 / this.ratio).setDepth(0.2).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
-        }
-        loadEnemies(next.look);
-        this.worn.look = next.look;
+      const sheets = ['battle', ...sheetsOf(next.rusty)];
+      // All at once, so a bad connection costs the wait once.
+      const [ready] = await Promise.all(sheets.map((sheet) => loadSheet(this, sheet)));
+      if (next.look !== this.worn.look) { loadEnemies(next.look); this.worn.look = next.look; }
+      if (!early) {
+        if (next.stage !== null) await this.travel(next.stage);
+        if (!this.place) this.raise(next.look);
       }
-      const wanted = next.rusty ? `${next.rusty}${next.opal ? ' opal' : ''}` : next.key;
-      if (wanted !== this.worn.key) {
+      const suit = next.rusty ? `${next.rusty}${next.opal ? ' opal' : ''}` : next.key;
+      if (suit !== this.worn.key) {
         const pixel = next.rusty ? await PixelRusty.load(this, next.rusty, this.atlas, ATLAS, () => this.still.matches, next.opal) : null;
-        const robot = pixel ?? await Robot.load(this, next.art, next.key, this.ratio);
-        this.robot?.destroy();
-        this.robot = robot;
-        this.worn.key = pixel ? wanted : next.key;
+        // The older drawing is there already if this one failed before.
+        if (pixel || next.key !== this.worn.key) {
+          const robot = pixel ?? await Robot.load(this, next.art, next.key, this.ratio);
+          this.robot?.destroy();
+          this.robot = robot;
+          this.worn.key = pixel ? suit : next.key;
+        }
       }
-      if (this.robot instanceof PixelRusty) this.robot.shade = this.place ? lay(this.place.shade, 0.1) : WHITE;
-      const hero = next.partner, key = hero ? `partner-${hero.set}-${hero.rank}` : '';
-      if (key !== this.partnerKey) {
-        const partner = hero ? await PixelHelper.load(this, hero.set, this.atlas, ATLAS) ?? await Helper.load(this, getHelperArt(hero.set, hero.rank), key, this.ratio) : null;
-        this.partner?.destroy();
-        this.partner = partner;
-        this.partnerKey = key;
+      const hero = next.partner, key = hero ? `partner-${hero.set}-${hero.rank}` : '', small = key && `pixel-${key}`;
+      if (small !== this.partnerKey) {
+        const pixel = hero ? await PixelHelper.load(this, hero.set, this.atlas, ATLAS) : null;
+        if (pixel || key !== this.partnerKey) {
+          const partner = pixel ?? (hero ? await Helper.load(this, getHelperArt(hero.set, hero.rank), key, this.ratio) : null);
+          this.partner?.destroy();
+          this.partner = partner;
+          this.partnerKey = pixel ? small : key;
+        }
       }
+      this.light();
+      // What was late is put on when it arrives, also in the middle of a fight.
+      if (again || (ready && (!next.rusty || this.robot instanceof PixelRusty))) return;
+      void Promise.all(sheets.map((sheet) => loadSheet(this, sheet, Infinity))).then((all) => {
+        if (all.every(Boolean) && this.asked === next && this.sys.isActive()) return this.dress(next, early, true);
+      }).catch(() => undefined);
     };
     // One that failed must not stop the next.
     return (this.dressing = this.dressing.catch(() => undefined).then(change));
@@ -248,22 +266,61 @@ export class BattleScene extends Phaser.Scene {
     this.settle();
   }
 
-  /** Brings the picture of the world this stage plays in. Without one the painted city stays. */
+  /** Goes to the world this stage plays in. Its picture gets a moment. After that the painted city stands in until it is there. */
   private async travel(stage: number): Promise<void> {
     const place = worldOf(stage), url = place && worldFile(place.image);
-    if (!place || !url || this.place?.image === place.image) return;
-    let image: HTMLImageElement;
-    // No connection and never seen before: the painted city is there for that.
-    try { image = await picture(url); } catch { return; }
-    const key = `world-${place.image}`, old = this.place && `world-${this.place.image}`;
-    if (!this.textures.exists(key)) this.textures.addImage(key, image);
-    if (this.world) this.world.setTexture(key); else this.world = this.add.image(0, 0, key).setOrigin(0.5, 0).setDepth(0.3);
-    if (old && old !== key) this.textures.remove(old);
+    this.bound = place && url ? place.image : '';
+    if (place && url && this.place?.image !== place.image) await inTime(picture(url).then((image) => this.arrive(place, image, stage)), GRACE);
+    // Rather the city than the world of another stage.
+    if (this.place && this.place.image !== this.bound) this.leave();
+  }
+
+  private arrive(place: World, image: HTMLImageElement, stage: number): void {
+    // Too late: he is somewhere else by now.
+    if (this.bound !== place.image || this.place?.image === place.image || !this.sys.isActive()) return;
+    this.leave();
+    const key = `world-${place.image}`;
+    this.textures.addImage(key, image);
+    this.world = this.add.image(0, 0, key).setOrigin(0.5, 0).setDepth(0.3);
     this.place = place;
+    this.raze();
     this.settle();
+    this.light();
     // The next one while nobody waits.
     const next = worldOf(stage + 5), ahead = next && worldFile(next.image);
-    if (ahead) window.setTimeout(() => { void picture(ahead).catch(() => {}); }, 4000);
+    if (ahead) window.setTimeout(() => { if (this.bound === place.image) void picture(ahead).catch(() => {}); }, 4000);
+  }
+
+  private leave(): void {
+    if (!this.place) return;
+    this.world?.destroy();
+    this.world = null;
+    this.textures.remove(`world-${this.place.image}`);
+    this.place = null;
+  }
+
+  /** The painted city, for as long as there is no picture of the world. */
+  private raise(look: Costume['look']): void {
+    if (this.painted === look) return;
+    this.raze();
+    const key = `city-${look}`, lights = `lights-${look}`, painted = paintCity(look, this.ratio);
+    registerCanvas(this, key, painted.city); registerCanvas(this, lights, painted.lights);
+    this.city = this.add.image(-OVERSCAN, PAINT_TOP, key).setOrigin(0).setScale(1 / this.ratio).setDepth(0);
+    this.windows = this.add.image(-OVERSCAN, LIGHTS_TOP, lights).setOrigin(0).setScale(1 / this.ratio).setDepth(0.2).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+    this.painted = look;
+  }
+  private raze(): void {
+    if (!this.painted) return;
+    this.city?.destroy(); this.windows?.destroy();
+    this.city = this.windows = null;
+    this.textures.remove(`city-${this.painted}`); this.textures.remove(`lights-${this.painted}`);
+    this.painted = '';
+  }
+
+  /** The light of the place falls on everybody in it. */
+  private light(): void {
+    if (this.robot instanceof PixelRusty) this.robot.shade = this.place ? lay(this.place.shade, 0.1) : WHITE;
+    if (this.enemies) this.enemies.haze = this.place ? lay(this.place.shade, 0.75) : 0x2b3c5e;
   }
 
   /** Lays the world so that its platform is under his soles and its sky reaches the top of the screen. */
@@ -371,13 +428,22 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private met = 0;
+  /** The bosses of this stage, and the last two that nobody announced. The remains of one can still fall when the next comes. */
+  private booked: readonly BossId[] = [];
+  private extra: readonly BossId[] = [];
+  private invite(ids: readonly BossId[]): void {
+    keepBosses(this, [...this.booked, ...this.extra]);
+    loadBosses(ids); void loadBossSheets(this, ids);
+  }
+
   /** Paints the bosses of this stage before the first machine falls, so nothing stutters when they come. */
   private summon(stage: number, endless: boolean): void {
     const waves = endless ? [] : STAGES.find((s) => s.id === stage)?.waves ?? [];
     const ids = waves.flatMap((w) => [w.boss, w.mini].filter((id) => id !== undefined));
-    loadBosses(ids); void loadBossSheets(this, ids);
+    this.booked = ids; this.extra = [];
+    this.invite(ids);
     this.enemies.coat = coatOf(stage);
-    this.enemies.haze = this.place ? lay(this.place.shade, 0.75) : 0x2b3c5e;
+    this.light();
   }
 
   /** `frame.speed` is what the player chose. The run can go slower than that, for example during a boss warning. */
@@ -385,7 +451,7 @@ export class BattleScene extends Phaser.Scene {
     const ran = state.tick - this.lastTick;
     if (this.lastTick < 0 || ran < 0) this.summon(state.config.stage, state.config.endless);
     // One that nobody announced: a nest, or Endless.
-    if (state.boss && state.boss.id !== this.met) { this.met = state.boss.id; loadBosses([state.boss.boss]); void loadBossSheets(this, [state.boss.boss]); }
+    if (state.boss && state.boss.id !== this.met) { this.met = state.boss.id; this.extra = [...this.extra, state.boss.boss].slice(-2); this.invite([state.boss.boss]); }
     if (this.lastTick < 0 || ran < 0) this.pace = speed;
     else if (!paused && state.phase === 'combat' && seconds > 0) this.pace += (Math.min(4, ran / (seconds * 60)) - this.pace) * 0.15;
     this.lastTick = state.tick;
@@ -663,7 +729,7 @@ export class BattleScene extends Phaser.Scene {
     this.streak = Math.max(0, this.streak - this.streak * dt * 0.9 - dt * 0.02);
     const s = this.streak, a = clamp((s - 0.12) / 0.75, 0, 1), { under } = this.layers, { soft, glow } = this.atlas;
     this.effects.wild = a;
-    if (this.place) return;
+    if (this.place || !this.windows) return;
     this.windows.setVisible(a > 0.01);
     if (a <= 0.01) return;
     const beat = 0.88 + 0.12 * Math.sin(this.clock * 9), tint = a > 0.8 ? 0xffd98a : AMBER;

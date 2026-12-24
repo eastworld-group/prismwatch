@@ -47,10 +47,11 @@
 .pm-ui .pm-wonder-tier { font-size: 1.5em; line-height: 1; letter-spacing: .22em; text-indent: .22em; text-transform: uppercase; color: var(--t); }
 .pm-ui .pm-wonder-name { font-size: min(10.5cqw, 3em); line-height: 1; color: #fff; text-shadow: 0 0 .5em var(--t); text-wrap: balance; }
 .pm-wonder-power { max-width: 19em; font-size: 1.25em; line-height: 1.3; color: #ffeec2; text-wrap: balance; }
+.pm-wonder > .pm-tap { padding: 0 1em; font-size: 1.5em; color: var(--lamp); }
 .pm-wonder-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
   .pm-wonder:not(.still)::after { content: ""; position: absolute; inset: 0; background: #050308; animation: pm-hush 1.1s linear forwards; pointer-events: none; }
-  .pm-wonder:not(.still) .pm-wonder-flash { animation: pm-wonder-flash .7s 1.08s ease-out backwards; z-index: 1; }
+  [data-flashes=on] .pm-wonder:not(.still) .pm-wonder-flash { animation: pm-wonder-flash .7s 1.08s ease-out; z-index: 1; }
   .pm-wonder:not(.still) .pm-wonder-art { animation: pm-wonder-art .75s 1.1s cubic-bezier(.2, 1.5, .4, 1) backwards; }
   .pm-wonder:not(.still) :is(.pm-wonder-tier, .pm-wonder-name, .pm-wonder-power, .pm-dim, .pm-tap) { animation: pm-wonder-word .35s 1.6s ease-out backwards; }
   .pm-wonder:not(.still) .pm-wonder-name { animation-delay: 1.72s; } .pm-wonder:not(.still) :is(.pm-wonder-power, .pm-dim) { animation-delay: 1.95s; } .pm-wonder:not(.still) .pm-tap { animation-delay: 2.2s; }

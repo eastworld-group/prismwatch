@@ -11,6 +11,7 @@ import type { Box } from './meta/save';
 import { turns } from './turn';
 import { buzz } from './ui/buzz';
 import { createMenu } from './ui/menu';
+import { frontier } from './ui/menu/logic';
 
 const params = new URLSearchParams(location.search);
 const stage = document.querySelector<HTMLElement>('#stage')!;
@@ -143,7 +144,8 @@ async function start(): Promise<void> {
     });
     if (test) Object.assign(window, { session, meta, menu });
     // An outfit that fails to decode gets another chance on Play.
-    if (!starting) await view.prepare(meta.info.outfit, 'night', 1).catch(() => {});
+    const likely = waiting?.config.stage ?? frontier(meta);
+    if (!starting) await view.prepare(waiting?.outfit ?? meta.info.outfit, STAGES.find(s => s.id === likely)?.look ?? 'night', likely).catch(() => {});
     return { view, session, controls, takeTurn };
   }
 

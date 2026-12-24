@@ -98,12 +98,12 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
     const marvel = (n: number) => {
       stop();
       const i = wonders[n];
-      if (i === undefined) { foot.classList.remove('wait'); foot.inert = false; ctx.guard(); show(tiles.at(-1)!); return; }
-      const key = pieces[i]!, stage = wonderStage(key);
+      if (i === undefined) { foot.classList.remove('wait'); foot.inert = false; ctx.guard(); show(tiles.at(-1)!); heading.focus({ preventScroll: true }); return; }
+      const { stage, onward } = wonderStage(pieces[i]!);
       el.append(stage);
       const lit = () => { ctx.sound('evolve'); if (ctx.meta.save.settings.vibration) buzz([40, 60, 140]); };
       const on = () => { stage.remove(); tiles[i]!.classList.remove('wait'); marvel(n + 1); };
-      const whole = () => { stop(); stage.classList.add('still'); ctx.guard(); finish = on; };
+      const whole = () => { stop(); stage.classList.add('still'); ctx.guard(); finish = on; onward.inert = false; onward.focus({ preventScroll: true }); };
       if (calm()) { lit(); whole(); return; }
       finish = () => { lit(); whole(); };
       later(HUSH_MS, () => { lit(); finish = whole; });
@@ -118,17 +118,19 @@ export function createOpening(ctx: Ctx, closed: () => void): Opening {
     later(at + 120, () => finish?.());
   }
 
-  /** The biggest moment of the game: the piece alone, its name and its power. */
-  function wonderStage(key: ItemKey): HTMLElement {
+  /** The biggest moment of the game: the piece alone, its name and its power. A tap anywhere goes on, and so does the button, for whoever cannot see or tap. */
+  function wonderStage(key: ItemKey): { stage: HTMLElement; onward: HTMLElement } {
     const v = pieceView(key), powers = powersAt(key), sleeping = v.tier > ctx.meta.info.limits.tier;
-    const stage = h('div', 'pm-wonder', h('span', 'pm-rays'), h('span', 'pm-wonder-flash'), h('div', 'pm-wonder-art', itemArt(key)),
-      h('div', 'pm-wonder-words', h('p', 'pm-wonder-tier', v.tierName), h('strong', 'pm-wonder-name', v.name),
+    const words = h('div', 'pm-wonder-words', h('p', 'pm-wonder-tier', v.tierName), h('strong', 'pm-wonder-name', v.name),
         ...(powers.length ? powers.map(p => h('p', 'pm-wonder-power', p.text)) : [h('p', 'pm-wonder-power', v.bonus)]),
-        sleeping ? h('p', 'pm-dim', powers.length ? 'Its strength wakes up as you win stages. Its power works now.' : 'Its strength wakes up as you win stages.') : null),
-      h('p', 'pm-tap', 'Tap to go on'));
+        sleeping ? h('p', 'pm-dim', powers.length ? 'Its strength wakes up as you win stages. Its power works now.' : 'Its strength wakes up as you win stages.') : null);
+    const onward = button('pm-tap', () => view.next(), 'Tap to go on'), stage = h('div', 'pm-wonder', h('span', 'pm-rays'), h('span', 'pm-wonder-flash'), h('div', 'pm-wonder-art', itemArt(key)), words, onward);
     stage.dataset['tier'] = String(v.tier);
-    stage.setAttribute('role', 'status');
-    return stage;
+    words.id = 'pm-wonder-words';
+    onward.setAttribute('aria-describedby', words.id);
+    // Not before everything is there. Until then a tap skips the wait.
+    onward.inert = true;
+    return { stage, onward };
   }
 
   function buttons(): HTMLElement[] {

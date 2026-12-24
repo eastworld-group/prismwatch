@@ -80,7 +80,7 @@ export function createHome(ctx: Ctx, stages: Stages): Home {
       }
       mate = beside;
       const place = `${look}-${worldOf(stages.stage)?.image}`;
-      if (place !== seen) { seen = place; const back = sky(look, 0.9, stages.stage); door.replaceChildren(back); hero.classList.toggle('in-world', back.classList.contains('pm-world')); }
+      if (place !== seen) { seen = place; door.replaceChildren(sky(look, 0.9, stages.stage, (world) => { if (seen === place) hero.classList.toggle('in-world', world); })); }
       robot.setAttribute('aria-label', 'See Rusty’s items');
       return { body: [hero, suggestion(), stages.line()], foot: playButtons() };
     },

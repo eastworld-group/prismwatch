@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { picture, sheetFile } from '../../art/pixel/files';
+import { inTime, picture, release, sheetFile } from '../../art/pixel/files';
 import { SPRITES } from '../../art/pixel/manifest';
 import type { PixelSprite } from '../../art/pixel/types';
 import type { Painter, Pic } from './paint';
@@ -33,18 +33,51 @@ export const fine = (v: number) => Math.round(v * grid.zoom) / grid.zoom;
 export const sheetKey = (sheet: string) => `px-${sheet}`;
 const sizes = new Map<string, { w: number; h: number }>();
 
-/** Puts a sheet of sprites on the graphics chip, with hard pixels. False when there is none or it could not be loaded. */
-export async function loadSheet(scene: Phaser.Scene, sheet: string): Promise<boolean> {
+/** How long anybody waits for a sheet. After that the older drawings do, until it is there. */
+const PATIENCE = 4000;
+/** Sheets that were waited for in vain. Nobody waits a second time. */
+const late = new Set<string>();
+const ofBosses = (sheet: string) => sheet.startsWith('boss-');
+/** The sheets of the bosses that may come now. Null until a stage has said which. */
+let guests: ReadonlySet<string> | null = null;
+
+/** Puts a sheet of sprites on the graphics chip, with hard pixels. False when there is none, or it could not be loaded, or takes too long. */
+export async function loadSheet(scene: Phaser.Scene, sheet: string, patience = PATIENCE): Promise<boolean> {
+  if (scene.textures.exists(sheetKey(sheet))) return true;
+  let there = false;
+  const job = bring(scene, sheet).then((ok) => { there = ok; });
+  if (!await inTime(job, late.has(sheet) && Number.isFinite(patience) ? 0 : patience)) late.add(sheet); else late.delete(sheet);
+  return there;
+}
+async function bring(scene: Phaser.Scene, sheet: string): Promise<boolean> {
   const url = sheetFile(sheet), key = sheetKey(sheet);
   if (!url) return false;
-  if (scene.textures.exists(key)) return true;
   try {
     const image = await picture(url);
     if (!scene.sys.isActive() && !scene.sys.isVisible()) return false;
+    // Its boss is gone by now.
+    if (ofBosses(sheet) && guests && !guests.has(sheet)) { release(url); return false; }
     if (!scene.textures.exists(key)) scene.textures.addImage(key, image)?.setFilter(1);
     setSheet(sheet, image.width, image.height);
+    late.delete(sheet);
     return true;
   } catch { return false; }
+}
+
+/** The sheets with the pictures of these bosses, in every size and pose. */
+export const bossSheets = (ids: readonly string[]): Set<string> =>
+  new Set(Object.entries(SPRITES).filter(([name]) => name.startsWith('boss/') && ids.includes(/^[a-z-]+/.exec(name.slice(5))![0])).map(([, s]) => s.sheet));
+
+/** Only the sheets of these bosses stay in memory. */
+export function keepBosses(scene: Phaser.Scene, ids: readonly string[]): void {
+  const keep = guests = bossSheets(ids);
+  for (const sheet of new Set(Object.values(SPRITES).map((s) => s.sheet))) {
+    if (!ofBosses(sheet) || keep.has(sheet)) continue;
+    sizes.delete(sheet);
+    if (scene.textures.exists(sheetKey(sheet))) scene.textures.remove(sheetKey(sheet));
+    for (const key of pics.keys()) if (key.startsWith(`${sheet} `)) pics.delete(key);
+    release(sheetFile(sheet) ?? '');
+  }
 }
 export function setSheet(sheet: string, w: number, h: number): void { sizes.set(sheet, { w, h }); }
 export const hasSheet = (sheet: string) => sizes.has(sheet);

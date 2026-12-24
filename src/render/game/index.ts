@@ -84,7 +84,7 @@ export function createGameView(parent: HTMLElement, behindMenu = false): GameVie
     },
   };
 
-  scene = new BattleScene(costume(BARE, 'night', 1), ratio, {
+  scene = new BattleScene(costume(BARE, 'night', null), ratio, {
     frame: (seconds) => {
       const frame = view.onFrame?.(seconds) ?? null;
       // sleep cancels the next request, leaving this frame to finish rendering.

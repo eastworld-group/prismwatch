@@ -23,11 +23,27 @@ function picture(look: StageDef['look'], ratio: number): string {
   return url;
 }
 
-/** The world behind a stage, or without a picture of it the painted city. */
-export function sky(look: StageDef['look'], ratio: number, stage: StageId): HTMLElement {
-  const world = worldOf(stage), file = world && worldFile(world.image), el = h('div', file ? 'pm-sky pm-world' : 'pm-sky');
-  el.style.backgroundImage = `url(${file ?? picture(look, ratio)})`;
+/** Pictures of worlds that have come at least once. */
+const arrived = new Set<string>();
+/** How long a place stays dark before the painted city stands in for its picture, in milliseconds. */
+const STAND_IN = 1500;
+/** The world behind a stage, or without a picture of it the painted city. `told` hears which of the two it is, again if that changes. */
+export function sky(look: StageDef['look'], ratio: number, stage: StageId, told?: (world: boolean) => void): HTMLElement {
+  const world = worldOf(stage), file = world && worldFile(world.image), el = h('div', 'pm-sky');
   el.setAttribute('aria-hidden', 'true');
+  const show = (real: boolean) => {
+    el.classList.toggle('pm-world', real);
+    el.style.backgroundImage = `url(${real ? file : picture(look, ratio)})`;
+    told?.(real);
+  };
+  if (!file || arrived.has(file)) { show(!!file); return el; }
+  // It nearly always comes at once, so nobody sees the city first.
+  el.classList.add('pm-world');
+  told?.(true);
+  const image = new Image(), timer = window.setTimeout(() => { if (el.isConnected) show(false); }, STAND_IN);
+  image.onload = () => { clearTimeout(timer); arrived.add(file); show(true); };
+  image.onerror = () => { clearTimeout(timer); show(false); };
+  image.src = file;
   return el;
 }
 
