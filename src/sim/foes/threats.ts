@@ -1,3 +1,4 @@
+import { dropBoost } from '../combat/boosts';
 import { FIELD_W, type ThreatKind, type ThreatState, type HurtBy } from '../../contracts';
 import { ECONOMY, THREATS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
@@ -55,6 +56,7 @@ export function popThreat(run: Battle, index: number) {
     blastAll(run, t.x, t.y, radius, worth(run, THREATS.bombSeconds));
   } else if (t.kind === 'courier') {
     s.coins += Math.round(THREATS.courierCoins * (1 + ECONOMY.perStage * (s.config.stage - 1)));
+    dropBoost(run, t.x, t.y);
     run.draft.gainEnergy(run, s.lightNeeded * THREATS.courierPick / (TUNING.energyPerPoint * run.build.stats.energy));
   }
 }

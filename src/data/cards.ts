@@ -20,7 +20,7 @@ const seeker: WeaponId[] = ['seeker-missiles'], laser: WeaponId[] = ['lance-lase
 export const DRAFT = { maxOffers: 5, openingBuilds: 2, pairRank: 3, fusionWeight: 2.5, guestWorth: 2, familyPull: 0.6, familyMost: 2.8 } as const;
 
 /** A second copy of these is as good as the first, so every family can reach its sixth card with any robot. */
-const TWICE: readonly HookId[] = ['burn-rounds', 'ice-rounds', 'shock-rounds', 'blast-rounds', 'kindling', 'power-freeze', 'escort', 'hunter', 'bomb-heal'];
+const TWICE: readonly HookId[] = ['burn-rounds', 'ice-rounds', 'shock-rounds', 'blast-rounds', 'ricochet', 'kindling', 'power-freeze', 'escort', 'hunter', 'bomb-heal'];
 function hook(hook: HookId, name: string, text: string, rarity: Rarity, params: Record<string, number>,
   needs?: CardDef['needs']): CardDef {
   return { id: hook, name, text, rarity, weight: rarity === 'legendary' ? 2 : 5, maxCopies: TWICE.includes(hook) ? 2 : 1,
@@ -60,6 +60,8 @@ const all: readonly CardDef[] = [
   hook('burn-rounds', 'Fire rounds', 'Your shots set machines on fire', 'rare', { share: 0.22, ticks: 120 }),
   hook('ice-rounds', 'Ice rounds', 'Your shots slow what they hit by 25%', 'rare', { slow: 0.25, slowTicks: 60 }),
   hook('shock-rounds', 'Shock rounds', 'Your shots jump to 2 more machines for 40%', 'rare', { share: 0.4, jumps: 2, range: 125 }),
+  hook('ricochet', 'Ricochet', 'Your shots bounce on to 2 more machines for 50%', 'rare', { bounces: 2, share: 0.5 }),
+  hook('pinball', 'Pinball', 'Shots bounce 4 more times and hit harder each time', 'legendary', { bounces: 4, share: 0.5, grows: 1.2 }),
   hook('blast-rounds', 'Blast rounds', 'Your shots burst and hurt what is close, for 50%', 'rare', { share: 0.5, radius: 54 }),
   hook('escort', 'Escort drone', 'A drone flies along and fires a missile every second', 'rare', { every: 60, count: 1, seconds: 0.35 }),
   hook('kindling', 'Kindling', 'Burning machines take 30% more damage', 'rare', { bonus: 0.3 }, { burning: true }),

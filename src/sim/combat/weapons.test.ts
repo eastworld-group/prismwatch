@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { TUNING, WEAPONS } from '../../data';
+import { SWARM, TUNING, WEAPONS } from '../../data';
 import { addEnemy, arena, hook } from '../core/fixtures';
 import { step } from '../core/step';
 import { flyProjectiles } from './projectiles';
@@ -7,19 +7,21 @@ import { launch } from './launch';
 import { fireWeapons } from './weapons';
 import { burn } from './ground';
 
-it('aims unlocked seekers at the nearest line target, stacks extra launchers, and empowers every tenth shot', () => {
+it('empties the launcher one by one, stacks extra launchers and empowers every tenth shot', () => {
   const run = arena('seeker-missiles', 2);
   hook(run, 'extra-missiles', 3);
   hook(run, 'tenth-shot');
-  addEnemy(run, 150, 110, 200);
-  addEnemy(run, 200, 180, 100);
-  addEnemy(run, 170, 120, 150);
-  addEnemy(run, 210, -10, 1);
+  addEnemy(run, 200, 180, 1e6);
+  const p = run.state.projectiles, damage: number[] = [];
   fireWeapons(run);
-  const p = run.state.projectiles;
+  expect(p.count).toBe(1);
+  for (let i = 0; i < 40; i++) {
+    for (let j = damage.length; j < p.count; j++) damage.push(p.damage[j]!);
+    fireWeapons(run);
+  }
   expect(p.count).toBe(10);
-  expect([...p.target.slice(0, 5)]).toEqual([2, 2, 2, 2, 2]);
-  expect([...p.damage.slice(7, 10)]).toEqual([3.5, 3.5, 28]);
+  // The tenth is also the giant at the end.
+  expect(damage.slice(7)).toEqual([3.5, 3.5, 3.5 * 8 * SWARM.queen.damage]);
 });
 
 it('carries fractional cooldown between volleys', () => {
@@ -75,7 +77,7 @@ it('cryo picks targets closest to base, splits, freezes and returns to its norma
   expect(run.state.enemies.y[3]).toBeGreaterThan(400);
 });
 
-it('rank-two seekers reacquire after swap removal while rank one expires', () => {
+it('seekers of every rank reacquire after swap removal', () => {
   const run = arena('seeker-missiles');
   addEnemy(run, 150, 120);
   addEnemy(run, 240, 130);
@@ -85,7 +87,7 @@ it('rank-two seekers reacquire after swap removal while rank one expires', () =>
   run.removeEnemy(0);
   flyProjectiles(run);
   const p = run.state.projectiles;
-  expect(p.count).toBe(2);
+  expect(p.count).toBe(3);
   for (let i = 0; i < p.count; i++) {
     expect(p.target[i]).toBe(2);
     expect(p.prevY[i]).toBe(710);
@@ -101,8 +103,9 @@ it('cluster splashes once and a rank-four burst creates two minis for the next t
   addEnemy(run, 360, 300);
   run.grid.rebuild();
   launch(run, 0, 'missile', 0, 10, 4, 300, 300);
-  flyProjectiles(run);
   const p = run.state.projectiles;
+  p.age[0] = SWARM.coast;
+  flyProjectiles(run);
   expect([...run.state.enemies.hp.slice(0, 3)]).toEqual([90, 94, 100]);
   expect(p.count).toBe(2);
   expect([...p.kind.slice(0, 2)]).toEqual([1, 1]);
@@ -111,7 +114,7 @@ it('cluster splashes once and a rank-four burst creates two minis for the next t
   expect([...run.state.enemies.hp.slice(0, 3)]).toEqual([86.6, 94, 100]);
 });
 
-it('aims twin rockets at the densest group and leaves damaging ground for the stated duration', () => {
+it('aims the first rocket at the densest group, the second at who is left, and leaves damaging ground for the stated duration', () => {
   const run = arena('siege-rocket', 4), { damage, burnDps } = WEAPONS.find(w => w.id === 'siege-rocket')!.ranks[3]!.stats as { damage: number; burnDps: number };
   const left = 500 - 2 * damage;
   for (const x of [40, 200, 290, 380]) addEnemy(run, x, 350, 500);
@@ -119,7 +122,10 @@ it('aims twin rockets at the densest group and leaves damaging ground for the st
   fireWeapons(run);
   const p = run.state.projectiles;
   expect(p.count).toBe(2);
-  expect([...p.target.slice(0, 2)]).toEqual([3, 3]);
+  expect([...p.target.slice(0, 2)]).toEqual([3, 1]);
+  p.target.fill(3);
+  p.targetSlot.fill(2);
+  p.aimX.fill(290);
   p.x.fill(290);
   p.y.fill(350);
   flyProjectiles(run);

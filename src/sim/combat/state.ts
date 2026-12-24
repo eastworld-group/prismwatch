@@ -2,6 +2,7 @@ import type { SimEvent } from '../../contracts';
 import { TUNING, WEAPONS } from '../../data';
 import type { Flight } from './blade';
 import type { Battle } from '../core/battle';
+import type { Rack } from './swarm';
 import { weaponStats } from '../build';
 
 // Pool sources are unsigned. Weapon slots occupy the low half, wall guns the high half.
@@ -41,11 +42,17 @@ export function createCombat() {
       struck: new Set<number>(),
       /** What kills have given back to the Power Shot since it last fired. */
       refunded: 0,
+      /** What still waits in the launcher of each weapon. */
+      racks: [] as Rack[],
+      /** Damage saved up for the next bouncing shot of each weapon. */
+      carom: [] as { saved: number; at: number }[],
     },
     /** What `worth` came to this tick. */
     worth: { tick: -1, value: 0 },
     /** This tick's hit events by enemy and colour. A crowd in a blast reports one number each, not hundreds. */
     hits: { tick: -1, seen: new Map<number, Hit>() },
+    /** Damage on its way to each machine, counted once a tick. */
+    reserve: { tick: -1, by: new Map<number, number>() }, taken: new Uint8Array(n),
     // Scratch arrays are reused for every shot.
     chained: new Uint8Array(n), line: new Uint16Array(n), entry: new Float64Array(n), victims: new Uint16Array(n),
   };

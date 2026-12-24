@@ -158,11 +158,11 @@ it('applies local power to direct and secondary hits and counts empowered shots 
   const run = arena('seeker-missiles');
   applyEffect(run.build, {
     kind: 'weapon', weapon: 'seeker-missiles',
-    add: { every: 2, everyMul: 3, splash: 40 }, mul: { power: 2, speed: 100 },
+    add: { every: 2, everyMul: 3, splash: 40 }, mul: { power: 2 },
   });
-  addEnemy(run, 220, 200);
-  addEnemy(run, 190, 200);
-  step(run);
+  addEnemy(run, 220, 420);
+  addEnemy(run, 190, 420);
+  for (let i = 0; i < 62; i++) step(run);
   // The second shot of three is empowered, so five shots' worth lands on both, at double power, Locked or splashed.
   const [a, b] = run.state.enemies.hp;
   expect(a).toBe(b);

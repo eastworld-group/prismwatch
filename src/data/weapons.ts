@@ -19,10 +19,10 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: 'seeker-missiles', name: 'Seeker Missiles', colour: 'green', role: 'damage', range: 900,
     job: 'Homing volleys that hunt',
     ranks: [
-      { text: 'Fires 3 homing missiles', stats: { power: 1, cooldown: 66, count: 3, damage: 2.8, splash: 0, turn: 0.12, speed: 7.5 } },
-      { text: '1 more missile, all heavier. If the target dies, they find a new one', behaviour: 'retarget', stats: { power: 1, cooldown: 66, count: 4, damage: 3.5, splash: 0, turn: 0.14, speed: 8 } },
-      { text: '1 more missile, and all hit harder', stats: { power: 1, cooldown: 60, count: 5, damage: 4, splash: 0, turn: 0.15, speed: 8.5 } },
-      { text: 'Every missile bursts into 2 small ones', behaviour: 'burst', stats: { power: 1, cooldown: 60, count: 5, damage: 4.8, splash: 0, turn: 0.16, speed: 9, minis: 2, miniDamage: 1.7 } },
+      { text: 'Fires homing missiles one by one', stats: { power: 1, cooldown: 66, count: 3, damage: 2.8, splash: 0, turn: 0.12, speed: 7.5 } },
+      { text: '1 more missile, all heavier, and a giant at the end', behaviour: 'queen', stats: { power: 1, cooldown: 66, count: 4, damage: 3.5, splash: 0, turn: 0.14, speed: 8, queens: 1 } },
+      { text: '1 more missile, and all hit harder', stats: { power: 1, cooldown: 60, count: 5, damage: 4, splash: 0, turn: 0.15, speed: 8.5, queens: 1 } },
+      { text: 'Every missile bursts into 2 small ones', behaviour: 'burst', stats: { power: 1, cooldown: 60, count: 5, damage: 4.8, splash: 0, turn: 0.16, speed: 9, queens: 1, minis: 2, miniDamage: 1.7 } },
     ],
   },
   {

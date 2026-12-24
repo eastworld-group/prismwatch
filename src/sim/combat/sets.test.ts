@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import type { CardEffect, SetId } from '../../contracts';
+import { PROJECTILE_KINDS, type CardEffect, type SetId } from '../../contracts';
 import { SET_DEFS, TUNING } from '../../data';
 import { createBattle } from '../core/battle';
-import { addEnemy, config, hook, stub } from '../core/fixtures';
+import { addEnemy, config, stub } from '../core/fixtures';
 import { draft } from '../draft';
 import { flyProjectiles } from './projectiles';
 import { fireWeapons } from './weapons';
@@ -27,9 +27,11 @@ it.each([['rook', 'hive'], ['juno', 'isla'], ['nix', 'bram']] as const)('%s and 
   expect(set(one).weapons[0]).toBe(set(two).weapons[0]);
   expect(a!.skill!.id).not.toBe(b!.skill!.id);
   if (one === 'rook') {
-    fireWeapons(a!);
-    fireWeapons(b!);
-    expect(b!.state.projectiles.count).toBe(a!.state.projectiles.count + 2);
+    for (const run of [a!, b!]) {
+      addEnemy(run, gun.x, 200, 1e6);
+      for (let i = 0; i < 40; i++) fireWeapons(run);
+    }
+    expect(b!.state.projectiles.count).toBeGreaterThan(a!.state.projectiles.count);
     expect(a!.build.stats['splash-radius']).toBeGreaterThan(b!.build.stats['splash-radius']);
     expect(b!.build.hooks.has('hunter')).toBe(true);
   } else if (one === 'juno') {
@@ -44,17 +46,15 @@ it.each([['rook', 'hive'], ['juno', 'isla'], ['nix', 'bram']] as const)('%s and 
   }
 });
 
-it('Swarm doubles even extra launchers', () => {
-  function volley(id: SetId, change = false) {
-    const run = fight(id, change);
-    hook(run, 'extra-missiles');
-    fireWeapons(run);
-    const { projectiles: p } = run.state;
-    return { shots: p.count, hit: p.damage[0]! };
-  }
-  const base = volley('hive'), flock = volley('hive', true);
-  expect(flock.shots).toBe(2 * base.shots);
-  expect(flock.hit).toBeCloseTo(0.58 * base.hit);
+it('Swarm grows from two missiles at tier D to a cloud at SSS, with giants at the end', () => {
+  const seen = [1, 2, 3, 4, 5, 6, 7].map(tier => {
+    const run = createBattle({ ...config, loadout: ['seeker-missiles'], effects: [set('hive').builds[0].steps[tier - 1]!.effect] }, stub);
+    addEnemy(run, gun.x, 200, 1e6);
+    for (let i = 0; i < 40; i++) fireWeapons(run);
+    const { projectiles: p } = run.state, kinds = [...p.kind.slice(0, p.count)].map(k => PROJECTILE_KINDS[k]);
+    return [p.count, kinds.filter(k => k === 'queen').length];
+  });
+  expect(seen).toEqual([[2, 0], [3, 0], [4, 0], [5, 0], [7, 1], [9, 1], [12, 2]]);
 });
 
 it('Laser heats up twice as fast and Prism adds two weaker beams', () => {
@@ -70,18 +70,20 @@ it('Laser heats up twice as fast and Prism adds two weaker beams', () => {
   expect(fan.hit).toBeCloseTo(base.hit * 0.55);
 });
 
-it('Blade adds another disc and Saw cuts a wider path with a heavier, slower throw', () => {
-  function cut(id: SetId, change = false) {
-    const run = fight(id, change);
+it('Blade throws more discs with every tier, and Saw cuts a wider path with a heavier, slower throw', () => {
+  function cut(id: SetId, tier = 0) {
+    const run = createBattle({ ...config, loadout: ['buzz-blade'], effects: tier ? [set(id).builds[0].steps[tier - 1]!.effect] : [] }, stub);
+    addEnemy(run, gun.x, 500);
+    addEnemy(run, gun.x + 45, 500);
+    run.grid.rebuild();
     fireWeapons(run);
     const { projectiles: p, weapons, enemies } = run.state;
     const shots = p.count, hit = p.damage[0]!;
     for (let i = 0; i < 20; i++) flyProjectiles(run);
-    return { shots, hit, time: weapons[0]!.cooldown, side: 100 - enemies.hp[2]! };
+    return { shots, hit, time: weapons[0]!.cooldown, side: 100 - enemies.hp[1]! };
   }
-  const base = cut('nix'), pair = cut('nix', true), wide = cut('bram', true);
-  expect(pair.shots).toBe(base.shots + 1);
-  expect(pair.hit).toBeCloseTo(base.hit * 0.8);
+  const base = cut('nix'), wide = cut('bram', 4);
+  expect([1, 2, 3, 4, 5, 6, 7].map(tier => cut('nix', tier).shots)).toEqual([1, 1, 2, 2, 3, 4, 5]);
   expect(wide.hit).toBeCloseTo(base.hit * 1.3);
   expect(wide.time).toBeCloseTo(base.time * 1.2);
   expect(base.side).toBe(0);

@@ -1,5 +1,6 @@
-import { SLOTS, type CardEffect, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
+import { SLOTS, type CardEffect, type ItemTier, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
 import { carried, CHAPTERS, ECONOMY, EVEN, fitted, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, SPECIAL_WORTH, STAGES, STARTERS, THIRD_POWER, TUNING, TURRET } from '../data';
+import { awake, openTier } from './awake';
 import { heldGun } from './guns';
 import { pieces, ranks, setOf, tierOf } from './items';
 import { bySlot } from './progression';
@@ -12,12 +13,13 @@ export function wornSets(s: Save) {
     .filter(d => d.pieces).sort((a, b) => b.pieces - a.pieces);
 }
 
-export function outfit(s: Save): Outfit {
+export function outfit(save: Save): Outfit {
+  const s = awake(save), most = openTier(save);
   const items = bySlot(slot => {
     const key = s.worn[slot];
     if (!key) return null;
     const { set, tier } = pieces.get(key)!;
-    return { set, tier };
+    return { set, tier: Math.min(tier, most) as ItemTier };
   });
   const gun = heldGun(s), [robot, build] = gun ? gunParts(gun) : [null, null];
   const weapons = carried(items.gun && { ...items.gun, build: build! }, items.pack?.set ?? null);
@@ -65,7 +67,8 @@ export function bonus(def: SlotDef, level: number, tier: number) {
 
 const damageIn = (e: CardEffect): number => e.kind === 'all' ? e.effects.reduce((sum, x) => sum + damageIn(x), 0) : e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0;
 
-function build(s: Save, lesson = 0, rating = false) {
+function build(save: Save, lesson = 0, rating = false) {
+  const s = awake(save), most = openTier(save);
   // The rating looks at tiers and levels, not at which weapon he took: all are equally strong. Only special ones count more.
   const look = outfit(s), guns = arsenal(look), effects: CardEffect[] = [];
   const { robot, build: type, weapons: [pack, third] } = look;
@@ -90,7 +93,7 @@ function build(s: Save, lesson = 0, rating = false) {
     if (level > 1) effects.push(scaled(def.perLevel, level - 1));
     for (const mark of def.marks) if (level >= mark.level) effects.push(mark.effect);
     if (!key) continue;
-    const { tier, ...item } = pieces.get(key)!, { focus, perks } = fitted(item, pack ?? null);
+    const { tier: made, ...item } = pieces.get(key)!, tier = Math.min(made, most), { focus, perks } = fitted(item, pack ?? null);
     effects.push(def.perTier[tier - 1]!);
     if (rating) abilities += tier; else effects.push(focus.effect[tier - 1]!);
     for (const perk of perks) {
@@ -123,8 +126,8 @@ export function runConfig(s: Save, options: Pick<RunConfig, 'seed' | 'stage' | '
   return { ...options, stage, plans: !!s.worn.gun && s.runs >= PLANS_FROM, bossScar: options.endless || s.ascension ? 0 : s.scars[options.stage] ?? 0, ...build(s, lesson).config, start, ascension: options.endless ? 0 : s.ascension };
 }
 
-export function power(s: Save): number {
-  const { config: { effects, ready, turrets }, abilities } = build(s, 0, true);
+export function power(save: Save): number {
+  const s = awake(save), most = openTier(save), { config: { effects, ready, turrets }, abilities } = build(save, 0, true);
   let damage = 1, rate = 1, support = 1, weapons = 1;
   const mods = new Map(ready.map(({ weapon, rank }) => [weapon, { add: 1 + (rank - 1) * ECONOMY.weaponPower, mul: 1 }]));
   function add(e: CardEffect) {
@@ -155,7 +158,7 @@ export function power(s: Save): number {
   let points = abilities + (s.counts.merges ?? 0) + s.opened + s.crates.salvage + s.crates.prime + ranks(s);
   for (const level of Object.values(s.turrets)) points += level;
   for (const { slot, marks } of SLOT_DEFS) {
-    points += s.levels[slot] - 1 + tierOf(s.worn[slot]) * ECONOMY.markPower;
+    points += s.levels[slot] - 1 + Math.min(most, tierOf(s.worn[slot])) * ECONOMY.markPower;
     for (const mark of marks) if (s.levels[slot] >= mark.level) points += ECONOMY.markPower;
   }
   return points + Math.round(10 * damage * rate * support * weapons);

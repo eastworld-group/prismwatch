@@ -49,8 +49,8 @@ function equip(meta: Meta, plan: Plan) {
     const best = guns.reduce<(typeof guns)[number] | null>((a, b) => !a || worth(b) > worth(a) ? b : a, null);
     if (!best) break;
     if (best !== meta.save.worn.gun && !meta.act({ kind: 'wear', slot: 'gun', item: best })) throw Error('Rejected weapon');
-    const uses = meta.info.mergeOf(best)?.uses, { set, build, tier } = pieces.get(best)!;
-    if (uses?.length !== MERGE - 1) break;
+    const merge = meta.info.mergeOf(best), uses = merge?.uses, { set, build, tier } = pieces.get(best)!;
+    if (merge?.opensAt !== null || uses?.length !== MERGE - 1) break;
     // The other weapon of the set is worth more in the special weapon, once it is close.
     if (build !== 2 && tier >= 3 && uses.includes(itemKey(gunId(set, build ? 0 : 1), tier))) break;
     if (!meta.act({ kind: 'merge', item: best })) throw Error('Rejected merge');

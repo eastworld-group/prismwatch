@@ -136,6 +136,21 @@ export interface MergeInfo {
   readonly uses: readonly ItemKey[];
   /** Too few of this place and tier: how many there are of the three. */
   readonly have: number;
+  /** How many stages must be won before the next tier can be made. Null when it is open. */
+  readonly opensAt: number | null;
+}
+
+/** How far the campaign has opened things. What he owns beyond it stays his, and works like the best that is open. */
+export interface Limits {
+  /** The highest tier that works. */
+  readonly tier: ItemTier;
+  /** How many stages must be won for the next tier, or null at the top. */
+  readonly next: number | null;
+  /** The highest level of a place on Rusty, and of a wall gun, for now. Each won stage raises both. */
+  readonly level: number;
+  readonly wall: number;
+  /** Stages that must be won for each tier, D first. */
+  readonly opens: readonly number[];
 }
 
 /** Prices and limits the menus show, so no rule is written twice. */
@@ -152,6 +167,7 @@ export interface MetaInfo {
   readonly sets: readonly { readonly set: SetId; readonly pieces: number }[];
   /** Every kind of item owned: best tier first, then by slot. `spare` leaves out a worn one. */
   readonly bag: readonly { readonly item: ItemKey; readonly count: number; readonly spare: number; readonly worn: boolean; readonly merges: boolean; /** Coins for one spare copy. */ readonly price: number }[];
+  readonly limits: Limits;
   readonly form: FormInfo;
   /** The weapon in his hands. Null with the popgun. */
   readonly gun: GunId | null;

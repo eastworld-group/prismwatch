@@ -1,5 +1,6 @@
 import { SLOTS, type Feature, type ItemSlot, type Save } from '../contracts';
-import { ECONOMY, FEATURE_UNLOCK, SLOT_MAX, slotCost } from '../data';
+import { openLevel } from './awake';
+import { ECONOMY, FEATURE_UNLOCK, slotCost } from '../data';
 
 export type Draft = { -readonly [K in keyof Save]: Save[K] };
 export const bySlot = <T>(get: (slot: ItemSlot) => T) =>
@@ -15,7 +16,7 @@ export function hasFeature(s: Save, feature: Feature): boolean {
 }
 
 export function slotPrice(s: Save, slot: ItemSlot) {
-  return s.levels[slot] < SLOT_MAX ? slotCost(s.levels[slot] + 1) : null;
+  return s.levels[slot] < openLevel(s) ? slotCost(s.levels[slot] + 1) : null;
 }
 
 const HOUR = 60 * 60 * 1000;

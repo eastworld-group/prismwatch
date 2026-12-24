@@ -1,5 +1,5 @@
 import { TICKS_PER_SECOND, type WeaponDef, type WeaponState } from '../../contracts';
-import { COMBAT, TUNING } from '../../data';
+import { BOOST, COMBAT, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
 import { isJammed } from '../foes/boss';
 import { directHit, fused } from './fusions';
@@ -10,6 +10,8 @@ import { raiseBarrier } from './skills';
 import { statsOf, type Stats } from './state';
 import { BEAM_PERIOD, chill, setAlight } from './statuses';
 import { definitions, seekers, target } from './targeting';
+import { boosted, tickBoost } from './boosts';
+import { swarm } from './swarm';
 
 const { gun } = TUNING;
 export { absorb, hitGrowth, onBaseHit, onWaveStart, tickSkill, useSkill } from './skills';
@@ -48,14 +50,18 @@ function volleyTarget(run: Battle, def: WeaponDef, radius: number, main: boolean
   const { enemies: e } = run.state;
   // With no lock, the entire main volley converges on the enemy nearest the aim line.
   if (main && shot && (first < 0 || !e.lit[first])) return first;
-  const spread = def === seekers || def.id === 'rail-driver' || def.id === 'arc-coil';
+  const spread = def.id !== 'popgun' && def.id !== 'buzz-blade';
   const i = target(run, def, spread ? run.selected : undefined, radius, main);
   if (!spread || !shot || (i >= 0 && (!main || e.lit[i]))) return i;
   run.selected.fill(0, 0, e.count);
-  return main ? first : target(run, def);
+  return main ? first : target(run, def, undefined, radius);
 }
 
 function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: Stats, rate: number) {
+  if (def === seekers) {
+    const extra = run.build.hooks.get('extra-missiles');
+    return swarm(run, slot, w, stats, stats.count! + (extra ? extra.params.count! * extra.copies : 0), rate);
+  }
   w.targets.length = 0;
   if (w.cooldown > 0 && (w.cooldown -= rate) > 0) return;
   if (def.id === 'shield-pylon') {
@@ -63,22 +69,22 @@ function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats
     w.cooldown += stats.cooldown!;
     return;
   }
-  const extra = run.build.hooks.get('extra-missiles');
-  let count = stats.count!;
-  if (def === seekers && extra) count += extra.params.count! * extra.copies * (run.build.weapons.get(def.id)?.mul.count ?? 1);
+  const count = stats.count!;
   const radius = (stats.splash ?? 0) * run.build.stats['splash-radius'];
   const { enemies: e, aim } = run.state;
-  const main = slot === 0 && (def === seekers || def.id === 'rail-driver' || def.id === 'popgun' || def.id === 'buzz-blade');
+  const main = slot === 0 && (def.id === 'rail-driver' || def.id === 'popgun' || def.id === 'buzz-blade');
   run.selected.fill(0, 0, e.count);
   let first = -1;
   for (let j = 0; j < count; j++) {
     let i = -1;
-    if (!main || def === seekers) {
+    if (!main) {
       i = volleyTarget(run, def, radius, main, first, j);
       if (!j) first = i;
       if (i < 0 && !main) break;
       if (i >= 0) {
         run.selected[i] = 1;
+        // The next rocket or black hole looks for another crowd.
+        if (radius) for (let n = run.grid.circle(e.x[i]!, e.y[i]!, radius) - 1; n >= 0; n--) run.selected[run.grid.matches[n]!] = 1;
         w.targets.push(e.id[i]!);
       }
     }
@@ -92,9 +98,6 @@ function volley(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats
     } else if (def.id === 'buzz-blade') {
       const fan = Math.ceil(j / 2) * (j % 2 ? 1 : -1) * COMBAT.bladeSpread;
       launch(run, slot, 'blade', i, stats.damage!, w.rank, gun.x, gun.y, false, 1, dx - dy * fan, dx || dy ? dy + dx * fan : -1);
-    } else if (main && def === seekers) {
-      const fan = offset * TUNING.lock.halfWidth;
-      launch(run, slot, 'missile', i, stats.damage!, w.rank, gun.x, gun.y, false, 1, dx - dy * fan, dy + dx * fan);
     } else if (def.id === 'rail-driver' || def.id === 'arc-coil') {
       const fan = main ? Math.ceil(j / 2) * (j % 2 ? 1 : -1) * TUNING.lock.halfWidth : 0;
       instant(run, slot, i, stats, def, dx - dy * fan, dy + dx * fan);
@@ -190,8 +193,10 @@ function beam(run: Battle, slot: number, w: WeaponState, def: WeaponDef, stats: 
 }
 
 export function fireWeapons(run: Battle) {
+  tickBoost(run);
   const { weapons, skill } = run.state;
   const rate = run.build.stats['fire-rate'] * (skill?.id === 'overdrive' && skill.active ? run.skill!.params.rate! : 1)
+    * (boosted(run, 'overdrive') ? BOOST.rate : 1)
     * (run.state.power.rush ? run.build.hooks.get('power-rush')?.params.rate ?? 1 : 1);
   for (let slot = 0; slot < weapons.length; slot++) {
     if (isJammed(run, slot)) continue;

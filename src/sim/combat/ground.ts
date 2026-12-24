@@ -3,6 +3,7 @@ import { COMBAT } from '../../data';
 import type { Battle } from '../core/battle';
 import { splash, strength } from './damage';
 import { jump } from './fusions';
+import { ricochet } from './ricochet';
 import { launch } from './launch';
 import { isBoss, statsOf, type Stats } from './state';
 import { BEAM_PERIOD, chill } from './statuses';
@@ -86,6 +87,7 @@ export function aftermath(run: Battle, source: number, x: number, y: number, ene
   if (distance || (radius && (stats.slow || stats.freezeEvery))) {
     drawIn(run, source, x, y, radius || COMBAT.pullRadius, distance, stats);
   }
+  if (gravitational) ricochet(run, source, -1, x, y, amount);
   if (radius) {
     blast(run, source, x, y, radius, amount, colour, enemy, stats.echo);
     if (stats.burnDps && !stats.dps) ignite(run, source, x, y, radius,

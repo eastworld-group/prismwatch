@@ -14,7 +14,8 @@ const options = { stage: 1, endless: false, seed: 1 };
 const isGun = (key: string) => /-[012]:/.test(key), PLAIN = RACK.filter(gun => !isSpecial(gun));
 function bag(bag: Save['bag'], worn: Partial<Save['worn']> = {}): Save {
   const s = newSave();
-  return { ...s, runs: 15, guns: ['rook-0'], bag, worn: { ...s.worn, ...worn } };
+  // The whole campaign is won, so that every tier works.
+  return { ...s, stagesWon: STAGES.map(d => d.id), runs: 15, guns: ['rook-0'], bag, worn: { ...s.worn, ...worn } };
 }
 const place = (set: SetId, slot: ItemSlot): ItemKind => slot === 'gun' ? `${set}-0` : `${set}-${slot}`;
 function full(set: SetId, tier: ItemTier): Save['bag'] {
@@ -109,7 +110,7 @@ describe('merging by hand', () => {
   it('raises the item he picked, with copies first, then spare ones, and the worn one last', () => {
     const a = 'juno-helmet:2', b = 'bram-helmet:2', c = 'nix-helmet:2';
     const s = bag({ [a]: 1, [b]: 3, [c]: 1 }, { helmet: c });
-    expect(infoFor(s).mergeOf(a)).toEqual({ item: a, result: 'juno-helmet:3', uses: [b, b], have: 5 });
+    expect(infoFor(s).mergeOf(a)).toEqual({ item: a, result: 'juno-helmet:3', uses: [b, b], have: 5, opensAt: null });
     const out = apply(s, { kind: 'merge', item: a })!;
     expect(out.bag).toEqual({ [b]: 1, [c]: 1, 'juno-helmet:3': 1 });
     expect(out.worn.helmet).toBe(c);
@@ -359,13 +360,14 @@ describe('helpers and runs', () => {
   it('adds what each item is good at in its tier, and every damage share once on top of bought damage', () => {
     const s = apply({ ...bag(full('rook', 7)), worn: { ...newSave().worn, gun: 'rook-0:7' } }, { kind: 'wear-best' })!;
     const run = runConfig({ ...s, form: 7, losses: { 1: 2 }, heroes: { hive: 2, bram: 1 } }, options);
-    const stats = (id: string) => run.effects.flatMap(e => e.kind === 'stat' && e.stat === id ? e.amount : []);
+    const trophies = STAGES.map(d => d.trophy.effect);
+    const stats = (id: string) => run.effects.filter(e => !trophies.includes(e)).flatMap(e => e.kind === 'stat' && e.stat === id ? e.amount : []);
     expect(stats('power-size')).toEqual([1]);
     expect(stats('splash-radius').sort()).toEqual([0.25, 0.45]);
     expect(stats('damage')).toHaveLength(2);
     expect(infoFor(s).sets).toEqual([{ set: 'rook', pieces: 4 }]);
     const shares = FORMS.reduce((sum, f) => sum + f.share, 0) + 0.25 + 0.25 + 3 * HERO.share + lessonOf(2);
-    expect(stats('damage')[1]! / shares).toBeCloseTo(1 + stats('damage')[0]!, 5);
+    expect(stats('damage')[1]! / shares).toBeCloseTo(1 + run.effects.slice(0, -1).flatMap(e => e.kind === 'all' ? e.effects : [e]).reduce((sum, e) => sum + (e.kind === 'stat' && e.stat === 'damage' ? e.amount : 0), 0), 5);
   });
 
   it('raises power even when a higher tier breaks a set', () => {
@@ -393,7 +395,7 @@ describe('the rack', () => {
   });
 
   it('gets a weapon from the boss once, in the tier of his own, and a chest if he has had it', () => {
-    const fresh = armed('juno-0', 3, { runs: 4 });
+    const fresh = armed('juno-0', 3, { runs: 4, stagesWon: [] });
     const beat = (s: Save, stage: number, won = true) => finishRun(s, {
       config: runConfig(s, { ...options, stage }), won, wavesCleared: 15, ticks: 1, level: 1, kills: 0, hp: 0, fusions: [], cards: [], elites: 0, bosses: [], blocked: 0,
       maxHp: 85, bombs: { popped: 0, landed: 0 }, perfects: 0, powerDamage: 0, damageByWeapon: {}, damageByTurret: {}, coins: 0,
@@ -402,9 +404,11 @@ describe('the rack', () => {
     expect(beat(fresh, 1, false).rewards.gun).toBeNull();
     const first = beat(fresh, 1);
     expect(first.rewards.gun).toBe('hive-0');
-    expect(first.rewards.items.at(-1)).toBe('hive-0:3');
+    expect(first.rewards.items.at(-1)).toBe('hive-0:1');
     expect(first.save.guns).toContain('hive-0');
-    expect(gunTier(first.save, 'hive-0')).toBe(3);
+    expect(gunTier(first.save, 'hive-0')).toBe(1);
+    // A tier that is not open yet would lie asleep, so the prize never comes above it.
+    expect(beat({ ...fresh, stagesWon: [2, 3, 4] }, 1).rewards.items.at(-1)).toBe('hive-0:3');
     expect(heldGun(first.save)).toBe('juno-0');
     expect(infoFor(first.save).stages[0]!.gun).toBeNull();
     expect(beat(first.save, 1).rewards.gun).toBeNull();
@@ -417,10 +421,10 @@ describe('the rack', () => {
 describe('the save before weapons were items', () => {
   const v4 = { ...newSave(), version: 4, runs: 40, coins: 77, form: 4, way: 'missile', robot: 0, side: 1, build: 0, guns: ['rook-0', 'isla-1', 'nix-0'], goal: 'hive', heroes: { isla: 2 }, partner: 'isla',
     worn: { ...newSave().worn, gun: 'rook-gun:5', pack: 'rook-pack:4', core: 'juno-core:3' }, bag: { 'rook-gun:5': 1, 'rook-gun:2': 2, 'rook-pack:4': 1, 'juno-core:3': 2, 'ghost-gun:2': 4 } };
-  it('keeps the weapon in his hands, gives the others in the same tier, and loses nothing', () => {
+  it('keeps the weapon in his hands, gives the others two tiers lower, and loses nothing', () => {
     const s = clean(v4)!;
     expect(s).toMatchObject({ version: 5, coins: 77, form: 5, guns: ['rook-0', 'isla-1', 'nix-0'], heroes: { isla: 2 }, partner: 'isla', worn: { gun: 'rook-0:5', pack: 'rook-pack:4', core: 'juno-core:3' } });
-    expect(s.bag).toEqual({ 'rook-0:5': 1, 'rook-0:2': 2, 'isla-1:5': 1, 'nix-0:5': 1, 'rook-pack:4': 1, 'juno-core:3': 2 });
+    expect(s.bag).toEqual({ 'rook-0:5': 1, 'rook-0:2': 2, 'isla-1:3': 1, 'nix-0:3': 1, 'rook-pack:4': 1, 'juno-core:3': 2 });
     expect(clean(s)).toEqual(s);
     expect(s).not.toHaveProperty('way');
   });
@@ -452,4 +456,39 @@ it('hands out all twelve weapons in the first half of the campaign', () => {
   expect(new Set(Object.values(GUN_STAGES))).toEqual(new Set(PLAIN));
   expect(Math.max(...Object.keys(GUN_STAGES).map(Number))).toBeLessThanOrEqual(STAGES.length / 2);
   expect(SET_DEFS.every(d => d.builds.length === 3)).toBe(true);
+});
+
+describe('what the campaign has opened', () => {
+  const won = (n: number) => ({ stagesWon: STAGES.slice(0, n).map(d => d.id) });
+
+  it('opens a tier every few stages, and says when the next one comes', () => {
+    expect([0, 1, 2, 3, 5, 6, 10, 11, 16, 17, 23, 24, 30].map(n => infoFor({ ...newSave(), ...won(n) }).limits.tier)).toEqual([1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7]);
+    expect(infoFor(newSave()).limits).toMatchObject({ next: 1, level: 8, wall: 4 });
+    expect(infoFor({ ...newSave(), ...won(30) }).limits).toMatchObject({ next: null, level: 60, wall: 20 });
+  });
+
+  it('lets a mighty old save start the campaign like everybody else, and keeps all of it for later', () => {
+    const high = Object.fromEntries(SLOTS.map(slot => [slot, itemKey(place('hive', slot), 6)])) as Save['worn'];
+    const low = Object.fromEntries(SLOTS.map(slot => [slot, itemKey(place('hive', slot), 1)])) as Save['worn'];
+    const mighty: Save = { ...bag(full('hive', 6), high), ...won(0), form: 6, levels: bySlot(() => 40) };
+    const modest: Save = { ...bag(full('hive', 1), low), ...won(0), form: 1, levels: bySlot(() => 8) };
+    expect(runConfig(mighty, options)).toEqual(runConfig(modest, options));
+    expect(infoFor(mighty).outfit).toEqual(infoFor(modest).outfit);
+    expect(infoFor(mighty).slots.gun).toMatchObject({ level: 40, cost: null, item: 'hive-0:6', now: infoFor(modest).slots.gun.now });
+    expect(clean(mighty)).toMatchObject({ worn: high, form: 6, levels: mighty.levels });
+    const strength = [0, 1, 3, 6, 11, 17].map(n => power({ ...mighty, ...won(n) }));
+    expect(strength).toEqual([...strength].sort((a, b) => a - b));
+    expect(new Set(strength).size).toBe(6);
+  });
+
+  it('merges only into tiers that are open', () => {
+    const s: Save = { ...bag({ 'hive-core:1': 9 }), ...won(1) }, once = apply(s, { kind: 'merge-all' })!;
+    expect(infoFor(s).merges).toBe(3);
+    expect(once.bag).toEqual({ 'hive-core:2': 3 });
+    expect(apply(once, { kind: 'merge-all' })).toBeNull();
+    expect(apply(once, { kind: 'merge', item: 'hive-core:2' })).toBeNull();
+    expect(infoFor(once).mergeOf('hive-core:2')).toMatchObject({ opensAt: 3, have: 3 });
+    expect(infoFor(once)).toMatchObject({ merges: 0, bag: [{ merges: false }] });
+    expect(apply({ ...once, ...won(3) }, { kind: 'merge', item: 'hive-core:2' })!.bag).toEqual({ 'hive-core:3': 1 });
+  });
 });

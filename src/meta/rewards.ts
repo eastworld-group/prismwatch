@@ -2,6 +2,7 @@ import { FEATURES, ITEM_TIERS, SETS, SLOTS, type ItemKey, type ItemKind, type It
 import { CHAPTERS, CHEST_GUN, chestLevel, CRATES, ECONOMY, FEATURE_UNLOCK, GUN_STAGES, LESSON, LOOT, SURE, dropOdds, gunId, huntOf, itemKey, MERGE, MILESTONES, STAGES, STAR_GOALS, starPay, TUNING, PROGRESSION, SCAR } from '../data';
 import { countRun, fillOrders, orderById, orderPay, payAchievements, waveReached } from './counts';
 import { Rng } from '../sim/rng';
+import { openTier } from './awake';
 import { pieces, receive, tierOf } from './items';
 import { bossGun, heldGun, isSpecial } from './guns';
 import { nextGoal } from './info';
@@ -110,7 +111,7 @@ export function finishRun(save: Save, r: RunResult): { save: Save; rewards: Rewa
   // A boss gives his weapon up once. Who got it in another way takes a chest instead.
   const gun = firstWin ? bossGun(save, stage) : null;
   // It comes in the tier of the one he holds, so that he can try it at once.
-  const prize = gun ? [itemKey(gun, Math.max(1, tierOf(s.worn.gun)) as ItemTier)] : [];
+  const prize = gun ? [itemKey(gun, Math.max(1, Math.min(openTier(s), tierOf(s.worn.gun))) as ItemTier)] : [];
   if (!gun && firstWin && GUN_STAGES[stage]) award('prime', 'You have the boss’s weapon');
 
   const items = [...looseItems(s, r, payingStage), ...prize];
