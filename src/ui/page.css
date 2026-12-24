@@ -19,7 +19,9 @@ body {
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
 @supports (height: 100dvh) { #stage { --screen-h: 100dvh; } }
-#stage canvas { display: block; touch-action: none; }
+#stage canvas { display: block; }
+/* Only the battle. The pictures in the menus are canvases too, and a swipe that starts on one has to scroll. */
+#stage > canvas { touch-action: none; }
 #message { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; color: var(--dim); }
 #notice { position: absolute; z-index: 90; inset: calc(env(safe-area-inset-top) + 8px) 12px auto; margin: 0; padding: 10px 14px; border-radius: 10px; background: #5a1f16; color: #ffe9dc; font-size: 15px; text-align: center; pointer-events: none; }
 #notice button { width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; pointer-events: auto; }

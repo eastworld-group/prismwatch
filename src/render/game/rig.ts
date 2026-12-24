@@ -19,6 +19,11 @@ export interface Pose {
   shut: number;
   sunk: number;
   count: number;
+  /** Seconds of real time for the figure itself, however fast the battle runs. It stands while the battle does. */
+  beat: number;
+  /** Sprite pixels its head leans to the side. */
+  lean: number;
+  heavy: boolean;
   /** 1 to -1 and back when a face turns away. */
   turn: number;
   /** Which way it is moving, -1 to 1. */

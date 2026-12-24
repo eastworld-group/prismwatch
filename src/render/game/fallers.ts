@@ -10,6 +10,9 @@ export const CLOSE = 0.66;
 /** Smoke of a warhead and of a dart: seconds it stays, width at the start and the end, and room between two puffs. */
 const TRAIL = { warhead: { life: 7, from: 7.5, to: 30, gap: 10, alpha: 0.6 }, dart: { life: 2.6, from: 3.8, to: 13, gap: 9, alpha: 0.5 } } as const;
 
+/** The shapes its flame jumps between, about ten times a second: how wide and how long. */
+const FLAMES = [[1, 1], [0.78, 1.3], [1.18, 0.76]] as const;
+
 interface Puff { x: number; y: number; turn: number; age: number; life: number; from: number; to: number; alpha: number; seed: number }
 
 /** What makes a falling missile frightening: fire, a trail that stays in the sky, a glow that grows, and a mark where it will land. */
@@ -39,21 +42,21 @@ export class Fallers {
     }
   }
 
-  /** `share` is how much of the way down it has come, `vx` and `vy` how it moves now. */
-  fly(v: EnemyView, share: number, vx: number, vy: number, time: number, cold: boolean): void {
+  /** `share` is how much of the way down it has come, `vx` and `vy` how it moves now, `clock` real seconds for the flame. */
+  fly(v: EnemyView, share: number, vx: number, vy: number, time: number, cold: boolean, clock = 0): void {
     const { under, foeLight } = this.layers, { flame, glow, spark } = this.atlas, look = v.small ? TRAIL.dart : TRAIL.warhead, r = v.size;
     // The nose is at the bottom of the drawing.
     const dx = -Math.sin(v.turn), dy = Math.cos(v.turn), tail = r * 1.55, tx = v.x - dx * tail, ty = v.y - dy * tail;
     this.flying++;
     this.smoke(v, tx, ty, look);
     if (cold) return;
-    const flick = 0.85 + 0.15 * Math.sin(time * 61 + v.id * 2), burn = (0.75 + share * 0.75) * flick, k = r / 11;
-    const jet = (wide: number, long: number, tint: number, alpha: number) => under.sprite(flame, tx - dx * long * 20, ty - dy * long * 20, wide, long, v.turn, tint, alpha);
+    const flick = 0.85 + 0.15 * Math.sin(time * 61 + v.id * 2), burn = (0.75 + share * 0.75) * flick, k = r / 11, [wide, long] = FLAMES[clock ? Math.floor(clock * 10 + v.id * 1.7) % 3 : 0]!;
+    const jet = (across: number, back: number, tint: number, alpha: number) => under.sprite(flame, tx - dx * back * 20, ty - dy * back * 20, across, back, v.turn, tint, alpha);
     under.sprite(glow, v.x, v.y, k * (0.7 + share * 1.5), k * (0.7 + share * 1.5), 0, share > CLOSE ? 0xff3a1e : 0xff7a2e, 0.35 + share * 0.55);
     // Hot air wraps it like a comet.
     under.sprite(flame, v.x - dx * r * 0.7, v.y - dy * r * 0.7, k * (0.55 + share * 0.55), k * (0.85 + share * 0.75) * flick, v.turn, share > CLOSE ? 0xff4a22 : 0xff7a30, 0.18 + share * 0.6);
-    jet(0.36 * k, 0.8 * k * burn, 0xff6a22, 0.95);
-    jet(0.2 * k, 0.5 * k * burn, 0xffe6b0, 1);
+    jet(0.36 * k * wide, 0.8 * k * long * (0.75 + share * 0.75), 0xff6a22, 0.95);
+    jet(0.2 * k * wide, 0.5 * k * long * (0.75 + share * 0.75), 0xffe6b0, 1);
     under.sprite(glow, tx, ty, 0.34 * k * burn, 0.34 * k * burn, 0, 0xffd08a, 1);
     // Air burns at its nose.
     foeLight.sprite(spark, v.x + dx * r * 1.6, v.y + dy * r * 1.6, k * (0.4 + share * 0.8), k * (0.4 + share * 0.8), 0, 0xffb070, 0.25 + share * 0.6);

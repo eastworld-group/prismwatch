@@ -17,6 +17,9 @@ export const CHARGE = PROJECTILE_KINDS.indexOf('charge'), DRONE = PROJECTILE_KIN
 export const MISSILE = PROJECTILE_KINDS.indexOf('missile'), MINI = PROJECTILE_KINDS.indexOf('mini-missile'), QUEEN = PROJECTILE_KINDS.indexOf('queen'), BOUNCE = PROJECTILE_KINDS.indexOf('bounce'), RING = PROJECTILE_KINDS.indexOf('ring'), WAVE = PROJECTILE_KINDS.indexOf('wave');
 export const swarm = (kind: number) => kind === MISSILE || kind === MINI || kind === QUEEN;
 
+/** Rings and waves wait at the gun without a size until their turn comes. */
+const front = (kind: number) => kind === RING || kind === WAVE;
+
 export const bladePic = (atlas: Atlas, across: number): Pic => across >= 80 ? atlas.saw : across >= 49 ? atlas.cutter : atlas.blade;
 export const rocketScale = (radius: number): number => radius / 51;
 
@@ -24,13 +27,13 @@ export const rocketScale = (radius: number): number => radius / 51;
 type SourcedPool = ProjectilePool & { readonly source?: Uint16Array; readonly previewWidth?: Float32Array };
 const PARTNER_KIND: Partial<Record<WeaponId, number>> = {
   'seeker-missiles': PROJECTILE_KINDS.indexOf('missile'), 'siege-rocket': PROJECTILE_KINDS.indexOf('rocket'),
-  'gravity-charge': CHARGE, 'buzz-blade': BLADE,
+  'gravity-charge': CHARGE, 'buzz-blade': BLADE, 'ray-gun': RING, 'sonic-horn': WAVE,
 };
 
 function fromPartner(pool: SourcedPool, i: number, slot: number, weapon: WeaponId): boolean {
   if (pool.kind[i] !== PARTNER_KIND[weapon] && !(pool.kind[i] === QUEEN && weapon === 'seeker-missiles')) return false;
   if (pool.source) return pool.source[i] === slot;
-  const origin = pool.kind[i] === BLADE ? TUNING.gun : TUNING.racks[0]!;
+  const origin = pool.kind[i] === BLADE || front(pool.kind[i]!) ? TUNING.gun : TUNING.racks[0]!;
   return Math.abs(pool.prevX[i]! - origin.x) < 65 && Math.abs(pool.prevY[i]! - origin.y) < 65;
 }
 
@@ -83,7 +86,7 @@ export function weaponNumber({ weapons, config, cards }: Readonly<SimState>, wea
   return sum * mul;
 }
 
-interface ShotView { id: EntityId; target: EntityId; kind: number; x: number; y: number; turn: number; age: number; fade: number; /** From the robot's gun, not from the wall. */ own: boolean; partner: boolean; offsetX: number; offsetY: number; n: number; head: number; readonly tx: Float32Array; readonly ty: Float32Array }
+interface ShotView { id: EntityId; target: EntityId; kind: number; x: number; y: number; turn: number; age: number; fade: number; /** From the robot's gun, not from the wall. */ own: boolean; partner: boolean; /** Of the partner, but still waiting at the gun. */ waits: boolean; offsetX: number; offsetY: number; n: number; head: number; readonly tx: Float32Array; readonly ty: Float32Array }
 
 /** Spinning things turn in sixteen clear steps. */
 export const turned = (turn: number) => Math.round(turn / (Math.PI / 8)) * (Math.PI / 8);
@@ -98,7 +101,7 @@ export class Shots {
   private readonly embers: ShotView[] = new Array(EMBERS);
   private fading = 0;
   private readonly spare: ShotView[] = Array.from({ length: TUNING.maxProjectiles + EMBERS }, () => ({
-    id: 0, target: 0, kind: 0, x: 0, y: 0, turn: 0, age: 0, fade: 1, own: false, partner: false,
+    id: 0, target: 0, kind: 0, x: 0, y: 0, turn: 0, age: 0, fade: 1, own: false, partner: false, waits: false,
     offsetX: 0, offsetY: 0, n: 0, head: 0, tx: new Float32Array(POINTS), ty: new Float32Array(POINTS),
   }));
   private readonly bodies: readonly Pic[];
@@ -180,14 +183,18 @@ export class Shots {
         v = this.spare.pop()!;
         v.id = id; v.kind = pool.kind[i]!; v.n = v.head = 0; v.age = v.turn = 0; v.fade = 1;
         v.own = source ? source[i] === 0 : Math.abs((x - TUNING.gun.x) * vy - (y - TUNING.gun.y) * vx) < 14 * Math.hypot(vx, vy);
-        v.partner = false;
+        v.partner = v.waits = false;
         if (partnerMuzzle && partnerWeapon && fromPartner(pool, i, partnerSlot, partnerWeapon)) {
-          v.partner = true;
-          v.offsetX = partnerMuzzle.x - x;
-          v.offsetY = partnerMuzzle.y - y;
-          launched(partnerMuzzle.x, partnerMuzzle.y, v.kind, true);
+          v.waits = true;
         } else if (v.kind !== BOUNCE && !previewWidth && dt > 0) launched(x, y, v.kind);
         fresh = true;
+      }
+      // It leaves the helper when it first shows, and several fronts of one shot do so one after the other.
+      if (v.waits && partnerMuzzle && (!front(v.kind) || pool.size?.[i])) {
+        v.waits = false; v.partner = true; v.age = 0;
+        v.offsetX = partnerMuzzle.x - x;
+        v.offsetY = partnerMuzzle.y - y;
+        launched(partnerMuzzle.x, partnerMuzzle.y, v.kind, true);
       }
       if (v.partner) {
         // Freeze the launch offset, even if the robot turns before this shot rejoins the sim.

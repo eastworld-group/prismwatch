@@ -5,10 +5,10 @@ import { grid } from './pixels';
 import { BLUE, clamp, ICE, type Layers, WHITE } from './paint';
 
 const SIDES = [-1.15, 1.15] as const;
-const LENGTH = 1500, STRIPS = 14;
+const LENGTH = 1500, STRIPS = 14, BENT = 2;
 /** How far the row of dashes runs, and the room from one to the next. */
 const REACH = 760, GAP = 24;
-/** The drawn muzzle lies a little beside the true line of fire. The line and the slugs join it over this distance. */
+/** The drawn muzzle lies a little beside the true line of fire. The guide and the slugs join it over this distance, in the same way. */
 export const JOIN = 220;
 /** The gun turns this far to each side: 80 degrees. */
 export const AIM_LIMIT = (80 * Math.PI) / 180;
@@ -29,20 +29,23 @@ export class Aim {
     this.hold = clamp(this.hold + (locked ? dt * 8 : -dt * 5), 0, 1);
     // The robot turns the gun itself, so its line is only a hint.
     const bright = (byHand ? 1 : 0.36) * (0.8 + 0.2 * this.hold);
-    const tx = gun.x + dx * REACH, ty = gun.y + dy * REACH, far = Math.hypot(tx - muzzle.x, ty - muzzle.y) || 1, ux = (tx - muzzle.x) / far, uy = (ty - muzzle.y) / far;
+    // Where a slug is drawn after flying this far. What the guide covers is what can be Locked.
+    const off = (d: number) => Math.max(0, 1 - d / JOIN), px = (d: number) => gun.x + dx * d + (muzzle.x - gun.x) * off(d), py = (d: number) => gun.y + dy * d + (muzzle.y - gun.y) * off(d);
+    // The first strips end exactly where the guide has joined the line of fire: it bends there.
+    const strip = (i: number) => i <= BENT ? (JOIN * i) / BENT : JOIN + ((LENGTH - JOIN) * (i - BENT)) / (STRIPS - BENT);
     // Two fans from the middle line, where the light is, to the edges, where there is none.
     for (let i = 0; i < STRIPS; i++) {
-      const a = (LENGTH * i) / STRIPS, b = (LENGTH * (i + 1)) / STRIPS, alpha = bright * (0.17 + 0.09 * this.hold) * (1 - (i / STRIPS) * 0.8), ax = muzzle.x + ux * a, ay = muzzle.y + uy * a, bx = muzzle.x + ux * b, by = muzzle.y + uy * b;
-      for (const side of SIDES) { const wa = a * lock.halfWidth * side, wb = b * lock.halfWidth * side; under.quad(solid, ax, ay, bx, by, bx - uy * wb, by + ux * wb, ax - uy * wa, ay + ux * wa, BLUE, alpha, 0); }
+      const a = strip(i), b = strip(i + 1), alpha = bright * (0.17 + 0.09 * this.hold) * (1 - (i / STRIPS) * 0.8), ax = px(a), ay = py(a), bx = px(b), by = py(b);
+      for (const side of SIDES) { const wa = a * lock.halfWidth * side, wb = b * lock.halfWidth * side; under.quad(solid, ax, ay, bx, by, bx - dy * wb, by + dx * wb, ax - dy * wa, ay + dx * wa, BLUE, alpha, 0); }
     }
     under.sprite(glow, muzzle.x, muzzle.y, 0.3, 0.3, 0, BLUE, 0.7 * bright);
     if (beam) return;
-    // One straight row of short dashes from his muzzle to where the gun points. They run out and fade on the way.
+    // One row of short dashes from his muzzle to where the gun points. They run out and fade on the way.
     const { unit } = grid;
     const run = (time * 90) % GAP, tint = this.hold > 0.5 ? WHITE : ICE;
-    for (let at = 14 + run; at < Math.min(far, REACH); at += GAP) {
+    for (let at = 14 + run; at < REACH; at += GAP) {
       const fade = (1 - at / REACH) * Math.min(1, (at - 14) / 20 + 0.2);
-      under.line(solid, muzzle.x + ux * at, muzzle.y + uy * at, muzzle.x + ux * (at + unit * 5), muzzle.y + uy * (at + unit * 5), unit * 1.5, unit * 1.5, tint, 0.62 * bright * fade, 0.62 * bright * fade);
+      under.line(solid, px(at), py(at), px(at + unit * 5), py(at + unit * 5), unit * 1.5, unit * 1.5, tint, 0.62 * bright * fade, 0.62 * bright * fade);
     }
   }
 }

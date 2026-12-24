@@ -55,6 +55,8 @@ def jobs(base):
             yield f'boss/{boss}{tag}', path, sheet, dict(row, kind='boss', wide=size)
             strike = find(base, path.stem + '-attack', path.parent) if path else None
             yield f'boss/{boss}!{tag}', strike, sheet, dict(row, kind='boss', wide=size, like=str(path) if path else None, optional=True)
+            # The second picture of its standing about, marked with a plus.
+            yield f'boss/{boss}+{tag}', find(base, path.stem + '-move', path.parent) if path else None, sheet, dict(row, kind='boss', wide=size, like=str(path) if path else None, optional=True)
             yield f'boss/{boss}-hurt{tag}', hurt, sheet, dict(row, kind='boss', wide=size, like=str(path) if path else None, optional=True)
     for machine, radius in table.MACHINES.items():
         for coat in ('', *table.COATS):
@@ -63,6 +65,8 @@ def jobs(base):
                 for slant in table.SLANTS if machine in table.NOSE_FIRST else (0,):
                     name = f'machine/{machine}' + (f'@{coat}' if coat else '') + ('!' if big > 1 else '') + (f'#{slant}' if slant else '')
                     yield name, path, 'battle', dict(kind='machine', side=round(radius * big * table.MACHINE, 1), slant=slant, lean=table.NOSE_FIRST.get(machine, 0), optional=bool(coat or slant or big > 1))
+                if path and machine not in table.NOSE_FIRST:
+                    yield f'{name}+', find(base, path.stem + '-move', path.parent), 'battle', dict(kind='machine', side=round(radius * big * table.MACHINE, 1), slant=0, lean=0, like=str(path), optional=True)
     for shot, row in table.SHOTS.items():
         for turn in range(0, 91, 15) if row.get('turns') else (0,):
             yield f'shot/{shot}' + (f'#{turn}' if turn else ''), find(base, row['file'], 'hero/shots'), 'battle', dict(row, kind='shot', turn=turn, optional=turn > 0)
@@ -221,7 +225,7 @@ def make(job):
         return name, sprite, {'pivot': [sprite.width // 2, sprite.height // 2]}, None
     if o['kind'] == 'machine':
         whole = pixel.straight(image, -o['lean']) if o['lean'] else image
-        y0, y1, x0, x1 = bounds(whole)
+        y0, y1, x0, x1 = bounds(o.get('like') or whole)
         # Measured upright, so it does not grow when it leans.
         pitch = ((y1 - y0) * (x1 - x0)) ** .5 / o['side']
         if o['lean'] or o['slant']:
@@ -261,14 +265,14 @@ def make(job):
             data['scarf'] = [sx, sy, side]
         return name, sprite, data, scarf
     centre = o.get('centre', ((x0 + x1) / 2, (y0 + y1) / 2))
-    data['pivot'] = at(centre) if o['kind'] == 'boss' else [sprite.width // 2, sprite.height // 2]
+    data['pivot'] = at(centre) if o['kind'] == 'boss' or o.get('like') else [sprite.width // 2, sprite.height // 2]
     if o.get('mirror'):
         # Only the picture turns: its middle stays where it was measured.
         sprite, data['pivot'][0] = sprite.transpose(Image.Transpose.FLIP_LEFT_RIGHT), sprite.width - 1 - data['pivot'][0]
     if 'shift' in o:
         scale = o['wide'] / o.get('size', table.BOSS)   # the small one keeps its marks in the same places
         data['pivot'] = [round(data['pivot'][k] - o['shift'][k] / UNIT * scale) for k in (0, 1)]
-    if o['kind'] == 'boss':
+    if o['kind'] == 'boss' and '+' not in name:
         lamp = at(o['lamp'][path.stem]) if path.stem in o.get('lamp', {}) else lantern(np.array(sprite))
         if lamp:
             data['lamp'] = lamp
@@ -313,11 +317,11 @@ def worlds(base, missing, old, lock):
     return lines
 
 
-def compare(done):
-    """Warns when the second pose stands somewhere else than the first: the figure would jump."""
+def compare(done, fresh):
+    """Warns when the second pose stands somewhere else than the first: the figure would jump. One that is new and nearly right is moved onto it."""
     for name, (_, sprite, data, *_rest) in sorted(done.items()):
-        first = done.get(name.replace('!', '')) if '!' in name and name.startswith(('rusty/', 'boss/')) else None
-        if not first:
+        first = done.get(name.replace('+', '')) if '+' in name else done.get(name.replace('!', '')) if '!' in name and name.startswith(('rusty/', 'boss/')) else None
+        if not first or ('+' in name and name not in fresh):
             continue
         # Lay one over the other and move it about: where do most pixels agree?
         side = 2 * max(sprite.width, sprite.height, first[1].width, first[1].height) + 20
@@ -333,6 +337,8 @@ def compare(done):
         dx, dy = max(((x, y) for x in range(-6, 7) for y in range(-6, 7)), key=lambda at: agree(*at))
         if max(abs(dx), abs(dy)) > 2:
             print(f'  {name}: the second pose stands {-dx}, {-dy} sprite pixels off')
+        elif '+' in name:
+            data['pivot'] = [data['pivot'][0] - dx, data['pivot'][1] - dy]
 
 
 def main():
@@ -375,7 +381,7 @@ def main():
         lock[name] = dict(stamp=mark, data=data)
     (OUT / 'sheets').mkdir(parents=True, exist_ok=True)
     wanted = set()
-    compare(done)
+    compare(done, {t[0] for t in todo})
     # Frames become files of their own, so that a style sheet can use them as borders.
     (OUT / 'frames').mkdir(exist_ok=True)
     for name, sprite in sheets.pop('frames', []):

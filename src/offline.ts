@@ -5,9 +5,26 @@ export function startOffline(idle: () => boolean): void {
     const workers = navigator.serviceWorker;
     keepFresh(workers, idle);
     void workers.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' }).catch(() => {});
+    tellShown(workers);
   } catch {
     // Private browsing can refuse this. The game still works online.
   }
+}
+
+/**
+ * On the first visit no worker stands between the page and the network, and taking the page over would look like an update.
+ * So the page tells the worker which pictures it has loaded, and the worker stores those that did not come with the installation.
+ */
+export function tellShown(workers: ServiceWorkerContainer): void {
+  if (workers.controller || typeof PerformanceObserver === 'undefined') return;
+  const shown: string[] = [];
+  let home: ServiceWorkerRegistration | null = null;
+  const tell = () => { if (home?.active && shown.length) home.active.postMessage({ shown: shown.splice(0) }); };
+  void workers.ready.then((registration) => { home = registration; tell(); });
+  new PerformanceObserver((list) => {
+    for (const { name } of list.getEntries()) if (/\.(png|jpg)$/.test(name)) shown.push(name);
+    tell();
+  }).observe({ type: 'resource', buffered: true });
 }
 
 const QUIET = 4000, AGAIN = 10 * 60 * 1000;

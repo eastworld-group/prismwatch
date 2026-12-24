@@ -17,7 +17,7 @@ export default tseslint.config(
   },
   {
     files: ['tools/sw.template.js'],
-    languageOptions: { globals: { self: 'readonly', caches: 'readonly', crypto: 'readonly', Uint8Array: 'readonly', __PAGE__: 'readonly', fetch: 'readonly', Request: 'readonly', __BASE__: 'readonly', __FILES__: 'readonly', __LATER__: 'readonly', __VERSION__: 'readonly' } },
+    languageOptions: { globals: { self: 'readonly', caches: 'readonly', crypto: 'readonly', Uint8Array: 'readonly', __PAGE__: 'readonly', fetch: 'readonly', Request: 'readonly', __BASE__: 'readonly', __FIRST__: 'readonly', __FILES__: 'readonly', __LATER__: 'readonly', __VERSION__: 'readonly' } },
   },
   {
     // The key rule of the project: the simulation is pure, seeded and identical in every JS engine.
