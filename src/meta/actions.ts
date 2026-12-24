@@ -1,16 +1,10 @@
 import { FAMILY_IDS, SETS, SLOTS, type MetaAction, type Save } from '../contracts';
-import { ASCENSION, chestLevel, CRATES, FIRST_GUNS, itemKey, seenItem, slotCost, turretCost } from '../data';
+import { ASCENSION, chestLevel, CRATES, FIRST_GUNS, itemKey, seenItem, SELL, slotCost, turretCost } from '../data';
 import { fillOrders } from './counts';
 import { buildHero, fuse, kindOf, mergeAll, mergeOne, pieces, put, receive, wearBest } from './items';
-import { hasFeature, slotPrice, patrol, type Draft } from './progression';
+import { hasFeature, slotPrice, patrol, spent, type Draft } from './progression';
 import { cleanSettings, newSave } from './save';
 import { buyTurret, levelTurret, place } from './turrets';
-
-function spent(price: (to: number) => number, level: number) {
-  let total = 0;
-  for (let to = 2; to <= level; to++) total += price(to);
-  return total;
-}
 
 export function apply(save: Save, action: MetaAction): Save | null {
   const s: Draft = { ...save };
@@ -78,6 +72,15 @@ export function apply(save: Save, action: MetaAction): Save | null {
         s.coins += spent(slotCost, level);
         s.levels = { ...s.levels, [what.slot]: 1 };
       }
+      break;
+    }
+    case 'sell': {
+      const { item, count } = action, have = s.bag[item] ?? 0;
+      const worn = have > 0 && s.worn[pieces.get(item)!.slot] === item;
+      if (!Number.isSafeInteger(count) || count < 1 || count > have - Number(worn)) return null;
+      const rest = { ...s.bag }; delete rest[item];
+      s.bag = have === count ? rest : { ...rest, [item]: have - count };
+      s.coins += count * SELL[pieces.get(item)!.tier - 1]!;
       break;
     }
     case 'claim-patrol': {

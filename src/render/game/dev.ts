@@ -10,7 +10,7 @@
 // &turrets=missile-rack:20,cold-lamp:5 puts guns on the wall, from the left. In play they shoot.  &main=buzz-blade&blades=2&width=60 throws saws in play
 import type { EnemyId, EnemyPool, ProjectileKind, ProjectilePool, RunConfig, Sim, SimEvent, SimState, SkillId, Speed, TurretId, WeaponId } from '../../contracts';
 import { GROUND_KINDS, PROJECTILE_KINDS } from '../../contracts/sim';
-import { BOSS, restingTrait } from '../../data/bosses';
+import { BOSS, restingBoss, restingTrait } from '../../data/bosses';
 import { ENEMIES } from '../../data/enemies';
 import { ROADS } from '../../data/roads';
 import { TUNING } from '../../data/tuning';
@@ -207,7 +207,7 @@ const mini = query.has('mini'), size = mini ? BOSS.miniSize : 1;
 function raise(share: number): void {
   const i = enemy(kindOf(boss.id), 270, boss.y, 1000, false, share);
   hulk = E.id[i]!;
-  state.boss = { boss: boss.id, id: hulk, second, stunned: 0, attack: null, mini, trait: restingTrait() };
+  state.boss = { boss: boss.id, id: hulk, second, stunned: 0, attack: null, mini, ...restingBoss(), trait: restingTrait() };
 }
 function warn(wind: number, lit: number): void {
   const x = E.x[0]!, y = E.y[0]!, n = attack.marks.length, to = (from: number, end: number | undefined) => from + ((end ?? from) - from) * wind;

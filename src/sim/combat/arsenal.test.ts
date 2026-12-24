@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { GROUND_KINDS, PROJECTILE_KINDS, type CardEffect, type WeaponId } from '../../contracts';
-import { TRAITS, TUNING, WEAPONS, restingTrait } from '../../data';
+import { TRAITS, TUNING, WEAPONS, restingBoss, restingTrait } from '../../data';
 import { applyEffect } from '../build';
 import { addEnemy, arena } from '../core/fixtures';
 import { hash } from '../core/hash';
@@ -93,7 +93,7 @@ it('honours boss damage but halves slows and prevents execution, freezing and di
   const run = arena('cryo-beam', 4);
   const s = run.state;
   addEnemy(run, gun.x, 450);
-  s.boss = { id: 1, boss: 'rivetmaw', mini: false, second: false, stunned: 0, attack: null, trait: restingTrait() };
+  s.boss = { id: 1, boss: 'rivetmaw', mini: false, second: false, stunned: 0, attack: null, ...restingBoss(), trait: restingTrait() };
   run.build.stats['boss-damage'] = 2;
   applyEffect(run.build, { kind: 'weapon', weapon: 'cryo-beam', add: { execute: 0.9 } });
   directHit(run, 0, 0, 10);

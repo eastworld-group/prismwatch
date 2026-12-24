@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PROJECTILE_KINDS, type SetId } from '../../contracts';
-import { restingTrait, SET_DEFS, TUNING } from '../../data';
+import { restingBoss, restingTrait, SET_DEFS, TUNING } from '../../data';
 import { createBattle } from '../core/battle';
 import { addEnemy, config, stub } from '../core/fixtures';
 import { flyProjectiles } from './projectiles';
@@ -8,7 +8,7 @@ import { fireWeapons } from './weapons';
 
 const { gun } = TUNING;
 function type(id: SetId, build: 0 | 1) {
-  const { weapons, builds } = SET_DEFS.find(s => s.id === id)!, { effect, swap } = builds[build];
+  const { weapons, builds } = SET_DEFS.find(s => s.id === id)!, { steps, swap } = builds[build], { effect } = steps[3];
   const run = createBattle({ ...config, loadout: [weapons[swap ? 1 : 0]], effects: [effect] }, stub);
   run.empty = true;
   return run;
@@ -17,7 +17,7 @@ const kinds = (run: ReturnType<typeof type>) => Array.from(run.state.projectiles
 
 describe('the twelve types and six special ones', () => {
   it('fight with eight different main weapons, and no build shares its weapon and its effect', () => {
-    const all = SET_DEFS.flatMap(s => s.builds.map(b => ({ name: b.name, main: s.weapons[b.swap ? 1 : 0], effect: JSON.stringify(b.effect) })));
+    const all = SET_DEFS.flatMap(s => s.builds.map(b => ({ name: b.name, main: s.weapons[b.swap ? 1 : 0], effect: JSON.stringify(b.steps) })));
     expect(new Set(all.map(t => t.name)).size).toBe(18);
     expect(new Set(all.map(t => t.main + t.effect)).size).toBe(18);
     expect(new Set(all.map(t => t.main))).toEqual(new Set(['siege-rocket', 'seeker-missiles', 'arc-coil', 'lance-laser', 'scorch-jet', 'cryo-beam', 'buzz-blade', 'gravity-charge']));
@@ -42,7 +42,7 @@ describe('the twelve types and six special ones', () => {
 
   it('BOULDER breaks on a boss, which stays where it is', () => {
     const run = type('rook', 1), boss = addEnemy(run, gun.x, 400, 10_000, 'rivetmaw');
-    run.state.boss = { id: run.state.enemies.id[boss]!, boss: 'rivetmaw', mini: false, second: false, stunned: 0, attack: null, trait: restingTrait() };
+    run.state.boss = { id: run.state.enemies.id[boss]!, boss: 'rivetmaw', mini: false, second: false, stunned: 0, attack: null, ...restingBoss(), trait: restingTrait() };
     const behind = addEnemy(run, gun.x, 120, 10_000);
     run.grid.rebuild();
     fireWeapons(run);

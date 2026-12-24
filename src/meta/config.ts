@@ -71,7 +71,7 @@ function build(s: Save, lesson = 0, rating = false) {
   const { robot, build: type, weapons: [pack, third] } = look;
   if (robot && !rating) {
     const main = guns.loadout[0]!, even = EVEN[robot][type!][look.items.gun!.tier - 1]!;
-    effects.push(sets.get(robot)!.builds[type!].effect);
+    effects.push(sets.get(robot)!.builds[type!].steps[look.items.gun!.tier - 1]!.effect);
     if (even !== 1) effects.push({ kind: 'weapon', weapon: main, mul: { power: even } });
     // Both halves of a special weapon are equally strong.
     const power = type === 2 ? even : THIRD_POWER[robot];

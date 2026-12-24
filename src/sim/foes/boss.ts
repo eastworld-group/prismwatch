@@ -1,5 +1,5 @@
 import { FIELD_W, type BossAttackDef, type BossDef, type WeaponId } from '../../contracts';
-import { BOSS, BOSSES, restingTrait, STAGES, TUNING, WAVE } from '../../data';
+import { BOSS, BOSSES, restingBoss, restingTrait, STAGES, TUNING, WAVE } from '../../data';
 import type { Battle } from '../core/battle';
 import { hasNest } from '../core/roads';
 import { hitGrowth } from '../combat/skills';
@@ -54,7 +54,7 @@ export function startBoss(run: Battle) {
   const id = s.enemies.id[i]!;
   // What earlier tries broke stays broken. Full health does not change, so the bar shows it.
   if (final && !mini) { s.enemies.hp[i]! *= 1 - scarOf(run); run.metBoss = true; }
-  s.boss = { id, boss: def.id, attack: null, stunned: 0, second: false, mini, trait: restingTrait() };
+  s.boss = { id, boss: def.id, attack: null, stunned: 0, second: false, mini, ...restingBoss(), trait: restingTrait() };
   const clock = run.bossClock;
   clock.start = s.tick;
   clock.traits = undefined;

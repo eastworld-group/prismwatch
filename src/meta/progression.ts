@@ -25,3 +25,9 @@ export function patrol(s: Save, now: number) {
   const elapsed = rate && s.patrolSince && now > s.patrolSince ? (now - s.patrolSince) / HOUR : 0;
   return { coins: Math.floor(Math.min(hours, elapsed) * rate), full: elapsed >= hours, perHour: rate };
 }
+
+export function spent(price: (to: number) => number, level: number) {
+  let total = 0;
+  for (let to = 2; to <= level; to++) total += price(to);
+  return total;
+}

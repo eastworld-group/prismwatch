@@ -68,6 +68,9 @@ export const PROGRESSION = {
 export const slotCost = (to: number): number => Math.round(8 + 4 * (to - 1) + 0.5 * (to - 1) * (to - 1));
 export const TURRET_MAX = 20;
 
+/** Coins for one spare copy, by tier, D first. Always less than what a chest costs for the same luck, so buying to sell never pays. */
+export const SELL = [5, 15, 45, 135, 405, 1215, 3645] as const;
+
 /** One new system at a time. `rusty` is Rusty's level, `path` any path owned. */
 export const FEATURE_UNLOCK: Readonly<Record<Feature, { readonly runs?: number; readonly stage?: StageId; readonly title: string; readonly text: string }>> = {
   crates: { runs: 1, title: 'Chests', text: 'Open them for items. Three alike make one better' },

@@ -119,6 +119,12 @@ export interface BossState {
   /** Its entity in the enemy pool. */
   readonly id: EntityId;
   second: boolean;
+  /** Below a fifth of its health: it overheats, rests less and its marks wander. Never on a small boss. */
+  last: boolean;
+  /** Taps in a row that hit something. `left` counts down, and at 0 the row is over. `best` is the longest of this fight. */
+  readonly combo: { count: number; left: number; best: number };
+  /** Weak spots that show while it is stunned. A tap breaks one. Absolute field positions now. */
+  readonly spots: { readonly id: number; x: number; y: number; readonly radius: number; left: number; readonly total: number }[];
   /** Ticks left in which it takes extra damage, after a stopped attack. */
   stunned: number;
   attack: {

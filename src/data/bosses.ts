@@ -17,6 +17,9 @@ export const BOSS = {
 /** What the picture of a boss reads. Nothing is going on. */
 export const restingTrait = () => ({ shut: 0, sunk: 0, count: 0, stopped: 0, learned: null, blinked: -1 }) as BossState['trait'];
 
+/** A boss that nobody has touched yet. */
+export const restingBoss = () => ({ last: false, combo: { count: 0, left: 0, best: 0 }, spots: [] }) as Pick<BossState, 'last' | 'combo' | 'spots'>;
+
 function mark(x: number, y: number, need = 30, radius = 36) {
   return { x, y, need, radius };
 }

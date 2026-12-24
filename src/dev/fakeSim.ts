@@ -22,7 +22,7 @@ export function createFakeSim(config: RunConfig): Sim {
     config, tick: 0, phase: 'combat', wave: 1, waveTick: 0, hp: 100, maxHp: 100, light: 0, lightNeeded: 8, level: 1, picksOwed: 0, spared: 0, plan: null, stops: {}, road: null, roadsPaid: [], rerollsLeft: 1, bansLeft: 1, kills: 0,
     fusions: [], cards: [], draft: null, aim: { x: gun.x, y: gun.y - 700, auto: false, handUntil: 0 },
     weapons: config.loadout.map((weapon) => ({ weapon, rank: 1, cooldown: 0, targets: [], ramp: 0, end: null })),
-    enemies, projectiles: shots, ground, turrets: [], power: { kind: 'ball', charge: 1, shots: 0, windup: 0, to: null, waited: 0, rush: 0, flights: [] }, threats: [],
+    enemies, projectiles: shots, ground, turrets: [], power: { kind: 'ball', charge: 1, shots: 0, windup: 0, to: null, waited: 0, rush: 0, flights: [] }, threats: [], boost: null,
     skill: skill && { id: skill.id, cooldown: 0, cooldownMax: skill.cooldown, active: 0, uses: usesMax, usesMax }, barrier: null, boss: null, coins: 0, cores: 0,
   };
   let nextId = 1, events: SimEvent[] = [], seed = config.seed || 1;

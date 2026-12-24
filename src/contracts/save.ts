@@ -20,6 +20,8 @@ export interface Settings {
   readonly effects: number;
   readonly textSize: 'normal' | 'large';
   readonly leftHanded: boolean;
+  /** Rusty aims by himself. Off, he shoots where the player last pointed. */
+  readonly autoAim: boolean;
 }
 
 /** A mission is a small goal that pays coins. Three are active, and a finished one is replaced at once. No timers. */
@@ -89,5 +91,5 @@ export interface SaveV5 {
 export type Save = SaveV5;
 
 export const DEFAULT_SETTINGS: Settings = {
-  speed: 1, sound: 0.8, music: 0.6, track: 'march', vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false,
+  speed: 1, sound: 0.8, music: 0.6, track: 'march', vibration: true, shake: true, flashes: true, effects: 1, textSize: 'normal', leftHanded: false, autoAim: true,
 };

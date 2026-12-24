@@ -10,8 +10,10 @@ export type CommandBody =
   | { readonly kind: 'speed'; readonly speed: Speed }
   /** Turns the gun towards a point and leaves it there. Nothing is held. Rounded to whole world units. */
   | { readonly kind: 'aim'; readonly x: number; readonly y: number }
-  /** Hands off: the robot aims, fires its Power Shot and uses its skill by itself. The game always turns this on. */
+  /** Hands off: the robot aims by itself. Power Shots and the skill always go by themselves. */
   | { readonly kind: 'auto-aim'; readonly enabled: boolean }
+  /** A finger on the boss: on a mark of its attack, or on a weak spot. Never needed to win. Whole world units. */
+  | { readonly kind: 'tap'; readonly x: number; readonly y: number }
   /** The skill lands on this point, in whole world units. Without one it lands in the middle of the field. */
   | { readonly kind: 'skill'; readonly x?: number; readonly y?: number }
   | { readonly kind: 'pick'; readonly card: CardId }

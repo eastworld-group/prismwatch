@@ -331,6 +331,8 @@ export interface BossDef {
   /** It flies in, then hovers here. `sway` is how far it drifts to each side. */
   readonly y: number;
   readonly sway: number;
+  /** How it gets about. `sway` if missing: slowly from side to side. `bob` also dips and climbs, `dash` waits and then darts to the other side, `circle` goes round, `stomp` drops a little and climbs back in steps. */
+  readonly move?: 'bob' | 'dash' | 'circle' | 'stomp';
   /** Repeats in this order. */
   readonly attacks: readonly BossAttackDef[];
   /** Below half health. Marks swap sides, rests shrink by `rest`, and these attacks join the cycle. */

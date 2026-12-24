@@ -17,7 +17,13 @@ function cue(e: SimEvent, counting: boolean): Effect | undefined {
       if (e.enemy === 'warhead' && e.y < whistleLine) return 'crack';
       return e.elite ? 'elite' : 'death';
     case 'boss-attack': return e.stopped ? 'stopped' : 'breach';
-    case 'boss-second': return 'boss-start';
+    case 'boss-second': case 'boss-last': return 'boss-start';
+    case 'boss-tap': return 'power-hit';
+    case 'boss-combo': return 'power-gold';
+    case 'boss-leave': return 'courier';
+    case 'boost': return e.on ? 'power-gold' : 'courier';
+    case 'bounce': return 'hit';
+    case 'foe': return e.foe === 'keg' ? 'medium' : e.foe === 'parasol' ? 'break' : undefined;
     case 'run-end': return e.won ? 'win' : 'loss';
     case 'skill': return e.skill;
     case 'power-fire': return e.perfect ? 'power-gold' : 'power-shot';

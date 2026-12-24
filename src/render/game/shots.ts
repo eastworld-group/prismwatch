@@ -73,7 +73,7 @@ export class Shots {
   private readonly py = new Float32Array(POINTS + 1);
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers) {
-    this.bodies = PROJECTILE_KINDS.map((k) => atlas[k]);
+    this.bodies = PROJECTILE_KINDS.map((k) => k === 'bounce' ? atlas.slug : k === 'queen' ? atlas.missile : atlas[k]);
   }
 
   clear(): void {

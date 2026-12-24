@@ -4,7 +4,7 @@ import { Helper, PERCH } from './helper';
 import { Robot, robotPose, STAND } from './robot';
 import { describe, expect, it, vi } from 'vitest';
 import type { BossState, EnemyPool, ProjectilePool, SimState } from '../../contracts/sim';
-import { BOSS, BOSSES, restingTrait } from '../../data/bosses';
+import { BOSS, BOSSES, restingBoss, restingTrait } from '../../data/bosses';
 import { ENEMIES } from '../../data/enemies';
 import { TUNING } from '../../data/tuning';
 import { TURRET } from '../../data/turrets';
@@ -47,7 +47,7 @@ type AttackMark = Attack['marks'][number];
 
 describe('boss warnings', () => {
   const spot = (x: number, more: Partial<AttackMark> = {}): AttackMark => ({ x, y: 260, radius: 36, need: 30, lit: 0, open: true, ...more });
-  const warned = (marks: AttackMark[], more: Partial<Attack> = {}): BossState => ({ boss: 'rivetmaw', id: 1, second: false, stunned: 0, mini: false, trait: restingTrait(), attack: { id: 'cannon', warnTicks: 120, tick: 60, rule: 'all', real: 0, marks, ...more } });
+  const warned = (marks: AttackMark[], more: Partial<Attack> = {}): BossState => ({ boss: 'rivetmaw', id: 1, second: false, stunned: 0, mini: false, ...restingBoss(), trait: restingTrait(), attack: { id: 'cannon', warnTicks: 120, tick: 60, rule: 'all', real: 0, marks, ...more } });
   const setup = () => { const it = board(), effects = new Effects(atlas, it.layers.fx, it.layers.bodies); return { ...it, warnings: new Warnings(atlas, it.layers, effects) }; };
   const ahead = { x: TUNING.gun.x, y: 0 };
   const word = (seen: Record<string, Seen[]>) => seen['warn']!.filter((q) => q.pic.startsWith('small:')).map((q) => q.pic.slice(6)).join('');
@@ -111,7 +111,7 @@ describe('bosses', () => {
         settings.largeText = large;
         const { bosses, enemies, layers } = setup();
         const marks = vi.spyOn(layers.marks, 'sprite'), warn = vi.spyOn(layers.warn, 'sprite');
-        const state = field({ boss: 'rivetmaw', id: 1, second: false, mini: false, attack: null, stunned: 0, trait: restingTrait() }, 240);
+        const state = field({ boss: 'rivetmaw', id: 1, second: false, mini: false, attack: null, stunned: 0, ...restingBoss(), trait: restingTrait() }, 240);
         // A restored fight opens paused and must be complete on its only frame.
         bosses.draw(state, enemies, 0, 0, true);
         expect(warn.mock.calls.some(([pic]) => (pic as { name?: string }).name === 'small:R')).toBe(true);
@@ -151,7 +151,7 @@ describe('bosses', () => {
     for (const calm of [true, false]) {
       const { bosses, enemies, effects, seen, wipe } = setup();
       const trait = restingTrait();
-      const state = field({ boss: 'dead-channel', id: 1, second: false, mini: false, attack: null, stunned: 0, trait }, 230);
+      const state = field({ boss: 'dead-channel', id: 1, second: false, mini: false, attack: null, stunned: 0, ...restingBoss(), trait }, 230);
       enemies.draw(state.enemies, 1, 0, 0.05, 1, 1);
       bosses.draw(state, enemies, 0, 0.05, calm);
       wipe();
@@ -169,7 +169,7 @@ describe('bosses', () => {
   it('fits both countdown tracks and the learned weapon beside the bar within budget', () => {
     const { bosses, enemies, seen, wipe } = setup();
     const trait = restingTrait();
-    const state = field({ boss: 'first-machine', id: 1, second: false, mini: false, attack: null, stunned: 0, trait }, 240);
+    const state = field({ boss: 'first-machine', id: 1, second: false, mini: false, attack: null, stunned: 0, ...restingBoss(), trait }, 240);
     enemies.draw(state.enemies, 1, 0, 0.05, 1, 1);
     const draw = () => { wipe(); bosses.draw(state, enemies, 0, 0.05, true); return Object.values(seen).flat().length; };
     const baseline = draw();
@@ -184,7 +184,7 @@ describe('bosses', () => {
 
   it('links at most eight living machines, never missiles or overtime escorts', () => {
     const { bosses, enemies, seen, wipe } = setup();
-    const state = field({ boss: 'scrap-surgeon', id: 1, second: false, mini: false, attack: null, stunned: 0, trait: restingTrait() }, 220);
+    const state = field({ boss: 'scrap-surgeon', id: 1, second: false, mini: false, attack: null, stunned: 0, ...restingBoss(), trait: restingTrait() }, 220);
     const pool = state.enemies;
     pool.hp[0] = 5;
     enemies.draw(pool, 1, 0, 0.05, 1, 1);
@@ -203,7 +203,7 @@ describe('bosses', () => {
   it('breaks glass once at its rim and skips sparks in reduced motion', () => {
     for (const calm of [false, true]) {
       const { bosses, enemies, effects, seen } = setup();
-      const state = field({ boss: 'prism-idol', id: 1, second: false, mini: false, attack: null, stunned: 0, trait: restingTrait() }, 230);
+      const state = field({ boss: 'prism-idol', id: 1, second: false, mini: false, attack: null, stunned: 0, ...restingBoss(), trait: restingTrait() }, 230);
       state.enemies.shield[0] = 10;
       enemies.draw(state.enemies, 1, 0, 0.05, 1, 1);
       const draw = () => bosses.draw(state, enemies, 1, 0.05, calm);
@@ -218,7 +218,7 @@ describe('bosses', () => {
 
   it('keeps stop feedback at the boss and suppresses repeat captions and reduced flashes', () => {
     const { bosses, enemies, effects, seen, wipe, stage } = setup();
-    const state = field({ boss: 'shuttlewight', id: 1, second: false, stunned: 0, mini: true, attack: null, trait: restingTrait() }, 190);
+    const state = field({ boss: 'shuttlewight', id: 1, second: false, stunned: 0, mini: true, attack: null, ...restingBoss(), trait: restingTrait() }, 190);
     enemies.draw(state.enemies, 1, 1, 0.05, 1, 1);
     const draw = (dt: number) => {
       wipe(); bosses.draw(state, enemies, 1, dt); effects.draw(dt);
@@ -240,7 +240,7 @@ describe('bosses', () => {
   it('all draw every attack, large and small, and one that nobody has drawn yet', () => {
     for (const def of BOSSES) for (const mini of [false, true]) for (const attack of [...def.attacks, ...def.second.attacks, { ...def.attacks[0]!, id: 'something-new' }]) for (const second of mini ? [false] : [false, true]) {
       const { seen, enemies, bosses } = setup(), size = mini ? BOSS.miniSize : 1;
-      const state = field({ boss: def.id, id: 1, second, stunned: 0, mini, trait: restingTrait(), attack: { id: attack.id, warnTicks: 100, tick: 0, rule: attack.rule ?? 'all', real: 0, marks: attack.marks.map((m) => ({ x: 270 + m.x * size, y: def.y + m.y * size, radius: m.radius * size, need: m.need, lit: 3, open: true })) } }, def.y);
+      const state = field({ boss: def.id, id: 1, second, stunned: 0, mini, ...restingBoss(), trait: restingTrait(), attack: { id: attack.id, warnTicks: 100, tick: 0, rule: attack.rule ?? 'all', real: 0, marks: attack.marks.map((m) => ({ x: 270 + m.x * size, y: def.y + m.y * size, radius: m.radius * size, need: m.need, lit: 3, open: true })) } }, def.y);
       for (let i = 0; i < 100; i += 9) { state.boss!.attack!.tick = i; enemies.draw(state.enemies, 1, i / 60, 0.05, 1, 1); bosses.draw(state, enemies, i / 60, 0.05); }
       expect(seen['bodies']!.length, `${def.id} ${attack.id}`).toBeGreaterThan(30);
       for (const list of Object.values(seen)) expect(list.every((q) => Number.isFinite(q.x) && Number.isFinite(q.y)), `${def.id} ${attack.id}`).toBe(true);
@@ -248,7 +248,7 @@ describe('bosses', () => {
   });
 
   it('let the small one come without a card, and end with a small bang', () => {
-    const { seen, wipe, stage, enemies, bosses } = setup(), state = field({ boss: 'shuttlewight', id: 1, second: false, stunned: 0, mini: true, attack: null, trait: restingTrait() }, 190);
+    const { seen, wipe, stage, enemies, bosses } = setup(), state = field({ boss: 'shuttlewight', id: 1, second: false, stunned: 0, mini: true, attack: null, ...restingBoss(), trait: restingTrait() }, 190);
     const frame = () => { wipe(); enemies.draw(state.enemies, 1, 1, 0.05, 1, 1); bosses.draw(state, enemies, 1, 0.05); }, loud = () => Object.values(seen).flat().filter((q) => q.pic.startsWith('big:'));
     bosses.start('shuttlewight', 1, true); frame(); frame();
     expect(bosses.small).toBe(true); expect(loud()).toHaveLength(0); expect(seen['bodies']!.length).toBeGreaterThan(30);

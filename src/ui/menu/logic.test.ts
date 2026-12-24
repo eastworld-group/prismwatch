@@ -10,7 +10,7 @@ import { beatenBy, bossProgress, crateQueue, frontier, landing, openTabs, runTit
 
 const save = newSave(), empty = save.worn;
 const features = { crates: false, gun: false, orders: false, heroes: false, turrets: false, patrol: false, endless: false, colour: false, ascension: false };
-const max = { level: 60, max: 60, cost: null, now: '+59', after: '+59', top: '+59', item: null, better: null };
+const max = { level: 60, max: 60, cost: null, now: '+59', after: '+59', top: '+59', item: null, better: null, refund: 0 };
 const slots = { gun: max, pack: max, armour: max, core: max, helmet: max, glove: max };
 const stages = (open: number) => STAGES.map(({ id }) => ({ id, open: id <= open, won: id < open, best: 0, gun: null, stars: [] }));
 
@@ -22,7 +22,7 @@ function inventory(bag: Save['bag'], gun: Save['worn']['gun'], worn: Partial<Sav
   const state = { ...save, runs: 4, coins: 500, bag, worn: { ...empty, ...worn, gun }, guns: ['rook-0'] } as const;
   return { save: state, info: infoFor(state) };
 }
-const entry = (item: ItemKey, count = 1, worn = false, merges = false) => ({ item, count, worn, spare: count - Number(worn), merges });
+const entry = (item: ItemKey, count = 1, worn = false, merges = false) => ({ item, count, worn, spare: count - Number(worn), merges, price: 5 });
 
 describe('the boss remembers', () => {
   it('celebrates the first meeting without a previous marker', () => {

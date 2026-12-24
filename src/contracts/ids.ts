@@ -31,7 +31,8 @@ export type PlanId = 'fire' | 'ice' | 'shock' | 'blast' | 'swarm' | 'force' | 'c
 export type RoadId = 'quiet' | 'short-cut' | 'supply' | 'storm' | 'nest' | 'patrol' | 'minefield' | 'racetrack';
 /** Bosses live in the enemy pool too, so weapons need no special case. */
 /** `warhead` and `dart` are falling missiles: they come down at a slant, speed up, and blow up on the city. */
-export type EnemyId = 'warhead' | 'dart' | 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber' | BossId;
+export type EnemyId = 'warhead' | 'dart' | 'scout' | 'swarmer' | 'hulk' | 'warden' | 'splitter' | 'mender' | 'weaver' | 'bomber'
+  | 'keg' | 'blinker' | 'carrier' | 'parasol' | 'skipper' | 'lodestone' | BossId;
 /** Six sets of items. Each has two weapons, a special one that both can be merged into, a backpack and four pieces of armour. */
 export const SETS = ['rook', 'juno', 'nix', 'hive', 'isla', 'bram'] as const;
 export type SetId = (typeof SETS)[number];

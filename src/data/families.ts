@@ -53,5 +53,5 @@ export function familyCounts(cards: readonly CardId[]): Record<FamilyId, number>
 /** What to try after a loss: the families whose cards answer this threat. */
 export const ANSWERS: Readonly<Record<Exclude<HurtBy, BossId>, readonly [FamilyId, FamilyId]>> = {
   warhead: ['swarm', 'ice'], dart: ['shock', 'blast'], scout: ['shock', 'swarm'], swarmer: ['blast', 'shock'], hulk: ['force', 'fire'], warden: ['fire', 'force'],
-  splitter: ['blast', 'fire'], mender: ['force', 'blast'], weaver: ['ice', 'swarm'], bomber: ['swarm', 'force'], bolt: ['swarm', 'force'], bomb: ['blast', 'city'], boss: ['city', 'force'],
+  splitter: ['blast', 'fire'], mender: ['force', 'blast'], weaver: ['ice', 'swarm'], bomber: ['swarm', 'force'], keg: ['blast', 'shock'], skipper: ['ice', 'swarm'], blinker: ['shock', 'fire'], parasol: ['force', 'blast'], lodestone: ['fire', 'force'], carrier: ['force', 'swarm'], bolt: ['swarm', 'force'], bomb: ['blast', 'city'], boss: ['city', 'force'],
 };

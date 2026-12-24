@@ -257,7 +257,7 @@ export function carried(gun: { readonly set: SetId; readonly build: GunBuild; re
 }
 
 function gunPerks(set: SetDef, build: GunBuild): readonly ItemPerk[] {
-  const { skill, passive } = ROBOTS.find((r) => r.id === set.id)!, type = set.builds[build], main = gunWeapon(set.id, build), way = SECOND.has(set.id) ? 1 : 0;
+  const { skill, passive } = ROBOTS.find((r) => r.id === set.id)!, main = gunWeapon(set.id, build), way = SECOND.has(set.id) ? 1 : 0;
   const trait = (tier: ItemTier, i: number): ItemPerk => { const { text, effect } = TRAITS[main][i]!.options[way]; return { tier, text, effect }; };
   const better = (i: 0 | 1 | 2): ItemPerk => ({ tier: skill!.upgrades[i].tier, text: `${skill!.name}: ${skill!.upgrades[i].text.toLowerCase()}` });
   const third = WEAPONS.find((w) => w.id === set.weapons[2])!.name;

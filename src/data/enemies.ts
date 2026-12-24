@@ -13,6 +13,13 @@ export const ENEMIES: readonly EnemyDef[] = [
   { id: 'mender', name: 'Mender', points: 4, speed: 40, radius: 15, armour: 0, shieldShare: 0, contactDamage: 6, question: 'Can you pick out the healer?' },
   { id: 'weaver', name: 'Weaver', points: 3, speed: 62, radius: 12, armour: 0, shieldShare: 0, contactDamage: 7, question: 'Will your shots follow it around a turn?' },
   { id: 'bomber', name: 'Bomber', points: 5, speed: 58, radius: 19, armour: 0, shieldShare: 0, contactDamage: 0, question: 'Can you reach a gunship high above the city?' },
+  // From the middle of the campaign on. Each one asks for another answer.
+  { id: 'keg', name: 'Keg', points: 3, speed: 46, radius: 15, armour: 0, shieldShare: 0, contactDamage: 10, question: 'It bursts when shot. Can you catch its friends in it?' },
+  { id: 'skipper', name: 'Skipper', points: 2, speed: 48, radius: 12, armour: 0, shieldShare: 0, contactDamage: 6, question: 'It bounces from side to side' },
+  { id: 'blinker', name: 'Blinker', points: 3, speed: 30, radius: 13, armour: 0, shieldShare: 0, contactDamage: 7, question: 'It vanishes and comes back lower' },
+  { id: 'parasol', name: 'Parasol', points: 5, speed: 34, radius: 20, armour: 0, shieldShare: 0, contactDamage: 9, question: 'Machines under it take half the damage' },
+  { id: 'lodestone', name: 'Lodestone', points: 5, speed: 32, radius: 19, armour: 1, shieldShare: 0, contactDamage: 11, question: 'It draws every missile to itself' },
+  { id: 'carrier', name: 'Carrier', points: 6, speed: 24, radius: 25, armour: 0, shieldShare: 0, contactDamage: 14, question: 'It drops small ones until it falls' },
   ...BOSSES.map(({ id, name, radius, armour, text }) => ({
     id, name, radius, armour, question: text, points: 0, speed: 0, shieldShare: 0, contactDamage: 0,
   })),

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { type ItemTier, PROJECTILE_KINDS, type TurretId } from '../../contracts';
-import { TURRET, TURRETS, restingTrait } from '../../data';
+import { TURRET, TURRETS, restingBoss, restingTrait } from '../../data';
 import { createBattle, type Battle } from '../core/battle';
 import { createSimWith } from '../core/create';
 import { addEnemy, config, stub } from '../core/fixtures';
@@ -178,7 +178,7 @@ it('hits bosses without filling marks and pauses for drafts', () => {
   const run = arena('cold-lamp');
   addEnemy(run, 80, 500);
   const mark = { x: 80, y: 500, radius: 15, need: 10, lit: 0, open: true };
-  run.state.boss = { id: 1, boss: 'rivetmaw', second: false, stunned: 0, mini: false, trait: restingTrait(),
+  run.state.boss = { id: 1, boss: 'rivetmaw', second: false, stunned: 0, mini: false, ...restingBoss(), trait: restingTrait(),
     attack: { id: 'test', tick: 0, warnTicks: 120, marks: [mark], rule: 'all', real: 0 } };
   run.state.phase = 'draft';
   fire(run);

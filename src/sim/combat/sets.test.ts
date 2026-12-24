@@ -11,7 +11,7 @@ const { gun } = TUNING;
 
 const set = (id: SetId) => SET_DEFS.find(s => s.id === id)!;
 /** The first of the two final builds. */
-const rebuilt = (id: SetId): CardEffect => set(id).builds[0].effect;
+const rebuilt = (id: SetId): CardEffect => set(id).builds[0].steps[3].effect;
 
 function fight(id: SetId, change = false) {
   const run = createBattle({ ...config, loadout: [set(id).weapons[0]], effects: change ? [rebuilt(id)] : [] }, stub);

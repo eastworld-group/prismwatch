@@ -40,6 +40,15 @@ export type SimEvent = { readonly tick: Tick } & (
   | { readonly kind: 'boss-warning'; readonly attack: string; readonly ticks: number }
   | { readonly kind: 'boss-attack'; readonly attack: string; readonly stopped: boolean; readonly x: number; readonly y: number }
   | { readonly kind: 'boss-second' }
+  | { readonly kind: 'boss-last' }
+  /** A tap hit a mark or broke a weak spot. `combo` is the length of the row now, `amount` the damage. */
+  | { readonly kind: 'boss-tap'; readonly on: 'mark' | 'spot'; readonly x: number; readonly y: number; readonly combo: number; readonly amount: number }
+  /** The row reached a prize: `step` 0, 1 or 2. */
+  | { readonly kind: 'boss-combo'; readonly step: 0 | 1 | 2; readonly combo: number }
+  /** The small boss had enough and flies away. */
+  | { readonly kind: 'boss-leave'; readonly boss: BossId; readonly x: number; readonly y: number }
+  /** A machine did what it is known for: a keg burst, a blinker jumped (from `x`,`y` to `toX`,`toY`), a carrier dropped something, a parasol broke. */
+  | { readonly kind: 'foe'; readonly foe: EnemyId; readonly x: number; readonly y: number; readonly toX: number; readonly toY: number; readonly radius: number }
   /** A trait just did something: new plates, a brood, a blink, a landing, a shell that opens (`on` false) or shuts, helpers, a weapon learned, a countdown that begins, hits (`on`) or is broken (`on` false). */
   | { readonly kind: 'boss-trait'; readonly trait: BossTraitKind; readonly on: boolean; readonly x: number; readonly y: number }
   | { readonly kind: 'road'; readonly road: RoadId }
