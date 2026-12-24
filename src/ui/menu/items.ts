@@ -159,7 +159,7 @@ function ladder(ctx: Ctx, v: ReturnType<typeof pieceView>) {
     if (selected && selected > limits.tier) facts.append(h('div', 'pm-tier-note', opens(selected)));
   }
   preview(null);
-  const sleeping = v.works < v.tier ? h('div', 'pm-tier-note', sleepText(limits)) : null;
+  const sleeping = v.works < v.tier ? h('div', 'pm-tier-note', sleepText(limits, v)) : null;
   return h('div', 'pm-ladder', h('div', 'pm-tier-strip', ...buttons), sleeping, facts);
 }
 

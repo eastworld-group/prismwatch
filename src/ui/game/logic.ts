@@ -40,7 +40,7 @@ export function targetAt(boss: BossState | null, x: number, y: number): Mark | S
 
 /** A finger keeps its job until lifted. A broken bolt never turns into a drag. */
 export class BattleTouches {
-  private readonly fingers = new Map<number, { x: number; y: number; tick: number; attack: BossState['attack']; core: Mark | null }>();
+  private readonly fingers = new Map<number, { x: number; y: number; tick: number; attack: BossState['attack']; core: Mark | null; rests: boolean }>();
   constructor(private readonly send: UiActions['send']) {}
 
   down(id: number, x: number, y: number, { boss, tick }: Pick<SimState, 'boss' | 'tick'>) {
@@ -48,7 +48,9 @@ export class BattleTouches {
     this.fingers.delete(id);
     if (!target || 'gesture' in target) {
       const core = target?.gesture === 'hold' ? target : null;
-      this.fingers.set(id, { x, y, tick, attack: target ? boss!.attack : null, core });
+      // Marks that are tapped take nothing from a finger that stays.
+      const rests = target?.gesture === 'hold' || target?.gesture === 'slide';
+      this.fingers.set(id, { x, y, tick, attack: target ? boss!.attack : null, core, rests });
     }
     this.send(target ? { kind: 'tap', x, y } : { kind: 'aim', x, y });
   }
@@ -65,7 +67,7 @@ export class BattleTouches {
     for (const [id, finger] of this.fingers) {
       if (!finger.attack) continue;
       if (finger.attack !== boss?.attack) { this.up(id); continue; }
-      if (tick - finger.tick < 3) continue;
+      if (!finger.rests || tick - finger.tick < 3) continue;
       finger.tick = tick;
       this.send({ kind: 'tap', x: finger.x, y: finger.y, drag: true });
     }

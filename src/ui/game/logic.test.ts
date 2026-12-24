@@ -306,6 +306,13 @@ describe('battle touches', () => {
     ]);
   });
 
+  it('sends nothing for a finger that rests on a mark that is tapped', () => {
+    const commands: CommandBody[] = [], fingers = new BattleTouches(c => commands.push(c)), boss = bossWith('tap');
+    fingers.down(5, 92, 220, { boss, tick: 6 });
+    for (let tick = 7; tick < 40; tick++) fingers.update({ boss, tick });
+    expect(commands).toEqual([{ kind: 'tap', x: 92, y: 220 }]);
+  });
+
   it('hums only while a held finger is on the charging core', () => {
     const fingers = new BattleTouches(() => {}), boss = bossWith('hold');
     const mark = boss.attack!.marks[0]!;

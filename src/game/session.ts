@@ -24,7 +24,8 @@ export interface SessionOptions {
   readonly onSnapshot?: (run: HistorySnapshot | null) => void;
   /** Every frame, for sound. The events are borrowed. */
   readonly onFrame?: (frame: RenderFrame, seconds: number) => void;
-  readonly onSettings?: (settings: { speed: Speed; autoAim: boolean }) => void;
+  /** Only what the player just changed. The menu may have changed the other one. */
+  readonly onSettings?: (settings: { speed?: Speed; autoAim?: boolean }) => void;
 }
 
 /**
@@ -61,13 +62,13 @@ export class Session {
       if (this.restoring || this.left || this.interlude || this.resultShown) return;
       if (body.kind === 'speed') return this.actions.setSpeed(body.speed);
       this.send(body);
-      if (body.kind === 'auto-aim') { this.autoAim = body.enabled; this.saved(); }
+      if (body.kind === 'auto-aim') { this.autoAim = body.enabled; this.options.onSettings?.({ autoAim: body.enabled }); }
     },
     setSpeed: (speed) => {
       if (this.restoring || this.left || this.interlude || this.resultShown || speed === this.speed) return;
       this.speed = speed;
       this.send({ kind: 'speed', speed });
-      this.saved();
+      this.options.onSettings?.({ speed });
     },
     setPaused: (paused) => {
       if (this.restoring || this.left || this.resultShown) return;
@@ -191,6 +192,10 @@ export class Session {
       this.clock.reset();
     } catch { return false; }
     finally { if (this.restoring === sim) this.restoring = null; }
+    // What was chosen in the menu since then counts.
+    const chosen = this.options.settings();
+    if (chosen.speed !== this.speed) this.send({ kind: 'speed', speed: this.speed = chosen.speed });
+    if ((chosen.autoAim ?? true) !== this.autoAim) this.send({ kind: 'auto-aim', enabled: this.autoAim = !this.autoAim });
     this.view?.reset();
     this.ui?.reset();
     return true;
@@ -213,10 +218,6 @@ export class Session {
     this.send({ kind: 'speed', speed: this.speed });
     this.send({ kind: 'auto-aim', enabled: this.autoAim });
     this.snapshot();
-  }
-
-  private saved(): void {
-    this.options.onSettings?.({ speed: this.speed, autoAim: this.autoAim });
   }
 
   private send(body: CommandBody): void {
@@ -280,7 +281,7 @@ export class Session {
       this.options.onResult(result);
       this.remember(result);
     }
-    const frame: RenderFrame = { state: this.defeat ?? this.interlude?.canvas ?? state, alpha: !this.interlude && state.phase === 'combat' && !this.paused ? this.clock.alpha : 1, events: this.takeEvents(), speed: this.speed, paused: this.paused };
+    const frame: RenderFrame = { state: this.defeat ?? this.interlude?.canvas ?? state, alpha: !this.interlude && state.phase === 'combat' && !this.paused ? this.clock.alpha : 1, events: this.takeEvents(), speed: this.speed, paused: this.paused, cheer: !!this.interlude && !this.defeat };
     this.options.onFrame?.(frame, elapsed);
     return frame;
   }

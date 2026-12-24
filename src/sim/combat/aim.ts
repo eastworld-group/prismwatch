@@ -16,7 +16,11 @@ export function aimCommand(run: Battle, c: Command) {
   const { aim, tick, boss } = run.state;
   const { tracking } = run.combat.progress;
   if (c.kind === 'speed') aim.speed = c.speed;
-  if (c.kind === 'auto-aim') aim.auto = c.enabled;
+  if (c.kind === 'auto-aim') {
+    aim.auto = c.enabled;
+    // Whoever switches to automatic wants it now, not after the last touch has worn off.
+    if (c.enabled) aim.handUntil = Math.min(aim.handUntil, tick);
+  }
   if (c.kind === 'aim') {
     tracking.hand = { x: Math.round(c.x), y: Math.min(lowestAim, Math.round(c.y)) };
     if (!tangled(run)) {

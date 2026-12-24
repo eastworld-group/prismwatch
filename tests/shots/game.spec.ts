@@ -189,6 +189,37 @@ test('every menu opens once the campaign has gone far enough, nothing sticks out
   expect(errors).toEqual([]);
 });
 
+test('touching the red marks of a boss builds a combo', async ({ page, browserName }, info) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can send real touches from a test.');
+  test.setTimeout(60_000);
+  const errors = await open(page);
+  // Straight to the boss, who has to last until the test is over.
+  await page.evaluate(() => {
+    const run = window.session as unknown as { sim: { state: { wave: number; waveTick: number; hp: number; maxHp: number } } };
+    Object.assign(run.sim.state, { wave: 15, waveTick: 0, maxHp: 1e6, hp: 1e6 });
+  });
+  await page.waitForFunction(() => window.session.state.boss, null, { timeout: 20_000 });
+  await page.evaluate(() => { const { boss, enemies } = window.session.state; for (let i = 0; i < enemies.count; i++) if (enemies.id[i] === boss!.id) enemies.hp[i]! *= 40; });
+  const cdp = await page.context().newCDPSession(page);
+  const box = (await page.locator('canvas').first().boundingBox())!, k = box.width / 540;
+  let best = 0;
+  for (const end = Date.now() + 30_000; Date.now() < end && best < 3;) {
+    const now = await page.evaluate(() => {
+      const boss = window.session.state.boss;
+      const mark = boss?.spots[0] ?? boss?.attack?.marks.find((m) => m.open && m.lit < m.need);
+      return { combo: boss?.combo.best ?? 0, at: mark && [mark.x, mark.y] as const };
+    });
+    best = Math.max(best, now.combo);
+    if (!now.at) continue;
+    const touchPoints = [{ x: box.x + now.at[0] * k, y: box.y + box.height - (960 - now.at[1]) * k }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  await page.screenshot(shot(info, 'combo'));
+  expect(best).toBeGreaterThanOrEqual(3);
+  expect(errors).toEqual([]);
+});
+
 for (const [stage, boss] of [[1, 'rivetmaw'], [6, 'siege-parliament'], [7, 'shuttlewight'], [10, 'hollow-crown']] as const) test(`a full stage ${stage} run reaches ${boss} and ends`, async ({ page }, info) => {
   test.setTimeout(110_000);
   const errors = await open(page);

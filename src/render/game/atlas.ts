@@ -370,7 +370,7 @@ export function makeAtlas(scene: Phaser.Scene, key: string, ratio: number): Atla
   loadBosses = wanted => {
     const missing = [...new Set(wanted)].filter(id => !held.includes(id));
     for (const id of missing) {
-      const free = held.findIndex(h => !h || !wanted.includes(h));
+      const empty = held.indexOf(null), free = empty < 0 ? held.findIndex(h => !wanted.includes(h!)) : empty;
       if (free < 0) break;
       if (held[free]) latePics.delete(held[free]);
       const slot = bosses.get(id)!, top = field.height + free * slotHeight;

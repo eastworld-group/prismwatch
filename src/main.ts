@@ -86,8 +86,8 @@ async function start(): Promise<void> {
       onSettings: (settings) => { meta.act({ kind: 'settings', settings }); },
       onSnapshot: (run) => {
         if (!live || !keeps) return;
-        // Another tab may have left a newer run there.
-        if (!run) { if (!keeps || loadRun(storage)?.config.seed === waiting?.config.seed) forget(); else waiting = loadRun(storage); return; }
+        // Another tab may have left a newer run there. Without room to store this one, what lies there is an old one.
+        if (!run) { if (!kept || loadRun(storage)?.config.seed === waiting?.config.seed) forget(); else waiting = loadRun(storage); return; }
         waiting = { ...run, outfit };
         // The list of old runs gives way to the one that can still be played.
         kept = storeRun(storage, waiting) || (releaseHistory(storage) && storeRun(storage, waiting));
@@ -196,6 +196,9 @@ async function start(): Promise<void> {
       menu.hide();
       status();
     } catch {
+      live = false;
+      (await battle)?.view.hide();
+      audio.setScene('menu');
       if (!menu.visible) menu.showHome();
       notice('That robot could not be loaded. Try again.');
     } finally {

@@ -46,6 +46,16 @@ it('Auto-aim yields to the hand then turns at a bounded rate with a reduced bonu
   expect(e.hp[1]).toBeCloseTo(100 - 10 * (1 + lock.bonus));
 });
 
+it('aims by itself at once when automatic aim is switched on after a touch', () => {
+  const run = arena('shield-pylon'), { aim } = run.state;
+  addEnemy(run, 420, 220, 1000);
+  send(run, { kind: 'aim', tick: 0, seq: 0, x: 120, y: 300 });
+  step(run);
+  send(run, { kind: 'auto-aim', enabled: true, tick: 1, seq: 1 });
+  step(run); step(run);
+  expect(aim.x).toBeGreaterThan(120);
+});
+
 it('ignores skill commands for Rusty and for a weapon without one', () => {
   for (const robot of ['rusty', 'rook'] as const) {
     const run = createBattle({ ...config, robot, gunTier: 0 }, stub);

@@ -1,4 +1,4 @@
-import { SLOTS, type ItemKey, type ItemSlot, type ItemTier, type Limits, type MetaInfo, type Save, type SetId, type SpecialInfo } from '../../contracts';
+import { SLOTS, type GunBuild, type ItemKey, type ItemSlot, type ItemTier, type Limits, type MetaInfo, type Save, type SetId, type SpecialInfo } from '../../contracts';
 import { carried, fitsWith, fitted, gunId, huntOf, ITEMS, itemKey, MERGE, SET_DEFS, SLOT_DEFS, SPECIAL_FROM, TIER_NAMES } from '../../data';
 import { buildDef } from '../../meta/guns';
 import { mustChoose, type Known } from './logic';
@@ -7,7 +7,11 @@ export const setDef = (id: SetId) => SET_DEFS.find(s => s.id === id)!;
 export const slotDef = (slot: ItemSlot) => SLOT_DEFS.find(s => s.slot === slot)!;
 export const tierOf = (key: ItemKey) => Number(key.split(':')[1]) as ItemTier;
 export const tierName = (tier: ItemTier) => TIER_NAMES[tier - 1]!;
-export const sleepText = (limits: Limits) => `Sleeping: works like tier ${tierName(limits.tier)} until you win stage ${limits.next}.`;
+/** A sleeping special weapon works like the first weapon it was made from: special ones begin at `SPECIAL_FROM`. */
+export const sleepText = (limits: Limits, v?: { set: SetId; build: GunBuild | null }) => {
+  const as = v?.build === 2 && limits.tier < SPECIAL_FROM ? `a tier ${tierName(limits.tier)} ${setDef(v.set).builds[0].gun}` : `tier ${tierName(limits.tier)}`;
+  return `Sleeping: works like ${as} until you win stage ${limits.next}.`;
+};
 const byKind = new Map(ITEMS.map(def => [def.kind as string, def]));
 export const itemDef = (key: ItemKey) => byKind.get(key.split(':')[0]!)!;
 
@@ -27,7 +31,7 @@ export function pieceView(key: ItemKey, gun: ItemKey | null = null, limits?: Lim
 }
 
 export function tierText(v: ReturnType<typeof pieceView>, tier: ItemTier) {
-  return v.build === null ? v.focus.text[tier - 1]! : buildDef(gunId(v.set, v.build)).steps[tier - 1]!.text;
+  return v.build === null ? v.focus.text[tier - 1]! : buildDef(gunId(v.set, v.build === 2 && tier < SPECIAL_FROM ? 0 : v.build)).steps[tier - 1]!.text;
 }
 
 export function fitHint({ gun }: MetaInfo, key: ItemKey) {

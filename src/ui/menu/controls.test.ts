@@ -89,6 +89,14 @@ it('shows the next step for a sleeping weapon and the full unlock stage on tap',
   expect(facts.textContent).not.toContain('Opens');
 });
 
+it('says that a special weapon works like the first of its two until tier A opens', () => {
+  const gun = 'rook-2:4';
+  const { ctx } = menu({ stagesWon: [1, 2, 3], bag: { [gun]: 1 }, worn: { ...newSave().worn, gun } });
+  itemSheet(ctx, 'gun', gun).draw();
+  expect(byClass('pm-tier-note')[0]!.textContent).toBe('Sleeping: works like a tier B Siege Rocket until you win stage 6.');
+  expect(byClass('pm-tier-facts')[0]!.textContent).toMatch(/^Now \d (small |big )?rockets?/);
+});
+
 it('explains a sleeping weapon on equip instead of promising the locked bonus', () => {
   const gun = 'hive-0:6';
   const { ctx, meta } = menu({ bag: { 'rook-0:1': 1, [gun]: 1 }, worn: { ...newSave().worn, gun: 'rook-0:1' } });

@@ -138,7 +138,7 @@ export class BattleScene extends Phaser.Scene {
     this.atlas = makeAtlas(this, ATLAS, this.ratio);
     const layer = (capacity: number, depth: number, light: boolean) => new QuadLayer(this, ATLAS, capacity, depth, light);
     this.layers = {
-      ground: layer(2100, 0.5, false), under: layer(2000, 1, true), trails: layer(6600, 3, true), shots: layer(900, 4, false),
+      ground: layer(3000, 0.5, false), under: layer(2000, 1, true), trails: layer(6600, 3, true), shots: layer(900, 4, false),
       fx: layer(5200, 5, true), bodies: layer(3200, 5.2, false), foeLight: layer(1600, 5.4, true), foes: layer(1400, 5.5, false), marks: layer(1500, 7, false), screen: layer(SCREENS, 8, true), warn: layer(1600, 9, false),
     };
     this.all = Object.values(this.layers);
@@ -227,6 +227,7 @@ export class BattleScene extends Phaser.Scene {
     this.hold = this.shake = this.alarm = this.wash = this.wall = this.streak = 0;
     this.sinceHold = 9;
     this.lastTick = -1;
+    this.met = 0;
     this.eliteDied = false;
   }
 
@@ -528,7 +529,8 @@ export class BattleScene extends Phaser.Scene {
       if (this.partner) this.partnerBeams.draw(state.weapons, this.enemies, this.partner.muzzle, this.clock, dt, this.partnerSlot, true);
     } else this.beams.heat = this.partnerBeams.heat = 0;
     this.turrets.draw(state.turrets, state.config, this.enemies, state.phase, this.clock, quick);
-    if (combat) {
+    // While Rusty cheers over a small boss, the wave around him is only holding its breath.
+    if (combat || frame.cheer) {
       this.power.draw(state.power, state.threats, robot.muzzle, HEART, frame.alpha, field, quick);
       this.boost.draw(state.boost, this.clock, dt, calm);
     }

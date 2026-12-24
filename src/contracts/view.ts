@@ -12,6 +12,8 @@ export interface RenderFrame {
   readonly events: readonly SimEvent[];
   readonly speed: Speed;
   readonly paused: boolean;
+  /** Rusty cheers over a small boss in the middle of a wave. The state says `won` for that moment, but the wave goes on after it. */
+  readonly cheer?: boolean;
 }
 
 /** Rank of a robot that was built from a full set, 1 to 5. */

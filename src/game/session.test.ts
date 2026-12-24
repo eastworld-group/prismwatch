@@ -9,10 +9,11 @@ import { Session } from './session';
 
 const config: RunConfig = { turrets: [], seed: 7, stage: 1, robot: 'rook', loadout: ['seeker-missiles', 'lance-laser'], effects: [], endless: false, gunTier: 1, ascension: 0 };
 
-function play(speed: Speed, factory: CreateSim = createFakeSim, start = config) {
+function play(speed: Speed, factory: CreateSim = createFakeSim, start = config, autoAim = false) {
+  let settings = { speed, autoAim };
   const snapshots: (StoredRun | null)[] = [];
   const results: RunResult[] = [];
-  const session = new Session({ createSim: factory, newRun: () => start, onSnapshot: run => snapshots.push(run), settings: () => ({ speed, autoAim: false }), onResult: (r) => results.push(r), onLeave() {} });
+  const session = new Session({ createSim: factory, newRun: () => start, onSnapshot: run => snapshots.push(run), settings: () => settings, onSettings(next) { settings = { ...settings, ...next }; }, onResult: (r) => results.push(r), onLeave() {} });
   const view: GameView = { onFrame: null, fps: 60, ready: Promise.resolve(), reset() {}, destroy() {}, prepare: () => Promise.resolve() };
   const ui: GameUi = { update() {}, reset() {}, destroy() {} };
   session.attach(view, ui);
@@ -218,7 +219,7 @@ describe('continue', () => {
       let text = '';
       const box = { getItem: () => text, setItem: (_: string, v: string) => { text = v; } };
       storeRun(box, run);
-      const copy = play(2, createSim);
+      const copy = play(speed, createSim, config, true);
       expect(await copy.session.resume(loadRun(box)!)).toBe(true);
       expect(copy.results).toHaveLength(0);
       expect(copy.view.onFrame!(1)).toMatchObject({ paused: true, speed, events: [] });
@@ -236,10 +237,24 @@ describe('continue', () => {
 });
 
 describe('battle presentation', () => {
+  it('goes on with the speed and aim that were chosen in the menu meanwhile, and saves only what is changed in battle', async () => {
+    let settings: { speed: Speed; autoAim: boolean } = { speed: 1, autoAim: true };
+    let kept: StoredRun | null = null;
+    const session = new Session({ createSim, newRun: () => config, settings: () => settings, onSnapshot(run) { kept = run; },
+      onSettings(next) { settings = { ...settings, ...next }; }, onResult() {}, onLeave() {} });
+    session.actions.setPaused(true);
+    session.actions.leave();
+    settings = { speed: 2, autoAim: false };
+    expect(await session.resume(kept!)).toBe(true);
+    expect(session.replay().commands.slice(-2)).toMatchObject([{ kind: 'speed', speed: 2 }, { kind: 'auto-aim', enabled: false }]);
+    session.actions.setSpeed(4);
+    expect(settings).toEqual({ speed: 4, autoAim: false });
+  });
+
   it('saves the aim switch with speed and reads it on restart', () => {
     let settings: { speed: Speed; autoAim: boolean } = { speed: 2, autoAim: true };
     const session = new Session({ createSim: createFakeSim, newRun: () => config, settings: () => settings,
-      onSettings(next) { settings = next; }, onResult() {}, onLeave() {} });
+      onSettings(next) { settings = { ...settings, ...next }; }, onResult() {}, onLeave() {} });
     session.actions.send({ kind: 'auto-aim', enabled: false });
     expect(settings).toEqual({ speed: 2, autoAim: false });
     session.actions.setSpeed(4);

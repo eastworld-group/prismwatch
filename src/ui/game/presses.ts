@@ -112,6 +112,14 @@ function coreHum(volume: () => number) {
     voice = undefined;
   };
   return {
+    /** iPhones let sound begin only when a finger is lifted. */
+    unlock() {
+      if (!volume() || typeof AudioContext === 'undefined') return;
+      try {
+        context ??= new AudioContext();
+        if (context.state !== 'running') void context.resume().catch(() => {});
+      } catch { /* It stays silent. */ }
+    },
     start() {
       if (voice || !volume() || typeof AudioContext === 'undefined') return;
       try {
@@ -160,6 +168,7 @@ export function wireBattle(sky: HTMLElement, actions: UiActions, volume: () => n
     sound();
   };
   const up = (e: PointerEvent) => { touches.up(e.pointerId); sound(); };
+  const lifted = () => { if (live) hum.unlock(); };
   const reset = () => { live = null; touches.clear(); hum.stop(); };
   const hidden = () => { if (document.hidden) reset(); };
   sky.addEventListener('pointerdown', down);
@@ -168,6 +177,7 @@ export function wireBattle(sky: HTMLElement, actions: UiActions, volume: () => n
   sky.addEventListener('pointercancel', up);
   sky.addEventListener('lostpointercapture', up);
   window.addEventListener('blur', reset);
+  for (const kind of ['pointerup', 'touchend'] as const) window.addEventListener(kind, lifted, true);
   document.addEventListener('visibilitychange', hidden);
   return {
     update(state: Readonly<SimState> | null) {
@@ -185,6 +195,7 @@ export function wireBattle(sky: HTMLElement, actions: UiActions, volume: () => n
       sky.removeEventListener('pointercancel', up);
       sky.removeEventListener('lostpointercapture', up);
       window.removeEventListener('blur', reset);
+      for (const kind of ['pointerup', 'touchend'] as const) window.removeEventListener(kind, lifted, true);
       document.removeEventListener('visibilitychange', hidden);
     },
   };
