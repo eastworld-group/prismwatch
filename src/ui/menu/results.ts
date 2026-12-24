@@ -163,7 +163,7 @@ export function createResults(ctx: Ctx, onHome: () => void, onPlay: (stage: Stag
       el.className = `pm-results ${endless ? 'endless' : 'campaign'} ${result.won ? 'won' : 'lost'}`;
       const again = mustChoose(meta) ? keyed(button('pw-plate pw-main', choose, 'Choose your first weapon'), 'first-gun') : wantsColour(meta) ? button('pw-plate pw-main', leave(() => { onHome(); ctx.chooseColour(); }), 'Choose your colour') : opened ? button('pw-plate pw-main', leave(() => onPlay(Number(opened.id), false)), 'Next stage') : button('pw-plate pw-main', leave(() => onPlay(stage, endless)), 'Play again');
       el.replaceChildren(
-        h('header', 'pm-result-head', sky(stageLook(stage)), robot, h('div', '', h('p', 'pm-eyebrow', endless ? 'Endless' : `Stage ${stage}, ${stageName(stage)}`), heading, h('p', '', line), rewards.newBest && !progress ? h('span', 'pm-new', 'New best') : null)),
+        h('header', 'pm-result-head', sky(stageLook(stage), 0.7, stage), robot, h('div', '', h('p', 'pm-eyebrow', endless ? 'Endless' : `Stage ${stage}, ${stageName(stage)}`), heading, h('p', '', line), rewards.newBest && !progress ? h('span', 'pm-new', 'New best') : null)),
         scroll, advice, h('div', 'pm-foot-row pm-ways', button('pw-plate pw-side', leave(onHome), 'Home'), again));
       advise();
       el.hidden = false;

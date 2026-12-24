@@ -1,0 +1,88 @@
+import { picture, sheetFile } from '../../art/pixel/files';
+import { SPRITES } from '../../art/pixel/manifest';
+import { pieces, type Move, type Piece } from '../../art/pixel/pose';
+import type { PixelSprite } from '../../art/pixel/types';
+import { h } from '../game/dom';
+
+/** Redraws a second. Pixel figures look right in few, clear steps. */
+const STEPS = 12;
+/** Where his soles are in the box, and how much of it he may fill. */
+const FLOOR = 0.95, FILL = 0.93;
+/** How long he cheers. After that he stands proudly. */
+const CHEER = 3.1;
+
+interface Doll {
+  readonly el: HTMLElement; readonly canvas: HTMLCanvasElement; readonly name: string;
+  readonly sheets: Map<string, CanvasImageSource>; readonly parts: Piece[];
+  since: number; look: PixelSprite | null; size: number; cell: number; x: number; y: number;
+}
+const dolls = new Set<Doll>();
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let running = false, last = 0;
+
+function tick(now: number): void {
+  if (!dolls.size) { running = false; return; }
+  requestAnimationFrame(tick);
+  if (now - last < 1000 / STEPS - 4) return;
+  last = now;
+  const quiet = still();
+  for (const d of dolls) {
+    if (!d.el.isConnected) { if (d.since) dolls.delete(d); continue; }
+    if (!d.since) d.since = now;
+    if (!quiet) paint(d, (now - d.since) / 1000, false);
+  }
+}
+
+/** Chooses the finer or the coarser drawing and how many screen pixels one of its pixels gets: always a whole number. */
+function fit(d: Doll): void {
+  const wide = d.el.clientWidth, tall = d.el.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!wide || !tall) return;
+  let best = 0;
+  for (const [name, size] of [[`${d.name}@menu`, 2], [d.name, 1]] as const) {
+    const look = SPRITES[name];
+    if (!look) continue;
+    const [, , w, high] = look.box as [number, number, number, number], px = look.pivot[0]!, tail = look.scarf;
+    const top = tail ? Math.max(high, high - tail.at[1]!) : high, side = Math.max(px, w - px, tail ? px - tail.at[0]! : 0, tail ? tail.at[0]! + tail.box[2]! - px : 0);
+    const cell = Math.min(Math.floor((tall * dpr * FILL) / top), Math.floor((wide * dpr) / 2 / side));
+    // The finer one wins as soon as its pixels are at least two screen pixels wide.
+    if (cell < 1 || cell * top < best * 1.25) continue;
+    d.look = look; d.size = size; d.cell = cell; best = cell * top;
+    if (cell > 1) break;
+  }
+  if (!d.look) return;
+  const { canvas, cell } = d, box = d.el.getBoundingClientRect(), { style } = canvas;
+  canvas.width = Math.ceil((wide * dpr) / cell); canvas.height = Math.ceil((tall * dpr) / cell);
+  style.width = `${(canvas.width * cell) / dpr}px`; style.height = `${(canvas.height * cell) / dpr}px`;
+  // Onto a whole screen pixel, or its rows come out unequal.
+  style.left = `${(Math.round(box.left * dpr) - box.left * dpr) / dpr}px`; style.top = `${(Math.round(box.top * dpr) - box.top * dpr) / dpr}px`;
+  d.x = Math.round((wide * dpr) / cell / 2); d.y = Math.round((tall * dpr * FLOOR) / cell);
+  paint(d, 0, still());
+}
+
+function paint(d: Doll, time: number, calm: boolean): void {
+  const { look, canvas, el } = d, c = canvas.getContext('2d');
+  if (!look || !c) return;
+  const move: Move = { time, kick: 0, cheer: el.classList.contains('cheer') && time < CHEER ? 1 : 0, slump: el.classList.contains('slump') ? 1 : 0, hurt: 0, calm };
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  c.imageSmoothingEnabled = false;
+  for (const p of pieces(look, move, d.size, d.parts)) {
+    const sheet = d.sheets.get(p.sheet);
+    if (sheet) c.drawImage(sheet, p.x, p.y, p.w, p.h, d.x + p.dx, d.y + p.dy, p.w, p.h);
+  }
+}
+
+/** Rusty as a sprite of true pixels in a menu. `instead` draws the older picture if this one cannot be loaded. */
+export function pixelRusty(name: string, className: string, instead: () => HTMLElement): HTMLElement {
+  const canvas = h('canvas', ''), el = h('span', `pm-living pm-pixel ${className}`, canvas);
+  el.setAttribute('aria-hidden', 'true');
+  el.dataset['look'] = name;
+  const doll: Doll = { el, canvas, name, sheets: new Map(), parts: [], since: 0, look: null, size: 1, cell: 1, x: 0, y: 0 };
+  const wanted = new Set([name, `${name}@menu`].flatMap((n) => { const s = SPRITES[n]; return s ? [s.sheet, ...(s.scarf ? [s.scarf.sheet] : [])] : []; }));
+  Promise.all([...wanted].map(async (sheet) => { doll.sheets.set(sheet, await picture(sheetFile(sheet)!)); })).then(() => {
+    new ResizeObserver(() => fit(doll)).observe(el);
+    el.dataset['ready'] = 'true';
+    dolls.add(doll);
+    if (!running) { running = true; requestAnimationFrame(tick); }
+  }).catch(() => { if (el.isConnected) el.replaceWith(instead()); });
+  return el;
+}

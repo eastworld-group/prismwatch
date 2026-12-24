@@ -82,3 +82,9 @@
 .pm-offer { display: flex; justify-content: space-between; align-items: center; gap: .6em; padding: .5em .9em; text-align: left; color: #ffe1a6; --edge: var(--ochre); --face: linear-gradient(#473a22, #2a2720); }
 .pm-drop-set .pm-gun-art { flex: none; width: 2.4em; background: #0b1b21; }
 .pm-map-sheet { --sheet: min(85cqh, 44em); }
+
+/* The world of the next stage. Rusty stands on its platform, so nothing else is needed under him. */
+.pm-hero.in-world :is(.pm-wall, .pm-lamp, .pm-pad) { display: none; }
+.pm-hero.in-world .pm-door { inset: 0; }
+.pm-hero.in-world .pm-door::after { background: linear-gradient(transparent 70%, rgb(7 22 26 / .75)); }
+.pm-hero.in-world .pm-sky { inset: auto; left: 50%; width: 118%; aspect-ratio: 9 / 16; translate: -50% 0; bottom: calc(1.5em + min(5cqw, 2em) - 24.1cqw); background-size: cover; filter: none; }

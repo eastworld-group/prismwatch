@@ -61,3 +61,10 @@
 @media (prefers-reduced-motion: reduce) {
   .pm-living, .pm-living > svg, .pm-living [data-part], .pm-living [data-mood], .pm-robot.hop { animation: none !important; }
 }
+
+/* Rusty as a sprite of true pixels. Nothing may scale or turn him: his own code moves him pixel by pixel. */
+.pm-living.pm-pixel { overflow: visible; }
+.pm-living.pm-pixel > canvas { position: absolute; left: 0; top: 0; max-width: none; image-rendering: pixelated; }
+.pm-hero .pm-robot > .pm-living.pm-pixel { transform: none; }
+.pm-living.pm-pixel.pm-snap-on > canvas { animation: pm-pixel-lit .4s steps(4) .1s; }
+@keyframes pm-pixel-lit { 20% { filter: brightness(2.4); } 60% { filter: brightness(1.5); } }

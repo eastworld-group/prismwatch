@@ -1,0 +1,421 @@
+#!/usr/bin/env python3
+"""Cuts every master of table.py into a true-pixel sprite and packs them into src/art/pixel/.
+
+    python3 tools/sprites/build.py [--masters DIR] [--check NAME] [--force]
+
+The masters are not in git. What has not changed, or has no master here, is taken over from the sheets that are already built.
+"""
+import hashlib, json, os, sys
+from multiprocessing import Pool
+from pathlib import Path
+import numpy as np
+from PIL import Image
+sys.path.insert(0, str(Path(__file__).parent))
+import pixel
+import table
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT, LOCK = ROOT / 'src/art/pixel', Path(__file__).parent / 'lock.json'
+SIDE = 1024
+UNIT = 1.385         # field units covered by one sprite pixel on most phones
+ENGINE = hashlib.sha256((Path(__file__).parent / 'pixel.py').read_bytes()).hexdigest()
+
+
+def masters():
+    given = sys.argv[sys.argv.index('--masters') + 1] if '--masters' in sys.argv else os.environ.get('PIXEL_MASTERS')
+    for place in ([Path(given)] if given else [ROOT / 'docs/design/pixel', ROOT.parent / 'v12-pixel/docs/design/pixel']):
+        if (place / 'hero').is_dir():
+            return place
+    return None
+
+
+def find(base, names, folder=''):
+    for name in ([names] if isinstance(names, str) else names):
+        path = base / folder / (name if name.endswith('.png') else name + '.png') if base else None
+        if path and path.is_file():
+            return path
+    return None
+
+
+def jobs(base):
+    """(name, file or None, sheet, options) for everything in the table."""
+    for look, row in table.RUSTY.items():
+        path = find(base, row['file'])
+        for name, tall, sheet in ((f'rusty/{look}', table.HERO, 'rusty'), (f'rusty/{look}@menu', table.HERO_MENU, 'menu')):
+            yield name, path, sheet, dict(row, kind='rusty', tall=tall)
+        # The moment of the shot: the same picture box and the same place for his body.
+        fire = find(base, path.stem + '-fire', path.parent) if path else None
+        yield f'rusty/{look}!', fire, 'rusty', dict(row, kind='rusty', tall=table.HERO, like=str(path) if path else None, optional=True)
+    for at, (boss, row) in enumerate(table.BOSSES.items()):
+        sheet, file = f'boss-{at // 8}', row.get('file', boss)
+        path = find(base, file, 'bosses/16bit')
+        hurt = find(base, [f'{f}-hurt' for f in ([file] if isinstance(file, str) else [boss, *file])], 'bosses/16bit')
+        big = row.get('size', table.BOSS)
+        for tag, size in (('', big), ('@small', round(big * table.BOSS_SMALL / table.BOSS))):
+            yield f'boss/{boss}{tag}', path, sheet, dict(row, kind='boss', wide=size)
+            strike = find(base, path.stem + '-attack', path.parent) if path else None
+            yield f'boss/{boss}!{tag}', strike, sheet, dict(row, kind='boss', wide=size, like=str(path) if path else None, optional=True)
+            yield f'boss/{boss}-hurt{tag}', hurt, sheet, dict(row, kind='boss', wide=size, like=str(path) if path else None, optional=True)
+    for machine, radius in table.MACHINES.items():
+        for coat in ('', *table.COATS):
+            path = find(base, machine, f'machines/{coat}'.rstrip('/'))
+            for big in (1, table.BIG):
+                for slant in table.SLANTS if machine in table.NOSE_FIRST else (0,):
+                    name = f'machine/{machine}' + (f'@{coat}' if coat else '') + ('!' if big > 1 else '') + (f'#{slant}' if slant else '')
+                    yield name, path, 'battle', dict(kind='machine', side=round(radius * big * table.MACHINE, 1), slant=slant, lean=table.NOSE_FIRST.get(machine, 0), optional=bool(coat or slant or big > 1))
+    for shot, row in table.SHOTS.items():
+        for turn in range(0, 91, 15) if row.get('turns') else (0,):
+            yield f'shot/{shot}' + (f'#{turn}' if turn else ''), find(base, row['file'], 'hero/shots'), 'battle', dict(row, kind='shot', turn=turn, optional=turn > 0)
+    for sheet, prefix, folder, name, side in table.THINGS:
+        size = dict(whole=side) if isinstance(side, tuple) else dict(longest=side)
+        yield f'{prefix}/{name}', find(base, name, folder), sheet, dict(size, kind='thing', optional=prefix in ('icon-plain', 'icon-grand'))
+    for name, side in table.FRAMES.items():
+        yield f'frame/{name}', find(base, name, 'items/frames'), 'frames', dict(kind='thing', longest=side)
+
+
+def stamp(path, options):
+    h = hashlib.sha256(ENGINE.encode())
+    h.update(path.read_bytes())
+    if options.get('like'):
+        h.update(Path(options['like']).read_bytes())
+    h.update(json.dumps({k: v for k, v in options.items() if k not in ('like', 'file', 'optional')}, sort_keys=True).encode())
+    return h.hexdigest()[:16]
+
+
+def opened(path):
+    image = Image.open(path)
+    if image.mode == 'RGBA':
+        # What was cut out already goes back onto plain paper, so that every master is read alike.
+        ground = Image.new('RGBA', image.size, (242, 242, 242, 255))
+        ground.alpha_composite(image)
+        image = ground
+    return image.convert('RGB')
+
+
+def bounds(path):
+    rgb = np.array(opened(path) if isinstance(path, (str, Path)) else path)
+    return pixel.box(~pixel.paper(rgb))
+
+
+def around(m):
+    """Like grow, and the corners too."""
+    wide = m | pixel.shift(m, 0, 1) | pixel.shift(m, 0, -1)
+    return wide | pixel.shift(wide, 1, 0) | pixel.shift(wide, -1, 0)
+
+
+def tail(sprite, faces):
+    """Splits the loose end of the red scarf from the rest, so that it can wave alone. Returns (body, tail or None, x, y, side it blows to)."""
+    a = np.array(sprite)
+    none = (sprite, None, 0, 0, 0)
+    solid = a[..., 3] > 0
+    L = pixel.lab(a[..., :3])
+    h, w = solid.shape
+    red = solid & (L[..., 1] > .1) & (L[..., 2] > .02) & (L[..., 2] < L[..., 1] * .95) & (L[..., 0] > .2)
+    # Its dark folds and ragged ends too.
+    red |= solid & around(red) & (L[..., 1] > .045) & (L[..., 2] > 0) & (L[..., 0] < .62) & (L[..., 1] > L[..., 2])
+    red[int(h * .47):] = False
+    parts = [p for p in pixel.islands(red) if p[0] > h * .8]
+    if not parts:
+        return none
+    part = max(parts, key=lambda p: np.ptp(np.where(p[1].any(0))[0]))[1]
+    xs = np.where(part.any(0))[0]
+    feet = np.where(solid[int(h * .9):].any(0))[0]
+    middle = (feet[0] + feet[-1]) / 2
+    side = -1 if middle - xs[0] > xs[-1] - middle else 1
+    end = xs[0] if side < 0 else xs[-1]
+    tip = np.zeros_like(part)
+    tip[:, end] = part[:, end]
+    # Try straight cuts, upright and level, and take the shortest that leaves nearly all of it loose.
+    best = None
+    def attempt(cut):
+        nonlocal best
+        loose = pixel.flood(tip & ~cut, part & ~cut)
+        size = int(loose.sum())
+        if size < h * .7:
+            return
+        rest = part & ~loose
+        ys, cols = np.where(rest)
+        # What stays is the knot: low, under the helmet.
+        astray = int((rest & (np.arange(h)[:, None] < h * .22)).sum()) + int((np.abs(cols - middle) > h * .2).sum())
+        seam = int((pixel.grow(loose) & rest).sum())
+        cost = seam + astray * .5 - size * .02
+        if best is None or cost < best[0]:
+            best = (cost, loose, seam, astray)
+    for step in range(int(h * .04), int(h * .24)):
+        x = int(round(middle + side * step))
+        cut = np.zeros_like(part)
+        if side < 0:
+            cut[int(h * .22):, max(0, x):] = True
+        else:
+            cut[int(h * .22):, :x] = True
+        attempt(cut)
+    for y in range(int(h * .12), int(h * .4)):
+        cut = np.zeros_like(part)
+        cut[y:] = True
+        attempt(cut)
+    if best is None or best[3] > h * .12 or best[2] > h * .24:
+        return none
+    loose = best[1]
+    dark = solid & ~red & (L[..., 0] < .36)
+    other = solid & ~dark & ~loose
+    keep = loose | (around(loose) & dark & ~pixel.grow(other))
+    # Crumbs of its edge and bright tips that hang on nothing else go along.
+    whole = pixel.islands(solid)[0][1]
+    for size, piece in pixel.islands(whole & ~keep)[1:]:
+        if np.where(piece.any(1))[0][-1] < h * .5 and (around(piece) & keep).any():
+            keep = keep | piece
+    y0, y1, x0, x1 = pixel.box(keep)
+    body = a.copy()
+    body[keep] = 0
+    out = np.zeros_like(a)
+    out[keep] = a[keep]
+    return Image.fromarray(body), Image.fromarray(out[y0:y1, x0:x1]), int(x0), int(y0), side
+
+
+def lantern(a):
+    """The brightest warm spot near the middle: what lights up when nobody said which lamp."""
+    L = pixel.lab(a[..., :3])
+    hot = (a[..., 3] > 0) & (L[..., 0] > .8) & (L[..., 2] > .04)
+    parts = [p for p in pixel.islands(hot)[:12] if p[0] > 3]
+    if not parts:
+        return None
+    h, w = hot.shape
+    def rank(p):
+        ys, xs = np.where(p[1])
+        return p[0] ** .5 - abs(xs.mean() - w / 2) / w * 6 - abs(ys.mean() - h / 2) / h * 4
+    ys, xs = np.where(max(parts, key=rank)[1])
+    return [int(round(xs.mean())), int(round(ys.mean()))]
+
+
+def grown(sprite, wide):
+    """A small picture made larger in the same pixels: doubled with its slopes kept clean, then brought down to size."""
+    a = np.array(sprite)
+    while a.shape[1] < wide:
+        code = np.unique(a.reshape(-1, 4), axis=0, return_inverse=True)[1].reshape(a.shape[:2])
+        p = np.pad(code, 1, mode='edge')
+        up, down, left, right = p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]
+        big = np.repeat(np.repeat(a, 2, 0), 2, 1)
+        up_a, down_a = np.roll(a, 1, 0), np.roll(a, -1, 0)
+        for at, source, m in (((0, 0), up_a, (left == up) & (left != down) & (up != right)), ((0, 1), up_a, (up == right) & (up != left) & (right != down)),
+                              ((1, 0), down_a, (down == left) & (down != right) & (left != up)), ((1, 1), down_a, (right == down) & (right != up) & (down != left))):
+            corner = big[at[0]::2, at[1]::2]
+            corner[m] = source[m]
+        a = big
+    h, w = a.shape[:2]
+    tall = round(h * wide / w)
+    return Image.fromarray(a[((np.arange(tall) + .5) * h // tall).astype(int)][:, ((np.arange(wide) + .5) * w // wide).astype(int)])
+
+
+def make(job):
+    name, path, sheet, o = job
+    image = opened(path)
+    if o['kind'] == 'shot':
+        if max(image.size) <= 64:
+            sprite = pixel.plain(image.crop(o['part']) if 'part' in o else image)
+            if 'wide' in o:
+                sprite = grown(sprite, o['wide'])
+        else:
+            y0, y1, _, _ = bounds(image)
+            sprite = pixel.cut(image, (y1 - y0) / 24)[0]
+        sprite = pixel.turned(sprite, o['turn'])
+        return name, sprite, {'pivot': [sprite.width // 2, sprite.height // 2]}, None
+    if o['kind'] == 'machine':
+        whole = pixel.straight(image, -o['lean']) if o['lean'] else image
+        y0, y1, x0, x1 = bounds(whole)
+        # Measured upright, so it does not grow when it leans.
+        pitch = ((y1 - y0) * (x1 - x0)) ** .5 / o['side']
+        if o['lean'] or o['slant']:
+            image = pixel.straight(image, o['slant'] - o['lean'])
+    else:
+        y0, y1, x0, x1 = bounds(o.get('like') or image)
+    if o['kind'] == 'rusty':
+        crown, sole = o.get('body', (y0, y1))
+        pitch = (sole - crown) / o['tall']
+    elif o['kind'] == 'thing':
+        pitch = max(y1 - y0, x1 - x0) / o['longest'] if 'longest' in o else o['whole'][0] / o['whole'][1]
+    elif o['kind'] == 'boss':
+        pitch = (x1 - x0) / o['wide']
+    sprite, (left, top, px, py) = pixel.cut(image, pitch)
+    at = lambda p: [int(round((p[0] - left) / px - .5)), int(round((p[1] - top) / py - .5))]
+    data = {}
+    if o['kind'] == 'rusty':
+        a = np.array(sprite)[..., 3] > 0
+        feet = np.where(a[int(a.shape[0] * .93):].any(0))[0]
+        data['pivot'] = [int((feet[0] + feet[-1] + 1) // 2), sprite.height]
+        if o.get('like'):
+            # Both poses share the feet of the first, so nothing jumps.
+            first = ~pixel.paper(np.array(opened(o['like'])))
+            low = np.where(first[int(sole - (sole - crown) * .07):int(sole)].any(0))[0]
+            data['pivot'] = [at(((low[0] + low[-1]) / 2, 0))[0], min(sprite.height, at((0, sole))[1] + 1)]
+        data['faces'] = -1 if o.get('faces', 'left') == 'left' else 1
+        # The waist, where the upper half slides over the lower one.
+        data['belt'] = int(round(sprite.height - o['tall'] * .42))
+        if 'muzzle' in o:
+            data['muzzle'] = at(o['muzzle'])
+        else:
+            data['guess'] = True
+            column = 0 if data['faces'] < 0 else sprite.width - 1
+            data['muzzle'] = [column, int(np.where(a[:, column])[0].mean())]
+        sprite, scarf, sx, sy, side = tail(sprite, data['faces'])
+        if scarf:
+            data['scarf'] = [sx, sy, side]
+        return name, sprite, data, scarf
+    centre = o.get('centre', ((x0 + x1) / 2, (y0 + y1) / 2))
+    data['pivot'] = at(centre) if o['kind'] == 'boss' else [sprite.width // 2, sprite.height // 2]
+    if o.get('mirror'):
+        # Only the picture turns: its middle stays where it was measured.
+        sprite, data['pivot'][0] = sprite.transpose(Image.Transpose.FLIP_LEFT_RIGHT), sprite.width - 1 - data['pivot'][0]
+    if 'shift' in o:
+        scale = o['wide'] / o.get('size', table.BOSS)   # the small one keeps its marks in the same places
+        data['pivot'] = [round(data['pivot'][k] - o['shift'][k] / UNIT * scale) for k in (0, 1)]
+    if o['kind'] == 'boss':
+        lamp = at(o['lamp'][path.stem]) if path.stem in o.get('lamp', {}) else lantern(np.array(sprite))
+        if lamp:
+            data['lamp'] = lamp
+        data['soot'] = pixel.soot(sprite)
+    return name, sprite, data, None
+
+
+def pack(pictures):
+    """Shelves, tallest first, one clear pixel between neighbours. Returns pages of (name, x, y) with their size."""
+    pages, page, x, y, shelf = [], [], 0, 0, 0
+    wide = SIDE if sum(p.width * p.height for _, p in pictures) > 200_000 else 512
+    for name, p in sorted(pictures, key=lambda q: (-q[1].height, q[0])):
+        if x + p.width > wide:
+            x, y, shelf = 0, y + shelf + 1, 0
+        if y + p.height > 2 * SIDE:
+            pages.append(page)
+            page, x, y, shelf = [], 0, 0, 0
+        page.append((name, x, y, p))
+        x += p.width + 1
+        shelf = max(shelf, p.height)
+    pages.append(page)
+    return pages
+
+
+def worlds(base, missing, old, lock):
+    """Soft backgrounds stay soft: one JPEG for each world. Returns the lines for the manifest."""
+    folder, lines = OUT / 'worlds', []
+    folder.mkdir(parents=True, exist_ok=True)
+    wide, quality = table.WORLD
+    for number, row in table.WORLDS.items():
+        path, to = find(base, row['file'], 'worlds'), folder / f"{row['file']}.jpg"
+        mark = stamp(path, dict(size=table.WORLD)) if path else old.get(f'world/{number}')
+        lock[f'world/{number}'] = mark
+        if path and (not to.is_file() or '--force' in sys.argv or mark != old.get(f'world/{number}')):
+            image = Image.open(path).convert('RGB')
+            image.resize((wide, round(image.height * wide / image.width)), Image.Resampling.LANCZOS).save(to, quality=quality, optimize=True, progressive=True)
+            print(f'  world {number}: {to.stat().st_size // 1024} kB')
+        if to.is_file():
+            lines.append(f"  {number}: {{ image: '{row['file']}', floor: {row['floor']}, dim: {row.get('dim', 0)}, shade: 0x{row['shade']:06x}, light: 0x{row['light']:06x}, from: [{row['sun'][0]}, {row['sun'][1]}], motes: '{row['motes']}' }},")
+        else:
+            missing.append(f'world {number}')
+    return lines
+
+
+def compare(done):
+    """Warns when the second pose stands somewhere else than the first: the figure would jump."""
+    for name, (_, sprite, data, *_rest) in sorted(done.items()):
+        first = done.get(name.replace('!', '')) if '!' in name and name.startswith(('rusty/', 'boss/')) else None
+        if not first:
+            continue
+        # Lay one over the other and move it about: where do most pixels agree?
+        side = 2 * max(sprite.width, sprite.height, first[1].width, first[1].height) + 20
+        def laid(s, d):
+            a = np.zeros((side, side, 4), int)
+            x, y = side // 2 - d['pivot'][0], side // 2 - d['pivot'][1]
+            a[y:y + s.height, x:x + s.width] = np.array(s)
+            return a
+        one, two = laid(first[1], first[2]), laid(sprite, data)
+        def agree(dx, dy):
+            moved = np.roll(two, (dy, dx), (0, 1))
+            return int(((np.abs(moved - one).sum(2) < 60) & (one[..., 3] > 0)).sum())
+        dx, dy = max(((x, y) for x in range(-6, 7) for y in range(-6, 7)), key=lambda at: agree(*at))
+        if max(abs(dx), abs(dy)) > 2:
+            print(f'  {name}: the second pose stands {-dx}, {-dy} sprite pixels off')
+
+
+def main():
+    base, force = masters(), '--force' in sys.argv
+    old = json.loads(LOCK.read_text()) if LOCK.is_file() else {}
+    held = {}
+    def before(entry):
+        if entry['sheet'] == 'frames':
+            return Image.open(OUT / 'frames' / f"{next(k for k, v in old.items() if v is entry).split('/')[1]}.png").convert('RGBA')
+        if entry['sheet'] not in held:
+            held[entry['sheet']] = Image.open(OUT / 'sheets' / f"{entry['sheet']}.png").convert('RGBA')
+        x, y, w, h = entry['box']
+        return held[entry['sheet']].crop((x, y, x + w, y + h))
+    todo, done, missing = [], {}, []
+    for name, path, sheet, options in jobs(base):
+        was = old.get(name)
+        if path is None:
+            if was:
+                done[name] = (sheet, before(was), was['data'], before(was['scarf']) if 'scarf' in was else None, was['stamp'])
+            elif not options.get('optional') and not name.endswith(('@menu', '@small')):
+                missing.append(name)
+            continue
+        mark = stamp(path, options)
+        if was and was['stamp'] == mark and not force:
+            done[name] = (sheet, before(was), was['data'], before(was['scarf']) if 'scarf' in was else None, mark)
+        else:
+            todo.append((name, path, sheet, options, mark))
+    print(f'{len(todo)} to cut, {len(done)} unchanged, {len(missing)} without a picture yet')
+    with Pool(4) as pool:
+        for (name, _, sheet, _, mark), (_, sprite, data, scarf) in zip(todo, pool.imap(make, [t[:4] for t in todo], 4)):
+            colours = len(np.unique(np.array(sprite)[np.array(sprite)[..., 3] > 0][:, :3], axis=0))
+            print(f"  {name}: {sprite.width} x {sprite.height}, {colours} colours{', muzzle guessed: add it to the table' if data.pop('guess', False) else ''}")
+            done[name] = (sheet, sprite, data, scarf, mark)
+    seen, lock, sheets = {}, {}, {}
+    grounds = worlds(base, missing, old, seen)
+    for name, (sheet, sprite, data, scarf, mark) in done.items():
+        sheets.setdefault(sheet, []).append((name, sprite))
+        if scarf:
+            sheets[sheet].append((f'{name}~scarf', scarf))
+        lock[name] = dict(stamp=mark, data=data)
+    (OUT / 'sheets').mkdir(parents=True, exist_ok=True)
+    wanted = set()
+    compare(done)
+    # Frames become files of their own, so that a style sheet can use them as borders.
+    (OUT / 'frames').mkdir(exist_ok=True)
+    for name, sprite in sheets.pop('frames', []):
+        sprite.save(OUT / 'frames' / f"{name.split('/')[1]}.png", optimize=True)
+        lock[name].update(sheet='frames', box=[0, 0, sprite.width, sprite.height])
+    for sheet, pictures in sorted(sheets.items()):
+        for n, page in enumerate(pack(pictures)):
+            title = sheet if n == 0 else f'{sheet}-{n + 1}'
+            wanted.add(title)
+            canvas = Image.new('RGBA', (max(x + p.width for _, x, _, p in page), max(y + p.height for _, _, y, p in page)))
+            for name, x, y, p in page:
+                canvas.paste(p, (x, y))
+                place = dict(sheet=title, box=[x, y, p.width, p.height])
+                if name.endswith('~scarf'):
+                    lock[name[:-6]]['scarf'] = place
+                else:
+                    lock[name].update(place)
+            canvas.save(OUT / 'sheets' / f'{title}.png', optimize=True)
+            sheets[sheet] = pictures
+    for stale in (OUT / 'sheets').glob('*.png'):
+        if stale.stem not in wanted:
+            stale.unlink()
+    LOCK.write_text(json.dumps({**lock, **seen}, indent=0, sort_keys=True) + '\n')
+    lines = []
+    for name, e in sorted(lock.items()):
+        if e['sheet'] == 'frames':
+            continue
+        d = e['data']
+        extra = ''.join(f", {k}: {json.dumps(d[k])}" for k in ('faces', 'belt', 'muzzle', 'lamp', 'soot') if k in d)
+        if 'scarf' in e:
+            extra += f", scarf: {{ sheet: '{e['scarf']['sheet']}', box: {json.dumps(e['scarf']['box'])}, at: {json.dumps(d['scarf'][:2])}, side: {d['scarf'][2]} }}"
+        lines.append(f"  '{name}': {{ sheet: '{e['sheet']}', box: {json.dumps(e['box'])}, pivot: {json.dumps(d['pivot'])}{extra} }},")
+    (OUT / 'manifest.ts').write_text(
+        "// Written by tools/sprites/build.py. Do not edit: change tools/sprites/table.py and run it again.\n"
+        "import type { PixelSprite, World } from './types';\n\n"
+        "export const SPRITES: Readonly<Record<string, PixelSprite>> = {\n" + '\n'.join(lines) + '\n};\n\n'
+        "/** The soft background of each world, five stages each. */\n"
+        "export const WORLDS: Readonly<Record<number, World>> = {\n" + '\n'.join(grounds) + '\n};\n')
+    print('No picture yet: ' + ', '.join(missing) if missing else 'Everything in the table has a picture.')
+
+
+if __name__ == '__main__':
+    main()

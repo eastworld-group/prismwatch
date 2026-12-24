@@ -13,6 +13,7 @@ import type { Effects } from './effects';
 import type { Enemies } from './enemies';
 import { AMBER, clamp, extent, type Layers, lerp, RED, settings, WHITE } from './paint';
 import { type Pose, Rig } from './rig';
+import { paintPixelBoss } from './pixelFoes';
 import { BOSS_TINT, ease, paintBoss } from './rigs';
 import { Traits } from './traits';
 import type { Lettering } from './text';
@@ -66,6 +67,9 @@ export class Bosses {
   /** A knock from a stopped attack, in units, and the tilt that comes with it. */
   private knock = 0;
   private roll = 0;
+  /** A short jolt away from the finger. */
+  private jerk = 0;
+  private jerkX = 1;
   private trail = 1;
   private barIn = 0;
   private radius = 90;
@@ -78,6 +82,10 @@ export class Bosses {
   /** 1, or less for the small boss in the middle of a stage. */
   private size = 1;
   private smoke = 0;
+  /** The last warning and where its marks were drawn, for the moment it gets through. */
+  private last: BossState['attack'] = null;
+  private lastX = 0;
+  private lastY = 0;
   private faces = 0;
 
   constructor(private readonly atlas: Atlas, private readonly layers: Layers, private readonly effects: Effects, private readonly arcs: Arcs, private readonly text: Lettering, private readonly stage: Stage) {
@@ -89,6 +97,7 @@ export class Bosses {
     };
     this.traits = new Traits(this.rig, effects);
     this.warnings = new Warnings(atlas, layers, effects);
+    this.warnings.onDone = () => stage.hold(0.05);
     this.taps = new TapFeedback(this.warnings, text);
     this.shout = new Shout(atlas, layers, text);
   }
@@ -117,6 +126,9 @@ export class Bosses {
     this.rig.scale = this.size; this.rig.begin(); this.rig.x = 270; this.rig.y = y; this.rig.shade = WHITE;
   }
 
+  /** The pixel sprite, or the older drawing while there is none. */
+  private body(boss: BossId, calm: boolean): void { if (!paintPixelBoss(boss, this.rig, this.pose, calm, this.pose.strike > 0.3 || (this.card > 0.3 && this.card < 1.2 && !this.small))) paintBoss(boss, this.rig, this.pose); }
+
   get small(): boolean { return this.size < 1; }
 
   /** The small one comes along with the wave, without a card. */
@@ -135,7 +147,8 @@ export class Bosses {
     const { x, y } = e, tint = e.on === 'spot' ? AMBER : 0xff7566;
     this.taps.tap(e);
     this.effects.pop(this.atlas.ring, x, y, 0.32, calm ? 0.54 : 1.1, 0.3, tint, 1, 0.08, this.layers.warn);
-    if (!calm) this.effects.shatter(x, y, 6, 335, 0.58, 0xffd896, this.layers.warn);
+    if (!calm) { this.effects.shatter(x, y, 6, 335, 0.58, 0xffd896, this.layers.warn); this.effects.squares(x, y, 9, 300, 0xffe9a0, this.layers.warn); }
+    this.jerk = 1; this.jerkX = x > this.rig.x ? -1 : 1;
   }
 
   combo(step: 0 | 1 | 2): void {
@@ -177,6 +190,7 @@ export class Bosses {
     }
     const attack = this.boss ? attackOf(this.boss, id) : undefined, hit = attack?.hit ?? { damage: 1 };
     this.pose.strike = 1;
+    this.warnings.missed(this.last, this.lastX, this.lastY);
     if (hit.damage) {
       const to = clamp(lerp(attack?.rule === 'part' ? 2 * rig.x - at.x : at.x, 270, 0.35), 60, FIELD_W - 60);
       // A pot pours from its lip, on the other side of the mark that holds it back.
@@ -251,6 +265,7 @@ export class Bosses {
       const share = slot < 0 ? 0 : clamp(pool.hp[slot]! / (pool.maxHp[slot]! || 1), 0, 1), cold = slot >= 0 && pool.slow[slot]! < 0.98, shield = slot < 0 ? 0 : pool.shield[slot]!;
       const attack = now.attack, stunned = now.stunned > 0;
       if (attack && attack.id !== this.attackId) { this.attack = (attackOf(now.boss, attack.id)?.name ?? words(attack.id)).toUpperCase(); this.faces = now.second ? 1 : 0; }
+      if (attack) this.last = attack;
       this.attackId = attack?.id ?? null;
       pose.attack = this.attackId; pose.wind = attack ? clamp(attack.tick / attack.warnTicks, 0, 1) : ease(pose.wind, 0, dt, 9);
       pose.strike = Math.max(0, pose.strike - dt * 2.2); pose.stun = ease(pose.stun, stunned ? 1 : 0, dt, 8); pose.health = share;
@@ -265,8 +280,10 @@ export class Bosses {
       this.knock = ease(this.knock, 0, dt, 5); this.roll = ease(this.roll, 0, dt, 3.4);
       const tense = calm || !settings.shake ? 0 : (attack ? pose.wind * pose.wind : 0) + (now.last ? 1.25 : 0);
       rig.x = x + Math.sin(time * 83) * tense * 2.6; rig.y = y + Math.sin(time * 1.7) * 4 - this.knock * 30 + pose.stun * 9 + Math.sin(time * 71) * tense * 1.6;
+      this.jerk = Math.max(0, this.jerk - dt * 7);
+      if (!calm && this.jerk > 0.3) { rig.x += this.jerkX * 4; rig.y -= 3; }
       const lean = calm ? 0 : pose.drift * (this.move === 'dash' ? 0.2 : 0.11) + clamp(this.vy * 0.018, -0.08, 0.08);
-      rig.rotation = lean + this.roll * 0.24 + pose.stun * Math.sin(time * 2.6) * 0.05; rig.scale = this.size * (1 + this.knock * 0.05); rig.flash = position.flash * 0.5;
+      rig.rotation = lean + this.roll * 0.24 + pose.stun * Math.sin(time * 2.6) * 0.05; rig.scale = this.size * (1 + this.knock * 0.05); rig.flash = Math.max(position.flash * 0.5, this.jerk);
       rig.shade = pose.stun > 0.5 ? 0xb9c0da : cold ? 0xc4e6ff : WHITE;
       const tint = now.last ? RED : BOSS_TINT[now.boss];
       rig.heat = 0;
@@ -278,12 +295,13 @@ export class Bosses {
       }
       this.layers.under.sprite(this.atlas.glow, rig.x, rig.y, this.radius / 21, this.radius / 26, 0, pose.stun > 0.5 ? AMBER : tint, 0.4 + pose.second * 0.2 + pose.stun * 0.3);
       this.traits.draw(state, pose, this.radius, shield, dt, calm);
-      rig.begin(); paintBoss(now.boss, rig, pose);
+      rig.begin(); this.body(now.boss, calm);
       this.wounds(now.last ? 0 : share, time, dt);
       if (pose.stun > 0.05) this.stars(time, pose.stun);
       if (this.caption > 0 && !attack) {
         this.text.write(this.layers.marks, 'STOPPED!', clamp(rig.x, 90, FIELD_W - 90), rig.y + this.radius + 26, 0.62, 0xffe07a, Math.min(1, this.caption / 0.18));
       }
+      this.lastX = x - px; this.lastY = y - py;
       this.warnings.draw(now, state.aim, rig.x, rig.y, this.radius, x, x - px, y - py, time, dt, calm);
       if (this.small) this.tag(share, dt); else this.bar(share, stunned, attack !== null, time, dt, now.trait.learned, calm, now.last);
     } else if (this.end >= 0 && known) this.finale(known, dt);
@@ -334,7 +352,7 @@ export class Bosses {
     rig.y = lerp(this.fromY, -extent.sky - 170, lift * lift) + Math.sin(turn * Math.PI) * 16;
     rig.rotation = side * (calm ? 0.15 : turn * (Math.PI * 2 + 0.17));
     pose.turn = Math.cos(turn * Math.PI); pose.t += dt;
-    rig.begin(); paintBoss(boss, rig, pose);
+    rig.begin(); this.body(boss, calm);
     if (lift > 0) for (const dir of [-1, 1]) {
       const x = rig.x + dir * 26, y = rig.y + 45;
       layers.foeLight.sprite(atlas.flame, x, y + 29, 0.85, 2.4, Math.PI, 0xff963a, 1);
@@ -367,7 +385,7 @@ export class Bosses {
       rig.x = this.fromX + laugh * 6;
       rig.y = lerp(this.fromY, -extent.sky - 240, rise * rise) + 38 * pose.strike + laugh * 10;
       rig.rotation = laugh * 0.09; rig.flash = 0;
-      rig.begin(); paintBoss(boss.boss, rig, pose);
+      rig.begin(); this.body(boss.boss, calm);
     }
     // Each bank goes dark just behind the short travelling along the wall.
     for (let i = 0; i < 15; i++) {
@@ -478,7 +496,7 @@ export class Bosses {
       rig.x += Math.sin(t * 97) * 5 * f; rig.y += Math.sin(t * 83) * 4 * f + f * 16;
       pose.t += t * 2;
       layers.under.sprite(atlas.glow, x, y, 4 + f * 5, 4 + f * 5, 0, tint, 0.5 + f * 0.5);
-      rig.begin(); paintBoss(boss, rig, pose);
+      rig.begin(); this.body(boss, false);
       for (let i = 0; i < 9; i++) { const a = i * 0.698 + t * 0.5 + (i % 2) * 0.3, long = (90 + 520 * f) * clamp(f * 9 - i * 0.8, 0, 1); if (long > 90) layers.foeLight.line(atlas.soft, x, y, x + Math.cos(a) * long, y + Math.sin(a) * long, 12, 60 * f + 10, i % 3 ? 0xffd9a0 : tint, 0.95, 0); }
       layers.foeLight.sprite(atlas.glow, x, y, 1 + f * 4, 1 + f * 4, 0, 0xffe6c0, f);
       rig.x = x; rig.y = y;
@@ -506,7 +524,7 @@ export class Bosses {
       this.shout.say('DESTROYED', 430, 0xffe07a, 1.8);
     }
     const after = t - BURN;
-    rig.apart = after + 0.02; rig.begin(); paintBoss(boss, rig, pose);
+    rig.apart = after + 0.02; rig.begin(); this.body(boss, false);
     if (this.small && after < 1.25) this.text.write(layers.warn, 'DESTROYED', 270, 400, labelScale(1.6), 0xffe07a, Math.min(1, after * 8, (1.25 - after) * 4), true, 2);
     // Embers rain on the city.
     if (this.next <= 0 && after < 1.6 && !this.small) { this.next = 0.045; effects.jet(rig.x + (Math.random() - 0.5) * 420, rig.y + Math.random() * 240, 2, 420, 1.2, 5, Math.random() < 0.5 ? AMBER : tint, Math.PI / 2, 0.8); }

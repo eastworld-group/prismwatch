@@ -615,9 +615,10 @@ describe('the aim line', () => {
   it('runs from the gun through the aim point', () => {
     const { layers, seen } = board(), { gun } = TUNING, at = { x: gun.x + Math.sin(0.5) * 500, y: gun.y - Math.cos(0.5) * 500 };
     new Aim(atlas, layers).draw({ ...at, auto: false, handUntil: 0 }, gun, false, true, false, 0, 0.016);
-    const start = seen['under']!.filter((q) => q.pic === 'soft').at(-1)!;
+    const dashes = [...seen['under']!, ...seen['light'] ?? []].filter((q) => q.pic === 'solid' && q.y < gun.y - 60);
     expect(angleTo(at.x, at.y)).toBeCloseTo(0.5, 2);
-    expect((start.x - gun.x) / (gun.y - start.y)).toBeCloseTo(Math.tan(0.5), 2);
+    expect(dashes.length).toBeGreaterThan(5);
+    for (const d of dashes) expect(Math.abs((d.x - gun.x) / (gun.y - d.y) - Math.tan(0.5))).toBeLessThan(0.05);
   });
 });
 

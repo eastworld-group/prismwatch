@@ -1,15 +1,17 @@
 import Phaser from 'phaser';
+import { lookOf } from '../../art/pixel/looks';
 import { getOutfitArt, outfitKey } from '../../art/registry';
 import { FIELD_H, FIELD_W } from '../../contracts/ids';
 import type { GameView, Outfit } from '../../contracts/view';
 import { lookNamed } from './city';
 import { clamp, settings } from './paint';
+import { backing } from './pixels';
 import { BattleScene, type Costume } from './scene';
 
-const costume = (outfit: Outfit, look: string): Costume => {
+const costume = (outfit: Outfit, look: string, stage: number | null): Costume => {
   // In battle the weapons are bolted on one by one, as the run hands them out.
   const bare: Outfit = { ...outfit, weapons: [] };
-  return { art: getOutfitArt(bare), key: outfitKey(bare), partner: outfit.partner, look: lookNamed(look) };
+  return { art: getOutfitArt(bare), key: outfitKey(bare), partner: outfit.partner, look: lookNamed(look), rusty: lookOf(outfit), stage };
 };
 /** Shown until the first `prepare`. */
 const BARE: Outfit = {
@@ -27,24 +29,35 @@ export function setViewSettings(next: { readonly shake?: boolean; readonly flash
 }
 
 /** Draws the battle inside `parent`, a box between 9:16 and 9:20. It asks for a frame through `onFrame`. */
-export function createGameView(parent: HTMLElement, behindMenu = false): GameView & { show(): void; hide(): void; wake(): void; readonly quads: Readonly<Record<string, number>> } {
-  // Above 2 the extra pixels cost graphics memory and are hard to see.
+export function createGameView(parent: HTMLElement, behindMenu = false): GameView & { prepare(outfit: Outfit, look: string, stage?: number): Promise<void>; show(): void; hide(): void; wake(): void; readonly quads: Readonly<Record<string, number>> } {
+  // How fine the soft drawings are painted. Above 2 it costs graphics memory and is hard to see. The canvas itself is as fine as the screen.
   const ratio = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2);
   let game: Phaser.Game | null = null, scene: BattleScene | null = null;
   let done!: () => void, failed!: (error: unknown) => void;
   const ready = new Promise<void>((resolve, reject) => { done = resolve; failed = reject; });
 
   let covered = behindMenu, fitting = false;
+  /** One pixel of the canvas is one pixel of the screen, or a whole share of it, so the sprites stay even. */
+  function fit() {
+    if (!game) return;
+    const box = parent.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    if (!box.width || !box.height) return;
+    const device = Math.max(1, Math.round(box.width * dpr)), width = backing(device / dpr, dpr), k = width / device, height = Math.round(Math.round(box.height * dpr) * k);
+    if (game.scale.width !== width || game.scale.height !== height) game.scale.resize(width, height);
+    const { style } = game.canvas, left = (Math.round(box.left * dpr) - box.left * dpr) / dpr, top = (Math.round(box.top * dpr) - box.top * dpr) / dpr;
+    style.width = `${device / dpr}px`; style.height = `${height / k / dpr}px`;
+    style.transform = left || top ? `translate(${left}px, ${top}px)` : '';
+  }
   // Phaser 4 wakes with a synchronous tick. Discard time spent reading the menu.
   function wake() {
     if (!game || covered || game.loop.running || document.hidden) return;
     fitting = true;
-    if (game.scale.getParentBounds()) game.scale.refresh();
+    fit();
     fitting = false;
     game.loop.resetDelta();
     game.loop.wake();
   }
-  const sizes = new ResizeObserver(wake);
+  const sizes = new ResizeObserver(() => { if (!game || game.loop.running) { fitting = true; fit(); fitting = false; } else wake(); });
   const view = {
     wake,
     show() { covered = false; wake(); },
@@ -54,9 +67,9 @@ export function createGameView(parent: HTMLElement, behindMenu = false): GameVie
     /** Quads drawn in the last frame by layer, for the test page. */
     get quads() { return scene?.quads ?? {}; },
     get fps() { return game?.loop.actualFps ?? 0; },
-    async prepare(outfit: Outfit, look: string) {
+    async prepare(outfit: Outfit, look: string, stage?: number) {
       await ready;
-      await scene?.dress(costume(outfit, look));
+      await scene?.dress(costume(outfit, look, stage ?? null));
     },
     reset() {
       scene?.reset();
@@ -70,7 +83,7 @@ export function createGameView(parent: HTMLElement, behindMenu = false): GameVie
     },
   };
 
-  scene = new BattleScene(costume(BARE, 'night'), ratio, {
+  scene = new BattleScene(costume(BARE, 'night', 1), ratio, {
     frame: (seconds) => {
       const frame = view.onFrame?.(seconds) ?? null;
       // sleep cancels the next request, leaving this frame to finish rendering.
@@ -79,6 +92,7 @@ export function createGameView(parent: HTMLElement, behindMenu = false): GameVie
     },
     ready: () => {
       if (!game) return;
+      fit();
       if (covered) game.loop.sleep();
       sizes.observe(parent);
       // Phaser empties the canvas whenever the window changes, even at the same size.
@@ -95,8 +109,8 @@ export function createGameView(parent: HTMLElement, behindMenu = false): GameVie
       type: Phaser.WEBGL,
       parent,
       backgroundColor: '#07161a',
-      // The field always fits. A taller box gives more sky, which the scene puts above the field.
-      scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.NO_CENTER, width: FIELD_W * ratio, height: FIELD_H * ratio, expandParent: false },
+      // `fit` sizes it. A taller box gives more sky, which the scene puts above the field.
+      scale: { mode: Phaser.Scale.NONE, autoCenter: Phaser.Scale.NO_CENTER, width: FIELD_W * ratio, height: FIELD_H * ratio, expandParent: false },
       // Boot starts the loop immediately after this callback. Decode the art without drawing Home.
       callbacks: { postBoot: game => { if (covered) queueMicrotask(() => game.loop.sleep()); } },
       autoFocus: false,

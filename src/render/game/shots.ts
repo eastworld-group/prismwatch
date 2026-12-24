@@ -1,5 +1,7 @@
 import type { Point } from '../../contracts/art';
 import type { EntityId, WeaponId } from '../../contracts/ids';
+import { BLADES, BOULDERS, long, shotPic, sized } from './pixelFoes';
+import { fine, grid } from './pixels';
 import { PROJECTILE_KINDS, type ProjectilePool, type SimState } from '../../contracts/sim';
 import { TUNING } from '../../data/tuning';
 import { CARDS } from '../../data/cards';
@@ -73,6 +75,9 @@ export function weaponNumber({ weapons, config, cards }: Readonly<SimState>, wea
 
 interface ShotView { id: EntityId; target: EntityId; kind: number; x: number; y: number; turn: number; age: number; fade: number; /** From the robot's gun, not from the wall. */ own: boolean; partner: boolean; offsetX: number; offsetY: number; n: number; head: number; readonly tx: Float32Array; readonly ty: Float32Array }
 
+/** Spinning things turn in sixteen clear steps. */
+export const turned = (turn: number) => Math.round(turn / (Math.PI / 8)) * (Math.PI / 8);
+
 export class Shots {
   // Reindex the previous frame by id. The sim swaps slots as shots land.
   private readonly heads = new Int32Array(TUNING.maxProjectiles);
@@ -91,6 +96,8 @@ export class Shots {
   roll = 96;
   splash = ROCKET_RADIUS;
   gravity = GRAVITY;
+  /** 1 to 4: which rocket fits the tier of the weapon. */
+  rocket = 1;
   quiet = false;
   calm = false;
   // Working copy of one trail, tail first.
@@ -102,6 +109,8 @@ export class Shots {
   }
 
   sizeFrom(state: Readonly<SimState>): void {
+    const tier = state.config.gunTier ?? 1;
+    this.rocket = tier < 3 ? 1 : tier < 5 ? 2 : tier < 7 ? 3 : 4;
     this.blade = weaponNumber(state, 'buzz-blade', 'width') || 48;
     this.roll = weaponNumber(state, 'siege-rocket', 'roll') || 96;
     this.splash = weaponNumber(state, 'siege-rocket', 'splash') || ROCKET_RADIUS;
@@ -188,11 +197,13 @@ export class Shots {
         // Wall guns have their own blasts and never inherit the handheld rocket's size.
         const wall = source && source[i]! >= WEAPONS.length;
         const size = heavy && !wall ? rocketScale(width || this.splash) : v.kind === MINI ? 0.52 : big ? WORLD * 2.2 : WORLD;
-        const flame = size * flick, back = size * 19;
+        const name = heavy ? `rocket-${wall ? 1 : this.rocket}` : 'missile', pixel = shotPic(name, v.turn);
+        const flame = size * flick, back = pixel ? long(name) / 2 - 1 : size * 19;
         const bx = x - Math.sin(v.turn) * back, by = y + Math.cos(v.turn) * back;
         layers.trails.sprite(atlas.flame, bx, by, (big ? 0.66 : 0.5) * size, 0.4 * flame, v.turn + Math.PI, 0xffad35, 1);
         if (!quiet || big || heavy) layers.trails.sprite(atlas.glow, bx, by, 0.28 * flame, 0.47 * flame, v.turn, 0xfff7b0, 0.92);
-        layers.shots.sprite(body, x, y, size, size, v.turn, WHITE, 1);
+        if (pixel) layers.shots.sprite(pixel, fine(x), fine(y), grid.unit, grid.unit, 0, WHITE, 1);
+        else layers.shots.sprite(body, x, y, size, size, v.turn, WHITE, 1);
       } else if (v.kind === BOUNCE) {
         const tx = x - Math.sin(v.turn) * 34, ty = y + Math.cos(v.turn) * 34;
         layers.trails.line(atlas.soft, tx, ty, x, y, 3, 16, 0xff8d2c, 0, 1);
@@ -213,18 +224,24 @@ export class Shots {
         const across = width || this.blade, k = across / 48, speed = Math.hypot(vx, vy) || 1, tail = Math.min(110, speed * 4.5), tx = x - (vx / speed) * tail, ty = y - (vy / speed) * tail, spin = v.age * 26 + id;
         layers.trails.line(atlas.soft, tx, ty, x, y, 26 * k, 62 * k, look.tint, 0, 0.8); layers.trails.line(atlas.soft, tx, ty, x, y, 14 * k, 30 * k, look.hot, 0, 0.6);
         layers.trails.sprite(atlas.glow, x, y, 0.95 * k, 0.95 * k, 0, look.tint, 0.7);
-        layers.shots.sprite(bladePic(atlas, across), x, y, k, k, spin, WHITE, 1);
+        const pixel = shotPic(sized('blade', BLADES, across), 0);
+        if (pixel) layers.shots.sprite(pixel, x, y, grid.unit, grid.unit, turned(spin), WHITE, 1);
+        else layers.shots.sprite(bladePic(atlas, across), x, y, k, k, spin, WHITE, 1);
         layers.fx.sprite(atlas.ring, x, y, 0.3 * k, 0.3 * k, 0, look.hot, 0.6);
       } else if (v.kind === BOULDER) {
         // It rolls the way it goes, and shakes dust off.
         const across = width || this.roll, k = across / 96, side = vx < 0 ? -1 : 1, puff = v.age * 5 % 1;
         if (!quiet && !width) layers.ground.sprite(atlas.smoke, x - Math.sin(id + Math.floor(v.age * 5)) * 26 * k, y + (46 + puff * 34) * k, (0.9 + puff) * k, (0.9 + puff) * k, id, 0xb79a7e, 0.55 * (1 - puff) * settings.effects);
-        layers.shots.sprite(across >= 86 ? atlas.armouredRock : body, x, y, k, k, side * v.age * 7, WHITE, 1);
+        const pixel = shotPic(sized('boulder', BOULDERS, across * 0.85), 0);
+        if (pixel) layers.shots.sprite(pixel, x, y, grid.unit, grid.unit, turned(side * v.age * 7), WHITE, 1);
+        else layers.shots.sprite(across >= 86 ? atlas.armouredRock : body, x, y, k, k, side * v.age * 7, WHITE, 1);
       } else if (v.kind === CHARGE && v.own) {
         // The main gun throws a black hole: a dark ball in a bright rim, with two rings that turn against each other.
         const k = this.gravity / GRAVITY, beat = k * (1 + 0.06 * Math.sin(v.age * 14));
         layers.trails.sprite(atlas.glow, x, y, 1.5 * beat, 1.5 * beat, 0, 0x9a5cff, 0.9);
         layers.shots.sprite(atlas.glow, x, y, 0.75 * k, 0.75 * k, 0, 0x0a0418, 1); layers.shots.sprite(atlas.glow, x, y, 0.6 * k, 0.6 * k, 0, 0x0a0418, 1);
+        const pixel = shotPic('charge', 0);
+        if (pixel) layers.shots.sprite(pixel, x, y, grid.unit, grid.unit, turned(-v.age * 6), WHITE, 1);
         layers.fx.sprite(atlas.ring, x, y, 0.36 * beat, 0.36 * beat, 0, 0xf0dcff, 0.95);
         layers.fx.sprite(atlas.ring, x, y, 0.78 * k, 0.2 * k, v.age * 5, 0xc79bff, 0.9); layers.fx.sprite(atlas.ring, x, y, 0.72 * k, 0.16 * k, 1.2 - v.age * 4, 0x8fd8ff, 0.8);
       } else if (v.kind === CHARGE) {

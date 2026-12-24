@@ -31,7 +31,7 @@ export function snapParts(meta: Meta, page: HTMLElement, before: Save['worn'], a
     if (id) meta.act({ kind: 'seen', id });
     for (const name of JOINTS[slot]) robot.querySelector(`[data-part="${name}"]`)?.classList.add('pm-fit-part');
     // The core shares the body layer. Fly its own drawing over the furnace.
-    if (slot === 'core') {
+    if (slot === 'core' && robot.querySelector('svg')) {
       const core = itemArt(item).querySelector('svg')!;
       core.classList.add('pm-fit-part');
       const { x, y } = getOutfitArt(outfit).badge!;
