@@ -2,7 +2,7 @@ import './ui/page.css';
 import type { RunConfig, StageId, UiSound } from './contracts';
 import { createAudio } from './audio';
 import { STAGES } from './data';
-import { Session } from './game/session';
+import { Session, WIN_SECONDS } from './game/session';
 import { createMeta } from './meta';
 import { releaseHistory } from './meta/history';
 import { clearRun, loadRun, storeRun, type StoredRun } from './meta/run';
@@ -80,9 +80,10 @@ async function start(): Promise<void> {
     settings();
     const view = render.createGameView(stage, true);
     try { await view.ready; } catch (error) { graphics = false; view.destroy(); throw error; }
+    let reveal: (() => void) | undefined, remaining = 0;
     const session = new Session({
-      createSim, newRun, settings: () => ({ speed: meta.save.settings.speed }),
-      onSettings: ({ speed }) => { meta.act({ kind: 'settings', settings: { speed } }); },
+      createSim, newRun, settings: () => meta.save.settings,
+      onSettings: (settings) => { meta.act({ kind: 'settings', settings }); },
       onSnapshot: (run) => {
         if (!live || !keeps) return;
         // Another tab may have left a newer run there.
@@ -92,7 +93,22 @@ async function start(): Promise<void> {
         kept = storeRun(storage, waiting) || (releaseHistory(storage) && storeRun(storage, waiting));
         status();
       },
-      onFrame: (frame) => {
+      onFrame: (frame, seconds) => {
+        // Count only frames the view gets to paint, even if the phone slept.
+        if (reveal && (remaining -= seconds) <= 0) {
+          const show = reveal;
+          reveal = undefined;
+          show();
+          return;
+        }
+        if (meta.save.settings.vibration && navigator.vibrate) {
+          let buzz = 0;
+          for (const e of frame.events) {
+            if (e.kind === 'boss-tap') buzz = Math.max(buzz, e.on === 'spot' ? 22 : 10);
+            if (e.kind === 'boss-combo') buzz = 32 + e.step * 12;
+          }
+          if (buzz) navigator.vibrate(buzz);
+        }
         audio.frame(frame);
         if (!menu.visible) audio.setScene(frame.state.boss ? 'boss' : 'battle');
       },
@@ -100,12 +116,12 @@ async function start(): Promise<void> {
         live = false;
         // Paid once, whatever happens in other tabs. Test pages repeat one seed.
         const rewards = meta.finish(result, test ? undefined : result.config.seed);
-        // A dying boss gets its moment before the numbers come.
-        window.setTimeout(() => {
+        remaining = result.won ? WIN_SECONDS : 2.7;
+        reveal = () => {
           view.hide(); audio.setScene('menu');
           if (rewards) menu.showResult(result, rewards);
           else { menu.showHome(); notice('That run has already ended.'); }
-        }, result.won ? 3400 : 1500);
+        };
       },
       onLeave: () => { live = false; view.hide(); audio.setScene('menu'); menu.showHome(); },
     });

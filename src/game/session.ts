@@ -1,9 +1,12 @@
-import type { Command, CommandBody, CreateSim, GameUi, GameView, RenderFrame, Replay, RunConfig, RunResult, Sim, SimEvent, Speed, UiActions } from '../contracts';
+import type { Command, CommandBody, CreateSim, GameUi, GameView, RenderFrame, Replay, RunConfig, RunResult, Sim, SimEvent, SimState, Speed, UiActions } from '../contracts';
 import { FixedClock } from '../render/clock';
 import { outfit, power } from '../meta/config';
 import { BattleLog, recordRun, reopenRun, type HistoryRun, type HistorySnapshot } from '../meta/history';
 import { loadSave, type Box } from '../meta/save';
 import { REPLAY_VERSION } from '../meta/run';
+
+/** Includes the two hit stops in the 3.4 second explosion and a possible preceding hold. */
+export const WIN_SECONDS = 3.9;
 
 // Access localStorage only inside guarded Box calls, including the property lookup.
 const device: Box = { getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) };
@@ -13,15 +16,15 @@ export interface SessionOptions {
   readonly createSim: CreateSim;
   readonly newRun: () => RunConfig;
   /** Read at the start of every run, since the player can change them in the menu. */
-  readonly settings: () => { readonly speed: Speed };
+  readonly settings: () => { readonly speed: Speed; readonly autoAim?: boolean };
   /** Called once when a run is won or lost. */
   readonly onResult: (result: RunResult) => void;
   readonly onLeave: () => void;
   /** Includes the initial wave during construction. Ignore snapshots while showing Home. */
   readonly onSnapshot?: (run: HistorySnapshot | null) => void;
   /** Every frame, for sound. The events are borrowed. */
-  readonly onFrame?: (frame: RenderFrame) => void;
-  readonly onSettings?: (settings: { speed: Speed }) => void;
+  readonly onFrame?: (frame: RenderFrame, seconds: number) => void;
+  readonly onSettings?: (settings: { speed: Speed; autoAim: boolean }) => void;
 }
 
 /**
@@ -35,7 +38,10 @@ export class Session {
   private readonly storage: Box;
   private readonly clock = new FixedClock();
   private speed: Speed = 1;
+  private autoAim = true;
   private paused = false;
+  private interlude: { left: number; field: Readonly<SimState>; canvas: Readonly<SimState> } | null = null;
+  private defeat: Readonly<SimState> | null = null;
   private seq = 0;
   private commands: Command[] = [];
   private readonly events: SimEvent[] = [];
@@ -52,18 +58,19 @@ export class Session {
 
   readonly actions: UiActions = {
     send: (body) => {
-      if (this.restoring || this.left) return;
+      if (this.restoring || this.left || this.interlude || this.resultShown) return;
       if (body.kind === 'speed') return this.actions.setSpeed(body.speed);
       this.send(body);
+      if (body.kind === 'auto-aim') { this.autoAim = body.enabled; this.saved(); }
     },
     setSpeed: (speed) => {
-      if (this.restoring || this.left || speed === this.speed) return;
+      if (this.restoring || this.left || this.interlude || this.resultShown || speed === this.speed) return;
       this.speed = speed;
       this.send({ kind: 'speed', speed });
       this.saved();
     },
     setPaused: (paused) => {
-      if (this.restoring || this.left) return;
+      if (this.restoring || this.left || this.resultShown) return;
       this.paused = paused;
       this.clock.reset();
       if (paused) this.snapshot();
@@ -102,7 +109,7 @@ export class Session {
   }
 
   get state() {
-    return this.sim.state;
+    return this.interlude?.field ?? this.sim.state;
   }
 
   get hash(): number {
@@ -116,13 +123,13 @@ export class Session {
   }
 
   private remember(result?: RunResult, waiting?: number) {
-    const { config, wave, enemies, boss } = this.state;
+    const { config, wave, enemies, boss } = this.sim.state;
     const { taken, seconds } = this.log;
     const at = !config.endless && boss && !boss.mini ? enemies.id.indexOf(boss.id) : -1;
     const bossLeft = result ? result.bossLeft ?? null : at < 0 ? null : enemies.hp[at]! / enemies.maxHp[at]!;
     recordRun(this.storage, { ...this.gear, stage: config.stage, endless: config.endless, robot: config.robot,
       main: config.loadout[0]!, won: !!result?.won, left: !result, wave, bossLeft, seconds, speed: this.speed,
-      taken, passed: this.log.passedAtExit(this.state),
+      taken, passed: this.log.passedAtExit(this.sim.state),
       hurtBy: result?.hurtBy, damageByWeapon: result?.damageByWeapon }, waiting);
   }
 
@@ -142,7 +149,7 @@ export class Session {
     try {
       const { state } = sim, discarded: SimEvent[] = [];
       const log = new BattleLog();
-      let speed: Speed = 1, index = 0;
+      let speed: Speed = 1, autoAim = true, index = 0;
       let deadline = performance.now() + 10;
       while (state.tick < run.tick || index < run.commands.length) {
         if (performance.now() >= deadline) {
@@ -156,6 +163,7 @@ export class Session {
           sim.send(command);
           index++;
           if (command.kind === 'speed') speed = command.speed;
+          if (command.kind === 'auto-aim') autoAim = command.enabled;
           // Draft actions apply immediately. Combat inputs at the saved tick stay queued.
           if (!draft) continue;
         } else if (state.phase !== 'combat' || state.tick >= run.tick || (command && command.tick < state.tick)) {
@@ -174,6 +182,8 @@ export class Session {
       this.commands = [...run.commands];
       this.seq = (this.commands.at(-1)?.seq ?? -1) + 1;
       this.speed = speed;
+      this.autoAim = autoAim;
+      this.interlude = this.defeat = null;
       this.paused = true;
       this.left = false;
       this.resultShown = false;
@@ -189,7 +199,8 @@ export class Session {
   private begin(): void {
     this.left = false;
     this.restoring = null;
-    ({ speed: this.speed } = this.options.settings());
+    this.interlude = this.defeat = null;
+    ({ speed: this.speed, autoAim: this.autoAim = true } = this.options.settings());
     this.sim = this.options.createSim(this.options.newRun());
     this.launchGear();
     this.log = new BattleLog();
@@ -200,13 +211,12 @@ export class Session {
     this.resultShown = false;
     this.clock.reset();
     this.send({ kind: 'speed', speed: this.speed });
-    // The robot always fights by itself. A finger on the sky turns the gun for a moment.
-    this.send({ kind: 'auto-aim', enabled: true });
+    this.send({ kind: 'auto-aim', enabled: this.autoAim });
     this.snapshot();
   }
 
   private saved(): void {
-    this.options.onSettings?.({ speed: this.speed });
+    this.options.onSettings?.({ speed: this.speed, autoAim: this.autoAim });
   }
 
   private send(body: CommandBody): void {
@@ -220,24 +230,49 @@ export class Session {
 
   /** False ends the frame here: a draft has opened, or a boss begins to warn and the rest must run at x1. */
   private stepOnce(command?: Command): boolean {
-    const { state } = this.sim, { wave, phase } = state, warned = !!state.boss?.attack;
+    const { state } = this.sim, { wave, phase, boss } = state, warned = !!boss?.attack;
     this.log.step(state, this.speed, command);
     this.sim.step();
     this.sim.drainEvents(this.events);
     if (state.wave !== wave || phase === 'draft' || state.phase === 'draft') this.snapshot();
-    return state.phase === 'combat' && (warned || !state.boss?.attack);
+    return state.phase === 'combat' && (!boss || !!state.boss) && (warned || !state.boss?.attack);
+  }
+
+  private exit(boss: NonNullable<SimState['boss']>): void {
+    const { state } = this.sim;
+    const death = this.events.some(e => e.kind === 'boss-death' || (e.kind === 'death' && e.id === boss.id));
+    // A draft puts Phaser to sleep. Let Rusty cheer without running banners or beams.
+    const field = { ...state, phase: 'combat' as const, draft: null };
+    this.interlude = { left: death ? (boss.mini ? 2.35 : WIN_SECONDS) : 1.45, field,
+      canvas: death ? { ...field, phase: 'won' } : field };
+  }
+
+  /** Only the killer stays on screen. A bolt also has a null enemy, but lands at its own x. */
+  private loss(state: Readonly<SimState>): Readonly<SimState> {
+    const { boss, enemies } = state;
+    if (!boss) return state;
+    const hit = this.events.find(e => e.kind === 'base-hit' && e.hp <= 0);
+    if (hit?.kind === 'base-hit' && (hit.enemy === boss.boss ||
+      (hit.enemy === null && hit.x === enemies.x[enemies.id.indexOf(boss.id)]))) return state;
+    return { ...state, boss: null };
   }
 
   private frame(seconds: number): RenderFrame {
     const state = this.sim.state;
     if (this.restoring) return { state, alpha: 1, events: [], speed: this.speed, paused: true };
-    if (!this.paused && state.phase === 'combat') {
-      // A boss warning needs a human answer, so it always runs at x1.
-      this.clock.speed = state.boss?.attack ? 1 : this.speed;
+    const elapsed = this.paused ? 0 : Math.min(seconds, 0.05);
+    if (this.interlude && (this.interlude.left -= elapsed) <= 0) this.interlude = null;
+    if (!this.paused && !this.interlude && state.phase === 'combat') {
+      // Leave time for gestures even at x4.
+      const boss = state.boss;
+      this.clock.speed = boss?.attack ? 1 : this.speed;
       this.clock.advance(seconds, () => this.stepOnce());
+      if (boss && !state.boss && (this.sim.state.phase === 'combat' || this.sim.state.phase === 'draft')) this.exit(boss);
     } else this.clock.reset();
 
-    this.ui?.update(state, { speed: this.speed, paused: this.paused, fps: this.view?.fps ?? 0 });
+    const info = { speed: this.speed, paused: this.paused, fps: this.view?.fps ?? 0, presenting: !!this.interlude && !this.paused };
+    this.ui?.update(this.state, info);
+    if (state.phase === 'lost') this.defeat ??= this.loss(state);
     const result = !this.resultShown && (state.phase === 'won' || state.phase === 'lost') && this.sim.result();
     if (result) {
       this.resultShown = true;
@@ -245,8 +280,8 @@ export class Session {
       this.options.onResult(result);
       this.remember(result);
     }
-    const frame: RenderFrame = { state, alpha: state.phase === 'combat' && !this.paused ? this.clock.alpha : 1, events: this.takeEvents(), speed: this.speed, paused: this.paused };
-    this.options.onFrame?.(frame);
+    const frame: RenderFrame = { state: this.defeat ?? this.interlude?.canvas ?? state, alpha: !this.interlude && state.phase === 'combat' && !this.paused ? this.clock.alpha : 1, events: this.takeEvents(), speed: this.speed, paused: this.paused };
+    this.options.onFrame?.(frame, elapsed);
     return frame;
   }
 

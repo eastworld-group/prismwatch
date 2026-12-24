@@ -4,6 +4,7 @@
 // NAME: play fall landing burst volley beam elite crowd stress fusion won lost kinds foes tethers
 //       weapon&w=scorch-jet|rail-driver|arc-coil|gravity-charge|shield-pylon|siege-rocket  ground drones bolts wild core arrive
 //       boss&boss=rivetmaw&attack=clamp&half=1|2&hp=0.8&wind=0.6&lit=0.5&real=0&mini   strike|stopped (&boss &attack &half)  enter second death stun
+//       boss&spots=1&combo=7&last=1&gesture=slide|hold|order   lost&boss=rivetmaw   leave
 //       boss&trait=shell|plates|countdown|adapt|blink|descend|helpers|brood|engine|orbit (&main=weapon for adapt)
 //       road&road=quiet|storm (or another RoadId). Add &calm to preview reduced motion.
 //       skill&skill=eclipse
@@ -301,7 +302,7 @@ const road = ROADS.find(r => r.id === query.get('road')) ?? ROADS[0]!;
 const attack = [...boss.attacks, ...boss.second.attacks].find((a) => a.id === query.get('attack')) ?? boss.attacks[0]!;
 const flip = second ? -1 : 1;
 let hulk = 0;
-const mini = query.has('mini'), size = mini ? BOSS.miniSize : 1;
+const mini = scene === 'leave' || query.has('mini'), size = mini ? BOSS.miniSize : 1;
 function raise(share: number): void {
   const i = enemy(kindOf(boss.id), 270, boss.y, 1000, false, share);
   hulk = E.id[i]!;
@@ -349,8 +350,31 @@ function bossTick(t: number): void {
     }
     if (!query.has('wind')) return;
   }
+  if (scene === 'leave' && b && t === 40) {
+    emit({ tick, kind: 'boss-leave', boss: boss.id, x: E.x[0]!, y: E.y[0]! });
+    drop(E, 0); state.boss = null;
+  }
   if (scene === 'boss' && b) {
-    if (query.has('wind')) warn(num('wind', 0.6), num('lit', 0));
+    const x = E.x[0]!, y = E.y[0]!, gesture = query.get('gesture'), combo = num('combo', 0);
+    if (num('last', 0)) {
+      b.last = b.second = true;
+      if (t === 10) emit({ tick, kind: 'boss-last' });
+    }
+    if (combo) Object.assign(b.combo, { count: combo, best: combo, left: 60 });
+    if (num('spots', 0)) {
+      b.stunned = 120;
+      b.spots.splice(0, b.spots.length, ...[-1, 1].map(id => ({ id, x: x + id * 57, y, radius: 24, left: 120 - t % 120, total: 120 })));
+    }
+    if (gesture === 'slide' || gesture === 'hold' || gesture === 'order') {
+      const lit = num('lit', t % 180 / 180), count = gesture === 'order' ? 3 : 1;
+      b.attack = { id: attack.id, rule: 'all', real: 0, warnTicks: 180, tick: t % 180, marks: Array.from({ length: count }, (_, i) => ({
+        x: x + (count === 3 ? (i - 1) * 115 : 0), y: y + 135, gesture, radius: 36, open: true,
+        need: 100, lit: Math.max(0, Math.min(1, lit * count - i)) * 100,
+        path: gesture === 'slide' ? [{ x: x - 156, y: y + 154 }, { x, y: y + 100 }, { x: x + 156, y: y + 154 }] : null,
+      })) };
+      if (combo && t % 60 === 30) emit({ tick, kind: 'boss-tap', x, y: y + 135, on: 'mark', combo, amount: 78 });
+    } else if (num('spots', 0)) b.attack = null;
+    else if (query.has('wind')) warn(num('wind', 0.6), num('lit', 0));
     else { const c = t % 240; if (c === 30) emit({ tick, kind: 'boss-warning', attack: attack.id, ticks: attack.warnTicks }); if (c >= 30 && c < 180) warn((c - 30) / 150, num('lit', 0) * Math.max(0, (c - 70) / 100)); if (c === 180) { const done = num('lit', 0) >= 1; b.attack = null; b.stunned = done ? 50 : 0; emit({ tick, kind: 'boss-attack', attack: attack.id, stopped: done, x: E.x[0]!, y: E.y[0]! }); } if (b.stunned > 0) b.stunned--; }
   }
   if (scene === 'strike' || scene === 'stopped') {
@@ -394,11 +418,12 @@ const start = () => {
     });
   } else if (scene === 'foes') grid((['warden', 'splitter', 'mender', 'weaver', 'bomber'] as const).map(kindOf));
   if (scene === 'tethers') { enemy(kindOf('mender'), 150, 300, 40); enemy(H, 260, 360, 60, false, 0.5); enemy(kindOf('mender'), 420, 240, 40); enemy(S, 340, 190, 40, false, 0.4); enemy(kindOf('bomber'), 120, 180, 40); enemy(kindOf('bomber'), 400, 460, 40); enemy(kindOf('weaver'), 260, 520, 30); E.shield[enemy(kindOf('warden'), 130, 520, 60)] = 1; enemy(kindOf('splitter'), 470, 340, 60); }
+  if (scene === 'lost' && query.has('boss')) raise(num('hp', 0.17));
   if (scene === 'won' || scene === 'lost') { state.phase = scene; if (scene === 'lost') state.hp = 0; }
   if (scene === 'weapon') seeds(18, 60, 640);
   if (scene === 'ground') { patch('fire', 130, 200, 78); patch('frost', 390, 210, 90); patch('pull', 150, 470, 110); patch('mine', 380, 430, 60); patch('mine', 460, 560, 60); patch('fire', 330, 640, 60); seeds(10, 120, 600); }
   if (scene === 'drones' || scene === 'bolts' || scene === 'wild' || scene === 'skill') seeds(scene === 'wild' ? 60 : 16, 60, 640);
-  if (['boss', 'strike', 'stopped', 'stun', 'enter', 'second', 'death'].includes(scene)) { raise(num('hp', second ? 0.4 : 0.9)); if (query.has('escort')) seeds(12, 340, 640); }
+  if (['boss', 'strike', 'stopped', 'stun', 'enter', 'second', 'death', 'leave'].includes(scene)) { raise(num('hp', num('last', 0) ? 0.16 : second ? 0.4 : 0.9)); if (query.has('escort')) seeds(12, 340, 640); }
 };
 start();
 

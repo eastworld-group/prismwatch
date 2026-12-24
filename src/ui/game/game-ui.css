@@ -105,6 +105,9 @@
 /* ---------- Bottom corners ---------- */
 /* Panels take the whole screen's attention: nothing dimmed shows through. */
 .pw-bottom[inert], .pw-top:has(.pw-pause[inert]) { visibility: hidden; }
+.pw-sky { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+.pw-aim { color: var(--lamp); font-size: clamp(13px, 3.6cqw, 17px); }
+.pw-aim[aria-pressed=true] { color: #85e4ee; }
 .pw-field { position: relative; flex: 1; min-height: 0; }
 .pw-bottom {
   position: absolute; inset: 0; display: flex; justify-content: space-between; align-items: end;

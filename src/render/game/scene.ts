@@ -435,6 +435,10 @@ export class BattleScene extends Phaser.Scene {
       case 'boss-warning': bosses.warning(); break;
       case 'boss-attack': bosses.struck(e.attack, e.stopped, e.x, e.y, this.calm); if (!e.stopped) { robot.flinch(0.6); this.partner?.flinch(0.6); } break;
       case 'boss-second': bosses.half(); break;
+      case 'boss-tap': bosses.tap(e, this.calm); break;
+      case 'boss-combo': bosses.combo(e.step); break;
+      case 'boss-last': bosses.overheat(); break;
+      case 'boss-leave': bosses.leave(e.boss, e.x, e.y); this.banner.clear(); this.roadAge = 9; break;
       case 'boss-death': bosses.die(e.x, e.y); this.streak = 1; break;
       case 'fusion': {
         const tint = LIGHT[e.colour] ?? WHITE, { calm } = this;

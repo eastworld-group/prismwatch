@@ -1,5 +1,5 @@
 import './game-ui.css';
-import type { GameUi, Meta, UiActions } from '../../contracts';
+import type { GameUi, Meta, UiActions, UiInfo } from '../../contracts';
 import { h, memo, setInert, setShown, setText, watchSafeArea } from './dom';
 import { createGamble } from './gamble';
 import { createHud } from './hud';
@@ -7,7 +7,7 @@ import { createTips } from './tips';
 import { createUnlock } from './unlock';
 import { createPauseMenu } from './panels';
 import { createPicker } from './picker';
-import { wirePresses } from './presses';
+import { wireBattle, wirePresses } from './presses';
 
 /** Settings and first-time tips come from the save. Without one, tips show once per page. */
 export type Memory = Pick<Meta, 'save' | 'act'>;
@@ -18,7 +18,9 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
   tip.setAttribute('role', 'status');
   const unlock = createUnlock(), gamble = createGamble();
   const field = h('div', 'pw-field', tip, unlock.el, hud.bottom, picker.el);
-  const root = h('div', 'pw-ui', hud.alarm, hud.scar, gamble.el, h('div', 'pw-fit', hud.top, field, menu.el));
+  const sky = h('div', 'pw-sky');
+  const battle = wireBattle(sky, actions, () => memory?.save.settings.sound ?? 0.8);
+  const root = h('div', 'pw-ui', sky, hud.alarm, hud.scar, gamble.el, h('div', 'pw-fit', hud.top, field, menu.el));
   root.style.visibility = 'hidden';
   parent.append(root);
   const stopSafeArea = watchSafeArea(root);
@@ -72,28 +74,35 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
   const setHand = memo((left: boolean) => { root.dataset['hand'] = left ? 'left' : 'right'; });
 
   return {
-    update(state, info) {
+    update(state, info: UiInfo & { presenting?: boolean }) {
+      battle.update(info.paused || info.presenting ? null : state);
+      if (info.presenting || state.phase === 'won' || state.phase === 'lost') {
+        if (!root.hidden) { root.hidden = true; arrange(true, false); }
+        return;
+      }
+      if (root.hidden) root.hidden = false;
       if (!drawn) { drawn = true; root.style.visibility = ''; }
       setTextSize(memory?.save.settings.textSize ?? 'normal');
       setHand(memory?.save.settings.leftHanded ?? false);
       hud.update(state, info);
-      const ended = state.phase === 'won' || state.phase === 'lost';
       const now = performance.now();
       const freshCards = picker.update(state);
-      const wantMenu = info.paused && !ended;
+      const wantMenu = info.paused;
       if (wantMenu && menu.el.hidden) menu.show(state);
       else if (!wantMenu && !menu.el.hidden) menu.hide();
 
       gamble.update(state, info);
-      const announcing = unlock.update(state, now, picker.open || wantMenu || ended);
+      const announcing = unlock.update(state, now, picker.open || wantMenu);
       // A tip that nobody can see is not used up.
-      const message = wantMenu || announcing || ended ? '' : tips.update(state, now);
+      const message = wantMenu || announcing ? '' : tips.update(state, now);
       picker.setTip(picker.open ? message : '');
       showTip(!picker.open && !wantMenu && !announcing && !!message);
       if (!picker.open) setTip(message);
-      arrange(ended, freshCards);
+      arrange(false, freshCards);
     },
     reset() {
+      battle.reset();
+      root.hidden = false;
       menu.hide();
       picker.reset();
       hud.reset();
@@ -105,6 +114,7 @@ export function createGameUi(parent: HTMLElement, actions: UiActions, memory?: M
     destroy() {
       gamble.reset();
       stopSafeArea();
+      battle.destroy();
       presses.destroy();
       window.removeEventListener('keydown', space);
       root.remove();

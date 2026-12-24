@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { WeaponId } from '../../contracts';
-import { CARDS, PLANS, TUNING, WEAPONS } from '../../data';
+import type { BossState, CommandBody, Gesture, WeaponId } from '../../contracts';
+import { CARDS, PLANS, restingBoss, restingTrait, TUNING, WEAPONS } from '../../data';
 import { cardIcon, effectIcon, weaponIcon } from './icons';
 import { hasPicture } from './pictures';
-import { PressGuard, planMark, waveMarks, copiesOf, familyProgress, furyText, nextWorth, roadLength, spareDamage, barSteps, cityIsLow, cardView, damageRows, fusionProgress, resultText, shortNumber, shownHp, skillView, takenCards } from './logic';
+import { BattleTouches, fieldPoint, targetAt, PressGuard, planMark, waveMarks, copiesOf, familyProgress, furyText, nextWorth, roadLength, spareDamage, barSteps, cityIsLow, cardView, damageRows, fusionProgress, resultText, shortNumber, shownHp, skillView, takenCards } from './logic';
 import { gambleResult } from './gamble';
 import { createTips } from './tips';
 
@@ -256,5 +256,90 @@ describe('robot skill', () => {
     expect(skillView({ ...skill, cooldown: 1200 })).toMatchObject({ mode: 'charging', share: 0 });
     expect(skillView({ ...skill, cooldown: 1 })).toMatchObject({ mode: 'charging', seconds: 1 });
     expect(skillView({ ...skill, cooldown: 900, active: 60 }).mode).toBe('active');
+  });
+});
+
+describe('battle touches', () => {
+  const bossWith = (gesture: Gesture): BossState => ({
+    ...restingBoss(), trait: restingTrait(), boss: 'rivetmaw', id: 12, second: false, mini: false, stunned: 0,
+    attack: { id: 'test', tick: 5, warnTicks: 120, rule: 'all', real: 0,
+      marks: [{ x: 90, y: 220, radius: 30, need: 12, lit: 0, open: true, gesture, path: null }] },
+  });
+
+  it('maps the bottom 960 field units at either aspect ratio, rounded and clamped', () => {
+    const tall = { left: 10, bottom: 820, width: 360 };
+    expect(fieldPoint(tall, 190.4, 180.2)).toEqual({ x: 271, y: 0 });
+    expect(fieldPoint(tall, 190, 500)).toEqual({ x: 270, y: 480 });
+    expect(fieldPoint(tall, -50, 880)).toEqual({ x: 0, y: 960 });
+    expect(fieldPoint({ left: 0, bottom: 640, width: 360 }, 360, 0)).toEqual({ x: 540, y: 0 });
+  });
+
+  it('uses the nearest open target, including the middle of a long slide segment', () => {
+    const boss = bossWith('slide'), mark = boss.attack!.marks[0]!;
+    Object.assign(mark, { path: [{ x: 90, y: 220 }, { x: 90, y: 220 }, { x: 390, y: 220 }, { x: 390, y: 420 }] });
+    expect(targetAt(boss, 230, 265)).toBe(mark);
+    expect(targetAt(boss, 230, 266)).toBeNull();
+    expect(targetAt(boss, 400, 340)).toBe(mark);
+    const spot = { x: 225, y: 270, id: 1, radius: 12, left: 50, total: 60 };
+    boss.spots.push(spot);
+    expect(targetAt(boss, 225, 250)).toBe(spot);
+    expect(targetAt(boss, 225, 232)).toBe(mark);
+    mark.open = false;
+    expect(targetAt(boss, 225, 235)).toBeNull();
+    expect(targetAt(boss, 225, 236)).toBe(spot);
+    spot.left = 0;
+    expect(targetAt(boss, 225, 250)).toBeNull();
+  });
+
+  it('repeats resting and moving fingers independently, never faster than three ticks', () => {
+    const commands: CommandBody[] = [], fingers = new BattleTouches(c => commands.push(c)), boss = bossWith('hold');
+    const update = (tick: number) => fingers.update({ boss, tick });
+    fingers.down(5, 92, 220, { boss, tick: 6 });
+    fingers.down(7, 93, 220, { boss, tick: 7 });
+    fingers.move(7, 110, 210);
+    update(8); update(9); update(9); update(10); fingers.up(5); update(12); update(13);
+    boss.attack = null; update(16);
+    expect(commands).toEqual([
+      { kind: 'tap', x: 92, y: 220 }, { kind: 'tap', x: 93, y: 220 },
+      { kind: 'tap', x: 92, y: 220, drag: true }, { kind: 'tap', x: 110, y: 210, drag: true },
+      { kind: 'tap', x: 110, y: 210, drag: true },
+    ]);
+  });
+
+  it('hums only while a held finger is on the charging core', () => {
+    const fingers = new BattleTouches(() => {}), boss = bossWith('hold');
+    const mark = boss.attack!.marks[0]!;
+    fingers.down(3, 90, 220, { boss, tick: 0 });
+    expect(fingers.charge).toBe(0);
+    mark.lit = 6;
+    expect(fingers.charge).toBe(0.5);
+    fingers.move(3, 300, 300);
+    expect(fingers.charge).toBeNull();
+    fingers.move(3, 90, 220);
+    expect(fingers.charge).toBe(0.5);
+    fingers.clear();
+    expect(fingers.charge).toBeNull();
+  });
+
+  it('keeps a drag that started outside as aim and never repeats a broken spot', () => {
+    const commands: CommandBody[] = [], fingers = new BattleTouches(c => commands.push(c)), boss = bossWith('tap');
+    boss.spots.push({ x: 240, y: 345, id: 1, radius: 17, left: 10, total: 30 });
+    fingers.down(1, 240, 340, { boss, tick: 10 });
+    fingers.down(2, 500, 450, { boss, tick: 11 });
+    fingers.move(2, 90, 220); fingers.move(1, 230, 355);
+    fingers.update({ boss, tick: 20 }); fingers.clear(); fingers.move(2, 30, 410);
+    expect(commands).toEqual([{ kind: 'tap', x: 240, y: 340 }, { kind: 'aim', x: 500, y: 450 }, { kind: 'aim', x: 90, y: 220 }]);
+  });
+
+  it('remembers each move once and lets it interrupt the first boss tip', () => {
+    const seen: string[] = [], memory = { save: { seen }, act({ id }: { id: string }) { seen.push(id); return true; } };
+    const tips = createTips(memory);
+    const fight = (gesture: Gesture) => ({ boss: bossWith(gesture), phase: 'combat' as const, draft: null, cards: [], threats: [] });
+    expect(tips.update(fight('tap'), 0)).toBe('Tap the red circles for combos');
+    expect(tips.update(fight('slide'), 900)).toBe('Slide along the line');
+    expect(tips.update(fight('order'), 2100)).toBe('Tap 1, 2, 3');
+    expect(tips.update(fight('hold'), 3200)).toBe('Hold the core');
+    expect(createTips(memory).update(fight('hold'), 0)).toBe('');
+    expect(seen).toEqual(['tip-boss', 'tip-slide', 'tip-order', 'tip-hold']);
   });
 });

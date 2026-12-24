@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { restingBoss, restingTrait, STRETCHES } from '../data';
 import { createSim } from '../sim';
-import type { CreateSim, BossState, GameUi, GameView, RunConfig, RunResult, SimState, Speed } from '../contracts';
+import type { CreateSim, BossState, GameUi, GameView, RunConfig, RunResult, SimEvent, SimState, Speed } from '../contracts';
 import { createFakeSim } from '../dev/fakeSim';
 import { loadRun, storeRun, type StoredRun } from '../meta/run';
 import { Rng } from '../sim/rng';
@@ -29,7 +29,7 @@ describe('Session', () => {
     expect(session.state.aim).toMatchObject({ x: 200, y: 200 });
     expect(session.replay().commands).toEqual([
       { kind: 'speed', speed: 4, tick: 0, seq: 0 },
-      { kind: 'auto-aim', enabled: true, tick: 0, seq: 1 },
+      { kind: 'auto-aim', enabled: false, tick: 0, seq: 1 },
       { kind: 'aim', x: 200, y: 200, tick: 40, seq: 2 },
     ]);
   });
@@ -97,12 +97,12 @@ describe('Session', () => {
     session.actions.send({ kind: 'skill' });
     expect(session.replay().commands).toEqual([
       { kind: 'speed', speed: 2, tick: 0, seq: 0 },
-      { kind: 'auto-aim', enabled: true, tick: 0, seq: 1 },
+      { kind: 'auto-aim', enabled: false, tick: 0, seq: 1 },
       { kind: 'skill', tick: 10, seq: 2 },
     ]);
   });
 
-  it('reads the speed again for every run, and always lets the robot fight by itself', () => {
+  it('reads the speed again for every run and defaults to Auto', () => {
     let settings: { speed: Speed } = { speed: 1 };
     const session = new Session({ createSim: createFakeSim, newRun: () => config, settings: () => settings, onResult() {}, onLeave() {} });
     settings = { speed: 4 };
@@ -232,5 +232,59 @@ describe('continue', () => {
       expect(copy.session.hash).toBe(session.hash);
       expect(copy.session.replay()).toEqual(session.replay());
     }
+  });
+});
+
+describe('battle presentation', () => {
+  it('saves the aim switch with speed and reads it on restart', () => {
+    let settings: { speed: Speed; autoAim: boolean } = { speed: 2, autoAim: true };
+    const session = new Session({ createSim: createFakeSim, newRun: () => config, settings: () => settings,
+      onSettings(next) { settings = next; }, onResult() {}, onLeave() {} });
+    session.actions.send({ kind: 'auto-aim', enabled: false });
+    expect(settings).toEqual({ speed: 2, autoAim: false });
+    session.actions.setSpeed(4);
+    expect(settings).toEqual({ speed: 4, autoAim: false });
+    session.actions.restart();
+    expect(session.replay().commands[1]).toMatchObject({ kind: 'auto-aim', enabled: false });
+  });
+
+  it.each([['hull', 270, true], ['bolt', 240, false], ['enemy', 270, false]] as const)('keeps the boss only after a lethal %s hit', (source, x, visible) => {
+    const { session, view } = play(4, cfg => {
+      const sim = createFakeSim(cfg), s = sim.state as SimState;
+      s.boss = { ...restingBoss(), trait: restingTrait(), boss: 'rivetmaw', mini: false, second: false, id: 5, stunned: 0, attack: null };
+      s.enemies.count = 1; s.enemies.id[0] = 5; s.enemies.x[0] = 270;
+      return { ...sim, step() { s.phase = 'lost'; s.tick++; s.hp = 0; },
+        drainEvents(into) { into.push({ kind: 'base-hit', tick: 0, enemy: source === 'enemy' ? 'scout' : null, x, amount: 1, hp: 0 }); } };
+    });
+    for (let i = 0; i < 10; i++) expect(!!view.onFrame!(1 / 60)!.state.boss).toBe(visible);
+    expect(session.state.boss?.id).toBe(5);
+  });
+
+  it.each(['mini', 'endless', 'leave'])('holds the draft behind the %s exit at x4 without changing the sim', kind => {
+    const events: SimEvent[] = [];
+    let simState: SimState;
+    const { session, frames, view } = play(4, cfg => {
+      const sim = createFakeSim(cfg);
+      const s = simState = sim.state as SimState;
+      s.boss = { ...restingBoss(), trait: restingTrait(), boss: 'rivetmaw', mini: kind !== 'endless', second: false, id: 5, stunned: 0, attack: null };
+      return { ...sim, step() {
+        s.tick++; s.phase = 'draft'; s.boss = null;
+        s.draft = { visitor: null, offers: ['power'], worth: 1, level: 1 };
+        const at = { x: 270, y: 240, tick: 0 };
+        if (kind === 'mini') events.push({ ...at, kind: 'death', id: 5, enemy: 'rivetmaw', light: 1, elite: true });
+        else events.push({ ...at, kind: kind === 'leave' ? 'boss-leave' : 'boss-death', boss: 'rivetmaw' });
+      }, drainEvents(into) { into.push(...events.splice(0)); } };
+    }, { ...config, endless: kind === 'endless' });
+    const start = view.onFrame!(1 / 30)!;
+    expect(start.events).toHaveLength(1);
+    expect(start.state).toMatchObject({ phase: kind === 'leave' ? 'combat' : 'won', draft: null, tick: 1 });
+    expect(session.state.phase).toBe('combat');
+    expect(simState!.phase).toBe('draft');
+    session.actions.send({ kind: 'pick', card: 'power' });
+    expect(session.replay().commands).toHaveLength(2);
+    frames(kind === 'endless' ? 220 : kind === 'mini' ? 130 : 75);
+    expect(session.state.draft).toBeNull();
+    frames(20);
+    expect(session.state).toMatchObject({ phase: 'draft', tick: 1 });
   });
 });
