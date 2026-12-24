@@ -1,4 +1,4 @@
-import { FIELD_W, PROJECTILE_KINDS, type FusionColour, type ProjectileKind } from '../../contracts';
+import { FIELD_W, PROJECTILE_KINDS, TICKS_PER_SECOND, type FusionColour, type ProjectileKind } from '../../contracts';
 import { COMBAT, TUNING } from '../../data';
 import { Q, type QuirkKey } from '../../data/quirks';
 import type { Battle } from '../core/battle';
@@ -50,10 +50,16 @@ function line(r: Battle, x: number, y: number, tx: number, ty: number, amount: n
     if (a * a + b * b <= radius * radius) extra(r, i, amount);
   }
 }
-function strongest(r: Battle) {
+// A ready attack waits for a target. Missed ticks never build up a second attack.
+function attackTarget(r: Battle, key: 'castle' | 'comet' | 'box' | 'drop' | 'order') {
+  const c = r.combat.progress.clocks, period = Q[key];
+  const start = key === 'castle' || key === 'comet' ? period / 2 : 0;
+  const passed = c[key] = Math.min(period, (c[key] ?? start) + (traits(r)?.odd ? Q.odd : 1));
+  if (passed < period) return -1;
   const e = r.state.enemies;
   let best = -1;
   for (let i = 0; i < e.count; i++) if (e.y[i]! >= 0 && e.hp[i]! > (e.hp[best] ?? 0)) best = i;
+  if (best >= 0) c[key] = 0;
   return best;
 }
 function repair(r: Battle, amount: number) {
@@ -137,7 +143,11 @@ export function blastSize(r: Battle, x: number, y: number, radius: number, exclu
     pulse(r, x, y);
   }
   if (c.wideLeft) { radius *= Q.double; c.wideLeft--; }
-  if (q.brick && r.grid.circle(x, y, radius) + Number(exclude >= 0 && !r.state.enemies.hp[exclude]) >= Q.brick) repair(r, q.brick * due(r, 'brick'));
+  if (q.brick && c.brickTick !== r.state.tick &&
+      r.grid.circle(x, y, radius) + Number(exclude >= 0 && !r.state.enemies.hp[exclude]) >= Q.brick) {
+    c.brickTick = r.state.tick;
+    repair(r, q.brick * due(r, 'brick'));
+  }
   return radius;
 }
 export function appetite(r: Battle, x: number, y: number, radius: number, amount: number) {
@@ -151,9 +161,14 @@ export function appetite(r: Battle, x: number, y: number, radius: number, amount
 export function rock(r: Battle, i: number, amount: number, width: number) {
   const n = traits(r)?.snow;
   if (!n) return;
-  const p = r.state.projectiles, gain = n * due(r, 'snow');
-  p.size[i] = (p.size[i] || width) + Q.grow * gain;
-  p.damage[i]! += amount * Q.snow * gain;
+  const p = r.state.projectiles, flight = r.combat.progress.blades[p.id[i]!]!;
+  const steps = flight.snowSteps ?? 0;
+  if (steps >= Q.snowSteps) return;
+  const added = Math.min(Q.snowSteps - steps, due(r, 'snow')), gain = n * added;
+  flight.snowSteps = steps + added;
+  flight.snowBase ??= amount;
+  p.size[i] = Math.min(FIELD_W * Q.maxRockShare, (p.size[i] || width) + Q.grow * gain);
+  p.damage[i]! += flight.snowBase * Q.snow * gain;
   pulse(r, p.x[i], p.y[i]);
 }
 export function bladeHit(r: Battle, i: number, j: number, back: boolean) {
@@ -272,9 +287,9 @@ export function collisions(r: Battle, push: number, amount: number) {
   if (!n || !push) return;
   const e = r.state.enemies, prev = r.combat.beforeY;
   for (let i = 0; i < e.count; i++) {
-    if (e.y[i]! >= prev[i]! || !e.hp[i]) continue;
+    if (e.y[i]! < 0 || e.y[i]! >= prev[i]! || !e.hp[i]) continue;
     for (let j = 0; j < e.count; j++) {
-      if (i === j || !e.hp[j] || prev[j]! > prev[i]!) continue;
+      if (i === j || !e.hp[j] || e.y[j]! < 0 || prev[j]! > prev[i]!) continue;
       if (prev[j] === prev[i] && e.y[j]! < prev[j]! && j < i) continue;
       const dx = e.x[i]! - e.x[j]!, dy = Math.max(0, e.y[i]! - prev[j]!), reach = radiusOf(e, i) + radiusOf(e, j);
       if (dx * dx + dy * dy > reach * reach) continue;
@@ -362,6 +377,7 @@ export function skillQuirk(r: Battle, x: number, y: number) {
   const c = r.combat.progress.clocks, s = r.state;
   if (q.last) { c.lastCount = (c.lastCount ?? 0) + due(r, 'last'); c.lx = x; c.ly = y; }
   if (q.hole) {
+    if (s.tick < c.holeEnd!) area(r, c.hx!, c.hy!, Q.holeRadius, c.burst!);
     c.hx = x; c.hy = y; c.holeEnd = s.tick + COMBAT.pullTicks;
     c.burst = worth(r, Q.hole * q.hole * due(r, 'hole'));
     pulse(r, x, y, 'magenta', Q.holeRadius);
@@ -383,9 +399,13 @@ export function skillRate(r: Battle) {
   if (q.hold) {
     const e = s.enemies;
     let held = 0;
-    for (let i = 0; i < e.count; i++) if (e.lit[i]) { held = e.id[i]!; break; }
-    if (held && c.held === held) rate += Q.hold * q.hold * due(r, 'hold');
+    for (let i = 0; i < e.count; i++) if (e.lit[i] && e.hp[i]! > 0) {
+      if (!held || e.id[i] === c.held) held = e.id[i]!;
+    }
+    if (held !== c.held || c.heldSince === undefined || c.heldTick! < s.tick - 1) c.heldSince = s.tick;
     c.held = held;
+    c.heldTick = s.tick;
+    if (held && s.tick - c.heldSince + 1 >= Q.holdTicks) rate += Q.hold * q.hold * due(r, 'hold');
   }
   if (rate > 1 && !(s.tick % Q.slow)) pulse(r);
   return rate;
@@ -408,30 +428,50 @@ export function opposite(r: Battle, amount: number, dx: number, dy: number) {
   line(r, gun.x, gun.y, gun.x - dx * distance, gun.y + (dy || -1) * distance, amount * Q.mirror * n);
 }
 function castle(r: Battle) {
-  const e = r.state.enemies;
+  const e = r.state.enemies, used = r.selected;
+  used.fill(0, 0, e.count);
   for (let k = 0; k < Q.shells; k++) {
-    let best = -1, count = 0;
+    let best = -1, count = 0, repeat = -1;
     for (let i = 0; i < e.count; i++) {
       if (e.y[i]! < 0 || !e.hp[i]) continue;
+      if (used[i]) { if (repeat < 0) repeat = i; continue; }
       const near = r.grid.circle(e.x[i]!, e.y[i]!, Q.shellRadius);
-      if (near > count) { count = near; best = i; }
+      if (best < 0 || near > count) { count = near; best = i; }
     }
+    if (best < 0) best = repeat;
     if (best < 0) break;
-    const x = e.x[best]!, y = e.y[best]!;
+    const x = e.x[best]!, y = e.y[best]!, share = used[best] ? Q.repeatShell : 1;
+    used[best] = 1;
     arc(r, x, 0, x, y, 'yellow');
-    area(r, x, y, Q.shellRadius, worth(r, Q.shell));
+    area(r, x, y, Q.shellRadius, worth(r, Q.shell * share));
   }
+}
+function toolbox(r: Battle, i: number, level: number) {
+  const e = r.state.enemies;
+  let seconds = Q.box / TICKS_PER_SECOND * Q.soloToolbox / (traits(r)?.odd ? Q.odd : 1);
+  for (let j = 0; j < e.count; j++) {
+    if (j !== i && e.y[j]! >= 0 && e.hp[j]! > 0) { seconds = Q.hammer * level; break; }
+  }
+  arc(r, e.x[i]!, 0, e.x[i]!, e.y[i]!, 'yellow');
+  extra(r, i, worth(r, seconds));
 }
 function order(r: Battle, best: number) {
   const { projectiles: p, enemies: e } = r.state;
   for (let j = 0; j < p.count; j++) {
+    if (p.source[j]! >= WALL) continue;
     const kind = PROJECTILE_KINDS[p.kind[j]!];
     if (kind !== 'drone' && kind !== 'missile' && kind !== 'queen' && kind !== 'mini-missile') continue;
     p.target[j] = e.id[best]!;
     p.targetSlot[j] = best;
-    // Persistent drones keep their normal attack after the dive.
-    if (kind === 'drone') p.age[j] = 0;
-    if (!p.size[j]) { p.damage[j]! *= Q.queen; p.size[j] = 1; }
+    // Drones reset after impact. Missiles share a single boost with Second Wind.
+    // Their size flag belongs to the last firework in the volley.
+    if (kind === 'drone') {
+      p.age[j] = 0;
+      if (!p.size[j]) { p.damage[j]! *= Q.queen; p.size[j] = 1; }
+    } else {
+      if (!p.last[j]) p.damage[j]! *= Q.queen;
+      p.last[j] = e.id[best]!;
+    }
     const dx = e.x[best]! - p.x[j]!, dy = e.y[best]! - p.y[j]!, d = Math.max(1, Math.sqrt(dx * dx + dy * dy));
     p.vx[j] = dx * COMBAT.droneSpeed * Q.dive / d;
     p.vy[j] = dy * COMBAT.droneSpeed * Q.dive / d;
@@ -505,22 +545,28 @@ export function tickQuirks(r: Battle) {
       if (e.y[i]! > y) lift(r, i, Math.min(Q.pull, e.y[i]! - y));
     }
     if (n) r.grid.rebuild();
-    if (tick + 1 === c.holeEnd) area(r, x, y, Q.holeRadius, c.burst!);
-  }
-  if (c.passes && tick >= c.nextPass!) curtain(r);
-  if (q.castle && due(r, 'castle', Q.castle)) castle(r);
-  if (q.moon) moon(r);
-  if ((q.drop && due(r, 'drop', Q.drop)) || (q.box && due(r, 'box', Q.box)) || (q.comet && due(r, 'comet', Q.comet))) {
-    const i = strongest(r);
-    if (i >= 0) {
-      const x = e.x[i]!, y = e.y[i]!;
-      if (q.drop) line(r, x, 0, x, y, worth(r, Q.shard * q.drop));
-      if (q.box) { arc(r, x, 0, x, y, 'yellow'); extra(r, i, worth(r, Q.hammer * q.box)); }
-      if (q.comet) line(r, 0, y, FIELD_W, y, worth(r, Q.star * q.comet));
+    if (tick + 1 === c.holeEnd) {
+      c.holeEnd = 0;
+      area(r, x, y, Q.holeRadius, c.burst!);
     }
   }
-  if (q.order && due(r, 'order', Q.order)) {
-    const best = strongest(r);
+  if (c.passes && tick >= c.nextPass!) curtain(r);
+  if (q.castle && attackTarget(r, 'castle') >= 0) castle(r);
+  if (q.moon) moon(r);
+  if (q.drop) {
+    const i = attackTarget(r, 'drop');
+    if (i >= 0) line(r, e.x[i]!, 0, e.x[i]!, e.y[i]!, worth(r, Q.shard * q.drop));
+  }
+  if (q.box) {
+    const i = attackTarget(r, 'box');
+    if (i >= 0) toolbox(r, i, q.box);
+  }
+  if (q.comet) {
+    const i = attackTarget(r, 'comet');
+    if (i >= 0) line(r, 0, e.y[i]!, FIELD_W, e.y[i]!, worth(r, Q.star * q.comet));
+  }
+  if (q.order) {
+    const best = attackTarget(r, 'order');
     if (best >= 0) order(r, best);
   }
 }

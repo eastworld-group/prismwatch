@@ -1,23 +1,28 @@
-import { expect, it } from 'vitest';
-import { PROJECTILE_KINDS, SETS, SLOTS, type ItemTier, type Save, type SetId, type WeaponId } from '../../src/contracts';
-import { ITEMS, SET_DEFS, STAGES, TUNING, itemKey } from '../../src/data';
+import { expect, it, vi } from 'vitest';
+import { FIELD_W, PROJECTILE_KINDS, SETS, SLOTS, TICKS_PER_SECOND, type ItemTier, type Save, type SetId, type WeaponId } from '../../src/contracts';
+import { COMBAT, ITEMS, SET_DEFS, STAGES, SWARM, TUNING, itemKey } from '../../src/data';
 import { awakeEffect, full, Q, quirkText, trait, type QuirkKey } from '../../src/data/quirks';
 import { getOutfitArt } from '../../src/art/registry';
 import { outfit, runConfig, wornSets } from '../../src/meta/config';
+import { infoFor } from '../../src/meta/info';
+import { createItems } from '../../src/ui/menu/items';
+import type { Ctx } from '../../src/ui/menu/parts';
 import { newSave } from '../../src/meta/save';
+import { applyEffect } from '../../src/sim/build';
 import { createBattle } from '../../src/sim/core/battle';
 import { addEnemy, config, stub } from '../../src/sim/core/fixtures';
 import { hash } from '../../src/sim/core/hash';
 import { step } from '../../src/sim/core/step';
 import { damage } from '../../src/sim/combat/damage';
-import { resolveDeaths } from '../../src/sim/combat/deaths';
+import { baseHits, resolveDeaths } from '../../src/sim/combat/deaths';
 import { jump } from '../../src/sim/combat/fusions';
 import { blast } from '../../src/sim/combat/ground';
 import { launch } from '../../src/sim/combat/launch';
+import { worth } from '../../src/sim/combat/power';
 import { flyProjectiles } from '../../src/sim/combat/projectiles';
 import { appetite, beamHit, bladeHit, collisions, dive, finishSkill, front, killed, markHit, openingRate, opposite, powerQuirk, rock, skillQuirk, skillRate, spin, tickQuirks, traits, wallRate } from '../../src/sim/combat/quirks';
 import { absorb, mend, onBaseHit } from '../../src/sim/combat/skills';
-import { alight, statsOf } from '../../src/sim/combat/state';
+import { alight, statsOf, WALL } from '../../src/sim/combat/state';
 import { chill, expireSlows, freeze, setAlight } from '../../src/sim/combat/statuses';
 import { fireTurrets } from '../../src/sim/combat/turrets';
 
@@ -273,12 +278,21 @@ it('Deep Cold leaves the rest of a longer weapon slow intact', () => {
   expect(r.state.enemies.slow[0]).toBeCloseTo(0.9);
   expect(r.state.enemies.slow[1]).toBe(1);
 });
-it('skill loading speeds up with a held target and during a boss', () => {
-  const r = arena(['hold', 'boss']);
-  r.state.enemies.lit[0] = 1;
+it('Steady Aim needs 30 ticks on one target and resets on a switch or gap', () => {
+  const r = arena(['hold']), e = r.state.enemies;
+  for (const i of [0, 1]) {
+    e.lit.fill(0);
+    e.lit[i] = 1;
+    for (let j = 1; j <= 30; j++) {
+      r.state.tick++;
+      expect(skillRate(r)).toBe(j === 30 ? 1 + Q.hold : 1);
+    }
+  }
+  r.state.tick += 2;
   expect(skillRate(r)).toBe(1);
-  expect(skillRate(r)).toBeGreaterThan(1);
-  r.state.enemies.lit[0] = 0;
+});
+it('Showdown speeds up skill loading during a boss', () => {
+  const r = arena(['boss']);
   r.state.boss = { id: 1 } as NonNullable<typeof r.state.boss>;
   expect(skillRate(r)).toBe(1.25);
 });
@@ -311,7 +325,7 @@ it.each(['nurse', 'puff', 'float', 'box', 'drop', 'comet', 'castle', 'order'] as
   const r = arena([key]), s = r.state, before = s.hp;
   s.enemies.hp[1] = 20000;
   if (key === 'order') launch(r, 0, 'drone', 0, 3, 1, 200, 300, true);
-  const period = key === 'float' ? Q.drop : Q[key];
+  const period = key === 'float' ? Q.drop : key === 'castle' || key === 'comet' ? Q[key] / 2 : Q[key];
   for (let j = 1; j < period; j++) tickQuirks(r);
   expect(s.hp).toBe(before);
   expect(s.enemies.hp[1]).toBe(20000);
@@ -360,4 +374,213 @@ it('kills in the extra blast width cannot charge Big Talk again', () => {
   expect(r.deaths.count).toBe(2);
   resolveDeaths(r);
   expect(r.combat.progress.clocks.kills).toBe(0);
+});
+
+it.each(['castle', 'comet', 'box', 'drop', 'order'] as const)('%s waits for a visible target without banking attacks', key => {
+  const r = arena([key]), e = r.state.enemies;
+  e.y[0] = e.y[1] = -1;
+  r.grid.rebuild();
+  r.combat.progress.clocks[key] = Q[key] - 1;
+  tickQuirks(r);
+  tickQuirks(r);
+  expect(r.events).toHaveLength(0);
+  e.y[1] = 300;
+  r.grid.rebuild();
+  tickQuirks(r);
+  const count = r.events.length;
+  expect(count).toBeGreaterThan(0);
+  tickQuirks(r);
+  expect(r.events).toHaveLength(count);
+  expect(r.combat.progress.clocks[key]).toBe(1);
+});
+
+function fireOrder(r: ReturnType<typeof arena>) {
+  r.state.enemies.hp[1] = 20000;
+  r.combat.progress.clocks.order = Q.order - 1;
+  tickQuirks(r);
+}
+
+it('Queen’s Order boosts the whole volley but only its last missile sets off fireworks', () => {
+  const r = arena(['order'], 'seeker-missiles'), p = r.state.projectiles;
+  applyEffect(r.build, { kind: 'behaviour', hook: 'legend-finale', params: { reach: 1, rings: 1, sparks: 1, wait: 1 } });
+  for (let i = 0; i < 2; i++) {
+    launch(r, 0, 'missile', 0, 10, 1, 302, 640);
+    p.age[i] = SWARM.coast;
+  }
+  p.size[1] = 1;
+  fireOrder(r);
+  expect([p.size[0], p.size[1]]).toEqual([0, 1]);
+  expect([p.damage[0], p.damage[1]]).toEqual([10 * Q.queen, 10 * Q.queen]);
+  flyProjectiles(r);
+  expect(r.combat.progress.marvels.filter(m => m.kind === 'finale')).toHaveLength(1);
+});
+
+it('Second Wind and Queen’s Order share one missile boost in either order', () => {
+  const r = arena(['order', 'wind'], 'seeker-missiles'), p = r.state.projectiles;
+  for (let i = 0; i < 2; i++) launch(r, 0, 'missile', 0, 10, 1, 302, 815);
+  dive(r, 0, 999);
+  const first = p.damage[0];
+  fireOrder(r);
+  expect(p.last[1]).toBe(r.state.enemies.id[1]);
+  dive(r, 1, 999);
+  fireOrder(r);
+  expect([p.damage[0], p.damage[1]]).toEqual([first, 10 * Q.queen]);
+});
+
+it('Queen’s Order leaves wall missiles and drones alone', () => {
+  const r = arena(['order']), p = r.state.projectiles;
+  for (const kind of ['missile', 'drone'] as const) launch(r, WALL, kind, 0, 10, 1, 302, 815);
+  const before = [p.vy[0], p.vy[1]];
+  fireOrder(r);
+  expect([p.vy[0], p.vy[1]]).toEqual(before);
+  for (const j of [0, 1]) {
+    expect(p.target[j]).toBe(r.state.enemies.id[0]);
+    expect(p.damage[j]).toBe(10);
+  }
+});
+
+it('Thin Ice resolves an icicle kill before another machine hits the city or changes slots', () => {
+  const r = arena(['winter', 'ice'], 'cryo-beam'), e = r.state.enemies;
+  e.y[0] = TUNING.baseLine;
+  e.y[1] = TUNING.baseLine + 1;
+  e.hp[1] = 0.01;
+  const victim = e.id[1];
+  addEnemy(r, 302, TUNING.baseLine - 10);
+  const survivor = e.id[addEnemy(r, 100, 100)];
+  r.grid.rebuild();
+  baseHits(r);
+  expect(r.events.filter(ev => ev.kind === 'base-hit')).toHaveLength(1);
+  expect(r.events.flatMap(ev => ev.kind === 'death' ? [ev.id] : [])).toEqual([victim]);
+  expect(r.deaths.count).toBe(0);
+  expect([...e.id.slice(0, e.count)]).toContain(survivor);
+});
+it('a machine with no health cannot hit the city', () => {
+  const r = arena([]);
+  r.state.enemies.hp[0] = 0;
+  r.state.enemies.y[0] = TUNING.baseLine;
+  const hp = r.state.hp;
+  baseHits(r);
+  expect(r.state.hp).toBe(hp);
+});
+
+it('plain card blasts keep their radius and leave Big Talk, Payback and Brickwork untouched', () => {
+  const r = arena(['talk', 'wide', 'brick']), hp = r.state.hp;
+  for (let j = 0; j < 3; j++) addEnemy(r, 302, 620);
+  r.grid.rebuild();
+  killed(r, 0, false, 0);
+  onBaseHit(r);
+  blast(r, 0, 302, 620, 25, 1, 'red', -1, 0, true);
+  expect(r.state.hp).toBe(hp);
+  expect(r.combat.progress.clocks).toMatchObject({ kills: 1, wideLeft: 1 });
+  blast(r, 0, 302, 620, 25, 1, 'red');
+  expect(r.events.flatMap(ev => ev.kind === 'splash' && ev.colour === 'red' ? [ev.radius] : []))
+    .toEqual([25, 25 * (1 + Q.talk) * 2]);
+  expect(r.state.hp).toBe(hp + 1);
+});
+it('Brickwork repairs only once per tick', () => {
+  const r = arena(['brick']), hp = r.state.hp;
+  for (let j = 0; j < 3; j++) addEnemy(r, 302, 620);
+  r.grid.rebuild();
+  const hit = () => blast(r, 0, 302, 620, 40, 1, 'red');
+  hit();
+  hit();
+  expect(r.state.hp).toBe(hp + 1);
+  r.state.tick++;
+  hit();
+  expect(r.state.hp).toBe(hp + 2);
+});
+
+it('Snowball adds starting damage for ten steps per rock and stops at half the field', () => {
+  const r = arena(['snow']), p = r.state.projectiles;
+  for (const amount of [10, 20]) launch(r, 0, 'boulder', 0, amount, 1, 302, 815);
+  p.size[1] = FIELD_W / 2 - 1;
+  for (let j = 0; j < 100; j++) rock(r, 0, p.damage[0]!, 90);
+  rock(r, 1, p.damage[1]!, 90);
+  expect(p.size[0]).toBe(90 + Q.grow * 10);
+  expect(p.damage[0]).toBeCloseTo(10 * (1 + Q.snow * 10));
+  expect(p.size[1]).toBe(FIELD_W / 2);
+  expect(p.damage[1]).toBeCloseTo(20 * (1 + Q.snow));
+});
+
+it('a second Trapdoor bursts the first at its old position exactly once', () => {
+  const r = arena(['hole']), e = r.state.enemies;
+  e.x[1] = 50;
+  r.grid.rebuild();
+  skillQuirk(r, 302, 610);
+  r.state.tick++;
+  skillQuirk(r, 50, 640);
+  const hp = e.hp[0];
+  expect(hp).toBeLessThan(10000);
+  expect(e.hp[1]).toBe(10000);
+  r.state.tick = COMBAT.pullTicks;
+  tickQuirks(r);
+  expect(e.hp[0]).toBe(hp);
+  expect(e.hp[1]).toBeLessThan(10000);
+});
+
+it('Second Wind, Overtime and Absolute Zero name their damage in twelve words or fewer', () => {
+  const text = (name: string) => ITEMS.find(item => item.quirk?.name === name)!.quirk!.text;
+  expect(text('Second Wind')).toBe('Missiles that lose their target dive faster and hit much harder.');
+  expect(text('Overtime')).toBe('Each bounce off the sides makes the saw hit harder.');
+  expect(full.isla[2]).toMatch(/damage/);
+  for (const [, , line] of Object.values(full)) expect(line.split(/\s+/).length).toBeLessThanOrEqual(12);
+});
+
+it('Items shows Odd Socks only when a worn quirk is awake in the run', () => {
+  const words: string[] = [];
+  vi.stubGlobal('document', { createElement: () => ({
+    dataset: {}, style: { setProperty() {} }, classList: { add() {} },
+    setAttribute() {}, addEventListener() {}, replaceChildren() {},
+    append(...nodes: unknown[]) { for (const node of nodes) if (typeof node === 'string') words.push(node); },
+  }) });
+  try {
+    const mixed = suit(SETS.slice(0, 6));
+    const bag = Object.fromEntries(Object.values(mixed.worn).map(key => [key, 1]));
+    for (const won of [0, 3]) {
+      const save: Save = { ...mixed, bag, stagesWon: STAGES.slice(0, won).map(s => s.id) };
+      const active = runConfig(save, options).effects.some(e => e.kind === 'behaviour' && e.params.odd);
+      expect(active).toBe(won === 3);
+      words.length = 0;
+      createItems({ meta: { save, info: infoFor(save) } } as unknown as Ctx).draw();
+      expect(words.some(s => s.includes('Odd Socks'))).toBe(active);
+    }
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it.each([[-1, 1], [1, -1]])('Dominoes ignores a pair with one machine above the sky (%i, %i)', (a, b) => {
+  const r = arena(['domino']), e = r.state.enemies;
+  e.y[0] = a + 10;
+  e.y[1] = b;
+  front(r, 0, true, 10);
+  e.y[0] = a;
+  collisions(r, 10, 20);
+  expect([e.hp[0], e.hp[1]]).toEqual([10000, 10000]);
+});
+
+it('Walking Castle picks three distinct targets even in one tight crowd', () => {
+  const r = arena(['castle']);
+  addEnemy(r, 302, 670, 10000);
+  r.grid.rebuild();
+  r.combat.progress.clocks.castle = Q.castle - 1;
+  tickQuirks(r);
+  const hits = r.events.flatMap(ev => ev.kind === 'arc' ? [ev.to.y] : []);
+  expect(new Set(hits).size).toBe(3);
+});
+
+it('Walking Castle repeats at one third against a lone machine', () => {
+  const r = arena(['castle']);
+  r.state.enemies.y[1] = -1;
+  r.grid.rebuild();
+  r.combat.progress.clocks.castle = Q.castle - 1;
+  tickQuirks(r);
+  expect(10000 - r.state.enemies.hp[0]!).toBeCloseTo(worth(r, Q.shell) * (1 + 2 / 3));
+});
+
+it('Toolbox caps a lone target at fifteen percent of one firing period', () => {
+  const r = arena(['box']);
+  r.state.enemies.y[1] = -1;
+  r.grid.rebuild();
+  r.combat.progress.clocks.box = Q.box - 1;
+  tickQuirks(r);
+  expect(10000 - r.state.enemies.hp[0]!).toBeCloseTo(worth(r, Q.box / TICKS_PER_SECOND * 0.15));
 });

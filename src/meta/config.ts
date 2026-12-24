@@ -1,4 +1,4 @@
-import { awakeEffect, trait } from '../data/quirks';
+import { awakeEffect, oddSocks, trait } from '../data/quirks';
 import { SLOTS, type CardEffect, type ItemTier, type Outfit, type RunConfig, type Save, type SlotDef, type StageId, type WeaponId } from '../contracts';
 import { carried, ECONOMY, EVEN, fitted, FORMS, GUN_AT, gunParts, gunWeapon, HERO, lessonOf, PACK_POWER, PLANS_FROM, SET_DEFS, SLOT_DEFS, SPECIAL_WORTH, STAGES, STARTERS, STARTER_STAGES, THIRD_POWER, TUNING, TURRET, powersOf } from '../data';
 import { awake, openTier } from './awake';
@@ -110,8 +110,7 @@ function build(save: Save, lesson = 0, rating = false) {
       share += perk.share ?? 0;
     }
   }
-  if (!rating && SLOTS.every(slot => s.worn[slot]) && new Set(SLOTS.map(slot => setOf(s.worn[slot]))).size === SLOTS.length
-    && effects.some(e => e.kind === 'behaviour' && e.hook === 'quirk')) effects.push(trait('odd'));
+  if (!rating && oddSocks(look)) effects.push(trait('odd'));
   for (const { set, pieces } of wornSets(s)) {
     for (const bonus of sets.get(set)!.bonuses) if (pieces >= bonus.pieces) {
       if (rating) { abilities++; continue; }

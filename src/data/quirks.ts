@@ -1,4 +1,4 @@
-import type { CardEffect, ItemSlot, Quirk, SetDef, SetId } from '../contracts';
+import { SLOTS, type CardEffect, type ItemSlot, type Outfit, type Quirk, type SetDef, type SetId } from '../contracts';
 
 type Gear = Exclude<ItemSlot, 'gun'>;
 type Entry = readonly [key: string, name: string, text: string];
@@ -6,7 +6,7 @@ type Collection = Record<Gear, Entry> & { guns: [Entry, Entry] };
 const entries = {
   rook: {
     guns: [['talk', 'Big Talk', 'Each kill widens the next blast, up to ten kills.'],
-      ['snow', 'Snowball', 'The rock grows with every machine it rolls over.']],
+      ['snow', 'Snowball', 'The rock grows up to ten times as it rolls over machines.']],
     helmet: ['ball', 'Round Shot', 'Every third Power Shot fires a cannonball too.'],
     armour: ['wide', 'Payback', 'A city hit doubles the width of the next blast.'],
     glove: ['brick', 'Brickwork', 'Blasting five machines at once repairs 1.'],
@@ -19,7 +19,7 @@ const entries = {
     helmet: ['trail', 'Sunbeam', 'Power Shots leave a burning line.'],
     armour: ['hot', 'Firebreak', 'Machines near the city catch fire.'],
     glove: ['ash', 'Warm Hands', 'Every 25th burning kill repairs 2.'],
-    core: ['hold', 'Steady Aim', 'Holding one target speeds up skill loading.'],
+    core: ['hold', 'Steady Aim', 'Hold one target for half a second to load skills faster.'],
     pack: ['start', 'Head Start', 'Fire faster for the first 5 seconds of each wave.'],
   },
   nix: {
@@ -32,7 +32,7 @@ const entries = {
     pack: ['mirror', 'Double Take', 'Every other shot also fires the other way.'],
   },
   hive: {
-    guns: [['wind', 'Second Wind', 'Missiles dive faster when they lose their target.'],
+    guns: [['wind', 'Second Wind', 'Missiles that lose their target dive faster and hit much harder.'],
       ['grudge', 'Grudge', 'The last machine in a lightning chain takes double damage.']],
     helmet: ['wing', 'Wingmates', 'Power Shots call four missiles.'],
     armour: ['sting', 'Sting', 'City hits send out three missiles.'],
@@ -50,7 +50,7 @@ const entries = {
     pack: ['drop', 'Hail', 'An icicle falls from the sky every 12 seconds.'],
   },
   bram: {
-    guns: [['saw', 'Overtime', 'The saw spins faster with each bounce off the sides.'],
+    guns: [['saw', 'Overtime', 'Each bounce off the sides makes the saw hit harder.'],
       ['drum', 'Drum Roll', 'Every fourth strike lands twice.']],
     helmet: ['signal', 'Signal', 'Power Shots make the wall guns fire too.'],
     armour: ['plate', 'Rivets', 'Wall guns shield the city every 20 kills.'],
@@ -73,15 +73,21 @@ export const full = {
   juno: ['noon', 'High Noon', 'Ten seconds without city damage turn beams white hot.'],
   nix: ['finale', 'Grand Finale', 'Every 60th kill sends a curtain of blades across the sky.'],
   hive: ['order', 'Queen’s Order', 'Drones and missiles dive on the strongest machine every 12 seconds.'],
-  isla: ['zero', 'Absolute Zero', 'Each wave starts with two seconds of frozen sky.'],
+  isla: ['zero', 'Absolute Zero', 'Each wave starts with damage and a two-second freeze.'],
   bram: ['barrels', 'The City Fights Back', 'Every wall gun has a second barrel.'],
   cosmo: ['moon', 'Full Moon', 'A small moon circles above the city and knocks machines back.'],
 } as const satisfies Record<SetId, Entry>;
 export type QuirkKey = (typeof entries)[SetId][Gear][0] | (typeof entries)[SetId]['guns'][number][0] | (typeof full)[SetId][0] | 'odd';
 export const trait = (key: QuirkKey, level = 1): CardEffect => ({ kind: 'behaviour', hook: 'quirk', params: { [key]: level } });
+const wakesAt = (slot: ItemSlot): 3 | 4 => slot === 'gun' ? 3 : 4;
+/** Both the menu and the battle use the tiers the campaign has opened. */
+export function oddSocks({ items }: Outfit) {
+  return SLOTS.every(slot => items[slot]) && new Set(SLOTS.map(slot => items[slot]!.set)).size === SLOTS.length
+    && SLOTS.some(slot => items[slot]!.tier >= wakesAt(slot));
+}
 export function quirk(set: SetId, slot: ItemSlot, build: 0 | 1 = 0): Quirk {
   const [key, name, text] = slot === 'gun' ? entries[set].guns[build] : entries[set][slot];
-  return { name, text, from: slot === 'gun' ? 3 : 4, effect: trait(key) };
+  return { name, text, from: wakesAt(slot), effect: trait(key) };
 }
 export function awakeEffect(q: Quirk, tier: number): CardEffect | null {
   if (tier < q.from || q.effect.kind !== 'behaviour') return null;
@@ -116,6 +122,7 @@ export function complete(set: SetDef): SetDef {
 
 // Times in ticks. Extra attacks expressed in seconds of the current arsenal's output.
 export const Q = {
+  snowSteps: 10, maxRockShare: 0.5, holdTicks: 30, repeatShell: 1 / 3, soloToolbox: 0.15,
   maxFlash: 105, lines: 128, workerTicks: 60, signal: 0.11, shotOffset: 8, frostHit: 5.5, mistHit: 0.005, odd: 1.25, talk: 0.41, cap: 10, grow: 7, snow: 0.038, glow: 0.34, delay: 6,
   pop: 3, spread: 210, burn: 75, eat: 0.018, feast: 0.06, wind: 6.1, windLegend: 9.1, dive: 1.6, white: 1.3,
   ice: 0.29, column: 96, saw: 0.65, encore: 0.41, domino: 0.64,
