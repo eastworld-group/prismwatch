@@ -6,11 +6,11 @@ Asked for by the player; this widens point 1 of `DIRECTION.md` once. It wins ove
 | Id | Name | Character and surprise | Open | Half | Quarter | Where |
 |---|---|---|---|---|---|---|
 | `inkwell` | Professor Inkwell | A giant space octopus in a cracked brass observatory dome. Each arm holds another stolen instrument. It squirts ink that is a piece of night sky. | Tap the arm that lights up | Slide along the longest arm | Three arms in order, then hold the eye | last boss 37, small boss 39 |
-| `the-visitors` | The Visitors | Three little green aliens stacked in one long overcoat, pretending to be one gentleman. The coat opens and each one fires for himself. | Tap the hat | Slide down the coat buttons | Top → middle → bottom alien | last boss 45, small boss 48 |
+| `the-visitors` | Three Admirals | Three chubby little aliens, each in his own glass dome on one big warship, who quarrel over the command. | Tap the main cannon, both turrets in order, hold the middle dome | Slide from turret to turret along the portholes | Left → middle → right admiral | last boss 45, small boss 48 |
 | `lady-lumen` | Lady Lumen | An alien jellyfish like a glowing chandelier. Lamps hang from her threads and go out one by one. | Tap the lit lamp | Slide down a thread | Hold the crown lamp | small boss 42 and 46 |
 | `the-landlord` | The Landlord | A round alien with one huge eye, riding a flying saucer with a claw. He has come to collect the rent for Earth, and lifts machines into the fight with his beam. | Tap the beam lamp | Slide around the saucer rim | Claw → beam → eye | last boss 47 |
 
-Changes to the stage table: 37 last boss is Professor Inkwell; Captain Kipper becomes last boss of 39, Madame Encore of 41, Limelight small boss at 41 and 43. Small bosses: 39 Inkwell, 42 and 46 Lady Lumen, 48 The Visitors. 45 The Visitors, 47 The Landlord. A boss never appears as small boss in the stage in which it is the last boss. Dragon stays at 40 and 49, flying saucer tea set at 43, spaceship at 44, moon worm at 33, Old Noon at 48 and 50.
+Changes to the stage table: 37 last boss is Professor Inkwell; Captain Kipper becomes last boss of 39, Madame Encore of 41, Limelight small boss at 41 and 43. Small bosses: 39 Inkwell, 42 and 46 Lady Lumen, 48 Three Admirals. 45 Three Admirals, 47 The Landlord. A boss never appears as small boss in the stage in which it is the last boss. Dragon stays at 40 and 49, flying saucer tea set at 43, spaceship at 44, moon worm at 33, Old Noon at 48 and 50.
 
 ## Four new machines, all aliens
 | Id | Name | Stage | Points | Rule |

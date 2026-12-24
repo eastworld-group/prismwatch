@@ -77,10 +77,11 @@ for _id, _size, _shift in (
     ('rivetmaw', 245, (0, 6)), ('spindle-nest', 200, (0, 20)), ('splitjaw', 200, (0, 12)), ('siege-parliament', 225, (0, 8)), ('shuttlewight', 200, (0, 25)),
     ('hollow-crown', 240, (0, 0)), ('prism-idol', 225, (0, 0)), ('the-press', 225, (0, 0)), ('assembler-nine', 215, (0, 0)), ('red-crucible', 225, (0, 0)),
     ('belt-hydra', 225, (0, 40)), ('core-keeper', 215, (0, 0)), ('first-machine', 230, (0, 0)),
-    ('the-visitors', 140, (0, 20)), ('last-call', 170, (0, -35)), ('lady-lumen', 175, (0, 0)), ('crater-jack', 200, (-30, -20)),
+    ('last-call', 170, (0, -35)), ('lady-lumen', 175, (0, 0)), ('crater-jack', 200, (-30, -20)),
 ):
     BOSSES[_id] = dict(size=_size, shift=_shift)
 # A lamp is named with the file it was measured in, because a new drawing has it elsewhere.
+BOSSES['the-visitors'].update(file=['alien-warship'], size=245, lamp={'alien-warship': (791, 833)})   # three admirals quarrel in it
 BOSSES['roaring-forty'].update(file=['roaring-forty', 'dragon-source'], size=220, lamp={'dragon-source': (480, 495)})
 BOSSES['gravel-gert'].update(file=['gravel-gert', 'crocodile-source'], mirror=True)   # its jaw belongs to the left
 

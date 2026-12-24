@@ -198,15 +198,15 @@ export const SKY_BOSSES: readonly BossDef[] = [
     finale: [relay('last-broadside', 'Last broadside', 42, [-112, 6], [-6, -52], [112, -4])],
   },
   {
-    id: 'the-visitors', name: 'The Visitors', text: 'One tall gentleman, surely. With the coat shut he hardly feels a thing.', traits: [shell(0.55, 390, 140), brood(0.2, 'pip', 4)],
-    hp: 3300, armour: 0, radius: 108, y: 200, sway: 38, move: 'bob',
+    id: 'the-visitors', name: 'Three Admirals', text: 'Three admirals, one warship. When they agree for once, it seals up tight.', traits: [shell(0.55, 390, 140), brood(0.2, 'pip', 4)],
+    hp: 3300, armour: 0, radius: 118, y: 200, sway: 38, move: 'bob',
     attacks: [
-      attack('raised-hat', 'Raised hat', 180, 100, [at(-20, -116, 36)], { damage: 33 }),
-      attack('six-hands', 'Six hands', 180, 100, order(each(20, [-82, 48], [82, 48])), { damage: 32 }),
-      attack('two-left-feet', 'Two left feet', 195, 100, [hold(move(-30, 160, 24, 160, 44))], { damage: 34 }),
+      attack('main-cannon', 'Main cannon', 180, 100, [at(-1, 65, 38)], { damage: 33 }),
+      attack('broadside', 'Broadside', 180, 100, order(each(22, [-118, 10], [115, 10])), { damage: 32 }),
+      attack('chain-of-command', 'Chain of command', 195, 100, [hold(at(-1, -56, 46))], { damage: 34 }),
     ],
-    second: { rest: 0.7, attacks: [attack('coat-buttons', 'Coat buttons', 210, 100, [slide(at(32, -26, 56), [9, 37], [16, 76], [11, 116], [6, 154])], { damage: 38 })] },
-    finale: [relay('each-for-himself', 'Each for himself', 43, [-8, -90], [0, 5], [-6, 100])],
+    second: { rest: 0.7, attacks: [attack('five-portholes', 'Five portholes', 210, 100, [slide(at(-118, 10, 56), [54, -4], [117, -8], [179, -4], [233, 0])], { damage: 38 })] },
+    finale: [relay('each-for-himself', 'Each for himself', 43, [-81, -34], [-1, -56], [79, -34])],
   },
   {
     id: 'sir-squall', name: 'Sir Squall', text: 'A weathercock that cranks his wings, faster as the storm grows.', traits: [engine(0.4), brood(0.2, 'dart', 10)],
