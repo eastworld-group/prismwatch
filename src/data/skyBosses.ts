@@ -206,7 +206,7 @@ export const SKY_BOSSES: readonly BossDef[] = [
       attack('chain-of-command', 'Chain of command', 195, 100, [hold(at(-1, -56, 46))], { damage: 34 }),
     ],
     second: { rest: 0.7, attacks: [attack('five-portholes', 'Five portholes', 210, 100, [slide(at(-118, 10, 56), [54, -4], [117, -8], [179, -4], [233, 0])], { damage: 38 })] },
-    finale: [relay('each-for-himself', 'Each for himself', 43, [-81, -34], [-1, -56], [79, -34])],
+    finale: [relay('each-for-himself', 'Each for himself', 43, [-86, -32], [-1, -62], [84, -32])],
   },
   {
     id: 'sir-squall', name: 'Sir Squall', text: 'A weathercock that cranks his wings, faster as the storm grows.', traits: [engine(0.4), brood(0.2, 'dart', 10)],

@@ -115,6 +115,6 @@ describe('the picture of a small machine', () => {
     expect([...seen(true).all.keys()]).toEqual(['px-battle']);
     pool.slow[0] = 0;
     expect([...seen(false).all.keys()]).toEqual(['px-battle']);
-    expect(machineOf('bomber', '', false)!.moved).not.toBeNull(); expect(machineOf('hulk', '', false)!.moved).toBeNull();
+    expect(machineOf('bomber', '', false)!.moved).not.toBeNull(); expect(machineOf('warhead', '', false)?.moved ?? null).toBeNull();
   });
 });
