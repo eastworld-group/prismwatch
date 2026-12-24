@@ -107,6 +107,7 @@ Not super big. On a 540 wide field: last boss of a stage 260 to 300 wide with ar
 
 ## Worlds
 Ten worlds, five stages each: **the Slums, the Town, the High City, Above the City, the Clouds, Orbit, the Moon, Deep Space, the Planets, the Black Hole** (table in `chapters/CHAPTERS.md`). `worlds/04-above.png` and `worlds/06-orbit.png` are approved by the player and set the style: **a soft, deep, lit world behind sharp pixel sprites.** The road from poor to splendid, and from Earth into the unknown, must be felt in every picture.
+- **Depth like a lit miniature stage (asked for by the player), from layers, light and blur, never from more objects:** a far layer with strong blur, the landmark with a light blur, a sharp platform seen slightly from above. The layers shift softly against each other, figures cast hard pixel shadows, machines come out of the haze small and dim and are at full size before they matter.
 - **Simple first (asked for by the player).** One landmark for each world, at the side or low, at most two quiet supporting shapes, and nothing else. The upper two thirds are almost empty sky: a soft gradient, few stars, no small objects. No pipes in the corners, few windows, no crowds of ships, wires or debris. What moves in battle must be the only thing that asks for attention.
 - Sky: painted, wide, one mood of light, small pixel stars or dust.
 - Far and middle: buildings, cables, pipes, out of focus like a small model stage.

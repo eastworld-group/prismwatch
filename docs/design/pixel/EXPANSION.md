@@ -39,5 +39,5 @@ Files: `machines/<coat>/<id>.png`. A missing coat falls back to the base picture
 Every piece has three looks: **plain** (D, C, B), **fine** (A, S, SS), **grand** (SSS, LEGENDARY, MYTHIC). The present icons are the fine look. Files: `items/icons/plain/<name>.png` and `items/icons/grand/<name>.png`, same names as in `items/icons/`. Missing ones fall back to the fine look.
 
 - **Names:** every piece has its own short name for each look, for example a plain, a fine and a grand Rook helmet. No jokes that hide what it is.
-- **Seven signature pieces**, one for each set, first awake at LEGENDARY. Each has one power, said in one line of at most nine words, and it can be seen in battle. They support their set and are never stronger than a weapon's own legendary power.
-- One buff per piece stays. No new slots, no second number, no new currency.
+- **Quirks and full sets:** see `QUIRKS.md`.
+- One buff and one quirk for each piece. No new slots, no second number, no new currency.
