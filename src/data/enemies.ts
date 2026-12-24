@@ -13,7 +13,7 @@ export const ENEMIES: readonly EnemyDef[] = [
   { id: 'mender', name: 'Mender', points: 4, speed: 40, radius: 15, armour: 0, shieldShare: 0, contactDamage: 6, question: 'Can you pick out the healer?' },
   { id: 'weaver', name: 'Weaver', points: 3, speed: 62, radius: 12, armour: 0, shieldShare: 0, contactDamage: 7, question: 'Will your shots follow it around a turn?' },
   { id: 'bomber', name: 'Bomber', points: 5, speed: 58, radius: 19, armour: 0, shieldShare: 0, contactDamage: 0, question: 'Can you reach a gunship high above the city?' },
-  // From the middle of the campaign on. Each one asks for another answer.
+  // From stage 2 on, one at a time (`stages.ts`). Each one asks for another answer. What they do is in `FOES`.
   { id: 'keg', name: 'Keg', points: 3, speed: 46, radius: 15, armour: 0, shieldShare: 0, contactDamage: 10, question: 'It bursts when shot. Can you catch its friends in it?' },
   { id: 'skipper', name: 'Skipper', points: 2, speed: 48, radius: 12, armour: 0, shieldShare: 0, contactDamage: 6, question: 'It bounces from side to side' },
   { id: 'blinker', name: 'Blinker', points: 3, speed: 30, radius: 13, armour: 0, shieldShare: 0, contactDamage: 7, question: 'It vanishes and comes back lower' },
@@ -37,6 +37,18 @@ export const FOES = {
   /** Cold and pushes hold a machine back by up to the first distance at full strength. Then it gets used to them, and at the second one nothing holds it any more.
    * Without this a strong freeze keeps a hundred machines in the air for good, and damage stops to matter. */
   held: [350, 850],
+  /** What a Keg does to every other machine around it, as a share of its own full health. More than its health, so one Keg sets off the next. At most `most` burst at once. */
+  keg: { radius: 105, share: 1.2, most: 40 },
+  /** How far a Skipper goes sideways for every unit it falls. */
+  skipSlope: 2.3,
+  /** Every `ticks` a Blinker comes back between `down` units lower and between `side` units to one side, but never closer to the city than `clear`. */
+  blinker: { ticks: 120, down: [80, 110], side: [50, 120], clear: 200 },
+  /** Machines this close to a Parasol take this share of all damage. */
+  parasol: { radius: 110, share: 0.5 },
+  /** It takes the missiles meant for others, so it is a little tougher than its points say. */
+  lodestoneHp: 1.25,
+  /** A Swarmer with this share of its health every `ticks`, `most` in all, while it is above `low`. */
+  carrier: { ticks: 150, most: 6, share: 0.08, low: 480, offset: 16 },
   boltTicks: 180, boltSpeed: 5, boltDamage: 5,
 } as const;
 

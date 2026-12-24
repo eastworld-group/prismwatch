@@ -44,6 +44,18 @@ describe('content', () => {
     }
   });
 
+  it('brings in the six new machines one at a time, each leading an elite, then mixes them', () => {
+    const fresh = ['keg', 'skipper', 'blinker', 'carrier', 'parasol', 'lodestone'], met = STAGES.map(s => fresh.filter(id => s.waves.some(w => id in w.enemies)));
+    expect(fresh.map(id => met.findIndex(ids => ids.includes(id)) + 1)).toEqual([2, 4, 6, 8, 10, 12]);
+    fresh.forEach((id, i) => {
+      const { waves } = STAGES[2 * i + 1]!;
+      expect(waves.findIndex(w => id in w.enemies)).toBe(3);
+      expect(waves[4]!.elite!.enemy).toBe(id);
+    });
+    for (const [i, ids] of met.entries()) if (i > 11) expect(ids.length, `${i + 1}`).toBeGreaterThan(0);
+    for (const id of fresh) expect(met.slice(12).filter(ids => ids.includes(id)).length, id).toBeGreaterThan(2);
+  });
+
   it.each(BOSSES)('$name leaves time to aim even at maximum ascension', boss => {
     const { warningCut } = ascensionRules(ASCENSION.length);
     const reaction = 0.4 * TICKS_PER_SECOND;

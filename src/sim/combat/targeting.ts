@@ -6,6 +6,7 @@ export const definitions = new Map<WeaponId, WeaponDef>(WEAPONS.map(def => [def.
 export const seekers = definitions.get('seeker-missiles')!;
 const { gun } = TUNING;
 
+const lodestone = ENEMIES.findIndex(def => def.id === 'lodestone');
 const isBossKind = ENEMIES.map(def => BOSSES.some(b => b.id === def.id));
 /** Elites are bigger. A boss marked as an elite is the small one. */
 export function radiusOf(e: EnemyPool, i: number) {
@@ -16,13 +17,16 @@ export function radiusOf(e: EnemyPool, i: number) {
 export function target(run: Battle, def: WeaponDef, used?: Uint8Array, radius = 0, aimed = false, range = def.range): number {
   const { enemies: e, aim } = run.state;
   const crowd = def.id === 'gravity-charge' || def.id === 'siege-rocket';
+  const homing = def.id === seekers.id;
   const preferLock = !crowd && def.id !== 'cryo-beam' && !(aimed && def.id === 'lance-laser');
   let best = -1, score = -Infinity;
   for (let i = 0; i < e.count; i++) {
     if (e.hp[i]! <= 0 || e.y[i]! < 0 || used?.[i]) continue;
     const dx = e.x[i]! - gun.x, dy = e.y[i]! - gun.y;
     if (dx * dx + dy * dy > range * range) continue;
-    const priority = preferLock && best >= 0 ? e.lit[i]! - e.lit[best]! : 0;
+    // A Lodestone draws every homing shot, even past a locked machine.
+    const drawn = homing && best >= 0 ? Number(e.kind[i] === lodestone) - Number(e.kind[best] === lodestone) : 0;
+    const priority = drawn || (preferLock && best >= 0 ? e.lit[i]! - e.lit[best]! : 0);
     if (priority < 0) continue;
     const value = crowd ? run.grid.circle(e.x[i]!, e.y[i]!, radius)
       : aimed ? -Math.abs(dx * (aim.y - gun.y) - dy * (aim.x - gun.x)) : e.y[i]!;

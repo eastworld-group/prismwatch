@@ -2,7 +2,9 @@ import { FIELD_W } from '../../contracts';
 import { ECONOMY, ENEMIES, FOES } from '../../data';
 import type { Battle } from '../core/battle';
 import { kinds, spawnEnemy } from '../core/spawning';
+import { radiusOf } from '../combat/targeting';
 import { shootBolt } from './bolts';
+import { blink, skip, unload } from './tricks';
 
 export function triangle(t: number, period: number) {
   return 1 - 4 * Math.abs(((t / period + 0.25) % 1) - 0.5);
@@ -64,7 +66,7 @@ function mend(run: Battle, i: number) {
 export function support(run: Battle) {
   const e = run.state.enemies;
   for (let i = 0; i < e.count; i++) {
-    if (ENEMIES[e.kind[i]!]!.id !== 'mender' || e.y[i]! < 0 || !e.slow[i]) continue;
+    if (ENEMIES[e.kind[i]!]!.id !== 'mender' || e.y[i]! < 0 || e.hp[i]! <= 0 || !e.slow[i]) continue;
     if (++e.timer[i]! >= run.rules.healTicks) {
       e.timer[i] = 0;
       mend(run, i);
@@ -86,9 +88,13 @@ export function moveFoes(run: Battle) {
         const before = triangle(e.timer[i]!, FOES.weaveTicks);
         e.timer[i]! += e.slow[i]! * rules.weaveSpeed;
         const dx = (triangle(e.timer[i]!, FOES.weaveTicks) - before) * FOES.weaveWidth;
-        e.x[i] = Math.max(def.radius, Math.min(FIELD_W - def.radius, e.x[i]! + dx));
+        const radius = radiusOf(e, i);
+        e.x[i] = Math.max(radius, Math.min(FIELD_W - radius, e.x[i]! + dx));
         break;
       }
+      case 'skipper': skip(run, i); break;
+      case 'blinker': blink(run, i); break;
+      case 'carrier': unload(run, i); break;
       case 'bomber': {
         const line = run.state.boss ? FOES.bomberYUnderBoss : FOES.bomberY;
         if (e.y[i]! >= line) {
