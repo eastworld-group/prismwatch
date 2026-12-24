@@ -200,6 +200,10 @@ describe('merging everything', () => {
     expect(infoFor(helper).heroes.find(h => h.set === 'juno')!.ready).toBe(true);
     const after = apply(helper, { kind: 'merge-all' }) ?? helper;
     expect(infoFor(after).heroes.find(h => h.set === 'juno')!.ready).toBe(true);
+    // The weapon goes up first and finishes the helper. Then his only core must stay.
+    const late = bag({ ...full('juno', 3), 'juno-0:3': 0, 'juno-0:2': 3, 'hive-core:3': 2 }, { gun: 'juno-0:2', core: 'hive-core:3' });
+    expect(infoFor(late).heroes.find(h => h.set === 'juno')!.ready).toBe(false);
+    expect(infoFor(apply(late, { kind: 'merge-all' })!).heroes.find(h => h.set === 'juno')!.ready).toBe(true);
   });
 
   it('finds a safe merge even when the first choice has nothing to use up', () => {

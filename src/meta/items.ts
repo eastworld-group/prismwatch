@@ -170,8 +170,9 @@ export function mergeOne(s: Draft, item: ItemKey): boolean {
 /** Low to high, so that one press goes as far as the pieces allow. What he wears goes up first, then the other weapon of its set. */
 function bulk(s: Save, bag: Bag, on: Record<ItemSlot, ItemKey | null>) {
   let total = 0;
-  const keep = promised(s);
   for (const slot of SLOTS) for (const keys of groups[slot].slice(0, openTier(s) - 1)) for (;;) {
+    // Every merge can finish a helper, so what he needs is asked again.
+    const keep = promised({ ...s, bag, worn: on });
     const half = (key: ItemKey) => slot === 'gun' && pieces.get(key)!.build !== 2 && paired(bag, setOf(key)!, tierOf(key) as ItemTier);
     // Half of a special weapon that is ready does not go up alone.
     const worn = on[slot], here = keys.filter(key => (bag[key] ?? 0) > Number(half(key)));

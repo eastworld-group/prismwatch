@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { PROJECTILE_KINDS, type CardEffect, type SetId, type StageId } from '../../contracts';
 import { BOSSES, SET_DEFS, TUNING } from '../../data';
+import { applyEffect } from '../build';
 import { createBattle } from '../core/battle';
 import { addEnemy, config, stub } from '../core/fixtures';
 import { step } from '../core/step';
@@ -108,7 +109,23 @@ it('sends out every giant and every missile, also when a fast launcher never get
   expect(all).toBeGreaterThan(400);
   expect(queens / all).toBeCloseTo(2 / 12, 2);
   // What still waits is less than the last two volleys.
-  expect(run.combat.progress.racks[0]!.left).toBeLessThan(40);
+  expect(run.combat.progress.racks[0]!.volleys.reduce((sum, v) => sum + v.size - v.next, 0)).toBeLessThan(40);
+});
+
+it('a card that makes the swarm bigger takes no giant from the volley that is leaving', () => {
+  const run = createBattle({ ...config, loadout: ['seeker-missiles'], effects: [set('hive').builds[0].steps[6]!.effect] }, stub), { projectiles: p } = run.state;
+  addEnemy(run, gun.x, 200, 1e9);
+  run.build.stats['fire-rate'] = 3.22;
+  const kinds: string[] = [];
+  for (let i = 0; kinds.length < 26; i++) {
+    run.state.tick = i;
+    if (kinds.length === 6) applyEffect(run.build, { kind: 'weapon', weapon: 'seeker-missiles', add: { count: 1 } });
+    fireWeapons(run);
+    kinds.push(...[...p.kind.slice(0, p.count)].map(k => PROJECTILE_KINDS[k]!));
+    p.count = 0;
+  }
+  // Twelve, then fourteen, each with its two giants at the end.
+  expect(kinds.flatMap((k, i) => k === 'queen' ? [i] : [])).toEqual([10, 11, 24, 25]);
 });
 
 it('Fire reaches every boss with the smallest flame, but goes for machines nearby first', () => {

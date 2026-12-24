@@ -44,6 +44,7 @@ function impact(run: Battle, i: number, enemy: number, kind: ProjectileKind, sta
     run.removeShot(i);
     return;
   }
+  if (kind === 'missile' || kind === 'queen') arrived(run, i);
   if (p.secondary[i]) {
     if (enemy >= 0) damage(run, source, enemy, amount, true);
     if (kind === 'drone' && --run.combat.lives[i]! > 0) {
@@ -53,7 +54,6 @@ function impact(run: Battle, i: number, enemy: number, kind: ProjectileKind, sta
     run.removeShot(i);
     return;
   }
-  if (kind === 'missile' || kind === 'queen') arrived(run, i);
   run.removeShot(i);
   if (kind === 'charge') {
     gravity(run, source, x, y, amount, rank);

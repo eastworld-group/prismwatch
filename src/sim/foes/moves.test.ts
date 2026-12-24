@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { FIELD_W } from '../../contracts';
-import { ASCENSION, BOSS, BOSSES, TUNING } from '../../data';
+import { ASCENSION, BOSS, BOSSES, POWER, TUNING } from '../../data';
+import { damage } from '../combat/damage';
+import { drivePower } from '../combat/power';
 import { createBattle, type Battle } from '../core/battle';
 import { config, stub } from '../core/fixtures';
 import { step } from '../core/step';
@@ -136,6 +138,30 @@ it.each(['dive', 'stamp'])('leaps for %s in the last phase, on a spot marked lon
   expect(run.state.boss!.stunned).toBeGreaterThan(0);
 });
 
+it('comes down before he breaks, and no Power Shot is wasted while he is up', () => {
+  const stage = BOSSES.findIndex(b => b.attacks.some(a => a.id === 'dive')) + 1, def = BOSSES[stage - 1]!;
+  const run = meet(stage, 0.15), { enemies: e, power } = run.state;
+  run.bossClock.next = def.attacks.findIndex(a => a.id === 'dive');
+  step(run);
+  while (e.y[0]! >= 0) step(run);
+  const mark = run.state.boss!.attack!.marks[0]!;
+  mark.lit = mark.need;
+  power.charge = 1;
+  power.windup = POWER.windup - 1;
+  power.to = { x: 270, y: 200 };
+  const { shots } = power;
+  drivePower(run);
+  expect(power).toMatchObject({ shots, charge: 1 });
+  damage(run, 0, 0, 1e12, true);
+  expect(e.hp[0]).toBe(1);
+  let up = 0;
+  while (e.y[0]! <= 0) { step(run); expect(++up).toBeLessThan(90); }
+  damage(run, 0, 0, 1e12, true);
+  step(run);
+  expect(kinds(run, 'boss-death')[0]!).toMatchObject({ kind: 'boss-death' });
+  expect((kinds(run, 'boss-death')[0] as { y: number }).y).toBeGreaterThan(0);
+});
+
 function small(age: number) {
   const run = createBattle({ ...config, loadout: ['popgun'] }, stub), s = run.state;
   run.empty = run.quiet = true;
@@ -152,7 +178,10 @@ function small(age: number) {
 
 it('says where a small boss leaves', () => {
   const run = small(BOSS.miniTicks), { enemies: e, boss } = run.state;
+  run.bossClock.jamSlot = 0;
   step(run);
+  // Nobody is left who could jam a gun.
+  expect(run.bossClock.jamSlot).toBe(-1);
   expect(run.state.boss).toBeNull();
   expect(kinds(run, 'boss-leave')).toMatchObject([{ boss: boss!.boss, x: e.x[0], y: e.y[0] }]);
   expect(e.count).toBe(0);

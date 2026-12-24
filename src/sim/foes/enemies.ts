@@ -2,7 +2,7 @@ import { FIELD_W } from '../../contracts';
 import { ECONOMY, ENEMIES, FOES } from '../../data';
 import type { Battle } from '../core/battle';
 import { kinds, spawnEnemy } from '../core/spawning';
-import { dropBoost } from '../combat/boosts';
+import { dropBoost, frozenBirth } from '../combat/boosts';
 import { radiusOf } from '../combat/targeting';
 import { shootBolt } from './bolts';
 import { blink, skip, unload } from './tricks';
@@ -43,7 +43,9 @@ export function removeFoe(run: Battle, i: number, drop: (i: number) => void) {
   const radius = ENEMIES[kind]!.radius;
   for (let sign = -1; sign <= 1; sign += 2) {
     const childX = Math.max(radius, Math.min(FIELD_W - radius, x + sign * FOES.childOffset));
-    if (spawnEnemy(run, kind, hp, childX, 0, false, y) < 0) {
+    const child = spawnEnemy(run, kind, hp, childX, 0, false, y);
+    if (child >= 0) frozenBirth(run, child);
+    else {
       run.plan.splice(run.cursor, 0, { tick, kind, hp, x: childX, y, points: 0, elite: false });
     }
   }

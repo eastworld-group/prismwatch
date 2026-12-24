@@ -263,6 +263,13 @@ it('never runs out of cards in an endless run', () => {
   const { offers } = r.state.draft!;
   expect(new Set(offers).size).toBe(TUNING.offers);
   expect(offers.every(id => CARDS.find(c => c.id === id)!.spare)).toBe(true);
+  // A banned one does not come back, and new ones come first.
+  const gone = offers[0]!;
+  draft.command(r, { kind: 'ban', card: gone });
+  expect(r.state.draft!.offers).not.toContain(gone);
+  const before = [...r.state.draft!.offers];
+  draft.command(r, { kind: 'reroll' });
+  expect(r.state.draft!.offers.filter(id => before.includes(id))).toEqual([]);
 });
 
 it('uses every fresh option before repeating a card in a small pool', () => {

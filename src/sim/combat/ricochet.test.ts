@@ -4,7 +4,7 @@ import { BOOST, BOOST_TEXT, RICOCHET, SWARM, TUNING, WEAPONS } from '../../data'
 import { addEnemy, arena, hook } from '../core/fixtures';
 import { step } from '../core/step';
 import { startBoss } from '../foes/boss';
-import { dropBoost } from './boosts';
+import { dropBoost, tickBoost } from './boosts';
 import { damage } from './damage';
 import { directHit } from './fusions';
 import { launch } from './launch';
@@ -161,4 +161,29 @@ it('lets no bounce carry the damage of a shot that found no room', () => {
   launch(run, 0, 'missile', 0, 100, 1, 270, 700);
   expect(p.damage[bounce]).toBe(5);
   expect(p.damage[bounce - 1]).toBe(101);
+});
+
+it('freezes what comes out of a frozen Splitter as well', () => {
+  const run = arena('popgun'), s = run.state, e = s.enemies;
+  s.weapons[0]!.cooldown = 1e9;
+  s.boost = { boost: 'freeze', x: 0, y: 0, flight: 1, wait: 0, left: 280, total: 300 };
+  const i = addEnemy(run, 270, TUNING.baseLine - 1, 1, 'splitter'), hp = s.hp;
+  damage(run, 0, i, 100, true);
+  for (let n = 0; n < 40; n++) step(run);
+  expect(e.count).toBe(2);
+  expect(s.hp).toBe(hp);
+});
+
+it('keeps what a card has saved up when the power-up ends', () => {
+  const run = arena('popgun'), s = run.state;
+  hook(run, 'ricochet');
+  addEnemy(run, 270, 300, 1e6);
+  directHit(run, 0, 0, 100);
+  directHit(run, 0, 0, 100);
+  const { saved } = run.combat.progress.carom[0]!;
+  expect(saved).toBeGreaterThan(0);
+  s.boost = { boost: 'ricochet', x: 0, y: 0, flight: 1, wait: 0, left: 1, total: 480 };
+  tickBoost(run);
+  expect(s.boost).toBeNull();
+  expect(run.combat.progress.carom[0]!.saved).toBe(saved);
 });

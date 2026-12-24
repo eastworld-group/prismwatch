@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Save } from '../../src/contracts';
+import { STAGES } from '../../src/data';
 import { pack, unpack, newSave } from '../../src/meta/save';
 import { at, fights, kit, listen, lost, open, outside, over, own, ready, saved, settled, shot, tap, twice, merge } from './help';
 
@@ -40,7 +41,7 @@ for (const [width, height] of [[390, 664], [320, 568]] as const) for (const [tie
     await page.setViewportSize({ width, height });
     const errors = await open(page), before = kit('rook', tier);
     const bag = { ...before.bag, [before.worn.gun!]: 3 };
-    await own(page, { runs: 40, ...before, bag });
+    await own(page, { runs: 40, stagesWon: STAGES.slice(0, 11).map(s => s.id), ...before, bag });
     await settled(page);
     const from = await page.evaluate(() => window.meta.info.form.name);
     await tap(page, 'tab-rusty');
@@ -49,7 +50,7 @@ for (const [width, height] of [[390, 664], [320, 568]] as const) for (const [tie
     await tap(page, 'gun-rook-0');
     await expect(page.locator('.pm-recipe .pm-item')).toHaveCount(4);
     expect((await saved(page)).form).toBe(tier);
-    await merge(page);
+    await tap(page, 'merge');
     await twice(page, at(page, 'confirm'));
     const scene = page.locator('.pm-moment[data-size=growth]');
     await expect(scene).toBeVisible();
@@ -117,7 +118,7 @@ test('a higher unmatched parent cannot be spent by mistake', async ({ page }) =>
 });
 
 test('the newest v5 copy wins and a helper from the weapon set can fly', async ({ page }) => {
-  const current = { ...newSave(), ...kit('rook', 3), revision: 5, runs: 20, heroes: { rook: 1 }, partner: 'rook' } as const;
+  const current = { ...newSave(), ...kit('rook', 3), revision: 5, runs: 20, stagesWon: STAGES.slice(0, 11).map(s => s.id), heroes: { rook: 1 }, partner: 'rook' } as const;
   await page.addInitScript(([a, b]) => {
     localStorage.setItem('prismwatch.v5.a', a);
     localStorage.setItem('prismwatch.v5.b', b);
@@ -212,12 +213,15 @@ test('375 × 667 weapon workshop from first pick to the special recipe', async (
     await capture(`items-${letter}`);
   }
   await tap(page, 'item-rook-0:2');
+  await expect(page.locator('.pm-focus')).toHaveCount(0);
+  await tap(page, 'perks');
   await expect(page.locator('.pm-focus')).toContainText('At B: Blasts are 15% wider');
+  await tap(page, 'perks');
   await expect(page.locator('.pm-recipe .pm-item svg')).toHaveCount(4);
   await expect(page.locator('.pm-combine .pm-warning')).toContainText('last copy');
   await expect(at(page, 'merge')).toBeInViewport({ ratio: 1 });
   await capture('merge');
-  await tap(page, 'merge');
+  await merge(page);
   await expect(page.locator('.pm-moment[data-size=merge] h2')).toHaveText('Siege Rocket');
   await tap(page, 'continue');
   await tap(page, 'slot-gun');

@@ -116,7 +116,7 @@ test('each copy keeps its own name, tier and merge after a swap', async ({ page 
     await expect(page.locator('.pm-sheet h2')).toHaveText('Siege Rocket');
     await expect(at(page, 'wear')).toHaveText('Wear');
     if (tier === 2) await expect(page.locator('.pm-recipe')).toHaveAccessibleName(/make B Siege Rocket/);
-    else await expect(at(page, 'sheet')).toContainText('Weapon · 2 of 3 at tier A');
+    else await expect(page.locator('.pm-recipe')).toHaveAccessibleName('2 of 3. Weapon · Tier A');
     await close(page);
   }
   await expect(at(page, 'slot-gun')).toHaveAccessibleName(/Boulder Thrower/);

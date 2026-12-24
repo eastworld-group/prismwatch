@@ -40,7 +40,7 @@ export function targetAt(boss: BossState | null, x: number, y: number): Mark | S
 
 /** A finger keeps its job until lifted. A broken bolt never turns into a drag. */
 export class BattleTouches {
-  private readonly fingers = new Map<number, { x: number; y: number; tick: number; attack: BossState['attack']; core: Mark | null; rests: boolean }>();
+  private readonly fingers = new Map<number, { x: number; y: number; tick: number; attack: BossState['attack']; core: Mark | null; moved: boolean; gesture: Mark['gesture'] | null }>();
   constructor(private readonly send: UiActions['send']) {}
 
   down(id: number, x: number, y: number, { boss, tick }: Pick<SimState, 'boss' | 'tick'>) {
@@ -49,8 +49,7 @@ export class BattleTouches {
     if (!target || 'gesture' in target) {
       const core = target?.gesture === 'hold' ? target : null;
       // Marks that are tapped take nothing from a finger that stays.
-      const rests = target?.gesture === 'hold' || target?.gesture === 'slide';
-      this.fingers.set(id, { x, y, tick, attack: target ? boss!.attack : null, core, rests });
+      this.fingers.set(id, { x, y, tick, attack: target ? boss!.attack : null, core, moved: false, gesture: target?.gesture ?? null });
     }
     this.send(target ? { kind: 'tap', x, y } : { kind: 'aim', x, y });
   }
@@ -59,6 +58,7 @@ export class BattleTouches {
     const finger = this.fingers.get(id);
     if (!finger || (x === finger.x && y === finger.y)) return;
     finger.x = x; finger.y = y;
+    finger.moved = true;
     if (!finger.attack) this.send({ kind: 'aim', x, y });
   }
 
@@ -67,8 +67,11 @@ export class BattleTouches {
     for (const [id, finger] of this.fingers) {
       if (!finger.attack) continue;
       if (finger.attack !== boss?.attack) { this.up(id); continue; }
-      if (!finger.rests || tick - finger.tick < 3) continue;
+      // A line wants a finger that moves, a charging core one that stays.
+      if (finger.gesture !== 'hold' && !(finger.gesture === 'slide' && finger.moved)) continue;
+      if (tick - finger.tick < 3) continue;
       finger.tick = tick;
+      finger.moved = false;
       this.send({ kind: 'tap', x: finger.x, y: finger.y, drag: true });
     }
   }

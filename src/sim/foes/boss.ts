@@ -19,6 +19,12 @@ export function tangled(run: Battle) {
   return run.state.tick < (clock.tangleUntil ?? 0);
 }
 
+/** He has leapt out of the picture and not come down yet. */
+export function airborne(run: Battle) {
+  const { boss, enemies: e } = run.state;
+  return !!boss && run.bossClock.land !== undefined && e.y[e.id.indexOf(boss.id)]! <= 0;
+}
+
 // Reflect the target instead of the ray so steering and filling use the same geometry.
 export function markTargetX(run: Battle, index: number) {
   const { boss, enemies: e } = run.state;
@@ -198,6 +204,7 @@ export function leaveBoss(run: Battle) {
   const { state: s } = run, { boss, tick, enemies: e } = s, i = e.id.indexOf(boss!.id);
   run.emit({ tick, kind: 'boss-leave', boss: boss!.boss, x: e.x[i]!, y: e.y[i]! });
   s.boss = null;
+  run.bossClock.jamSlot = -1;
   run.removeEnemy(i);
 }
 

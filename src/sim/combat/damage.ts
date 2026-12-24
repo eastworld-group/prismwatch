@@ -1,7 +1,7 @@
 import type { Colour, FusionColour } from '../../contracts';
 import { ELITE, ENEMIES, FOES, THREATS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
-import { hitScale } from '../foes/boss';
+import { airborne, hitScale } from '../foes/boss';
 import { recordBossHit } from '../foes/bossTraits';
 import { definitions } from './targeting';
 import { alight, isBoss, statsOf, type Hit } from './state';
@@ -70,7 +70,8 @@ export function damage(run: Battle, source: number, i: number, base: number, sec
   if (bite) struck.add(e.id[i]!);
   const after = before - (hit - absorbed) - bite;
   const execute = Math.max(hooks.get('execute')?.params.share ?? 0, local.execute ?? 0);
-  e.hp[i] = !boss && after < execute * e.maxHp[i]! ? 0 : Math.max(0, after);
+  // A boss up in the air comes down before he breaks, so everybody sees it.
+  e.hp[i] = !boss && after < execute * e.maxHp[i]! ? 0 : Math.max(boss && airborne(run) ? Math.min(before, 1) : 0, after);
   const amount = before - e.hp[i]! + absorbed;
   if (boss && run.bossClock.traits) recordBossHit(run, weapon, amount, absorbed);
   if (run.piercing) run.powerDamage += amount;

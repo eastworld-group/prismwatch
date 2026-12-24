@@ -43,6 +43,23 @@ Version 11 changed how weapons grow, the swarm, ricochets, power-ups, the machin
 | The aim label can flip back for one frame | **Not changed:** one frame, and the button does what it says |
 | Many missiles at once can use up the smoke | Fixed: there is half as much room again |
 
+## Codex on the bosses, the machines and the fixes above
+| Finding | Result |
+|---|---|
+| What came out of a Splitter during a freeze moved, and could hit the city | Fixed, with a test |
+| "Merge all" could use up the core of a helper that had become complete a moment before | Fixed: what a helper needs is asked again after every merge. With a test |
+| A Power Shot was fired at an empty place while the boss was up in the air | Fixed: it waits for him. With a test |
+| A volley that was still leaving took on the size and the giants of the next one | Fixed: every volley keeps its own. With a test |
+| The spare cards of a long Endless run ignored bans, new choices and extra offers | Fixed, with a test |
+| A finger lying still finished a line, because the line moves | Fixed: it has to move. With a test |
+| A small boss that left could leave a jammed gun behind | Fixed, with a test |
+| Missiles that carried secondary damage kept their claim on a machine | Fixed |
+| The end of the Ricochet power-up also emptied what a Bounce card had saved | Fixed, with a test |
+| Damage left over from a kill counted several times on blades and boulders | Fixed: only shots that hit once can take it over |
+| A boss killed in mid-leap exploded outside the picture | Fixed: he comes down first. With a test |
+| Two equal weapons of a closed tier were told "Match their tiers" | Fixed: the recipe says after which stage it opens. With a test |
+| A run left waiting in an earlier build of version 11 can go on differently | **Not changed:** no such build was ever published, and runs from version 10 end anyway |
+
 ## Found while measuring
 | Finding | Result |
 |---|---|

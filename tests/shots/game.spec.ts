@@ -304,7 +304,7 @@ test('a robot that fails to load leaves the player in the menu, and settings mad
 
 test('choosing a weapon and merging in a hurry leaves the menu usable', async ({ page }, info) => {
   const errors = await open(page);
-  await own(page, { runs: 3, coins: 5000, bag: { 'rook-core:1': 3 } });
+  await own(page, { runs: 3, stagesWon: [1], coins: 5000, bag: { 'rook-core:1': 3 } });
   await settled(page);
   await page.evaluate(() => {
     // As fast as nobody can tap: each press before the last one has been drawn.
@@ -317,6 +317,8 @@ test('choosing a weapon and merging in a hurry leaves the menu usable', async ({
   });
   await expect(page.locator('.pm-choices')).toBeHidden();
   await settled(page);
+  // The very first merge asks.
+  await tap(page, 'confirm');
   await tap(page, 'continue');
   await expect(page.locator('.pm-moment')).toBeHidden();
   expect(await saved(page)).toMatchObject({ form: 1, worn: { gun: 'rook-0:1', core: 'rook-core:2' } });
@@ -376,7 +378,7 @@ test('a double tap on the results wears one item', async ({ page }) => {
 test('a double tap merges once', async ({ page }) => {
   await open(page);
   const { worn, bag } = kit('rook', 1);
-  await own(page, { runs: 3, worn, bag: { ...bag, 'rook-core:1': 7 } });
+  await own(page, { runs: 3, stagesWon: [1], worn, bag: { ...bag, 'rook-core:1': 7 } });
   await settled(page);
   await tap(page, 'tab-rusty');
   await tap(page, 'slot-core');

@@ -140,6 +140,14 @@ it('keeps all three sockets full while the merge is locked, without a badge', ()
   expect(byKey('upgrade')).toBeUndefined();
 });
 
+it('says when two equal weapons of a closed tier can become a special one', () => {
+  const { ctx } = menu({ stagesWon: [1, 2, 3, 4, 5, 6], bag: { 'hive-0:5': 1, 'hive-1:5': 1 }, worn: { ...newSave().worn, gun: 'hive-0:5' } });
+  weaponSheet(ctx).draw();
+  const text = byClass('pm-special-recipe').map(el => el.textContent).find(t => t.includes('Opens after stage 11'));
+  expect(text).toBeDefined();
+  expect(text).not.toContain('Match their tiers');
+});
+
 it('distinguishes temporary limits from fully upgraded places and wall guns', () => {
   const turret = 'missile-rack';
   const draw = (core: number, wall: number) => {

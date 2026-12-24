@@ -171,7 +171,10 @@ function deal(run: Run, avoid: readonly CardId[] = [], keep: CardId[] = []): Car
   if (!offers.some(fits)) draw(fits);
   while (offers.length < limit && available.length) draw(() => true);
   // An endless run can take every card there is. Plain damage fills the empty places.
-  if (run.state.config.endless) for (const c of CARDS) if (c.spare && offers.length < TUNING.offers && !offers.includes(c)) offers.push(c);
+  if (run.state.config.endless) {
+    const spares = CARDS.filter(c => c.spare && !entry.banned.has(c.id));
+    for (const again of [false, true]) for (const c of spares) if (offers.length < limit && !offers.includes(c) && (again || !avoid.includes(c.id))) offers.push(c);
+  }
   return offers.map(c => c.id);
 }
 

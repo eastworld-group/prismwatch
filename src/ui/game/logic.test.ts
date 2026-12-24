@@ -306,6 +306,16 @@ describe('battle touches', () => {
     ]);
   });
 
+  it('a line wants a finger that moves', () => {
+    const commands: CommandBody[] = [], fingers = new BattleTouches(c => commands.push(c)), boss = bossWith('slide');
+    fingers.down(5, 92, 220, { boss, tick: 6 });
+    for (let tick = 7; tick < 40; tick++) fingers.update({ boss, tick });
+    expect(commands).toHaveLength(1);
+    fingers.move(5, 99, 220);
+    for (let tick = 40; tick < 60; tick++) fingers.update({ boss, tick });
+    expect(commands.slice(1)).toEqual([{ kind: 'tap', x: 99, y: 220, drag: true }]);
+  });
+
   it('sends nothing for a finger that rests on a mark that is tapped', () => {
     const commands: CommandBody[] = [], fingers = new BattleTouches(c => commands.push(c)), boss = bossWith('tap');
     fingers.down(5, 92, 220, { boss, tick: 6 });

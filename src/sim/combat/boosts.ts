@@ -23,6 +23,12 @@ function standstill(run: Battle, ticks: number) {
   for (let i = 0; i < e.count; i++) if (e.y[i]! >= 0 && !isBoss(run, i)) freeze(run, 0, i, ticks);
 }
 
+/** Whoever comes out of a broken machine during a freeze is frozen as well. */
+export function frozenBirth(run: Battle, i: number) {
+  const b = run.state.boost, still = b?.boost === 'freeze' && !b.wait ? BOOST.freeze.ticks - (b.total - b.left) : 0;
+  if (still > 0) freeze(run, 0, i, still);
+}
+
 /** Rusty catches it by himself, and then it runs out. */
 export function tickBoost(run: Battle) {
   const s = run.state, b = s.boost, e = s.enemies;
@@ -40,6 +46,6 @@ export function tickBoost(run: Battle) {
   if (b.boost === 'rain' && b.left % BOOST.rain.every === 0 && e.count) salvo(run, BOOST.rain.count, worth(run, BOOST.rain.seconds), false, 1, true);
   if (--b.left) return;
   s.boost = null;
-  // What waited for one more bounce is gone with it.
-  if (b.boost === 'ricochet') for (const bank of Object.values(run.combat.progress.carom)) bank.saved = 0;
+  // What waited for one more bounce is gone with it, unless a card makes shots bounce for good.
+  if (b.boost === 'ricochet' && !run.build.hooks.has('ricochet') && !run.build.hooks.has('pinball')) for (const bank of Object.values(run.combat.progress.carom)) bank.saved = 0;
 }

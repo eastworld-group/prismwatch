@@ -22,7 +22,7 @@
 - `npm run check`: types, lint, build and all unit tests, and the speed test on its own
 - Playwright: 122 browser tests passed in Chromium and WebKit, 4 skipped where an engine cannot do them
 - Simulated careers from an empty save: `docs/reports/career-human.md`
-- Reviews: `docs/reports/v10-review.md`
+- Reviews: `docs/reports/v11-review.md`
 
 ## Not tested
 - Frame rate, heat and touch on a real iPhone

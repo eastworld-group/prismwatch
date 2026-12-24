@@ -1,7 +1,7 @@
 import { FIELD_W, type PowerFlight, type PowerKind, type RobotId } from '../../contracts';
 import { COMBAT, POWER, SET_DEFS, TUNING } from '../../data';
 import type { Battle } from '../core/battle';
-import { markTargetX } from '../foes/boss';
+import { airborne, markTargetX } from '../foes/boss';
 import { popThreat, threatRadius } from '../foes/threats';
 import { damage, strength } from './damage';
 import { drawIn, ignite, plant } from './ground';
@@ -179,6 +179,12 @@ export function drivePower(run: Battle) {
   const last = ++power.windup >= POWER.windup, goal = last || power.windup % 4 === 0 ? choose(run) : null;
   if (goal) power.to = { x: goal.x, y: goal.y };
   if (!last) return;
+  // Nothing to hit while the boss is up in the air. The shot waits for him.
+  if (!goal && airborne(run)) {
+    power.windup = power.waited = 0;
+    power.to = null;
+    return;
+  }
   firePower(run, goal ?? { ...power.to!, vx: 0, vy: 0 });
 }
 

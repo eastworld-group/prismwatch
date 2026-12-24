@@ -8,8 +8,13 @@ import { WALL, type Stats } from './state';
 import { seekers, target } from './targeting';
 
 /** What waits in a launcher. Part of `progress`, so a replay knows it. */
-/** `size` and `queens` describe one volley, `next` is the place in it of the missile that leaves next, `batch` how many leave at once. */
-export interface Rack { left: number; size: number; queens: number; next: number; batch: number; wait: number }
+export interface Rack {
+  /** Oldest first. Each keeps the size and the giants it was loaded with, so a card taken in between changes only the next one. `next` is the place of the missile that leaves next. */
+  readonly volleys: { readonly size: number; readonly queens: number; next: number }[];
+  /** How many leave at once. */
+  batch: number;
+  wait: number;
+}
 
 /** Damage on its way to each machine, so that no two missiles waste themselves on one that is as good as gone. */
 function onTheWay(run: Battle) {
@@ -50,9 +55,8 @@ export function prey(run: Battle, source: number, amount: number): number {
 function fire(run: Battle, slot: number, w: WeaponState, stats: Stats, rack: Rack) {
   const { enemies: e, aim, projectiles: p } = run.state, main = slot === 0;
   // The giants close every volley, also when the next one is already waiting.
-  const k = rack.next, big = k >= rack.size - rack.queens;
-  rack.left--;
-  rack.next = (k + 1) % rack.size;
+  const volley = rack.volleys[0]!, k = volley.next++, big = k >= volley.size - volley.queens;
+  if (volley.next >= volley.size) rack.volleys.shift();
   const amount = stats.damage! * (big ? SWARM.queen.damage : 1);
   const i = prey(run, slot, amount);
   if (i >= 0 && !w.targets.includes(e.id[i]!)) w.targets.push(e.id[i]!);
@@ -70,24 +74,21 @@ function fire(run: Battle, slot: number, w: WeaponState, stats: Stats, rack: Rac
 }
 
 export function swarm(run: Battle, slot: number, w: WeaponState, stats: Stats, count: number, rate: number) {
-  const { racks } = run.combat.progress, rack = racks[slot] ??= { left: 0, size: 1, queens: 0, next: 0, batch: 1, wait: 0 };
+  const { racks } = run.combat.progress, rack = racks[slot] ??= { volleys: [], batch: 1, wait: 0 };
   if (w.cooldown > 0) w.cooldown -= rate;
   // It holds its fire until there is something to hunt.
   if (w.cooldown <= 0) {
     if (target(run, seekers) < 0) w.cooldown = 0;
     else {
-      if (!rack.left) rack.next = rack.wait = 0;
-      rack.left += count;
-      rack.size = count;
-      rack.next %= count;
-      rack.queens = stats.queens ?? 0;
+      if (!rack.volleys.length) rack.wait = 0;
+      rack.volleys.push({ size: count, queens: stats.queens ?? 0, next: 0 });
       // A launcher that reloads faster than it empties sends more at once, so nothing piles up.
-      rack.batch = Math.ceil(rack.left / SWARM.within);
+      rack.batch = Math.ceil(rack.volleys.reduce((sum, v) => sum + v.size - v.next, 0) / SWARM.within);
       w.targets.length = 0;
       w.cooldown += stats.cooldown!;
     }
   }
-  if (!rack.left || --rack.wait > 0) return;
+  if (!rack.volleys.length || --rack.wait > 0) return;
   rack.wait = SWARM.every;
-  for (let n = rack.batch; n > 0 && rack.left; n--) fire(run, slot, w, stats, rack);
+  for (let n = rack.batch; n > 0 && rack.volleys.length; n--) fire(run, slot, w, stats, rack);
 }

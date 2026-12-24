@@ -6,6 +6,9 @@ import { throwBlade } from './blade';
 import { WALL, statsOf, type Stats } from './state';
 import { seekers, target } from './targeting';
 
+/** Shots that can hit several machines one after the other. */
+const SEVERAL: ReadonlySet<ProjectileKind> = new Set(['bolt', 'bounce', 'blade', 'boulder', 'drone']);
+
 export function shotDamage(run: Battle, source: number, stats: Stats, amount: number) {
   const tenth = run.build.hooks.get('tenth-shot')?.params;
   if (tenth && ++run.shotCount % tenth.every! === 0) amount *= tenth.multiplier!;
@@ -25,9 +28,9 @@ export function launch(run: Battle, source: number, kind: ProjectileKind, enemy:
     let newest = -1;
     for (let j = 0; j < p.count; j++) {
       if ((wall || p.source[j]! >= WALL) && p.source[j] !== source) continue;
-      // What a bounce carries hits several machines, so it cannot take over a shot.
-      const kind = PROJECTILE_KINDS[p.kind[j]!];
-      if (kind !== 'bolt' && kind !== 'bounce' && (newest < 0 || p.id[j]! > p.id[newest]!)) newest = j;
+      // These hit several machines, so they cannot take over a shot.
+      const kind = PROJECTILE_KINDS[p.kind[j]!]!;
+      if (!SEVERAL.has(kind) && (newest < 0 || p.id[j]! > p.id[newest]!)) newest = j;
     }
     if (newest >= 0) p.damage[newest]! += amount * lives / Math.max(1, run.combat.lives[newest]!);
     return;
